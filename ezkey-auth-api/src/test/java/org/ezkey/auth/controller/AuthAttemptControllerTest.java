@@ -488,6 +488,25 @@ class AuthAttemptControllerTest {
   }
 
   @Test
+  @DisplayName("POST /api/v1/auth-attempts/respond - Missing authAttemptId returns 400 not 500")
+  void respond_WhenAuthAttemptIdMissing_ShouldReturn400() throws Exception {
+    mockMvc
+        .perform(
+            post(BASE_URL + "/respond")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"authAttemptProofTokenSignedByDevice\":\"test-proof-token\",\"authAttemptAccepted\":true}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.type").value(AuthApiProblemCatalog.TYPE_VALIDATION_FAILED))
+        .andExpect(jsonPath("$.title").value(AuthApiProblemCatalog.TITLE_VALIDATION_FAILED))
+        .andExpect(jsonPath("$.status").value(400))
+        .andExpect(jsonPath("$.path").value("/api/v1/auth-attempts/respond"));
+
+    verify(authAttemptService, never()).respond(any(AuthAttemptRespondRequest.class), any());
+  }
+
+  @Test
   @DisplayName(
       "POST /api/v1/auth-attempts/respond - Missing authAttemptAccepted returns 400 not 500")
   void respond_WhenAcceptedMissing_ShouldReturn400() throws Exception {
