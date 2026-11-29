@@ -41,6 +41,8 @@ public class AuthPendingRateLimitService implements AuthPendingOwnershipRateLimi
 
   private final RateLimitProperties properties;
 
+  private final RateLimitTelemetry telemetry;
+
   private final RateLimitBucketCache ipBuckets;
 
   private final RateLimitBucketCache enrollmentBuckets;
@@ -51,7 +53,17 @@ public class AuthPendingRateLimitService implements AuthPendingOwnershipRateLimi
    * @param properties Auth API rate-limit properties
    */
   public AuthPendingRateLimitService(RateLimitProperties properties) {
-    this(properties, IP_CACHE_MAX, ENROLLMENT_CACHE_MAX);
+    this(properties, RateLimitTelemetry.noCounters());
+  }
+
+  /**
+   * Creates the pending rate-limit service with production cache bounds and telemetry (#1361).
+   *
+   * @param properties Auth API rate-limit properties
+   * @param telemetry fail-IP and overflow counters
+   */
+  public AuthPendingRateLimitService(RateLimitProperties properties, RateLimitTelemetry telemetry) {
+    this(properties, telemetry, IP_CACHE_MAX, ENROLLMENT_CACHE_MAX);
   }
 
   /**
@@ -63,18 +75,37 @@ public class AuthPendingRateLimitService implements AuthPendingOwnershipRateLimi
    */
   AuthPendingRateLimitService(
       RateLimitProperties properties, int ipCacheMax, int enrollmentCacheMax) {
+    this(properties, RateLimitTelemetry.noCounters(), ipCacheMax, enrollmentCacheMax);
+  }
+
+  /**
+   * Creates the service with explicit cache bounds and telemetry.
+   *
+   * @param properties Auth API rate-limit properties
+   * @param telemetry fail-IP and overflow counters
+   * @param ipCacheMax resident IP keys before overflow
+   * @param enrollmentCacheMax resident enrollment keys before overflow
+   */
+  AuthPendingRateLimitService(
+      RateLimitProperties properties,
+      RateLimitTelemetry telemetry,
+      int ipCacheMax,
+      int enrollmentCacheMax) {
+    this.telemetry = telemetry;
     this.properties = properties;
     RateLimitProperties.EndpointConfig config = properties.getPending();
     this.ipBuckets =
         new RateLimitBucketCache(
             ipCacheMax,
             IDLE_TTL,
-            RateLimitTokens.newBucket(config.getFailIpRequests(), config.getFailIpWindowMinutes()));
+            RateLimitTokens.newBucket(config.getFailIpRequests(), config.getFailIpWindowMinutes()),
+            () -> telemetry.overflow("pending", "fail-ip", ipCacheMax));
     this.enrollmentBuckets =
         new RateLimitBucketCache(
             enrollmentCacheMax,
             IDLE_TTL,
-            RateLimitTokens.newBucket(config.getRequests(), config.getWindowMinutes()));
+            RateLimitTokens.newBucket(config.getRequests(), config.getWindowMinutes()),
+            () -> telemetry.overflow("pending", "enrollment", enrollmentCacheMax));
   }
 
   /**
@@ -85,14 +116,16 @@ public class AuthPendingRateLimitService implements AuthPendingOwnershipRateLimi
    */
   public RateLimitTokens.Decision tryConsumeFailIp(String clientIp) {
     RateLimitProperties.EndpointConfig config = properties.getPending();
-    String key = ipKey(clientIp);
+    String normalized = RateLimitIpKey.normalize(clientIp);
     Bucket bucket =
         ipBuckets.resolve(
-            key,
+            ipKey(normalized),
             () ->
                 RateLimitTokens.newBucket(
                     config.getFailIpRequests(), config.getFailIpWindowMinutes()));
-    return RateLimitTokens.probe(bucket);
+    RateLimitTokens.Decision decision = RateLimitTokens.probe(bucket);
+    telemetry.failIpCharged("pending", normalized, decision.allowed());
+    return decision;
   }
 
   @Override
@@ -100,7 +133,7 @@ public class AuthPendingRateLimitService implements AuthPendingOwnershipRateLimi
     if (clientIp == null || clientIp.isBlank()) {
       return;
     }
-    ipBuckets.refundOne(ipKey(clientIp));
+    ipBuckets.refundOne(ipKey(RateLimitIpKey.normalize(clientIp)));
   }
 
   @Override
@@ -123,7 +156,7 @@ public class AuthPendingRateLimitService implements AuthPendingOwnershipRateLimi
     return OptionalLong.of(decision.retryAfterSeconds());
   }
 
-  private static String ipKey(String clientIp) {
-    return "pending:fail-ip:" + RateLimitIpKey.normalize(clientIp);
+  private static String ipKey(String normalizedIp) {
+    return "pending:fail-ip:" + normalizedIp;
   }
 }
