@@ -97,6 +97,7 @@ class KeyRotationServiceConcurrentSyncPostgresTest {
   @MockitoBean private AuditLogService auditLogService;
   @MockitoBean private EncryptionKeyMigrationScopeService migrationScopeService;
   @MockitoBean private KeyUsageVerificationService keyUsageVerificationService;
+  @MockitoBean private KeyRetirementCrossCheckService retirementCrossCheck;
   @Autowired private EncryptionKeyRepository keyRepository;
   @Autowired private KeyRotationService keyRotationService;
   @Autowired private TinkProperties tinkProperties;

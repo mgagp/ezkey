@@ -105,6 +105,7 @@ public class KeyRotationService {
   private final AuditLogService auditLogService;
   private final EncryptionKeyMigrationScopeService migrationScopeService;
   private final KeyUsageVerificationService keyUsageVerificationService;
+  private final KeyRetirementCrossCheckService retirementCrossCheck;
   private final TransactionTemplate startupSyncTransaction;
   private final Clock clock;
 
@@ -123,6 +124,7 @@ public class KeyRotationService {
    * @param auditLogService audit writer
    * @param migrationScopeService re-encryption scope baseline on demotion
    * @param keyUsageVerificationService key usage checks before cleanup
+   * @param retirementCrossCheck ciphertext cross-check before a key is disabled (#1551)
    * @param transactionManager transaction manager for the startup sync
    */
   @Autowired
@@ -133,6 +135,7 @@ public class KeyRotationService {
       AuditLogService auditLogService,
       EncryptionKeyMigrationScopeService migrationScopeService,
       KeyUsageVerificationService keyUsageVerificationService,
+      KeyRetirementCrossCheckService retirementCrossCheck,
       PlatformTransactionManager transactionManager) {
     this(
         keyManagementOperations,
@@ -141,6 +144,7 @@ public class KeyRotationService {
         auditLogService,
         migrationScopeService,
         keyUsageVerificationService,
+        retirementCrossCheck,
         transactionManager,
         Clock.systemUTC());
   }
@@ -153,6 +157,7 @@ public class KeyRotationService {
       AuditLogService auditLogService,
       EncryptionKeyMigrationScopeService migrationScopeService,
       KeyUsageVerificationService keyUsageVerificationService,
+      KeyRetirementCrossCheckService retirementCrossCheck,
       PlatformTransactionManager transactionManager,
       Clock clock) {
     this.clock = clock;
@@ -162,6 +167,7 @@ public class KeyRotationService {
     this.auditLogService = auditLogService;
     this.migrationScopeService = migrationScopeService;
     this.keyUsageVerificationService = keyUsageVerificationService;
+    this.retirementCrossCheck = retirementCrossCheck;
     this.startupSyncTransaction = new TransactionTemplate(transactionManager);
   }
 
@@ -1289,6 +1295,8 @@ public class KeyRotationService {
    *   <li>Verified drained: no ciphertext rows remain for this key on tracked targets and no
    *       incomplete re-encryption batches (same rules as {@link KeyUsageVerificationService}
    *       {@code DRAINED})
+   *   <li>Not named by any row's ciphertext ({@code ENC:} prefix or embedded Tink key id), whatever
+   *       the key-id columns say ({@link KeyRetirementCrossCheckService}, #1551)
    * </ul>
    *
    * <p><b>Defensive Measures:</b>
@@ -1329,6 +1337,12 @@ public class KeyRotationService {
             "Skipping auto-disable for key {}: lifecycle {}, not DRAINED",
             key.getKeyId(),
             snap.lifecycleStage());
+        continue;
+      }
+
+      // The DRAINED verdict reads the key-id columns only; decryption needs the key named in the
+      // ciphertext. Fail-closed: keep the key when any row still names it there (#1551).
+      if (!retirementCrossCheck.allowsDisable(key.getKeyId())) {
         continue;
       }
 

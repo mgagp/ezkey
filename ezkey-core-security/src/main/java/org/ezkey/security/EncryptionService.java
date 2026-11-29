@@ -20,7 +20,8 @@ import org.springframework.stereotype.Service;
  *
  * <p><b>Encryption Format:</b>
  *
- * <p>Format: {@code ENC:keyID:Base64(ciphertext)} where keyID is the Tink primary key ID.
+ * <p>Format: {@code ENC:keyID:Base64(ciphertext)} where keyID is the id Tink embeds in the
+ * ciphertext (the key that encrypted it, #1551).
  *
  * <p>The key ID in the format enables future SQL queries to identify records encrypted with
  * specific keys, facilitating key rotation and re-encryption operations.
@@ -114,11 +115,14 @@ public class EncryptionService implements EncryptionOperations {
   /**
    * Encrypts the given plaintext string and returns Base64-encoded ciphertext with prefix.
    *
-   * <p>Format: {@code ENC:keyID:Base64(ciphertext)} where keyID is the Tink primary key ID.
+   * <p>Format: {@code ENC:keyID:Base64(ciphertext)}.
    *
-   * <p>The key ID is formatted as an unsigned 64-bit integer using {@code Long.toUnsignedString()}
-   * to correctly handle values greater than {@code Long.MAX_VALUE} (which appear as negative when
-   * stored in Java's signed {@code long} type).
+   * <p>The key ID is the one Tink wrote into the ciphertext itself (its 5-byte output prefix), not
+   * a second read of the keyset primary: a rotation between the two reads could otherwise name a
+   * key that did not encrypt the value (#1551). It is written as an unsigned decimal.
+   *
+   * <p>Before encrypting, an overdue keyset version check runs and is awaited (bounded), so a node
+   * idle for a while does not write under a primary a peer has since replaced (#1551).
    *
    * <p>This prefix allows reliable detection of encrypted values vs plaintext (e.g., PEM keys). The
    * key ID enables future SQL queries to identify records encrypted with specific keys for key
@@ -131,7 +135,7 @@ public class EncryptionService implements EncryptionOperations {
    *     ciphertext without a live keyset. AEAD failures after initialization never fall back to
    *     plaintext.
    * @throws IllegalStateException if encryption is initialized but AEAD encryption fails or the
-   *     primary key ID cannot be retrieved
+   *     ciphertext carries no Tink output prefix
    */
   public String encrypt(String plaintext) {
     if (plaintext == null) {
@@ -145,14 +149,17 @@ public class EncryptionService implements EncryptionOperations {
       logger.debug("Value already encrypted, skipping re-encryption");
       return plaintext;
     }
+    keyManager.refreshKeysetBeforeEncryptIfOverdue();
     try {
       Aead aead = keyManager.getAeadPrimitive();
       byte[] ct = aead.encrypt(plaintext.getBytes(StandardCharsets.UTF_8), null);
+      Long keyId = tinkOutputPrefixKeyId(ct);
+      if (keyId == null) {
+        throw new IllegalStateException(
+            "Ciphertext carries no Tink output prefix; cannot name the key that encrypted it");
+      }
       String encryptedBase64 = Base64.getEncoder().encodeToString(ct);
-
-      long keyId = keyManager.getCurrentPrimaryKeyId();
-      String keyIdStr = Long.toUnsignedString(keyId);
-      return "ENC:" + keyIdStr + ":" + encryptedBase64;
+      return "ENC:" + Long.toUnsignedString(keyId) + ":" + encryptedBase64;
     } catch (GeneralSecurityException | IllegalStateException e) {
       logger.error("Encryption failed", e);
       throw new IllegalStateException("Encryption failed", e);
@@ -303,6 +310,35 @@ public class EncryptionService implements EncryptionOperations {
     throw new IllegalStateException(
         "Decryption failed for kid " + kidLabel + " after reload budget (fail-closed)",
         originalException);
+  }
+
+  /** Tink output prefix: one version byte {@code 0x01} then the 4-byte big-endian key id. */
+  private static final int TINK_OUTPUT_PREFIX_SIZE = 5;
+
+  private static final byte TINK_START_BYTE = 0x01;
+
+  /**
+   * Reads the key id Tink wrote at the start of a ciphertext (its {@code TINK} output prefix).
+   *
+   * <p>This id is the key that really encrypted the bytes, whatever the {@code ENC:} text or a
+   * companion key-id column says (#1551). Keys made from the {@code AES256_GCM} template use this
+   * prefix.
+   *
+   * @param ciphertext raw Tink ciphertext bytes
+   * @return the unsigned key id, or {@code null} when the bytes do not start with a {@code TINK}
+   *     output prefix
+   */
+  public static Long tinkOutputPrefixKeyId(byte[] ciphertext) {
+    if (ciphertext == null
+        || ciphertext.length < TINK_OUTPUT_PREFIX_SIZE
+        || ciphertext[0] != TINK_START_BYTE) {
+      return null;
+    }
+    long id = 0L;
+    for (int i = 1; i < TINK_OUTPUT_PREFIX_SIZE; i++) {
+      id = (id << 8) | (ciphertext[i] & 0xFFL);
+    }
+    return id;
   }
 
   /**

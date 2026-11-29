@@ -96,6 +96,8 @@ class KeyRotationServiceIntegrationTest {
 
   @MockitoBean private KeyUsageVerificationService keyUsageVerificationService;
 
+  @MockitoBean private KeyRetirementCrossCheckService retirementCrossCheck;
+
   @Autowired private KeyRotationService keyRotationService;
 
   @Autowired private EncryptionKeyRepository keyRepository;

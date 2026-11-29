@@ -38,6 +38,7 @@ class KeyRotationServiceRotationDisabledTest {
   @Mock private AuditLogService auditLogService;
   @Mock private EncryptionKeyMigrationScopeService migrationScopeService;
   @Mock private KeyUsageVerificationService keyUsageVerificationService;
+  @Mock private KeyRetirementCrossCheckService retirementCrossCheck;
   @Mock private PlatformTransactionManager transactionManager;
 
   @Test
@@ -53,6 +54,7 @@ class KeyRotationServiceRotationDisabledTest {
             auditLogService,
             migrationScopeService,
             keyUsageVerificationService,
+            retirementCrossCheck,
             transactionManager);
 
     EncryptionLifecycleDisabledException ex =
