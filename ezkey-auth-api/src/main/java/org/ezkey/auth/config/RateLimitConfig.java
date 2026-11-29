@@ -85,15 +85,29 @@ public class RateLimitConfig {
   }
 
   /**
+   * One process-wide telemetry for the fail-IP ceilings and cache overflow, so the overflow WARN is
+   * rate-limited across both endpoints (#1361).
+   *
+   * @param meterRegistry Micrometer registry
+   * @return rate-limit telemetry
+   */
+  @Bean
+  public RateLimitTelemetry rateLimitTelemetry(MeterRegistry meterRegistry) {
+    return new RateLimitTelemetry(meterRegistry);
+  }
+
+  /**
    * Shared respond budgets: fail-IP (filter, refunded after ownership) and per-id after ownership
    * (#912 C1, #918).
    *
    * @param properties rate-limit properties
+   * @param telemetry fail-IP and overflow counters (#1361)
    * @return respond rate-limit service
    */
   @Bean
-  public AuthRespondRateLimitService authRespondRateLimitService(RateLimitProperties properties) {
-    return new AuthRespondRateLimitService(properties);
+  public AuthRespondRateLimitService authRespondRateLimitService(
+      RateLimitProperties properties, RateLimitTelemetry telemetry) {
+    return new AuthRespondRateLimitService(properties, telemetry);
   }
 
   /**
@@ -101,11 +115,13 @@ public class RateLimitConfig {
    * proof (#1124).
    *
    * @param properties rate-limit properties
+   * @param telemetry fail-IP and overflow counters (#1361)
    * @return pending rate-limit service
    */
   @Bean
-  public AuthPendingRateLimitService authPendingRateLimitService(RateLimitProperties properties) {
-    return new AuthPendingRateLimitService(properties);
+  public AuthPendingRateLimitService authPendingRateLimitService(
+      RateLimitProperties properties, RateLimitTelemetry telemetry) {
+    return new AuthPendingRateLimitService(properties, telemetry);
   }
 
   /**

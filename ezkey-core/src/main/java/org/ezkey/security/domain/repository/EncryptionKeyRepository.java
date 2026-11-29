@@ -17,6 +17,7 @@ import org.ezkey.security.domain.entity.EncryptionKey;
 import org.ezkey.security.domain.entity.EncryptionKey.KeyStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -157,4 +158,33 @@ public interface EncryptionKeyRepository
    */
   @Query("SELECT COUNT(k) > 0 FROM EncryptionKey k WHERE k.keyStatus = 'PENDING'")
   boolean existsPendingKey();
+
+  /**
+   * Insert a key metadata row unless one with the same key ID already exists.
+   *
+   * <p>Startup keyset sync on an empty table can run on two Admin API instances at once (HA
+   * restart). The expected race is settled in SQL (ADR-0020, #747): the second insert is a no-op
+   * instead of a duplicate-key error, then both callers read the committed row.
+   *
+   * @param keyId Tink key ID
+   * @param status initial status name (PRIMARY or ENABLED)
+   * @param algorithm keyset algorithm
+   * @param at introduction and creation time
+   * @param createdBy job or admin that introduced the key
+   * @return 1 when this call inserted the row, 0 when it already existed
+   */
+  @Modifying
+  @Query(
+      value =
+          "INSERT INTO ezkey_encryption_key (key_id, key_status, algorithm, introduced_at,"
+              + " records_encrypted, records_reencrypted, created_by, created_at)"
+              + " VALUES (:keyId, :status, :algorithm, :at, 0, 0, :createdBy, :at)"
+              + " ON CONFLICT (key_id) DO NOTHING",
+      nativeQuery = true)
+  int insertIfAbsent(
+      @Param("keyId") long keyId,
+      @Param("status") String status,
+      @Param("algorithm") String algorithm,
+      @Param("at") OffsetDateTime at,
+      @Param("createdBy") String createdBy);
 }
