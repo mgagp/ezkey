@@ -27,6 +27,9 @@ quality_gate_require_bash4 || exit $?
 
 QUALITY_GATE_RESTORE_TIMEOUT_S="${QUALITY_GATE_RESTORE_TIMEOUT_S:-180}"
 QUALITY_GATE_RESTORE_POLL_S="${QUALITY_GATE_RESTORE_POLL_S:-5}"
+# Docker Desktop on macOS: the Linux VM clock can lag the host by a few seconds, so container
+# times (FinishedAt, docker events) are compared with a host timestamp moved back by this much.
+QUALITY_GATE_CLOCK_SKEW_S="${QUALITY_GATE_CLOCK_SKEW_S:-5}"
 
 # Epoch milliseconds for phase timing.
 # GNU date supports %3N; BSD date on macOS does not — it often prints a literal "N"
@@ -50,6 +53,26 @@ now_ms() {
   # Last resort: whole seconds as ms (duration math still works; lower precision).
   echo "[quality-gate] now_ms: falling back to whole-second precision (no GNU %3N / python3 / node)" >&2
   printf '%s\n' "$(($(date +%s) * 1000))"
+}
+
+# Move an ISO-8601 UTC timestamp (YYYY-MM-DDTHH:MM:SSZ) back by QUALITY_GATE_CLOCK_SKEW_S.
+# GNU date (-d) or BSD date (-j -f); if neither parses it, warn and print it unchanged
+# (never empty: an empty --since would widen the window to all history).
+quality_gate_iso_minus_skew() {
+  local iso="$1" secs="${QUALITY_GATE_CLOCK_SKEW_S:-5}" epoch=""
+  if [[ -z "$iso" || ! "$secs" =~ ^[0-9]+$ || "$secs" -eq 0 ]]; then
+    printf '%s\n' "$iso"
+    return 0
+  fi
+  epoch="$(date -u -d "$iso" +%s 2>/dev/null || date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$iso" +%s 2>/dev/null || true)"
+  if [[ ! "$epoch" =~ ^[0-9]+$ ]]; then
+    echo "[quality-gate] warning: cannot parse ${iso} for clock-skew backoff; using it unchanged" >&2
+    printf '%s\n' "$iso"
+    return 0
+  fi
+  epoch=$((epoch - secs))
+  date -u -d "@${epoch}" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null \
+    || date -u -r "${epoch}" +%Y-%m-%dT%H:%M:%SZ
 }
 
 # Match needle in docker logs without grep -q.
@@ -184,8 +207,8 @@ wait_replicas_healthy() {
 #
 # Prints proven kill as name|proofPath|iso on stdout when found; empty otherwise.
 # Both proof paths require SIGKILL (exit 137) inside the elective window, i.e. after
-# ELECTIVE_STARTED_AT (not GATE_STARTED_AT — preflight stop_stacks emits die for
-# admin-api replicas) (#757 item 4):
+# ELECTIVE_STARTED_AT minus QUALITY_GATE_CLOCK_SKEW_S (not GATE_STARTED_AT — preflight
+# stop_stacks emits die for admin-api replicas minutes earlier) (#757 item 4):
 # - State.Status=exited: ExitCode=137 and FinishedAt >= ELECTIVE_STARTED_AT; name must
 #   match the "Crashing container:" log when the log names one.
 # - docker-die fallback: die event in the window + that log name (required) + exit 137.
@@ -195,7 +218,7 @@ wait_replicas_healthy() {
 prove_shedlock_kill() {
   local expected="${1:-}"
   local name state status ecode finished events_out line since until_iso ename
-  since="${ELECTIVE_STARTED_AT:-}"
+  since="$(quality_gate_iso_minus_skew "${ELECTIVE_STARTED_AT:-}")"
   for name in ezkey-admin-api-1 ezkey-admin-api-2; do
     state="$(docker inspect -f '{{.State.Status}}|{{.State.ExitCode}}|{{.State.FinishedAt}}' "$name" 2>/dev/null || echo missing)"
     IFS='|' read -r status ecode finished <<<"$state"

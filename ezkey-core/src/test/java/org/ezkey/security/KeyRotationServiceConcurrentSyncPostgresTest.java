@@ -10,6 +10,9 @@
 package org.ezkey.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -20,6 +23,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.ezkey.audit.domain.entity.AuditLog;
 import org.ezkey.audit.service.AuditLogService;
 import org.ezkey.config.TinkProperties;
 import org.ezkey.security.domain.entity.EncryptionKey;
@@ -140,5 +144,8 @@ class KeyRotationServiceConcurrentSyncPostgresTest {
         .isEqualTo(EncryptionKey.KeyStatus.PRIMARY);
     // Settled by INSERT … ON CONFLICT DO NOTHING: Hibernate never sees SQLState 23505.
     assertThat(output.getAll()).doesNotContain("23505").doesNotContain("duplicate key");
+    // The loser sees its no-op insert and stops: one save path, one audit event.
+    assertThat(output.getAll()).contains("synchronized by another Admin API instance");
+    verify(auditLogService, times(1)).log(any(AuditLog.class));
   }
 }

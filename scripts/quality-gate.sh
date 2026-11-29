@@ -93,7 +93,10 @@ done
 SHORT_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 FULL_SHA="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
 UTC_STAMP="$(date -u +"%Y%m%dT%H%M%SZ")"
-RUN_DIR="${QUALITY_GATE_OUTPUT_DIR:-$REPO_ROOT/logs/quality-gate}/${UTC_STAMP}-${SHORT_SHA}"
+OUTPUT_PARENT="${QUALITY_GATE_OUTPUT_DIR:-$REPO_ROOT/logs/quality-gate}"
+# Absolute, so phases that cd elsewhere (Playwright artifacts) still write into the run dir.
+mkdir -p "$OUTPUT_PARENT" && OUTPUT_PARENT="$(cd "$OUTPUT_PARENT" && pwd)"
+RUN_DIR="$OUTPUT_PARENT/${UTC_STAMP}-${SHORT_SHA}"
 mkdir -p "$RUN_DIR/phases" "$RUN_DIR/churn" "$RUN_DIR/health"
 PHASE_TSV="$RUN_DIR/phases.tsv"
 : >"$PHASE_TSV"

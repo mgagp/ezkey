@@ -397,7 +397,7 @@ jobs:
       # #757 item 5: the one stack-free class in ezkey-tests (ShedLock replica mapping used by
       # the quality gate's kill proof); the rest of the module needs the Docker stack.
       - name: ShedLock replica-mapping unit test (stack-free, #757)
-        run: mvn -B -ntp test -pl ezkey-tests -Dtest=ShedLockTestHelperMappingTest -Dsurefire.failIfNoSpecifiedTests=false
+        run: mvn -B -ntp test -pl ezkey-tests -Dtest=ShedLockTestHelperMappingTest
 
       - name: Bootstrap-init idempotency (null-token / disabled → exit 0)
         run: bash docker/bootstrap-init/bootstrap-init-idempotent-test.sh

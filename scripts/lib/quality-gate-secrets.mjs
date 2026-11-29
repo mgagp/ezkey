@@ -472,12 +472,12 @@ function redactKvForms(text, note) {
     (k) => `${k}=***REDACTED***`,
   );
   // Key names longer than the \w{0,80} stem bound (`<82×a>Password=hunter2`) have no
-  // word boundary before the keyword: match the keyword itself followed by `=`, with no
-  // leading \b and no prefix quantifier, so the scan stays linear (#757 item 1).
-  // Values already redacted above are skipped by isMaskedOrNonSecretValue.
+  // word boundary before the keyword: match the keyword itself followed by `=`, only where
+  // more than 80 word chars precede it (shorter keys were judged above with their full name
+  // and its exclusions). Fixed-length lookbehind, no prefix quantifier: linear (#757 item 1).
   out = apply(
     out,
-    new RegExp(`(${CREDENTIAL_KEYWORD})\\s*=\\s*(${KV_BARE_VALUE})`, 'gi'),
+    new RegExp(`(?<=\\w{81})(${CREDENTIAL_KEYWORD})\\s*=\\s*(${KV_BARE_VALUE})`, 'gi'),
     (k) => `${k}=***REDACTED***`,
   );
   return out;

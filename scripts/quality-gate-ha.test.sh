@@ -539,10 +539,26 @@ all_healthy
 echo 'Crashing container: ezkey-admin-api-2' >"$RUN_DIR/phases/elective-tests.log"
 : >"$RUN_DIR/findings-extra.txt"
 set_replica ezkey-admin-api-2 exited none 1
-echo '2026-10-11T00:59:59.999999999Z' >"$FAKE_DOCKER_STATE/ezkey-admin-api-2.finished"
+echo '2026-10-11T00:59:50.999999999Z' >"$FAKE_DOCKER_STATE/ezkey-admin-api-2.finished"
 restore_after_elective || true
-assert_eq "$HA_INVALID" "1" "exited before ELECTIVE_STARTED_AT → HA_INVALID"
-assert_eq "$SHEDLOCK_PROOF_PATH" "" "exited before ELECTIVE_STARTED_AT → no proof path"
+assert_eq "$HA_INVALID" "1" "exited 10 s before ELECTIVE_STARTED_AT → HA_INVALID"
+assert_eq "$SHEDLOCK_PROOF_PATH" "" "exited 10 s before ELECTIVE_STARTED_AT → no proof path"
+
+# A few seconds early on the container clock is VM skew (Docker Desktop macOS), not a stale exit.
+all_healthy
+echo 'Crashing container: ezkey-admin-api-2' >"$RUN_DIR/phases/elective-tests.log"
+set_replica ezkey-admin-api-2 exited none 1
+echo '2026-10-11T00:59:57.000000000Z' >"$FAKE_DOCKER_STATE/ezkey-admin-api-2.finished"
+restore_after_elective
+assert_eq "$SHEDLOCK_PROOF_PATH" "State.Status=exited" "exited 3 s early (clock skew ≤ 5 s) → proven"
+
+# Clock-skew helper: −5 s by default; unparsable input comes back unchanged (never empty).
+assert_eq "$(quality_gate_iso_minus_skew 2026-10-11T01:00:00Z)" "2026-10-11T00:59:55Z" \
+  "iso_minus_skew moves back 5 s"
+assert_eq "$(QUALITY_GATE_CLOCK_SKEW_S=0 quality_gate_iso_minus_skew 2026-10-11T01:00:00Z)" \
+  "2026-10-11T01:00:00Z" "iso_minus_skew 0 → unchanged"
+assert_eq "$(quality_gate_iso_minus_skew not-a-date 2>/dev/null)" "not-a-date" \
+  "iso_minus_skew unparsable → unchanged"
 
 # Same second as the elective start still counts (second precision, nanoseconds dropped).
 all_healthy
