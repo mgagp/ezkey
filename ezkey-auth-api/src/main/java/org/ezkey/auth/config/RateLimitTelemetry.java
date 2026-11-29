@@ -130,9 +130,19 @@ public final class RateLimitTelemetry {
       return;
     }
     long suppressed = suppressedSinceWarn.getAndSet(0);
+    if (suppressed == 0) {
+      LOG.warn(
+          "Rate-limit cache full: {} {} holds {} resident keys, new keys share one overflow bucket"
+              + " (next warning in 1 min at most)",
+          endpoint,
+          cache,
+          maxEntries);
+      return;
+    }
     LOG.warn(
         "Rate-limit cache full: {} {} holds {} resident keys, new keys share one overflow bucket"
-            + " ({} other overflow hits since the previous warning; next warning in 1 min at most)",
+            + " ({} overflow hits not logged since the previous warning; next warning in 1 min at"
+            + " most)",
         endpoint,
         cache,
         maxEntries,

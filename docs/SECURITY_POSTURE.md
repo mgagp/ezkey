@@ -291,7 +291,10 @@ See [`../product-docs/global/normative-posture.md`](../product-docs/global/norma
   until a shared rate-limit store exists.
 - **2026-11-29 (#1361):** IPv6 key scope differs per Auth API endpoint, on purpose.
   - **`pending` and `respond`** charge their unproven-call IP ceilings (60 / 1 min and 30 / 1 min
-    in the Docker profiles) per **IPv6 /64**: one host usually controls its whole /64 and could
+    in the Docker profiles) per **IPv6 /64** under the Docker key strategies
+    (`pending.key-strategy=enrollment-id`, `respond.key-strategy=auth-attempt-id`; with
+    `client-ip` they fall back to the generic per-address bucket, without /64 grouping or the
+    counters below): one host usually controls its whole /64 and could
     otherwise rotate addresses inside it to reset a per-address budget. Proven calls refund the
     token, so a shared prefix (office, carrier) is charged only for unproven calls. IPv4 and
     IPv4-mapped IPv6 stay whole.

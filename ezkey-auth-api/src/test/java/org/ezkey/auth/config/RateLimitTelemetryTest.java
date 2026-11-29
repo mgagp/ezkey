@@ -78,12 +78,13 @@ class RateLimitTelemetryTest {
     clock.addAndGet(Duration.ofSeconds(59).toNanos());
     telemetry.overflow("pending", "fail-ip", 100_000);
     assertThat(warnings()).hasSize(1);
+    assertThat(warnings().get(0).getFormattedMessage()).doesNotContain("previous warning");
 
     clock.addAndGet(Duration.ofSeconds(1).toNanos());
     telemetry.overflow("pending", "fail-ip", 100_000);
     assertThat(warnings()).hasSize(2);
     assertThat(warnings().get(1).getFormattedMessage())
-        .contains("2 other overflow hits since the previous warning");
+        .contains("2 overflow hits not logged since the previous warning");
 
     assertThat(overflowCount("pending", "fail-ip")).isEqualTo(3);
     assertThat(overflowCount("respond", "fail-ip")).isEqualTo(1);

@@ -117,7 +117,7 @@ Unauthenticated public operations (`GET /api/v1/public/instance-info`) declare n
 
 Rate-limit **429** on `bind` / `verify` / enrolled `instance-info` / `pending` / `respond` is emitted by the servlet filter: **empty body**, `Retry-After` in seconds. It is not a Problem Details document.
 
-**IPv6 key scope (#1361):** the unproven-call IP ceilings of `pending` and `respond` group IPv6 clients by their **/64**; `verify`, `bind` and enrolled `instance-info` key on the full address (**/128**), because they already require a secret and a /64 can be a whole office or carrier. IPv4 and IPv4-mapped IPv6 are never aggregated. Buckets are per API node, so 2 nodes allow up to twice the configured ceiling. Rationale, counters and overflow behaviour: [`SECURITY_POSTURE.md`](SECURITY_POSTURE.md) § Observability.
+**IPv6 key scope (#1361):** the unproven-call IP ceilings of `pending` and `respond` group IPv6 clients by their **/64** (with the Docker key strategies `enrollment-id` and `auth-attempt-id`; a `client-ip` strategy keys on the full address); `verify`, `bind` and enrolled `instance-info` key on the full address (**/128**), because they already require a secret and a /64 can be a whole office or carrier. IPv4 and IPv4-mapped IPv6 are never aggregated. Buckets are per API node, so 2 nodes allow up to twice the configured ceiling. Rationale, counters and overflow behaviour: [`SECURITY_POSTURE.md`](SECURITY_POSTURE.md) § Observability.
 
 Unsupported HTTP methods on a mapped path return **405** Problem Details (`type` `https://ezkey.io/problems/auth/method-not-allowed`) with an `Allow` header listing the supported methods. They are not mapped as **500**.
 
