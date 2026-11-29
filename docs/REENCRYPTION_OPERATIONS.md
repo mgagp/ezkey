@@ -42,6 +42,25 @@ replaces a full-table-scan pattern that degraded as ciphertext columns grew. See
 [ENCRYPTION_KEY_ROTATION_IMPLEMENTATION.md §4.4.2](./ENCRYPTION_KEY_ROTATION_IMPLEMENTATION.md#442-why-include-key-id)
 for the ciphertext prefix format this column is derived from.
 
+### 1.3 Ciphertext cross-check before auto-disable (#1551)
+
+The `ENC:{keyId}:` prefix is written from the key id Tink embeds in the ciphertext (its 5-byte
+output prefix: `0x01` + 4-byte key id), not from a second read of the keyset primary, so the
+prefix always names the key that encrypted the value. Rows written earlier can still disagree
+with their key-id column. Before `KeyRotationService.cleanupOldKeys` disables a `DRAINED` key,
+`KeyRetirementCrossCheckService` scans the four targets for rows whose prefix or embedded id names
+that key, whatever the column says. Any match (or a scan error) keeps the key enabled
+(fail-closed), logs one WARN per target with the count (key ids only), and realigns each matched
+row to its embedded id: column and `ENC:` text change, ciphertext bytes do not. The normal batch
+then migrates the rows that really use the key; the next rotation's cleanup tries again. Rows
+whose embedded id names a key that is already `DISABLED` are reported, not repaired. The Admin UI
+verdict stays column-based: after realignment it is truthful without a prefix scan per page load.
+
+An Admin, Auth or Integration node idle for longer than `version-check-interval` checks the keyset
+version synchronously (bounded wait of 2 s, on the version-check thread) before its next encrypt,
+so it does not write under a primary a peer has replaced. On timeout it encrypts with the cached
+keyset and logs a WARN; the cross-check above remains the backstop.
+
 **Drained vs parallelism:** “Drained” (no tracked ciphertext rows and no incomplete migration batches for that old key) is **orthogonal** to parallel workers. Table-level serialization avoids same-row contention across column batches; it does not replace checking batch queue state for lifecycle eligibility.
 
 ---

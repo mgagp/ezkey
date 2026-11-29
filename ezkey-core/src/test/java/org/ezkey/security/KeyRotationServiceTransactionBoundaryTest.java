@@ -77,6 +77,8 @@ class KeyRotationServiceTransactionBoundaryTest {
 
   @MockitoBean private KeyUsageVerificationService keyUsageVerificationService;
 
+  @MockitoBean private KeyRetirementCrossCheckService retirementCrossCheck;
+
   @Autowired private KeyRotationService keyRotationService;
 
   @BeforeEach

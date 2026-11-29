@@ -23,9 +23,12 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import org.ezkey.config.TinkProperties;
@@ -83,6 +86,9 @@ public class TinkKeyManager implements KeyManagementOperations {
    * ezkey.encryption.keyset.version-check-interval}; values above five seconds are clamped.
    */
   private static final long DATABASE_CHECK_INTERVAL_MS = 5000;
+
+  /** Longest wait for the version check that runs before an overdue encrypt (#1551). */
+  static final long PRE_ENCRYPT_CHECK_WAIT_MS = 2000;
 
   private final TinkProperties properties;
   private final KeysetBlobRepository keysetBlobRepository;
@@ -486,21 +492,15 @@ public class TinkKeyManager implements KeyManagementOperations {
    * <p>Version checks and reloads run outside the read lock so encrypt/decrypt hot paths stay
    * concurrent. Reload acquires the write lock only when a newer keyset is detected.
    */
-  private void scheduleKeysetVersionCheckIfDue() {
-    if (CHECKING_DATABASE.get()) {
-      return;
-    }
-
+  private Future<?> scheduleKeysetVersionCheckIfDue() {
     long now = System.currentTimeMillis();
-    if ((now - lastDatabaseCheckTime) < databaseCheckIntervalMs()) {
-      return;
+    if (CHECKING_DATABASE.get()
+        || (now - lastDatabaseCheckTime) < databaseCheckIntervalMs()
+        || !keysetCheckScheduled.compareAndSet(false, true)) {
+      return null;
     }
-    if (!keysetCheckScheduled.compareAndSet(false, true)) {
-      return;
-    }
-
     lastDatabaseCheckTime = now;
-    keysetCheckExecutor.execute(() -> {
+    return keysetCheckExecutor.submit(() -> {
       try {
         CHECKING_DATABASE.set(true);
         checkAndReloadKeysetIfNeeded();
@@ -638,6 +638,32 @@ public class TinkKeyManager implements KeyManagementOperations {
       checkAndReloadKeysetIfNeeded();
     } finally {
       CHECKING_DATABASE.set(false);
+    }
+  }
+
+  /**
+   * Before an encrypt, runs an overdue keyset version check and waits for it (#1551).
+   *
+   * <p>Else a node idle past the interval encrypts under a primary a peer may have replaced and
+   * disabled. The query stays on the check thread (encrypt often runs in a JPA flush). Fail-open:
+   * on timeout or failure, cached keyset + WARN; the retirement cross-check is the backstop.
+   */
+  void refreshKeysetBeforeEncryptIfOverdue() {
+    if (!isInitialized()
+        || keysetLock.isWriteLockedByCurrentThread()
+        || keysetLock.getReadHoldCount() > 0) {
+      return; // a reload needs the write lock: waiting here would only run into the timeout
+    }
+    Future<?> check = scheduleKeysetVersionCheckIfDue();
+    if (check == null) {
+      return;
+    }
+    try {
+      check.get(PRE_ENCRYPT_CHECK_WAIT_MS, TimeUnit.MILLISECONDS);
+    } catch (TimeoutException | ExecutionException e) {
+      logger.warn("Keyset check before encrypt incomplete, using cached keyset: {}", e.toString());
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
     }
   }
 

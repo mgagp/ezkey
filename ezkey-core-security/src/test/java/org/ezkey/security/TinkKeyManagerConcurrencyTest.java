@@ -171,6 +171,70 @@ class TinkKeyManagerConcurrencyTest {
   }
 
   @Test
+  @DisplayName("idle node: the first encrypt after a peer rotation uses the peer's primary (#1551)")
+  void encrypt_onIdleNodeWithOverdueCheck_reloadsBeforeEncrypting(@TempDir Path tempDir)
+      throws Exception {
+    Path masterKeyPath = tempDir.resolve("master.key");
+    Path keysetPath = tempDir.resolve("keyset.json.encrypted");
+    writeMasterKey(masterKeyPath);
+
+    AtomicReference<KeysetBlob> storedBlob = new AtomicReference<>();
+    KeysetBlobRepository repository = versionedRepository(storedBlob);
+
+    TinkKeyManager manager =
+        initializeManager(
+            masterKeyPath, keysetPath, TinkProperties.Keyset.StorageMode.DATABASE, repository);
+    long primaryAtStartup = manager.getCurrentPrimaryKeyId();
+    manager.saveKeysetToDatabase("TEST_INIT");
+    KeysetBlob stalePrimaryBlob = copyBlob(storedBlob.get());
+    long rotatedPrimary = manager.rotateKey();
+    KeysetBlob rotatedBlob = copyBlob(storedBlob.get());
+
+    // This node is idle on the old primary; a peer has published the rotated keyset since.
+    storedBlob.set(stalePrimaryBlob);
+    manager.loadKeysetFromDatabase();
+    storedBlob.set(rotatedBlob);
+    manager.setDatabaseKeysetVersionForTests(stalePrimaryBlob.getVersion());
+    manager.resetDatabaseCheckThrottleForTests();
+    assertEquals(primaryAtStartup, manager.getCurrentPrimaryKeyId());
+
+    ObjectProvider<TinkProperties> noProperties = emptyProvider();
+    ObjectProvider<org.ezkey.security.domain.repository.EncryptionKeyRepository> noRepository =
+        emptyProvider();
+    EncryptionService encryptionService =
+        new EncryptionService(manager, noProperties, noRepository);
+
+    String encrypted = encryptionService.encrypt("first write after idle");
+
+    assertEquals(rotatedPrimary, encryptionService.parseKeyIdFromPrefix(encrypted));
+    assertEquals("first write after idle", encryptionService.decrypt(encrypted));
+    manager.shutdownKeysetCheckExecutor();
+  }
+
+  @Test
+  @DisplayName("pre-encrypt check is skipped while the last check is fresh (#1551)")
+  void refreshKeysetBeforeEncryptIfOverdue_whenFresh_doesNotQuery(@TempDir Path tempDir)
+      throws Exception {
+    Path masterKeyPath = tempDir.resolve("master.key");
+    Path keysetPath = tempDir.resolve("keyset.json.encrypted");
+    writeMasterKey(masterKeyPath);
+    AtomicReference<KeysetBlob> storedBlob = new AtomicReference<>();
+    KeysetBlobRepository repository = versionedRepository(storedBlob);
+    TinkKeyManager manager =
+        initializeManager(
+            masterKeyPath, keysetPath, TinkProperties.Keyset.StorageMode.DATABASE, repository);
+
+    Mockito.clearInvocations(repository);
+    manager.resetDatabaseCheckThrottleForTests();
+
+    manager.refreshKeysetBeforeEncryptIfOverdue(); // overdue: one query
+    manager.refreshKeysetBeforeEncryptIfOverdue(); // fresh: none
+
+    Mockito.verify(repository, Mockito.times(1)).findVersion();
+    manager.shutdownKeysetCheckExecutor();
+  }
+
+  @Test
   @DisplayName("addKeyWithoutPromotion allows concurrent getAeadPrimitive readers")
   void addKeyWithoutPromotion_whileConcurrentReaders_allSucceed(@TempDir Path tempDir)
       throws Exception {
@@ -551,5 +615,12 @@ class TinkKeyManagerConcurrencyTest {
     void close() {
       manager.shutdownKeysetCheckExecutor();
     }
+  }
+
+  @SuppressWarnings("unchecked")
+  private static <T> ObjectProvider<T> emptyProvider() {
+    ObjectProvider<T> provider = Mockito.mock(ObjectProvider.class);
+    when(provider.getIfAvailable()).thenReturn(null);
+    return provider;
   }
 }

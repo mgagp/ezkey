@@ -7,16 +7,23 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.when;
 
 import com.google.crypto.tink.Aead;
+import com.google.crypto.tink.KeyTemplates;
+import com.google.crypto.tink.KeysetHandle;
+import com.google.crypto.tink.RegistryConfiguration;
+import com.google.crypto.tink.aead.AeadConfig;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import org.ezkey.config.TinkProperties;
 import org.ezkey.security.domain.repository.EncryptionKeyRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -61,7 +68,7 @@ class EncryptionServiceTest {
   @Test
   void testEncrypt() throws Exception {
     String plaintext = "test-data-123";
-    byte[] ciphertext = "encrypted-bytes".getBytes(StandardCharsets.UTF_8);
+    byte[] ciphertext = tinkCiphertext(TEST_KEY_ID);
     String ciphertextBase64 = Base64.getEncoder().encodeToString(ciphertext);
 
     when(aead.encrypt(any(byte[].class), any())).thenReturn(ciphertext);
@@ -231,10 +238,7 @@ class EncryptionServiceTest {
   void testRoundTripEncryptionDecryption() throws Exception {
     String plaintext = "sensitive-data-123";
     byte[] plaintextBytes = plaintext.getBytes(StandardCharsets.UTF_8);
-    String ciphertextBase64 =
-        Base64.getEncoder()
-            .encodeToString("dummy-ciphertext-for-test".getBytes(StandardCharsets.UTF_8));
-    byte[] ciphertext = Base64.getDecoder().decode(ciphertextBase64);
+    byte[] ciphertext = tinkCiphertext(TEST_KEY_ID);
 
     when(aead.encrypt(plaintextBytes, null)).thenReturn(ciphertext);
     when(aead.decrypt(any(byte[].class), any())).thenReturn(plaintextBytes);
@@ -403,5 +407,81 @@ class EncryptionServiceTest {
 
     assertNotNull(keyId);
     assertEquals(0L, keyId);
+  }
+
+  @Test
+  @DisplayName("ENC: prefix names the key embedded by Tink, not a second primary read (#1551)")
+  void encrypt_prefixComesFromTinkOutputPrefix_evenIfPrimaryChangedMeanwhile() throws Exception {
+    long encryptingKey = 3_000_000_000L; // above Integer.MAX_VALUE: unsigned formatting
+    // A rotation lands between the primitive and a primary read: the primary now says another key.
+    when(keyManager.getCurrentPrimaryKeyId()).thenReturn(TEST_KEY_ID);
+    when(aead.encrypt(any(byte[].class), any())).thenReturn(tinkCiphertext(encryptingKey));
+
+    String result = encryptionService.encrypt("value");
+
+    assertTrue(result.startsWith("ENC:3000000000:"), result);
+    assertEquals(encryptingKey, encryptionService.parseKeyIdFromPrefix(result));
+  }
+
+  @Test
+  @DisplayName("encrypt fails closed when the ciphertext has no Tink output prefix (#1551)")
+  void encrypt_withoutTinkOutputPrefix_failsClosed() throws Exception {
+    when(aead.encrypt(any(byte[].class), any()))
+        .thenReturn("raw-ciphertext-without-prefix".getBytes(StandardCharsets.UTF_8));
+
+    assertThrows(IllegalStateException.class, () -> encryptionService.encrypt("value"));
+  }
+
+  @Test
+  @DisplayName("encrypt runs the overdue keyset check before taking the primitive (#1551)")
+  void encrypt_refreshesOverdueKeysetBeforePrimitive() throws Exception {
+    when(aead.encrypt(any(byte[].class), any())).thenReturn(tinkCiphertext(TEST_KEY_ID));
+
+    encryptionService.encrypt("value");
+
+    InOrder order = inOrder(keyManager);
+    order.verify(keyManager).refreshKeysetBeforeEncryptIfOverdue();
+    order.verify(keyManager).getAeadPrimitive();
+  }
+
+  @Test
+  @DisplayName("tinkOutputPrefixKeyId reads the 4-byte big-endian id after 0x01, else null")
+  void tinkOutputPrefixKeyId_parsesTinkPrefixOnly() {
+    assertEquals(
+        4_294_967_295L, EncryptionService.tinkOutputPrefixKeyId(tinkCiphertext(0xFFFFFFFFL)));
+    assertEquals(TEST_KEY_ID, EncryptionService.tinkOutputPrefixKeyId(tinkCiphertext(TEST_KEY_ID)));
+    assertNull(EncryptionService.tinkOutputPrefixKeyId(null));
+    assertNull(EncryptionService.tinkOutputPrefixKeyId(new byte[] {1, 0, 0, 1}));
+    byte[] legacy = tinkCiphertext(TEST_KEY_ID);
+    legacy[0] = 0;
+    assertNull(EncryptionService.tinkOutputPrefixKeyId(legacy));
+  }
+
+  @Test
+  @DisplayName("Real Tink AES256_GCM ciphertext: embedded id equals the keyset primary")
+  void tinkOutputPrefixKeyId_matchesRealKeysetPrimary() throws Exception {
+    AeadConfig.register();
+    KeysetHandle handle = KeysetHandle.generateNew(KeyTemplates.get("AES256_GCM"));
+    Aead real = handle.getPrimitive(RegistryConfiguration.get(), Aead.class);
+
+    byte[] ct = real.encrypt("x".getBytes(StandardCharsets.UTF_8), null);
+
+    assertEquals(
+        Integer.toUnsignedLong(handle.getPrimary().getId()),
+        EncryptionService.tinkOutputPrefixKeyId(ct));
+  }
+
+  /** Fake ciphertext with a Tink output prefix for {@code keyId} and a 28-byte body. */
+  private static byte[] tinkCiphertext(long keyId) {
+    byte[] ct = new byte[33];
+    ct[0] = 1;
+    ct[1] = (byte) (keyId >>> 24);
+    ct[2] = (byte) (keyId >>> 16);
+    ct[3] = (byte) (keyId >>> 8);
+    ct[4] = (byte) keyId;
+    for (int i = 5; i < ct.length; i++) {
+      ct[i] = (byte) i;
+    }
+    return ct;
   }
 }
