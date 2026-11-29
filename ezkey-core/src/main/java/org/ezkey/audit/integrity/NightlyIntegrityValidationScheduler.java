@@ -14,7 +14,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.atomic.AtomicLong;
+import net.javacrumbs.shedlock.core.LockConfiguration;
+import net.javacrumbs.shedlock.core.LockProvider;
+import net.javacrumbs.shedlock.core.SimpleLock;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.ezkey.audit.asyncjob.IntegrityAsyncJobService;
 import org.ezkey.audit.asyncjob.IntegrityNightlyTerminalService;
@@ -29,6 +34,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -42,15 +48,20 @@ import org.springframework.stereotype.Component;
  * operator {@code POST …/integrity-validation/run} (same flag, not the product profile name).
  *
  * <p><strong>Skip and retry (#745).</strong> The run is skipped when an operator Integrity async
- * job is {@code RUNNING} or when {@link IntegrityHeavyCryptoGate} is busy. A skipped run is retried
- * through one-shot {@link TaskScheduler#schedule} calls every {@link #RETRY_DELAY} (at most {@link
- * #MAX_RETRIES} retries, about one hour) with the same grid-aligned {@code windowEnd}. Nothing
- * waits on a scheduling thread: admin-api runs the default single-thread scheduler, and a blocking
- * wait would starve {@code AuditChainScheduler}, the heartbeat and key promotion. When every retry
- * is skipped, the run gives up: one WARN, {@link ScheduledJobLastRunService#recordFailure}
- * (dashboard) and one audit entry ({@link #SKIPPED_EVENT_ACTION}). A skip writes no nightly
- * terminal job row: it is not a validation verdict. Retry state is in memory on this node: a
- * restart during the hour loses the retry, and the registry still shows the last result.
+ * job is {@code RUNNING}, when {@link IntegrityHeavyCryptoGate} is busy, or when the operator-job
+ * check itself fails. A skipped run is retried through one-shot {@link TaskScheduler#schedule}
+ * calls every {@link #RETRY_DELAY} (at most {@link #MAX_RETRIES} retries, about one hour) with the
+ * same grid-aligned {@code windowEnd}. Nothing waits on a scheduling thread: admin-api runs the
+ * default single-thread scheduler, and a blocking wait would starve {@code AuditChainScheduler},
+ * the heartbeat and key promotion. Each retry runs under the same {@code
+ * NIGHTLY_INTEGRITY_VALIDATION} ShedLock as the cron (other nodes see {@code busyHolder=NIGHTLY})
+ * and stops when the job registry shows a run recorded by another node since the cron attempt
+ * (2-node HA: the lock is released between attempts, so a peer whose cron fires a moment later may
+ * run tonight's validation). When every retry is skipped, the run gives up: one WARN, {@link
+ * ScheduledJobLastRunService#recordFailure} (dashboard) and one audit entry ({@link
+ * #SKIPPED_EVENT_ACTION}). A skip writes no nightly terminal job row: it is not a validation
+ * verdict. Retry state is in memory on this node: a restart during the hour loses the retry, and
+ * the registry still shows the last result.
  *
  * <p>After a successful {@code validateWindow}, inserts a terminal SUCCEEDED nightly row into
  * {@code ezkey_integrity_async_job} (OQ4 A′, Integrity cut 3) when the Admin async-job bean is
@@ -75,11 +86,23 @@ public class NightlyIntegrityValidationScheduler {
   /** Skip reason when an operator Integrity async job holds the slot at attempt time. */
   static final String OPERATOR_JOB_SKIP_SUMMARY = "skipped: operator Integrity job running";
 
+  /** Skip reason when the operator-job check fails (for example a database failover). */
+  static final String PROBE_FAILED_SKIP_SUMMARY = "skipped: operator job check failed";
+
+  /** Skip reason when a retry finds the nightly ShedLock held by another node. */
+  static final String LOCK_HELD_SKIP_SUMMARY = "skipped: nightly lock held elsewhere";
+
   /** Delay between two attempts after a skip. */
   static final Duration RETRY_DELAY = Duration.ofMinutes(5);
 
   /** Retries after the cron attempt; with {@link #RETRY_DELAY} the run gives up after one hour. */
   static final int MAX_RETRIES = 12;
+
+  /** Same bound as the cron {@code @SchedulerLock}. */
+  private static final Duration RETRY_LOCK_AT_MOST_FOR = Duration.ofHours(2);
+
+  /** Clock-skew margin when reading a peer's registry write against this node's cron time. */
+  private static final Duration PEER_RECORD_MARGIN = Duration.ofMinutes(1);
 
   /**
    * Persisted {@code event_action} of the give-up audit. The event type stays {@code
@@ -97,10 +120,18 @@ public class NightlyIntegrityValidationScheduler {
   private final ObjectProvider<IntegrityNightlyTerminalService> nightlyTerminalService;
   private final AuditLogService auditLogService;
   private final ObjectProvider<TaskScheduler> taskScheduler;
+  private final ObjectProvider<LockProvider> lockProvider;
   private final Duration retryDelay;
+  private final int maxRetries;
 
-  /** Pending one-shot retry of tonight's run; guarded by {@code this}. */
+  /** Generation of the latest cron run; an older retry chain stops when it sees a newer one. */
+  private final AtomicLong generation = new AtomicLong();
+
+  /** Pending one-shot retry of the latest chain; guarded by {@code this}. */
   private ScheduledFuture<?> pendingRetry;
+
+  /** One cron run and its retries. */
+  private record Chain(OffsetDateTime windowEnd, long generation, OffsetDateTime startedAt) {}
 
   /**
    * Constructs the scheduler.
@@ -114,6 +145,7 @@ public class NightlyIntegrityValidationScheduler {
    * @param nightlyTerminalService nightly terminal row writer (Admin-only; empty on peripherals)
    * @param auditLogService give-up audit emission
    * @param taskScheduler one-shot retries (present where scheduling is enabled, i.e. admin-api)
+   * @param lockProvider ShedLock provider for retries (admin-api; empty on peripherals)
    */
   @Autowired
   public NightlyIntegrityValidationScheduler(
@@ -125,7 +157,8 @@ public class NightlyIntegrityValidationScheduler {
       ObjectProvider<IntegrityAsyncJobService> integrityAsyncJobService,
       ObjectProvider<IntegrityNightlyTerminalService> nightlyTerminalService,
       AuditLogService auditLogService,
-      ObjectProvider<TaskScheduler> taskScheduler) {
+      ObjectProvider<TaskScheduler> taskScheduler,
+      ObjectProvider<LockProvider> lockProvider) {
     this(
         nightlyProperties,
         chainProperties,
@@ -136,10 +169,12 @@ public class NightlyIntegrityValidationScheduler {
         nightlyTerminalService,
         auditLogService,
         taskScheduler,
-        RETRY_DELAY);
+        lockProvider,
+        RETRY_DELAY,
+        MAX_RETRIES);
   }
 
-  /** Test seam: same as the public constructor with a shorter retry delay. */
+  /** Test seam: same as the public constructor with another retry delay and count. */
   NightlyIntegrityValidationScheduler(
       NightlyIntegrityProperties nightlyProperties,
       AuditChainProperties chainProperties,
@@ -150,7 +185,9 @@ public class NightlyIntegrityValidationScheduler {
       ObjectProvider<IntegrityNightlyTerminalService> nightlyTerminalService,
       AuditLogService auditLogService,
       ObjectProvider<TaskScheduler> taskScheduler,
-      Duration retryDelay) {
+      ObjectProvider<LockProvider> lockProvider,
+      Duration retryDelay,
+      int maxRetries) {
     this.nightlyProperties = nightlyProperties;
     this.chainProperties = chainProperties;
     this.validationService = validationService;
@@ -160,7 +197,9 @@ public class NightlyIntegrityValidationScheduler {
     this.nightlyTerminalService = nightlyTerminalService;
     this.auditLogService = auditLogService;
     this.taskScheduler = taskScheduler;
+    this.lockProvider = lockProvider;
     this.retryDelay = retryDelay;
+    this.maxRetries = maxRetries;
   }
 
   /**
@@ -175,70 +214,128 @@ public class NightlyIntegrityValidationScheduler {
   @Scheduled(cron = "${ezkey.audit.integrity.nightly.cron:0 0 2 * * ?}")
   @SchedulerLock(name = "NIGHTLY_INTEGRITY_VALIDATION", lockAtMostFor = "PT2H")
   public void runNightlyValidation() {
+    OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
     OffsetDateTime windowEnd =
-        AuditChainScheduler.roundDownToWindow(
-            OffsetDateTime.now(ZoneOffset.UTC), chainProperties.getWindowMinutes());
-    // A new cron run supersedes a retry still pending from an earlier run (only reachable with a
-    // cron shorter than the retry hour, e.g. an exploratory override).
+        AuditChainScheduler.roundDownToWindow(now, chainProperties.getWindowMinutes());
+    // A new cron run supersedes a chain still retrying (only reachable with a cron shorter than
+    // the retry hour, e.g. an exploratory override): cancel its pending retry, and the generation
+    // check stops one that is executing right now.
+    Chain chain = new Chain(windowEnd, generation.incrementAndGet(), now);
     cancelPendingRetry();
-    runAttempt(windowEnd, 0);
+    runAttempt(chain, 0);
   }
 
   /**
-   * One attempt for {@code windowEnd}: runs the validation, or schedules the next retry, or gives
-   * up.
+   * One attempt: runs the validation, or schedules the next retry, or gives up.
    *
-   * <p>Retries carry no {@code @SchedulerLock}: they run on the node that won tonight's cron lock
-   * (the other node is not running a nightly), and the one-hour bound cannot reach the next night.
-   *
-   * @param windowEnd grid-aligned window end, fixed by the cron attempt
-   * @param retry 0 for the cron attempt, then 1 to {@link #MAX_RETRIES}
+   * @param chain tonight's cron run (fixed window end)
+   * @param retry 0 for the cron attempt, then 1 to the retry limit
    */
-  void runAttempt(OffsetDateTime windowEnd, int retry) {
-    String skipReason = runIfFree(windowEnd);
-    if (skipReason == null) {
+  private void runAttempt(Chain chain, int retry) {
+    String skipReason = runIfFree(chain.windowEnd());
+    if (skipReason != null) {
+      retryOrGiveUp(chain, retry, skipReason);
+    }
+  }
+
+  private void retryOrGiveUp(Chain chain, int retry, String skipReason) {
+    if (isSuperseded(chain)) {
       return;
     }
     TaskScheduler scheduler = taskScheduler.getIfUnique();
-    if (retry < MAX_RETRIES && scheduler != null) {
+    if (retry < maxRetries && scheduler != null) {
       int next = retry + 1;
       Instant at = Instant.now().plus(retryDelay);
+      try {
+        synchronized (this) {
+          pendingRetry = scheduler.schedule(() -> runRetry(chain, next), at);
+        }
+      } catch (TaskRejectedException e) {
+        // Scheduler shutting down: record the skip now rather than lose it.
+        logger.warn(
+            "Nightly integrity validation retry rejected: {}", e.getClass().getSimpleName());
+        giveUp(chain, skipReason, retry);
+        return;
+      }
       if (retry == 0) {
         logger.warn(
             "Nightly integrity validation {}; retrying every {} min (at most {} retries)",
             skipReason,
             retryDelay.toMinutes(),
-            MAX_RETRIES);
+            maxRetries);
       } else {
         logger.info(
             "Nightly integrity validation {} (retry {}/{}); next at {}",
             skipReason,
             retry,
-            MAX_RETRIES,
+            maxRetries,
             at);
-      }
-      synchronized (this) {
-        pendingRetry = scheduler.schedule(() -> runRetry(windowEnd, next), at);
       }
       return;
     }
-    giveUp(windowEnd, skipReason, retry);
+    giveUp(chain, skipReason, retry);
   }
 
-  private void runRetry(OffsetDateTime windowEnd, int retry) {
+  private void runRetry(Chain chain, int retry) {
     synchronized (this) {
       pendingRetry = null;
     }
     try {
-      runAttempt(windowEnd, retry);
+      if (isSuperseded(chain)) {
+        return;
+      }
+      if (peerRecordedSince(chain)) {
+        logger.info("Nightly integrity validation recorded by another node; stopping retries");
+        return;
+      }
+      LockProvider provider = lockProvider.getIfAvailable();
+      if (provider == null) {
+        runAttempt(chain, retry);
+        return;
+      }
+      // Same lock as the cron, so another node's Integrity screen shows busyHolder=NIGHTLY and its
+      // cron cannot start tonight's run while this retry validates.
+      Optional<SimpleLock> lock =
+          provider.lock(
+              new LockConfiguration(
+                  Instant.now(),
+                  NightlyIntegrityShedLockProbe.NIGHTLY_LOCK_NAME,
+                  RETRY_LOCK_AT_MOST_FOR,
+                  Duration.ZERO));
+      if (lock.isEmpty()) {
+        retryOrGiveUp(chain, retry, LOCK_HELD_SKIP_SUMMARY);
+        return;
+      }
+      try {
+        runAttempt(chain, retry);
+      } finally {
+        lock.get().unlock();
+      }
     } catch (RuntimeException e) { // CHECKSTYLE IGNORE IllegalCatch
-      // The cron path lets a probe failure reach the scheduler's error handler; a retry records it
-      // so the dashboard does not keep showing last night's result.
+      // Last resort (lock provider failure): record it so the dashboard does not keep showing
+      // last night's result.
       logger.error("Nightly integrity validation retry failed: {}", e.getMessage(), e);
       jobLastRunService.recordFailure(
           ScheduledJobKey.NIGHTLY_INTEGRITY_VALIDATION,
-          scopeFor(windowEnd),
+          scopeFor(chain.windowEnd()),
           e.getClass().getSimpleName());
+    }
+  }
+
+  private boolean isSuperseded(Chain chain) {
+    return chain.generation() != generation.get();
+  }
+
+  /** Whether another node recorded a nightly run (success or give-up) since this chain started. */
+  private boolean peerRecordedSince(Chain chain) {
+    try {
+      return jobLastRunService
+          .findLastExecutionAt(ScheduledJobKey.NIGHTLY_INTEGRITY_VALIDATION)
+          .map(at -> at.isAfter(chain.startedAt().minus(PEER_RECORD_MARGIN)))
+          .orElse(false);
+    } catch (RuntimeException e) { // CHECKSTYLE IGNORE IllegalCatch
+      logger.warn("Nightly job registry read failed: {}", e.getClass().getSimpleName());
+      return false;
     }
   }
 
@@ -256,8 +353,13 @@ public class NightlyIntegrityValidationScheduler {
    */
   private String runIfFree(OffsetDateTime windowEnd) {
     IntegrityAsyncJobService asyncJobs = integrityAsyncJobService.getIfAvailable();
-    if (asyncJobs != null && asyncJobs.isOperatorSlotRunning()) {
-      return OPERATOR_JOB_SKIP_SUMMARY;
+    try {
+      if (asyncJobs != null && asyncJobs.isOperatorSlotRunning()) {
+        return OPERATOR_JOB_SKIP_SUMMARY;
+      }
+    } catch (RuntimeException e) { // CHECKSTYLE IGNORE IllegalCatch
+      logger.warn("Nightly integrity operator-job check failed: {}", e.getClass().getSimpleName());
+      return PROBE_FAILED_SKIP_SUMMARY;
     }
     if (!heavyCryptoGate.tryEnter(IntegrityHeavyCryptoGate.Holder.NIGHTLY)) {
       return GATE_BUSY_SKIP_SUMMARY;
@@ -292,7 +394,12 @@ public class NightlyIntegrityValidationScheduler {
     return null;
   }
 
-  private void giveUp(OffsetDateTime windowEnd, String skipReason, int retries) {
+  private void giveUp(Chain chain, String skipReason, int retries) {
+    if (retries > 0 && peerRecordedSince(chain)) {
+      logger.info("Nightly integrity validation recorded by another node; no skip record here");
+      return;
+    }
+    OffsetDateTime windowEnd = chain.windowEnd();
     String summary =
         retries == 0 ? skipReason : skipReason + " (gave up after " + retries + " retries)";
     logger.warn(

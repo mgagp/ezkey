@@ -28,10 +28,13 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import net.javacrumbs.shedlock.core.LockProvider;
+import net.javacrumbs.shedlock.core.SimpleLock;
 import org.ezkey.audit.asyncjob.IntegrityAsyncJobService;
 import org.ezkey.audit.asyncjob.IntegrityNightlyTerminalService;
 import org.ezkey.audit.domain.EventStatus;
@@ -69,6 +72,9 @@ class NightlyIntegrityValidationSchedulerTest {
   @Mock private ObjectProvider<IntegrityNightlyTerminalService> nightlyTerminalServiceProvider;
   @Mock private AuditLogService auditLogService;
   @Mock private ObjectProvider<TaskScheduler> taskSchedulerProvider;
+  @Mock private ObjectProvider<LockProvider> lockProviderProvider;
+  @Mock private LockProvider lockProvider;
+  @Mock private SimpleLock simpleLock;
 
   /** Controllable scheduler: records one-shot retries; the test runs them by hand. */
   private final List<Runnable> scheduledRetries = new ArrayList<>();
@@ -92,6 +98,11 @@ class NightlyIntegrityValidationSchedulerTest {
           return mock(ScheduledFuture.class);
         });
     lenient().when(taskSchedulerProvider.getIfUnique()).thenReturn(recording);
+    lenient().when(lockProviderProvider.getIfAvailable()).thenReturn(lockProvider);
+    lenient().when(lockProvider.lock(any())).thenReturn(Optional.of(simpleLock));
+    lenient()
+        .when(jobLastRunService.findLastExecutionAt(ScheduledJobKey.NIGHTLY_INTEGRITY_VALIDATION))
+        .thenReturn(Optional.empty());
     scheduler =
         new NightlyIntegrityValidationScheduler(
             nightlyProperties,
@@ -102,7 +113,8 @@ class NightlyIntegrityValidationSchedulerTest {
             integrityAsyncJobServiceProvider,
             nightlyTerminalServiceProvider,
             auditLogService,
-            taskSchedulerProvider);
+            taskSchedulerProvider,
+            lockProviderProvider);
   }
 
   @Test
@@ -250,10 +262,9 @@ class NightlyIntegrityValidationSchedulerTest {
   }
 
   @Test
-  @DisplayName("retry probe throws: registry failure with simple name, no further retry")
-  void retry_probeThrows_recordsFailureSimpleName() {
+  @DisplayName("operator-job check throws: counted as a skip, retries continue, no leak")
+  void retry_probeThrows_isSkipAndRetries() {
     when(chainProperties.getWindowMinutes()).thenReturn(5);
-    when(nightlyProperties.getWindowHours()).thenReturn(24);
     when(integrityAsyncJobService.isOperatorSlotRunning())
         .thenReturn(true)
         .thenThrow(new DataAccessResourceFailureException("SELECT secret"));
@@ -261,13 +272,100 @@ class NightlyIntegrityValidationSchedulerTest {
     scheduler.runNightlyValidation();
     scheduledRetries.getFirst().run();
 
+    assertThat(scheduledRetries).hasSize(2);
+    verify(jobLastRunService, never()).recordFailure(any(), any(), any());
+    verify(auditLogService, never()).log(any());
+  }
+
+  @Test
+  @DisplayName("retry runs under the nightly ShedLock and releases it")
+  void retry_takesAndReleasesNightlyShedLock() {
+    when(chainProperties.getWindowMinutes()).thenReturn(5);
+    when(integrityAsyncJobService.isOperatorSlotRunning()).thenReturn(true, false);
+    when(heavyCryptoGate.tryEnter(IntegrityHeavyCryptoGate.Holder.NIGHTLY)).thenReturn(true);
+    when(validationService.validateWindow(any()))
+        .thenReturn(
+            RetroactiveIntegrityValidationService.RetroactiveIntegrityValidationResult.skipped(
+                "test", "unused", RetroactiveIntegrityValidationTriggerSource.SCHEDULED));
+
+    scheduler.runNightlyValidation();
+    scheduledRetries.getFirst().run();
+
+    verify(lockProvider)
+        .lock(
+            argThat(config ->
+                NightlyIntegrityShedLockProbe.NIGHTLY_LOCK_NAME.equals(config.getName())
+                    && config.getLockAtMostFor().equals(Duration.ofHours(2))));
+    verify(simpleLock).unlock();
+    verify(validationService).validateWindow(any());
+  }
+
+  @Test
+  @DisplayName("retry finds the nightly lock held elsewhere: no validation, next retry scheduled")
+  void retry_lockHeldElsewhere_reschedules() {
+    when(chainProperties.getWindowMinutes()).thenReturn(5);
+    when(integrityAsyncJobService.isOperatorSlotRunning()).thenReturn(true);
+    when(lockProvider.lock(any())).thenReturn(Optional.empty());
+
+    scheduler.runNightlyValidation();
+    scheduledRetries.getFirst().run();
+
+    verify(validationService, never()).validateWindow(any());
+    verify(integrityAsyncJobService, times(1)).isOperatorSlotRunning();
+    assertThat(scheduledRetries).hasSize(2);
+  }
+
+  @Test
+  @DisplayName("peer node recorded tonight's run: retry stops, no validation, no audit")
+  void retry_peerRecorded_stopsChain() {
+    when(chainProperties.getWindowMinutes()).thenReturn(5);
+    when(integrityAsyncJobService.isOperatorSlotRunning()).thenReturn(true);
+
+    scheduler.runNightlyValidation();
+    when(jobLastRunService.findLastExecutionAt(ScheduledJobKey.NIGHTLY_INTEGRITY_VALIDATION))
+        .thenReturn(Optional.of(OffsetDateTime.now(ZoneOffset.UTC)));
+    scheduledRetries.getFirst().run();
+
+    verify(validationService, never()).validateWindow(any());
+    verify(lockProvider, never()).lock(any());
+    verify(auditLogService, never()).log(any());
+    assertThat(scheduledRetries).hasSize(1);
+  }
+
+  @Test
+  @DisplayName("new cron run supersedes an older chain: the old retry does nothing")
+  void retry_supersededByNewCron_doesNothing() {
+    when(chainProperties.getWindowMinutes()).thenReturn(5);
+    when(integrityAsyncJobService.isOperatorSlotRunning()).thenReturn(true);
+
+    scheduler.runNightlyValidation();
+    scheduler.runNightlyValidation();
+    scheduledRetries.getFirst().run();
+
+    verify(integrityAsyncJobService, times(2)).isOperatorSlotRunning();
+    assertThat(scheduledRetries).hasSize(2);
+  }
+
+  @Test
+  @DisplayName("scheduler rejects the retry: gives up at once with one audit")
+  void cron_retryRejected_givesUp() {
+    TaskScheduler rejecting = mock(TaskScheduler.class);
+    when(rejecting.schedule(any(Runnable.class), any(Instant.class)))
+        .thenThrow(new org.springframework.core.task.TaskRejectedException("shutdown"));
+    when(taskSchedulerProvider.getIfUnique()).thenReturn(rejecting);
+    when(chainProperties.getWindowMinutes()).thenReturn(5);
+    when(nightlyProperties.getWindowHours()).thenReturn(24);
+    when(integrityAsyncJobService.isOperatorSlotRunning()).thenReturn(false);
+    when(heavyCryptoGate.tryEnter(IntegrityHeavyCryptoGate.Holder.NIGHTLY)).thenReturn(false);
+
+    scheduler.runNightlyValidation();
+
     verify(jobLastRunService)
         .recordFailure(
             eq(ScheduledJobKey.NIGHTLY_INTEGRITY_VALIDATION),
             any(),
-            eq("DataAccessResourceFailureException"));
-    verify(auditLogService, never()).log(any());
-    assertThat(scheduledRetries).hasSize(1);
+            eq(NightlyIntegrityValidationScheduler.GATE_BUSY_SKIP_SUMMARY));
+    verify(auditLogService, times(1)).log(any());
   }
 
   @Test
@@ -301,7 +399,9 @@ class NightlyIntegrityValidationSchedulerTest {
               nightlyTerminalServiceProvider,
               auditLogService,
               taskSchedulerProvider,
-              Duration.ofMillis(300));
+              lockProviderProvider,
+              Duration.ofMillis(100),
+              1_000);
 
       // Cron attempt runs on the only scheduler thread, like @Scheduled in admin-api.
       CountDownLatch cronReturned = new CountDownLatch(1);
@@ -363,7 +463,8 @@ class NightlyIntegrityValidationSchedulerTest {
             integrityAsyncJobServiceProvider,
             nightlyTerminalServiceProvider,
             auditLogService,
-            taskSchedulerProvider);
+            taskSchedulerProvider,
+            lockProviderProvider);
     when(chainProperties.getWindowMinutes()).thenReturn(5);
     when(nightlyProperties.getWindowHours()).thenReturn(24);
     when(heavyCryptoGate.tryEnter(IntegrityHeavyCryptoGate.Holder.NIGHTLY)).thenReturn(true);
