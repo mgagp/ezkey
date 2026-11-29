@@ -231,6 +231,16 @@ fi
 
 echo ""
 
+# Claude Code cloud sessions: seed the image build's Maven cache (BuildKit id=maven-cache) from the
+# host repository that ./scripts/build.sh filled, as CI ha-smoke does (#1475, #1569). The image then
+# downloads only what the host build never needed instead of the whole tree. Same script as CI;
+# fail-open (no host repository: notice, then the build downloads as before).
+if [ "${CLAUDE_CODE_REMOTE:-}" = "true" ]; then
+    echo "Cloud session: seeding the image build's Maven cache from the host repository..."
+    bash "${PROJECT_ROOT}/scripts/ci-seed-docker-maven-cache.sh"
+    echo ""
+fi
+
 # Step 4: Start Docker Compose stack with test profiles
 if [ -n "$HA_MODE" ]; then
     echo "Step 4/7: Starting Docker Compose HA stack with profiles (${SPRING_PROFILES})..."

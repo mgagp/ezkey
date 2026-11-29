@@ -10,9 +10,11 @@ COPY .mvn .mvn
 COPY pom.xml THIRD-PARTY.txt ./
 COPY ezkey-connectors/pom.xml ezkey-connectors/pom.xml
 COPY ezkey-connectors/ezkey-connector-mock/pom.xml ezkey-connectors/ezkey-connector-mock/pom.xml
-RUN mvn-proxy -q -B -Pno-checkstyle -f ezkey-connectors/ezkey-connector-mock/pom.xml dependency:go-offline
+RUN --mount=type=secret,id=build_ca --mount=type=bind,source=docker/build-ca.sh,target=/usr/local/bin/build-ca \
+    build-ca mvn-proxy -q -B -Pno-checkstyle -f ezkey-connectors/ezkey-connector-mock/pom.xml dependency:go-offline
 COPY ezkey-connectors/ezkey-connector-mock/src ezkey-connectors/ezkey-connector-mock/src
-RUN mvn-proxy -q -B -Pno-checkstyle -DskipTests -f ezkey-connectors/ezkey-connector-mock/pom.xml package
+RUN --mount=type=secret,id=build_ca --mount=type=bind,source=docker/build-ca.sh,target=/usr/local/bin/build-ca \
+    build-ca mvn-proxy -q -B -Pno-checkstyle -DskipTests -f ezkey-connectors/ezkey-connector-mock/pom.xml package
 
 FROM eclipse-temurin:25-jre-alpine@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89
 RUN addgroup -S mock && adduser -S mock -G mock

@@ -8,7 +8,16 @@ ARG JAVAMELODY_VERSION=2.9.0
 # sha256 of javamelody-collector-server-2.9.0.war (GitHub release asset).
 ARG JAVAMELODY_COLLECTOR_SHA256=f5004d7bbcd0298fe420f4cfedc136019d088e7f123a02b4ac5104bb228aa125
 
-RUN apk add --no-cache curl \
+# Optional BuildKit secret build_ca: extra CA certificates for a TLS-intercepting egress (#1569),
+# trusted by apk for this RUN only (docker/README.md § Building behind a TLS-intercepting egress).
+# Inline because this build context (docker/javamelody) cannot reach docker/build-ca.sh.
+RUN --mount=type=secret,id=build_ca \
+    if [ -s /run/secrets/build_ca ]; then \
+        cat /etc/ssl/certs/ca-certificates.crt /run/secrets/build_ca > /tmp/build-ca.pem && \
+        export SSL_CERT_FILE=/tmp/build-ca.pem; \
+    fi \
+    && apk add --no-cache curl \
+    && rm -f /tmp/build-ca.pem \
     && mkdir -p /opt/javamelody /tmp/javamelody
 
 ADD --checksum=sha256:${JAVAMELODY_COLLECTOR_SHA256} \

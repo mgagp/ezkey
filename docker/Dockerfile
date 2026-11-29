@@ -8,6 +8,9 @@ FROM maven:3.9-eclipse-temurin-25@sha256:93b8a14ea2f412782e4e842651273b4d903e35c
 WORKDIR /build
 # HTTPS_PROXY-aware Maven wrapper (build stage only): docker/README.md § Building behind an HTTPS proxy
 COPY docker/mvn-proxy.sh /usr/local/bin/mvn-proxy
+# Downloading RUN steps call `build-ca`, bind-mounted with the optional BuildKit secret build_ca (extra
+# CA certificates for a TLS-intercepting egress, #1569). Both exist only during that RUN, never in a
+# layer: docker/README.md § Building behind a TLS-intercepting egress.
 
 # Copy all POMs first (for dependency caching)
 # Note: We copy ezkey-tests/pom.xml so Maven can resolve it, but we don't build it
@@ -37,8 +40,9 @@ COPY ezkey-connectors/ezkey-connector-smtp/pom.xml ./ezkey-connectors/ezkey-conn
 # This step downloads dependencies and caches them for subsequent builds
 # Using -pl to explicitly list modules (excludes ezkey-tests: functional suite run against the Docker stack, not part of the image)
 RUN --mount=type=cache,target=/root/.m2,id=maven-cache,sharing=shared \
+    --mount=type=secret,id=build_ca --mount=type=bind,source=docker/build-ca.sh,target=/usr/local/bin/build-ca \
     echo "📦 Downloading Maven dependencies (using BuildKit cache)..." && \
-    mvn-proxy dependency:go-offline -Pno-checkstyle -B \
+    build-ca mvn-proxy dependency:go-offline -Pno-checkstyle -B \
         -pl checkstyle-config,ezkey-core,ezkey-core-security,ezkey-migration,ezkey-admin-api,ezkey-auth-api,ezkey-integration-api,ezkey-crypto-api,ezkey-sdk/java,ezkey-demo-device \
         -am || true && \
     echo "✅ Dependencies cached in BuildKit cache"
@@ -68,8 +72,9 @@ COPY THIRD-PARTY.txt ./THIRD-PARTY.txt
 # Using -pl to explicitly list modules to build (excludes ezkey-tests: functional suite run against the Docker stack, not part of the image)
 # -am (also-make) ensures dependencies are built, -amd (also-make-dependents) not needed here
 RUN --mount=type=cache,target=/root/.m2,id=maven-cache,sharing=shared \
+    --mount=type=secret,id=build_ca --mount=type=bind,source=docker/build-ca.sh,target=/usr/local/bin/build-ca \
     echo "🔨 Building all modules (using cached dependencies)..." && \
-    mvn-proxy clean package -DskipTests -Pno-checkstyle -B \
+    build-ca mvn-proxy clean package -DskipTests -Pno-checkstyle -B \
         -pl checkstyle-config,ezkey-core,ezkey-core-security,ezkey-migration,ezkey-admin-api,ezkey-auth-api,ezkey-integration-api,ezkey-crypto-api,ezkey-sdk/java,ezkey-demo-device \
         -am && \
     echo "✅ Build completed successfully"
@@ -84,13 +89,14 @@ COPY ezkey-tests/src ./ezkey-tests/src
 COPY ezkey-connectors/ezkey-connector-mock/src ./ezkey-connectors/ezkey-connector-mock/src
 COPY ezkey-connectors/ezkey-connector-smtp/src ./ezkey-connectors/ezkey-connector-smtp/src
 RUN --mount=type=cache,target=/root/.m2,id=maven-cache,sharing=shared \
+    --mount=type=secret,id=build_ca --mount=type=bind,source=docker/build-ca.sh,target=/usr/local/bin/build-ca \
     echo "🔍 Validating reactor (Spotless check, Checkstyle, install, unit tests)..." && \
-    mvn-proxy install -pl checkstyle-config -DskipTests -B && \
-    mvn-proxy spotless:check -B && \
-    mvn-proxy checkstyle:check -B && \
-    mvn-proxy clean -B && \
-    mvn-proxy install -DskipTests -B && \
-    mvn-proxy test -pl '!ezkey-tests' -B && \
+    build-ca mvn-proxy install -pl checkstyle-config -DskipTests -B && \
+    build-ca mvn-proxy spotless:check -B && \
+    build-ca mvn-proxy checkstyle:check -B && \
+    build-ca mvn-proxy clean -B && \
+    build-ca mvn-proxy install -DskipTests -B && \
+    build-ca mvn-proxy test -pl '!ezkey-tests' -B && \
     echo "✅ Reactor validation completed successfully"
 
 # ============================================
@@ -110,7 +116,8 @@ ENTRYPOINT ["java", "-jar", "app.jar"]
 # ============================================
 FROM eclipse-temurin:25-jre-alpine@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89 AS admin-api
 # Create non-root user and pre-create all required directories with correct ownership at build time
-RUN apk add --no-cache curl && \
+RUN --mount=type=secret,id=build_ca --mount=type=bind,source=docker/build-ca.sh,target=/usr/local/bin/build-ca \
+    build-ca apk add --no-cache curl && \
     addgroup -S -g 101 spring && adduser -S -u 100 -G spring spring && \
     mkdir -p /app /etc/ezkey/secrets /etc/ezkey/keysets /var/lib/ezkey/bootstrap && \
     chmod 700 /etc/ezkey/secrets && \
@@ -135,7 +142,8 @@ ENTRYPOINT ["java", "-jar", "app.jar"]
 # ============================================
 FROM eclipse-temurin:25-jre-alpine@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89 AS auth-api
 # Create non-root user and pre-create all required directories with correct ownership at build time
-RUN apk add --no-cache curl && \
+RUN --mount=type=secret,id=build_ca --mount=type=bind,source=docker/build-ca.sh,target=/usr/local/bin/build-ca \
+    build-ca apk add --no-cache curl && \
     addgroup -S -g 101 spring && adduser -S -u 100 -G spring spring && \
     mkdir -p /app /etc/ezkey/secrets /etc/ezkey/keysets && \
     chmod 700 /etc/ezkey/secrets && \
@@ -160,7 +168,8 @@ ENTRYPOINT ["java", "-jar", "app.jar"]
 # ============================================
 FROM eclipse-temurin:25-jre-alpine@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89 AS integration-api
 # Create non-root user and pre-create all required directories with correct ownership at build time
-RUN apk add --no-cache curl && \
+RUN --mount=type=secret,id=build_ca --mount=type=bind,source=docker/build-ca.sh,target=/usr/local/bin/build-ca \
+    build-ca apk add --no-cache curl && \
     addgroup -S -g 101 spring && adduser -S -u 100 -G spring spring && \
     mkdir -p /app /etc/ezkey/secrets /etc/ezkey/keysets && \
     chmod 700 /etc/ezkey/secrets && \
@@ -183,7 +192,8 @@ ENTRYPOINT ["java", "-jar", "app.jar"]
 # ============================================
 FROM eclipse-temurin:25-jre-alpine@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89 AS crypto-api
 # Create non-root user and pre-create all required directories with correct ownership at build time
-RUN apk add --no-cache curl && \
+RUN --mount=type=secret,id=build_ca --mount=type=bind,source=docker/build-ca.sh,target=/usr/local/bin/build-ca \
+    build-ca apk add --no-cache curl && \
     addgroup -S -g 101 spring && adduser -S -u 100 -G spring spring && \
     mkdir -p /app /etc/ezkey/secrets /etc/ezkey/keysets && \
     chmod 700 /etc/ezkey/secrets && \
@@ -206,7 +216,8 @@ ENTRYPOINT ["java", "-jar", "app.jar"]
 # ============================================
 FROM eclipse-temurin:25-jre-alpine@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89 AS demo-device
 # Create non-root user and pre-create data directory with correct ownership at build time
-RUN apk add --no-cache curl && \
+RUN --mount=type=secret,id=build_ca --mount=type=bind,source=docker/build-ca.sh,target=/usr/local/bin/build-ca \
+    build-ca apk add --no-cache curl && \
     addgroup -S -g 101 spring && adduser -S -u 100 -G spring spring && \
     mkdir -p /app /app/data/enrollments && \
     chown -R spring:spring /app

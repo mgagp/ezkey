@@ -7,6 +7,7 @@ services:
       dockerfile: ezkey-connectors/ezkey-connector-mock/Dockerfile
       args:
         HTTPS_PROXY: ${EZKEY_BUILD_HTTPS_PROXY:-}
+      secrets: [build_ca]
     container_name: ezkey-connector-mock
     environment:
       EZKEY_CONNECTOR_MOCK_TEST_MODE: "true"
@@ -34,3 +35,8 @@ services:
     depends_on:
       connector-mock:
         condition: service_healthy
+
+# Build-only extra CA certificates (#1569): see docker/README.md § Building behind a TLS-intercepting egress.
+secrets:
+  build_ca:
+    environment: EZKEY_BUILD_CA_PEM

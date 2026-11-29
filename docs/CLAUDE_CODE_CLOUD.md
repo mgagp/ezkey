@@ -27,15 +27,14 @@ resume, clear and compact. In a cloud container it:
 
 1. installs JDK 25 / socat if the setup script did not (fallback);
 2. starts `dockerd` (no init system in the container);
-3. relays the session HTTPS proxy onto the Docker bridge for image builds;
-4. exports `JAVA_HOME` (JDK 25; the image default is 21 and **Maven follows `JAVA_HOME`**), `PATH`
-   (Node 24 first) and `EZKEY_BUILD_HTTPS_PROXY`.
+3. exports `JAVA_HOME` (JDK 25; the image default is 21 and **Maven follows `JAVA_HOME`**), `PATH`
+   (Node 24 first) and `EZKEY_BUILD_CA_PEM` (the container's locally added CAs, for image builds:
+   docker/README.md § *Building behind a TLS-intercepting egress*, #1569).
 
 It takes about 0.2 s when everything already runs and about 2 s from cold.
 
 **After a container restart mid-session** (it happened three times on 2026-11-22, for example after a
-usage-limit pause), `dockerd` and the relay are gone, the **proxy port changes**, and no SessionStart
-fires. Rerun it by hand and export what it prints:
+usage-limit pause), `dockerd` is gone and no SessionStart fires. Rerun it by hand and export what it prints:
 
 ```bash
 bash .claude/hooks/session-start.sh
@@ -52,7 +51,7 @@ the hook's exports.
 | Tier | Command | Cloud notes |
 |---|---|---|
 | Build + unit | `./scripts/build.sh` | Needs Docker up: the 12 `@Testcontainers(disabledWithoutDocker = true)` classes **skip silently** otherwise (#1446). About 3 min warm. |
-| Stack | `cd ezkey-tests && ./clean-start.sh` | Needs `EZKEY_BUILD_HTTPS_PROXY` (from the hook) for image builds: docker/README.md § *Building behind an HTTPS proxy* (#1449). |
+| Stack | `./scripts/build.sh`, then `cd ezkey-tests && ./clean-start.sh` | Needs `EZKEY_BUILD_CA_PEM` (from the hook) for image builds. In a cloud session clean-start seeds the image's Maven cache from the host `~/.m2` first, so run `build.sh` before it: docker/README.md § *Building behind a TLS-intercepting egress* (#1569). |
 | Functional | `mvn test -pl ezkey-tests` | 172 tests, about 1 min 15 s. |
 | Elective | `./ezkey-tests/scripts/run-elective-tests.sh` | Single stack is fine; HA-only checks need `--ha`. |
 | Operational churn | `./ezkey-tests/scripts/run-operational-churn.sh --init`, then `--profile light --minutes 5` | **Does not call the Integration API** (0 API-key authentications in 5 min): it cannot cover an Integration API change. |
@@ -74,6 +73,11 @@ the hook's exports.
   of a commit. Check that `git status` shows it as added (`A`), or run `git check-ignore -v <path>`.
 - **Never pipe a probe whose exit status matters** (`curl … | head -1` hid a TLS failure).
 - **After a failed Maven download inside an image build**, run `docker builder prune -af` before retrying.
+- **Image build fails on `Could not find artifact … in central` or a certificate error.** Check that
+  `EZKEY_BUILD_CA_PEM` is set and `EZKEY_BUILD_HTTPS_PROXY` is not (an older hook exported it). Through
+  the session proxy, about half the connections to Maven Central answered 404 on 2026-11-29; the direct
+  path did not (#1569). `curl` from the session goes through that proxy, so a curl probe there does not
+  tell you what the build sees.
 
 ## 5. GitHub from a cloud session
 

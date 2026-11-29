@@ -10,11 +10,16 @@ export default async function globalSetup(): Promise<void> {
   mkdirSync(SHOTS, { recursive: true });
 
   // 1. Build the image from the working tree (the same image the clean start runs). Behind an HTTPS
-  // proxy, pass it like compose does (docker/README.md § Building behind an HTTPS proxy).
+  // proxy or a TLS-intercepting egress, pass the proxy and the extra CAs like compose does
+  // (docker/README.md § Building behind an HTTPS proxy, § Building behind a TLS-intercepting egress).
   const proxyArgs = process.env.EZKEY_BUILD_HTTPS_PROXY
     ? ['--build-arg', `HTTPS_PROXY=${process.env.EZKEY_BUILD_HTTPS_PROXY}`]
     : [];
-  execFileSync('docker', ['build', '-q', ...proxyArgs, '-f', 'ezkey-demo-login/Dockerfile', '-t', IMAGE, '.'], { cwd: REPO, stdio: 'inherit' });
+  const caArgs = process.env.EZKEY_BUILD_CA_PEM ? ['--secret', 'id=build_ca,env=EZKEY_BUILD_CA_PEM'] : [];
+  execFileSync('docker', ['build', '-q', ...proxyArgs, ...caArgs, '-f', 'ezkey-demo-login/Dockerfile', '-t', IMAGE, '.'], {
+    cwd: REPO,
+    stdio: 'inherit',
+  });
 
   // 2. Ezkey side: integrations, API key, enrollments (Admin API, Global Admin token).
   // Workers inherit process.env from the global setup (documented Playwright behaviour).
