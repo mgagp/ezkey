@@ -20,6 +20,8 @@ import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.entity.Tenant;
 import org.ezkey.integration.domain.repository.AdminTokenRepository;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
+import org.ezkey.integration.domain.repository.TenantRepository;
+import org.ezkey.service.EntityEligibilityService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -35,6 +37,8 @@ class AdminAuthServiceAuditContextTest {
   @Mock private AdminTokenRotationProperties rotationProperties;
   @Mock private AuthAttemptService authAttemptService;
   @Mock private AdminAuthAttemptTxHelper authAttemptTxHelper;
+  @Mock private EntityEligibilityService eligibilityService;
+  @Mock private TenantRepository tenantRepository;
 
   @InjectMocks private AdminAuthService adminAuthService;
 

@@ -29,12 +29,17 @@ import org.ezkey.authattempt.domain.AuthAttemptWaitResponse;
 import org.ezkey.authattempt.domain.entity.AuthAttempt;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
 import org.ezkey.authattempt.service.AuthAttemptService;
+import org.ezkey.enrollment.domain.EnrollmentStatus;
+import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.integration.domain.AdminTokenPurpose;
 import org.ezkey.integration.domain.entity.EzkeyAdmin;
+import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminLifecycleStatus;
 import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminType;
 import org.ezkey.integration.domain.repository.AdminTokenRepository;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
+import org.ezkey.integration.domain.repository.TenantRepository;
 import org.ezkey.security.SensitiveDataHasher;
+import org.ezkey.service.EntityEligibilityService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -60,6 +65,8 @@ class AdminAuthServiceWaitReplayHijackTest {
   @Mock private AuthAttemptService authAttemptService;
   @Mock private AuthAttemptRepository authAttemptRepository;
   @Mock private AdminAuthAttemptTxHelper authAttemptTxHelper;
+  @Mock private EntityEligibilityService eligibilityService;
+  @Mock private TenantRepository tenantRepository;
 
   @InjectMocks private AdminAuthService adminAuthService;
 
@@ -204,6 +211,30 @@ class AdminAuthServiceWaitReplayHijackTest {
   }
 
   @Test
+  @DisplayName("Admin deactivated during wait cannot obtain a new session")
+  void adminDeactivatedDuringWaitRejectsSessionIssuance() {
+    Integer attemptId = 106;
+    Integer enrollmentId = 42;
+    EzkeyAdmin admin = new EzkeyAdmin("admin.docker", AdminType.GLOBAL_ADMIN);
+    admin.setAdminId(1);
+    AuthAttempt attempt = buildAttempt(attemptId, enrollmentId, null);
+
+    when(authAttemptRepository.findById(attemptId)).thenReturn(Optional.of(attempt));
+    when(adminRepository.findByEnrollmentId(enrollmentId)).thenReturn(Optional.of(admin));
+    when(authAttemptService.waitForResponse(eq(attemptId), any()))
+        .thenReturn(buildWaitResponse(attempt, "ACCEPTED"));
+    when(adminRepository.findActiveByIdWithEnrollment(1, AdminLifecycleStatus.ACTIVE))
+        .thenReturn(Optional.empty());
+
+    assertThrows(
+        AdminAuthenticationException.class,
+        () -> adminAuthService.waitForPasswordlessAuth(attemptId, null, VALID_SECRET));
+
+    verify(authAttemptRepository, never()).markSessionIssued(eq(attemptId), any());
+    verify(tokenRepository, never()).save(any());
+  }
+
+  @Test
   @DisplayName("Attempt consumed by blocking login cannot be waited on subsequently")
   void blockingLoginConsumesAttemptPreventingSubsequentWait() {
     Integer attemptId = 105;
@@ -233,6 +264,16 @@ class AdminAuthServiceWaitReplayHijackTest {
   private EzkeyAdmin buildAdmin(Integer adminId) {
     EzkeyAdmin admin = new EzkeyAdmin("admin.docker", AdminType.GLOBAL_ADMIN);
     admin.setAdminId(adminId);
+    admin.setActive(true);
+    admin.setLifecycleStatus(AdminLifecycleStatus.ACTIVE);
+    Enrollment enrollment = new Enrollment();
+    enrollment.setActive(true);
+    enrollment.setStatus(EnrollmentStatus.VERIFIED);
+    admin.setEnrollment(enrollment);
+    when(adminRepository.findActiveByIdWithEnrollment(eq(adminId), eq(AdminLifecycleStatus.ACTIVE)))
+        .thenReturn(Optional.of(admin));
+    when(eligibilityService.isAdminOperational(admin)).thenReturn(true);
+    when(eligibilityService.isEnrollmentOperational(enrollment)).thenReturn(true);
     return admin;
   }
 

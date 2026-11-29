@@ -29,6 +29,8 @@ import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminLifecycleStatus;
 import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminType;
 import org.ezkey.integration.domain.repository.AdminTokenRepository;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
+import org.ezkey.integration.domain.repository.TenantRepository;
+import org.ezkey.service.EntityEligibilityService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,6 +47,8 @@ class AdminAuthServicePendingActivationTest {
   @Mock private AuthAttemptService authAttemptService;
   @Mock private AuthAttemptRepository authAttemptRepository;
   @Mock private AdminAuthAttemptTxHelper authAttemptTxHelper;
+  @Mock private EntityEligibilityService eligibilityService;
+  @Mock private TenantRepository tenantRepository;
   @Mock private EzkeyCoreProperties coreProperties;
   @Mock private EzkeyCoreProperties.AuthAttempt authAttemptProperties;
 

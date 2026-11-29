@@ -29,6 +29,8 @@ import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminType;
 import org.ezkey.integration.domain.repository.AdminTokenRepository;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
+import org.ezkey.integration.domain.repository.TenantRepository;
+import org.ezkey.service.EntityEligibilityService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -56,6 +58,8 @@ class AdminAuthServiceChallengeLoggingTest {
   @Mock private AuthAttemptService authAttemptService;
   @Mock private AuthAttemptRepository authAttemptRepository;
   @Mock private AdminAuthAttemptTxHelper authAttemptTxHelper;
+  @Mock private EntityEligibilityService eligibilityService;
+  @Mock private TenantRepository tenantRepository;
 
   @InjectMocks private AdminAuthService adminAuthService;
 

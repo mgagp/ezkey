@@ -10,6 +10,7 @@
 
 package org.ezkey.integration.domain.repository;
 
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.ezkey.integration.domain.entity.EzkeyAdmin;
@@ -18,6 +19,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -71,6 +73,15 @@ public interface EzkeyAdminRepository extends JpaRepository<EzkeyAdmin, Integer>
    */
   @Query("SELECT a FROM EzkeyAdmin a LEFT JOIN FETCH a.enrollment WHERE a.username = :username")
   Optional<EzkeyAdmin> findByUsernameWithEnrollment(@Param("username") String username);
+
+  @Query(
+      "SELECT a FROM EzkeyAdmin a JOIN FETCH a.enrollment "
+          + "WHERE a.adminId = :adminId AND a.active = true "
+          + "AND a.lifecycleStatus = :lifecycleStatus")
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  Optional<EzkeyAdmin> findActiveByIdWithEnrollment(
+      @Param("adminId") Integer adminId,
+      @Param("lifecycleStatus") EzkeyAdmin.AdminLifecycleStatus lifecycleStatus);
 
   /**
    * Finds an active administrator by username.

@@ -10,11 +10,15 @@
 
 package org.ezkey.integration.domain.repository;
 
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.ezkey.integration.domain.entity.Tenant;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -45,6 +49,10 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface TenantRepository
     extends JpaRepository<Tenant, Integer>, JpaSpecificationExecutor<Tenant> {
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT t FROM Tenant t WHERE t.tenantId = :id")
+  Optional<Tenant> findByIdForUpdate(@Param("id") Integer id);
 
   /**
    * Finds a tenant by its unique name.

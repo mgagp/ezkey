@@ -42,7 +42,9 @@ import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminLifecycleStatus;
 import org.ezkey.integration.domain.repository.AdminTokenRepository;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
+import org.ezkey.integration.domain.repository.TenantRepository;
 import org.ezkey.security.SensitiveDataHasher;
+import org.ezkey.service.EntityEligibilityService;
 import org.ezkey.util.LogSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -92,6 +94,8 @@ public class AdminAuthService {
   private final AuthAttemptRepository authAttemptRepository;
   private final AdminAuthAttemptTxHelper authAttemptTxHelper;
   private final EzkeyCoreProperties coreProperties;
+  private final EntityEligibilityService eligibilityService;
+  private final TenantRepository tenantRepository;
 
   public AdminAuthService(
       EzkeyAdminRepository adminRepository,
@@ -100,7 +104,9 @@ public class AdminAuthService {
       AuthAttemptService authAttemptService,
       AuthAttemptRepository authAttemptRepository,
       AdminAuthAttemptTxHelper authAttemptTxHelper,
-      EzkeyCoreProperties coreProperties) {
+      EzkeyCoreProperties coreProperties,
+      EntityEligibilityService eligibilityService,
+      TenantRepository tenantRepository) {
     this.adminRepository = adminRepository;
     this.tokenRepository = tokenRepository;
     this.rotationProperties = rotationProperties;
@@ -108,6 +114,8 @@ public class AdminAuthService {
     this.authAttemptRepository = authAttemptRepository;
     this.authAttemptTxHelper = authAttemptTxHelper;
     this.coreProperties = coreProperties;
+    this.eligibilityService = eligibilityService;
+    this.tenantRepository = tenantRepository;
   }
 
   /**
@@ -300,6 +308,7 @@ public class AdminAuthService {
       String status = waitResp.getStatus();
 
       if ("ACCEPTED".equals(status)) {
+        admin = requireCurrentlyOperationalAdmin(admin);
         int updated =
             authAttemptRepository.markSessionIssued(
                 attemptResponse.getAuthAttemptId(), OffsetDateTime.now());
@@ -442,6 +451,7 @@ public class AdminAuthService {
     String status = waitResp.getStatus();
 
     if ("ACCEPTED".equals(status)) {
+      admin = requireCurrentlyOperationalAdmin(admin);
       int updated = authAttemptRepository.markSessionIssued(authAttemptId, OffsetDateTime.now());
       if (updated == 0) {
         logger.warn(
@@ -499,6 +509,7 @@ public class AdminAuthService {
    * @return login response with bearer token
    */
   public AdminLoginResponseDto authenticateAfterMfa(EzkeyAdmin admin) {
+    admin = requireCurrentlyOperationalAdmin(admin);
     rotateTokensIfEnabled(admin);
     TokenIssueResult result = generateAndPersistToken(admin);
     updateLastLogin(admin);
@@ -837,5 +848,27 @@ public class AdminAuthService {
 
   private int decoyAuthAttemptTtlSeconds() {
     return Math.min(coreProperties.getAuthAttempt().getTtlSeconds(), MAX_AUTH_ATTEMPT_TTL_SECONDS);
+  }
+
+  private EzkeyAdmin requireCurrentlyOperationalAdmin(EzkeyAdmin admin) {
+    EzkeyAdmin current =
+        adminRepository
+            .findActiveByIdWithEnrollment(admin.getAdminId(), AdminLifecycleStatus.ACTIVE)
+            .orElseThrow(() -> new AdminAuthenticationException("Authentication failed"));
+    if (current.getAdminType() != EzkeyAdmin.AdminType.GLOBAL_ADMIN) {
+      Integer tenantId = current.getTenant() != null ? current.getTenant().getTenantId() : null;
+      if (tenantId == null) {
+        throw new AdminAuthenticationException("Authentication failed");
+      }
+      current.setTenant(
+          tenantRepository
+              .findByIdForUpdate(tenantId)
+              .orElseThrow(() -> new AdminAuthenticationException("Authentication failed")));
+    }
+    if (!eligibilityService.isAdminOperational(current)
+        || !eligibilityService.isEnrollmentOperational(current.getEnrollment())) {
+      throw new AdminAuthenticationException("Authentication failed");
+    }
+    return current;
   }
 }
