@@ -34,6 +34,7 @@ import org.ezkey.authattempt.domain.AuthAttemptWaitResponse;
 import org.ezkey.authattempt.domain.entity.AuthAttempt;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
 import org.ezkey.authattempt.service.AuthAttemptService;
+import org.ezkey.config.EzkeyCoreProperties;
 import org.ezkey.exception.auth.AuthAttemptStateConflictException;
 import org.ezkey.integration.domain.AdminTokenPurpose;
 import org.ezkey.integration.domain.entity.AdminToken;
@@ -81,8 +82,8 @@ public class AdminAuthService {
 
   private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
-  /** Generic client-facing message for all pre-authentication login failures (SEC-006). */
-  private static final String GENERIC_LOGIN_FAILURE_MESSAGE = "Invalid username";
+  private static final int DECOY_AUTH_ATTEMPT_ID_SPACE = 1_000_000;
+  private static final int MAX_AUTH_ATTEMPT_TTL_SECONDS = 120;
 
   private final EzkeyAdminRepository adminRepository;
   private final AdminTokenRepository tokenRepository;
@@ -90,6 +91,7 @@ public class AdminAuthService {
   private final AuthAttemptService authAttemptService;
   private final AuthAttemptRepository authAttemptRepository;
   private final AdminAuthAttemptTxHelper authAttemptTxHelper;
+  private final EzkeyCoreProperties coreProperties;
 
   public AdminAuthService(
       EzkeyAdminRepository adminRepository,
@@ -97,13 +99,15 @@ public class AdminAuthService {
       AdminTokenRotationProperties rotationProperties,
       AuthAttemptService authAttemptService,
       AuthAttemptRepository authAttemptRepository,
-      AdminAuthAttemptTxHelper authAttemptTxHelper) {
+      AdminAuthAttemptTxHelper authAttemptTxHelper,
+      EzkeyCoreProperties coreProperties) {
     this.adminRepository = adminRepository;
     this.tokenRepository = tokenRepository;
     this.rotationProperties = rotationProperties;
     this.authAttemptService = authAttemptService;
     this.authAttemptRepository = authAttemptRepository;
     this.authAttemptTxHelper = authAttemptTxHelper;
+    this.coreProperties = coreProperties;
   }
 
   /**
@@ -117,8 +121,9 @@ public class AdminAuthService {
    *
    * @param request the login request containing username and optional challenge flag
    * @return AdminLoginResponseDto with authentication result (success only)
-   * @throws AdminAuthenticationException if credentials are invalid or login is not permitted (HTTP
-   *     401; generic message — see SEC-006)
+   * @throws AdminAuthenticationException if a later authentication state check fails (HTTP 401;
+   *     generic message). Initial unknown/ineligible usernames receive an indistinguishable decoy
+   *     pending response to prevent account enumeration (SEC-006).
    * @throws AdminAuthenticationExpiredException if auth attempt expired (HTTP 400)
    * @throws AdminAuthenticationRejectedException if device rejected (HTTP 400)
    * @throws AdminChallengeMismatchException if the code entered on the device did not match (HTTP
@@ -162,7 +167,8 @@ public class AdminAuthService {
    * @param request the login request with username, optional challenge flag, and optional
    *     nonBlocking flag
    * @return AdminLoginResponseDto with bearer token or challenge/pending info
-   * @throws AdminAuthenticationException if credentials invalid or login not permitted (HTTP 401)
+   * @throws AdminAuthenticationException if a later authentication state check fails (HTTP 401).
+   *     Unknown, inactive, and otherwise ineligible usernames receive a decoy pending response.
    * @throws AdminAuthenticationExpiredException if auth expired (HTTP 400)
    * @throws AdminAuthenticationRejectedException if device rejected (HTTP 400)
    * @throws AdminChallengeMismatchException if the code entered on the device did not match (HTTP
@@ -174,28 +180,35 @@ public class AdminAuthService {
     logger.info("🔐 Passwordless authentication initiated for user: {}", request.username());
 
     // 1. Validate username and passwordless eligibility
-    EzkeyAdmin admin =
-        adminRepository
-            .findByUsernameWithEnrollment(request.username())
-            .orElseThrow(() -> new AdminAuthenticationException(GENERIC_LOGIN_FAILURE_MESSAGE));
+    Optional<EzkeyAdmin> adminMatch =
+        adminRepository.findByUsernameWithEnrollment(request.username());
+    if (adminMatch.isEmpty()) {
+      logger.warn("Passwordless login rejected for unknown username");
+      return decoyPendingPasswordlessResponse(request);
+    }
+    EzkeyAdmin admin = adminMatch.get();
 
     if (!admin.getActive()) {
-      rejectPasswordlessLogin(admin.getUsername(), "account deactivated");
+      logger.warn("Passwordless login rejected for account: account deactivated");
+      return decoyPendingPasswordlessResponse(request);
     }
 
     if (admin.getLifecycleStatus() == AdminLifecycleStatus.PENDING_ACTIVATION) {
-      rejectPasswordlessLogin(admin.getUsername(), "account pending activation");
+      logger.warn("Passwordless login rejected for account: account pending activation");
+      return decoyPendingPasswordlessResponse(request);
     }
 
     // Check if admin's tenant is active (tenant deactivation blocks login)
     if (admin.getTenant() != null && !admin.getTenant().getActive()) {
-      rejectPasswordlessLogin(admin.getUsername(), "tenant deactivated");
+      logger.warn("Passwordless login rejected for account: tenant deactivated");
+      return decoyPendingPasswordlessResponse(request);
     }
 
     // Passwordless is the ONLY mode - no flag to check
     // Just ensure enrollment exists and is bound
     if (admin.getEnrollment() == null || admin.getEnrollment().getDevicePublicKey() == null) {
-      rejectPasswordlessLogin(admin.getUsername(), "no bound device enrollment");
+      logger.warn("Passwordless login rejected for account: no bound device enrollment");
+      return decoyPendingPasswordlessResponse(request);
     }
 
     // 2. Create auth attempt in separate transaction that commits immediately
@@ -250,8 +263,8 @@ public class AdminAuthService {
       return AdminLoginResponseDto.pendingPasswordless(
           attemptResponse.getAuthAttemptId(),
           challengeCode,
-          admin.getUsername(),
-          admin.getAdminType().name(),
+          null,
+          null,
           message,
           attemptResponse.getExpiresAt(),
           waiterSecret);
@@ -269,8 +282,8 @@ public class AdminAuthService {
       return AdminLoginResponseDto.pendingPasswordless(
           attemptResponse.getAuthAttemptId(),
           null, // No challenge code in non-challenge mode
-          admin.getUsername(),
-          admin.getAdminType().name(),
+          null,
+          null,
           message,
           attemptResponse.getExpiresAt(),
           waiterSecret);
@@ -577,7 +590,7 @@ public class AdminAuthService {
    *
    * @return the generated 32-byte URL-safe base64 waiter secret
    */
-  private String generateWaiterSecret() {
+  private static String generateWaiterSecret() {
     byte[] bytes = new byte[32];
     SECURE_RANDOM.nextBytes(bytes);
     return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -802,15 +815,27 @@ public class AdminAuthService {
     }
   }
 
-  /**
-   * Rejects passwordless login with a generic client message while logging the specific reason
-   * internally (SEC-006 anti-enumeration).
-   *
-   * @param username the username presented at login
-   * @param internalReason operator-safe internal detail for WARN logs and audit follow-up
-   */
-  private void rejectPasswordlessLogin(String username, String internalReason) {
-    logger.warn("Passwordless login rejected for user {}: {}", username, internalReason);
-    throw new AdminAuthenticationException(GENERIC_LOGIN_FAILURE_MESSAGE);
+  private AdminLoginResponseDto decoyPendingPasswordlessResponse(AdminLoginRequestDto request) {
+    boolean challengeRequested = Boolean.TRUE.equals(request.challengeRequested());
+    Integer challengeCode = challengeRequested ? SECURE_RANDOM.nextInt(900_000) + 100_000 : null;
+    String message =
+        challengeRequested
+            ? "Challenge verification required. Enter the code shown on this page on your device,"
+                + " then call /passwordless-wait."
+            : "Waiting for device response. Poll /passwordless-wait with authAttemptId to complete"
+                + " authentication.";
+
+    return AdminLoginResponseDto.pendingPasswordless(
+        SECURE_RANDOM.nextInt(DECOY_AUTH_ATTEMPT_ID_SPACE) + 1,
+        challengeCode,
+        null,
+        null,
+        message,
+        OffsetDateTime.now().plusSeconds(decoyAuthAttemptTtlSeconds()),
+        generateWaiterSecret());
+  }
+
+  private int decoyAuthAttemptTtlSeconds() {
+    return Math.min(coreProperties.getAuthAttempt().getTtlSeconds(), MAX_AUTH_ATTEMPT_TTL_SECONDS);
   }
 }

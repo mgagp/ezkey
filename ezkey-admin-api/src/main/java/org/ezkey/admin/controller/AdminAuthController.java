@@ -279,9 +279,9 @@ public class AdminAuthController {
    * <ul>
    *   <li><b>401 Unauthorized:</b>
    *       <ul>
-   *         <li>{@code https://ezkey.io/problems/authentication/invalid-credentials} - Username not
-   *             found, account not eligible for login, or device signature validation failed
-   *             (generic message — SEC-006 anti-enumeration)
+   *         <li>{@code https://ezkey.io/problems/authentication/invalid-credentials} - A later
+   *             authentication state check failed (generic message). Unknown or ineligible
+   *             usernames receive an indistinguishable decoy pending response.
    *       </ul>
    *   <li><b>400 Bad Request:</b>
    *       <ul>
@@ -321,25 +321,12 @@ public class AdminAuthController {
    * }
    * }</pre>
    *
-   * <p><b>Example Error Response (HTTP 401):</b>
-   *
-   * <pre>{@code
-   * {
-   * "type": "https://ezkey.io/problems/authentication/invalid-credentials",
-   * "title": "Invalid Credentials",
-   * "status": 401,
-   * "detail": "Username not found or device signature failed",
-   * "path": "/api/v1/admin/auth/login",
-   * "instance": "uuid-here"
-   * }
-   * }</pre>
-   *
    * @param request the login request containing username and optional flow configuration flags
    * @param httpRequest the HTTP servlet request for client IP extraction and audit logging
    * @return ResponseEntity containing authentication response with bearer token or challenge info
    *     (HTTP 200) on success, or error response (HTTP 400-408) on failure via
    *     GlobalExceptionHandler
-   * @throws AdminAuthenticationException (401) if login is not permitted or credentials are invalid
+   * @throws AdminAuthenticationException (401) if a later authentication state check fails
    * @throws AdminAuthenticationExpiredException (400) if auth attempt is superseded or expired
    * @throws AdminAuthenticationRejectedException (400) if device rejects authentication
    * @throws AdminChallengeMismatchException (400) if the code entered on the device did not match
@@ -359,8 +346,9 @@ public class AdminAuthController {
             responseCode = "200",
             description =
                 "Authentication successful or pending. If status='approved', bearer token is"
-                    + " present. If status='pending', authAttemptId and challengeCode present for"
-                    + " two-call flow."),
+                    + " present. If status='pending', authAttemptId and waiter capability are"
+                    + " present for the two-call flow. Unknown/ineligible usernames receive"
+                    + " a non-working decoy with the same public shape."),
         @ApiResponse(
             responseCode = "400",
             description =
@@ -370,8 +358,7 @@ public class AdminAuthController {
         @ApiResponse(
             responseCode = "401",
             description =
-                "Unauthorized - Invalid credentials or login not permitted (generic message; "
-                    + "SEC-006). Returns RFC 9457 ProblemDetail: type='...invalid-credentials'"),
+                "Unauthorized - A later authentication state check failed (generic message)."),
         @ApiResponse(
             responseCode = "408",
             description =

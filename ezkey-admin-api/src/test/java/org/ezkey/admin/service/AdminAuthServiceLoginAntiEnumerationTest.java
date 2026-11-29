@@ -11,7 +11,9 @@
 package org.ezkey.admin.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -19,9 +21,10 @@ import static org.mockito.Mockito.when;
 import java.util.Optional;
 import org.ezkey.admin.config.AdminTokenRotationProperties;
 import org.ezkey.admin.dto.request.AdminLoginRequestDto;
-import org.ezkey.admin.exception.AdminAuthenticationException;
+import org.ezkey.admin.dto.response.AdminLoginResponseDto;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
 import org.ezkey.authattempt.service.AuthAttemptService;
+import org.ezkey.config.EzkeyCoreProperties;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminType;
@@ -38,52 +41,60 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class AdminAuthServiceLoginAntiEnumerationTest {
 
-  private static final String GENERIC_LOGIN_FAILURE = "Invalid username";
-
   @Mock private EzkeyAdminRepository adminRepository;
   @Mock private AdminTokenRepository tokenRepository;
   @Mock private AdminTokenRotationProperties rotationProperties;
   @Mock private AuthAttemptService authAttemptService;
   @Mock private AuthAttemptRepository authAttemptRepository;
   @Mock private AdminAuthAttemptTxHelper authAttemptTxHelper;
+  @Mock private EzkeyCoreProperties coreProperties;
+  @Mock private EzkeyCoreProperties.AuthAttempt authAttemptProperties;
 
   @InjectMocks private AdminAuthService adminAuthService;
 
+  @org.junit.jupiter.api.BeforeEach
+  void configureCoreProperties() {
+    when(coreProperties.getAuthAttempt()).thenReturn(authAttemptProperties);
+    when(authAttemptProperties.getTtlSeconds()).thenReturn(120);
+  }
+
   @Test
-  @DisplayName("authenticate returns generic 401 message for unknown username")
+  @DisplayName("authenticate returns indistinguishable pending response for unknown username")
   void authenticateRejectsUnknownUsernameWithGenericMessage() {
     when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
 
-    AdminAuthenticationException exception =
-        assertThrows(
-            AdminAuthenticationException.class,
-            () -> adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, false)));
+    AdminLoginResponseDto response =
+        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, true));
 
-    assertEquals(GENERIC_LOGIN_FAILURE, exception.getMessage());
+    assertFalse(response.success());
+    assertEquals("pending", response.status());
+    assertNotNull(response.authAttemptId());
+    assertNotNull(response.waiterSecret());
+    assertNull(response.username());
+    assertNull(response.adminType());
     verify(authAttemptTxHelper, never()).createAuthAttempt(org.mockito.ArgumentMatchers.any());
   }
 
   @Test
-  @DisplayName("authenticate returns generic 401 message for deactivated account")
+  @DisplayName("authenticate returns indistinguishable pending response for deactivated account")
   void authenticateRejectsInactiveAccountWithGenericMessage() {
     EzkeyAdmin admin = activeAdmin("inactive.admin");
     admin.setActive(false);
     when(adminRepository.findByUsernameWithEnrollment("inactive.admin"))
         .thenReturn(Optional.of(admin));
 
-    AdminAuthenticationException exception =
-        assertThrows(
-            AdminAuthenticationException.class,
-            () ->
-                adminAuthService.authenticate(
-                    new AdminLoginRequestDto("inactive.admin", false, false)));
+    AdminLoginResponseDto response =
+        adminAuthService.authenticate(new AdminLoginRequestDto("inactive.admin", false, true));
 
-    assertEquals(GENERIC_LOGIN_FAILURE, exception.getMessage());
+    assertFalse(response.success());
+    assertEquals("pending", response.status());
+    assertNotNull(response.authAttemptId());
+    assertNull(response.username());
     verify(authAttemptTxHelper, never()).createAuthAttempt(org.mockito.ArgumentMatchers.any());
   }
 
   @Test
-  @DisplayName("authenticate returns generic 401 message for tenant with inactive parent")
+  @DisplayName("authenticate returns indistinguishable pending response for inactive tenant")
   void authenticateRejectsInactiveTenantWithGenericMessage() {
     EzkeyAdmin admin = activeAdmin("tenant.blocked");
     Tenant tenant = new Tenant();
@@ -92,36 +103,33 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     when(adminRepository.findByUsernameWithEnrollment("tenant.blocked"))
         .thenReturn(Optional.of(admin));
 
-    AdminAuthenticationException exception =
-        assertThrows(
-            AdminAuthenticationException.class,
-            () ->
-                adminAuthService.authenticate(
-                    new AdminLoginRequestDto("tenant.blocked", false, false)));
+    AdminLoginResponseDto response =
+        adminAuthService.authenticate(new AdminLoginRequestDto("tenant.blocked", false, true));
 
-    assertEquals(GENERIC_LOGIN_FAILURE, exception.getMessage());
+    assertFalse(response.success());
+    assertEquals("pending", response.status());
+    assertNotNull(response.authAttemptId());
     verify(authAttemptTxHelper, never()).createAuthAttempt(org.mockito.ArgumentMatchers.any());
   }
 
   @Test
-  @DisplayName("authenticate returns generic 401 message when no enrollment is bound")
+  @DisplayName("authenticate returns indistinguishable pending response without enrollment")
   void authenticateRejectsMissingEnrollmentWithGenericMessage() {
     EzkeyAdmin admin = activeAdmin("no.device");
     admin.setEnrollment(null);
     when(adminRepository.findByUsernameWithEnrollment("no.device")).thenReturn(Optional.of(admin));
 
-    AdminAuthenticationException exception =
-        assertThrows(
-            AdminAuthenticationException.class,
-            () ->
-                adminAuthService.authenticate(new AdminLoginRequestDto("no.device", false, false)));
+    AdminLoginResponseDto response =
+        adminAuthService.authenticate(new AdminLoginRequestDto("no.device", false, true));
 
-    assertEquals(GENERIC_LOGIN_FAILURE, exception.getMessage());
+    assertFalse(response.success());
+    assertEquals("pending", response.status());
+    assertNotNull(response.authAttemptId());
     verify(authAttemptTxHelper, never()).createAuthAttempt(org.mockito.ArgumentMatchers.any());
   }
 
   @Test
-  @DisplayName("authenticate returns generic 401 message when enrollment has no device public key")
+  @DisplayName("authenticate returns indistinguishable pending response for unbound enrollment")
   void authenticateRejectsUnboundEnrollmentWithGenericMessage() {
     EzkeyAdmin admin = activeAdmin("unbound.device");
     Enrollment enrollment = new Enrollment();
@@ -130,14 +138,12 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     when(adminRepository.findByUsernameWithEnrollment("unbound.device"))
         .thenReturn(Optional.of(admin));
 
-    AdminAuthenticationException exception =
-        assertThrows(
-            AdminAuthenticationException.class,
-            () ->
-                adminAuthService.authenticate(
-                    new AdminLoginRequestDto("unbound.device", false, false)));
+    AdminLoginResponseDto response =
+        adminAuthService.authenticate(new AdminLoginRequestDto("unbound.device", false, true));
 
-    assertEquals(GENERIC_LOGIN_FAILURE, exception.getMessage());
+    assertFalse(response.success());
+    assertEquals("pending", response.status());
+    assertNotNull(response.authAttemptId());
     verify(authAttemptTxHelper, never()).createAuthAttempt(org.mockito.ArgumentMatchers.any());
   }
 

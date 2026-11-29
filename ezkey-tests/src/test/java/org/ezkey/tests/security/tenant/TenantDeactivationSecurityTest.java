@@ -269,12 +269,12 @@ public class TenantDeactivationSecurityTest extends AbstractSecurityTest {
    * Test 4: TenantAdmin login is blocked after tenant deactivation.
    *
    * <p>Attempting to login with a TenantAdmin whose tenant has been deactivated must fail. Since
-   * SEC-006, pre-authentication login failures return HTTP 401 with generic {@code
-   * invalid-credentials} (anti-enumeration) — not 403 with tenant-specific detail.
+   * SEC-006, pre-authentication login attempts return an indistinguishable pending decoy. The
+   * capability cannot create a session and is rejected by {@code /passwordless-wait}.
    */
   @Test
   @Order(4)
-  @DisplayName("Test 4: TenantAdmin login blocked after deactivation → 401 (SEC-006)")
+  @DisplayName("Test 4: TenantAdmin login decoy cannot create session after deactivation")
   void test04_tenantAdmin_login_blocked_after_deactivation() {
     log.info("=== Test 4: Verify login blocked ===");
 
@@ -300,17 +300,38 @@ public class TenantDeactivationSecurityTest extends AbstractSecurityTest {
             .extract()
             .response();
 
-    // Assert: Login should be rejected
+    // Assert: Login response is indistinguishable from a real pending request.
     log.info("Login response status: {}", response.statusCode());
     log.info("Login response body: {}", response.asString());
 
-    // RFC 9457: SEC-006 maps pre-auth login failures to 401 invalid-credentials (generic detail)
     assertThat(response.statusCode())
-        .as("Login for deactivated tenant should be rejected (401 Unauthorized - SEC-006)")
+        .as("Login for deactivated tenant should use the anti-enumeration pending decoy")
+        .isEqualTo(200);
+    assertThat(response.jsonPath().getString("status")).isEqualTo("pending");
+    assertThat(response.jsonPath().getInt("authAttemptId")).isPositive();
+    assertThat(response.jsonPath().getString("waiterSecret")).isNotBlank();
+    assertThat(response.jsonPath().getString("username")).isNull();
+    assertThat(response.jsonPath().getString("adminType")).isNull();
+
+    Map<String, Object> waitRequest = new HashMap<>();
+    waitRequest.put("authAttemptId", response.jsonPath().getInt("authAttemptId"));
+    waitRequest.put("challengeCode", response.jsonPath().getInt("challengeCode"));
+    waitRequest.put("waiterSecret", response.jsonPath().getString("waiterSecret"));
+
+    Response waitResponse =
+        given()
+            .contentType(ContentType.JSON)
+            .body(waitRequest)
+            .when()
+            .post("/admin/auth/passwordless-wait")
+            .then()
+            .extract()
+            .response();
+
+    assertThat(waitResponse.statusCode())
+        .as("The anti-enumeration decoy must not create an authenticated session")
         .isEqualTo(401);
-    assertThat(response.contentType()).contains("application/problem+json");
-    assertThat(response.jsonPath().getString("type")).contains("invalid-credentials");
-    assertThat(response.jsonPath().getInt("status")).isEqualTo(401);
+    assertThat(waitResponse.jsonPath().getString("type")).contains("invalid-credentials");
 
     log.info("✅ Test 4 PASSED: TenantAdmin login correctly blocked after deactivation");
   }

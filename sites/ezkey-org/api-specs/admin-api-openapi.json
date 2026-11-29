@@ -3751,7 +3751,7 @@
         },
         "responses": {
           "200": {
-            "description": "Authentication successful or pending. If status='approved', bearer token is present. If status='pending', authAttemptId and challengeCode present for two-call flow.",
+            "description": "Authentication successful or pending. If status='approved', bearer token is present. If status='pending', authAttemptId and waiter capability are present for the two-call flow. Unknown/ineligible usernames receive a non-working decoy with the same public shape.",
             "content": {
               "*/*": {
                 "schema": {
@@ -3771,7 +3771,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized - Invalid credentials or login not permitted (generic message; SEC-006). Returns RFC 9457 ProblemDetail: type='...invalid-credentials'",
+            "description": "Unauthorized - A later authentication state check failed (generic message).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8896,7 +8896,7 @@
           },
           "adminType": {
             "type": "string",
-            "description": "Type of administrator",
+            "description": "Type of administrator; omitted from pending pre-authentication responses",
             "enum": [
               "GLOBAL_ADMIN",
               "TENANT_ADMIN",
@@ -8906,7 +8906,7 @@
           },
           "username": {
             "type": "string",
-            "description": "Administrator username",
+            "description": "Administrator username; omitted from pending pre-authentication responses",
             "example": "admin"
           },
           "expiresAt": {
