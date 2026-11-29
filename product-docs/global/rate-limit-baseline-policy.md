@@ -60,15 +60,17 @@ Global flag: `ezkey.rate-limit.enabled` (default `false`; **`true` in docker pro
 
 | Endpoint | Method | Family | Key strategy | Default (enabled) | Docker profile (typical) | Sensitivity |
 |----------|--------|--------|--------------|-------------------|--------------------------|-------------|
-| `/api/v1/auth-attempts/pending` | POST | D | `enrollment-id` after proof (docker) / `client-ip` (code default). Unproven calls: IP ceiling 60 / 1 min | 10 / 1 min post-proof | 10 / 1 min post-proof, IP ceiling 60 / 1 min | high — body id is not a key (#1124) |
+| `/api/v1/auth-attempts/pending` | POST | D | `enrollment-id` after proof (docker) / `client-ip` (code default). Unproven calls: IP ceiling 60 / 1 min, separate cache, IPv6 /64 | 10 / 1 min post-proof | 10 / 1 min post-proof, IP ceiling 60 / 1 min | high — body id is not a key (#1124) |
 | `/api/v1/auth-attempts/respond` | POST | D | `auth-attempt-id` after signature. Unproven calls: IP ceiling 30 / 1 min, separate cache, IPv6 /64 | **1 / 5 min** post-signature | 1 / 5 min post-signature | **critical** — do not loosen (#912, #918) |
-| `/api/v1/enrollments/verify` | POST | D | `client-ip` | 10 / 1 min | 5 / 5 min | high — per IP only; no shared bucket (#1024) |
-| `/api/v1/enrollments/bind` | POST | D | `client-ip` | 10 / 1 min | 3 / 5 min | high |
+| `/api/v1/enrollments/verify` | POST | D | `client-ip` (IPv6 /128, #1361) | 10 / 1 min | 5 / 5 min | high — per IP only; no shared bucket (#1024) |
+| `/api/v1/enrollments/bind` | POST | D | `client-ip` (IPv6 /128, #1361) | 10 / 1 min | 3 / 5 min | high |
 | `/api/v1/enrollments/instance-info` | POST | D | `client-ip` (shares bind) | same as bind | same as bind | high |
 | Backstop `verify` | — | D | **not applied** (#1024) | property retained, unused | property retained, unused | was a shared 50 / 5 min bucket ~10 IPs could exhaust |
 | Backstop `bind` (+ instance-info) | POST | D | **none** (per-instance) | 60 / 1 min | 30 / 5 min | high — IP-rotation residual |
 
 **Unrate-limited Auth API:** `GET /api/v1/public/instance-info` (public metadata). `pending` / `respond` target-id budgets are charged only after ownership and have no process-wide backstop. Those id caches are separate from the IP ceilings so an address flood cannot evict them (#918). Proven calls refund the IP token. `verify` is per client IP only and has no process-wide backstop (#1024).
+
+**IPv6 scope and evidence (#1361):** the `pending` / `respond` IP ceilings group IPv6 by /64, `verify` / `bind` keep /128 (they need a secret first; a /64 can be a whole office). Counters `ezkey.rate_limit.fail_ip.charged` / `.rejected` (tags `endpoint`, `key=ipv6-64|ipv4|other`) and `ezkey.rate_limit.cache.overflow` (tags `endpoint`, `cache`) are the evidence for any future calibration; an overflow also logs one WARN per minute at most. Rationale: [`SECURITY_POSTURE.md`](../../docs/SECURITY_POSTURE.md) § Observability.
 
 Reference: [`ezkey-auth-api/CONFIGURATION.md`](../../ezkey-auth-api/CONFIGURATION.md), [`RateLimitFilter.java`](../../ezkey-auth-api/src/main/java/org/ezkey/auth/config/RateLimitFilter.java).
 

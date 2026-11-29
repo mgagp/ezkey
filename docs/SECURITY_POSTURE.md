@@ -289,6 +289,29 @@ See [`../product-docs/global/normative-posture.md`](../product-docs/global/norma
   with *N* API replicas and no shared store, the effective allowance is approximately
   **configured limit × N**. Operators sizing limits for HA must account for that multiplier
   until a shared rate-limit store exists.
+- **2026-11-29 (#1361):** IPv6 key scope differs per Auth API endpoint, on purpose.
+  - **`pending` and `respond`** charge their unproven-call IP ceilings (60 / 1 min and 30 / 1 min
+    in the Docker profiles) per **IPv6 /64**: one host usually controls its whole /64 and could
+    otherwise rotate addresses inside it to reset a per-address budget. Proven calls refund the
+    token, so a shared prefix (office, carrier) is charged only for unproven calls. IPv4 and
+    IPv4-mapped IPv6 stay whole.
+  - **`verify` and `bind`** keep the full address (**/128**). Both succeed only with a secret the
+    caller must already hold (the enrollment proof token, the invitation), are low-volume, and
+    `bind` has a per-instance backstop. Grouping them by /64 would throttle a whole office or
+    carrier prefix during an onboarding wave for no security gain. Stated honestly: an IPv6 host
+    can rotate inside its /64 to get a fresh per-address budget on these two; the control there is
+    the secret, not the rate limit.
+  - **Calibration:** the 60 / 1 min pending ceiling per /64 is kept until evidence says otherwise.
+    Evidence comes from the counters `ezkey.rate_limit.fail_ip.charged` and
+    `ezkey.rate_limit.fail_ip.rejected` (tags `endpoint`, `key=ipv6-64|ipv4|other`; never an
+    address). With 2 API nodes each node keeps its own buckets, so the effective ceiling is up to
+    2× (see #1142 above); accepted for the 1-node and 2-node HA adopters Ezkey targets.
+  - **Overflow:** each IP cache holds at most 100 000 resident keys. At capacity a new key shares
+    one overflow bucket with the same ceiling, so overflow is never a free pass, and a refund
+    cannot refill it. Filling 100 000 live /64 prefixes needs a /47-scale attacker, outside the SME
+    threat model; the memory bound is the control. Each overflow hit increments
+    `ezkey.rate_limit.cache.overflow` (tags `endpoint`, `cache`) and logs one WARN at most per
+    minute per node, without any address.
 
 ## Session and cookies
 
