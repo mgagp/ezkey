@@ -31,14 +31,14 @@ import org.springframework.context.annotation.Configuration;
  *
  * <p>This configuration defines global metadata for the Swagger/OpenAPI documentation of the Ezkey
  * administration API. It includes project information, available servers, and security
- * configuration for JWT authentication.
+ * configuration for opaque bearer authentication.
  *
  * <p><b>Configured features:</b>
  *
  * <ul>
  *   <li><b>API Metadata:</b> Title, version, description, contact and license
  *   <li><b>Servers:</b> Development and production environments
- *   <li><b>Security:</b> Bearer JWT authentication scheme
+ *   <li><b>Security:</b> Opaque bearer authentication scheme
  * </ul>
  *
  * <p><b>Access URLs:</b>
@@ -89,12 +89,12 @@ import org.springframework.context.annotation.Configuration;
 public class OpenApiConfig {
 
   /**
-   * Custom OpenAPI configuration with JWT authentication.
+   * Custom OpenAPI configuration with opaque bearer authentication.
    *
-   * <p>Configures the Bearer JWT security scheme for the entire API. This scheme is applied
+   * <p>Configures the opaque bearer security scheme for the entire API. This scheme is applied
    * globally to all admin API endpoints.
    *
-   * @return the OpenAPI instance configured with JWT security
+   * @return the OpenAPI instance configured with opaque bearer security
    */
   @Bean
   public OpenAPI customOpenAPI() {
@@ -106,8 +106,8 @@ public class OpenApiConfig {
                     new SecurityScheme()
                         .type(SecurityScheme.Type.HTTP)
                         .scheme("bearer")
-                        .bearerFormat("JWT")
-                        .description("JWT authentication token for admin API")))
+                        .bearerFormat("Opaque")
+                        .description("Opaque database-backed authentication token for admin API")))
         .addSecurityItem(new SecurityRequirement().addList("bearerAuth"));
   }
 

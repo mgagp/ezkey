@@ -11146,9 +11146,9 @@
     "securitySchemes": {
       "bearerAuth": {
         "type": "http",
-        "description": "JWT authentication token for admin API",
+        "description": "Opaque database-backed authentication token for admin API",
         "scheme": "bearer",
-        "bearerFormat": "JWT"
+        "bearerFormat": "Opaque"
       }
     }
   },
