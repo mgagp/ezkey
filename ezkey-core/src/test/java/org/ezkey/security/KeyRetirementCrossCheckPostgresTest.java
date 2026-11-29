@@ -245,6 +245,49 @@ class KeyRetirementCrossCheckPostgresTest {
   }
 
   @Test
+  @DisplayName("only a stale prefix names the key: realigned away, then disabled in the same run")
+  void stalePrefixOnly_isRealignedAndKeyDisabled() {
+    String prefixOnly = enc(RETIRING, PRIMARY, 8);
+    jdbc.update(
+        "INSERT INTO ezkey_api_key (secret_key_hash, secret_key_hash_encryption_key_id)"
+            + " VALUES (?, ?)",
+        prefixOnly,
+        PRIMARY);
+
+    keyRotationService.cleanupOldKeys();
+
+    assertThat(statusOf(RETIRING)).isEqualTo("DISABLED");
+    assertThat(jdbc.queryForObject("SELECT secret_key_hash FROM ezkey_api_key", String.class))
+        .isEqualTo("ENC:" + PRIMARY + ":" + body(prefixOnly));
+  }
+
+  @Test
+  @DisplayName("prefix names the key, embedded id unknown: not realigned, key stays enabled")
+  void unknownEmbeddedId_keepsKeyEnabled() {
+    String unknown = enc(RETIRING, 77L, 9);
+    jdbc.update(
+        "INSERT INTO ezkey_api_key (secret_key_hash, secret_key_hash_encryption_key_id)"
+            + " VALUES (?, NULL)",
+        unknown);
+
+    keyRotationService.cleanupOldKeys();
+
+    assertThat(statusOf(RETIRING)).isEqualTo("ENABLED");
+    assertThat(jdbc.queryForObject("SELECT secret_key_hash FROM ezkey_api_key", String.class))
+        .isEqualTo(unknown);
+  }
+
+  @Test
+  @DisplayName("malformed ENC: value is skipped by the decode guard, no scan error")
+  void malformedValue_doesNotBreakScan() {
+    jdbc.update("INSERT INTO ezkey_api_key (secret_key_hash) VALUES ('ENC:123:ab==')");
+
+    keyRotationService.cleanupOldKeys();
+
+    assertThat(statusOf(RETIRING)).isEqualTo("DISABLED");
+  }
+
+  @Test
   @DisplayName("scan error: fail-closed, the key stays enabled")
   void scanError_keepsKeyEnabled() {
     jdbc.execute("DROP TABLE ezkey_auth_attempt");

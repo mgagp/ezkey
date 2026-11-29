@@ -115,7 +115,7 @@ public class EncryptionService implements EncryptionOperations {
   /**
    * Encrypts the given plaintext string and returns Base64-encoded ciphertext with prefix.
    *
-   * <p>Format: {@code ENC:keyID:Base64(ciphertext)} where keyID is the Tink primary key ID.
+   * <p>Format: {@code ENC:keyID:Base64(ciphertext)}.
    *
    * <p>The key ID is the one Tink wrote into the ciphertext itself (its 5-byte output prefix), not
    * a second read of the keyset primary: a rotation between the two reads could otherwise name a

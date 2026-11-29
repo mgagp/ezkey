@@ -212,6 +212,40 @@ class TinkKeyManagerConcurrencyTest {
   }
 
   @Test
+  @DisplayName("an encrypt waits for a version check another call already started (#1551)")
+  void refreshKeysetBeforeEncryptIfOverdue_waitsForInFlightCheck(@TempDir Path tempDir)
+      throws Exception {
+    Path masterKeyPath = tempDir.resolve("master.key");
+    Path keysetPath = tempDir.resolve("keyset.json.encrypted");
+    writeMasterKey(masterKeyPath);
+    AtomicReference<KeysetBlob> storedBlob = new AtomicReference<>();
+    KeysetBlobRepository repository = versionedRepository(storedBlob);
+    TinkKeyManager manager =
+        initializeManager(
+            masterKeyPath, keysetPath, TinkProperties.Keyset.StorageMode.DATABASE, repository);
+    manager.saveKeysetToDatabase("TEST_INIT");
+    KeysetBlob stalePrimaryBlob = copyBlob(storedBlob.get());
+    long rotatedPrimary = manager.rotateKey();
+    KeysetBlob rotatedBlob = copyBlob(storedBlob.get());
+    storedBlob.set(stalePrimaryBlob);
+    manager.loadKeysetFromDatabase();
+    storedBlob.set(rotatedBlob);
+    manager.setDatabaseKeysetVersionForTests(stalePrimaryBlob.getVersion());
+    when(repository.findVersion())
+        .thenAnswer(_ -> {
+          Thread.sleep(300);
+          return Optional.of(rotatedBlob.getVersion());
+        });
+    manager.resetDatabaseCheckThrottleForTests();
+
+    manager.getAeadPrimitive(); // a decrypt starts the async check, no wait
+    manager.refreshKeysetBeforeEncryptIfOverdue(); // not overdue any more, but in flight
+
+    assertEquals(rotatedPrimary, manager.getCurrentPrimaryKeyId());
+    manager.shutdownKeysetCheckExecutor();
+  }
+
+  @Test
   @DisplayName("pre-encrypt check is skipped while the last check is fresh (#1551)")
   void refreshKeysetBeforeEncryptIfOverdue_whenFresh_doesNotQuery(@TempDir Path tempDir)
       throws Exception {
@@ -498,6 +532,7 @@ class TinkKeyManagerConcurrencyTest {
   @SuppressWarnings("deprecation")
   private static long writeLegacyEncryptedKeyset(Path keysetPath, byte[] masterKey)
       throws Exception {
+    com.google.crypto.tink.aead.AeadConfig.register(); // test order: no manager may have run yet
     Aead masterAead = new AesGcmJce(masterKey);
     KeysetHandle legacyHandle =
         KeysetHandle.generateNew(

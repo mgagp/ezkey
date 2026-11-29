@@ -31,18 +31,20 @@ import org.springframework.transaction.support.TransactionTemplate;
  * key id (bytes 1 to 4 of the ciphertext after a {@code 0x01} version byte) names the key, whatever
  * the companion column says.
  *
- * <p>When it finds any, the key is not disabled (fail-closed), one WARN per target gives the count
- * (key ids only, never values), and each such row is realigned to its embedded id: the companion
- * column and the {@code ENC:} text change, the ciphertext bytes do not. The usual column-based
- * re-encryption batch then migrates the rows that really use the key. A row is realigned only to a
- * key id present in {@code ezkey_encryption_key} (the column is a foreign key). Rows whose embedded
- * id names a key already disabled cannot be repaired here: they are reported, not fixed.
+ * <p>When it finds any, each such row is realigned to its embedded id: the companion column and the
+ * {@code ENC:} text change, the ciphertext bytes do not. A row is realigned only to a key id
+ * present in {@code ezkey_encryption_key} (the column is a foreign key). If rows still name the key
+ * after that (fail-closed), the key is not disabled and one WARN per target gives the counts (key
+ * ids only, never values): the column-based re-encryption batch migrates the rows that really use
+ * the key; rows with no known embedded id keep it enabled until repaired by hand. Rows whose
+ * embedded id names a key already disabled are reported, not repaired (that key gets no batch).
  *
  * <p>Runs in its own transaction so a scan error does not doom the rotation job's transaction
  * (ADR-0020); a scan error counts as "rows found" and the key stays enabled.
  *
- * <p>Cost: one prefix scan per eligible key per target, only when a key is about to be disabled
- * (once per rotation), acceptable at SME scale.
+ * <p>Cost: one prefix scan per eligible key per target (two more where rows match), only when a key
+ * is about to be disabled (once per rotation, inside the {@code KEY_ROTATION} lock of 10 minutes).
+ * Acceptable at SME scale; a deployment with millions of auth attempts should watch the job time.
  *
  * @since 2026
  */
@@ -122,24 +124,44 @@ public class KeyRetirementCrossCheckService {
     String keyIdText = Long.toUnsignedString(keyId);
     boolean clean = true;
     for (Target target : TARGETS) {
-      Long naming = jdbc.queryForObject(countSql(target), Long.class, keyIdText, keyId);
-      if (naming == null || naming == 0L) {
+      if (count(countSql(target), keyIdText, keyId) == 0L) {
+        continue;
+      }
+      List<Long> realignedTo = jdbc.queryForList(realignSql(target), Long.class, keyIdText, keyId);
+      reportDisabledTargets(target, realignedTo);
+      long stillNaming = count(countSql(target), keyIdText, keyId);
+      if (stillNaming == 0L) {
+        logger.warn(
+            "{} row(s) in {}.{} named key {} only in stale metadata; realigned to the key that"
+                + " encrypted them, nothing needs key {} any more (#1551)",
+            realignedTo.size(),
+            target.table(),
+            target.column(),
+            keyIdText,
+            keyIdText);
         continue;
       }
       clean = false;
-      List<Long> realignedTo = jdbc.queryForList(realignSql(target), Long.class, keyIdText, keyId);
+      long unrepairable = count(unrepairableSql(target), keyIdText, keyId, keyId);
       logger.warn(
           "Key {} not disabled: {} row(s) in {}.{} still name it by ciphertext prefix or embedded"
-              + " Tink key id; {} realigned to the key that encrypted them, the re-encryption"
-              + " batch will migrate the rest (#1551)",
+              + " Tink key id ({} realigned now); {} will be migrated by the re-encryption batch,"
+              + " {} have no known embedded key id and keep the key enabled until repaired by hand"
+              + " (#1551)",
           keyIdText,
-          naming,
+          stillNaming,
           target.table(),
           target.column(),
-          realignedTo.size());
-      reportDisabledTargets(target, realignedTo);
+          realignedTo.size(),
+          stillNaming - unrepairable,
+          unrepairable);
     }
     return clean;
+  }
+
+  private long count(String sql, Object... args) {
+    Long n = jdbc.queryForObject(sql, Long.class, args);
+    return n == null ? 0L : n;
   }
 
   private void reportDisabledTargets(Target target, List<Long> realignedTo) {
@@ -173,9 +195,11 @@ public class KeyRetirementCrossCheckService {
    */
   static String embeddedKeyIdSql(String column) {
     String head = "decode(substr(split_part(" + column + ", ':', 3), 1, 8), 'base64')";
+    // Nested CASE: Postgres does not promise left-to-right AND, and the decode must only see
+    // values the regex accepted.
     return "(CASE WHEN "
         + column
-        + " ~ '^ENC:[0-9]+:[A-Za-z0-9+/]{8}' AND get_byte("
+        + " ~ '^ENC:[0-9]+:[A-Za-z0-9+/]{8}' THEN CASE WHEN get_byte("
         + head
         + ", 0) = 1 THEN get_byte("
         + head
@@ -185,7 +209,7 @@ public class KeyRetirementCrossCheckService {
         + head
         + ", 3) * 256 + get_byte("
         + head
-        + ", 4) END)";
+        + ", 4) END END)";
   }
 
   private static String prefixSql(String column) {
@@ -203,6 +227,11 @@ public class KeyRetirementCrossCheckService {
 
   static String countSql(Target target) {
     return "SELECT count(*) FROM " + target.table() + " WHERE " + namesKeyPredicate(target);
+  }
+
+  /** Rows that still name the key but that the column-based batch will not pick up. */
+  static String unrepairableSql(Target target) {
+    return countSql(target) + " AND " + target.companionColumn() + " IS DISTINCT FROM ?";
   }
 
   static String realignSql(Target target) {

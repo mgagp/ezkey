@@ -23,6 +23,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -128,6 +129,9 @@ public class TinkKeyManager implements KeyManagementOperations {
 
   /** Prevents overlapping async keyset version checks. */
   private final AtomicBoolean keysetCheckScheduled = new AtomicBoolean(false);
+
+  /** Last scheduled version check, awaited by an encrypt while it runs (#1551). */
+  private volatile Future<?> pendingKeysetCheck;
 
   /**
    * Set when a tick finds a newer blob that cannot be loaded (legacy/corrupt). Cache is kept;
@@ -494,21 +498,25 @@ public class TinkKeyManager implements KeyManagementOperations {
    */
   private Future<?> scheduleKeysetVersionCheckIfDue() {
     long now = System.currentTimeMillis();
-    if (CHECKING_DATABASE.get()
+    if (CHECKING_DATABASE.get() // never wait on the check thread from the check thread
         || (now - lastDatabaseCheckTime) < databaseCheckIntervalMs()
         || !keysetCheckScheduled.compareAndSet(false, true)) {
-      return null;
+      return CHECKING_DATABASE.get() ? null : pendingKeysetCheck; // in flight or just run (#1551)
     }
     lastDatabaseCheckTime = now;
-    return keysetCheckExecutor.submit(() -> {
+    CompletableFuture<Void> done = new CompletableFuture<>();
+    pendingKeysetCheck = done;
+    keysetCheckExecutor.execute(() -> { // execute: a failure still reaches the thread's handler
       try {
         CHECKING_DATABASE.set(true);
         checkAndReloadKeysetIfNeeded();
       } finally {
         CHECKING_DATABASE.set(false);
         keysetCheckScheduled.set(false);
+        done.complete(null);
       }
     });
+    return done;
   }
 
   private void checkAndReloadKeysetIfNeeded() {
@@ -642,20 +650,12 @@ public class TinkKeyManager implements KeyManagementOperations {
   }
 
   /**
-   * Before an encrypt, runs an overdue keyset version check and waits for it (#1551).
-   *
-   * <p>Else a node idle past the interval encrypts under a primary a peer may have replaced and
-   * disabled. The query stays on the check thread (encrypt often runs in a JPA flush). Fail-open:
-   * on timeout or failure, cached keyset + WARN; the retirement cross-check is the backstop.
+   * Before an encrypt, waits (bounded) for an overdue or in-flight version check so an idle node
+   * does not encrypt under a replaced primary (#1551); query on the check thread; fail-open + WARN.
    */
   void refreshKeysetBeforeEncryptIfOverdue() {
-    if (!isInitialized()
-        || keysetLock.isWriteLockedByCurrentThread()
-        || keysetLock.getReadHoldCount() > 0) {
-      return; // a reload needs the write lock: waiting here would only run into the timeout
-    }
-    Future<?> check = scheduleKeysetVersionCheckIfDue();
-    if (check == null) {
+    Future<?> check = isInitialized() ? scheduleKeysetVersionCheckIfDue() : null;
+    if (check == null || check.isDone()) {
       return;
     }
     try {
