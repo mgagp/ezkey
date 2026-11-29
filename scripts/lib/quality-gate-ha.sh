@@ -27,9 +27,9 @@ quality_gate_require_bash4 || exit $?
 
 QUALITY_GATE_RESTORE_TIMEOUT_S="${QUALITY_GATE_RESTORE_TIMEOUT_S:-180}"
 QUALITY_GATE_RESTORE_POLL_S="${QUALITY_GATE_RESTORE_POLL_S:-5}"
-# Docker Desktop macOS: Linux VM clock can lag the host by a few seconds.
-# Back off docker logs --since so early container lines are not excluded.
-QUALITY_GATE_SINCE_BACKOFF_S="${QUALITY_GATE_SINCE_BACKOFF_S:-5}"
+# Docker Desktop on macOS: the Linux VM clock can lag the host by a few seconds, so container
+# times (FinishedAt, docker events) are compared with a host timestamp moved back by this much.
+QUALITY_GATE_CLOCK_SKEW_S="${QUALITY_GATE_CLOCK_SKEW_S:-5}"
 
 # Epoch milliseconds for phase timing.
 # GNU date supports %3N; BSD date on macOS does not — it often prints a literal "N"
@@ -55,85 +55,34 @@ now_ms() {
   printf '%s\n' "$(($(date +%s) * 1000))"
 }
 
-# Back off an ISO-8601 UTC timestamp by QUALITY_GATE_SINCE_BACKOFF_S (default 5).
-# Prints adjusted ISO Zulu. On failure, warns and echoes the input unchanged
-# (never empty — empty would make detect_encryption_key_pkey_race drop --since
-# and silently scan all logs; Patrick N1).
-quality_gate_since_backoff() {
-  local iso="$1"
-  local secs="${QUALITY_GATE_SINCE_BACKOFF_S:-5}"
-  local out=""
-  if [[ -z "$iso" ]]; then
+# Move an ISO-8601 UTC timestamp (YYYY-MM-DDTHH:MM:SSZ) back by QUALITY_GATE_CLOCK_SKEW_S.
+# GNU date (-d) or BSD date (-j -f); if neither parses it, warn and print it unchanged
+# (never empty: an empty --since would widen the window to all history).
+quality_gate_iso_minus_skew() {
+  local iso="$1" secs="${QUALITY_GATE_CLOCK_SKEW_S:-5}" epoch=""
+  if [[ -z "$iso" || ! "$secs" =~ ^[0-9]+$ || "$secs" -eq 0 ]]; then
     printf '%s\n' "$iso"
     return 0
   fi
-  if [[ ! "$secs" =~ ^[0-9]+$ ]]; then
-    echo "[quality-gate] warning: QUALITY_GATE_SINCE_BACKOFF_S not a non-negative integer (${secs}); using raw timestamp" >&2
+  epoch="$(date -u -d "$iso" +%s 2>/dev/null || date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$iso" +%s 2>/dev/null || true)"
+  if [[ ! "$epoch" =~ ^[0-9]+$ ]]; then
+    echo "[quality-gate] warning: cannot parse ${iso} for clock-skew backoff; using it unchanged" >&2
     printf '%s\n' "$iso"
     return 0
   fi
-  if [[ "$secs" -eq 0 ]]; then
-    printf '%s\n' "$iso"
-    return 0
-  fi
-  if command -v python3 >/dev/null 2>&1; then
-    if out="$(python3 -c '
-import sys
-from datetime import datetime, timedelta, timezone
-raw = sys.argv[1].rstrip("Z")
-secs = int(sys.argv[2])
-dt = datetime.fromisoformat(raw)
-if dt.tzinfo is None:
-    dt = dt.replace(tzinfo=timezone.utc)
-print((dt - timedelta(seconds=secs)).strftime("%Y-%m-%dT%H:%M:%SZ"))
-' "$iso" "$secs" 2>/dev/null)" && [[ -n "$out" ]]; then
-      printf '%s\n' "$out"
-      return 0
-    fi
-    echo "[quality-gate] warning: cannot back off --since by ${secs}s (python3 failed); using raw timestamp" >&2
-    printf '%s\n' "$iso"
-    return 0
-  fi
-  echo "[quality-gate] warning: cannot back off --since by ${secs}s (no python3); using raw timestamp" >&2
-  printf '%s\n' "$iso"
+  epoch=$((epoch - secs))
+  date -u -d "@${epoch}" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null \
+    || date -u -r "${epoch}" +%Y-%m-%dT%H:%M:%SZ
 }
 
 # Match needle in docker logs without grep -q.
 # Under set -o pipefail, grep -q exits at first match → writer gets SIGPIPE (141) →
-# the pipeline is false even when the signature was found (Patrick B1 / #747).
+# the pipeline is false even when the signature was found (Patrick B1).
 # grep -F without -q drains the pipe; >/dev/null keeps logs quiet.
 _qg_docker_logs_match() {
   local needle="$1"
   shift
   docker logs "$@" 2>&1 | grep -F "$needle" >/dev/null
-}
-
-# Detect #747 encryption keyset PK race in admin-api replica logs.
-# Scans each replica with docker logs --since (no tail cap — verbose Spring Boot
-# startup can push the signature past a short window; Carl 2026-10-19 macOS).
-# $1 = ISO-8601 since timestamp (GATE_STARTED_AT or clean-start phase start);
-#     empty/omit = full container logs (no --since).
-# Returns 0 if ezkey_encryption_key_pkey appears, 1 otherwise.
-detect_encryption_key_pkey_race() {
-  local since="${1:-}"
-  local since_adj name
-  if [[ -n "$since" ]]; then
-    since_adj="$(quality_gate_since_backoff "$since")"
-  else
-    since_adj=""
-  fi
-  for name in ezkey-admin-api-1 ezkey-admin-api-2; do
-    if [[ -n "$since_adj" ]]; then
-      if _qg_docker_logs_match 'ezkey_encryption_key_pkey' --since "$since_adj" "$name"; then
-        return 0
-      fi
-    else
-      if _qg_docker_logs_match 'ezkey_encryption_key_pkey' "$name"; then
-        return 0
-      fi
-    fi
-  done
-  return 1
 }
 
 # Patrick: kill-missing may downgrade GREEN→AMBER only — never rewrite elective RED.
@@ -177,7 +126,7 @@ check_oom_evidence() {
     return 0
   fi
   for name in $HA_REPLICAS; do
-    # Same pipefail/SIGPIPE rule as #747 detect: no grep -q (Patrick B1).
+    # pipefail/SIGPIPE: no grep -q (Patrick B1, see _qg_docker_logs_match).
     if _qg_docker_logs_match 'Terminating due to java.lang.OutOfMemoryError' \
       --since "${GATE_STARTED_AT:-}" "$name"; then
       echo "[$KEYWORD] OOM log line in $name"
@@ -257,28 +206,33 @@ wait_replicas_healthy() {
 # Missing kill → HA_INVALID + AMBER → overall INCONCLUSIVE (exit 4), never GO.
 #
 # Prints proven kill as name|proofPath|iso on stdout when found; empty otherwise.
-# Prefers inspect Status=exited; falls back to docker events die since ELECTIVE_STARTED_AT
-# (not GATE_STARTED_AT — preflight stop_stacks emits die for admin-api replicas).
-# Die fallback requires: elective window + name matching Crashing container log + exit 137.
-# proofPath is State.Status=exited or docker-die. Caller parses (command substitution
-# would drop globals).
+# Both proof paths require SIGKILL (exit 137) inside the elective window, i.e. after
+# ELECTIVE_STARTED_AT minus QUALITY_GATE_CLOCK_SKEW_S (not GATE_STARTED_AT — preflight
+# stop_stacks emits die for admin-api replicas minutes earlier) (#757 item 4):
+# - State.Status=exited: ExitCode=137 and FinishedAt >= ELECTIVE_STARTED_AT; name must
+#   match the "Crashing container:" log when the log names one.
+# - docker-die fallback: die event in the window + that log name (required) + exit 137.
+# Caller parses (command substitution would drop globals).
 #
 # $1 = expected replica from elective "Crashing container:" log (may be empty).
 prove_shedlock_kill() {
   local expected="${1:-}"
-  local name status events_out line since until_iso ename ecode
+  local name state status ecode finished events_out line since until_iso ename
+  since="$(quality_gate_iso_minus_skew "${ELECTIVE_STARTED_AT:-}")"
   for name in ezkey-admin-api-1 ezkey-admin-api-2; do
-    status="$(docker inspect -f '{{.State.Status}}' "$name" 2>/dev/null || echo missing)"
-    if [[ "$status" == "exited" ]]; then
-      if [[ -n "$expected" && "$name" != "$expected" ]]; then
-        continue
-      fi
-      echo "${name}|State.Status=exited|$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-      return 0
+    state="$(docker inspect -f '{{.State.Status}}|{{.State.ExitCode}}|{{.State.FinishedAt}}' "$name" 2>/dev/null || echo missing)"
+    IFS='|' read -r status ecode finished <<<"$state"
+    [[ "$status" == "exited" ]] || continue
+    [[ -n "$expected" && "$name" != "$expected" ]] && continue
+    [[ "$ecode" == "137" ]] || continue
+    # FinishedAt has nanoseconds; compare at second precision (ISO strings sort).
+    if [[ -n "$since" ]] && [[ "${finished:0:19}Z" < "$since" ]]; then
+      continue
     fi
+    echo "${name}|State.Status=exited|$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+    return 0
   done
   # die only inside the elective window; must match Crashing container + SIGKILL (137).
-  since="${ELECTIVE_STARTED_AT:-}"
   if [[ -z "$since" || -z "$expected" ]]; then
     return 1
   fi
@@ -373,15 +327,12 @@ restore_after_elective() {
   return 0
 }
 
-# Patrick C2: clean-start exit without #747 retry must stay RED even if LB is up.
-# Prints GREEN|AMBER|RED.
+# Patrick C2: clean-start exit ≠ 0 stays RED even if the LB is up afterwards.
+# No AMBER path: the #747 Compose retry was removed once the keyset race was fixed.
+# Prints GREEN|RED.
 classify_clean_start_verdict() {
-  local code="$1" compose_retry="$2" stack_ok="$3" replicas_ok="$4"
-  if [[ "$stack_ok" != "1" || "$replicas_ok" != "1" ]]; then
-    echo RED
-  elif [[ "$compose_retry" -eq 1 ]]; then
-    echo AMBER
-  elif [[ "$code" -ne 0 ]]; then
+  local code="$1" stack_ok="$2" replicas_ok="$3"
+  if [[ "$stack_ok" != "1" || "$replicas_ok" != "1" || "$code" -ne 0 ]]; then
     echo RED
   else
     echo GREEN
@@ -424,35 +375,6 @@ parse_surefire_counts() {
     fi
   done < <(grep -E 'Tests run:' "$log" 2>/dev/null || true)
   if [[ $found -eq 1 && $sum_run -ge $run ]]; then echo "$sum_run $sum_f $sum_e $sum_s"; else echo "$run $failed $errors $skipped"; fi
-}
-
-# Resolve GNU `timeout` or Homebrew `gtimeout` (stock macOS has neither).
-# Prints absolute path on success; returns 1 when neither is on PATH (#915).
-quality_gate_resolve_timeout_cmd() {
-  local cmd
-  if cmd="$(command -v timeout 2>/dev/null)" && [[ -n "$cmd" ]]; then
-    printf '%s\n' "$cmd"
-    return 0
-  fi
-  if cmd="$(command -v gtimeout 2>/dev/null)" && [[ -n "$cmd" ]]; then
-    printf '%s\n' "$cmd"
-    return 0
-  fi
-  return 1
-}
-
-# Run argv under a wall-clock bound when timeout/gtimeout exists; else warn on
-# stderr and run unbound (never fail silently; never hang forever on purpose).
-quality_gate_run_bounded() {
-  local secs="$1"
-  shift
-  local cmd
-  if cmd="$(quality_gate_resolve_timeout_cmd)"; then
-    "$cmd" "$secs" "$@"
-  else
-    echo "[quality-gate] warning: neither timeout nor gtimeout on PATH; running unbound" >&2
-    "$@"
-  fi
 }
 
 # --- Gate C1 (#912) Auth rate-limit overlay helpers ---

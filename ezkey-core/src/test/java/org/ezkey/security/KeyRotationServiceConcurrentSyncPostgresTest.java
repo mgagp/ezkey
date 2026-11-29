@@ -4,11 +4,15 @@
  * Copyright (c) 2026 Ezkey contributors
  * Licensed under the MIT License. See LICENSE file in the project root for full license information.
  *
+ * Test: KeyRotationServiceConcurrentSyncPostgresTest
  * Description: Two Admin API instances run the startup keyset sync together on an empty table.
  */
 package org.ezkey.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -19,6 +23,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.ezkey.audit.domain.entity.AuditLog;
 import org.ezkey.audit.service.AuditLogService;
 import org.ezkey.config.TinkProperties;
 import org.ezkey.security.domain.entity.EncryptionKey;
@@ -26,22 +31,30 @@ import org.ezkey.security.domain.repository.EncryptionKeyRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Two Admin API instances run the startup keyset sync at the same time on an empty table (#1259).
+ * Two Admin API instances run the startup keyset sync at the same time on an empty table (#1259,
+ * #747), on real Postgres.
  *
  * <p>A barrier holds both writers once each has read an empty table, just before they write. The
- * losing writer must not fail startup; the winner's rows must stay committed.
+ * losing writer must not fail startup, the winner's rows must stay committed, and the race must be
+ * settled in SQL (ADR-0020): no duplicate-key error is raised or logged.
  *
  * <p><b>Project:</b> Ezkey - Open Source Cryptographic MFA Platform
  *
@@ -50,15 +63,20 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
  * @author Ezkey contributors
  * @since 2026
  */
-@SpringBootTest(classes = KeyRotationServiceConcurrentSyncTest.TestConfiguration.class)
-@TestPropertySource(
+@SpringBootTest(
+    classes = KeyRotationServiceConcurrentSyncPostgresTest.TestConfiguration.class,
     properties = {
       "ezkey.encryption.enabled=false",
       "spring.jpa.hibernate.ddl-auto=create-drop",
-      "spring.flyway.enabled=false",
-      "spring.datasource.url=jdbc:h2:mem:concurrent-sync;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE"
+      "spring.flyway.enabled=false"
     })
-class KeyRotationServiceConcurrentSyncTest {
+@Testcontainers(disabledWithoutDocker = true)
+@ExtendWith(OutputCaptureExtension.class)
+class KeyRotationServiceConcurrentSyncPostgresTest {
+
+  @Container @ServiceConnection
+  static PostgreSQLContainer postgres =
+      new PostgreSQLContainer("postgres:19-alpine").withDatabaseName("ezkey_keyset_sync_race");
 
   private static final long PRIMARY_KEY_ID = 1234567890L;
 
@@ -93,8 +111,8 @@ class KeyRotationServiceConcurrentSyncTest {
   }
 
   @RepeatedTest(10)
-  @DisplayName("Two writers on an empty table: both start, one PRIMARY row remains")
-  void twoWritersOnEmptyTable_bothStartAndOneRowRemains() throws Exception {
+  @DisplayName("Two writers on an empty table: both start, one PRIMARY row, no duplicate key")
+  void twoWritersOnEmptyTable_bothStartAndOneRowRemains(CapturedOutput output) throws Exception {
     CyclicBarrier afterEmptyTableRead = new CyclicBarrier(2);
     when(keyManagementOperations.getAllKeyIds())
         .thenAnswer(_ -> {
@@ -124,5 +142,10 @@ class KeyRotationServiceConcurrentSyncTest {
         .get()
         .extracting(EncryptionKey::getKeyStatus)
         .isEqualTo(EncryptionKey.KeyStatus.PRIMARY);
+    // Settled by INSERT … ON CONFLICT DO NOTHING: Hibernate never sees SQLState 23505.
+    assertThat(output.getAll()).doesNotContain("23505").doesNotContain("duplicate key");
+    // The loser sees its no-op insert and stops: one save path, one audit event.
+    assertThat(output.getAll()).contains("synchronized by another Admin API instance");
+    verify(auditLogService, times(1)).log(any(AuditLog.class));
   }
 }

@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.ezkey.audit.domain.ApiName;
 import org.ezkey.audit.domain.EventStatus;
@@ -188,11 +189,13 @@ public class KeyRotationService {
    * transaction, started from this {@link ApplicationReadyEvent} entry. {@code @PostConstruct}
    * would run on the raw target and could not use a declarative boundary.
    *
-   * <p><b>Concurrent writers (#1259):</b> two HA Admin API instances can both read an empty table.
-   * The loser gets a unique-key violation only after the winner commits, so its transaction rolls
-   * back cleanly here and the winner's rows are the result. Failure posture: <b>fail-closed</b>. If
-   * the violation leaves the table empty, or another data access error occurs, startup stops
-   * because enrollment writes need these rows.
+   * <p><b>Concurrent writers (#1259, #747):</b> two HA Admin API instances can both read an empty
+   * table. The race is settled in SQL (ADR-0020): rows are inserted with {@code ON CONFLICT
+   * (key_id) DO NOTHING}, so the loser's insert waits for the winner's commit and then changes
+   * nothing. The loser sees that, logs "synchronized by another Admin API instance" and stops: no
+   * duplicate-key error, no second save, no second audit event. Failure posture:
+   * <b>fail-closed</b>. If a data integrity error leaves the table empty, or another data access
+   * error occurs, startup stops because enrollment writes need these rows.
    *
    * <p><b>Startup order:</b> {@code @Order} is {@link ApplicationReadyStartupOrder#KEYSET_SYNC} so
    * this runs before Admin API MFA bootstrap. Enrollment insert writes encryption-key foreign keys;
@@ -254,9 +257,11 @@ public class KeyRotationService {
               + "Synchronizing keyset metadata to database...");
 
       // Synchronize all keys from keyset to database
-      syncAllKeysFromKeyset("STARTUP_SYNC");
-
-      logger.info("✅ Keyset synchronized to database. Key rotation service is now operational.");
+      if (syncAllKeysFromKeyset("STARTUP_SYNC")) {
+        logger.info("✅ Keyset synchronized to database. Key rotation service is now operational.");
+      } else {
+        logger.info("Keyset metadata was synchronized by another Admin API instance");
+      }
     } else {
       logger.debug("Keyset and database are in sync ({} keys found in database)", keyCount);
     }
@@ -854,8 +859,10 @@ public class KeyRotationService {
    * and add a note indicating this is a retroactive sync.
    *
    * @param createdBy identifier of who/what triggered the sync (e.g., "STARTUP_SYNC")
+   * @return {@code true} when this instance wrote the rows; {@code false} when another Admin API
+   *     instance committed them first (its insert was a no-op, #747)
    */
-  private void syncAllKeysFromKeyset(String createdBy) {
+  private boolean syncAllKeysFromKeyset(String createdBy) {
     logger.info("🔄 Starting synchronization of keyset to database (triggered by: {})", createdBy);
 
     long primaryKeyId = keyManagementOperations.getCurrentPrimaryKeyId();
@@ -892,16 +899,30 @@ public class KeyRotationService {
     logger.info("Found {} keys in keyset to synchronize", allKeyIds.size());
 
     for (Long keyId : allKeyIds) {
+      Optional<EncryptionKey> existing = keyRepository.findById(keyId);
+      if (existing.isEmpty()) {
+        // HA: another Admin API instance may be syncing the same empty table (#747). Settle the
+        // race in SQL (ADR-0020): our insert waits for its commit, then changes nothing.
+        int inserted =
+            keyRepository.insertIfAbsent(
+                keyId,
+                (keyId.equals(primaryKeyId) ? KeyStatus.PRIMARY : KeyStatus.ENABLED).name(),
+                algorithm,
+                now,
+                createdBy);
+        if (inserted == 0) {
+          // The other instance committed the whole keyset in one transaction: nothing left to do
+          // here (no second save, no second audit event).
+          return false;
+        }
+        existing = keyRepository.findById(keyId);
+      }
+      // This transaction just inserted it: a miss means the data is not what we wrote. Fail
+      // closed through the DataIntegrityViolationException branch of initializeKeysetSync.
       EncryptionKey key =
-          keyRepository
-              .findById(keyId)
-              .orElse(
-                  new EncryptionKey(
-                      keyId,
-                      keyId.equals(primaryKeyId) ? KeyStatus.PRIMARY : KeyStatus.ENABLED,
-                      algorithm,
-                      now,
-                      createdBy));
+          existing.orElseThrow(() ->
+              new DataIntegrityViolationException(
+                  "Key " + Long.toUnsignedString(keyId) + " missing after insert"));
 
       // Update status and timestamps
       if (keyId.equals(primaryKeyId)) {
@@ -984,6 +1005,7 @@ public class KeyRotationService {
                     .custom("sync_reason", "keyset_existed_but_database_empty")
                     .toJson())
             .build());
+    return true;
   }
 
   /**

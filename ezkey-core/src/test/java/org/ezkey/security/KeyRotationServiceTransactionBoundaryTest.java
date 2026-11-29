@@ -16,8 +16,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -96,7 +99,26 @@ class KeyRotationServiceTransactionBoundaryTest {
           EncryptionKey saved = savedPrimary.get();
           return saved == null ? List.of() : List.of(saved);
         });
-    when(keyRepository.findById(PRIMARY_KEY_ID)).thenReturn(Optional.empty());
+    // Empty table until the sync's insert-if-absent; then the inserted row is read back.
+    EncryptionKey inserted =
+        new EncryptionKey(
+            PRIMARY_KEY_ID,
+            EncryptionKey.KeyStatus.PRIMARY,
+            "AES256_GCM",
+            OffsetDateTime.now(),
+            "STARTUP_SYNC");
+    when(keyRepository.findById(PRIMARY_KEY_ID))
+        .thenReturn(Optional.empty())
+        .thenReturn(Optional.of(inserted));
+    when(keyRepository.insertIfAbsent(
+            anyLong(), anyString(), anyString(), any(OffsetDateTime.class), anyString()))
+        .thenAnswer(_ -> {
+          assertTrue(
+              TransactionSynchronizationManager.isActualTransactionActive(),
+              "Keyset sync insert must run inside the initializeKeysetSync()"
+                  + " transaction boundary (TX-002)");
+          return 1;
+        });
     when(keyRepository.save(any(EncryptionKey.class)))
         .thenAnswer(invocation -> {
           assertTrue(
@@ -118,8 +140,10 @@ class KeyRotationServiceTransactionBoundaryTest {
   @Test
   @DisplayName("A duplicate key that leaves the table empty still stops startup (#1259)")
   void duplicateKeyWithEmptyTableStopsStartup() {
-    when(keyRepository.save(any(EncryptionKey.class)))
-        .thenThrow(new DataIntegrityViolationException("duplicate key"));
+    // Not the expected race (settled by ON CONFLICT): another constraint, table still empty.
+    when(keyRepository.insertIfAbsent(
+            anyLong(), anyString(), anyString(), any(OffsetDateTime.class), anyString()))
+        .thenThrow(new DataIntegrityViolationException("check constraint"));
 
     assertThrows(
         DataIntegrityViolationException.class, () -> keyRotationService.initializeKeysetSync());
