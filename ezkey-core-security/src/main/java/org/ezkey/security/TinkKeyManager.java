@@ -661,6 +661,7 @@ public class TinkKeyManager implements KeyManagementOperations {
     try {
       check.get(PRE_ENCRYPT_CHECK_WAIT_MS, TimeUnit.MILLISECONDS);
     } catch (TimeoutException | ExecutionException e) {
+      pendingKeysetCheck = pendingKeysetCheck == check ? null : pendingKeysetCheck; // wait once
       logger.warn("Keyset check before encrypt incomplete, using cached keyset: {}", e.toString());
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();

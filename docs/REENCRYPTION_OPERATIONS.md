@@ -59,10 +59,16 @@ scans run inside the `KEY_ROTATION` lock (10 min): fine at SME scale, watch the 
 large `ezkey_auth_attempt` tables. The Admin UI
 verdict stays column-based: after realignment it is truthful without a prefix scan per page load.
 
-An Admin, Auth or Integration node idle for longer than `version-check-interval` checks the keyset
-version synchronously (bounded wait of 2 s, on the version-check thread) before its next encrypt,
-so it does not write under a primary a peer has replaced. On timeout it encrypts with the cached
-keyset and logs a WARN; the cross-check above remains the backstop.
+Before an encrypt, an Admin, Auth or Integration node waits (2 s at most, on the version-check
+thread) for a keyset version check that is overdue (node idle for longer than
+`version-check-interval`) or already running, so it does not write under a primary a peer has
+replaced. On timeout it encrypts with the cached keyset and logs a WARN, and later encrypts stop
+waiting on that stuck check (no pile-up while the connection pool is exhausted). Such a write is
+still tracked under the key that encrypted it, so that key cannot be disabled under it.
+
+The last count and the disable are separate steps: a row written in between under the retiring
+key would be missed. Only a node still using that key as primary could write one, and the key was
+demoted at least `auto-disable-days` ago; accepted.
 
 **Drained vs parallelism:** “Drained” (no tracked ciphertext rows and no incomplete migration batches for that old key) is **orthogonal** to parallel workers. Table-level serialization avoids same-row contention across column batches; it does not replace checking batch queue state for lifecycle eligibility.
 

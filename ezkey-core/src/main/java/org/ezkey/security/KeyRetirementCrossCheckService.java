@@ -199,7 +199,7 @@ public class KeyRetirementCrossCheckService {
     // values the regex accepted.
     return "(CASE WHEN "
         + column
-        + " ~ '^ENC:[0-9]+:[A-Za-z0-9+/]{8}' THEN CASE WHEN get_byte("
+        + " ~ '^ENC:[0-9]+:[A-Za-z0-9+/]{8}[A-Za-z0-9+/=]*$' THEN CASE WHEN get_byte("
         + head
         + ", 0) = 1 THEN get_byte("
         + head
