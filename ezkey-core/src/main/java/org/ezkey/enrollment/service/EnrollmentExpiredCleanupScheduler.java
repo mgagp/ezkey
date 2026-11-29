@@ -23,6 +23,7 @@ import org.ezkey.config.EnrollmentProperties;
 import org.ezkey.enrollment.domain.EnrollmentStatus;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
+import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -57,13 +58,16 @@ public class EnrollmentExpiredCleanupScheduler {
 
   private final EnrollmentRepository enrollmentRepository;
   private final AuditLogService auditLogService;
+  private final IntegrationRepository integrationRepository;
 
   public EnrollmentExpiredCleanupScheduler(
       EnrollmentRepository enrollmentRepository,
       AuditLogService auditLogService,
-      EnrollmentProperties enrollmentProperties) {
+      EnrollmentProperties enrollmentProperties,
+      IntegrationRepository integrationRepository) {
     this.enrollmentRepository = enrollmentRepository;
     this.auditLogService = auditLogService;
+    this.integrationRepository = integrationRepository;
   }
 
   /**
@@ -100,6 +104,10 @@ public class EnrollmentExpiredCleanupScheduler {
               .apiName(ApiName.ADMIN_API)
               .enrollmentId(e.getEnrollmentId())
               .integrationId(e.getIntegrationId())
+              .tenantId(
+                  integrationRepository
+                      .findTenantIdByIntegrationId(e.getIntegrationId())
+                      .orElse(null))
               .eventDetails(details)
               .build());
     }
