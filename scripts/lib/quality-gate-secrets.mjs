@@ -300,9 +300,6 @@ export function isNonSecretApiKeyConfigValue(key, value) {
     .replace(/[)\]},;."']+$/g, '');
   return /^\d{1,3}$/.test(v);
 }
-/** Known allowlist requires= tokens (typos must not make an entry unconditional). */
-export const KNOWN_ALLOWLIST_REQUIRES = new Set(['COMPOSE_RETRY_FIRED']);
-
 /**
  * Credential key stem (proofToken, api_key, challenge code, passphrase, …).
  * Prefix bounded to 80 word chars (ReDoS guard; 40 missed long config keys /
@@ -310,6 +307,12 @@ export const KNOWN_ALLOWLIST_REQUIRES = new Set(['COMPOSE_RETRY_FIRED']);
  */
 export const SECRET_KEY_STEM =
   String.raw`\w{0,80}(?:token|secret|password|passwd|pwd|passphrase|private[_-]?key|challenge\W*code|api[-_]?key|aws[_-]?secret[_-]?access[_-]?key|secret[_-]?access[_-]?key|access[_-]?code|authorization|bearer|otp|pin)`;
+
+/**
+ * Credential keywords of {@link SECRET_KEY_STEM} without the \\w{0,80} prefix: used where
+ * the key name is longer than that bound (#757 item 1).
+ */
+export const CREDENTIAL_KEYWORD = String.raw`(?:token|secret|password|passwd|pwd|passphrase|private[_-]?key|api[-_]?key|secret[_-]?access[_-]?key|access[_-]?code)`;
 
 /** Low-PII identity keys — AMBER, not credential RED. */
 export const USERNAME_KEY_RE = /^(?:username|user)$/i;
@@ -466,6 +469,15 @@ function redactKvForms(text, note) {
   out = apply(
     out,
     new RegExp(`\\b(${keys})\\b\\s*[=:]\\s*(${KV_BARE_VALUE})`, 'gi'),
+    (k) => `${k}=***REDACTED***`,
+  );
+  // Key names longer than the \w{0,80} stem bound (`<82×a>Password=hunter2`) have no
+  // word boundary before the keyword: match the keyword itself followed by `=`, with no
+  // leading \b and no prefix quantifier, so the scan stays linear (#757 item 1).
+  // Values already redacted above are skipped by isMaskedOrNonSecretValue.
+  out = apply(
+    out,
+    new RegExp(`(${CREDENTIAL_KEYWORD})\\s*=\\s*(${KV_BARE_VALUE})`, 'gi'),
     (k) => `${k}=***REDACTED***`,
   );
   return out;
@@ -633,6 +645,12 @@ export function applyRedactions(rawLine) {
   out = out.replace(/\b(\d{4}(?:-\d{4}){7})\b/g, (m) => {
     note('recovery-code', 'RED', m);
     return '***REDACTED***';
+  });
+
+  // 9a) AWS access key ID (#757 item 3): named rule, before the generic opaque-token rule.
+  out = out.replace(/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, (m) => {
+    note('aws-access-key-id', 'RED', m);
+    return '<AWS_ACCESS_KEY_ID>';
   });
 
   // 9b) Canonical UUIDs → <UUID> before opaque-token (authAttemptId etc. are not secrets)
@@ -806,27 +824,6 @@ export function assertKnownAllowlistPhase(phase) {
     throw new Error(
       `Allowlist unknown phase "${phase}" (blocking). Known: ${[...KNOWN_ALLOWLIST_PHASES].join(', ')}`,
     );
-  }
-}
-
-/**
- * Reject unknown requires= tokens (a typo must not make the entry unconditional).
- *
- * @param {string|null|undefined} requiresField comma-separated requires= value
- * @returns {void}
- * @throws {Error}
- */
-export function assertKnownAllowlistRequires(requiresField) {
-  if (requiresField == null || requiresField === '') return;
-  for (const req of String(requiresField)
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)) {
-    if (!KNOWN_ALLOWLIST_REQUIRES.has(req)) {
-      throw new Error(
-        `Allowlist unknown requires="${req}" (blocking). Known: ${[...KNOWN_ALLOWLIST_REQUIRES].join(', ')}`,
-      );
-    }
   }
 }
 

@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.ezkey.audit.domain.ApiName;
 import org.ezkey.audit.domain.EventStatus;
@@ -892,16 +893,22 @@ public class KeyRotationService {
     logger.info("Found {} keys in keyset to synchronize", allKeyIds.size());
 
     for (Long keyId : allKeyIds) {
+      Optional<EncryptionKey> existing = keyRepository.findById(keyId);
+      if (existing.isEmpty()) {
+        // HA: another Admin API instance may be syncing the same empty table (#747). Settle the
+        // race in SQL (ADR-0020): a second insert is a no-op, not a duplicate-key error.
+        keyRepository.insertIfAbsent(
+            keyId,
+            (keyId.equals(primaryKeyId) ? KeyStatus.PRIMARY : KeyStatus.ENABLED).name(),
+            algorithm,
+            now,
+            createdBy);
+        existing = keyRepository.findById(keyId);
+      }
       EncryptionKey key =
-          keyRepository
-              .findById(keyId)
-              .orElse(
-                  new EncryptionKey(
-                      keyId,
-                      keyId.equals(primaryKeyId) ? KeyStatus.PRIMARY : KeyStatus.ENABLED,
-                      algorithm,
-                      now,
-                      createdBy));
+          existing.orElseThrow(() ->
+              new IllegalStateException(
+                  "Key " + Long.toUnsignedString(keyId) + " missing after insert"));
 
       // Update status and timestamps
       if (keyId.equals(primaryKeyId)) {

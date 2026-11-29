@@ -12,7 +12,6 @@ import { fileURLToPath } from 'node:url';
 import {
   assertAllowlistRegexAnchored,
   assertKnownAllowlistPhase,
-  assertKnownAllowlistRequires,
   detectSecrets,
   extractLogger,
   isEmittedInPhaseWindows,
@@ -58,8 +57,6 @@ const THRESHOLDS_PATH =
   args.thresholds || join(REPO_ROOT, 'config', 'quality-gate', 'thresholds.json');
 const ALLOWLIST_PATH =
   args.allowlist || join(REPO_ROOT, 'config', 'quality-gate', 'log-allowlist.txt');
-const COMPOSE_RETRY_FIRED =
-  process.env.COMPOSE_RETRY_FIRED === '1' || process.env.COMPOSE_RETRY_FIRED === 'true';
 const GATE_PHASE =
   args.phase || process.env.QUALITY_GATE_PHASE || process.env.GATE_PHASE || '*';
 const PHASE_WINDOWS_PATH =
@@ -132,7 +129,6 @@ function main() {
     generatedAt: new Date().toISOString(),
     thresholdsPath: THRESHOLDS_PATH,
     note: thresholds.note || '',
-    composeRetryFired: COMPOSE_RETRY_FIRED,
     scanPhase: GATE_PHASE,
     phaseWindowsPath: PHASE_WINDOWS_PATH || null,
     phaseWindowCount: phaseWindows ? phaseWindows.size : 0,
@@ -640,7 +636,7 @@ function loadAllowlist(path) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith('#')) continue;
     const parts = trimmed.split('|').map((p) => p.trim());
-    // service | phase | regex | issue | expires= | [requires=] | [kind=] | justification
+    // service | phase | regex | issue | expires= | [kind=] | justification
     if (parts.length < 6) {
       entries.push({
         raw: trimmed,
@@ -650,12 +646,15 @@ function loadAllowlist(path) {
       continue;
     }
     const [service, phaseField, pattern, issue, expiresField, ...rest] = parts;
-    let requires = null;
     let kind = null;
     const justificationParts = [];
     for (const p of rest) {
       if (/^requires=/i.test(p)) {
-        requires = p.slice('requires='.length).trim();
+        // requires= went with the #747 Compose retry: never let it read as justification
+        // (the entry would silently become unconditional).
+        throw new Error(
+          `Allowlist requires= is no longer supported (removed with #747): ${trimmed}. Fix ${path}`,
+        );
       } else if (/^kind=/i.test(p)) {
         kind = p.slice('kind='.length).trim();
       } else {
@@ -670,11 +669,6 @@ function loadAllowlist(path) {
       } catch (e) {
         throw new Error(`${e.message}. Fix ${path}`);
       }
-    }
-    try {
-      assertKnownAllowlistRequires(requires);
-    } catch (e) {
-      throw new Error(`${e.message}. Fix ${path}`);
     }
     const expM = /^expires=(\d{4}-\d{2}-\d{2})$/.exec(expiresField);
     const expires = expM ? expM[1] : null;
@@ -698,7 +692,6 @@ function loadAllowlist(path) {
       issue,
       expires,
       justification,
-      requires,
       kind,
       re,
       hygieneBad,
@@ -714,17 +707,12 @@ function loadAllowlist(path) {
 
 /**
  * Error/warn allowlist by emission-time phase window.
- * Optional requires=COMPOSE_RETRY_FIRED (explicit; not inferred from issue #).
  */
 function isLineAllowlisted(sig, serviceName, allowlist, emittedAt, phaseWindows) {
   for (const entry of allowlist) {
     if (entry.hygieneBad || !entry.re || entry.kind === 'secret-channel') continue;
     if (!serviceNameMatches(entry.service, serviceName)) continue;
     if (!isEmittedInPhaseWindows(emittedAt, entry.phases, phaseWindows)) continue;
-    if (entry.requires) {
-      const reqs = entry.requires.split(',').map((s) => s.trim()).filter(Boolean);
-      if (reqs.includes('COMPOSE_RETRY_FIRED') && !COMPOSE_RETRY_FIRED) continue;
-    }
     if (entry.re.test(sig)) return true;
   }
   return false;
@@ -747,7 +735,6 @@ function renderMarkdown(health) {
     '',
     `- **Verdict:** ${health.verdict}`,
     `- **Generated:** ${health.generatedAt}`,
-    `- **Compose retry (#747) fired:** ${health.composeRetryFired}`,
   ];
   if (health.note) lines.push(`- **Note:** ${health.note}`);
   lines.push('', '## Checks', '', '| Id | Verdict | Value | Amber | Red | Message |', '| --- | --- | ---: | ---: | ---: | --- |');
