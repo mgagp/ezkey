@@ -31,6 +31,9 @@ import org.ezkey.enrollment.domain.EnrollmentStatus;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
 import org.ezkey.exception.auth.AuthAttemptCreationCooldownException;
+import org.ezkey.integration.domain.IntegrationLifecycleStatus;
+import org.ezkey.integration.domain.entity.Integration;
+import org.ezkey.integration.domain.entity.Tenant;
 import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.ezkey.signature.SignatureService;
 import org.junit.jupiter.api.BeforeEach;
@@ -119,6 +122,7 @@ class AuthAttemptAlertAfterCommitPostgresTest {
       enrollment.setIntegrationPrivateKey("integration-key");
       EnrollmentRepository repository = mock(EnrollmentRepository.class);
       when(repository.findById(7)).thenReturn(Optional.of(enrollment));
+      when(repository.findByIdForRespondUpdate(7)).thenReturn(Optional.of(enrollment));
       return repository;
     }
 
@@ -147,6 +151,14 @@ class AuthAttemptAlertAfterCommitPostgresTest {
         AuthAttemptTxHelper authAttemptTxHelper,
         ObjectProvider<AuthRespondOwnershipRateLimiter> ownershipRateLimiter,
         AuthAttemptEnrollmentAlert enrollmentAlert) {
+      Tenant tenant = new Tenant();
+      tenant.setActive(true);
+      Integration integration = new Integration();
+      integration.setId(3);
+      integration.setTenant(tenant);
+      integration.setLifecycleStatus(IntegrationLifecycleStatus.ACTIVE);
+      IntegrationRepository integrationRepository = mock(IntegrationRepository.class);
+      when(integrationRepository.findById(3)).thenReturn(Optional.of(integration));
       return new AuthAttemptRespondService(
           authAttemptRepository,
           enrollmentRepository,
@@ -154,7 +166,8 @@ class AuthAttemptAlertAfterCommitPostgresTest {
           authAttemptTxHelper,
           mock(AuditLogService.class),
           ownershipRateLimiter,
-          enrollmentAlert);
+          enrollmentAlert,
+          integrationRepository);
     }
 
     @Bean
