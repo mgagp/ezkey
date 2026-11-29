@@ -12,6 +12,7 @@ package org.ezkey.audit.integrity;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +34,17 @@ public class ScheduledJobLastRunService {
    */
   public ScheduledJobLastRunService(ScheduledJobLastRunRepository repository) {
     this.repository = repository;
+  }
+
+  /**
+   * Last recorded execution time of a job (success or failure), from any node.
+   *
+   * @param jobKey stable job identifier
+   * @return last execution time, empty when the job never recorded a run
+   */
+  @Transactional(readOnly = true)
+  public Optional<OffsetDateTime> findLastExecutionAt(ScheduledJobKey jobKey) {
+    return repository.findById(jobKey).map(ScheduledJobLastRun::getLastExecutionAt);
   }
 
   /**
