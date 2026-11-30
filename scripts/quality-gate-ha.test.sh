@@ -313,7 +313,7 @@ done
 exec /bin/date "$@"
 BSDDATE
 chmod +x "$TMP/bin-bsd-date/date"
-ms_bsd="$(PATH="$TMP/bin-bsd-date:$PATH" /bin/bash -c '
+ms_bsd="$(PATH="$TMP/bin-bsd-date:$PATH" "$BASH" -c '
   source "'"$ROOT"'/scripts/lib/quality-gate-ha.sh"
   now_ms
 ')"
@@ -331,10 +331,11 @@ fi
 # Seconds fallback must warn on stderr when python3/node are unavailable.
 # PATH is only the BSD-date stub (it execs /bin/date for +%s). Do not append
 # /bin — usr-merged distros expose /bin/python3 and would skip this path.
-# Invoke /bin/bash by absolute path: PATH=… bash looks up bash on the new PATH.
+# Invoke "$BASH" (absolute path of this interpreter): PATH=… bash would look bash up
+# on the new PATH, and /bin/bash is Bash 3.2 on macOS (#1572).
 ms_sec_err="$TMP/now_ms_seconds.err"
 ms_sec="$(
-  PATH="$TMP/bin-bsd-date" /bin/bash -c '
+  PATH="$TMP/bin-bsd-date" "$BASH" -c '
     source "'"$ROOT"'/scripts/lib/quality-gate-ha.sh"
     now_ms
   ' 2>"$ms_sec_err"
@@ -388,7 +389,7 @@ printf '%s\n' \
   $'b\tGREEN\t0\t2\tb.log\t-\tok' \
   $'c\tGREEN\t0\t3\tc.log\t-\tok' \
   >"$PHASE_TSV"
-PATH="$TMP/bin-bsd-head:$PATH" /bin/bash -c '
+PATH="$TMP/bin-bsd-head:$PATH" "$BASH" -c '
   source "'"$ROOT"'/scripts/lib/quality-gate-ha.sh"
   PHASE_TSV="'"$PHASE_TSV"'"
   rewrite_last_phase "AMBER" "under-bsd-head-stub"
