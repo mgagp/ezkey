@@ -4,13 +4,13 @@
 
 - **ID:** `I-2026-11-03-assurance-ladder`
 - **Status:** `triaged`
-- **Priority:** `P3`
+- **Priority:** `P1`, see `#1220`, `#1211`: the issue label is the source of truth (re-triaged 2026-11-30; was `P3`)
 - **Created at:** `2026-11-03`
-- **Updated at:** `2026-11-13`
-- **Last reviewed at:** `2026-11-13`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Component tags:** `docs`, `security`, `mobile`, `lab:experimental`
 - **Captured by:** Marc
-- **GitHub issue:** [#1260](https://github.com/mgagp/ezkey/issues/1260) (mobile encryption export and import position, one slice of this idea)
+- **GitHub issue:** `#1220`, `#1211`; `#1260` (mobile encryption export and import position, one slice of this idea)
 
 ## Intent
 

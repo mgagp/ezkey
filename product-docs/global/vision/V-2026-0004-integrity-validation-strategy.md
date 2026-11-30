@@ -1,7 +1,7 @@
 # V-2026-0004 — Integrity validation strategy: rolling windows, retroactive batches, dashboard transparency
 
 - **Date:** `2026-05-08`
-- **Status:** `under-review`
+- **Status:** `promoted` (2026-11-30 canon sync: delivered by Wave B (#269); canon in ADR-0009 and the integrity docs)
 - **Intent:** Two-layer integrity strategy documented normatively: **(1) Rolling lookback**
   (default 60 min, configurable within **15 min–8 h**) — checkpoint scheduler **attaches** what
   is present; does not promise manipulation detection inside that window. **(2) Daily retroactive

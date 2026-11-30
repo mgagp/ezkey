@@ -4,16 +4,16 @@
 
 - **ID:** `I-2026-07-18-authentication-wait-evolution`
 - **Status:** `incubating`
-- **Priority:** `P2`
+- **Priority:** `P2`, see `#992`: the issue label is the source of truth (re-triaged 2026-11-30)
 - **Created at:** `2026-07-18`
-- **Updated at:** `2026-07-18`
-- **Last reviewed at:** `2026-07-18`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Corpus note:** Boundary enrichment after wait-related canon scan (`2026-07-18`)
 - **Progression markers:** `P1-operability`, `P2-hardening`, `P3-distribution`
 - **Component tags:** `core`, `admin-api`, `integration-api`, `sdk`, `infra`, `docs`
 - **Lane:** `B`
 - **Captured by:** Marc
-- **GitHub issue:** none
+- **GitHub issue:** `#992`
 
 ## Intent
 

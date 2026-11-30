@@ -6,9 +6,30 @@ This index provides a lightweight list of active ideas and their current state.
 
 ## Current prioritization anchor (read first)
 
-**“Where are we?” / “What should be next?”** — live posture closeout:
+**“What should be next?”** — the release milestone
+[`v0.2.0`](https://github.com/mgagp/ezkey/milestone/1) (every open `priority:p1` issue) and the
+P1/P2/P3 rule in `issue-priority.md` (this folder, added by #1571), decided by Marc on 2026-11-29.
+
+**“Where are we?”** — posture reference (canon, no longer the next-work gate since 2026-11-30):
 
 → [`../vision/V-2026-09-26-public-alpha-posture-closeout.md`](../vision/V-2026-09-26-public-alpha-posture-closeout.md)
+
+### Ideas and issues (hybrid model, decided by Marc on 2026-11-30)
+
+An issue is a work commitment; the `I-*` file stays the memory.
+
+1. An idea gets a GitHub issue when it is P1, or P2 and next in line. P3 and parked ideas stay
+   here; this index is their parking place.
+2. The issue links to the `I-*` file and carries only the next slice and its done criterion; it
+   does not copy the design.
+3. One priority: once an issue exists, the idea's `Priority` line says "see #NNN" and the issue
+   label is the source of truth. The idea carries `- **GitHub issue:** #NNN`.
+4. The PR that closes the issue moves the idea to `done` in the same change.
+5. A `V-*` never gets its own issue: its locks reach issues through ideas. A delivered vision moves
+   to `promoted` and leaves the backlog.
+
+The first pass under this model (2026-11-30) re-triaged every live `I-*` and `V-*` and opened
+#1580–#1584.
 
 **Summary (2026-09-26, amended 2026-10-08):** Public alpha posture closeout — laboratory · discreet ·
 alpha ≠ prod · no SLA; public runtime names **`base`** / **`integrity`** (not « eval profile »);
@@ -46,64 +67,55 @@ remains orthogonal to the closed September operability program. Wave B closeout:
 
 | ID | Title | Status | Priority | Components | Last reviewed |
 |----|-------|--------|----------|------------|---------------|
-| `I-2026-08-24-java-melody-collector` | JavaMelody collector (opt-in Docker, baseline + HA) | `active` | `P2` | `infra`, `admin-api`, `auth-api`, `integration-api`, `docs` | `2026-08-24` |
-| `I-2026-0001` | Per-enrollment local authentication policy for mobile respond | `incubating` | `P1` | `mobile`, `auth-api`, `admin-api`, `admin-ui` | `2026-07-26` |
-| `I-2026-0003` | High-availability Docker stack: parity review with `cleanstart.sh` | `incubating` | `P2` | `infra`, `admin-api`, `auth-api`, `integration-api` | `2026-05-19` |
+| `I-2026-0001` | Per-enrollment local authentication policy for mobile respond | `incubating` | `P3` | `mobile`, `auth-api`, `admin-api`, `admin-ui` | `2026-11-30` |
+| `I-2026-0003` | High-availability Docker stack: parity review with `cleanstart.sh` | `incubating` | `P2` (#953) | `infra`, `admin-api`, `auth-api`, `integration-api` | `2026-11-30` |
 | `I-2026-08-29-admin-api-remove-m2m-hatch` | Remove the Admin API API-key M2M hatch | `done` | `P1` | `admin-api`, `integration-api`, `demo-acme`, `infra (community)`, `docs`, `ezkey-tests` | `2026-08-29` |
-| `I-2026-0004` | Admin API: configurable acceptance of API-key authentication | `promoted` | `P1` | `admin-api`, `sdk-java`, `docs` | `2026-08-29` |
-| `I-2026-0010` | Phone-to-phone enrollment transfer ceremony | `ready` | `P2` | `mobile`, `auth-api`, `admin-api`, `admin-ui` | `2026-05-24` |
-| `I-2026-0011` | Bootstrap clean-start: activation-code mode as default | `incubating` | `P1` | `admin-api`, `infra`, `bootstrap`, `docs` | `2026-05-19` |
-| `I-2026-0012` | Hard-coded Ezkey System user sensitivity audit | `incubating` | `P2` | `admin-api`, `core`, `infra` | `2026-05-19` |
-| `I-2026-0013` | Paginated admin screens: functional and operational pertinence review | `incubating` | `P2` | `admin-ui`, `admin-api` | `2026-06-20` |
-| `I-2026-0014` | Paginated screens display strategy: foreign keys vs intelligent joins | `incubating` | `P2` | `admin-ui`, `admin-api`, `audit` | `2026-06-20` |
-| `I-2026-0015` | Business limits on potentially large-volume SQL queries | `incubating` | `P2` | `admin-api`, `auth-api`, `integration-api`, `repositories` | `2026-05-24` |
-| `I-2026-0017` | Profile elaboration template, skill, and per-client document workflow | `captured` | `P1` | `docs (product-docs)`, `methodology`, `skills` | `2026-05-08` |
-| `I-2026-0018` | Profile generator skill: elaboration document to runtime configs | `captured` | `P2` | `docs (product-docs)`, `methodology`, `skills`, `infra` | `2026-05-08` |
-| `I-2026-0019` | Android real-device mobile functional tests | `active` | `P1` | `ezkey-mobile`, `ezkey-tests`, `auth-api`, `admin-api`, `docker` | `2026-06-26` |
-| `I-2026-0020` | Integration ecosystem shell catalog & publish workflow | `captured` | `P2` | `docs`, GitHub ecosystem, `product-docs (traceability)` | `2026-05-11` |
-| `I-2026-0022` | Admin API scheduled jobs catalog (living document) | `incubating` | `P2` | `admin-api`, `docs` | `2026-05-24` |
-| `I-2026-0023` | Email channel R1: optional operator-triggered delivery | `incubating` | `P2` | `admin-api`, `admin-ui`, `infra`, `docs` | `2026-11-04` |
+| `I-2026-0010` | Phone-to-phone enrollment transfer ceremony | `ready` | `P3` | `mobile`, `auth-api`, `admin-api`, `admin-ui` | `2026-11-30` |
+| `I-2026-0011` | Bootstrap clean-start: activation-code mode as default | `incubating` | `P1` (#1223) | `admin-api`, `infra`, `bootstrap`, `docs` | `2026-11-30` |
+| `I-2026-0012` | Hard-coded Ezkey System user sensitivity audit | `incubating` | `P2` (#1393) | `admin-api`, `core`, `infra` | `2026-11-30` |
+| `I-2026-0015` | Business limits on potentially large-volume SQL queries | `incubating` | `P3` | `admin-api`, `auth-api`, `integration-api`, `repositories` | `2026-11-30` |
+| `I-2026-0017` | Profile elaboration template, skill, and per-client document workflow | `captured` | `P3` | `docs (product-docs)`, `methodology`, `skills` | `2026-11-30` |
+| `I-2026-0018` | Profile generator skill: elaboration document to runtime configs | `captured` | `P3` | `docs (product-docs)`, `methodology`, `skills`, `infra` | `2026-11-30` |
+| `I-2026-0019` | Android real-device mobile functional tests | `active` | `P2` (#1175) | `ezkey-mobile`, `ezkey-tests`, `auth-api`, `admin-api`, `docker` | `2026-11-30` |
+| `I-2026-0020` | Integration ecosystem shell catalog & publish workflow | `captured` | `P3` | `docs`, GitHub ecosystem, `product-docs (traceability)` | `2026-11-30` |
+| `I-2026-0022` | Admin API scheduled jobs catalog (living document) | `incubating` | `P2` (#1583) | `admin-api`, `docs` | `2026-11-30` |
+| `I-2026-0023` | Email channel R1: optional operator-triggered delivery | `archived` | `P2` | `admin-api`, `admin-ui`, `infra`, `docs` | `2026-11-30` |
 | `I-2026-0024` | SMS channel R1: HTTP adapter SPI + optional operator send | `parked` | `P3` | `admin-api`, `admin-ui`, `infra`, `docs` | `2026-11-25` |
-| `I-2026-0025` | Auth API protocol capability versioning | `incubating` | `P2` | `auth-api`, `mobile`, `admin-api`, `docs` | `2026-05-24` |
-| `I-2026-0027` | iOS app implementation — fresh native rebuild | `ready` | `P1` | `mobile` | `2026-05-24` |
+| `I-2026-0025` | Auth API protocol capability versioning | `incubating` | `P2` (#1582) | `auth-api`, `mobile`, `admin-api`, `docs` | `2026-11-30` |
+| `I-2026-0027` | iOS app implementation — fresh native rebuild | `ready` | `P1` (#152) | `mobile` | `2026-11-30` |
 | `I-2026-05-23-exp1-anonymous-evaluator-onboarding` | EXP1 anonymous evaluator onboarding (retired 2026-11-18, #1365) | `archived` | `P2` | `admin-api`, `admin-ui`, `ezkey-org`, `infra (community)`, `docs` | `2026-05-23` |
-| `I-2026-05-31-mobile-android-stack-followups` | Mobile Android stack follow-ups (post-#177) | `incubating` | `P2` | `mobile`, `android`, `ezkey-tests` | `2026-05-31` |
-| `I-2026-06-02-openapi-spec-lifecycle-and-cloudflare-validation` | OpenAPI spec lifecycle and Cloudflare validation | `active` | `P1` | `auth-api`, `admin-api`, `integration-api`, `specs`, `scripts`, `postman`, `cloudflare`, `sdk`, `mobile` | `2026-08-25` |
+| `I-2026-05-31-mobile-android-stack-followups` | Mobile Android stack follow-ups (post-#177) | `active` | `P2` (#1157) | `mobile`, `android`, `ezkey-tests` | `2026-11-30` |
+| `I-2026-06-02-openapi-spec-lifecycle-and-cloudflare-validation` | OpenAPI spec lifecycle and Cloudflare validation | `active` | `P1` (#698, #1369) | `auth-api`, `admin-api`, `integration-api`, `specs`, `scripts`, `postman`, `cloudflare`, `sdk`, `mobile` | `2026-11-30` |
 | `I-2026-06-03-admin-api-openapi-intra-tag-journey-order` | Admin API OpenAPI intra-tag journey order | `captured` | `P3` | `admin-api`, `docs`, `specs`, `sites/ezkey-org` | `2026-06-02` |
 | `I-2026-06-28-audit-archive-export-spi` | Audit archive export SPI: sealed-batch detachment + vendor-neutral immutable retention | `incubating` | `P3` | `core`, `admin-api`, `admin-ui`, `audit`, `infra`, `docs`, peripheral | `2026-06-28` |
-| `I-2026-07-07-auth-attempt-challenge-protection` | Auth attempt challenge protection strategy (lifecycle minimization) | `ready` | `P1` | `core`, `auth-api` | `2026-07-07` |
 | `I-2026-07-05-distilled-admin-platform-starter` | Distilled admin platform starter (Spring Boot + operator UI) | `parked` | `P3` | `admin-api`, `admin-ui`, `docs`, ecosystem GitHub, `sdk-java` | `2026-07-05` |
 | `I-2026-07-05-enrollment-integration-key-cycling` | Enrollment integration key cycling via auth-exchange hooks | `incubating` | `P3` | `auth-api`, `core`, `mobile`, `docs`, `crypto` | `2026-07-05` |
 | `I-2026-09-15-post-quantum-protocol-evolution` | Post-quantum evolution of the Ezkey protocol (umbrella; medium-term watch, #1165) | `incubating` | `P3` | `auth-api`, `core`, `mobile`, `sdk`, `docs`, `crypto`, `security` | `2026-11-03` |
-| `I-2026-0032` | Proof token hash-only storage (tiered hardening) | `incubating` | `P1` | `core`, `auth-api`, `admin-api`, `docs`, `crypto` | `2026-08-02` |
+| `I-2026-0032` | Proof token hash-only storage (tiered hardening) | `incubating` | `P2` (#1299, #296) | `core`, `auth-api`, `admin-api`, `docs`, `crypto` | `2026-11-30` |
 | `I-2026-07-10-admin-recovery-codes-exhausted-label-ux` | Admin recovery codes: exhausted-set vs initial-issuance label UX | `done` | `P3` | `admin-ui`, `admin-api`, `docs` | `2026-11-06` |
-| `I-2026-07-11-api-key-expires-at-edit` | API key PATCH: edit or clear `expiresAt` | `captured` | `P2` | `admin-api`, `admin-ui`, `core`, `docs` | `2026-07-11` |
-| `I-2026-07-11-java-doctor-curated-hygiene` | Java doctor-curated continuous hygiene (SpotBugs + Semgrep + narrow PMD) | `ready` | `P3` | `core`, `admin-api`, `auth-api`, `integration-api`, `docs`, `tooling` | `2026-07-11` |
-| `I-2026-07-11-mobile-doctor-curated-hygiene` | Mobile doctor-curated continuous hygiene (react-doctor + Semgrep + Detekt) | `ready` | `P3` | `mobile`, `android`, `docs`, `tooling` | `2026-08-25` |
+| `I-2026-07-11-api-key-expires-at-edit` | API key PATCH: edit or clear `expiresAt` | `captured` | `P3` | `admin-api`, `admin-ui`, `core`, `docs` | `2026-11-30` |
 | `I-2026-07-12-security-pentest-curated-hygiene` | Security pentest curated hygiene (Schemathesis + ZAP + first-party Nuclei) | `done` | `P2` | `security`, `tooling`, `infra`, `admin-api`, `auth-api`, `integration-api`, `docs` | `2026-08-17` |
 | `I-2026-07-17-alert-resolved-retention-purge` | Alert resolved-row retention and purge (no DELETE today by design) | `captured` | `P3` | `core`, `admin-api`, `admin-ui`, `infra`, `docs`, `audit` | `2026-07-17` |
-| `I-2026-07-17-keyset-blob-admin-first-bootstrap` | Keyset blob: Admin-first bootstrap before peripheral SELECT-only | `ready` | `P1` | `core`, `core-security`, `admin-api`, `auth-api`, `integration-api`, `infra`, `docs`, `crypto` | `2026-08-28` |
 | `I-2026-07-17-desktop-authenticator-reference-app` | Desktop authenticator reference app (mobile-like enrollment and approval) | `parked` | `P3` | `desktop-authenticator`, `demo-device`, `auth-api`, `docs`, `mobile` | `2026-11-24` |
-| `I-2026-07-14-admin-ui-native-html-dialog` | Admin UI native HTML `<dialog>` migration | `triaged` | `P2` | `admin-ui` | `2026-07-14` |
-| `I-2026-07-18-audit-log-fail-open-exception-swallow` | Audit-log write fail-open (exception swallow) and delivery honesty | `captured` | `P2` | `core`, `audit`, `admin-api`, `auth-api`, `integration-api`, `docs`, `security` | `2026-07-18` |
-| `I-2026-07-18-authentication-wait-evolution` | Authentication wait evolution | `incubating` | `P2` | `core`, `admin-api`, `integration-api`, `sdk`, `infra`, `docs` | `2026-07-18` |
+| `I-2026-07-14-admin-ui-native-html-dialog` | Admin UI native HTML `<dialog>` migration | `triaged` | `P3` | `admin-ui` | `2026-11-30` |
+| `I-2026-07-18-audit-log-fail-open-exception-swallow` | Audit-log write fail-open (exception swallow) and delivery honesty | `captured` | `P1` (#1581) | `core`, `audit`, `admin-api`, `auth-api`, `integration-api`, `docs`, `security` | `2026-11-30` |
+| `I-2026-07-18-authentication-wait-evolution` | Authentication wait evolution | `incubating` | `P2` (#992) | `core`, `admin-api`, `integration-api`, `sdk`, `infra`, `docs` | `2026-11-30` |
 | `I-2026-07-25-mobile-certificate-pinning-middle-path` | Mobile certificate pinning middle path | `incubating` | `P2` | `mobile`, `auth-api`, `admin-api`, `docs`, `security` | `2026-07-25` |
-| `I-2026-07-25-reencryption-batch-resilience-and-ops` | Re-encryption batch resilience and ops hardening | `incubating` | `P2` | `core`, `admin-api`, `admin-ui`, `infra`, `docs`, `security` | `2026-07-25` |
+| `I-2026-07-25-reencryption-batch-resilience-and-ops` | Re-encryption batch resilience and ops hardening | `incubating` | `P2` (#1550, #791) | `core`, `admin-api`, `admin-ui`, `infra`, `docs`, `security` | `2026-11-30` |
 | `I-2026-07-26-tink-native-keyset-blob-envelope` | Tink-native keyset blob envelope | `done` | `P2` | `core-security`, `core`, `admin-api`, `auth-api`, `integration-api`, `infra`, `docs`, `crypto` | `2026-08-02` |
-| `I-2026-08-02-mobile-exit-experimental-messaging` | Mobile: exit experimental release messaging | `active` | `P2` | `mobile`, `docs` | `2026-08-14` |
-| `I-2026-08-02-mobile-play-official-compliance-gate` | Mobile: Play official release compliance gate | `active` | `P2` | `mobile`, `docs` | `2026-08-14` |
-| `I-2026-11-24-mobile-android-release-pipeline` | Mobile: automated Android build and Play internal upload pipeline | `captured` | `P2` (proposed) | `mobile`, `ci`, `docs`, `security` | `2026-11-24` |
-| `I-2026-08-02-mobile-client-update-mechanism` | Mobile: client app-update mechanism | `active` | `P3` | `mobile`, `docs` | `2026-08-14` |
-| `I-2026-08-02-mobile-installation-version-and-compat-discovery` | Mobile: installation product-version and compatibility discovery | `incubating` | `P3` | `mobile`, `auth-api`, `admin-api`, `core`, `docs`, `security` | `2026-08-02` |
+| `I-2026-08-02-mobile-play-official-compliance-gate` | Mobile: Play official release compliance gate | `active` | `P1` (#1580) | `mobile`, `docs` | `2026-11-30` |
+| `I-2026-11-24-mobile-android-release-pipeline` | Mobile: automated Android build and Play internal upload pipeline | `captured` | `P2` (#1584) | `mobile`, `ci`, `docs`, `security` | `2026-11-30` |
+| `I-2026-08-02-mobile-client-update-mechanism` | Mobile: client app-update mechanism | `parked` | `P3` | `mobile`, `docs` | `2026-11-30` |
+| `I-2026-08-02-mobile-installation-version-and-compat-discovery` | Mobile: installation product-version and compatibility discovery | `incubating` | `P2` (#1582) | `mobile`, `auth-api`, `admin-api`, `core`, `docs`, `security` | `2026-11-30` |
 | `I-2026-08-09-mobile-signed-instance-info-integrity` | Mobile: signed Public Instance Info integrity | `active` | `P2` | `mobile`, `auth-api`, `core`, `docs`, `security` | `2026-08-25` |
-| `I-2026-08-23-auth-unsigned-public-instance-info-retirement` | Auth unsigned public instance-info retirement | `captured` | `P3` | `auth-api`, `docs`, `mobile`, `testing`, `security` | `2026-08-23` |
+| `I-2026-08-23-auth-unsigned-public-instance-info-retirement` | Auth unsigned public instance-info retirement | `captured` | `P2` (#1582) | `auth-api`, `docs`, `mobile`, `testing`, `security` | `2026-11-30` |
 | `I-2026-09-15-mobile-admin-enrollment-account-label` | Mobile admin enrollment account label (bind/pending) | `done` | `P1` | `auth-api`, `admin-api`, `mobile`, `docs` | `2026-09-15` |
 | `I-2026-10-13-pam-tmp-log-hardening` | PAM debug logs under `/tmp` (TOCTOU / symlink; CodeQL 123/124) | `done` | `P3` | `pam`, `security`, `docs` | `2026-10-13` |
 | `I-2026-10-21-inverted-challenge-code-mode` | Inverted challenge-code mode (mobile shows, integration enters) | `parked` | `P3` | `auth-api`, `mobile`, `integration-api`, `docs`, `security` | `2026-10-21` |
-| `I-2026-11-01-pam-macos-windows-exploration` | ezkey-pam host-grade level and Mac-native integration (#1112) | `active` | `P1` | `pam`, `docs`, `lab:experimental` | `2026-11-04` |
-| `I-2026-11-03-enrollment-invitation-links` | Enrollment invitation links (deep links next to the QR code) | `captured` | `P2` (proposed) | `admin-api`, `admin-ui`, `auth-api`, `mobile`, `sdk-dart`, `infra`, `docs`, `security` | `2026-11-03` |
-| `I-2026-11-21-demo-login-reference-integration` | Demo Login replaces the Demo App Acme (TypeScript SDK, SQLite, one Docker image) (#1430) | `active` | `P2` | `demo-login`, `sdk`, `infra (community)`, `site`, `docs` | `2026-11-21` |
-| `I-2026-11-03-assurance-ladder` | Assurance ladder: proportionate standards posture (exploration) | `triaged` | `P3` | `docs`, `security`, `mobile`, `lab:experimental` | `2026-11-13` |
+| `I-2026-11-01-pam-macos-windows-exploration` | ezkey-pam host-grade level and Mac-native integration (#1112) | `active` | `P3` (#1112) | `pam`, `docs`, `lab:experimental` | `2026-11-30` |
+| `I-2026-11-03-enrollment-invitation-links` | Enrollment invitation links (deep links next to the QR code) | `captured` | `P2` | `admin-api`, `admin-ui`, `auth-api`, `mobile`, `sdk-dart`, `infra`, `docs`, `security` | `2026-11-30` |
+| `I-2026-11-21-demo-login-reference-integration` | Demo Login replaces the Demo App Acme (TypeScript SDK, SQLite, one Docker image) (#1430) | `active` | `P1` (#1430) | `demo-login`, `sdk`, `infra (community)`, `site`, `docs` | `2026-11-30` |
+| `I-2026-11-03-assurance-ladder` | Assurance ladder: proportionate standards posture (exploration) | `triaged` | `P1` (#1220, #1211, #1260) | `docs`, `security`, `mobile`, `lab:experimental` | `2026-11-30` |
 
 ## Tracer bullets (draft / ready / in progress)
 
@@ -129,6 +141,15 @@ remains orthogonal to the closed September operability program. Wave B closeout:
 
 | ID | Title | Closed date | Notes |
 |----|-------|-------------|-------|
+| `I-2026-08-24-java-melody-collector` | JavaMelody collector (opt-in Docker, baseline + HA) | `2026-11-30` | Canon sync 2026-11-30: opt-in compose files and the `javamelody-curated` lane ship. |
+| `I-2026-0004` | Admin API: configurable acceptance of API-key authentication | `2026-11-30` | Canon sync 2026-11-30: superseded by the removal of the Admin API M2M hatch (`I-2026-08-29`, done). |
+| `I-2026-0013` | Paginated admin screens: functional and operational pertinence review | `2026-11-30` | Canon sync 2026-11-30: delivered by the Tier A/B list tracer bullets; the broader review was not earned by use. |
+| `I-2026-0014` | Paginated screens display strategy: foreign keys vs intelligent joins | `2026-11-30` | Canon sync 2026-11-30: delivered by the Tier A/B list tracer bullets; the broader review was not earned by use. |
+| `I-2026-07-07-auth-attempt-challenge-protection` | Auth attempt challenge protection strategy (lifecycle minimization) | `2026-11-30` | Canon sync 2026-11-30: post-terminal challenge nullification ships in `AuthAttemptService`. |
+| `I-2026-07-11-java-doctor-curated-hygiene` | Java doctor-curated continuous hygiene (SpotBugs + Semgrep + narrow PMD) | `2026-11-30` | Canon sync 2026-11-30: the `java-doctor-curated` lane is its home (#326 closed). |
+| `I-2026-07-11-mobile-doctor-curated-hygiene` | Mobile doctor-curated continuous hygiene (react-doctor + Semgrep + Detekt) | `2026-11-30` | Canon sync 2026-11-30: the `mobile-doctor-curated` lane is its home. |
+| `I-2026-07-17-keyset-blob-admin-first-bootstrap` | Keyset blob: Admin-first bootstrap before peripheral SELECT-only | `2026-11-30` | Canon sync 2026-11-30: `TB-2026-08-28-admin-first-keyset-bootstrap` implemented. |
+| `I-2026-08-02-mobile-exit-experimental-messaging` | Mobile: exit experimental release messaging | `2026-11-30` | Canon sync 2026-11-30: the experimental framing is gone from the app copy (`ReleaseNotesScreen` test). |
 | `admin-ui-audit-integrity-hard-split-intention` | Audit trail vs Integrity hard split (cut 1) | `2026-09-18` | Compass (no `I-*`/`TB-*`). Docs PR `#562`; implementation PR `#563`. `/integrity` first-class GA page. Cut 2 phase A (density) **delivered** PR `#588`: [`admin-ui-integrity-cut2-phase-a.md`](../admin-ui-integrity-cut2-phase-a.md) + `WALK-2026-09-21-integrity-cut2-phase-a`. Cut 2 phase B+B′ **intention-locked**: [`admin-ui-integrity-cut2-phase-b.md`](../admin-ui-integrity-cut2-phase-b.md) + `WALK-2026-09-21-integrity-cut2-phase-b`. Cut 3 (last verdict, micro-dashboard, verify cap) **intention-locked** (OQ1–OQ3 APPROVED Marc 2026-10-12; OQ4 open for PR 1 design): [`admin-ui-integrity-cut3.md`](../admin-ui-integrity-cut3.md) + `WALK-2026-10-09-integrity-cut3` (#692/#743 #696 #741; D1 supersedes phase-A auto-verify-on-mount; `max-window-days` supersedes provisional 193 h). |
 | `TB-2026-08-09-mobile-signed-instance-info` | Signed enrolled instance-info | `2026-08-10` | PR `#445`. Auth `POST /enrollments/instance-info` + mobile Ed25519 verify. Parent `I-2026-08-09` stays `active` for honesty UI + branding-change confirmation. Canon status synced 2026-08-25 after index lag. |
 | `TB-2026-08-23-integration-api-cloudflare-schema` | Integration API Cloudflare schema (community) | `2026-08-23` | PR `#479`. Community Integration schema upload; Set action **Block** (maintainer-only). Parent `I-2026-06-02` stays `active` for Admin Cloudflare. Canon status synced 2026-08-25. |

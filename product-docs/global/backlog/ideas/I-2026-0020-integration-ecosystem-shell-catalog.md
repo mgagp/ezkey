@@ -2,7 +2,7 @@
 
 - **Date:** `2026-05-11`
 - **Status:** `captured`
-- **Priority:** `P2`
+- **Priority:** `P3` (re-triaged 2026-11-30 under the issue-priority rule; was `P2`)
 - **Components:** `docs`, GitHub ecosystem (outside monorepo), optional future `product-docs`
 - **Captured by:** Marc
 

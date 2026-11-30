@@ -3,11 +3,11 @@
 ## Metadata
 
 - **ID:** `I-2026-0013`
-- **Status:** `incubating`
+- **Status:** `done` (2026-11-30 canon sync: delivered by the Tier A/B list tracer bullets; the broader review was not earned by use)
 - **Priority:** `P2`
 - **Created at:** `2026-05-08`
-- **Updated at:** `2026-06-20`
-- **Last reviewed at:** `2026-06-20`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Phase tags:** `P1-operability`
 - **Component tags:** `admin-ui`, `admin-api`
 - **Captured by:** Marc

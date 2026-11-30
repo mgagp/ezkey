@@ -3,11 +3,11 @@
 ## Metadata
 
 - **ID:** `I-2026-07-11-mobile-doctor-curated-hygiene`
-- **Status:** `ready` (evaluation Go 2026-07-11; MVP under `TB-2026-07-11-mobile-doctor-curated-mvp`)
+- **Status:** `done` (2026-11-30 canon sync: the `mobile-doctor-curated` lane is its home)
 - **Priority:** `P3`
 - **Created at:** `2026-07-11`
-- **Updated at:** `2026-08-25`
-- **Last reviewed at:** `2026-08-25`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Progression markers:** `P3-polish`
 - **Component tags:** `mobile`, `android`, `docs`, `tooling`
 - **Lane:** `C`

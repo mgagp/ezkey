@@ -5,10 +5,10 @@
 - **ID:** `I-2026-0031`
 - **Status:** `parked`
 - **Vision:** [`V-2026-06-30-sdk-dogfood-integrity-posture`](../../vision/V-2026-06-30-sdk-dogfood-integrity-posture.md)
-- **Priority:** `—` (was `P3`; not on September 2026 operable-release compass)
+- **Priority:** `P3` (re-triaged 2026-11-30 under the issue-priority rule)
 - **Created at:** `2026-06-30`
-- **Updated at:** `2026-06-30`
-- **Last reviewed at:** `2026-06-30`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Parked at:** `2026-06-30`
 - **Phase tags:** `P3-distribution`
 - **Component tags:** `admin-ui`, `admin-api`, `sdk`, `sdk-java`, `docs`, `ezkey-demo-app-acme`

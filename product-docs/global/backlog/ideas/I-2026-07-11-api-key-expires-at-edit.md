@@ -4,10 +4,10 @@
 
 - **ID:** `I-2026-07-11-api-key-expires-at-edit`
 - **Status:** `captured`
-- **Priority:** `P2`
+- **Priority:** `P3` (re-triaged 2026-11-30 under the issue-priority rule; was `P2`)
 - **Created at:** `2026-07-11`
-- **Updated at:** `2026-07-11`
-- **Last reviewed at:** `2026-07-11`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Phase tags:** `P3-polish`
 - **Component tags:** `admin-api`, `admin-ui`, `core`, `docs`
 - **Lane:** `D`

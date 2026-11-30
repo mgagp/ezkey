@@ -4,10 +4,10 @@
 
 - **ID:** `I-2026-0010`
 - **Status:** `ready`
-- **Priority:** `P2`
+- **Priority:** `P3` (re-triaged 2026-11-30 under the issue-priority rule; was `P2`)
 - **Created at:** `2026-05-08`
-- **Updated at:** `2026-05-24`
-- **Last reviewed at:** `2026-05-24`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Phase tags:** `P1-operability`, `P3-distribution`
 - **Component tags:** `mobile`, `auth-api`, `admin-api`, `admin-ui`
 - **Captured by:** Marc

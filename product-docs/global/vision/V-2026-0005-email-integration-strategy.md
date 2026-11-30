@@ -6,7 +6,7 @@
   separately. Optional, operator-triggered sending and the postures below stand; read
   `smtp-assisted-delivery` as `email-assisted-delivery`. Admin activation codes are out of scope:
   they equal both factors and never go through a connector (ADR-0018, 2026-11-05).
-- **Status:** `under-review`
+- **Status:** `promoted` (2026-11-30 canon sync: delivered through the email connector (`V-2026-11-04-connector-spi`, #1206))
 - **Intent:** Introduce **optional**, **operator-triggered** email (through a connector) for
   enrolment workflows while keeping Ezkey **fully operational** without SMTP
   or after send failure. R1 normalizes operational choice — it does not mandate email. Two

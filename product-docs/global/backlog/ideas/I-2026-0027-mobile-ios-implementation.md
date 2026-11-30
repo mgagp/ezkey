@@ -4,10 +4,10 @@
 
 - **ID:** `I-2026-0027`
 - **Status:** `ready`
-- **Priority:** `P1`
+- **Priority:** `P1`, see `#152`: the issue label is the source of truth (re-triaged 2026-11-30)
 - **Created at:** `2026-05-24`
-- **Updated at:** `2026-05-24`
-- **Last reviewed at:** `2026-05-24`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Phase tags:** `mobile, ios`
 - **Component tags:** `mobile`
 - **Lane:** `A`

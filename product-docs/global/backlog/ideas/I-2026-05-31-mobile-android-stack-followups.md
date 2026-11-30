@@ -4,9 +4,10 @@
 
 - **ID:** `I-2026-05-31-mobile-android-stack-followups`
 - **Status:** `active`
-- **Priority:** `P2`
+- **Priority:** `P2`, see `#1157`: the issue label is the source of truth (re-triaged 2026-11-30)
+- **GitHub issue:** `#1157`
 - **Created at:** `2026-05-31`
-- **Updated at:** `2026-08-26`
+- **Updated at:** `2026-11-30`
 - **GitHub issues:** [#254](https://github.com/mgagp/ezkey/issues/254) (F2a, closed). F1 [#239](https://github.com/mgagp/ezkey/issues/239) closed 2026-08-26.
 - **Spawned from:** `I-2026-05-29-mobile-stack-modernization` (GitHub **#177**, `done` 2026-05-31)
 - **Captured by:** Marc (post-merge planning session after mobile stack closeout)

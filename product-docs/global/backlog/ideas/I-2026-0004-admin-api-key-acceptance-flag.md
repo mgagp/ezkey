@@ -3,13 +3,13 @@
 ## Metadata
 
 - **ID:** `I-2026-0004`
-- **Status:** `promoted`
+- **Status:** `done` (2026-11-30 canon sync: superseded by the removal of the Admin API M2M hatch (`I-2026-08-29`, done))
 - **Tracer bullet:** `TB-2026-05-25-admin-api-key-acceptance-flag`
 - **GitHub issue:** [#169](https://github.com/mgagp/ezkey/issues/169)
 - **Priority:** `P1`
 - **Created at:** `2026-05-08`
-- **Updated at:** `2026-08-29`
-- **Last reviewed at:** `2026-08-29`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Successor (deferred removal):** `I-2026-08-29-admin-api-remove-m2m-hatch` / `TB-2026-08-29-admin-api-remove-m2m-hatch`
 - **Phase tags:** `P2-hardening`
 - **Component tags:** `admin-api`, `sdk-java`, `docs`

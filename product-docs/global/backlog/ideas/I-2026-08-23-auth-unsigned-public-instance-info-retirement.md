@@ -4,13 +4,13 @@
 
 - **ID:** `I-2026-08-23-auth-unsigned-public-instance-info-retirement`
 - **Status:** `captured`
-- **Priority:** `P3`
+- **Priority:** `P2`, see `#1582`: the issue label is the source of truth (re-triaged 2026-11-30; was `P3`)
 - **Created at:** `2026-08-23`
-- **Updated at:** `2026-08-23`
-- **Last reviewed at:** `2026-08-23`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Component tags:** `auth-api`, `docs`, `mobile`, `testing`, `security`
 - **Captured by:** Marc
-- **GitHub issue:** none
+- **GitHub issue:** `#1582`
 
 ## Intent
 

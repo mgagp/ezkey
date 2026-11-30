@@ -4,10 +4,11 @@
 
 - **ID:** `I-2026-06-02-openapi-spec-lifecycle-and-cloudflare-validation`
 - **Status:** `active` (Auth + Integration the community host TBs done; Admin Cloudflare deferred)
-- **Priority:** `P1`
+- **Priority:** `P1`, see `#698`, `#1369`: the issue label is the source of truth (re-triaged 2026-11-30)
+- **GitHub issue:** `#698`, `#1369`
 - **Created at:** `2026-06-02`
-- **Updated at:** `2026-08-25`
-- **Last reviewed at:** `2026-08-25`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Progression markers:** `P1-operability`, `P2-hardening`
 - **Component tags:** `auth-api`, `admin-api`, `integration-api`, `specs`, `scripts`, `postman`, `cloudflare`, `experimental-hybrid`, `sdk`, `mobile`
 - **Lane:** `B` - plan incubation materialized into Lane A backlog scope

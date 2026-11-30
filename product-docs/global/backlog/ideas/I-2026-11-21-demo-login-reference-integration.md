@@ -4,9 +4,9 @@
 
 - **ID:** `I-2026-11-21-demo-login-reference-integration`
 - **Status:** `active`
-- **Priority:** `P2`
+- **Priority:** `P1`, see `#1430`: the issue label is the source of truth (re-triaged 2026-11-30; was `P2`)
 - **Created at:** `2026-11-21`
-- **Updated at:** `2026-11-21`
+- **Updated at:** `2026-11-30`
 - **Captured by:** Marc
 - **Component tags:** `demo-login`, `sdk` (TypeScript), `infra (community)`, `site`, `docs`
 - **GitHub issue:** `#1430`

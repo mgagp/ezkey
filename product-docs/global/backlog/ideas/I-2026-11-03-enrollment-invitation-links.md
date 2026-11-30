@@ -4,16 +4,15 @@
 
 - **ID:** `I-2026-11-03-enrollment-invitation-links`
 - **Status:** `captured`
-- **Priority:** `P2` (proposed; Marc sets it at triage)
+- **Priority:** `P2` for the links program (re-triaged 2026-11-30); lot 0 `#1185` is `P1` on its own label
 - **Created at:** `2026-11-03`
-- **Updated at:** `2026-11-08`
-- **Last reviewed at:** `2026-11-03`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Component tags:** `admin-api`, `admin-ui`, `auth-api`, `mobile`, `sdk-dart`, `infra`, `docs`, `security`
 - **Lane:** program (new client-facing contract across Admin API, Admin UI, `ezkey_dart` and the
   reference app; not hygiene)
 - **Captured by:** Marc
-- **GitHub issue:** — for the links program (body proposed, not created yet); lot 0 (paste):
-  [#1185](https://github.com/mgagp/ezkey/issues/1185)
+- **GitHub issue:** `#1185` (lot 0, paste the code); the links program itself stays in this idea until it is next in line
 
 ## Intent
 

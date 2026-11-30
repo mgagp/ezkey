@@ -3,11 +3,11 @@
 ## Metadata
 
 - **ID:** `I-2026-07-07-auth-attempt-challenge-protection`
-- **Status:** `ready`
+- **Status:** `done` (2026-11-30 canon sync: post-terminal challenge nullification ships in `AuthAttemptService`)
 - **Priority:** `P1`
 - **Created at:** `2026-07-07`
-- **Updated at:** `2026-07-07`
-- **Last reviewed at:** `2026-07-07`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Progression markers:** `P1-alpha-stability`, `P2-security-readiness`
 - **Component tags:** `ezkey-core`, `ezkey-auth-api`
 - **Lane:** `B`

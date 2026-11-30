@@ -4,15 +4,15 @@
 
 - **ID:** `I-2026-07-25-reencryption-batch-resilience-and-ops`
 - **Status:** `incubating`
-- **Priority:** `P2`
+- **Priority:** `P2`, see `#1550`, `#791`: the issue label is the source of truth (re-triaged 2026-11-30)
 - **Created at:** `2026-07-25`
-- **Updated at:** `2026-07-25`
-- **Last reviewed at:** `2026-07-25`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Progression markers:** `P2-hardening`, `P3-distribution`
 - **Component tags:** `core`, `admin-api`, `admin-ui`, `infra`, `docs`, `security`
 - **Lane:** `B`
 - **Captured by:** Marc
-- **GitHub issue:** none
+- **GitHub issue:** `#1550`, `#791`
 
 ## Intent
 
