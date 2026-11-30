@@ -185,11 +185,15 @@ read-only query method.
 
 Spring Boot enables `spring.jpa.open-in-view=true` by default, extending the Hibernate session
 across the entire HTTP request lifecycle. This widens the window during which the hazard can
-manifest. For high-concurrency endpoints, consider disabling OSIV in `application.properties`:
+manifest. The Admin API and the Integration API set `spring.jpa.open-in-view=false` and register
+the interceptor themselves (`AdminOpenInViewConfig`, `IntegrationOpenInViewConfig`), excluding the
+routes that wait or pad: under open-in-view, the request's session keeps its connection for the
+whole wait (#1206, #1603).
 
-```properties
-spring.jpa.open-in-view=false
-```
+**Waits:** never sleep or wait inside a transaction, a synchronization scope (`NOT_SUPPORTED`
+still opens one) or an open-in-view request; run each poll in its own short transaction and pause
+outside it. Rule, observations and guard tests: [`docs/SECURITY_POSTURE.md`](../docs/SECURITY_POSTURE.md)
+§ *Waits and database connections*.
 
 ---
 
