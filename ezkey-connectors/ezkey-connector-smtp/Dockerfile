@@ -1,16 +1,23 @@
 # Delivery contract v1 over SMTP (#1206 step 5).
 # Build context: the repository root (docker compose sets it), since the connector inherits the
 # root POM: versions, plugins and the committed THIRD-PARTY.txt shipped under META-INF/licenses/ (#1278).
-# Only the parent POMs and this module are copied; Maven builds the module alone with -f.
+# Only the parent POMs, the shared Checkstyle rules and this module are copied; Maven builds the
+# module alone with -f. Checkstyle does not run here (-Pno-checkstyle; build.sh and CI run it), but
+# the plugin is managed with org.ezkey:checkstyle-config as a dependency and go-offline resolves
+# managed plugins, so the parent POM and checkstyle-config are installed into this stage first.
 # External bases use tag@sha256 of the multi-arch index so Dependabot can bump tag and digest.
 FROM maven:3.9-eclipse-temurin-25@sha256:93b8a14ea2f412782e4e842651273b4d903e35cc496284f178fbbe2d67d00976 AS build
 WORKDIR /build
 COPY docker/mvn-proxy.sh /usr/local/bin/mvn-proxy
 COPY .mvn .mvn
 COPY pom.xml THIRD-PARTY.txt ./
+COPY checkstyle-config/pom.xml checkstyle-config/pom.xml
+COPY checkstyle-config/src checkstyle-config/src
 COPY ezkey-connectors/pom.xml ezkey-connectors/pom.xml
 COPY ezkey-connectors/ezkey-connector-smtp/pom.xml ezkey-connectors/ezkey-connector-smtp/pom.xml
 RUN --mount=type=secret,id=build_ca --mount=type=bind,source=docker/build-ca.sh,target=/usr/local/bin/build-ca \
+    build-ca mvn-proxy -q -B -N install && \
+    build-ca mvn-proxy -q -B -f checkstyle-config/pom.xml install && \
     build-ca mvn-proxy -q -B -Pno-checkstyle -f ezkey-connectors/ezkey-connector-smtp/pom.xml dependency:go-offline
 COPY ezkey-connectors/ezkey-connector-smtp/src ezkey-connectors/ezkey-connector-smtp/src
 RUN --mount=type=secret,id=build_ca --mount=type=bind,source=docker/build-ca.sh,target=/usr/local/bin/build-ca \
