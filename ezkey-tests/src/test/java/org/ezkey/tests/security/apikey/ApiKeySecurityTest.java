@@ -223,9 +223,9 @@ public class ApiKeySecurityTest extends AbstractSecurityTest {
    * <p>Before #1433, each successful validation saved the versioned {@code ApiKey} to record {@code
    * lastUsedAt}; two validations of the same key at the same moment raced on the optimistic lock
    * and the loser surfaced as 401. This replays the Demo Login trigger (cancel while other calls
-   * are in flight) with many parallel cancels on one pending attempt, over several rounds. Any
-   * outcome except 401 (and 5xx) is acceptable: the first cancel wins (200), the others see a
-   * finalized attempt (409).
+   * are in flight) with many parallel cancels on one pending attempt, over several rounds. Each
+   * round must give exactly one 200 (the first cancel) and fifteen 409 (finalized attempt): no 401
+   * and no 5xx (#1586 C5).
    */
   @Test
   @DisplayName("Parallel requests with one API key never yield 401 (#1433)")
@@ -264,20 +264,21 @@ public class ApiKeySecurityTest extends AbstractSecurityTest {
                 }));
           }
           start.countDown();
+          Map<Integer, Integer> roundCounts = new TreeMap<>();
           for (Future<Integer> result : results) {
-            statusCounts.merge(result.get(60, TimeUnit.SECONDS), 1, Integer::sum);
+            roundCounts.merge(result.get(60, TimeUnit.SECONDS), 1, Integer::sum);
           }
+          roundCounts.forEach((status, count) -> statusCounts.merge(status, count, Integer::sum));
+          // #1586 C5: exactly one cancel wins; no 401 (valid key) and no 5xx.
+          assertThat(roundCounts)
+              .as("round %s status distribution", round)
+              .isEqualTo(Map.of(200, 1, 409, parallel - 1));
         }
       } finally {
         pool.shutdownNow();
       }
 
       log.info("#1433 parallel cancel status distribution: {}", statusCounts);
-      assertThat(statusCounts)
-          .as("a valid API key must never be rejected under concurrency")
-          .doesNotContainKey(401);
-      assertThat(statusCounts.keySet()).allMatch(status -> status < 500);
-      assertThat(statusCounts).containsKey(200);
     } catch (IllegalStateException e) {
       org.junit.jupiter.api.Assumptions.assumeTrue(
           false, "Admin token not available. Set EZKEY_ADMIN_TOKEN environment variable.");
