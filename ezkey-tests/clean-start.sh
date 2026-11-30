@@ -237,7 +237,8 @@ echo ""
 # fail-open (no host repository: notice, then the build downloads as before).
 if [ "${CLAUDE_CODE_REMOTE:-}" = "true" ]; then
     echo "Cloud session: seeding the image build's Maven cache from the host repository..."
-    bash "${PROJECT_ROOT}/scripts/ci-seed-docker-maven-cache.sh"
+    bash "${PROJECT_ROOT}/scripts/ci-seed-docker-maven-cache.sh" \
+        || echo "  ⚠️  Seeding failed; the image build will download from Maven Central."
     echo ""
 fi
 

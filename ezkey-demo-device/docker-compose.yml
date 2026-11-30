@@ -18,6 +18,7 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
       target: demo-device
+      secrets: [build_ca]
     image: ezkey-demo-device:local
     environment:
       SPRING_PROFILES_ACTIVE: docker
@@ -29,3 +30,8 @@ services:
 
 volumes:
   demo-device-data:
+
+# Build-only extra CA certificates (#1569): see docker/README.md § Building behind a TLS-intercepting egress.
+secrets:
+  build_ca:
+    environment: EZKEY_BUILD_CA_PEM

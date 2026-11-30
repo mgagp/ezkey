@@ -22,22 +22,26 @@ fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
+# One certificate boundary per line, even when two PEM files were joined without a final newline.
+extra="$tmp/extra.pem"
+sed 's/-----END CERTIFICATE-----/&\n/g' "$ca" > "$extra"
+
 # OpenSSL clients (apk, curl, wget) replace their trust with SSL_CERT_FILE: system bundle + extra.
 bundle="$tmp/ca-bundle.pem"
 if [ -f /etc/ssl/certs/ca-certificates.crt ]; then
-  cat /etc/ssl/certs/ca-certificates.crt "$ca" > "$bundle"
+  cat /etc/ssl/certs/ca-certificates.crt "$extra" > "$bundle"
 else
-  cat "$ca" > "$bundle"
+  cat "$extra" > "$bundle"
 fi
 export SSL_CERT_FILE="$bundle" CURL_CA_BUNDLE="$bundle"
 # Node (npm) appends to its built-in roots.
-export NODE_EXTRA_CA_CERTS="$ca"
+export NODE_EXTRA_CA_CERTS="$extra"
 
 # JVM (Maven): a throwaway copy of the JDK truststore with each extra certificate imported.
 if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/keytool" ] && [ -f "$JAVA_HOME/lib/security/cacerts" ]; then
   store="$tmp/cacerts"
   cp "$JAVA_HOME/lib/security/cacerts" "$store"
-  awk -v dir="$tmp" '/-----BEGIN CERTIFICATE-----/ { n++; f = dir "/extra-" n ".pem" } f { print > f } /-----END CERTIFICATE-----/ { close(f); f = "" }' "$ca"
+  awk -v dir="$tmp" '/-----BEGIN CERTIFICATE-----/ { n++; f = dir "/extra-" n ".pem" } f { print > f } /-----END CERTIFICATE-----/ { close(f); f = "" }' "$extra"
   for cert in "$tmp"/extra-*.pem; do
     [ -f "$cert" ] || continue
     "$JAVA_HOME/bin/keytool" -importcert -noprompt -storepass changeit -keystore "$store" \

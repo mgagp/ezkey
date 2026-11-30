@@ -6,7 +6,7 @@
 # other tool are unaffected.
 #
 # In a cloud container it:
-#   1. installs JDK 25 and socat if the environment's setup script did not (fallback only);
+#   1. installs JDK 25 if the environment's setup script did not (fallback only);
 #   2. starts dockerd (the container has no init system; without it the Testcontainers unit tests
 #      are silently skipped and the clean-start stack cannot run), pulling Docker Hub images
 #      through mirror.gcr.io;
@@ -35,7 +35,6 @@ SUDO=""
 jdk=/usr/lib/jvm/java-25-openjdk-amd64
 missing=()
 [ -x "$jdk/bin/java" ] || missing+=(openjdk-25-jdk-headless)
-command -v socat >/dev/null || missing+=(socat)
 if [ "${#missing[@]}" -gt 0 ]; then
   log "installing ${missing[*]} (prefer the cloud environment setup script for this)"
   $SUDO env DEBIAN_FRONTEND=noninteractive apt-get update -qq >/dev/null
@@ -56,7 +55,8 @@ if command -v dockerd >/dev/null && ! docker info >/dev/null 2>&1; then
   docker info >/dev/null 2>&1 || log "dockerd did not start; see /tmp/dockerd.log"
 fi
 
-exports=("export JAVA_HOME=$jdk")
+# An older hook exported EZKEY_BUILD_HTTPS_PROXY (a relay it no longer starts): clear it (#1569).
+exports=("unset EZKEY_BUILD_HTTPS_PROXY" "export JAVA_HOME=$jdk")
 if [ -x /opt/node24/bin/node ]; then
   exports+=("export PATH=/opt/node24/bin:$jdk/bin:\$PATH")
 else
@@ -65,7 +65,8 @@ fi
 # Locally added CAs (the egress gateway and agent-proxy CAs in this container). Single quotes: the
 # command substitution runs when the export line is sourced, which keeps the PEM out of this file.
 if ls /usr/local/share/ca-certificates/*.crt >/dev/null 2>&1; then
-  exports+=('export EZKEY_BUILD_CA_PEM="$(cat /usr/local/share/ca-certificates/*.crt)"')
+  # awk 1: a newline after each file, so two PEM blocks never share a line.
+  exports+=('export EZKEY_BUILD_CA_PEM="$(awk 1 /usr/local/share/ca-certificates/*.crt)"')
 fi
 
 if [ -n "${CLAUDE_ENV_FILE:-}" ]; then

@@ -14,7 +14,12 @@ ENV NPM_CONFIG_UPDATE_NOTIFIER=false \
 COPY package*.json ./
 
 # Install dependencies using BuildKit npm cache mount for fast subsequent builds
+# Optional BuildKit secret build_ca: extra CAs for a TLS-intercepting egress, for this RUN only (#1569;
+# docker/README.md § Building behind a TLS-intercepting egress). Inline: this context cannot reach
+# docker/build-ca.sh.
 RUN --mount=type=cache,target=/root/.npm \
+    --mount=type=secret,id=build_ca \
+    if [ -s /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi && \
     npm ci
 
 # OpenAPI spec is required for Orval codegen (canonical: specs/admin-api; committed copy here).
