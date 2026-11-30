@@ -6,7 +6,7 @@
  *
  * Test: AdminAuthServiceSessionIssuancePostgresTest
  * Description: Session issuance re-reads admin, enrollment and tenant from PostgreSQL (#1586 C1, C4,
- *   B-S1).
+ *   B-S1, R2).
  */
 
 package org.ezkey.admin.service;
@@ -520,6 +520,30 @@ class AdminAuthServiceSessionIssuancePostgresTest {
           .as("no live session survives %s of admin %s", write, seeded.adminId())
           .isZero();
     }
+  }
+
+  @Test
+  @DisplayName(
+      "R2: a second cancel of a real pending login succeeds, as it does for an unknown username")
+  void secondCancelOfRealLoginSucceedsLikeDecoy() {
+    Seeded seeded = seed(EzkeyAdmin.AdminType.TENANT_ADMIN);
+    AdminLoginResponseDto real =
+        authService.authenticate(new AdminLoginRequestDto(seeded.username(), false, true));
+    AdminLoginResponseDto decoy =
+        authService.authenticate(
+            new AdminLoginRequestDto("ghost-" + sequence.incrementAndGet(), false, true));
+
+    authService.cancelPasswordlessAuth(real.authAttemptId(), real.waiterSecret());
+    authService.cancelPasswordlessAuth(real.authAttemptId(), real.waiterSecret());
+    authService.cancelPasswordlessAuth(decoy.authAttemptId(), decoy.waiterSecret());
+    authService.cancelPasswordlessAuth(decoy.authAttemptId(), decoy.waiterSecret());
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT auth_attempt_status FROM ezkey_auth_attempt WHERE auth_attempt_id = ?",
+                String.class,
+                real.authAttemptId()))
+        .isEqualTo("EXPIRED");
   }
 
   private Future<?> revoke(

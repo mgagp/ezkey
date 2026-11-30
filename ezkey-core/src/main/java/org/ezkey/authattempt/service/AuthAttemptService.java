@@ -665,7 +665,9 @@ public class AuthAttemptService {
    * @throws AuthAttemptStateConflictException if the authentication attempt is already in a final
    *     state
    */
-  @Transactional
+  // The conflict path writes nothing; without noRollbackFor it would mark a caller's transaction
+  // rollback-only, and a caller that treats the conflict as success then fails on commit (#1586 R2)
+  @Transactional(noRollbackFor = AuthAttemptStateConflictException.class)
   public AuthAttempt cancel(Integer authAttemptId) {
     // Conditional UPDATE — no read-modify-write race with approve/deny (#833 m1).
     int updated =
