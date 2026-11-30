@@ -26,6 +26,7 @@ import org.springframework.stereotype.Component;
  * ezkey.security.admin.min-global-admins=1
  * ezkey.security.admin.max-tenant-admins-per-tenant=3
  * ezkey.security.admin.min-tenant-admins-per-tenant=1
+ * ezkey.security.admin.login-response-floor-ms=250
  * </pre>
  *
  * <p><b>Security Rationale:</b>
@@ -80,6 +81,15 @@ public class AdminSecurityProperties {
    * Deactivation operations cannot reduce the number of active tenant admins below this minimum.
    */
   private int minTenantAdminsPerTenant = 1;
+
+  /**
+   * Minimum time, in milliseconds, before {@code POST /api/v1/admin/auth/login} answers.
+   *
+   * <p>Default: 250. A real pending login and the decoy for a refused one both wait out this floor,
+   * so their first response takes the same time while the work stays under it (#1586 R4). {@code 0}
+   * disables it.
+   */
+  private long loginResponseFloorMs = 250L;
 
   /**
    * Gets the maximum number of global administrators.
@@ -151,5 +161,23 @@ public class AdminSecurityProperties {
    */
   public void setMinTenantAdminsPerTenant(int minTenantAdminsPerTenant) {
     this.minTenantAdminsPerTenant = minTenantAdminsPerTenant;
+  }
+
+  /**
+   * Gets the login response floor.
+   *
+   * @return the floor in milliseconds; 0 when disabled
+   */
+  public long getLoginResponseFloorMs() {
+    return loginResponseFloorMs;
+  }
+
+  /**
+   * Sets the login response floor.
+   *
+   * @param loginResponseFloorMs the floor in milliseconds; 0 disables it
+   */
+  public void setLoginResponseFloorMs(long loginResponseFloorMs) {
+    this.loginResponseFloorMs = loginResponseFloorMs;
   }
 }

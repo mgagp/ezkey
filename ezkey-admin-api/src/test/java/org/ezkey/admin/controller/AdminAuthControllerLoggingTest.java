@@ -20,14 +20,17 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import org.ezkey.admin.config.AdminBrowserSessionCookieProperties;
 import org.ezkey.admin.config.AdminRecoveryProperties;
+import org.ezkey.admin.config.AdminSecurityProperties;
 import org.ezkey.admin.dto.request.AdminLoginRequestDto;
 import org.ezkey.admin.dto.request.AdminRecoveryRequestDto;
 import org.ezkey.admin.dto.response.AdminLoginResponseDto;
 import org.ezkey.admin.security.AdminCsrfTokenService;
+import org.ezkey.admin.security.AdminLoginResponseFloor;
 import org.ezkey.admin.security.AdminRateLimitFilter;
 import org.ezkey.admin.security.AdminSessionCookieService;
 import org.ezkey.admin.service.AdminAuthService;
@@ -94,7 +97,8 @@ class AdminAuthControllerLoggingTest {
             sessionCookieService,
             csrfTokenService,
             new org.ezkey.admin.service.QrCodePayloadService(
-                new org.ezkey.config.QrCodeProperties()));
+                new org.ezkey.config.QrCodeProperties()),
+            new AdminLoginResponseFloor(Clock.systemUTC(), _ -> {}, new AdminSecurityProperties()));
 
     when(httpRequest.getHeader("X-Forwarded-For")).thenReturn(null);
     when(httpRequest.getRemoteAddr()).thenReturn(INJECTED_IP);

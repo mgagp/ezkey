@@ -237,7 +237,8 @@ M2M create/wait limits live on [ezkey-integration-api](../ezkey-integration-api/
 ### 8. Admin Security Limits (`ezkey.security.admin.*`)
 
 **Description:** hard caps on Global Admin and Tenant Admin count. Prevent accidental lockout
-(min floor) and excessive privilege proliferation (max cap).
+(min floor) and excessive privilege proliferation (max cap). Also holds the admin login response
+floor.
 
 **Defined in:** `AdminSecurityProperties`
 
@@ -247,6 +248,7 @@ M2M create/wait limits live on [ezkey-integration-api](../ezkey-integration-api/
 | `ezkey.security.admin.min-global-admins` | `int` | `1` | optionnel | Minimum active Global Admins; deactivation blocked below this floor. |
 | `ezkey.security.admin.max-tenant-admins-per-tenant` | `int` | `3` | optionnel | Maximum Tenant Admins per tenant. |
 | `ezkey.security.admin.min-tenant-admins-per-tenant` | `int` | `1` | optionnel | Minimum Tenant Admins per tenant; deactivation blocked below this floor. |
+| `ezkey.security.admin.login-response-floor-ms` | `long` | `250` | optionnel | Minimum time before `POST /api/v1/admin/auth/login` answers, so a real pending login and the decoy for a refused one take the same time (#1586 R4). `0` disables it. See [`SECURITY_POSTURE.md`](../docs/SECURITY_POSTURE.md). |
 
 ---
 

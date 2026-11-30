@@ -44,6 +44,7 @@ import org.ezkey.admin.exception.AdminSessionIssuanceRefusedException;
 import org.ezkey.admin.exception.AuthenticationException;
 import org.ezkey.admin.security.AdminAuthRequestAttributes;
 import org.ezkey.admin.security.AdminCsrfTokenService;
+import org.ezkey.admin.security.AdminLoginResponseFloor;
 import org.ezkey.admin.security.AdminPrincipal;
 import org.ezkey.admin.security.AdminRateLimitFilter;
 import org.ezkey.admin.security.AdminSessionCookieService;
@@ -116,6 +117,8 @@ public class AdminAuthController {
 
   private final QrCodePayloadService qrCodePayloadService;
 
+  private final AdminLoginResponseFloor loginResponseFloor;
+
   public AdminAuthController(
       AdminAuthService authService,
       AdminProvisioningService provisioningService,
@@ -127,7 +130,8 @@ public class AdminAuthController {
       AdminBrowserSessionCookieProperties browserSessionCookieProperties,
       AdminSessionCookieService sessionCookieService,
       AdminCsrfTokenService csrfTokenService,
-      QrCodePayloadService qrCodePayloadService) {
+      QrCodePayloadService qrCodePayloadService,
+      AdminLoginResponseFloor loginResponseFloor) {
     this.authService = authService;
     this.provisioningService = provisioningService;
     this.recoveryService = recoveryService;
@@ -139,6 +143,7 @@ public class AdminAuthController {
     this.sessionCookieService = sessionCookieService;
     this.csrfTokenService = csrfTokenService;
     this.qrCodePayloadService = qrCodePayloadService;
+    this.loginResponseFloor = loginResponseFloor;
   }
 
   /**
@@ -379,7 +384,19 @@ public class AdminAuthController {
       @Valid @RequestBody AdminLoginRequestDto request,
       HttpServletRequest httpRequest,
       HttpServletResponse httpResponse) {
+    long start = loginResponseFloor.start();
+    try {
+      return authenticateAndAudit(request, httpRequest, httpResponse);
+    } finally {
+      // Real and decoy logins answer after the same floor, success and errors alike (#1586 R4)
+      loginResponseFloor.pad(start);
+    }
+  }
 
+  private ResponseEntity<AdminLoginResponseDto> authenticateAndAudit(
+      AdminLoginRequestDto request,
+      HttpServletRequest httpRequest,
+      HttpServletResponse httpResponse) {
     logger.info(
         "🌐 Login request received for username: {}",
         LogSanitizer.sanitizeForLog(request.username()));

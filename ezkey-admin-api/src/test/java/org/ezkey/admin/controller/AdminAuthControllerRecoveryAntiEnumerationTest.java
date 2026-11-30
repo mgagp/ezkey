@@ -20,15 +20,18 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.Clock;
 import java.util.stream.Stream;
 import org.ezkey.admin.audit.RecoveryAuditDetails;
 import org.ezkey.admin.config.AdminBrowserSessionCookieProperties;
 import org.ezkey.admin.config.AdminRecoveryProperties;
+import org.ezkey.admin.config.AdminSecurityProperties;
 import org.ezkey.admin.constants.AdminAuditConstants;
 import org.ezkey.admin.dto.request.AdminRecoveryRequestDto;
 import org.ezkey.admin.dto.response.AdminRecoveryResponseDto;
 import org.ezkey.admin.exception.AuthenticationException;
 import org.ezkey.admin.security.AdminCsrfTokenService;
+import org.ezkey.admin.security.AdminLoginResponseFloor;
 import org.ezkey.admin.security.AdminRateLimitFilter;
 import org.ezkey.admin.security.AdminSessionCookieService;
 import org.ezkey.admin.service.AdminAuthService;
@@ -97,7 +100,8 @@ class AdminAuthControllerRecoveryAntiEnumerationTest {
             sessionCookieService,
             csrfTokenService,
             new org.ezkey.admin.service.QrCodePayloadService(
-                new org.ezkey.config.QrCodeProperties()));
+                new org.ezkey.config.QrCodeProperties()),
+            new AdminLoginResponseFloor(Clock.systemUTC(), _ -> {}, new AdminSecurityProperties()));
     when(httpRequest.getHeader("X-Forwarded-For")).thenReturn(null);
     when(httpRequest.getRemoteAddr()).thenReturn("127.0.0.1");
     when(httpRequest.getHeader("User-Agent")).thenReturn("JUnit");

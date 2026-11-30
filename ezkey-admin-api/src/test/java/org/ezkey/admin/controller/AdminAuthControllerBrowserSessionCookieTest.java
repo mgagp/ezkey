@@ -25,17 +25,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.Optional;
 import org.ezkey.admin.config.AdminBrowserSessionCookieProperties;
 import org.ezkey.admin.config.AdminRecoveryProperties;
+import org.ezkey.admin.config.AdminSecurityProperties;
 import org.ezkey.admin.dto.request.AdminPasswordlessWaitRequestDto;
 import org.ezkey.admin.dto.response.AdminLoginResponseDto;
 import org.ezkey.admin.dto.response.AdminSessionResponseDto;
 import org.ezkey.admin.security.AdminAuthRequestAttributes;
 import org.ezkey.admin.security.AdminCookieCsrfFilter;
 import org.ezkey.admin.security.AdminCsrfTokenService;
+import org.ezkey.admin.security.AdminLoginResponseFloor;
 import org.ezkey.admin.security.AdminPrincipal;
 import org.ezkey.admin.security.AdminRateLimitFilter;
 import org.ezkey.admin.security.AdminSessionCookieService;
@@ -100,7 +103,8 @@ class AdminAuthControllerBrowserSessionCookieTest {
             sessionCookieService,
             csrfTokenService,
             new org.ezkey.admin.service.QrCodePayloadService(
-                new org.ezkey.config.QrCodeProperties()));
+                new org.ezkey.config.QrCodeProperties()),
+            new AdminLoginResponseFloor(Clock.systemUTC(), _ -> {}, new AdminSecurityProperties()));
     when(httpRequest.getHeader("X-Forwarded-For")).thenReturn(null);
     when(httpRequest.getRemoteAddr()).thenReturn("127.0.0.1");
     when(httpRequest.getHeader("User-Agent")).thenReturn("JUnit");

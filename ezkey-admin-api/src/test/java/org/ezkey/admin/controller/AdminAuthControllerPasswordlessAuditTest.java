@@ -19,10 +19,16 @@ import static org.mockito.Mockito.when;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 import org.ezkey.admin.config.AdminBrowserSessionCookieProperties;
 import org.ezkey.admin.config.AdminRecoveryProperties;
+import org.ezkey.admin.config.AdminSecurityProperties;
 import org.ezkey.admin.constants.AdminAuditConstants;
 import org.ezkey.admin.dto.AdminAuthAuditContext;
 import org.ezkey.admin.dto.request.AdminLoginRequestDto;
@@ -33,6 +39,7 @@ import org.ezkey.admin.exception.AdminAuthenticationRejectedException;
 import org.ezkey.admin.exception.AdminChallengeMismatchException;
 import org.ezkey.admin.exception.AdminSessionIssuanceRefusedException;
 import org.ezkey.admin.security.AdminCsrfTokenService;
+import org.ezkey.admin.security.AdminLoginResponseFloor;
 import org.ezkey.admin.security.AdminRateLimitFilter;
 import org.ezkey.admin.security.AdminSessionCookieService;
 import org.ezkey.admin.service.AdminAuthService;
@@ -79,6 +86,7 @@ class AdminAuthControllerPasswordlessAuditTest {
 
   @Captor private ArgumentCaptor<AuditLog> auditCaptor;
 
+  private final List<Long> floorPauses = new ArrayList<>();
   private AdminAuthController controller;
 
   private final AdminAuthAuditContext auditCtx = new AdminAuthAuditContext("admin1", 42, 1);
@@ -98,7 +106,11 @@ class AdminAuthControllerPasswordlessAuditTest {
             sessionCookieService,
             csrfTokenService,
             new org.ezkey.admin.service.QrCodePayloadService(
-                new org.ezkey.config.QrCodeProperties()));
+                new org.ezkey.config.QrCodeProperties()),
+            new AdminLoginResponseFloor(
+                Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+                floorPauses::add,
+                new AdminSecurityProperties()));
     when(browserSessionCookieProperties.isBrowserSessionCookieEnabled()).thenReturn(false);
     when(httpRequest.getHeader("X-Forwarded-For")).thenReturn(null);
     when(httpRequest.getRemoteAddr()).thenReturn("127.0.0.1");
@@ -164,6 +176,42 @@ class AdminAuthControllerPasswordlessAuditTest {
     assertEquals(EventStatus.FAILURE, log.getEventStatus());
     assertEquals("Login refused before MFA: unknown username", log.getErrorMessage());
     assertNull(log.getAuthAttemptId());
+  }
+
+  @Test
+  @DisplayName("real and decoy pending logins both wait out the response floor (#1586 R4)")
+  void realAndDecoyPendingLoginsWaitOutTheSameFloor() {
+    AdminLoginRequestDto realRequest = new AdminLoginRequestDto("admin1", true, true);
+    AdminLoginRequestDto decoyRequest = new AdminLoginRequestDto("ghost", true, true);
+    when(authService.authenticate(eq(realRequest), any()))
+        .thenReturn(
+            AdminLoginResponseDto.pendingPasswordless(
+                10,
+                42,
+                null,
+                null,
+                "Challenge verification required",
+                java.time.OffsetDateTime.now().plusMinutes(2),
+                "secret123"));
+    when(authService.authenticate(eq(decoyRequest), any()))
+        .thenAnswer(invocation -> {
+          Consumer<String> decoyListener = invocation.getArgument(1);
+          decoyListener.accept("unknown username");
+          return AdminLoginResponseDto.pendingPasswordless(
+              11,
+              43,
+              null,
+              null,
+              "Challenge verification required",
+              java.time.OffsetDateTime.now().plusMinutes(2),
+              "secret456");
+        });
+
+    controller.login(realRequest, httpRequest, httpResponse);
+    controller.login(decoyRequest, httpRequest, httpResponse);
+
+    long floor = new AdminSecurityProperties().getLoginResponseFloorMs();
+    assertEquals(List.of(floor, floor), floorPauses);
   }
 
   @Test

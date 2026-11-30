@@ -18,15 +18,18 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.Clock;
 import java.util.List;
 import org.ezkey.admin.config.AdminBrowserSessionCookieProperties;
 import org.ezkey.admin.config.AdminRecoveryProperties;
+import org.ezkey.admin.config.AdminSecurityProperties;
 import org.ezkey.admin.constants.AdminAuditConstants;
 import org.ezkey.admin.domain.AdminOnboardingMode;
 import org.ezkey.admin.dto.request.AdminActivationRequestDto;
 import org.ezkey.admin.dto.response.AdminActivationResponseDto;
 import org.ezkey.admin.exception.AuthenticationException;
 import org.ezkey.admin.security.AdminCsrfTokenService;
+import org.ezkey.admin.security.AdminLoginResponseFloor;
 import org.ezkey.admin.security.AdminRateLimitFilter;
 import org.ezkey.admin.security.AdminSessionCookieService;
 import org.ezkey.admin.service.AdminAuthService;
@@ -83,7 +86,8 @@ class AdminAuthControllerActivationTest {
             browserSessionCookieProperties,
             sessionCookieService,
             csrfTokenService,
-            qrCodePayloadService);
+            qrCodePayloadService,
+            new AdminLoginResponseFloor(Clock.systemUTC(), _ -> {}, new AdminSecurityProperties()));
     when(httpRequest.getRemoteAddr()).thenReturn("127.0.0.1");
   }
 
