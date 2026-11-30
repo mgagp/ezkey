@@ -148,6 +148,11 @@ is not checked. Default `false`; the Lightsail compose sets `true`, the local Do
 type `https://ezkey.io/problems/resource/payload-too-large`. Not configurable; enforced by
 `RequestBodyLimitFilter` (`ezkey-core`) in the Admin, Integration and Auth APIs (#1586 D1).
 
+**Page size:** paginated reads default to 20 rows and serve at most 100
+(`AdminPaginationConfig.MAX_PAGE_SIZE`); `size > 100` gets `400` with type
+`https://ezkey.io/problems/admin/page-size-exceeded`. Not configurable; the former
+`spring.data.web.pageable.max-page-size` property is no longer set (#1586 E1/E2).
+
 ### 5. Admin Login Rate Limiting (`ezkey.admin.rate-limit.*`)
 
 **Description:** protects the admin login endpoint against brute-force. Applied by IP. Includes
