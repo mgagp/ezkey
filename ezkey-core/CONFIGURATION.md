@@ -104,7 +104,9 @@ Admin-only materialization of the blob and of `ezkey_encryption_key` metadata:
 is the sole runtime source of truth across Admin/Auth/Integration (and lab crypto-api). On introduce,
 a new key stays `PENDING` for `rotation.sync-window-seconds` before promotion to `PRIMARY`, giving
 instances time to reload the updated keyset (async check ≤ 5 s in ADR-0008 / ADR-0016) while encrypt
-still uses the previous primary; Tink can decrypt with older ENABLED keys throughout. The shared
+still uses the previous primary. The check runs only on an encrypt or decrypt call: a node with no
+crypto traffic reloads on its next call, and that call still uses the keyset it had (#1551).
+Re-encryption reloads synchronously before it names a batch's target key (#1431); Tink can decrypt with older ENABLED keys throughout. The shared
 `encryption-secrets` volume holds **`master.key` and `audit-hmac.key` only** — not keyset-file
 authority.
 
@@ -145,7 +147,7 @@ and primary-key status may remain visible and is treated as non-secret operation
 | `ezkey.encryption.keyset.writer` | `boolean` | `false` | **requis [admin]** | When `true`, this process may upsert `ezkey_keyset_blob` and `ezkey_encryption_key` metadata. Admin API sets `true`. Auth/Integration/crypto-api keep `false` (ADR-0012). Do not reuse `rotation.enabled`. |
 | `ezkey.encryption.keyset.bootstrap-wait` | `Duration` | `PT90S` | optionnel | How long a non-writer waits for `ezkey_keyset_blob` on boot before fail-closed (`required=true`). |
 | `ezkey.encryption.keyset.bootstrap-poll-interval` | `Duration` | `PT1S` | optionnel | Sleep between blob polls during `bootstrap-wait`. Tests may use a millisecond interval. |
-| `ezkey.encryption.keyset.version-check-interval` | `Duration` | `PT5S` | optionnel | Async DB version-check tick. Hard upper bound **5 s** (clamped). |
+| `ezkey.encryption.keyset.version-check-interval` | `Duration` | `PT5S` | optionnel | Async DB version-check tick. Hard upper bound **5 s** (clamped). An encrypt after a longer quiet period runs the check first and waits up to 2 s (#1551). |
 | `ezkey.encryption.keyset.degraded-mode-enabled` | `boolean` | `false` | optionnel | When true, a decryption failure triggers a DB reload path; decrypt itself remains fail-closed (never returns ciphertext as plaintext). |
 | `ezkey.encryption.keyset.max-reload-retries` | `int` | `1` | optionnel | Maximum keyset reload attempts on decryption failure. |
 
@@ -160,7 +162,7 @@ and primary-key status may remain visible and is treated as non-secret operation
 | `ezkey.encryption.rotation.backup-retention-days` | `int` | `365` | optionnel | Backup retention period in days. |
 | `ezkey.encryption.rotation.min-keys-in-keyset` | `int` | `2` | optionnel | Minimum number of keys to keep for decryption (old ciphertext decryptability). |
 | `ezkey.encryption.rotation.max-keys-in-keyset` | `int` | `5` | optionnel | Maximum keys before cleanup. |
-| `ezkey.encryption.rotation.auto-disable-days` | `int` | `180` | optionnel | Days after which old keys are automatically disabled. |
+| `ezkey.encryption.rotation.auto-disable-days` | `int` | `180` | optionnel | Days after which old keys are automatically disabled, once drained and once no ciphertext still names them (#1551). |
 | `ezkey.encryption.rotation.sync-window-seconds` | `int` | `30` | optionnel | Seconds a new key stays `PENDING` before promotion to `PRIMARY` (allows HA instance synchronization). |
 | `ezkey.encryption.rotation.promotion-check-interval-seconds` | `int` | `5` | optionnel | Interval in seconds between checks for `PENDING` keys ready for promotion. |
 
@@ -173,7 +175,7 @@ and primary-key status may remain visible and is treated as non-secret operation
 | `ezkey.encryption.reencryption.batch-size` | `int` | `500` | optionnel | Records per batch. |
 | `ezkey.encryption.reencryption.throttle-ms` | `int` | `100` | optionnel | Delay in milliseconds between batches (prevents DB overload). |
 | `ezkey.encryption.reencryption.max-batches-per-run` | `int` | `100` | optionnel | Maximum batches processed per scheduled execution. |
-| `ezkey.encryption.reencryption.max-duration-minutes` | `int` | `60` | optionnel | Maximum wall-clock duration per execution in minutes. |
+| `ezkey.encryption.reencryption.max-duration-minutes` | `int` | `60` | optionnel | Maximum wall-clock duration per execution in minutes. At most 180 when re-encryption is enabled: startup fails above it (scheduler lock `PT4H` minus one hour, #1431). |
 | `ezkey.encryption.reencryption.auto-retry-failed` | `boolean` | `true` | optionnel | Automatically retry failed batches. |
 | `ezkey.encryption.reencryption.parallel-batch-workers` | `int` | `1` (Java) / Admin config **`4`** | optionnel | Parallel workers for distinct batches. Pair with `auth-attempt-shard-count` (`workers >= shards`). Enrollment is table-mutex serialized; auth-attempt shards run concurrently when sharding is on. |
 | `ezkey.encryption.reencryption.parallel-batch-queue-capacity` | `int` | `100` | optionnel | Queue capacity for the parallel executor (back-pressure). |

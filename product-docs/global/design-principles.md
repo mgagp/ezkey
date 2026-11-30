@@ -78,6 +78,14 @@ Lifecycle rules prefer reversible actions first. Irreversible actions (revoke, r
 
 Security posture is continuous: signed payloads, one-time proof tokens, encryption at rest with rotatable keys, audit chain integrity, and explicit error behavior. There is no "security module" to bolt on; security shows up in every component pack. Mapping vocabulary for that discipline lives in [`normative-posture.md`](normative-posture.md); it is not a certification target.
 
+**Modern baseline only.** Ezkey is a lab project: requested by no one, done seriously, solo and
+AI-first. Where security or modernity conflicts with reach to old clients or loose setups, take the
+stricter option and record it as deliberate, not as a gap to close: TLS 1.3 only (edge and origin),
+HTTPS-only on ezkey.online assumed to be irreversible, hybrid post-quantum key exchange where the
+stack offers it. A client that cannot follow fails, knowingly; this pairs with the no-compatibility
+rule in § 2. Do not propose a downgrade (TLS 1.2 fallback, plain HTTP) for compatibility.
+([`edge-posture.md`](../../docs/cloudflare/edge-posture.md) § Posture; Marc, 2026-11-26, #1553.)
+
 ### 13. Open-source transparency
 
 Trust is strengthened by inspectable code and documentation. The documentation system exists so every meaningful decision, mapping, and flow is discoverable without re-reading the code.

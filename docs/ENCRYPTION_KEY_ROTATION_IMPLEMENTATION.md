@@ -1094,7 +1094,8 @@ ENC:keyID:Base64(ciphertext)
 ```
 
 - **Prefix**: `ENC:` - Identifies encrypted data
-- **Key ID**: Numeric Tink primary key ID (e.g., `1234567`)
+- **Key ID**: Numeric id of the Tink key that encrypted the value (e.g., `1234567`), read from the
+  ciphertext's own 5-byte Tink output prefix, not from a second read of the keyset primary (#1551)
 - **Separator**: `:` - Separates key ID from ciphertext
 - **Ciphertext**: Base64-encoded encrypted data
 

@@ -18,7 +18,6 @@ const args = parseArgs(process.argv.slice(2), {
   '--amber': 'amber',
   '--ha-invalid': 'haInvalid',
   '--skipped': 'skipped',
-  '--compose-retry': 'composeRetry',
   '--shedlock-restored': 'shedlockRestored',
 });
 const runDir = args.runDir;
@@ -29,7 +28,6 @@ const red = args.red === '1';
 const amber = args.amber === '1';
 const haInvalid = args.haInvalid === '1';
 const skipped = args.skipped === '1';
-const composeRetry = args.composeRetry === '1';
 const shedlockRestored = args.shedlockRestored === '1';
 
 const phases = [];
@@ -109,7 +107,6 @@ const summary = {
   haInvalid,
   skippedPhases: anyPhaseSkipped,
   shedlockRestored,
-  composeRetryFired: composeRetry,
   phases,
   findings,
   healthVerdict: health.verdict || null,
@@ -121,7 +118,7 @@ writeFileSync(join(runDir, 'summary.json'), `${JSON.stringify(summary, null, 2)}
 const lines = [
   `# Quality gate — **${overall}**`,
   '',
-  `Tip \`${tip}\` · ${human(totalMs)} · HA invalid=${haInvalid} · ShedLock restore=${shedlockRestored} · #747 retry=${composeRetry}`,
+  `Tip \`${tip}\` · ${human(totalMs)} · HA invalid=${haInvalid} · ShedLock restore=${shedlockRestored}`,
   '',
   '| Phase | Verdict | Duration | Counts | Notes |',
   '| --- | --- | --- | --- | --- |',
@@ -145,7 +142,6 @@ console.log(`overall: ${overall}`);
 
 function classify(p) {
   const n = p.note || '';
-  if (n.includes('#747')) return 'product bug (#747)';
   if (n.includes('ShedLock')) return 'expected (ShedLock)';
   if (n.includes('HA invalid') || n.includes('OOM') || n.includes('MemTotal')) {
     return 'environment';

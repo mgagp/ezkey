@@ -44,7 +44,6 @@ CHURN_MINUTES=5
 NO_CLEAN_START=0
 SKIP_PHASES=""
 ANY_SKIPPED=0
-COMPOSE_RETRY_FIRED=0
 HA_INVALID=0
 OVERALL_RED=0
 OVERALL_AMBER=0
@@ -72,6 +71,10 @@ Usage: ./scripts/quality-gate.sh [options]
                       unit-tests, clean-start, post-clean-health (exit 4)
   -h, --help          Show this help
 
+Environment:
+  QUALITY_GATE_OUTPUT_DIR  Parent of the run directory (default: logs/quality-gate);
+                           the HA helper tests point it at a temp dir (#757)
+
 Docs: product-docs/global/hygiene/quality-gate/README.md
 EOF
 }
@@ -90,7 +93,10 @@ done
 SHORT_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 FULL_SHA="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
 UTC_STAMP="$(date -u +"%Y%m%dT%H%M%SZ")"
-RUN_DIR="$REPO_ROOT/logs/quality-gate/${UTC_STAMP}-${SHORT_SHA}"
+OUTPUT_PARENT="${QUALITY_GATE_OUTPUT_DIR:-$REPO_ROOT/logs/quality-gate}"
+# Absolute, so phases that cd elsewhere (Playwright artifacts) still write into the run dir.
+mkdir -p "$OUTPUT_PARENT" && OUTPUT_PARENT="$(cd "$OUTPUT_PARENT" && pwd)"
+RUN_DIR="$OUTPUT_PARENT/${UTC_STAMP}-${SHORT_SHA}"
 mkdir -p "$RUN_DIR/phases" "$RUN_DIR/churn" "$RUN_DIR/health"
 PHASE_TSV="$RUN_DIR/phases.tsv"
 : >"$PHASE_TSV"
@@ -186,7 +192,6 @@ record_phase() {
 # Health scans: pass phase windows so #750 matches emission time, not scan phase.
 health_env() {
   export QUALITY_GATE_PHASE_WINDOWS="$PHASE_WINDOWS_TSV"
-  export COMPOSE_RETRY_FIRED
 }
 
 stack_up() {
@@ -288,60 +293,23 @@ run_phase_unit_tests() {
   return "$code"
 }
 
-ha_compose_retry() {
-  # Only for #747 encryption_key_pkey race. Bound compose up when timeout/gtimeout
-  # exists (stock macOS has neither — #915); else warn and run unbound.
-  COMPOSE_RETRY_FIRED=1
-  local compose i h1 h2
-  compose="$(ha_compose_cmd)"
-  for i in $(seq 1 24); do
-    h1="$(docker inspect -f '{{.State.Health.Status}}' ezkey-admin-api-1 2>/dev/null || echo missing)"
-    h2="$(docker inspect -f '{{.State.Health.Status}}' ezkey-admin-api-2 2>/dev/null || echo missing)"
-    echo "HA compose retry $i (#747): admin-1=$h1 admin-2=$h2"
-    if [[ "$h1" == "healthy" && "$h2" == "healthy" ]]; then
-      echo "Resuming compose up -d (timeout 180s) — AMBER #747"
-      # shellcheck disable=SC2086
-      quality_gate_run_bounded 180 env SPRING_PROFILES_ACTIVE="${SPRING_PROFILES_ACTIVE:-docker,docker-dev,docker-test}" \
-        EZKEY_ENABLE_JAVA_MELODY=true $compose up -d || return 1
-      return 0
-    fi
-    sleep 5
-  done
-  return 1
-}
-
 run_phase_clean_start() {
   local log="$RUN_DIR/phases/clean-start.log" start end code=0 verdict=GREEN
   local note="HA + JavaMelody + gate memory overlay"
-  local phase_since
-  COMPOSE_RETRY_FIRED=0
-  phase_since="$(iso_now)"
   start="$(now_ms)"
   {
     echo "=== clean-start HA + JavaMelody + quality-gate memory overlay ==="
     export EZKEY_ENABLE_JAVA_MELODY=true
     export EZKEY_COMPOSE_EXTRA_FILES="$GATE_OVERLAY"
     set +e
-    ./ezkey-tests/clean-start.sh --ha --with-java-melody
-    local cs=$?
-    if [[ "$cs" -ne 0 ]]; then
-      # Phase log is mid-write under this redirection; inspect admin replica logs
-      # since phase start (full --since window, no tail cap — #747 / macOS).
-      if detect_encryption_key_pkey_race "$phase_since"; then
-        echo "Detected #747 keyset race — temporary compose retry"
-        ha_compose_retry || true
-      else
-        echo "clean-start failed without ezkey_encryption_key_pkey — RED (no retry)"
-        code=1
-      fi
-    fi
-    set +e
+    # A failed HA clean start is plain RED: no Compose retry (#747 fixed in
+    # KeyRotationService.initializeKeysetSync, workaround removed).
+    ./ezkey-tests/clean-start.sh --ha --with-java-melody || code=1
     local elapsed=0
     while ! stack_up; do
       [[ $elapsed -ge 180 ]] && break
       sleep 5; elapsed=$((elapsed + 5))
     done
-    echo "compose_retry_fired=${COMPOSE_RETRY_FIRED}"
     docker ps --format 'table {{.Names}}\t{{.Status}}'
   } >"$log" 2>&1 || code=$?
   end="$(now_ms)"
@@ -349,26 +317,15 @@ run_phase_clean_start() {
   local stack_ok=0 replicas_ok=0
   stack_up && stack_ok=1
   check_replicas clean-start && replicas_ok=1 || true
-  verdict="$(classify_clean_start_verdict "$code" "$COMPOSE_RETRY_FIRED" "$stack_ok" "$replicas_ok")"
-  case "$verdict" in
-    AMBER)
-      code=0
-      note="AMBER: compose retry fired — product bug #747"
-      ;;
-    RED)
-      code=1
-      if [[ "$stack_ok" != "1" || "$replicas_ok" != "1" ]]; then
-        note="stack/replicas unhealthy after clean-start"
-      else
-        note="clean-start failed without ezkey_encryption_key_pkey"
-      fi
-      ;;
-    *)
-      code=0
-      note="HA + JM + memory overlay (no #747 retry)"
-      ;;
-  esac
-  export COMPOSE_RETRY_FIRED
+  verdict="$(classify_clean_start_verdict "$code" "$stack_ok" "$replicas_ok")"
+  if [[ "$verdict" == "RED" ]]; then
+    code=1
+    if [[ "$stack_ok" != "1" || "$replicas_ok" != "1" ]]; then
+      note="stack/replicas unhealthy after clean-start"
+    else
+      note="clean-start.sh exited non-zero"
+    fi
+  fi
   record_phase clean-start "$verdict" "$code" "$(duration_ms "$start" "$end")" "$log" "-" "$note"
   return "$code"
 }
@@ -593,7 +550,6 @@ write_report() {
     --amber "$OVERALL_AMBER" \
     --ha-invalid "$HA_INVALID" \
     --skipped "$ANY_SKIPPED" \
-    --compose-retry "$COMPOSE_RETRY_FIRED" \
     --shedlock-restored "$SHEDLOCK_RESTORE_OK"
 }
 

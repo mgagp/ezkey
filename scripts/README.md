@@ -163,13 +163,12 @@ batches. Runs clean-start HA + JavaMelody, unit/functional/elective/Playwright, 
 then [`stack-health-check.sh`](stack-health-check.sh). Not a CI gate. See root
 [`AGENTS.md`](../AGENTS.md) § Quality gate. Requires **Bash >= 4** (associative arrays);
 on macOS use Homebrew bash (`brew install bash`) via `#!/usr/bin/env bash` or `bash` from
-PATH — not `/bin/bash` (system 3.2). `#747` retry scans admin-api logs with
-`docker logs --since` (phase start − 5 s backoff; no `tail` cap; `grep -F` without `-q`
-under `pipefail`; HA `5e` proves SIGPIPE with `seq` after the signature); `now_ms`
+PATH — not `/bin/bash` (system 3.2). A failed HA clean start is plain RED (the `#747`
+Compose retry was removed once the keyset race was fixed); docker-log matching uses
+`grep -F` without `-q` under `pipefail`; `now_ms`
 validates GNU `date +%s%3N` digits before falling back to `python3` / `node` / whole
 seconds (BSD `date` on macOS). `#915` lot 1: portable `sed '$d'` for phase rewrite,
-Surefire summary excludes `Time elapsed` class lines, compose bound uses
-`timeout`/`gtimeout` or warns unbound. `#915` defect 3: `--no-clean-start` does not
+Surefire summary excludes `Time elapsed` class lines. `#915` defect 3: `--no-clean-start` does not
 `docker compose down -v` (reuses stack) and skips `unit-tests` for stack-up RAM.
 `#915` defect 6: Playwright regenerates the Orval client (`generate:api`) first so a
 stale gitignored client cannot false-RED the suite.
@@ -178,7 +177,7 @@ CI job `quality-gate` runs the HA helper tests.
 ```bash
 ./scripts/quality-gate.sh
 ./scripts/quality-gate.sh --churn-minutes 5
-./scripts/quality-gate-ha.test.sh   # fake-docker HA helpers (incl. #747 detect / now_ms)
+./scripts/quality-gate-ha.test.sh   # fake-docker HA helpers (ShedLock proof, now_ms, verdicts)
 ./scripts/stack-health-check.sh
 ```
 

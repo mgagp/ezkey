@@ -4,7 +4,8 @@ Keyword: **`quality-gate`**
 
 Cloud-agent gate between merge batches. Exit **0** GO · **1** NO-GO · **2** usage ·
 **3** GO with reservations · **4** INCONCLUSIVE (HA invalid or skipped phases).
-Artifacts under `logs/quality-gate/<UTC>-<shortsha>/` (gitignored).
+Artifacts under `logs/quality-gate/<UTC>-<shortsha>/` (gitignored; `QUALITY_GATE_OUTPUT_DIR`
+overrides the parent, which the HA helper tests use so they leave nothing in the repo, #757).
 
 **Not** a CI gate. A phase that can show GREEN wrongly is worse than no gate.
 Requires **Bash >= 4** (associative arrays / `declare -A`). On macOS install Homebrew
@@ -36,10 +37,11 @@ A skipped phase (`--skip` / `--no-clean-start`) makes the overall verdict at lea
 Inherited `QUALITY_GATE_LOG_SINCE` / `UNTIL` and `DOCKER_LOGS_SINCE` / `UNTIL` are **unset**
 at gate start so a full run cannot silently inherit a narrowed docker-log window.
 
-ShedLock kill proof uses `State.Status=exited` first, else a docker `die` event **since
-`ELECTIVE_STARTED_AT`** that matches the elective `Crashing container:` name **and** exit
-code **137**. Searching from `GATE_STARTED_AT` is wrong: preflight `stop_stacks` emits
-`die` for admin-api replicas.
+ShedLock kill proof uses `State.Status=exited` first, else a docker `die` event. Both paths
+require exit code **137** inside the elective window (`FinishedAt` / event time at or after
+`ELECTIVE_STARTED_AT`, second precision) and the elective `Crashing container:` name (optional
+for `State.Status=exited` when the log names none; required for `die`) (#757). Searching from
+`GATE_STARTED_AT` is wrong: preflight `stop_stacks` emits `die` for admin-api replicas.
 
 ## Sequence
 
@@ -60,12 +62,13 @@ tolerates that kill only during restore (`tolerating=`), then `docker start` + w
 Docker `oom` events / `ExitOnOutOfMemoryError` log lines → RED; failed `docker events` →
 UNKNOWN/AMBER (never silent "no OOM").
 
-## #747 / #748 / #750
+## #747 / #748 / #750 / #757
 
 | Issue | Gate behaviour |
 | --- | --- |
-| [#747](https://github.com/mgagp/ezkey/issues/747) | Retry only if `ezkey_encryption_key_pkey` appears in admin-api replica logs **since clean-start phase start − 5 s** (`QUALITY_GATE_SINCE_BACKOFF_S`, Docker Desktop macOS VM clock skew) via `docker logs --since` (no `tail` cap); else clean-start RED. Match uses `grep -F … >/dev/null` **without** `-q` so `set -o pipefail` does not treat writer SIGPIPE (141) as a miss when the signature is early (Patrick B1). HA test `5e` uses signature then `seq 1 2000000` (a single fat line is one write and does not prove SIGPIPE). `quality_gate_since_backoff` never returns empty on python3 failure (raw timestamp + stderr; Patrick N1) and validates backoff secs as `^[0-9]+$` (N2). Allowlist: `requires=COMPOSE_RETRY_FIRED` + Spring `<TS> ERROR` signature. Phase timing: portable `now_ms` (GNU `%3N` when numeric; else `python3` / `node` / whole seconds with stderr note) — BSD `date` on macOS must not poison arithmetic (Carl 2026-10-19). CI: dedicated `quality-gate` job runs `quality-gate-ha.test.sh`. |
-| [#915](https://github.com/mgagp/ezkey/issues/915) | Lot 1 (scripts): `rewrite_last_phase` uses POSIX `sed '$d'` (not `head -n -1`); `parse_surefire_counts` skips `Time elapsed` class lines so module totals are not double-counted (display-only); `#747` compose resume resolves `timeout` or Homebrew `gtimeout`, else warns on stderr and runs unbound. Defect 3: `--no-clean-start` reuses the running stack (preflight does **not** `docker compose down -v`) and also skips `unit-tests` (stack-up RAM headroom); exit stays **4**. Defect 6: Playwright runs `npm run generate:api` first (fail-closed RED if Orval regen fails — never stale client). Before `generate:api`, if `ezkey-admin-ui/node_modules` (or `.bin/orval`) is missing — typical fresh worktree — run `npm ci` first (RED + no UI tests if `npm ci` fails). Playwright smoke screenshots use `EZKEY_PLAYWRIGHT_ARTIFACTS_DIR` (gate sets it to the run's `playwright-results/`) or `EZKEY_BROWSER_TEST_RESULTS_DIR`, else `testInfo.outputPath` — never hardcode `/opt/cursor/artifacts` (ENOENT on macOS hosts without that dir). |
+| [#747](https://github.com/mgagp/ezkey/issues/747) | **Compose retry removed** (2026-11-29): a failed HA clean start is plain RED, no AMBER path, no allowlist entry. Reason: the keyset race is fixed in the product (`initializeKeysetSync` own transaction, then `ON CONFLICT (key_id) DO NOTHING` per ADR-0020 so no 23505 is even logged; `KeyRotationServiceConcurrentSyncPostgresTest`), and consecutive cloud `clean-start.sh --ha --with-java-melody` runs showed no restart and no `ezkey_encryption_key_pkey` line (evidence in the closing PR). Docker-log matching keeps `grep -F … >/dev/null` **without** `-q` (pipefail / SIGPIPE, Patrick B1). Phase timing: portable `now_ms`. CI: dedicated `quality-gate` job runs `quality-gate-ha.test.sh`. |
+| [#915](https://github.com/mgagp/ezkey/issues/915) | Lot 1 (scripts): `rewrite_last_phase` uses POSIX `sed '$d'` (not `head -n -1`); `parse_surefire_counts` skips `Time elapsed` class lines so module totals are not double-counted (display-only); (the `#747` compose resume and its `timeout` / `gtimeout` resolver went with the retry, #747). Defect 3: `--no-clean-start` reuses the running stack (preflight does **not** `docker compose down -v`) and also skips `unit-tests` (stack-up RAM headroom); exit stays **4**. Defect 6: Playwright runs `npm run generate:api` first (fail-closed RED if Orval regen fails — never stale client). Before `generate:api`, if `ezkey-admin-ui/node_modules` (or `.bin/orval`) is missing — typical fresh worktree — run `npm ci` first (RED + no UI tests if `npm ci` fails). Playwright smoke screenshots use `EZKEY_PLAYWRIGHT_ARTIFACTS_DIR` (gate sets it to the run's `playwright-results/`) or `EZKEY_BROWSER_TEST_RESULTS_DIR`, else `testInfo.outputPath` — never hardcode `/opt/cursor/artifacts` (ENOENT on macOS hosts without that dir). |
+| [#757](https://github.com/mgagp/ezkey/issues/757) | Follow-ups of #746: secrets scanner catches a credential keyword followed by `=` behind a key name longer than the 80-char stem bound (no leading `\b`, still linear), has a named `aws-access-key-id` rule (`AKIA` / `ASIA` + 16), and its timing test covers `aaaa…=`, a run of `=` and a giant JSON line. ShedLock `State.Status=exited` proof aligned with the `die` path (137 + window). `ShedLockTestHelperMappingTest` runs in the CI `backend` job (stack-free). The fake `docker` honours `--filter event=`. Node for the gate's JS tests is pinned by `.nvmrc` in the `quality-gate` job. Real drift comparison against `baselineLocked` **deferred** (item 6). |
 | [#748](https://github.com/mgagp/ezkey/issues/748) | Auth security false pass (sticky RestAssured → crypto). Fixed in product tests. |
 | [#750](https://github.com/mgagp/ezkey/issues/750) | Bootstrap proof/challenge/QR **emitted during clean-start only** (`kind=secret-channel`). Still valid when scanned later; emission outside clean-start stays RED. |
 | [#751](https://github.com/mgagp/ezkey/issues/751) | Recovery codes / login challenges no longer logged. |
@@ -75,8 +78,8 @@ UNKNOWN/AMBER (never silent "no OOM").
 
 | Path | Role |
 | --- | --- |
-| [`config/quality-gate/thresholds.json`](../../../../config/quality-gate/thresholds.json) | Baseline locked (`baselineLocked: true`) from run 8 tip `79679907`. **Declarative only** — nothing reads the flag yet (no drift comparison). |
-| [`config/quality-gate/log-allowlist.txt`](../../../../config/quality-gate/log-allowlist.txt) | Emission-time allowlist; unknown phases/`requires=`/`^.*` rejected. |
+| [`config/quality-gate/thresholds.json`](../../../../config/quality-gate/thresholds.json) | Baseline locked (`baselineLocked: true`) from run 8 tip `79679907`. **Declarative only** — nothing reads the flag yet (no drift comparison; deferred as a feature, #757 item 6). |
+| [`config/quality-gate/log-allowlist.txt`](../../../../config/quality-gate/log-allowlist.txt) | Emission-time allowlist; unknown phases and `^.*` rejected; `requires=` rejected since #747 removed its only use. |
 
 Shared redaction: [`scripts/lib/quality-gate-secrets.mjs`](../../../../scripts/lib/quality-gate-secrets.mjs). Monthly partition names (`ezkey_auth_attempt_YYYY_MM`, `ezkey_audit_log_YYYY_MM`) are not opaque tokens, and the Playwright colleague username (`e2e-1313-<millis>-b`, 24 chars) plus reissue glue `pending admin ` stay AMBER. The 2026-11-19 weekly NO-GO on `4923823e` was those shapes scored RED (PR #1413).
 Weekly NO-GO 2026-11-25 on `2ecb3776` (PR #1534) added two guardrails: `Pending administrator activated:` usernames stay AMBER, and JavaMelody `integration-api` cancel 409 races from #1448 are capped at 15/16 hits (over-cap stays RED).
