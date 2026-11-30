@@ -75,7 +75,11 @@ case "$ARTIFACT" in
       echo "error: aapt2 required (Android SDK build-tools; set ANDROID_HOME)" >&2
       exit 2
     }
-    badging="$("$AAPT2" dump badging "$ARTIFACT" | tr -d '\r')"
+    badging="$("$AAPT2" dump badging "$ARTIFACT")" || {
+      echo "error: aapt2 dump badging failed on ${ARTIFACT}" >&2
+      exit 2
+    }
+    badging="$(printf '%s\n' "$badging" | tr -d '\r')"
     package="$(printf '%s\n' "$badging" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)"
     label="$(printf '%s\n' "$badging" | sed -n "s/^application-label:'\(.*\)'$/\1/p" | head -1)"
     check "package" "$package" "$EXPECTED_PACKAGE"
@@ -84,15 +88,22 @@ case "$ARTIFACT" in
   *.aab)
     jar="${BUNDLETOOL_JAR:-}"
     if [[ -z "$jar" || ! -f "$jar" ]]; then
-      echo "    note: BUNDLETOOL_JAR not set; package enforced by the Gradle guard, label not checked"
+      echo "    WARNING: BUNDLETOOL_JAR not set: package enforced by the Gradle guard only, label NOT checked"
       exit 0
     fi
-    package="$(java -jar "$jar" dump manifest --bundle="$ARTIFACT" --xpath=/manifest/@package | tr -d '\r')"
+    command -v java >/dev/null 2>&1 || {
+      echo "error: java required to run bundletool" >&2
+      exit 2
+    }
+    manifest_out="$(java -jar "$jar" dump manifest --bundle="$ARTIFACT" --xpath=/manifest/@package)" \
+      && resources_out="$(java -jar "$jar" dump resources --bundle="$ARTIFACT" --resource=string/app_name --values)" \
+      || {
+        echo "error: bundletool dump failed on ${ARTIFACT}" >&2
+        exit 2
+      }
+    package="$(printf '%s\n' "$manifest_out" | tr -d '\r' | head -1)"
     # Prints e.g. `(default) - [STR] "Ezkey"`; keep the quoted value of the default config.
-    label="$(
-      java -jar "$jar" dump resources --bundle="$ARTIFACT" --resource=string/app_name --values \
-        | tr -d '\r' | sed -n 's/^.*(default) - \[STR\] "\(.*\)"$/\1/p' | head -1
-    )"
+    label="$(printf '%s\n' "$resources_out" | tr -d '\r' | sed -n 's/^.*(default) - \[STR\] "\(.*\)"$/\1/p' | head -1)"
     check "package" "$package" "$EXPECTED_PACKAGE"
     check "label" "$label" "$EXPECTED_LABEL"
     ;;

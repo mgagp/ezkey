@@ -239,7 +239,7 @@ android {
 androidComponents {
     finalizeDsl { ext ->
         def release = ext.buildTypes.getByName("release")
-        def releaseId = "${ext.defaultConfig.applicationId}${release.applicationIdSuffix ?: ''}"
+        def releaseId = "${ext.defaultConfig.applicationId}${ext.defaultConfig.applicationIdSuffix ?: ''}${release.applicationIdSuffix ?: ''}"
         if (releaseId != "org.ezkey.mobile") {
             throw new GradleException("Ezkey: release applicationId must be org.ezkey.mobile, got ${releaseId} (#1330)")
         }

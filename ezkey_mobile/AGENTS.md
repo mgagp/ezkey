@@ -119,7 +119,8 @@ when unset and puts `adb` on `PATH`, so no shell-profile edit is needed. Emulato
 `$ANDROID_HOME/emulator/emulator -avd ezkey_pixel_9a -no-window -no-audio`.
 
 **Debug package (#1330):** the debug build type is `org.ezkey.mobile.debug`, labelled "Ezkey Dev"
-with an amber icon and "Debug" as the About channel, so it installs beside the Play app with its own
+with an amber icon (not visible with Android themed icons, where only the label differs) and
+"Debug" as the About channel, so it installs beside the Play app with its own
 enrollments. Release stays `org.ezkey.mobile` / "Ezkey" (Gradle guard + `assert-release-identity.sh`).
 The activity class keeps the namespace: `adb shell am start -n org.ezkey.mobile.debug/org.ezkey.mobile.MainActivity`.
 
