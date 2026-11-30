@@ -3,8 +3,8 @@
 # Open Lightsail firewall ports for the community / ezkey.online host (SSH 22 + HTTPS 443).
 # Default: dry-run. Pass --apply to call Lightsail APIs.
 #
-# Lab default opens 443 to 0.0.0.0/0. TODO (follow-up, human OK): restrict 443 to Cloudflare
-# IPv4 CIDRs (https://www.cloudflare.com/ips-v4). No DNS/cert changes here.
+# Mutating mode requires explicit CIDRs. This prevents an operator environment from accidentally
+# widening the live community firewall to the public Internet.
 #
 # Usage (from repository root, Git Bash):
 #   ./scripts/lightsail/open-ports.sh
@@ -36,8 +36,8 @@ Safety:
 
 Options:
   --name NAME           Instance name (default: ezkey-online / LIGHTSAIL_INSTANCE_NAME)
-  --ssh-cidr CIDR       Source CIDR for TCP/22 (default: 0.0.0.0/0 or LIGHTSAIL_SSH_CIDR)
-  --https-cidr CIDR     Source CIDR for TCP/443 (default: 0.0.0.0/0 or LIGHTSAIL_HTTPS_CIDR)
+  --ssh-cidr CIDR       Source CIDR for TCP/22 (required with --apply)
+  --https-cidr CIDR     Source CIDR for TCP/443 (required with --apply)
   --mode open|put       open = additive OpenInstancePublicPorts (default);
                         put  = PutInstancePublicPorts (replaces ALL rules with 22+443 only)
   --apply               Actually open/replace ports
@@ -97,13 +97,20 @@ case "${MODE}" in
 esac
 
 if [[ -n "${APPLY}" ]]; then
+  if [[ -z "${LIGHTSAIL_SSH_CIDR:-}" && -z "${LIGHTSAIL_HTTPS_CIDR:-}" \
+        && "${SSH_CIDR}" == "0.0.0.0/0" \
+        && "${HTTPS_CIDR}" == "0.0.0.0/0" ]]; then
+    lightsail_die "--apply requires explicit --ssh-cidr and --https-cidr (or env overrides)"
+  fi
+  if [[ "${SSH_CIDR}" == "0.0.0.0/0" || "${HTTPS_CIDR}" == "0.0.0.0/0" ]]; then
+    lightsail_die "--apply refuses world-open SSH or HTTPS CIDRs"
+  fi
   lightsail_require_aws_cli
 fi
 
 echo "Plan: firewall ports on '${INSTANCE_NAME}' (mode=${MODE})"
 echo "  SSH   TCP/22  cidrs=${SSH_CIDR}"
 echo "  HTTPS TCP/443 cidrs=${HTTPS_CIDR}"
-echo "  TODO: replace world-open 443 with Cloudflare IPv4 CIDRs for production-like posture."
 
 if [[ "${MODE}" == "put" ]]; then
   PUT_ARGS=(

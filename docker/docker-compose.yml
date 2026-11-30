@@ -11,6 +11,13 @@ x-buildkit: &buildkit
 x-container-tz: &container-tz
   TZ: ${TZ:-UTC}
 
+# Application containers never need Linux capabilities and must not acquire privileges.
+x-app-security: &app-security
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
 # OCI image revision (#814): full git SHA from OCI_IMAGE_REVISION (rolling upgrade exports it).
 # Admin API and Auth API images also set EZKEY_BUILD_REVISION from it: public instance-info
 # exposes the short SHA (gitShortSha, #1477). "unknown" is exposed as null.
@@ -55,6 +62,7 @@ services:
     restart: unless-stopped
 
   migration:
+    <<: *app-security
     build:
       <<: *ezkey-image-build
       target: migration
@@ -95,6 +103,7 @@ services:
     restart: "no"
 
   admin-api:
+    <<: *app-security
     build:
       <<: *ezkey-image-build
       target: admin-api
@@ -159,6 +168,7 @@ services:
       retries: 5
 
   auth-api:
+    <<: *app-security
     build:
       <<: *ezkey-image-build
       target: auth-api
@@ -207,6 +217,7 @@ services:
       retries: 5
 
   integration-api:
+    <<: *app-security
     build:
       <<: *ezkey-image-build
       target: integration-api
@@ -248,6 +259,7 @@ services:
       retries: 5
 
   demo-device:
+    <<: *app-security
     build:
       <<: *ezkey-image-build
       target: demo-device
@@ -278,6 +290,7 @@ services:
       retries: 3
 
   crypto-api:
+    <<: *app-security
     build:
       <<: *ezkey-image-build
       target: crypto-api
@@ -318,6 +331,7 @@ services:
       retries: 3
 
   demo-login:
+    <<: *app-security
     # Demo Login (#1430): a small web app that signs its users in with Ezkey through the
     # TypeScript SDK. Node, no JVM; users and sessions in a SQLite file on the volume.
     # After creating an integration and an API key in the Admin UI:
@@ -349,6 +363,7 @@ services:
     restart: on-failure:3
 
   bootstrap-init:
+    <<: *app-security
     build:
       context: ..
       dockerfile: docker/bootstrap-init/Dockerfile
