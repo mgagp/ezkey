@@ -17,6 +17,7 @@ from pathlib import Path
 import logging
 
 from ..config_persist import save_config
+from ...utils.pagination_utils import ADMIN_API_MAX_PAGE_SIZE
 from datetime import datetime
 from typing import Optional
 
@@ -304,7 +305,7 @@ class AdminProvisioningScreen(Screen):
     config = getattr(self.app, "config", None)
     if not config:
       return
-    config.set("pageSize", self.page_size)
+    config.set("pageSize", min(self.page_size, ADMIN_API_MAX_PAGE_SIZE))
     local_config_path = Path.cwd() / "ezkey.json"
     if local_config_path.exists():
       save_config(self.app, config, global_config=False)
@@ -316,9 +317,9 @@ class AdminProvisioningScreen(Screen):
       return 0
     saved = config.get("pageSize")
     if isinstance(saved, int):
-      return saved if saved > 0 else 0
+      return min(saved, ADMIN_API_MAX_PAGE_SIZE) if saved > 0 else 0
     if isinstance(saved, str) and saved.isdigit():
-      return int(saved)
+      return min(int(saved), ADMIN_API_MAX_PAGE_SIZE)
     return 0
 
   def _max_rows(self) -> int:
@@ -326,7 +327,7 @@ class AdminProvisioningScreen(Screen):
     table = self.query_one("#table", DataTable)
     if table.size.height <= 0:
       return 0
-    return max(10, table.size.height - 2)
+    return min(ADMIN_API_MAX_PAGE_SIZE, max(10, table.size.height - 2))
 
   def _is_table_ready(self) -> bool:
     """Check if table has a measured size."""
