@@ -25,6 +25,7 @@ import ch.qos.logback.core.read.ListAppender;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import org.ezkey.admin.config.AdminSecurityProperties;
@@ -69,6 +70,21 @@ class AdminLoginDecoyKeyTest {
     assertArrayEquals(replicaA.hmacKey().getEncoded(), replicaB.hmacKey().getEncoded());
     assertFalse(Arrays.equals(Arrays.copyOf(secret, 32), replicaA.hmacKey().getEncoded()));
     assertNoSecretLogged(base64, replicaA);
+  }
+
+  @Test
+  @DisplayName("configured secret derives the known HKDF-SHA256 vector for the v1 label")
+  void configuredSecretMatchesKnownHkdfVector() {
+    // HKDF-SHA256 (RFC 5869), no salt, IKM 0x01..0x20, computed outside Java: a change of
+    // algorithm, label or length changes every replica's decoy key (#1586 R8).
+    AdminLoginDecoyKey key =
+        new AdminLoginDecoyKey(
+            configured("AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA="), Optional.empty());
+
+    assertEquals("ezkey-admin-login-decoy/v1", AdminLoginDecoyKey.DERIVATION_LABEL);
+    assertEquals(
+        "701fecbb3d5b026d7742027d7b37db589a7e50b5d140b6aeb1802d97dfad3570",
+        HexFormat.of().formatHex(key.hmacKey().getEncoded()));
   }
 
   @Test

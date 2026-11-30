@@ -24,6 +24,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HexFormat;
 import org.ezkey.audit.domain.ApiName;
 import org.ezkey.audit.domain.EventStatus;
 import org.ezkey.audit.domain.EventType;
@@ -108,6 +109,26 @@ class AuditHmacServiceTest {
 
     assertFalse(Arrays.equals(rawKey, derived));
     assertFalse(Arrays.equals(derived, service.deriveKey("other-purpose/v1", 32).orElseThrow()));
+  }
+
+  @Test
+  void deriveKey_matchesKnownHkdfVectorForTheAdminLoginDecoyLabel() throws Exception {
+    // HKDF-SHA256 (RFC 5869), no salt, IKM 0x01..0x20, computed outside Java: a change of
+    // algorithm, label or length changes every replica's decoy key (#1586 R8).
+    Path keyFile = tempDir.resolve("known-audit-hmac.key");
+    Files.writeString(
+        keyFile, "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=", StandardCharsets.UTF_8);
+    AuditHmacProperties known = new AuditHmacProperties();
+    known.setEnabled(true);
+    known.setHmacKeyFile(keyFile.toString());
+    AuditHmacService knownService = new AuditHmacService(known);
+    knownService.init();
+
+    byte[] derived = knownService.deriveKey("ezkey-admin-login-decoy/v1", 32).orElseThrow();
+
+    assertEquals(
+        "701fecbb3d5b026d7742027d7b37db589a7e50b5d140b6aeb1802d97dfad3570",
+        HexFormat.of().formatHex(derived));
   }
 
   @Test
