@@ -131,7 +131,7 @@ That controls the **browser ↔ Cloudflare** leg. Modern browsers and mobile sta
 
 ## 5. Edge security headers (Transform Rules)
 
-**Current state and target (2026-11-26):** on `admin-ui.ezkey.online` these headers come from one zone Transform Rule, which `admin-ui-ezkey-online.pages.dev` does not get. The target is a `_headers` file in the build, owned by the repo: see [edge-posture.md](edge-posture.md) § Header ownership.
+**Current state and target (2026-11-26):** on `admin-ui.ezkey.online` these headers come from one zone Transform Rule, which `admin-ui-ezkey-online.pages.dev` does not get. The target is a `_headers` file in the build, owned by the repo: see [edge-posture.md](edge-posture.md) § Header ownership. The build now generates `dist/_headers` from `VITE_API_BASE_URL` (`ezkey-admin-ui/vite/pages-headers.ts`, [#1586](https://github.com/mgagp/ezkey/pull/1586) F4); it takes effect on the next Pages deploy (campaign 08 handoff H3).
 
 Pages does not apply [`ezkey-admin-ui/docker/Caddyfile`](../../ezkey-admin-ui/docker/Caddyfile) automatically. Mirror the **baseline** for HTML responses using **Cloudflare Transform Rules** (or equivalent) on the Admin UI hostname.
 

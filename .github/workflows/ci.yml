@@ -648,6 +648,9 @@ jobs:
       - name: Lightsail target-aware + delete guards (fake aws)
         run: ./scripts/lightsail/target-aware.test.sh
 
+      - name: Lightsail open-ports CIDR guards (fake aws)
+        run: ./scripts/lightsail/open-ports.test.sh
+
       - name: JavaMelody non-exposure business-port acceptance (fake curl)
         run: ./scripts/ops/verify-javamelody-non-exposure.test.sh
 

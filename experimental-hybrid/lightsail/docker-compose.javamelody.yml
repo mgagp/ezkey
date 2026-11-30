@@ -70,6 +70,12 @@ services:
     image: ezkey-javamelody-collector:2.9.0
     pull_policy: never
     container_name: ezkey-exp-javamelody-collector
+    # Same hardening as x-app-security in docker-compose.yml, duplicated because YAML anchors do
+    # not cross compose files (#1586 F6). Port 8080 and a root-owned volume: no capability needed.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     # Logging options duplicated (YAML anchors do not cross compose files).
     logging:
       driver: json-file
