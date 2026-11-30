@@ -846,6 +846,8 @@ Check each item before the go/no-go; record the result in the window note, never
       `./caddy-certs` (700/600). After the recreate, `docker logs ezkey-exp-caddy` shows no
       `permission denied` and the four product hosts answer. The SMTP connector and JavaMelody
       overlays now carry `cap_drop: ALL` and `no-new-privileges` too.
+- [ ] **Single Caddy recreate:** the Caddy recreate also ships the Caddyfile with `defer` (#1554)
+      and the pinned image digest (#1546), in one recreate.
 - [ ] **Admin UI `_headers`:** build with `VITE_API_BASE_URL=https://admin-api.ezkey.online`
       (`npm run build:cloudflare` fails without it) and check `dist/_headers` before publishing.
 - [ ] **Campaign 08 handoffs:** H1 (OS patch), H2 (Caddy sync), H3 (Pages `_headers`) and H4 (base
