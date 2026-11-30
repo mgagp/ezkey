@@ -59,6 +59,7 @@ services:
       args:
         HTTPS_PROXY: ${EZKEY_BUILD_HTTPS_PROXY:-}
         JAVAMELODY_VERSION: "2.9.0"
+      secrets: [build_ca]
     container_name: ezkey-javamelody-collector
     depends_on:
       admin-api:
@@ -81,3 +82,8 @@ services:
 
 volumes:
   javamelody-data:
+
+# Build-only extra CA certificates (#1569): see docker/README.md § Building behind a TLS-intercepting egress.
+secrets:
+  build_ca:
+    environment: EZKEY_BUILD_CA_PEM

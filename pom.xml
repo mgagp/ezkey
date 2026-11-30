@@ -382,6 +382,45 @@
 					</executions>
 				</plugin>
 
+				<!-- Lifecycle plugins without their own block (#1569). Unpinned, each Maven release picks
+				     its own default: the host (Maven 3.9.11), CI and the image (maven:3.9, 3.9.16 on
+				     2026-11-29) resolved different versions, so a Maven cache seeded from one never
+				     covered the other. Pinned here, every build resolves the same artifacts;
+				     requirePluginVersions below keeps it that way. -->
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-clean-plugin</artifactId>
+					<version>3.5.0</version>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-jar-plugin</artifactId>
+					<version>3.5.1</version>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-install-plugin</artifactId>
+					<version>3.2.0</version>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-deploy-plugin</artifactId>
+					<version>3.2.0</version>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-site-plugin</artifactId>
+					<version>3.22.0</version>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-dependency-plugin</artifactId>
+					<!-- 3.7.0 = the Maven 3.9 super-POM default the image builds always used. 3.11.0 makes the
+					     connector images' go-offline resolve org.ezkey:checkstyle-config (outside their
+					     reactor) and fail (#1569 CI). -->
+					<version>3.7.0</version>
+				</plugin>
+
 				<!-- Maven Resources Plugin — copy committed root THIRD-PARTY.txt into
 				     META-INF/licenses/ for shipped JARs (opt-in via property). -->
 				<plugin>
@@ -423,6 +462,18 @@
 					<artifactId>maven-enforcer-plugin</artifactId>
 					<version>3.7.0</version>
 					<executions>
+						<!-- Every plugin the build runs has an explicit version (#1569). -->
+						<execution>
+							<id>require-plugin-versions</id>
+							<goals>
+								<goal>enforce</goal>
+							</goals>
+							<configuration>
+								<rules>
+									<requirePluginVersions/>
+								</rules>
+							</configuration>
+						</execution>
 						<execution>
 							<id>require-third-party-licenses-file</id>
 							<phase>process-resources</phase>

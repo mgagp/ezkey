@@ -12,7 +12,8 @@ COPY ezkey-sdk/javascript/package.json ezkey-sdk/javascript/
 COPY ezkey-sdk/javascript/dist ezkey-sdk/javascript/dist
 COPY ezkey-demo-login/package.json ezkey-demo-login/package-lock.json ezkey-demo-login/
 WORKDIR /src/ezkey-demo-login
-RUN --mount=type=cache,target=/root/.npm npm ci
+RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca --mount=type=bind,source=docker/build-ca.sh,target=/usr/local/bin/build-ca \
+    build-ca npm ci
 COPY ezkey-demo-login/ ./
 RUN npm run build
 

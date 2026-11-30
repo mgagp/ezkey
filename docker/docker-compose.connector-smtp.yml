@@ -22,6 +22,7 @@ services:
       dockerfile: ezkey-connectors/ezkey-connector-smtp/Dockerfile
       args:
         HTTPS_PROXY: ${EZKEY_BUILD_HTTPS_PROXY:-}
+      secrets: [build_ca]
     container_name: ezkey-connector-smtp
     environment:
       EZKEY_CONNECTOR_SMTP_TOKEN: local-test-only-smtp-connector-token
@@ -56,3 +57,8 @@ services:
     depends_on:
       connector-smtp:
         condition: service_healthy
+
+# Build-only extra CA certificates (#1569): see docker/README.md § Building behind a TLS-intercepting egress.
+secrets:
+  build_ca:
+    environment: EZKEY_BUILD_CA_PEM

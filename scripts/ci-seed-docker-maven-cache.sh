@@ -9,6 +9,9 @@
 # BOM) then fails and the image build stops. Seen on 2026-11-23 on main (scheduled run, BOM 4.1.2)
 # and twice on #1458 (BOM 4.2.0), while the backend job passed thanks to its restored cache.
 #
+# Claude Code cloud sessions run it too, from ezkey-tests/clean-start.sh after ./scripts/build.sh has
+# filled the host repository (#1569): same failure class there (404 through the session proxy).
+#
 # Fail-open by design: with no restored repository it prints a notice and exits 0, and the image
 # build downloads from Central exactly as before. Our own org/ezkey artifacts are not copied; the
 # image build compiles them in its reactor.

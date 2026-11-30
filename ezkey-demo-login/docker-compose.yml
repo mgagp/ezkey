@@ -19,6 +19,7 @@ services:
       dockerfile: ezkey-demo-login/Dockerfile
       args:
         HTTPS_PROXY: ${EZKEY_BUILD_HTTPS_PROXY:-}
+      secrets: [build_ca]
     image: ezkey-demo-login:local
     environment:
       EZKEY_INTEGRATION_API_URL: ${EZKEY_INTEGRATION_API_URL:-https://integration-api.ezkey.online}
@@ -33,3 +34,11 @@ services:
 
 volumes:
   demo-login-data:
+
+# Optional extra CA certificates (PEM text in EZKEY_BUILD_CA_PEM) for image builds behind a
+# TLS-intercepting egress (#1569). Downloading RUN steps mount it as the BuildKit secret build_ca; it
+# never lands in an image. Unset by default: the secret is empty and builds are unchanged.
+# docker/README.md § Building behind a TLS-intercepting egress.
+secrets:
+  build_ca:
+    environment: EZKEY_BUILD_CA_PEM

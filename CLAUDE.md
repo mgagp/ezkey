@@ -39,9 +39,9 @@ check (for example: `/code-review`; a security mandate in two to four lines; `np
 
 Only when `CLAUDE_CODE_REMOTE=true` (claude.ai/code container; not the Mac, Rootbeer, or Cursor Cloud):
 read [`docs/CLAUDE_CODE_CLOUD.md`](docs/CLAUDE_CODE_CLOUD.md) before building or testing. The
-SessionStart hook (`.claude/hooks/session-start.sh`) starts Docker, relays the proxy for image builds
-and exports JDK 25. After a container restart, rerun it by hand: daemons are gone and the proxy port
-changes.
+SessionStart hook (`.claude/hooks/session-start.sh`) starts Docker (Docker Hub through
+`mirror.gcr.io`), exports JDK 25 and `EZKEY_BUILD_CA_PEM` (egress CA for image builds, #1569). After a
+container restart, rerun it by hand: daemons are gone.
 
 ## macOS workstation notes
 
