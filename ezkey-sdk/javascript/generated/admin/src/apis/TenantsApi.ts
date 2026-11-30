@@ -16,6 +16,7 @@
 import * as runtime from '../runtime';
 import type {
   PagedModelTenantResponseDto,
+  ProblemDetail,
   TenantActivateRequestDto,
   TenantCreateRequestDto,
   TenantDeactivateRequestDto,

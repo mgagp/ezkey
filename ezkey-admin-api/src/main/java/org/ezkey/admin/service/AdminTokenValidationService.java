@@ -21,6 +21,7 @@ import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminLifecycleStatus;
 import org.ezkey.integration.domain.repository.AdminTokenRepository;
 import org.ezkey.security.SensitiveDataHasher;
+import org.ezkey.service.EntityEligibilityService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -46,11 +47,15 @@ public class AdminTokenValidationService {
 
   private final AdminTokenRepository tokenRepository;
   private final AdminTokenRotationProperties rotationProperties;
+  private final EntityEligibilityService eligibilityService;
 
   public AdminTokenValidationService(
-      AdminTokenRepository tokenRepository, AdminTokenRotationProperties rotationProperties) {
+      AdminTokenRepository tokenRepository,
+      AdminTokenRotationProperties rotationProperties,
+      EntityEligibilityService eligibilityService) {
     this.tokenRepository = tokenRepository;
     this.rotationProperties = rotationProperties;
+    this.eligibilityService = eligibilityService;
   }
 
   /**
@@ -89,6 +94,10 @@ public class AdminTokenValidationService {
         // Check if token is expired
         if (adminToken.getExpiresAt().isAfter(OffsetDateTime.now())) {
           EzkeyAdmin admin = adminToken.getAdmin();
+          if (!eligibilityService.isAdminOperational(admin)) {
+            logger.warn("❌ Token rejected: administrator is not operational");
+            return Optional.empty();
+          }
 
           // Force loading of admin properties within transaction
           admin.getUsername();

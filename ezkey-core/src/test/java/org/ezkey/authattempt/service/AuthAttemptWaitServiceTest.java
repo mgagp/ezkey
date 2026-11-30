@@ -13,6 +13,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -42,7 +43,8 @@ class AuthAttemptWaitServiceTest {
   @Test
   @DisplayName("Rejects timeout outside allowed range")
   void rejectsTimeoutOutsideAllowedRange() {
-    AuthAttemptWaitService service = new AuthAttemptWaitService(authAttemptRepository);
+    AuthAttemptWaitService service =
+        new AuthAttemptWaitService(authAttemptRepository, Clock.systemUTC(), Thread::sleep);
 
     assertThatThrownBy(() -> service.waitForResponse(123, new AuthAttemptWaitRequest(0, 2)))
         .isInstanceOf(AuthAttemptWaitValidationException.class)
@@ -54,7 +56,8 @@ class AuthAttemptWaitServiceTest {
   @Test
   @DisplayName("Rejects polling outside allowed range")
   void rejectsPollingOutsideAllowedRange() {
-    AuthAttemptWaitService service = new AuthAttemptWaitService(authAttemptRepository);
+    AuthAttemptWaitService service =
+        new AuthAttemptWaitService(authAttemptRepository, Clock.systemUTC(), Thread::sleep);
 
     assertThatThrownBy(() -> service.waitForResponse(123, new AuthAttemptWaitRequest(30, 61)))
         .isInstanceOf(AuthAttemptWaitValidationException.class)
@@ -66,7 +69,8 @@ class AuthAttemptWaitServiceTest {
   @Test
   @DisplayName("Rejects polling greater than timeout")
   void rejectsPollingGreaterThanTimeout() {
-    AuthAttemptWaitService service = new AuthAttemptWaitService(authAttemptRepository);
+    AuthAttemptWaitService service =
+        new AuthAttemptWaitService(authAttemptRepository, Clock.systemUTC(), Thread::sleep);
 
     assertThatThrownBy(() -> service.waitForResponse(123, new AuthAttemptWaitRequest(30, 31)))
         .isInstanceOf(AuthAttemptWaitValidationException.class)
@@ -80,7 +84,8 @@ class AuthAttemptWaitServiceTest {
       "Concurrent wait while two newer attempts exist within 1 s returns EXPIRED without error"
           + " (#727)")
   void wait_twoNewerAttemptsWithinOneSecond_returnsExpired() throws Exception {
-    AuthAttemptWaitService service = new AuthAttemptWaitService(authAttemptRepository);
+    AuthAttemptWaitService service =
+        new AuthAttemptWaitService(authAttemptRepository, Clock.systemUTC(), Thread::sleep);
 
     OffsetDateTime t0 = OffsetDateTime.of(2026, 10, 8, 12, 0, 0, 0, ZoneOffset.UTC);
     AuthAttempt original = pendingAttempt(1, 99, t0);

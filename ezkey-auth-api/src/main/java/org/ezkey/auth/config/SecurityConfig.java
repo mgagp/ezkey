@@ -21,14 +21,15 @@ import org.springframework.security.web.savedrequest.NullRequestCache;
 /**
  * Spring Security configuration for auth API.
  *
- * <p>This configuration allows public access to all auth API endpoints without authentication. The
- * auth API is designed for mobile device access and does not require Spring Security
- * authentication.
+ * <p>This configuration allows only the explicitly documented auth-api routes and denies any
+ * unexpected route by default. The auth API is designed for mobile device access and does not use
+ * Spring user authentication for its core flows.
  *
  * <p><b>Security Model:</b>
  *
  * <ul>
- *   <li>All endpoints are publicly accessible
+ *   <li>Explicit allow-list for documented auth-api routes
+ *   <li>Deny-by-default fallback for non-documented routes
  *   <li>Security is handled at the application level with cryptographic signatures
  *   <li>Rate limiting is configured separately in application properties
  * </ul>
@@ -49,13 +50,14 @@ import org.springframework.security.web.savedrequest.NullRequestCache;
 public class SecurityConfig {
 
   /**
-   * Security filter chain configuration that allows public access to all endpoints.
+   * Security filter chain configuration with explicit route allow-list.
    *
    * <p>This configuration:
    *
    * <ul>
    *   <li>Disables CSRF protection (not needed for mobile API)
-   *   <li>Permits all requests without authentication
+   *   <li>Permits only documented auth-api routes and docs/actuator routes
+   *   <li>Requires authentication for any other route (deny-by-default in this service)
    *   <li>Disables HTTP Basic authentication
    *   <li>Disables form login
    * </ul>
@@ -70,7 +72,21 @@ public class SecurityConfig {
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .requestCache(cache -> cache.requestCache(new NullRequestCache()))
-        .authorizeHttpRequests(authz -> authz.anyRequest().permitAll())
+        .authorizeHttpRequests(authz ->
+            authz
+                .requestMatchers(
+                    "/api/v1/auth-attempts/pending",
+                    "/api/v1/auth-attempts/respond",
+                    "/api/v1/enrollments/bind",
+                    "/api/v1/enrollments/verify",
+                    "/api/v1/enrollments/instance-info",
+                    "/api/v1/public/instance-info",
+                    "/actuator/**",
+                    "/swagger-ui/**",
+                    "/api-docs/**")
+                .permitAll()
+                .anyRequest()
+                .authenticated())
         .httpBasic(httpBasic -> httpBasic.disable())
         .formLogin(formLogin -> formLogin.disable());
 

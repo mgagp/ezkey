@@ -19,6 +19,7 @@ import type {
   AdminResponseDto,
   AdminUpdateRequestDto,
   PagedModelAdminResponseDto,
+  ProblemDetail,
 } from '../models/index';
 
 export interface ActivateAdminRequest {

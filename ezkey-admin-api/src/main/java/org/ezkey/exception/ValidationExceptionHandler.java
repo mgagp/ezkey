@@ -12,8 +12,11 @@ package org.ezkey.exception;
 
 import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
+import org.ezkey.admin.exception.PageSizeExceededException;
 import org.ezkey.exception.auth.AuthAttemptCreateValidationException;
 import org.ezkey.exception.auth.AuthAttemptCreationCooldownException;
 import org.ezkey.exception.auth.AuthAttemptPendingExistsException;
@@ -163,6 +166,33 @@ public class ValidationExceptionHandler {
         AdminApiProblemCatalog.TITLE_VALIDATION_FAILED,
         message,
         request);
+  }
+
+  /**
+   * Handles a paginated read whose {@code size} exceeds the served maximum (#1586 E1).
+   *
+   * <p>Returns 400 {@code page-size-exceeded} with {@code parameters.maximum} and {@code
+   * parameters.requested} so clients can localize the message without parsing {@code detail}.
+   *
+   * @param ex the exception carrying the maximum and the requested size
+   * @param request the web request that caused the exception
+   * @return ResponseEntity with the problem and HTTP 400
+   */
+  @ExceptionHandler(PageSizeExceededException.class)
+  public ResponseEntity<ProblemDetail> handlePageSizeExceededException(
+      PageSizeExceededException ex, WebRequest request) {
+    ResponseEntity<ProblemDetail> response =
+        problemResponse(
+            HttpStatus.BAD_REQUEST,
+            AdminApiProblemCatalog.TYPE_PAGE_SIZE_EXCEEDED,
+            AdminApiProblemCatalog.TITLE_PAGE_SIZE_EXCEEDED,
+            ex.getMessage(),
+            request);
+    Map<String, Object> parameters = new LinkedHashMap<>();
+    parameters.put("maximum", ex.getMaximum());
+    parameters.put("requested", ex.getRequested());
+    response.getBody().setProperty("parameters", parameters);
+    return response;
   }
 
   @ExceptionHandler(AuthAttemptWaitValidationException.class)

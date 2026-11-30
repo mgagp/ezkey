@@ -7,6 +7,7 @@
 
 package org.ezkey.audit.integrity;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -21,7 +22,9 @@ import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.Base64;
+import java.util.HexFormat;
 import org.ezkey.audit.domain.ApiName;
 import org.ezkey.audit.domain.EventStatus;
 import org.ezkey.audit.domain.EventType;
@@ -84,6 +87,58 @@ class AuditHmacServiceTest {
     disabledService.init();
 
     assertFalse(disabledService.isActive());
+  }
+
+  @Test
+  void deriveKey_sameKeyFileAndLabelGiveSameBytesAcrossInstances() {
+    AuditHmacService otherReplica = new AuditHmacService(properties);
+    otherReplica.init();
+
+    byte[] derived = service.deriveKey("purpose/v1", 32).orElseThrow();
+
+    assertEquals(32, derived.length);
+    assertArrayEquals(derived, otherReplica.deriveKey("purpose/v1", 32).orElseThrow());
+  }
+
+  @Test
+  void deriveKey_isBoundToLabelAndNeverTheRawKey() throws Exception {
+    byte[] rawKey =
+        Base64.getDecoder().decode(Files.readString(Path.of(properties.getHmacKeyFile())).trim());
+
+    byte[] derived = service.deriveKey("purpose/v1", 32).orElseThrow();
+
+    assertFalse(Arrays.equals(rawKey, derived));
+    assertFalse(Arrays.equals(derived, service.deriveKey("other-purpose/v1", 32).orElseThrow()));
+  }
+
+  @Test
+  void deriveKey_matchesKnownHkdfVectorForTheAdminLoginDecoyLabel() throws Exception {
+    // HKDF-SHA256 (RFC 5869), no salt, IKM 0x01..0x20, computed outside Java: a change of
+    // algorithm, label or length changes every replica's decoy key (#1586 R8).
+    Path keyFile = tempDir.resolve("known-audit-hmac.key");
+    Files.writeString(
+        keyFile, "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=", StandardCharsets.UTF_8);
+    AuditHmacProperties known = new AuditHmacProperties();
+    known.setEnabled(true);
+    known.setHmacKeyFile(keyFile.toString());
+    AuditHmacService knownService = new AuditHmacService(known);
+    knownService.init();
+
+    byte[] derived = knownService.deriveKey("ezkey-admin-login-decoy/v1", 32).orElseThrow();
+
+    assertEquals(
+        "701fecbb3d5b026d7742027d7b37db589a7e50b5d140b6aeb1802d97dfad3570",
+        HexFormat.of().formatHex(derived));
+  }
+
+  @Test
+  void deriveKey_whenInactive_returnsEmpty() {
+    AuditHmacProperties disabled = new AuditHmacProperties();
+    disabled.setEnabled(false);
+    AuditHmacService disabledService = new AuditHmacService(disabled);
+    disabledService.init();
+
+    assertTrue(disabledService.deriveKey("purpose/v1", 32).isEmpty());
   }
 
   @Test

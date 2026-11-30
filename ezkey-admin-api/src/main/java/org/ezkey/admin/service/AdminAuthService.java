@@ -10,6 +10,9 @@
 
 package org.ezkey.admin.service;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.LockModeType;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -18,6 +21,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.ezkey.admin.config.AdminTokenRotationProperties;
 import org.ezkey.admin.dto.AdminAuthAuditContext;
 import org.ezkey.admin.dto.request.AdminLoginRequestDto;
@@ -27,6 +31,8 @@ import org.ezkey.admin.exception.AdminAuthenticationExpiredException;
 import org.ezkey.admin.exception.AdminAuthenticationRejectedException;
 import org.ezkey.admin.exception.AdminAuthenticationTimeoutException;
 import org.ezkey.admin.exception.AdminChallengeMismatchException;
+import org.ezkey.admin.exception.AdminSessionIssuanceRefusedException;
+import org.ezkey.admin.exception.AdminSessionIssuanceRefusedException.Reason;
 import org.ezkey.authattempt.domain.AuthAttemptCreateRequest;
 import org.ezkey.authattempt.domain.AuthAttemptCreateResponse;
 import org.ezkey.authattempt.domain.AuthAttemptWaitRequest;
@@ -34,14 +40,17 @@ import org.ezkey.authattempt.domain.AuthAttemptWaitResponse;
 import org.ezkey.authattempt.domain.entity.AuthAttempt;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
 import org.ezkey.authattempt.service.AuthAttemptService;
+import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.exception.auth.AuthAttemptStateConflictException;
 import org.ezkey.integration.domain.AdminTokenPurpose;
 import org.ezkey.integration.domain.entity.AdminToken;
 import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminLifecycleStatus;
+import org.ezkey.integration.domain.entity.Tenant;
 import org.ezkey.integration.domain.repository.AdminTokenRepository;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
 import org.ezkey.security.SensitiveDataHasher;
+import org.ezkey.service.EntityEligibilityService;
 import org.ezkey.util.LogSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -81,8 +90,11 @@ public class AdminAuthService {
 
   private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
-  /** Generic client-facing message for all pre-authentication login failures (SEC-006). */
-  private static final String GENERIC_LOGIN_FAILURE_MESSAGE = "Invalid username";
+  static final String EXPIRED_MESSAGE = "Authentication attempt expired - please try again";
+  static final String TIMEOUT_MESSAGE = "No device response within timeout period";
+  static final String NON_BLOCKING_PENDING_MESSAGE =
+      "Waiting for device response. Poll /passwordless-wait with authAttemptId"
+          + " to complete authentication.";
 
   private final EzkeyAdminRepository adminRepository;
   private final AdminTokenRepository tokenRepository;
@@ -90,6 +102,9 @@ public class AdminAuthService {
   private final AuthAttemptService authAttemptService;
   private final AuthAttemptRepository authAttemptRepository;
   private final AdminAuthAttemptTxHelper authAttemptTxHelper;
+  private final AdminLoginDecoy loginDecoy;
+  private final EntityEligibilityService eligibilityService;
+  private final EntityManager entityManager;
 
   public AdminAuthService(
       EzkeyAdminRepository adminRepository,
@@ -97,13 +112,19 @@ public class AdminAuthService {
       AdminTokenRotationProperties rotationProperties,
       AuthAttemptService authAttemptService,
       AuthAttemptRepository authAttemptRepository,
-      AdminAuthAttemptTxHelper authAttemptTxHelper) {
+      AdminAuthAttemptTxHelper authAttemptTxHelper,
+      AdminLoginDecoy loginDecoy,
+      EntityEligibilityService eligibilityService,
+      EntityManager entityManager) {
     this.adminRepository = adminRepository;
     this.tokenRepository = tokenRepository;
     this.rotationProperties = rotationProperties;
     this.authAttemptService = authAttemptService;
     this.authAttemptRepository = authAttemptRepository;
     this.authAttemptTxHelper = authAttemptTxHelper;
+    this.loginDecoy = loginDecoy;
+    this.eligibilityService = eligibilityService;
+    this.entityManager = entityManager;
   }
 
   /**
@@ -117,8 +138,9 @@ public class AdminAuthService {
    *
    * @param request the login request containing username and optional challenge flag
    * @return AdminLoginResponseDto with authentication result (success only)
-   * @throws AdminAuthenticationException if credentials are invalid or login is not permitted (HTTP
-   *     401; generic message — see SEC-006)
+   * @throws AdminAuthenticationException if a later authentication state check fails (HTTP 401;
+   *     generic message). Initial unknown/ineligible usernames receive an indistinguishable decoy
+   *     pending response to prevent account enumeration (SEC-006).
    * @throws AdminAuthenticationExpiredException if auth attempt expired (HTTP 400)
    * @throws AdminAuthenticationRejectedException if device rejected (HTTP 400)
    * @throws AdminChallengeMismatchException if the code entered on the device did not match (HTTP
@@ -126,8 +148,24 @@ public class AdminAuthService {
    * @throws AdminAuthenticationTimeoutException if no device response (HTTP 408)
    */
   public AdminLoginResponseDto authenticate(AdminLoginRequestDto request) {
+    return authenticate(request, _ -> {});
+  }
+
+  /**
+   * Same as {@link #authenticate(AdminLoginRequestDto)}, and reports a login refused before MFA.
+   *
+   * <p>The client gets the decoy, indistinguishable from a real pending attempt; {@code
+   * decoyListener} receives the internal refusal reason first, so the caller can write an honest
+   * audit entry instead of an MFA request (#1586 A10).
+   *
+   * @param request the login request containing username and optional challenge flag
+   * @param decoyListener receives the internal reason when the login gets the decoy
+   * @return AdminLoginResponseDto with authentication result
+   */
+  public AdminLoginResponseDto authenticate(
+      AdminLoginRequestDto request, Consumer<String> decoyListener) {
     logger.info("Passwordless authentication attempt for user: {}", request.username());
-    return authenticatePasswordless(request);
+    return authenticatePasswordless(request, decoyListener);
   }
 
   /**
@@ -162,7 +200,8 @@ public class AdminAuthService {
    * @param request the login request with username, optional challenge flag, and optional
    *     nonBlocking flag
    * @return AdminLoginResponseDto with bearer token or challenge/pending info
-   * @throws AdminAuthenticationException if credentials invalid or login not permitted (HTTP 401)
+   * @throws AdminAuthenticationException if a later authentication state check fails (HTTP 401).
+   *     Unknown, inactive, and otherwise ineligible usernames receive a decoy pending response.
    * @throws AdminAuthenticationExpiredException if auth expired (HTTP 400)
    * @throws AdminAuthenticationRejectedException if device rejected (HTTP 400)
    * @throws AdminChallengeMismatchException if the code entered on the device did not match (HTTP
@@ -170,32 +209,40 @@ public class AdminAuthService {
    * @throws AdminAuthenticationTimeoutException if timeout (HTTP 408)
    * @since 2025
    */
-  private AdminLoginResponseDto authenticatePasswordless(AdminLoginRequestDto request) {
+  private AdminLoginResponseDto authenticatePasswordless(
+      AdminLoginRequestDto request, Consumer<String> decoyListener) {
     logger.info("🔐 Passwordless authentication initiated for user: {}", request.username());
 
     // 1. Validate username and passwordless eligibility
-    EzkeyAdmin admin =
-        adminRepository
-            .findByUsernameWithEnrollment(request.username())
-            .orElseThrow(() -> new AdminAuthenticationException(GENERIC_LOGIN_FAILURE_MESSAGE));
+    Optional<EzkeyAdmin> adminMatch =
+        adminRepository.findByUsernameWithEnrollment(request.username());
+    if (adminMatch.isEmpty()) {
+      logger.warn("Passwordless login rejected for unknown username");
+      return decoy(request, decoyListener, "unknown username");
+    }
+    EzkeyAdmin admin = adminMatch.get();
 
     if (!admin.getActive()) {
-      rejectPasswordlessLogin(admin.getUsername(), "account deactivated");
+      logger.warn("Passwordless login rejected for account: account deactivated");
+      return decoy(request, decoyListener, "account deactivated");
     }
 
     if (admin.getLifecycleStatus() == AdminLifecycleStatus.PENDING_ACTIVATION) {
-      rejectPasswordlessLogin(admin.getUsername(), "account pending activation");
+      logger.warn("Passwordless login rejected for account: account pending activation");
+      return decoy(request, decoyListener, "account pending activation");
     }
 
     // Check if admin's tenant is active (tenant deactivation blocks login)
     if (admin.getTenant() != null && !admin.getTenant().getActive()) {
-      rejectPasswordlessLogin(admin.getUsername(), "tenant deactivated");
+      logger.warn("Passwordless login rejected for account: tenant deactivated");
+      return decoy(request, decoyListener, "tenant deactivated");
     }
 
     // Passwordless is the ONLY mode - no flag to check
     // Just ensure enrollment exists and is bound
     if (admin.getEnrollment() == null || admin.getEnrollment().getDevicePublicKey() == null) {
-      rejectPasswordlessLogin(admin.getUsername(), "no bound device enrollment");
+      logger.warn("Passwordless login rejected for account: no bound device enrollment");
+      return decoy(request, decoyListener, "no bound device enrollment");
     }
 
     // 2. Create auth attempt in separate transaction that commits immediately
@@ -242,17 +289,9 @@ public class AdminAuthService {
           "📋 Passwordless with challenge: returning auth attempt info (ID: {})",
           attemptResponse.getAuthAttemptId());
 
-      String message =
-          "Challenge verification required. Enter code "
-              + challengeCode
-              + " on your device, then call /passwordless-wait.";
-
-      return AdminLoginResponseDto.pendingPasswordless(
+      return pendingResponse(
           attemptResponse.getAuthAttemptId(),
           challengeCode,
-          admin.getUsername(),
-          admin.getAdminType().name(),
-          message,
           attemptResponse.getExpiresAt(),
           waiterSecret);
     } else if (Boolean.TRUE.equals(request.nonBlocking())) {
@@ -262,18 +301,8 @@ public class AdminAuthService {
           "📋 Passwordless (no challenge, non-blocking): returning auth attempt info"
               + " for polling");
 
-      String message =
-          "Waiting for device response. Poll /passwordless-wait with authAttemptId"
-              + " to complete authentication.";
-
-      return AdminLoginResponseDto.pendingPasswordless(
-          attemptResponse.getAuthAttemptId(),
-          null, // No challenge code in non-challenge mode
-          admin.getUsername(),
-          admin.getAdminType().name(),
-          message,
-          attemptResponse.getExpiresAt(),
-          waiterSecret);
+      return pendingResponse(
+          attemptResponse.getAuthAttemptId(), null, attemptResponse.getExpiresAt(), waiterSecret);
     } else {
       // NO CHALLENGE + BLOCKING MODE: Block and wait (original behavior, backward
       // compatible)
@@ -287,6 +316,7 @@ public class AdminAuthService {
       String status = waitResp.getStatus();
 
       if ("ACCEPTED".equals(status)) {
+        admin = requireCurrentlyOperationalAdmin(admin);
         int updated =
             authAttemptRepository.markSessionIssued(
                 attemptResponse.getAuthAttemptId(), OffsetDateTime.now());
@@ -321,14 +351,13 @@ public class AdminAuthService {
             "⏱️ Passwordless auth expired for admin: {} after {}s (superseded or expired)",
             admin.getUsername(),
             waitResp.getWaitDuration());
-        throw new AdminAuthenticationExpiredException(
-            "Authentication attempt expired - please try again");
+        throw new AdminAuthenticationExpiredException(EXPIRED_MESSAGE);
       } else if (Boolean.TRUE.equals(waitResp.getTimeoutReached())) {
         logger.warn(
             "⏱️ Passwordless auth timeout for admin: {} after {}s",
             admin.getUsername(),
             waitResp.getWaitDuration());
-        throw new AdminAuthenticationTimeoutException("No device response within timeout period");
+        throw new AdminAuthenticationTimeoutException(TIMEOUT_MESSAGE);
       } else {
         logger.error("❌ Unexpected passwordless auth status: {}", status);
         throw new AdminAuthenticationException("Authentication failed");
@@ -360,8 +389,23 @@ public class AdminAuthService {
         authAttemptId,
         challengeCode != null);
 
-    // 1. Fetch auth attempt and verify waiter secret capability
-    AuthAttempt authAttempt = requireAuthAttemptWithWaiterSecret(authAttemptId, waiterSecret);
+    // 1. Fetch auth attempt and verify waiter secret capability; a login decoy has no row and
+    // ends like an attempt nobody answers (#1586 A4)
+    Optional<AuthAttempt> stored = authAttemptRepository.findById(authAttemptId);
+    if (stored.isEmpty()) {
+      Optional<AdminLoginDecoy.Outcome> decoyOutcome =
+          loginDecoy.awaitIfDecoy(authAttemptId, challengeCode, waiterSecret);
+      if (decoyOutcome.isPresent()) {
+        if (decoyOutcome.get() == AdminLoginDecoy.Outcome.CHALLENGE_MISMATCH) {
+          logger.warn(
+              "❌ Invalid challenge code for authAttemptId: {} (enumeration attack detected)",
+              authAttemptId);
+        }
+        throw decoyOutcomeException(decoyOutcome.get());
+      }
+      throw attemptNotFound(authAttemptId);
+    }
+    AuthAttempt authAttempt = requireWaiterSecret(stored.get(), waiterSecret);
 
     // 2. Pre-check CAS: attempt must not already have issued a session
     if (authAttempt.getSessionIssuedAt() != null) {
@@ -378,13 +422,13 @@ public class AdminAuthService {
             "❌ Missing challenge code for challenge-backed authAttemptId: {}"
                 + " (enumeration attack detected)",
             authAttemptId);
-        throw new AdminAuthenticationException("Invalid challenge code - authentication failed");
+        throw invalidChallengeCode();
       }
       if (!challengeCode.equals(persistedChallenge)) {
         logger.warn(
             "❌ Invalid challenge code for authAttemptId: {} (enumeration attack detected)",
             authAttemptId);
-        throw new AdminAuthenticationException("Invalid challenge code - authentication failed");
+        throw invalidChallengeCode();
       }
       logger.debug("✅ Challenge code verified for authAttemptId: {}", authAttemptId);
     } else if (challengeCode != null) {
@@ -392,7 +436,7 @@ public class AdminAuthService {
           "❌ Unexpected challenge code for non-challenge authAttemptId: {}"
               + " (enumeration attack detected)",
           authAttemptId);
-      throw new AdminAuthenticationException("Invalid challenge code - authentication failed");
+      throw invalidChallengeCode();
     } else {
       logger.debug("ℹ️ No challenge code (non-blocking flow) for authAttemptId: {}", authAttemptId);
     }
@@ -429,6 +473,7 @@ public class AdminAuthService {
     String status = waitResp.getStatus();
 
     if ("ACCEPTED".equals(status)) {
+      admin = requireCurrentlyOperationalAdmin(admin);
       int updated = authAttemptRepository.markSessionIssued(authAttemptId, OffsetDateTime.now());
       if (updated == 0) {
         logger.warn(
@@ -462,14 +507,13 @@ public class AdminAuthService {
           "⏱️ Passwordless auth expired for admin: {} after {}s (superseded or expired)",
           admin.getUsername(),
           waitResp.getWaitDuration());
-      throw new AdminAuthenticationExpiredException(
-          "Authentication attempt expired - please try again");
+      throw new AdminAuthenticationExpiredException(EXPIRED_MESSAGE);
     } else if (Boolean.TRUE.equals(waitResp.getTimeoutReached())) {
       logger.warn(
           "⏱️ Passwordless auth timeout for admin: {} after {}s",
           admin.getUsername(),
           waitResp.getWaitDuration());
-      throw new AdminAuthenticationTimeoutException("No device response within timeout period");
+      throw new AdminAuthenticationTimeoutException(TIMEOUT_MESSAGE);
     } else {
       logger.error("❌ Unexpected passwordless auth status: {}", status);
       throw new AdminAuthenticationException("Authentication failed");
@@ -486,6 +530,7 @@ public class AdminAuthService {
    * @return login response with bearer token
    */
   public AdminLoginResponseDto authenticateAfterMfa(EzkeyAdmin admin) {
+    admin = requireCurrentlyOperationalAdmin(admin);
     rotateTokensIfEnabled(admin);
     TokenIssueResult result = generateAndPersistToken(admin);
     updateLastLogin(admin);
@@ -577,7 +622,7 @@ public class AdminAuthService {
    *
    * @return the generated 32-byte URL-safe base64 waiter secret
    */
-  private String generateWaiterSecret() {
+  private static String generateWaiterSecret() {
     byte[] bytes = new byte[32];
     SECURE_RANDOM.nextBytes(bytes);
     return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -680,7 +725,14 @@ public class AdminAuthService {
    * @throws AdminAuthenticationException if the attempt is missing or the waiter secret is invalid
    */
   public void cancelPasswordlessAuth(Integer authAttemptId, String waiterSecret) {
-    requireAuthAttemptWithWaiterSecret(authAttemptId, waiterSecret);
+    Optional<AuthAttempt> stored = authAttemptRepository.findById(authAttemptId);
+    if (stored.isEmpty()) {
+      if (loginDecoy.cancelIfDecoy(authAttemptId, waiterSecret)) {
+        return;
+      }
+      throw attemptNotFound(authAttemptId);
+    }
+    requireWaiterSecret(stored.get(), waiterSecret);
     try {
       authAttemptService.cancel(authAttemptId);
       logger.info(
@@ -692,24 +744,21 @@ public class AdminAuthService {
     }
   }
 
+  private static AdminAuthenticationException attemptNotFound(Integer authAttemptId) {
+    logger.warn("❌ Auth attempt not found for id: {}", authAttemptId);
+    return new AdminAuthenticationException("Authentication failed");
+  }
+
   /**
-   * Loads an auth attempt and verifies the waiter secret capability (constant-time compare).
+   * Verifies the waiter secret capability of a stored auth attempt (constant-time compare).
    *
-   * @param authAttemptId authentication attempt id
+   * @param authAttempt the stored authentication attempt
    * @param waiterSecret plaintext waiter secret from the login client
    * @return the auth attempt entity
-   * @throws AdminAuthenticationException if not found or secret invalid
+   * @throws AdminAuthenticationException if the secret is missing or invalid
    */
-  private AuthAttempt requireAuthAttemptWithWaiterSecret(
-      Integer authAttemptId, String waiterSecret) {
-    AuthAttempt authAttempt =
-        authAttemptRepository
-            .findById(authAttemptId)
-            .orElseThrow(() -> {
-              logger.warn("❌ Auth attempt not found for id: {}", authAttemptId);
-              return new AdminAuthenticationException("Authentication failed");
-            });
-
+  private AuthAttempt requireWaiterSecret(AuthAttempt authAttempt, String waiterSecret) {
+    Integer authAttemptId = authAttempt.getAuthAttemptId();
     if (authAttempt.getWaiterSecretHash() == null
         || waiterSecret == null
         || waiterSecret.isBlank()) {
@@ -803,14 +852,123 @@ public class AdminAuthService {
   }
 
   /**
-   * Rejects passwordless login with a generic client message while logging the specific reason
-   * internally (SEC-006 anti-enumeration).
+   * Answers a login refused before MFA with the decoy (SEC-006, #1586 A).
    *
-   * @param username the username presented at login
-   * @param internalReason operator-safe internal detail for WARN logs and audit follow-up
+   * <p>Challenge and non-blocking logins get a pending response built by {@link #pendingResponse}
+   * like a real one. A blocking login waits like an attempt nobody answers and ends with the same
+   * exception as a real one.
+   *
+   * @param request the login request
+   * @param decoyListener receives the internal reason before the client is answered
+   * @param reason internal refusal reason, for the audit log only
+   * @return the pending decoy response
    */
-  private void rejectPasswordlessLogin(String username, String internalReason) {
-    logger.warn("Passwordless login rejected for user {}: {}", username, internalReason);
-    throw new AdminAuthenticationException(GENERIC_LOGIN_FAILURE_MESSAGE);
+  private AdminLoginResponseDto decoy(
+      AdminLoginRequestDto request, Consumer<String> decoyListener, String reason) {
+    decoyListener.accept(reason);
+    boolean challengeRequested = Boolean.TRUE.equals(request.challengeRequested());
+    AdminLoginDecoy.Issued issued = loginDecoy.issue(request.username(), challengeRequested);
+    if (!challengeRequested && !Boolean.TRUE.equals(request.nonBlocking())) {
+      throw decoyOutcomeException(loginDecoy.awaitUnanswered(issued));
+    }
+    return pendingResponse(
+        issued.authAttemptId(), issued.challengeCode(), issued.expiresAt(), issued.waiterSecret());
+  }
+
+  private static RuntimeException decoyOutcomeException(AdminLoginDecoy.Outcome outcome) {
+    return switch (outcome) {
+      case TIMED_OUT -> new AdminAuthenticationTimeoutException(TIMEOUT_MESSAGE);
+      case EXPIRED -> new AdminAuthenticationExpiredException(EXPIRED_MESSAGE);
+      case CHALLENGE_MISMATCH -> invalidChallengeCode();
+    };
+  }
+
+  /** Wrong, missing or unexpected challenge code: one exception for real attempts and decoys. */
+  private static AdminAuthenticationException invalidChallengeCode() {
+    return new AdminAuthenticationException("Invalid challenge code - authentication failed");
+  }
+
+  /**
+   * Pending passwordless response shared by real attempts and the decoy, so both carry the same
+   * message template (#1586 A1).
+   */
+  private static AdminLoginResponseDto pendingResponse(
+      Integer authAttemptId, Integer challengeCode, OffsetDateTime expiresAt, String waiterSecret) {
+    String message =
+        challengeCode != null
+            ? "Challenge verification required. Enter code "
+                + challengeCode
+                + " on your device, then call /passwordless-wait."
+            : NON_BLOCKING_PENDING_MESSAGE;
+    return AdminLoginResponseDto.pendingPasswordless(
+        authAttemptId, challengeCode, null, null, message, expiresAt, waiterSecret);
+  }
+
+  /**
+   * Revalidates the administrator, its enrollment and, for non-global administrators, its tenant
+   * from the database immediately before a session is issued.
+   *
+   * <p>The entities loaded at login stay in the persistence context during the device wait ({@code
+   * AuthAttemptWaitService} runs {@code NOT_SUPPORTED} and does not clear it). A locking query
+   * would return those cached instances unchanged, and a {@code @Version} mismatch on the tenant
+   * surfaced as a 409. Each row is therefore re-read with {@link EntityManager#refresh(Object,
+   * LockModeType)} under {@code PESSIMISTIC_WRITE}, which overwrites the cached state with the
+   * committed one.
+   *
+   * <p><b>Lock order:</b> administrator, then enrollment, then tenant; token rows are written only
+   * after this method returns (rotation, then the new session). {@link
+   * TenantService#deactivateTenant} flushes its tenant update before it sweeps the token rows of
+   * that tenant, and never locks an administrator or an enrollment row. Both paths therefore take
+   * the tenant row before any token row: they serialise on the tenant and cannot form a cycle, and
+   * a session issued first is revoked by the sweep that follows. Proven by {@code
+   * AdminAuthServiceSessionIssuancePostgresTest} (C4). — Coordination
+   *
+   * @param admin the administrator resolved at login
+   * @return the refreshed, locked administrator
+   * @throws AdminSessionIssuanceRefusedException (HTTP 401, generic) when any link is no longer
+   *     operational; the reason is for the audit log only
+   */
+  private EzkeyAdmin requireCurrentlyOperationalAdmin(EzkeyAdmin admin) {
+    EzkeyAdmin current =
+        adminRepository
+            .findById(admin.getAdminId())
+            .orElseThrow(() -> refused(Reason.ADMIN_NOT_OPERATIONAL));
+    refreshForUpdate(current, Reason.ADMIN_NOT_OPERATIONAL);
+    Enrollment enrollment = current.getEnrollment();
+    if (enrollment == null) {
+      throw refused(Reason.ENROLLMENT_NOT_OPERATIONAL);
+    }
+    refreshForUpdate(enrollment, Reason.ENROLLMENT_NOT_OPERATIONAL);
+    boolean globalAdmin = current.getAdminType() == EzkeyAdmin.AdminType.GLOBAL_ADMIN;
+    if (!globalAdmin) {
+      Tenant tenant = current.getTenant();
+      if (tenant == null) {
+        throw refused(Reason.TENANT_NOT_OPERATIONAL);
+      }
+      refreshForUpdate(tenant, Reason.TENANT_NOT_OPERATIONAL);
+      if (!eligibilityService.isTenantOperational(tenant)) {
+        throw refused(Reason.TENANT_NOT_OPERATIONAL);
+      }
+    }
+    if (!eligibilityService.isEnrollmentOperational(enrollment)) {
+      throw refused(Reason.ENROLLMENT_NOT_OPERATIONAL);
+    }
+    if (!eligibilityService.isAdminOperational(current)) {
+      throw refused(Reason.ADMIN_NOT_OPERATIONAL);
+    }
+    return current;
+  }
+
+  private void refreshForUpdate(Object entity, Reason reasonIfGone) {
+    try {
+      entityManager.refresh(entity, LockModeType.PESSIMISTIC_WRITE);
+    } catch (EntityNotFoundException ex) {
+      throw refused(reasonIfGone);
+    }
+  }
+
+  private static AdminSessionIssuanceRefusedException refused(Reason reason) {
+    logger.warn("❌ Session issuance refused after database revalidation: {}", reason);
+    return new AdminSessionIssuanceRefusedException(reason);
   }
 }

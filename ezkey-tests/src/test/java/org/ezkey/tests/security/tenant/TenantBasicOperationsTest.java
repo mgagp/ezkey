@@ -363,4 +363,39 @@ public class TenantBasicOperationsTest extends AbstractSecurityTest {
 
     log.info("✅ Test 5 PASSED: System tenant update protected with RFC 9457 ProblemDetail");
   }
+
+  /** Test 6: the tenants list serves at most 100 rows per page; 101 is a 400 problem (#1586 E3). */
+  @Test
+  @Order(6)
+  @DisplayName("Test 6: size=100 is served, size=101 returns 400 page-size-exceeded")
+  void test06_page_size_above_maximum_is_refused() {
+    Response served =
+        given()
+            .header("Authorization", "Bearer " + authTokenManager.getAdminToken())
+            .queryParam("page", 0)
+            .queryParam("size", 100)
+            .when()
+            .get("/tenants")
+            .then()
+            .extract()
+            .response();
+    assertThat(served.statusCode()).as("size=100 is served").isEqualTo(200);
+    assertThat(served.jsonPath().getInt("page.size")).isEqualTo(100);
+
+    Response refused =
+        given()
+            .header("Authorization", "Bearer " + authTokenManager.getAdminToken())
+            .queryParam("page", 0)
+            .queryParam("size", 101)
+            .when()
+            .get("/tenants")
+            .then()
+            .extract()
+            .response();
+    assertThat(refused.statusCode()).as("size=101 is refused").isEqualTo(400);
+    assertThat(refused.jsonPath().getString("type"))
+        .isEqualTo("https://ezkey.io/problems/admin/page-size-exceeded");
+    assertThat(refused.jsonPath().getInt("parameters.maximum")).isEqualTo(100);
+    assertThat(refused.jsonPath().getInt("parameters.requested")).isEqualTo(101);
+  }
 }

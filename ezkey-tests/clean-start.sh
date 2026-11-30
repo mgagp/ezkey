@@ -90,8 +90,10 @@ done
 # Base appends docker-base last via docker/runtime-profile.sh (not ops language — product key is --runtime / EZKEY_RUNTIME_PROFILE).
 if [ -n "$PROD_SAFE" ]; then
     SPRING_PROFILES="docker"
+    export EZKEY_RUNTIME_REQUIRE_RATE_LIMITS=true
 else
     SPRING_PROFILES="docker,docker-dev,docker-test"
+    export EZKEY_RUNTIME_REQUIRE_RATE_LIMITS=false
 fi
 
 if [ -n "$RUNTIME_PROFILE_FLAG" ]; then

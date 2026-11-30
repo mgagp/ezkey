@@ -22,6 +22,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import org.ezkey.audit.domain.EventType;
 import org.ezkey.audit.domain.entity.AuditLog;
 import org.ezkey.audit.service.AuditLogService;
@@ -29,6 +30,7 @@ import org.ezkey.config.EnrollmentProperties;
 import org.ezkey.enrollment.domain.EnrollmentStatus;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
+import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -50,6 +52,7 @@ class EnrollmentExpiredCleanupSchedulerTest {
   @Mock private EnrollmentRepository enrollmentRepository;
   @Mock private AuditLogService auditLogService;
   @Mock private EnrollmentProperties enrollmentProperties;
+  @Mock private IntegrationRepository integrationRepository;
 
   @InjectMocks private EnrollmentExpiredCleanupScheduler scheduler;
 
@@ -66,6 +69,7 @@ class EnrollmentExpiredCleanupSchedulerTest {
     when(enrollmentRepository.findCreatedEnrollmentsExpiredBefore(
             eq(EnrollmentStatus.CREATED), any(OffsetDateTime.class)))
         .thenReturn(List.of(expired1));
+    when(integrationRepository.findTenantIdByIntegrationId(10)).thenReturn(Optional.of(7));
 
     scheduler.markExpiredEnrollments();
 
@@ -78,6 +82,7 @@ class EnrollmentExpiredCleanupSchedulerTest {
     assertEquals(EventType.ENROLLMENT_EXPIRED, log.getEventType());
     assertEquals(1, log.getEnrollmentId());
     assertEquals(10, log.getIntegrationId());
+    assertEquals(7, log.getTenantId());
     assertNotNull(log.getEventDetails());
     assertTrue(log.getEventDetails().contains("enrollmentId"));
   }

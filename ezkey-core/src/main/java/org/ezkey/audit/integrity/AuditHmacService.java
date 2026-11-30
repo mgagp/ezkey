@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
@@ -26,8 +27,11 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.EnumSet;
+import java.util.Optional;
 import java.util.Set;
+import javax.crypto.KDF;
 import javax.crypto.Mac;
+import javax.crypto.spec.HKDFParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import org.ezkey.audit.domain.entity.AuditLog;
 import org.slf4j.Logger;
@@ -170,6 +174,34 @@ public class AuditHmacService {
    */
   public boolean isActive() {
     return properties.isEnabled() && hmacKeySpec != null;
+  }
+
+  /**
+   * Derives a purpose-bound key from the audit HMAC key with HKDF-SHA256.
+   *
+   * <p>Replicas that share the audit key file derive the same bytes for the same label, while the
+   * audit key itself never leaves this service; distinct labels give independent keys (#1586 R8).
+   *
+   * @param label purpose label, used as the HKDF info
+   * @param length number of bytes to derive
+   * @return the derived bytes, or empty when signing is not active
+   * @throws IllegalStateException if the JDK has no HKDF-SHA256 provider
+   */
+  public Optional<byte[]> deriveKey(String label, int length) {
+    SecretKeySpec keySpec = hmacKeySpec;
+    if (!properties.isEnabled() || keySpec == null) {
+      return Optional.empty();
+    }
+    try {
+      return Optional.of(
+          KDF.getInstance("HKDF-SHA256")
+              .deriveData(
+                  HKDFParameterSpec.ofExtract()
+                      .addIKM(keySpec)
+                      .thenExpand(label.getBytes(StandardCharsets.UTF_8), length)));
+    } catch (GeneralSecurityException e) {
+      throw new IllegalStateException("HKDF-SHA256 is not available", e);
+    }
   }
 
   /**

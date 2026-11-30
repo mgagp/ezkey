@@ -171,6 +171,8 @@
     "login_mfa_invalid_signature": "MFA wrong code on device (recorded before #1465)",
     "login_mfa_invalid_challenge": "MFA invalid challenge (sign-in request)",
     "login_mfa_error": "MFA processing error",
+    "login_session_issuance_refused": "Session refused at issuance",
+    "login_refused_before_mfa": "Login refused before MFA",
     "login_failure": "Login failed",
     "logout_success": "Logout success",
     "recovery_code_used": "Recovery code used",

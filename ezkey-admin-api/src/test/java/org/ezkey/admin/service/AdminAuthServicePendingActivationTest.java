@@ -11,15 +11,17 @@
 package org.ezkey.admin.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.persistence.EntityManager;
+import java.time.OffsetDateTime;
 import java.util.Optional;
 import org.ezkey.admin.config.AdminTokenRotationProperties;
 import org.ezkey.admin.dto.request.AdminLoginRequestDto;
-import org.ezkey.admin.exception.AdminAuthenticationException;
+import org.ezkey.admin.dto.response.AdminLoginResponseDto;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
 import org.ezkey.authattempt.service.AuthAttemptService;
 import org.ezkey.integration.domain.entity.EzkeyAdmin;
@@ -27,6 +29,7 @@ import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminLifecycleStatus;
 import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminType;
 import org.ezkey.integration.domain.repository.AdminTokenRepository;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
+import org.ezkey.service.EntityEligibilityService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -43,11 +46,14 @@ class AdminAuthServicePendingActivationTest {
   @Mock private AuthAttemptService authAttemptService;
   @Mock private AuthAttemptRepository authAttemptRepository;
   @Mock private AdminAuthAttemptTxHelper authAttemptTxHelper;
+  @Mock private EntityEligibilityService eligibilityService;
+  @Mock private EntityManager entityManager;
+  @Mock private AdminLoginDecoy loginDecoy;
 
   @InjectMocks private AdminAuthService adminAuthService;
 
   @Test
-  @DisplayName("authenticate rejects pending activation with generic login failure (SEC-006)")
+  @DisplayName("authenticate returns indistinguishable pending response for activation state")
   void authenticateRejectsPendingActivationAdmin() {
     EzkeyAdmin admin = new EzkeyAdmin("pending.admin", AdminType.TENANT_ADMIN);
     admin.setActive(true);
@@ -55,15 +61,17 @@ class AdminAuthServicePendingActivationTest {
 
     when(adminRepository.findByUsernameWithEnrollment("pending.admin"))
         .thenReturn(Optional.of(admin));
+    when(loginDecoy.issue("pending.admin", false))
+        .thenReturn(
+            new AdminLoginDecoy.Issued(
+                77, null, OffsetDateTime.now().plusSeconds(120), 120, "decoy-secret"));
 
-    AdminAuthenticationException exception =
-        assertThrows(
-            AdminAuthenticationException.class,
-            () ->
-                adminAuthService.authenticate(
-                    new AdminLoginRequestDto("pending.admin", false, false)));
+    AdminLoginResponseDto response =
+        adminAuthService.authenticate(new AdminLoginRequestDto("pending.admin", false, true));
 
-    assertEquals("Invalid username", exception.getMessage());
+    assertFalse(response.success());
+    assertEquals("pending", response.status());
+    assertEquals(Integer.valueOf(77), response.authAttemptId());
     verify(adminRepository).findByUsernameWithEnrollment("pending.admin");
     verify(authAttemptTxHelper, never()).createAuthAttempt(org.mockito.ArgumentMatchers.any());
   }

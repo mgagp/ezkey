@@ -37,6 +37,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -354,6 +355,18 @@ public class GlobalExceptionHandler extends AuthExceptionHandlerBase {
         AuthApiProblemCatalog.TYPE_VALIDATION_FAILED,
         AuthApiProblemCatalog.TITLE_VALIDATION_FAILED,
         AuthApiProblemCatalog.DETAIL_VALIDATION_FAILED,
+        pathFrom(request));
+  }
+
+  @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+  public ResponseEntity<ProblemDetail> handleUnsupportedMediaType(
+      HttpMediaTypeNotSupportedException ex, WebRequest request) {
+    LOG.debug("Unsupported media type at {}", LogSanitizer.sanitizeForLog(pathFrom(request)));
+    return problemResponse(
+        HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+        AuthApiProblemCatalog.TYPE_UNSUPPORTED_MEDIA_TYPE,
+        AuthApiProblemCatalog.TITLE_UNSUPPORTED_MEDIA_TYPE,
+        AuthApiProblemCatalog.DETAIL_UNSUPPORTED_MEDIA_TYPE,
         pathFrom(request));
   }
 

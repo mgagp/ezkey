@@ -114,6 +114,9 @@ services:
       # activate the docker profile, so IDE 127.0.0.1 would stick (#905 Patrick M1).
       MANAGEMENT_SERVER_ADDRESS: "0.0.0.0"
       EZKEY_INSTANCE_ID: admin-api-1
+      # Same value on every admin replica: login and wait may reach different replicas (#1586 R8).
+      # Blank: derived from the shared audit HMAC key on encryption-secrets-ha.
+      EZKEY_ADMIN_LOGIN_DECOY_KEY: ${EZKEY_ADMIN_LOGIN_DECOY_KEY:-}
       EZKEY_DATABASE_PARTITION_SCHEDULER_CRON: "0 */20 * * * ?"
       EZKEY_QR_AUTH_BASE_URL: ${EZKEY_QR_AUTH_BASE_URL:-}
       EZKEY_ORGANIZATION_NAME: ${EZKEY_ORGANIZATION_NAME:-Ezkey System}
@@ -171,6 +174,9 @@ services:
       MANAGEMENT_SERVER_PORT: 9081
       MANAGEMENT_SERVER_ADDRESS: "0.0.0.0"
       EZKEY_INSTANCE_ID: admin-api-2
+      # Same value on every admin replica: login and wait may reach different replicas (#1586 R8).
+      # Blank: derived from the shared audit HMAC key on encryption-secrets-ha.
+      EZKEY_ADMIN_LOGIN_DECOY_KEY: ${EZKEY_ADMIN_LOGIN_DECOY_KEY:-}
       EZKEY_DATABASE_PARTITION_SCHEDULER_CRON: "0 */20 * * * ?"
       EZKEY_QR_AUTH_BASE_URL: ${EZKEY_QR_AUTH_BASE_URL:-}
       EZKEY_ORGANIZATION_NAME: ${EZKEY_ORGANIZATION_NAME:-Ezkey System}

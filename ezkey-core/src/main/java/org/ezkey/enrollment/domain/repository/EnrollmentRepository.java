@@ -85,6 +85,11 @@ public interface EnrollmentRepository
   @Query("SELECT e FROM Enrollment e WHERE e.enrollmentId = :id")
   Optional<Enrollment> findByIdForReencryptionUpdate(@Param("id") Integer id);
 
+  /** Loads and locks an enrollment for final auth-response eligibility validation. */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT e FROM Enrollment e WHERE e.enrollmentId = :id")
+  Optional<Enrollment> findByIdForRespondUpdate(@Param("id") Integer id);
+
   /**
    * Finds and locks a CREATED enrollment by ID for secure binding.
    *

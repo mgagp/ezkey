@@ -27,6 +27,11 @@ Canonical **operator-first** decisions for every paginated Admin UI list: what t
 
 **Reference screen (both D8 + D9):** Administrators list — use as quality bar.
 
+**Page-size intent (#1586 E9):** the Admin API serves at most 100 rows per page (`size > 100` →
+400 `page-size-exceeded`). A screen that reads one page for a client-side view (enrollment status
+buckets) shows a banner when `page.totalElements` exceeds the rows returned; server-side
+pagination per bucket is deferred to a P2 issue (to come).
+
 ## Timestamp display (cross-cutting)
 
 **Operational clarity first:** list and investigation surfaces show an **absolute** timestamp

@@ -26,6 +26,7 @@ import org.springframework.stereotype.Component;
  * ezkey.security.admin.min-global-admins=1
  * ezkey.security.admin.max-tenant-admins-per-tenant=3
  * ezkey.security.admin.min-tenant-admins-per-tenant=1
+ * ezkey.security.admin.login-response-floor-ms=250
  * </pre>
  *
  * <p><b>Security Rationale:</b>
@@ -80,6 +81,26 @@ public class AdminSecurityProperties {
    * Deactivation operations cannot reduce the number of active tenant admins below this minimum.
    */
   private int minTenantAdminsPerTenant = 1;
+
+  /**
+   * Minimum time, in milliseconds, before {@code POST /api/v1/admin/auth/login} and {@code POST
+   * /api/v1/admin/auth/passwordless-cancel} answer.
+   *
+   * <p>Default: 250. A real pending login and the decoy for a refused one both wait out this floor,
+   * so their first response takes the same time while the work stays under it (#1586 R4); their
+   * cancels too (#1586 R10). {@code 0} disables it.
+   */
+  private long loginResponseFloorMs = 250L;
+
+  /**
+   * Base64 secret of at least 32 bytes from which the login decoy key is derived.
+   *
+   * <p>Every admin-api replica must receive the same value (environment variable {@code
+   * EZKEY_ADMIN_LOGIN_DECOY_KEY}), so a decoy issued by one replica ends on another one like a real
+   * attempt. Blank: the key is derived from the audit HMAC key, or drawn per process with a startup
+   * warning when that key is not active (#1586 R8).
+   */
+  private String loginDecoyKey;
 
   /**
    * Gets the maximum number of global administrators.
@@ -151,5 +172,56 @@ public class AdminSecurityProperties {
    */
   public void setMinTenantAdminsPerTenant(int minTenantAdminsPerTenant) {
     this.minTenantAdminsPerTenant = minTenantAdminsPerTenant;
+  }
+
+  /**
+   * Gets the login response floor.
+   *
+   * @return the floor in milliseconds; 0 when disabled
+   */
+  public long getLoginResponseFloorMs() {
+    return loginResponseFloorMs;
+  }
+
+  /**
+   * Sets the login response floor.
+   *
+   * @param loginResponseFloorMs the floor in milliseconds; 0 disables it
+   */
+  public void setLoginResponseFloorMs(long loginResponseFloorMs) {
+    this.loginResponseFloorMs = loginResponseFloorMs;
+  }
+
+  /**
+   * Gets the shared login decoy secret.
+   *
+   * @return the Base64 secret, or null when not configured
+   */
+  public String getLoginDecoyKey() {
+    return loginDecoyKey;
+  }
+
+  /**
+   * Sets the shared login decoy secret.
+   *
+   * @param loginDecoyKey Base64 secret of at least 32 bytes; blank leaves it unset
+   */
+  public void setLoginDecoyKey(String loginDecoyKey) {
+    this.loginDecoyKey = loginDecoyKey;
+  }
+
+  @Override
+  public String toString() {
+    return "AdminSecurityProperties[maxGlobalAdmins="
+        + maxGlobalAdmins
+        + ", minGlobalAdmins="
+        + minGlobalAdmins
+        + ", maxTenantAdminsPerTenant="
+        + maxTenantAdminsPerTenant
+        + ", minTenantAdminsPerTenant="
+        + minTenantAdminsPerTenant
+        + ", loginResponseFloorMs="
+        + loginResponseFloorMs
+        + ", loginDecoyKey=[PROTECTED]]";
   }
 }

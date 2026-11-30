@@ -328,7 +328,7 @@ echo "  az=${az_out:-${AZ}}"
 echo
 echo "Next:"
 echo "  1. Add an OpenSSH Host alias (${LIGHTSAIL_SSH_HOST})"
-echo "  2. ./scripts/lightsail/open-ports.sh --apply --name ${INSTANCE_NAME}"
+echo "  2. ./scripts/lightsail/open-ports.sh --apply --name ${INSTANCE_NAME} --ssh-cidr <operator-ip>/32 --https-cidr <Cloudflare ips-v4, comma-separated>"
 echo "  3. ./scripts/lightsail/bootstrap-host.sh --target community"
 echo "  4. ./experimental-hybrid/scripts/export-backend-images-to-lightsail.sh --target community --dry-run"
 echo "  See docs/lightsail/community-host.md (#812: no silent SSH host default)"

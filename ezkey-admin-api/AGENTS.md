@@ -170,6 +170,8 @@ Admin operator **list** and **search** endpoints return Spring Data `Page<T>` wi
 [`docs/PAGINATION_GUIDELINES.md`](../docs/PAGINATION_GUIDELINES.md). Admin UI consumers use
 `usePaginatedFromOrval` + `PaginatedTable` (see `ezkey-admin-ui/AGENTS.md`). Do not reintroduce
 full-collection `List` responses for console list screens.
+Page size: default 20, maximum 100 (`AdminPaginationConfig.MAX_PAGE_SIZE`); `size > 100` is a 400
+`page-size-exceeded` problem, not a silent clamp (#1586 E1).
 
 ## Admin API CORS (browser split origins)
 
