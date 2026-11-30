@@ -415,7 +415,10 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-dependency-plugin</artifactId>
-					<version>3.11.0</version>
+					<!-- 3.7.0 = the Maven 3.9 super-POM default the image builds always used. 3.11.0 makes the
+					     connector images' go-offline resolve org.ezkey:checkstyle-config (outside their
+					     reactor) and fail (#1569 CI). -->
+					<version>3.7.0</version>
 				</plugin>
 
 				<!-- Maven Resources Plugin — copy committed root THIRD-PARTY.txt into
