@@ -115,6 +115,8 @@ HTTP **4xx** and **5xx** responses from the Auth API use **RFC 9457** Problem De
 
 Unauthenticated public operations (`GET /api/v1/public/instance-info`) declare no HTTP security requirement in OpenAPI (`security: []`). Device POSTs authenticate with signatures in the JSON body, not a Bearer header.
 
+**Contributor rule:** every new Auth API route must be added to the `permitAll` allowlist in `ezkey-auth-api/.../config/SecurityConfig.java`; any other path is denied by default (`anyRequest().authenticated()`, 403), which is the intended boundary (campaign 01, #1586 G8).
+
 Rate-limit **429** on `bind` / `verify` / enrolled `instance-info` / `pending` / `respond` is emitted by the servlet filter: **empty body**, `Retry-After` in seconds. It is not a Problem Details document.
 
 **IPv6 key scope (#1361):** the unproven-call IP ceilings of `pending` and `respond` group IPv6 clients by their **/64** (with the Docker key strategies `enrollment-id` and `auth-attempt-id`; a `client-ip` strategy keys on the full address); `verify`, `bind` and enrolled `instance-info` key on the full address (**/128**), because they already require a secret and a /64 can be a whole office or carrier. IPv4 and IPv4-mapped IPv6 are never aggregated. Buckets are per API node, so 2 nodes allow up to twice the configured ceiling. Rationale, counters and overflow behaviour: [`SECURITY_POSTURE.md`](SECURITY_POSTURE.md) § Observability.
