@@ -42,6 +42,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.PlatformTransactionManager;
 
 @ExtendWith(MockitoExtension.class)
 class AdminAuthServiceWaitChallengeEnforcementTest {
@@ -54,6 +55,8 @@ class AdminAuthServiceWaitChallengeEnforcementTest {
   @Mock private AdminAuthAttemptTxHelper authAttemptTxHelper;
   @Mock private EntityEligibilityService eligibilityService;
   @Mock private EntityManager entityManager;
+
+  @Mock private PlatformTransactionManager transactionManager;
 
   @InjectMocks private AdminAuthService adminAuthService;
 

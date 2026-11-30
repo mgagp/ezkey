@@ -613,7 +613,8 @@ class AdminAuthServiceLoginAntiEnumerationTest {
         authAttemptTxHelper,
         loginDecoy,
         eligibilityService,
-        entityManager);
+        entityManager,
+        transactionManager);
   }
 
   private static AdminLoginDecoyKey decoyKey(String base64Secret) {
