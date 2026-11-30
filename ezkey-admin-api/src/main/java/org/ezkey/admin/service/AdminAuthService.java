@@ -867,11 +867,13 @@ public class AdminAuthService {
    * LockModeType)} under {@code PESSIMISTIC_WRITE}, which overwrites the cached state with the
    * committed one.
    *
-   * <p><b>Lock order:</b> administrator, then enrollment, then tenant. {@link
-   * TenantService#deactivateTenant} locks only the tenant row and then the token rows of that
-   * tenant; it never locks an administrator or an enrollment row, and this method takes no token
-   * lock before the tenant lock. The two paths serialise on the tenant row and cannot form a cycle.
-   * Proven by {@code AdminAuthServiceSessionIssuancePostgresTest}. — Coordination
+   * <p><b>Lock order:</b> administrator, then enrollment, then tenant; token rows are written only
+   * after this method returns (rotation, then the new session). {@link
+   * TenantService#deactivateTenant} flushes its tenant update before it sweeps the token rows of
+   * that tenant, and never locks an administrator or an enrollment row. Both paths therefore take
+   * the tenant row before any token row: they serialise on the tenant and cannot form a cycle, and
+   * a session issued first is revoked by the sweep that follows. Proven by {@code
+   * AdminAuthServiceSessionIssuancePostgresTest} (C4). — Coordination
    *
    * @param admin the administrator resolved at login
    * @return the refreshed, locked administrator
