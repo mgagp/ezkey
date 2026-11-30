@@ -1172,10 +1172,11 @@ public class AdminProvisioningService {
    */
   @Transactional
   public boolean deactivateAdmin(Integer adminId, AdminPrincipal principal) {
-    // Load the admin to deactivate
+    // Lock the admin before the checks: a session issuance that holds the row commits first, and
+    // this method then reads its committed version instead of failing on a stale one (#1586 B-S1)
     EzkeyAdmin adminToDeactivate =
         adminRepository
-            .findById(adminId)
+            .findByIdForUpdate(adminId)
             .orElseThrow(() -> new ResourceNotFoundException("Administrator", adminId));
 
     // Rule 1: Cannot deactivate yourself
@@ -1216,7 +1217,8 @@ public class AdminProvisioningService {
     // Deactivate the admin
     adminToDeactivate.setActive(false);
     adminToDeactivate.setLifecycleStatus(AdminLifecycleStatus.DEACTIVATED);
-    adminRepository.save(adminToDeactivate);
+    // Flush before the token sweep, so the row update is never left to commit time (#1586 B-S1).
+    adminRepository.saveAndFlush(adminToDeactivate);
 
     // Revoke all active tokens for this admin
     int tokensRevoked = tokenRepository.deactivateAllTokensForAdmin(adminId);

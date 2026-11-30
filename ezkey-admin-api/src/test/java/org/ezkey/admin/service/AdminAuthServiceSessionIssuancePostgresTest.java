@@ -5,7 +5,8 @@
  * Licensed under the MIT License. See LICENSE file in the project root for full license information.
  *
  * Test: AdminAuthServiceSessionIssuancePostgresTest
- * Description: Session issuance re-reads admin, enrollment and tenant from PostgreSQL (#1586 C1, C4).
+ * Description: Session issuance re-reads admin, enrollment and tenant from PostgreSQL (#1586 C1, C4,
+ *   B-S1).
  */
 
 package org.ezkey.admin.service;
@@ -30,11 +31,14 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
+import org.ezkey.admin.config.AdminSecurityProperties;
 import org.ezkey.admin.config.AdminTokenRotationProperties;
 import org.ezkey.admin.dto.request.AdminLoginRequestDto;
 import org.ezkey.admin.dto.response.AdminLoginResponseDto;
 import org.ezkey.admin.exception.AdminAuthenticationException;
 import org.ezkey.admin.security.AdminPrincipal;
+import org.ezkey.audit.service.AuditLogService;
+import org.ezkey.audit.util.ClientContext;
 import org.ezkey.authattempt.domain.entity.AuthAttempt;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
 import org.ezkey.authattempt.service.AuthAttemptCreateLock;
@@ -50,6 +54,7 @@ import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
 import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.entity.Integration;
 import org.ezkey.integration.domain.entity.Tenant;
+import org.ezkey.integration.domain.repository.AdminTokenRepository;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
 import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.ezkey.integration.domain.repository.TenantRepository;
@@ -146,6 +151,40 @@ class AdminAuthServiceSessionIssuancePostgresTest {
     }
 
     @Bean
+    EnrollmentRevocationService enrollmentRevocationService(
+        EnrollmentRepository enrollmentRepository,
+        EzkeyAdminRepository adminRepository,
+        AdminTokenRepository adminTokenRepository,
+        IntegrationRepository integrationRepository,
+        AuthAttemptRepository authAttemptRepository) {
+      return new EnrollmentRevocationService(
+          enrollmentRepository,
+          adminRepository,
+          adminTokenRepository,
+          integrationRepository,
+          mock(AuditLogService.class),
+          authAttemptRepository);
+    }
+
+    @Bean
+    AdminProvisioningService adminProvisioningService(
+        TenantRepository tenantRepository,
+        EzkeyAdminRepository adminRepository,
+        IntegrationRepository integrationRepository,
+        EnrollmentRepository enrollmentRepository,
+        AdminTokenRepository adminTokenRepository) {
+      return new AdminProvisioningService(
+          tenantRepository,
+          adminRepository,
+          integrationRepository,
+          enrollmentRepository,
+          mock(AdminRecoveryService.class),
+          mock(SignatureService.class),
+          new AdminSecurityProperties(),
+          adminTokenRepository);
+    }
+
+    @Bean
     AuthAttemptCreateLock authAttemptCreateLock() {
       return new AuthAttemptCreateLock();
     }
@@ -204,10 +243,34 @@ class AdminAuthServiceSessionIssuancePostgresTest {
     }
   }
 
+  /**
+   * Lifecycle write that sweeps an administrator's tokens, with the row type it writes. The test
+   * holds those rows so that each login (inside issuance) and each write queue on the same lock.
+   */
+  enum SweepingWrite {
+    ENROLLMENT_REVOKE("ezkey_enrollment", "enrollment_id"),
+    ENROLLMENT_DEACTIVATE("ezkey_enrollment", "enrollment_id"),
+    ADMIN_DEACTIVATE("ezkey_admin", "admin_id");
+
+    private final String table;
+    private final String keyColumn;
+
+    SweepingWrite(String table, String keyColumn) {
+      this.table = table;
+      this.keyColumn = keyColumn;
+    }
+
+    Integer key(Seeded seeded) {
+      return this == ADMIN_DEACTIVATE ? seeded.adminId() : seeded.enrollmentId();
+    }
+  }
+
   private record Seeded(Integer adminId, String username, Integer enrollmentId, Integer tenantId) {}
 
   @Autowired private AdminAuthService authService;
   @Autowired private TenantService tenantService;
+  @Autowired private EnrollmentRevocationService revocationService;
+  @Autowired private AdminProvisioningService provisioningService;
   @Autowired private TenantRepository tenantRepository;
   @Autowired private IntegrationRepository integrationRepository;
   @Autowired private EnrollmentRepository enrollmentRepository;
@@ -361,6 +424,118 @@ class AdminAuthServiceSessionIssuancePostgresTest {
           .as("no live session survives the deactivation of tenant %s", seeded.tenantId())
           .isZero();
     }
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @EnumSource(SweepingWrite.class)
+  @DisplayName(
+      "B-S1: logins and enrollment or admin revocations in parallel never deadlock; the"
+          + " revocation succeeds and no session survives it")
+  void parallelLoginAndRevocationNeverDeadlock(SweepingWrite write) throws Exception {
+    Seeded actor = seed(EzkeyAdmin.AdminType.GLOBAL_ADMIN);
+    AdminPrincipal principal =
+        new AdminPrincipal(actor.adminId(), EzkeyAdmin.AdminType.GLOBAL_ADMIN, null, null);
+    List<Seeded> targets = new ArrayList<>();
+    for (int i = 0; i < PARALLEL_ROUNDS; i++) {
+      Seeded seeded = seed(EzkeyAdmin.AdminType.TENANT_ADMIN);
+      insertActiveSession(seeded);
+      targets.add(seeded);
+    }
+
+    ExecutorService pool = Executors.newFixedThreadPool(PARALLEL_ROUNDS * 2);
+    try (Connection blocker = dataSource.getConnection()) {
+      List<Future<AdminLoginResponseDto>> logins = new ArrayList<>();
+      for (Seeded seeded : targets) {
+        logins.add(pool.submit(() -> blockingLogin(seeded)));
+      }
+      List<Integer> attemptIds = new ArrayList<>();
+      for (Seeded seeded : targets) {
+        attemptIds.add(awaitPendingAttempt(seeded.enrollmentId()));
+      }
+
+      blocker.setAutoCommit(false);
+      try (PreparedStatement lock =
+          blocker.prepareStatement(
+              "SELECT 1 FROM "
+                  + write.table
+                  + " WHERE "
+                  + write.keyColumn
+                  + " = ANY (?) FOR UPDATE")) {
+        lock.setArray(
+            1,
+            blocker.createArrayOf(
+                "integer", targets.stream().map(write::key).toArray(Integer[]::new)));
+        lock.executeQuery().close();
+      }
+      List<Future<?>> revocations = new ArrayList<>();
+      for (int i = 0; i < targets.size(); i++) {
+        if (i % 2 == 0) {
+          accept(attemptIds.get(i));
+        } else {
+          revocations.add(revoke(pool, write, targets.get(i), principal));
+        }
+      }
+      awaitLockWaiters(PARALLEL_ROUNDS);
+      for (int i = 0; i < targets.size(); i++) {
+        if (i % 2 == 0) {
+          revocations.add(revoke(pool, write, targets.get(i), principal));
+        } else {
+          accept(attemptIds.get(i));
+        }
+      }
+      awaitLockWaiters(PARALLEL_ROUNDS * 2);
+      blocker.commit();
+
+      for (Future<?> revocation : revocations) {
+        try {
+          revocation.get(LOGIN_RESULT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (ExecutionException ex) {
+          throw new AssertionError(write + " failed: " + ex.getCause(), ex.getCause());
+        }
+      }
+      int issued = 0;
+      int refused = 0;
+      for (Future<AdminLoginResponseDto> login : logins) {
+        try {
+          login.get(LOGIN_RESULT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+          issued++;
+        } catch (ExecutionException ex) {
+          assertThat(hasSqlState(ex.getCause(), DEADLOCK_SQL_STATE))
+              .as("deadlock in %s", ex.getCause())
+              .isFalse();
+          assertThat(ex.getCause())
+              .as("only the generic 401 may refuse a login")
+              .isInstanceOf(AdminAuthenticationException.class);
+          refused++;
+        }
+      }
+      assertThat(issued).as("logins that won the row lock").isPositive();
+      assertThat(refused).as("logins that queued behind the revocation").isPositive();
+    } finally {
+      pool.shutdownNow();
+    }
+
+    for (Seeded seeded : targets) {
+      assertThat(activeTokenCount(seeded.adminId()))
+          .as("no live session survives %s of admin %s", write, seeded.adminId())
+          .isZero();
+    }
+  }
+
+  private Future<?> revoke(
+      ExecutorService pool, SweepingWrite write, Seeded seeded, AdminPrincipal principal) {
+    ClientContext context = new ClientContext("127.0.0.1", "issuance-test");
+    return pool.submit(() -> {
+      switch (write) {
+        case ENROLLMENT_REVOKE ->
+            revocationService.revoke(seeded.enrollmentId(), principal, "test", context, null);
+        case ENROLLMENT_DEACTIVATE ->
+            revocationService.deactivate(seeded.enrollmentId(), principal, "test", context, null);
+        case ADMIN_DEACTIVATE ->
+            assertThat(provisioningService.deactivateAdmin(seeded.adminId(), principal)).isTrue();
+      }
+      return null;
+    });
   }
 
   private Future<Boolean> deactivate(
