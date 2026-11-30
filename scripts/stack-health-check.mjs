@@ -359,16 +359,23 @@ function scoreJavaMelody(jm, thr, checks) {
     throw new Error(`Invalid httpErrorPctExclusions.pattern in thresholds: ${e.message}`);
   }
   const expectedErrorCaps = compileExpectedHttpErrorCaps(thr.httpErrorPctExpectedErrors);
+  const routeBands = compileHttpRouteBands(thr.httpRouteBands);
   const minHits = thr.httpErrorPct?.minHits ?? 20;
 
   for (const app of APPS) {
-    const http = (ranked[app]?.http || []).slice(0, 5);
+    const rankedHttp = ranked[app]?.http || [];
+    // Rows with a route band (long polls, floored login/cancel) are scored on their own bands
+    // only; the global latency bands look at the top 5 of the others (#1603).
+    const http = rankedHttp.filter((row) => !routeBandFor(row, routeBands)).slice(0, 5);
+    const banded = rankedHttp.filter((row) => routeBandFor(row, routeBands));
     const sql = (ranked[app]?.sql || []).slice(0, 5);
     const appMeta = jm.perApp?.[app] || {};
     const lastValue = appMeta.lastValue || {};
     const errorHits = appMeta.errorHits || 0;
 
-    const httpForErr = http.filter((row) => !exclPattern.test(row.name || ''));
+    const httpForErr = [...rankedHttp.slice(0, 5), ...banded]
+      .filter((row, idx, rows) => rows.indexOf(row) === idx)
+      .filter((row) => !exclPattern.test(row.name || ''));
     const topHttpMean = maxOf(http, 'mean');
     const topHttpMax = maxOf(http, 'maximum');
     const topHttpErrRow = httpForErr.reduce(
@@ -388,6 +395,28 @@ function scoreJavaMelody(jm, thr, checks) {
 
     pushCheck(checks, `jm.${app}.httpMean`, topHttpMean, thr.topHttpMeanMs, `Top HTTP mean ${topHttpMean} ms on ${app}`);
     pushCheck(checks, `jm.${app}.httpMax`, topHttpMax, thr.topHttpMaxMs, `Top HTTP max ${topHttpMax} ms on ${app}`);
+    for (const row of banded) {
+      const band = routeBandFor(row, routeBands);
+      const route = sanitize(row.name || '');
+      if (band.meanMs) {
+        pushCheck(
+          checks,
+          `jm.${app}.route.${band.id}.httpMean`,
+          Number(row.mean || 0),
+          band.meanMs,
+          `HTTP mean ${Number(row.mean || 0)} ms on ${route} (${app}, route band ${band.id})`,
+        );
+      }
+      if (band.maxMs) {
+        pushCheck(
+          checks,
+          `jm.${app}.route.${band.id}.httpMax`,
+          Number(row.maximum || 0),
+          band.maxMs,
+          `HTTP max ${Number(row.maximum || 0)} ms on ${route} (${app}, route band ${band.id})`,
+        );
+      }
+    }
     pushCheck(
       checks,
       `jm.${app}.httpErrorPct`,
@@ -409,7 +438,7 @@ function scoreJavaMelody(jm, thr, checks) {
     }
 
     perApp[app] = {
-      topHttp: http.map((r) => ({
+      topHttp: [...http, ...banded].map((r) => ({
         name: sanitize(r.name || ''),
         hits: r.hits,
         mean: r.mean,
@@ -432,6 +461,39 @@ function scoreJavaMelody(jm, thr, checks) {
     };
   }
   return { perApp, note: 'crypto-api is not in the JavaMelody collector application list' };
+}
+
+function compileHttpRouteBands(raw) {
+  if (!raw) return [];
+  if (!Array.isArray(raw)) {
+    throw new Error('Invalid httpRouteBands in thresholds: must be an array');
+  }
+  return raw.map((entry, idx) => {
+    const where = `httpRouteBands[${idx}]`;
+    const id = String(entry?.id || '').trim();
+    const pattern = String(entry?.pattern || '').trim();
+    if (!/^[a-z0-9-]+$/.test(id)) {
+      throw new Error(`Invalid ${where}.id in thresholds: lowercase letters, digits and dashes`);
+    }
+    if (!pattern) {
+      throw new Error(`Invalid ${where}.pattern in thresholds: must be non-empty`);
+    }
+    if (!entry.meanMs && !entry.maxMs) {
+      throw new Error(`Invalid ${where} in thresholds: needs meanMs and/or maxMs`);
+    }
+    let regex;
+    try {
+      regex = new RegExp(pattern, 'i');
+    } catch (e) {
+      throw new Error(`Invalid ${where}.pattern in thresholds: ${e.message}`);
+    }
+    return { id, regex, meanMs: entry.meanMs || null, maxMs: entry.maxMs || null };
+  });
+}
+
+function routeBandFor(row, routeBands) {
+  const name = String(row?.name || '');
+  return routeBands.find((band) => band.regex.test(name)) || null;
 }
 
 function compileExpectedHttpErrorCaps(raw) {

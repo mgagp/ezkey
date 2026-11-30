@@ -1202,5 +1202,79 @@ assert_eq "$jm_over_ec" "1" "over-cap cancel error rate still yields RED"
 jm_over_verdict="$(read_http_error_verdict "$JM_OVER_OUT/health.json")"
 assert_eq "$jm_over_verdict" "RED" "over-cap cancel error rate scores RED on jm.integration-api.httpErrorPct"
 
+# 15) Per-route latency bands (#1603): long polls and floored login/cancel are scored on their
+# own bands and leave the global ones; httpErrorPct still sees them.
+mk_route_fixture() {
+  local wait_max="$1" login_mean="$2" wait_err="$3"
+  cat >"$JM_FIXTURE/javamelody.curated.json" <<EOF
+{
+  "ranked": {
+    "admin-api": {
+      "http": [
+        { "name": "POST /api/v\$/admin/auth/passwordless-wait", "hits": 40, "mean": 60000, "maximum": ${wait_max}, "errorRatePct": ${wait_err} },
+        { "name": "POST /api/v\$/admin/auth/login", "hits": 40, "mean": ${login_mean}, "maximum": 2000, "errorRatePct": 0 },
+        { "name": "GET /api/v\$/admin/tenants", "hits": 40, "mean": 50, "maximum": 400, "errorRatePct": 0 }
+      ],
+      "sql": []
+    },
+    "auth-api": { "http": [], "sql": [] },
+    "integration-api": {
+      "http": [
+        { "name": "GET /api/v\$/auth-attempts/\$/wait", "hits": 40, "mean": 30000, "maximum": 121000, "errorRatePct": 0 }
+      ],
+      "sql": []
+    }
+  },
+  "perApp": {
+    "admin-api": { "errorHits": 0, "lastValue": { "waitingConnections": 0 } },
+    "auth-api": { "errorHits": 0, "lastValue": { "waitingConnections": 0 } },
+    "integration-api": { "errorHits": 0, "lastValue": { "waitingConnections": 0 } }
+  }
+}
+EOF
+}
+
+read_check_verdict() {
+  node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const c=(j.checks||[]).find((x)=>x.id===process.argv[2]); console.log(c?c.verdict:"MISSING");' "$1" "$2"
+}
+
+run_route_fixture() {
+  set +e
+  node "$ROOT/scripts/stack-health-check.mjs" \
+    --output-dir "$1" \
+    --jm-dir "$JM_FIXTURE" \
+    --jm-ok 1 \
+    --thresholds "$ROOT/config/quality-gate/thresholds.json" \
+    --allowlist "$ROOT/config/quality-gate/log-allowlist.txt" \
+    >"$1.log" 2>&1
+  set -e
+}
+
+JM_ROUTE_OK="$TMP/jm-route-ok"
+mk_route_fixture 121000 300 0
+run_route_fixture "$JM_ROUTE_OK"
+assert_eq "$(read_check_verdict "$JM_ROUTE_OK/health.json" jm.admin-api.httpMean)" "GREEN" \
+  "route bands: global admin httpMean ignores the long poll and the floored login"
+assert_eq "$(read_check_verdict "$JM_ROUTE_OK/health.json" jm.admin-api.httpMax)" "GREEN" \
+  "route bands: global admin httpMax ignores the long poll"
+assert_eq "$(read_check_verdict "$JM_ROUTE_OK/health.json" jm.admin-api.route.long-poll.httpMax)" "GREEN" \
+  "route bands: a 121 s passwordless-wait is GREEN on the long-poll band"
+assert_eq "$(read_check_verdict "$JM_ROUTE_OK/health.json" jm.admin-api.route.long-poll.httpMean)" "MISSING" \
+  "route bands: the long-poll band scores max only"
+assert_eq "$(read_check_verdict "$JM_ROUTE_OK/health.json" jm.integration-api.route.long-poll.httpMax)" "GREEN" \
+  "route bands: integration /wait uses the long-poll band"
+assert_eq "$(read_check_verdict "$JM_ROUTE_OK/health.json" jm.admin-api.route.login.httpMean)" "GREEN" \
+  "route bands: a 300 ms login mean is GREEN on the login band"
+
+JM_ROUTE_RED="$TMP/jm-route-red"
+mk_route_fixture 150000 1200 50
+run_route_fixture "$JM_ROUTE_RED"
+assert_eq "$(read_check_verdict "$JM_ROUTE_RED/health.json" jm.admin-api.route.long-poll.httpMax)" "RED" \
+  "route bands: a 150 s wait is RED on the long-poll band"
+assert_eq "$(read_check_verdict "$JM_ROUTE_RED/health.json" jm.admin-api.route.login.httpMean)" "RED" \
+  "route bands: a 1200 ms login mean is RED on the login band"
+assert_eq "$(read_check_verdict "$JM_ROUTE_RED/health.json" jm.admin-api.httpErrorPct)" "RED" \
+  "route bands: httpErrorPct still applies to the long-poll route"
+
 echo "passes=$pass fails=$fail"
 [[ "$fail" -eq 0 ]]
