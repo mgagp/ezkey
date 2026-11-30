@@ -208,4 +208,19 @@ public class AdminSecurityProperties {
   public void setLoginDecoyKey(String loginDecoyKey) {
     this.loginDecoyKey = loginDecoyKey;
   }
+
+  @Override
+  public String toString() {
+    return "AdminSecurityProperties[maxGlobalAdmins="
+        + maxGlobalAdmins
+        + ", minGlobalAdmins="
+        + minGlobalAdmins
+        + ", maxTenantAdminsPerTenant="
+        + maxTenantAdminsPerTenant
+        + ", minTenantAdminsPerTenant="
+        + minTenantAdminsPerTenant
+        + ", loginResponseFloorMs="
+        + loginResponseFloorMs
+        + ", loginDecoyKey=[PROTECTED]]";
+  }
 }
