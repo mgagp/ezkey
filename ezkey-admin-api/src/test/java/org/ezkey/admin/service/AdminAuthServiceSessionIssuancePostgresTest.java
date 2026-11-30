@@ -133,6 +133,8 @@ class AdminAuthServiceSessionIssuancePostgresTest {
     AdminAuthService.class,
     AdminAuthAttemptTxHelper.class,
     AdminLoginDecoy.class,
+    AdminLoginDecoyKey.class,
+    AdminSecurityProperties.class,
     AuthAttemptWaitService.class,
     EzkeyClockConfiguration.class,
     EntityEligibilityService.class,

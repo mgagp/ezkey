@@ -31,10 +31,13 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
+import org.ezkey.admin.config.AdminSecurityProperties;
 import org.ezkey.admin.config.AdminTokenRotationProperties;
 import org.ezkey.admin.dto.request.AdminLoginRequestDto;
 import org.ezkey.admin.dto.response.AdminLoginResponseDto;
@@ -110,9 +113,18 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     UNEXPECTED
   }
 
+  private static final String SHARED_DECOY_SECRET =
+      Base64.getEncoder()
+          .encodeToString(
+              new byte[] {
+                1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+                17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32
+              });
+
   private final EzkeyCoreProperties coreProperties = new EzkeyCoreProperties();
   private final AtomicLong sequence = new AtomicLong(1_000);
   private FakeClock clock;
+  private AuthAttemptService authAttemptService;
   private AdminAuthService adminAuthService;
 
   @BeforeEach
@@ -120,7 +132,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     clock = new FakeClock(Instant.now());
     AuthAttemptWaitService waitService =
         new AuthAttemptWaitService(authAttemptRepository, clock, clock::advance);
-    AuthAttemptService authAttemptService =
+    authAttemptService =
         new AuthAttemptService(
             authAttemptRepository,
             enrollmentRepository,
@@ -132,19 +144,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
             integrationRepository,
             createLock,
             clock);
-    AdminLoginDecoy loginDecoy =
-        new AdminLoginDecoy(authAttemptService, authAttemptRepository, clock, clock::advance);
-    adminAuthService =
-        new AdminAuthService(
-            adminRepository,
-            tokenRepository,
-            rotationProperties,
-            authAttemptService,
-            authAttemptRepository,
-            authAttemptTxHelper,
-            loginDecoy,
-            eligibilityService,
-            entityManager);
+    adminAuthService = replica(decoyKey(SHARED_DECOY_SECRET));
     lenient()
         .when(authAttemptRepository.reserveNextAuthAttemptId())
         .thenAnswer(invocation -> sequence.incrementAndGet());
@@ -377,6 +377,49 @@ class AdminAuthServiceLoginAntiEnumerationTest {
   }
 
   @Test
+  @DisplayName("replicas sharing the decoy key: wait and cancel on B end like a real attempt (R8)")
+  void decoyIssuedOnOneReplicaEndsLikeRealAttemptOnAnotherWithSharedKey() {
+    AdminAuthService replicaB = replica(decoyKey(SHARED_DECOY_SECRET));
+    when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
+    AdminLoginResponseDto decoy =
+        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", true, true));
+
+    long start = clock.millis();
+    AdminAuthenticationExpiredException failure =
+        assertThrows(
+            AdminAuthenticationExpiredException.class,
+            () ->
+                replicaB.waitForPasswordlessAuth(
+                    decoy.authAttemptId(), decoy.challengeCode(), decoy.waiterSecret()));
+
+    assertEquals(AdminAuthService.EXPIRED_MESSAGE, failure.getMessage());
+    assertTrue(clock.millis() - start >= 120 * ONE_SECOND_MS, "decoy ended before its expiry");
+    AdminLoginResponseDto second =
+        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, true));
+    replicaB.cancelPasswordlessAuth(second.authAttemptId(), second.waiterSecret());
+  }
+
+  @Test
+  @DisplayName("replicas with different decoy keys refuse each other's waiter secret (R8)")
+  void decoyIssuedOnOneReplicaIsRefusedByAnotherWithDifferentKey() {
+    byte[] otherSecret = new byte[32];
+    Arrays.fill(otherSecret, (byte) 7);
+    AdminAuthService replicaB = replica(decoyKey(Base64.getEncoder().encodeToString(otherSecret)));
+    when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
+    AdminLoginResponseDto decoy =
+        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, true));
+    long start = clock.millis();
+
+    assertThrows(
+        AdminAuthenticationException.class,
+        () -> replicaB.waitForPasswordlessAuth(decoy.authAttemptId(), null, decoy.waiterSecret()));
+    assertThrows(
+        AdminAuthenticationException.class,
+        () -> replicaB.cancelPasswordlessAuth(decoy.authAttemptId(), decoy.waiterSecret()));
+    assertEquals(0L, clock.millis() - start);
+  }
+
+  @Test
   @DisplayName("cancelled decoy: cancel succeeds and a later wait ends expired at once")
   void cancelledDecoyEndsExpiredLikeCancelledRealAttempt() {
     when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
@@ -515,6 +558,28 @@ class AdminAuthServiceLoginAntiEnumerationTest {
         new MockHttpServletRequest("POST", "/api/v1/admin/auth/passwordless-wait");
     return new AuthenticationExceptionHandler()
         .handleAdminAuthenticationException(failure, request);
+  }
+
+  private AdminAuthService replica(AdminLoginDecoyKey decoyKey) {
+    AdminLoginDecoy loginDecoy =
+        new AdminLoginDecoy(
+            authAttemptService, authAttemptRepository, clock, clock::advance, decoyKey);
+    return new AdminAuthService(
+        adminRepository,
+        tokenRepository,
+        rotationProperties,
+        authAttemptService,
+        authAttemptRepository,
+        authAttemptTxHelper,
+        loginDecoy,
+        eligibilityService,
+        entityManager);
+  }
+
+  private static AdminLoginDecoyKey decoyKey(String base64Secret) {
+    AdminSecurityProperties properties = new AdminSecurityProperties();
+    properties.setLoginDecoyKey(base64Secret);
+    return new AdminLoginDecoyKey(properties, Optional.empty());
   }
 
   private void stubPendingRealAttempt() {

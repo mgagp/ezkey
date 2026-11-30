@@ -32,6 +32,7 @@ tenant and integration management, enrollment lifecycle, and audit log chain. It
 | `ezkey.admin-operations.rate-limit.enabled` | — | `true` | optionnel |
 | `ezkey.runtime.require-rate-limits` | `EZKEY_RUNTIME_REQUIRE_RATE_LIMITS` | `false` (Lightsail compose: `true`) | recommandé [prod] |
 | `ezkey.security.admin.max-global-admins` | — | `3` | optionnel |
+| `ezkey.security.admin.login-decoy-key` | `EZKEY_ADMIN_LOGIN_DECOY_KEY` | *(empty: derived from the audit HMAC key)* | optionnel |
 | `ezkey.admin.bootstrap.export.enabled` | — | `false` | optionnel |
 | `ezkey.trusted-proxies.required` | — | `false` | optionnel [prod] |
 | `ezkey.trusted-proxies.cidrs` | — | *(empty list)* | optionnel |
@@ -238,7 +239,7 @@ M2M create/wait limits live on [ezkey-integration-api](../ezkey-integration-api/
 
 **Description:** hard caps on Global Admin and Tenant Admin count. Prevent accidental lockout
 (min floor) and excessive privilege proliferation (max cap). Also holds the admin login response
-floor.
+floor and the source of the login decoy key.
 
 **Defined in:** `AdminSecurityProperties`
 
@@ -249,6 +250,7 @@ floor.
 | `ezkey.security.admin.max-tenant-admins-per-tenant` | `int` | `3` | optionnel | Maximum Tenant Admins per tenant. |
 | `ezkey.security.admin.min-tenant-admins-per-tenant` | `int` | `1` | optionnel | Minimum Tenant Admins per tenant; deactivation blocked below this floor. |
 | `ezkey.security.admin.login-response-floor-ms` | `long` | `250` | optionnel | Minimum time before `POST /api/v1/admin/auth/login` answers, so a real pending login and the decoy for a refused one take the same time (#1586 R4). `0` disables it. See [`SECURITY_POSTURE.md`](../docs/SECURITY_POSTURE.md). |
+| `ezkey.security.admin.login-decoy-key` | `String` (Base64) | *(empty)* | optionnel | Secret the login decoy key is derived from (HKDF-SHA256, decoy-specific label), Base64 of at least 32 bytes; env `EZKEY_ADMIN_LOGIN_DECOY_KEY`. Every admin-api replica must get the same value, so a decoy issued by one replica ends on another like a real attempt (#1586 R8). A value that does not decode to 32 bytes stops startup. Empty: derived from the audit HMAC key (`ezkey.audit.integrity.hmac-key-file`, shared by the replicas through the secrets volume); without an active audit key, a per-process key and a startup `WARN`. Never logged. See [`docker/README-HA.md`](../docker/README-HA.md). |
 
 ---
 

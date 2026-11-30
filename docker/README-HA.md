@@ -108,6 +108,27 @@ replicas. Crypto API is excluded. See [`README.md`](README.md) § JavaMelody col
 - **Instance ID**: `admin-api-2` (for logging)
 - **Access**: Via HAProxy on port 9080
 
+#### Shared login decoy key (#1586 R8)
+
+HAProxy may send an administrator's `POST /login` to one replica and the following
+`passwordless-wait` or cancel to the other, with no session affinity. A login refused before MFA
+gets a decoy whose waiter secret is sealed with an HMAC key, so both replicas must hold the same
+key or the second one answers `401` where a real attempt waits (an enumeration oracle).
+
+- `EZKEY_ADMIN_LOGIN_DECOY_KEY` (in `docker/.env`, Base64 of at least 32 bytes, for example
+  `openssl rand -base64 32`) is passed by `docker-compose.ha.yml` to both `admin-api-1` and
+  `admin-api-2`. Never commit the value.
+- Left blank, each replica derives the key from the audit HMAC key
+  (`/etc/ezkey/secrets/audit-hmac.key` on the shared `encryption-secrets-ha` volume), so the
+  replicas still agree.
+- Check the startup log of each replica: `Admin login decoy key derived from source CONFIGURED`
+  or `AUDIT_HMAC_KEY`. A `WARN` "Admin login decoy key is local to this process" means the
+  replicas do not share it.
+
+Details: `ezkey.security.admin.login-decoy-key` in
+[`ezkey-admin-api/CONFIGURATION.md`](../ezkey-admin-api/CONFIGURATION.md) and the #1586 R8 entry
+in [`docs/SECURITY_POSTURE.md`](../docs/SECURITY_POSTURE.md).
+
 ### Auth API Instances
 
 #### Auth API Instance 1 (auth-api-1)

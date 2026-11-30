@@ -7,6 +7,7 @@
 
 package org.ezkey.audit.integrity;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -21,6 +22,7 @@ import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.Base64;
 import org.ezkey.audit.domain.ApiName;
 import org.ezkey.audit.domain.EventStatus;
@@ -84,6 +86,38 @@ class AuditHmacServiceTest {
     disabledService.init();
 
     assertFalse(disabledService.isActive());
+  }
+
+  @Test
+  void deriveKey_sameKeyFileAndLabelGiveSameBytesAcrossInstances() {
+    AuditHmacService otherReplica = new AuditHmacService(properties);
+    otherReplica.init();
+
+    byte[] derived = service.deriveKey("purpose/v1", 32).orElseThrow();
+
+    assertEquals(32, derived.length);
+    assertArrayEquals(derived, otherReplica.deriveKey("purpose/v1", 32).orElseThrow());
+  }
+
+  @Test
+  void deriveKey_isBoundToLabelAndNeverTheRawKey() throws Exception {
+    byte[] rawKey =
+        Base64.getDecoder().decode(Files.readString(Path.of(properties.getHmacKeyFile())).trim());
+
+    byte[] derived = service.deriveKey("purpose/v1", 32).orElseThrow();
+
+    assertFalse(Arrays.equals(rawKey, derived));
+    assertFalse(Arrays.equals(derived, service.deriveKey("other-purpose/v1", 32).orElseThrow()));
+  }
+
+  @Test
+  void deriveKey_whenInactive_returnsEmpty() {
+    AuditHmacProperties disabled = new AuditHmacProperties();
+    disabled.setEnabled(false);
+    AuditHmacService disabledService = new AuditHmacService(disabled);
+    disabledService.init();
+
+    assertTrue(disabledService.deriveKey("purpose/v1", 32).isEmpty());
   }
 
   @Test

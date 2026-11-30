@@ -14,7 +14,6 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -41,18 +40,19 @@ import org.springframework.stereotype.Component;
  *
  * <p>The decoy takes its id from the auth-attempt sequence, its challenge code from the real
  * generator and its expiry from the real TTL rule. No row is written: the waiter secret seals the
- * expiry and the challenge code under a per-process HMAC key, so {@code passwordless-wait} and
- * {@code passwordless-cancel} recognise the decoy and end it like an attempt nobody answers: same
- * wait window, same final status, same checks on the waiter secret and the challenge code. A new
- * login for the same username supersedes the live decoy, as a new attempt replaces the live one of
- * a real administrator: the waiting client sees it expire at its next poll (#1586 R3).
+ * expiry and the challenge code under an HMAC key that every replica shares ({@link
+ * AdminLoginDecoyKey}, #1586 R8), so {@code passwordless-wait} and {@code passwordless-cancel}
+ * recognise the decoy and end it like an attempt nobody answers: same wait window, same final
+ * status, same checks on the waiter secret and the challenge code. A new login for the same
+ * username supersedes the live decoy, as a new attempt replaces the live one of a real
+ * administrator: the waiting client sees it expire at its next poll (#1586 R3).
  *
- * <p><b>Known limits</b> (recorded in {@code docs/SECURITY_POSTURE.md}): the key lives in one
- * process, so a decoy issued by one replica answers 401 on another one and a restart invalidates
- * outstanding decoys; the decoy follows only the client's challenge flag, not a stored per-admin
- * challenge policy; a cancelled or live decoy is remembered in memory only, until it expires, and
- * past 10,000 usernames with a live decoy a new name is not tracked, so it cannot be superseded. —
- * Coordination
+ * <p><b>Known limits</b> (recorded in {@code docs/SECURITY_POSTURE.md}): without a shared key the
+ * key lives in one process, so a decoy issued by one replica answers 401 on another one and a
+ * restart invalidates outstanding decoys; the decoy follows only the client's challenge flag, not a
+ * stored per-admin challenge policy; a cancelled or live decoy is remembered in the memory of the
+ * replica that saw the cancel or the login, until it expires, and past 10,000 usernames with a live
+ * decoy a new name is not tracked, so it cannot be superseded. — Coordination
  *
  * @since 2026
  */
@@ -83,25 +83,25 @@ public class AdminLoginDecoy {
   private final Map<String, Live> liveByName = new ConcurrentHashMap<>();
 
   /**
-   * Creates the decoy with a fresh per-process key.
+   * Creates the decoy.
    *
    * @param authAttemptService source of the challenge generator and the TTL rule
    * @param authAttemptRepository source of the auth-attempt id sequence
    * @param clock time source shared with the wait loop
    * @param sleeper pause between polls
+   * @param decoyKey key that seals the waiter secret, shared by the replicas
    */
   public AdminLoginDecoy(
       AuthAttemptService authAttemptService,
       AuthAttemptRepository authAttemptRepository,
       Clock clock,
-      Sleeper sleeper) {
+      Sleeper sleeper,
+      AdminLoginDecoyKey decoyKey) {
     this.authAttemptService = authAttemptService;
     this.authAttemptRepository = authAttemptRepository;
     this.clock = clock;
     this.sleeper = sleeper;
-    byte[] keyBytes = new byte[32];
-    new SecureRandom().nextBytes(keyBytes);
-    this.key = new SecretKeySpec(keyBytes, HMAC_ALGORITHM);
+    this.key = decoyKey.hmacKey();
   }
 
   /** How a decoy wait ends; mapped by the caller to the same exceptions as a real attempt. */

@@ -92,6 +92,16 @@ public class AdminSecurityProperties {
   private long loginResponseFloorMs = 250L;
 
   /**
+   * Base64 secret of at least 32 bytes from which the login decoy key is derived.
+   *
+   * <p>Every admin-api replica must receive the same value (environment variable {@code
+   * EZKEY_ADMIN_LOGIN_DECOY_KEY}), so a decoy issued by one replica ends on another one like a real
+   * attempt. Blank: the key is derived from the audit HMAC key, or drawn per process with a startup
+   * warning when that key is not active (#1586 R8).
+   */
+  private String loginDecoyKey;
+
+  /**
    * Gets the maximum number of global administrators.
    *
    * @return the maximum number of global administrators
@@ -179,5 +189,23 @@ public class AdminSecurityProperties {
    */
   public void setLoginResponseFloorMs(long loginResponseFloorMs) {
     this.loginResponseFloorMs = loginResponseFloorMs;
+  }
+
+  /**
+   * Gets the shared login decoy secret.
+   *
+   * @return the Base64 secret, or null when not configured
+   */
+  public String getLoginDecoyKey() {
+    return loginDecoyKey;
+  }
+
+  /**
+   * Sets the shared login decoy secret.
+   *
+   * @param loginDecoyKey Base64 secret of at least 32 bytes; blank leaves it unset
+   */
+  public void setLoginDecoyKey(String loginDecoyKey) {
+    this.loginDecoyKey = loginDecoyKey;
   }
 }
