@@ -17,6 +17,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
 import java.util.List;
@@ -32,6 +33,7 @@ import org.ezkey.admin.security.AdminCsrfTokenService;
 import org.ezkey.admin.security.AdminLoginResponseFloor;
 import org.ezkey.admin.security.AdminRateLimitFilter;
 import org.ezkey.admin.security.AdminSessionCookieService;
+import org.ezkey.admin.security.AdminWaitLimiter;
 import org.ezkey.admin.service.AdminAuthService;
 import org.ezkey.admin.service.AdminProvisioningService;
 import org.ezkey.admin.service.QrCodePayloadService;
@@ -87,7 +89,8 @@ class AdminAuthControllerActivationTest {
             sessionCookieService,
             csrfTokenService,
             qrCodePayloadService,
-            new AdminLoginResponseFloor(Clock.systemUTC(), _ -> {}, new AdminSecurityProperties()));
+            new AdminLoginResponseFloor(Clock.systemUTC(), _ -> {}, new AdminSecurityProperties()),
+            new AdminWaitLimiter(new AdminSecurityProperties(), new SimpleMeterRegistry()));
     when(httpRequest.getRemoteAddr()).thenReturn("127.0.0.1");
   }
 

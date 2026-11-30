@@ -18,6 +18,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Clock;
@@ -45,6 +46,7 @@ import org.ezkey.admin.security.AdminCsrfTokenService;
 import org.ezkey.admin.security.AdminLoginResponseFloor;
 import org.ezkey.admin.security.AdminRateLimitFilter;
 import org.ezkey.admin.security.AdminSessionCookieService;
+import org.ezkey.admin.security.AdminWaitLimiter;
 import org.ezkey.admin.service.AdminAuthService;
 import org.ezkey.admin.service.AdminProvisioningService;
 import org.ezkey.admin.service.AdminRecoveryService;
@@ -113,7 +115,8 @@ class AdminAuthControllerPasswordlessAuditTest {
             new AdminLoginResponseFloor(
                 Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
                 floorPauses::add,
-                new AdminSecurityProperties()));
+                new AdminSecurityProperties()),
+            new AdminWaitLimiter(new AdminSecurityProperties(), new SimpleMeterRegistry()));
     when(browserSessionCookieProperties.isBrowserSessionCookieEnabled()).thenReturn(false);
     when(httpRequest.getHeader("X-Forwarded-For")).thenReturn(null);
     when(httpRequest.getRemoteAddr()).thenReturn("127.0.0.1");

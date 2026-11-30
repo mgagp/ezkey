@@ -34,6 +34,7 @@ import org.ezkey.admin.security.AdminCsrfTokenService;
 import org.ezkey.admin.security.AdminLoginResponseFloor;
 import org.ezkey.admin.security.AdminRateLimitFilter;
 import org.ezkey.admin.security.AdminSessionCookieService;
+import org.ezkey.admin.security.AdminWaitLimiter;
 import org.ezkey.admin.service.AdminAuthService;
 import org.ezkey.admin.service.AdminProvisioningService;
 import org.ezkey.admin.service.AdminRecoveryService;
@@ -101,7 +102,8 @@ class AdminPasswordlessCancelThenRetryMockMvcTest {
             csrfTokenService,
             new org.ezkey.admin.service.QrCodePayloadService(
                 new org.ezkey.config.QrCodeProperties()),
-            new AdminLoginResponseFloor(Clock.systemUTC(), _ -> {}, new AdminSecurityProperties()));
+            new AdminLoginResponseFloor(Clock.systemUTC(), _ -> {}, new AdminSecurityProperties()),
+            new AdminWaitLimiter(new AdminSecurityProperties(), new SimpleMeterRegistry()));
 
     when(browserSessionCookieProperties.isBrowserSessionCookieEnabled()).thenReturn(false);
     when(adminRepository.findByUsername(anyString())).thenReturn(java.util.Optional.empty());

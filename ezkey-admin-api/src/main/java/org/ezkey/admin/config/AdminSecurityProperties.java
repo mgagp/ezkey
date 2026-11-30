@@ -27,6 +27,8 @@ import org.springframework.stereotype.Component;
  * ezkey.security.admin.max-tenant-admins-per-tenant=3
  * ezkey.security.admin.min-tenant-admins-per-tenant=1
  * ezkey.security.admin.login-response-floor-ms=250
+ * ezkey.security.admin.max-concurrent-waits=100
+ * ezkey.security.admin.max-concurrent-waits-per-ip=10
  * </pre>
  *
  * <p><b>Security Rationale:</b>
@@ -101,6 +103,26 @@ public class AdminSecurityProperties {
    * warning when that key is not active (#1586 R8).
    */
   private String loginDecoyKey;
+
+  /**
+   * Maximum number of admin login waits (blocking {@code POST /login} and {@code POST
+   * /passwordless-wait}) running at once in this process.
+   *
+   * <p>Default: 100, a third of the Admin API's {@code server.tomcat.threads.max=300}, so waits
+   * never take the threads every other route needs. Each wait keeps a request thread for up to the
+   * attempt TTL; beyond the cap the request gets HTTP 429 before any lookup (#1603). {@code 0}
+   * disables it.
+   */
+  private int maxConcurrentWaits = 100;
+
+  /**
+   * Maximum number of admin login waits running at once for one client IP in this process.
+   *
+   * <p>Default: 10. An administrator needs one wait at a time; ten leaves room for a few
+   * administrators behind one NAT while one source cannot take the whole global cap (#1603). {@code
+   * 0} disables it.
+   */
+  private int maxConcurrentWaitsPerIp = 10;
 
   /**
    * Gets the maximum number of global administrators.
@@ -210,6 +232,42 @@ public class AdminSecurityProperties {
     this.loginDecoyKey = loginDecoyKey;
   }
 
+  /**
+   * Gets the global cap on concurrent admin login waits.
+   *
+   * @return the cap; 0 when disabled
+   */
+  public int getMaxConcurrentWaits() {
+    return maxConcurrentWaits;
+  }
+
+  /**
+   * Sets the global cap on concurrent admin login waits.
+   *
+   * @param maxConcurrentWaits the cap; 0 disables it
+   */
+  public void setMaxConcurrentWaits(int maxConcurrentWaits) {
+    this.maxConcurrentWaits = maxConcurrentWaits;
+  }
+
+  /**
+   * Gets the per-IP cap on concurrent admin login waits.
+   *
+   * @return the cap; 0 when disabled
+   */
+  public int getMaxConcurrentWaitsPerIp() {
+    return maxConcurrentWaitsPerIp;
+  }
+
+  /**
+   * Sets the per-IP cap on concurrent admin login waits.
+   *
+   * @param maxConcurrentWaitsPerIp the cap; 0 disables it
+   */
+  public void setMaxConcurrentWaitsPerIp(int maxConcurrentWaitsPerIp) {
+    this.maxConcurrentWaitsPerIp = maxConcurrentWaitsPerIp;
+  }
+
   @Override
   public String toString() {
     return "AdminSecurityProperties[maxGlobalAdmins="
@@ -222,6 +280,10 @@ public class AdminSecurityProperties {
         + minTenantAdminsPerTenant
         + ", loginResponseFloorMs="
         + loginResponseFloorMs
+        + ", maxConcurrentWaits="
+        + maxConcurrentWaits
+        + ", maxConcurrentWaitsPerIp="
+        + maxConcurrentWaitsPerIp
         + ", loginDecoyKey=[PROTECTED]]";
   }
 }
