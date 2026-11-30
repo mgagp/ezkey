@@ -124,10 +124,14 @@ INTRODUCED → ENABLED → PRIMARY → ENABLED → DISABLED
      stack trace, next to `TinkKeyManager`'s CAS WARN; promotion retries on the next tick, rotation
      on the next scheduled run (daily by default). No `REENCRYPTION_FAILED` audit event and no
      dedicated audit type: the lost attempt is only in the application log, accepted because it
-     has no consequence (#1018). A persistence failure that `TinkKeyManager` also wraps as
-     `KeysetCasConflictException` (database outage, missing master AEAD) keeps its ERROR log (plus
-     `REENCRYPTION_FAILED` for the rotation job), and a failed blob reload after a lost race logs
-     an ERROR from `TinkKeyManager`
+     has no consequence (#1018). A failed blob reload after a lost race logs an ERROR from
+     `TinkKeyManager`
+   - Any other persist failure (database outage, missing master AEAD, null save) is not a race:
+     `TinkKeyManager` logs it at ERROR, discards staging and reloads the same way, then throws
+     `IOException`, never `KeysetCasConflictException`. `POST /rotate` answers 500 with a
+     `REENCRYPTION_FAILED` / `ERROR` audit row (not 409 "Retry is safe"); the scheduled jobs keep
+     their ERROR log and audit row, and promotion rolls its tick back quietly instead of letting
+     the exception escape the scheduler (#1506)
 
 5. **Database metadata synchronization** (same outer transaction as the blob flush when using
    `KeyRotationService.introduceNewKey` / promote paths)
@@ -163,6 +167,13 @@ Configure alerts for:
 - Database sync failure
 - Missing audit logs
 - Keyset blob persist failure (a lost CAS race alone is a WARN, not an alert; see step 4)
+
+During a keyset storage outage the pending-key promotion job backs off on each node: the first
+failure retries on the next tick (every 5 s by default), the second after 1 minute, then every 5 minutes until a tick
+succeeds (one INFO line marks the recovery). Expect one `KEY_PROMOTED_PRIMARY` / `ERROR` audit row
+and one ERROR line per attempt, about 300 a day per node instead of about 17,000 (#1536). The state
+is in memory per node: a restart, or the other node of a two-node HA pair, may try sooner. A failed
+scheduled rotation logs one ERROR and one `REENCRYPTION_FAILED` row and rolls back quietly (#1537).
 
 ### Manual Key Rotation
 
@@ -443,7 +454,7 @@ landed) is a thin operator tool only — never a silent file cache.
 2. **Resolve Root Cause**
    - Database connectivity issues → Fix connection
    - Decryption errors → Verify old key is still enabled
-   - Timeout → Increase `max-duration-minutes`
+   - Timeout → Increase `max-duration-minutes` (at most 180, #1431)
 
 3. **Resume Batch**
    ```bash

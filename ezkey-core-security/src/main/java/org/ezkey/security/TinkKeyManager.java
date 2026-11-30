@@ -23,9 +23,13 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import org.ezkey.config.TinkProperties;
@@ -84,6 +88,9 @@ public class TinkKeyManager implements KeyManagementOperations {
    */
   private static final long DATABASE_CHECK_INTERVAL_MS = 5000;
 
+  /** Longest wait for the version check that runs before an overdue encrypt (#1551). */
+  static final long PRE_ENCRYPT_CHECK_WAIT_MS = 2000;
+
   private final TinkProperties properties;
   private final KeysetBlobRepository keysetBlobRepository;
 
@@ -122,6 +129,9 @@ public class TinkKeyManager implements KeyManagementOperations {
 
   /** Prevents overlapping async keyset version checks. */
   private final AtomicBoolean keysetCheckScheduled = new AtomicBoolean(false);
+
+  /** Last scheduled version check, awaited by an encrypt while it runs (#1551). */
+  private volatile Future<?> pendingKeysetCheck;
 
   /**
    * Set when a tick finds a newer blob that cannot be loaded (legacy/corrupt). Cache is kept;
@@ -486,29 +496,27 @@ public class TinkKeyManager implements KeyManagementOperations {
    * <p>Version checks and reloads run outside the read lock so encrypt/decrypt hot paths stay
    * concurrent. Reload acquires the write lock only when a newer keyset is detected.
    */
-  private void scheduleKeysetVersionCheckIfDue() {
-    if (CHECKING_DATABASE.get()) {
-      return;
-    }
-
+  private Future<?> scheduleKeysetVersionCheckIfDue() {
     long now = System.currentTimeMillis();
-    if ((now - lastDatabaseCheckTime) < databaseCheckIntervalMs()) {
-      return;
+    if (CHECKING_DATABASE.get() // never wait on the check thread from the check thread
+        || (now - lastDatabaseCheckTime) < databaseCheckIntervalMs()
+        || !keysetCheckScheduled.compareAndSet(false, true)) {
+      return CHECKING_DATABASE.get() ? null : pendingKeysetCheck; // in flight or just run (#1551)
     }
-    if (!keysetCheckScheduled.compareAndSet(false, true)) {
-      return;
-    }
-
     lastDatabaseCheckTime = now;
-    keysetCheckExecutor.execute(() -> {
+    CompletableFuture<Void> done = new CompletableFuture<>();
+    pendingKeysetCheck = done;
+    keysetCheckExecutor.execute(() -> { // execute: a failure still reaches the thread's handler
       try {
         CHECKING_DATABASE.set(true);
         checkAndReloadKeysetIfNeeded();
       } finally {
         CHECKING_DATABASE.set(false);
         keysetCheckScheduled.set(false);
+        done.complete(null);
       }
     });
+    return done;
   }
 
   private void checkAndReloadKeysetIfNeeded() {
@@ -620,6 +628,46 @@ public class TinkKeyManager implements KeyManagementOperations {
     return false;
   }
 
+  /**
+   * Runs the keyset version check synchronously on the caller thread (#1431).
+   *
+   * <p>The routine check only runs, asynchronously, on an encrypt or decrypt call ({@link
+   * #getAeadPrimitive()}), so a node with no crypto traffic keeps a stale primary after a peer
+   * promoted a new key. Re-encryption reads the primary to name a batch's target key, so it
+   * refreshes first. Costs one version query when the keyset is current.
+   */
+  @Override
+  public void refreshKeysetIfStale() {
+    if (!isInitialized() || CHECKING_DATABASE.get()) {
+      return;
+    }
+    CHECKING_DATABASE.set(true);
+    try {
+      checkAndReloadKeysetIfNeeded();
+    } finally {
+      CHECKING_DATABASE.set(false);
+    }
+  }
+
+  /**
+   * Before an encrypt, waits (bounded) for an overdue or in-flight version check so an idle node
+   * does not encrypt under a replaced primary (#1551); query on the check thread; fail-open + WARN.
+   */
+  void refreshKeysetBeforeEncryptIfOverdue() {
+    Future<?> check = isInitialized() ? scheduleKeysetVersionCheckIfDue() : null;
+    if (check == null || check.isDone()) {
+      return;
+    }
+    try {
+      check.get(PRE_ENCRYPT_CHECK_WAIT_MS, TimeUnit.MILLISECONDS);
+    } catch (TimeoutException | ExecutionException e) {
+      pendingKeysetCheck = pendingKeysetCheck == check ? null : pendingKeysetCheck; // wait once
+      logger.warn("Keyset check before encrypt incomplete, using cached keyset: {}", e.toString());
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+  }
+
   public long getCurrentPrimaryKeyId() {
     keysetLock.readLock().lock();
     try {
@@ -729,7 +777,8 @@ public class TinkKeyManager implements KeyManagementOperations {
   private KeysetHandle generateKeyset() throws GeneralSecurityException {
     logger.info("🆕 Generating new keyset...");
     var template = getKeyTemplate();
-    KeysetHandle newKeyset = KeysetHandle.generateNew(template);
+    KeysetHandle newKeyset =
+        KeysetHandle.generateNew(template.toParameters(), RegistryConfiguration.get());
     logger.info(
         "✅ New keyset generated (primary kid: {})",
         Long.toUnsignedString(getUnsignedPrimaryKeyId(newKeyset)));
@@ -1004,8 +1053,11 @@ public class TinkKeyManager implements KeyManagementOperations {
    * @param stagingHandle candidate keyset (not yet live)
    * @param updatedBy audit label for the blob row
    * @throws GeneralSecurityException if serialization fails
-   * @throws IOException if persistence fails
-   * @throws IllegalStateException on CAS loss after reload (fail closed)
+   * @throws IOException if persistence fails for any reason other than a lost CAS race (database
+   *     outage, missing master AEAD, repository contract violation); logged at ERROR so the
+   *     operator sees a failure, not a retryable conflict (#1506)
+   * @throws KeysetCasConflictException only when the cause is an {@link
+   *     OptimisticLockingFailureException} (a concurrent writer won; retry is safe)
    */
   private void casInstallStagingHandle(KeysetHandle stagingHandle, String updatedBy)
       throws GeneralSecurityException, IOException {
@@ -1022,14 +1074,24 @@ public class TinkKeyManager implements KeyManagementOperations {
           stagingHandle, flushedVersion, previousLive, expectedVersion, updatedBy);
     } catch (DataAccessException | IllegalStateException e) {
       // Invariant 3 / Q4: discard staging, reload blob, fail closed — no orphan primary.
-      // OptimisticLockingFailureException is a DataAccessException subclass.
-      // Ordinary concurrent loser under Hibernate @Version — WARN, not ERROR (#961 Lot 3).
-      logger.warn(
-          "CAS failed for keyset mutation ({}). Discarding staging handle and reloading blob."
-              + " Expected version was {}. Error: {}",
-          updatedBy,
-          expectedVersion,
-          e.getMessage());
+      // Only a real optimistic-lock loss is a benign race (WARN, #961 Lot 3); any other failure
+      // (database outage, missing master AEAD, null save) is an operational error (#1506).
+      boolean lostCasRace = e instanceof OptimisticLockingFailureException;
+      if (lostCasRace) {
+        logger.warn(
+            "CAS failed for keyset mutation ({}). Discarding staging handle and reloading blob."
+                + " Expected version was {}. Error: {}",
+            updatedBy,
+            expectedVersion,
+            e.getMessage());
+      } else {
+        logger.error(
+            "Keyset persist failed for mutation ({}). Discarding staging handle and reloading"
+                + " blob. Expected version was {}. Error: {}",
+            updatedBy,
+            expectedVersion,
+            e.getMessage());
+      }
       try {
         if (!loadKeysetFromDatabaseUnlocked()) {
           logger.error(
@@ -1047,6 +1109,14 @@ public class TinkKeyManager implements KeyManagementOperations {
             reloadError.getMessage());
         this.keysetHandle = previousLive;
         this.databaseKeysetVersion = expectedVersion;
+      }
+      if (!lostCasRace) {
+        // IOException (not IllegalStateException) so no caller falls into the generic
+        // IllegalStateException → 409 mapping; POST /rotate answers 500 with an audit row.
+        // Operator-facing wording (the Admin API echoes it in the 500 body); updatedBy and the
+        // cause stay in the ERROR log above.
+        throw new IOException(
+            "The encryption keyset could not be saved; the keyset was not changed", e);
       }
       throw new KeysetCasConflictException(
           "Keyset mutation CAS failed (updatedBy="

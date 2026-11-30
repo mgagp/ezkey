@@ -131,6 +131,7 @@ jobs:
             mobile:
               - 'ezkey_mobile/**'
               - '.github/workflows/ezkey-mobile-unit-tests.yml'
+              - '.github/actions/android-ndk/**'
             # iOS native surface only (macOS runner); JS-only changes do not need it.
             mobile-ios:
               - 'ezkey_mobile/ios/**'
@@ -392,6 +393,11 @@ jobs:
 
       - name: Unit tests (H2; exclude ezkey-tests)
         run: mvn -B -ntp test -pl '!ezkey-tests'
+
+      # #757 item 5: the one stack-free class in ezkey-tests (ShedLock replica mapping used by
+      # the quality gate's kill proof); the rest of the module needs the Docker stack.
+      - name: ShedLock replica-mapping unit test (stack-free, #757)
+        run: mvn -B -ntp test -pl ezkey-tests -Dtest=ShedLockTestHelperMappingTest
 
       - name: Bootstrap-init idempotency (null-token / disabled → exit 0)
         run: bash docker/bootstrap-init/bootstrap-init-idempotent-test.sh
@@ -723,7 +729,7 @@ jobs:
         run: ./scripts/ci-connector-scenarios.sh
 
   # Quality-gate helpers (HA fake-docker + secret allowlist) — no Docker stack / Maven.
-  # Patrick #904: dedicated job so pipefail / #747 detect regressions are not buried in backend.
+  # Patrick #904: dedicated job so pipefail / proof-path regressions are not buried in backend.
   quality-gate:
     name: quality-gate
     needs: changes

@@ -8,6 +8,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+# quality-gate.sh runs below write their run dirs here, not under logs/quality-gate/.
+export QUALITY_GATE_OUTPUT_DIR="$TMP/qg-runs"
 
 # Early Bash >= 4 guard (must run before declare -A; parses under Bash 3.2).
 # Same check lives in scripts/lib/quality-gate-ha.sh (auto-runs when sourced alone).
@@ -29,8 +31,23 @@ set -euo pipefail
 STATE="${FAKE_DOCKER_STATE:?}"
 cmd="${1:-}"; shift || true
 case "$cmd" in
+  ps)
+    # docker ps -a --filter name=ezkey --format '{{.Names}}'
+    if [[ "${1:-}" == "-a" ]]; then shift; fi
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --filter) shift 2 ;;
+        --format) shift 2 ;;
+        *) shift ;;
+      esac
+    done
+    for f in "$STATE"/*.status; do
+      [[ -e "$f" ]] || continue
+      basename "$f" .status
+    done
+    ;;
   inspect)
-    # docker inspect -f '{{.State.Status}}' NAME
+    # docker inspect -f '{{.State.Status}}' NAME, or docker inspect NAME (JSON)
     fmt=""; name=""
     while [[ $# -gt 0 ]]; do
       case "$1" in
@@ -41,12 +58,21 @@ case "$cmd" in
     status="$(cat "$STATE/$name.status" 2>/dev/null || echo missing)"
     health="$(cat "$STATE/$name.health" 2>/dev/null || echo none)"
     restarts="$(cat "$STATE/$name.restarts" 2>/dev/null || echo 0)"
-    case "$fmt" in
-      *RestartCount*) echo "$restarts" ;;
-      *Health*) echo "$health" ;;
-      *State.Status*|*.Status*) echo "$status" ;;
-      *) echo "?" ;;
-    esac
+    # Exited replicas default to a SIGKILL inside the elective window (ShedLock kill).
+    exitcode="$(cat "$STATE/$name.exitcode" 2>/dev/null || echo 137)"
+    finished="$(cat "$STATE/$name.finished" 2>/dev/null || echo 2026-10-11T01:05:00.123456789Z)"
+    if [[ -z "$fmt" ]]; then
+      printf '[{"State":{"Status":"%s","Health":{"Status":"%s"},"OOMKilled":false,"ExitCode":%s},"RestartCount":%s}]\n' \
+        "$status" "$health" "$exitcode" "$restarts"
+    else
+      case "$fmt" in
+        *State.Status*ExitCode*FinishedAt*) echo "${status}|${exitcode}|${finished}" ;;
+        *RestartCount*) echo "$restarts" ;;
+        *Health*) echo "$health" ;;
+        *State.Status*|*.Status*) echo "$status" ;;
+        *) echo "?" ;;
+      esac
+    fi
     ;;
   start)
     name="$1"
@@ -61,18 +87,22 @@ case "$cmd" in
       echo "fake-docker: events failed" >&2
       exit 1
     fi
-    since=""; until=""; format=""
+    since=""; until=""; format=""; want_event=""
     while [[ $# -gt 0 ]]; do
       case "$1" in
         --since) since="$2"; shift 2 ;;
         --until) until="$2"; shift 2 ;;
         --format) format="$2"; shift 2 ;;
-        --filter) shift 2 ;;
+        --filter)
+          # Honour event=<type> like the real CLI; other filters (type=container) pass.
+          [[ "$2" == event=* ]] && want_event="${2#event=}"
+          shift 2
+          ;;
         *) shift ;;
       esac
     done
     if [[ -n "${FAKE_DOCKER_EVENTS_LINES:-}" ]]; then
-      # Lines: "name", "name|exitCode", "ISOZ name", or "ISOZ name|exitCode".
+      # Lines: "[ISOZ ]<event> <name>[|exitCode]", event = die | oom.
       while IFS= read -r eline; do
         [[ -z "$eline" ]] && continue
         ets=""; rest="$eline"
@@ -82,6 +112,9 @@ case "$cmd" in
           if [[ -n "$since" && "$ets" < "$since" ]]; then continue; fi
           if [[ -n "$until" && "$ets" > "$until" ]]; then continue; fi
         fi
+        ev="${rest%% *}"
+        rest="${rest#* }"
+        if [[ -n "$want_event" && "$ev" != "$want_event" ]]; then continue; fi
         if [[ "$format" == *exitCode* ]]; then
           # Ensure name|exitCode for prove_shedlock_kill parser.
           if [[ "$rest" == *'|'* ]]; then
@@ -150,6 +183,7 @@ set_replica() {
   echo "$st" >"$FAKE_DOCKER_STATE/$n.status"
   echo "$h" >"$FAKE_DOCKER_STATE/$n.health"
   echo "$r" >"$FAKE_DOCKER_STATE/$n.restarts"
+  rm -f "$FAKE_DOCKER_STATE/$n.exitcode" "$FAKE_DOCKER_STATE/$n.finished"
 }
 all_healthy() {
   set_replica ezkey-admin-api-1 running healthy 0
@@ -238,96 +272,24 @@ HA_INVALID=0
 check_replicas "playwright" || true
 assert_eq "$HA_INVALID" "1" "C1-bis: post-restore restart delta → HA invalid"
 
-# 5) C2: clean-start failed without compose retry stays RED even if stack/replicas OK
-v="$(classify_clean_start_verdict 1 0 1 1)"
-assert_eq "$v" "RED" "C2: exit≠0 without #747 retry → RED"
-v="$(classify_clean_start_verdict 1 1 1 1)"
-assert_eq "$v" "AMBER" "C2 contrast: #747 retry → AMBER"
-v="$(classify_clean_start_verdict 0 0 1 1)"
+# 5) C2: clean-start failed stays RED even if stack/replicas OK (no AMBER retry path, #747)
+v="$(classify_clean_start_verdict 1 1 1)"
+assert_eq "$v" "RED" "C2: clean-start exit≠0 → RED"
+v="$(classify_clean_start_verdict 0 0 1)"
+assert_eq "$v" "RED" "C2: stack down → RED"
+v="$(classify_clean_start_verdict 0 1 0)"
+assert_eq "$v" "RED" "C2: replicas unhealthy → RED"
+v="$(classify_clean_start_verdict 0 1 1)"
 assert_eq "$v" "GREEN" "C2 contrast: clean exit → GREEN"
-
-# 5b) #747 detect: signature buried past a 400-line window still matches (no tail cap)
-all_healthy
-: >"$FAKE_DOCKER_STATE/ezkey-admin-api-1.logs"
-: >"$FAKE_DOCKER_STATE/ezkey-admin-api-2.logs"
-i=0
-while [[ $i -lt 500 ]]; do
-  echo "filler line $i — Spring Boot noise" >>"$FAKE_DOCKER_STATE/ezkey-admin-api-1.logs"
-  i=$((i + 1))
-done
-echo 'ERROR: duplicate key value violates unique constraint "ezkey_encryption_key_pkey"' \
-  >>"$FAKE_DOCKER_STATE/ezkey-admin-api-1.logs"
-detect_encryption_key_pkey_race "2026-10-19T00:00:00Z"
-assert_eq "$?" "0" "5b: #747 signature past 400 lines → detected"
-
-# 5c) #747 detect: no signature → not detected
-all_healthy
-echo "no keyset race here" >"$FAKE_DOCKER_STATE/ezkey-admin-api-1.logs"
-echo "no keyset race here" >"$FAKE_DOCKER_STATE/ezkey-admin-api-2.logs"
-set +e
-detect_encryption_key_pkey_race "2026-10-19T00:00:00Z"
-detect_rc=$?
-set -e
-assert_eq "$detect_rc" "1" "5c: no #747 signature → not detected"
-
-# 5c-bis) #747 detect: no --since branch (full container logs)
-all_healthy
-echo 'ERROR: duplicate key value violates unique constraint "ezkey_encryption_key_pkey"' \
-  >"$FAKE_DOCKER_STATE/ezkey-admin-api-2.logs"
-: >"$FAKE_DOCKER_STATE/ezkey-admin-api-1.logs"
-detect_encryption_key_pkey_race ""
-assert_eq "$?" "0" "5c-bis: #747 detect without --since → detected"
-set +e
-detect_encryption_key_pkey_race
-detect_rc=$?
-set -e
-assert_eq "$detect_rc" "0" "5c-bis: #747 detect with omitted since → detected"
-
-# 5e) Patrick B1-bis: under pipefail, signature FIRST then a continuing writer.
-# A single fat line (~70 KiB) is often one write() and does NOT SIGPIPE — so that
-# proof passed on the old grep -Fq code too. Use many lines after the match
-# (seq) so cat keeps writing after grep -q would have closed the pipe.
-all_healthy
-{
-  echo 'ERROR: duplicate key value violates unique constraint "ezkey_encryption_key_pkey"'
-  seq 1 2000000
-} >"$FAKE_DOCKER_STATE/ezkey-admin-api-1.logs"
-: >"$FAKE_DOCKER_STATE/ezkey-admin-api-2.logs"
-set -o pipefail
-set +e
-detect_encryption_key_pkey_race "2026-10-19T00:00:00Z"
-detect_rc=$?
-set -e
-assert_eq "$detect_rc" "0" "5e B1: early signature + seq noise under pipefail → detected"
-
-# 5e-bis) since backoff moves timestamp earlier by QUALITY_GATE_SINCE_BACKOFF_S
-backed="$(QUALITY_GATE_SINCE_BACKOFF_S=5 quality_gate_since_backoff "2026-10-19T12:00:10Z")"
-assert_eq "$backed" "2026-10-19T12:00:05Z" "5e-bis: since backoff −5s"
-
-# 5e-ter) N1: python3 failure → raw timestamp + stderr (never empty --since drop)
-mkdir -p "$TMP/bin-bad-py"
-printf '%s\n' '#!/bin/bash' 'echo boom >&2' 'exit 1' >"$TMP/bin-bad-py/python3"
-chmod +x "$TMP/bin-bad-py/python3"
-backoff_err="$TMP/backoff-pyfail.err"
-backed_fail="$(
-  PATH="$TMP/bin-bad-py:$PATH" QUALITY_GATE_SINCE_BACKOFF_S=5 \
-    quality_gate_since_backoff "2026-10-19T12:00:10Z" 2>"$backoff_err"
-)"
-assert_eq "$backed_fail" "2026-10-19T12:00:10Z" "5e-ter N1: python3 fail → raw timestamp"
-grep -Fq 'python3 failed' "$backoff_err" \
-  && echo "ok - 5e-ter N1: python3 fail warns on stderr" && pass=$((pass+1)) \
-  || { echo "not ok - 5e-ter N1: python3 fail warns on stderr"; fail=$((fail+1)); cat "$backoff_err" || true; }
-
-# 5e-quater) N2: non-numeric backoff secs → raw timestamp (no bash -eq error)
-backoff_err2="$TMP/backoff-badsecs.err"
-backed_bad="$(
-  QUALITY_GATE_SINCE_BACKOFF_S=abc quality_gate_since_backoff "2026-10-19T12:00:10Z" \
-    2>"$backoff_err2"
-)"
-assert_eq "$backed_bad" "2026-10-19T12:00:10Z" "5e-quater N2: bad secs → raw timestamp"
-grep -Fq 'not a non-negative integer' "$backoff_err2" \
-  && echo "ok - 5e-quater N2: bad secs warns on stderr" && pass=$((pass+1)) \
-  || { echo "not ok - 5e-quater N2: bad secs warns on stderr"; fail=$((fail+1)); cat "$backoff_err2" || true; }
+# The removed workaround must not come back silently.
+if grep -nE 'ha_compose_retry|detect_encryption_key_pkey_race|COMPOSE_RETRY_FIRED' \
+  "$ROOT/scripts/quality-gate.sh" "$ROOT/scripts/lib/quality-gate-ha.sh" \
+  "$ROOT/scripts/stack-health-check.mjs" "$ROOT/scripts/stack-health-check.sh" \
+  "$ROOT/scripts/quality-gate-report.mjs" "$ROOT/config/quality-gate/log-allowlist.txt" >/dev/null; then
+  echo "not ok - #747 Compose retry workaround fully removed"; fail=$((fail+1))
+else
+  echo "ok - #747 Compose retry workaround fully removed"; pass=$((pass+1))
+fi
 
 # 5d) now_ms always returns digits (portable; BSD date must not poison arithmetic)
 ms="$(now_ms)"
@@ -465,62 +427,6 @@ SF
 assert_eq "$(parse_surefire_counts "$SF_ONE")" "7 0 0 0" \
   "surefire single-module: exact module total (no double-count)"
 
-# 5h) timeout/gtimeout resolve (#915) — gtimeout-only PATH, and neither
-mkdir -p "$TMP/bin-gtimeout-only" "$TMP/bin-empty"
-cat >"$TMP/bin-gtimeout-only/gtimeout" <<'GTO'
-#!/bin/bash
-# Marker only — resolve uses command -v; run_bounded tests exercise the warn path.
-exit 0
-GTO
-chmod +x "$TMP/bin-gtimeout-only/gtimeout"
-gt_path="$(
-  PATH="$TMP/bin-gtimeout-only" /bin/bash -c '
-    source "'"$ROOT"'/scripts/lib/quality-gate-ha.sh"
-    quality_gate_resolve_timeout_cmd
-  '
-)"
-[[ "$gt_path" == *gtimeout ]] \
-  && echo "ok - resolve prefers gtimeout when timeout absent" && pass=$((pass+1)) \
-  || { echo "not ok - resolve prefers gtimeout when timeout absent (got=$gt_path)"; fail=$((fail+1)); }
-set +e
-neither_out="$(
-  PATH="$TMP/bin-empty" /bin/bash -c '
-    source "'"$ROOT"'/scripts/lib/quality-gate-ha.sh"
-    quality_gate_resolve_timeout_cmd
-  ' 2>/dev/null
-)"
-neither_ec=$?
-set -e
-assert_eq "$neither_ec" "1" "resolve returns 1 when neither timeout nor gtimeout"
-assert_eq "$neither_out" "" "resolve prints nothing when neither exists"
-# run_bounded with neither: warns on stderr and still runs the command.
-bound_err="$TMP/run-bounded.err"
-bound_out="$(
-  PATH="$TMP/bin-empty" /bin/bash -c '
-    source "'"$ROOT"'/scripts/lib/quality-gate-ha.sh"
-    quality_gate_run_bounded 1 /bin/echo ran-unbound
-  ' 2>"$bound_err"
-)"
-assert_eq "$bound_out" "ran-unbound" "run_bounded without timeout still runs command"
-grep -Fq 'neither timeout nor gtimeout' "$bound_err" \
-  && echo "ok - run_bounded warns on stderr when unbound" && pass=$((pass+1)) \
-  || { echo "not ok - run_bounded warns on stderr when unbound"; fail=$((fail+1)); cat "$bound_err" || true; }
-# gtimeout-only: run_bounded must invoke gtimeout (not hang / silent skip).
-cat >"$TMP/bin-gtimeout-only/gtimeout" <<'GTO'
-#!/bin/bash
-# Consume secs then exec remaining argv (like real gtimeout without a clock).
-shift
-exec "$@"
-GTO
-chmod +x "$TMP/bin-gtimeout-only/gtimeout"
-gt_run="$(
-  PATH="$TMP/bin-gtimeout-only" /bin/bash -c '
-    source "'"$ROOT"'/scripts/lib/quality-gate-ha.sh"
-    quality_gate_run_bounded 180 /bin/echo via-gtimeout
-  '
-)"
-assert_eq "$gt_run" "via-gtimeout" "run_bounded uses gtimeout when only gtimeout on PATH"
-
 # 6) Missing ShedLock kill (failover skipped / unresolved / no kill in 30s) → INCONCLUSIVE
 all_healthy
 : >"$RUN_DIR/phases/elective-tests.log"
@@ -538,7 +444,7 @@ printf '%s\n' '{"verdict":"GREEN"}' >"$RUN_DIR/health/health.json"
 : >"$RUN_DIR/phases.tsv"
 node "$ROOT/scripts/quality-gate-report.mjs" \
   --run-dir "$RUN_DIR" --tip deadbeef --short deadbeef --total-ms 1 \
-  --churn-min 0 --red 0 --amber 1 --ha-invalid 1 --compose-retry 0 --shedlock-restored 0 \
+  --churn-min 0 --red 0 --amber 1 --ha-invalid 1 --shedlock-restored 0 \
   >/dev/null
 ov="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).overallVerdict)' \
   "$RUN_DIR/summary.json")"
@@ -569,7 +475,7 @@ all_healthy
 : >"$RUN_DIR/phases/elective-tests.log"
 : >"$RUN_DIR/findings-extra.txt"
 ELECTIVE_STARTED_AT="2026-10-11T01:00:00Z"
-export FAKE_DOCKER_EVENTS_LINES="2026-10-11T01:05:00Z ezkey-admin-api-2|137"
+export FAKE_DOCKER_EVENTS_LINES="2026-10-11T01:05:00Z die ezkey-admin-api-2|137"
 restore_after_elective || true
 unset FAKE_DOCKER_EVENTS_LINES
 assert_eq "$SHEDLOCK_KILL_MISSING" "1" "7c inverted: die without Crashing log → missing"
@@ -583,7 +489,7 @@ echo 'Crashing container: ezkey-admin-api-2' >"$RUN_DIR/phases/elective-tests.lo
 : >"$RUN_DIR/findings-extra.txt"
 GATE_STARTED_AT="2026-10-11T00:00:00Z"
 ELECTIVE_STARTED_AT="2026-10-11T01:00:00Z"
-export FAKE_DOCKER_EVENTS_LINES="2026-10-11T00:00:30Z ezkey-admin-api-2|137"
+export FAKE_DOCKER_EVENTS_LINES="2026-10-11T00:00:30Z die ezkey-admin-api-2|137"
 restore_after_elective || true
 unset FAKE_DOCKER_EVENTS_LINES
 assert_eq "$SHEDLOCK_KILL_MISSING" "1" "pre-elective die → SHEDLOCK_KILL_MISSING"
@@ -595,7 +501,7 @@ assert_eq "$SHEDLOCK_PROOF_PATH" "" "pre-elective die → no proof path"
 all_healthy
 echo 'Crashing container: ezkey-admin-api-2' >"$RUN_DIR/phases/elective-tests.log"
 ELECTIVE_STARTED_AT="2026-10-11T01:00:00Z"
-export FAKE_DOCKER_EVENTS_LINES="2026-10-11T01:05:00Z ezkey-admin-api-2|137"
+export FAKE_DOCKER_EVENTS_LINES="2026-10-11T01:05:00Z die ezkey-admin-api-2|137"
 restore_after_elective
 rc=$?
 unset FAKE_DOCKER_EVENTS_LINES
@@ -610,11 +516,80 @@ all_healthy
 echo 'Crashing container: ezkey-admin-api-2' >"$RUN_DIR/phases/elective-tests.log"
 : >"$RUN_DIR/findings-extra.txt"
 ELECTIVE_STARTED_AT="2026-10-11T01:00:00Z"
-export FAKE_DOCKER_EVENTS_LINES="2026-10-11T01:05:00Z ezkey-admin-api-2|0"
+export FAKE_DOCKER_EVENTS_LINES="2026-10-11T01:05:00Z die ezkey-admin-api-2|0"
 restore_after_elective || true
 unset FAKE_DOCKER_EVENTS_LINES
 assert_eq "$SHEDLOCK_KILL_MISSING" "1" "die exit≠137 → missing"
 assert_eq "$HA_INVALID" "1" "die exit≠137 → HA_INVALID"
+
+# 7c-quinquies) #757 item 4: State.Status=exited path needs SIGKILL (137)…
+all_healthy
+echo 'Crashing container: ezkey-admin-api-2' >"$RUN_DIR/phases/elective-tests.log"
+: >"$RUN_DIR/findings-extra.txt"
+ELECTIVE_STARTED_AT="2026-10-11T01:00:00Z"
+set_replica ezkey-admin-api-2 exited none 1
+echo 0 >"$FAKE_DOCKER_STATE/ezkey-admin-api-2.exitcode"
+restore_after_elective || true
+assert_eq "$SHEDLOCK_RESTORE_OK" "0" "exited with ExitCode≠137 → not restored"
+assert_eq "$SHEDLOCK_PROOF_PATH" "" "exited with ExitCode≠137 → no proof path"
+assert_eq "$HA_INVALID" "1" "exited with ExitCode≠137 → HA_INVALID"
+
+# …and FinishedAt inside the elective window (a stale exit from before is no proof).
+all_healthy
+echo 'Crashing container: ezkey-admin-api-2' >"$RUN_DIR/phases/elective-tests.log"
+: >"$RUN_DIR/findings-extra.txt"
+set_replica ezkey-admin-api-2 exited none 1
+echo '2026-10-11T00:59:50.999999999Z' >"$FAKE_DOCKER_STATE/ezkey-admin-api-2.finished"
+restore_after_elective || true
+assert_eq "$HA_INVALID" "1" "exited 10 s before ELECTIVE_STARTED_AT → HA_INVALID"
+assert_eq "$SHEDLOCK_PROOF_PATH" "" "exited 10 s before ELECTIVE_STARTED_AT → no proof path"
+
+# A few seconds early on the container clock is VM skew (Docker Desktop macOS), not a stale exit.
+all_healthy
+echo 'Crashing container: ezkey-admin-api-2' >"$RUN_DIR/phases/elective-tests.log"
+set_replica ezkey-admin-api-2 exited none 1
+echo '2026-10-11T00:59:57.000000000Z' >"$FAKE_DOCKER_STATE/ezkey-admin-api-2.finished"
+restore_after_elective
+assert_eq "$SHEDLOCK_PROOF_PATH" "State.Status=exited" "exited 3 s early (clock skew ≤ 5 s) → proven"
+
+# Clock-skew helper: −5 s by default; unparsable input comes back unchanged (never empty).
+assert_eq "$(quality_gate_iso_minus_skew 2026-10-11T01:00:00Z)" "2026-10-11T00:59:55Z" \
+  "iso_minus_skew moves back 5 s"
+assert_eq "$(QUALITY_GATE_CLOCK_SKEW_S=0 quality_gate_iso_minus_skew 2026-10-11T01:00:00Z)" \
+  "2026-10-11T01:00:00Z" "iso_minus_skew 0 → unchanged"
+assert_eq "$(quality_gate_iso_minus_skew not-a-date 2>/dev/null)" "not-a-date" \
+  "iso_minus_skew unparsable → unchanged"
+
+# Same second as the elective start still counts (second precision, nanoseconds dropped).
+all_healthy
+echo 'Crashing container: ezkey-admin-api-2' >"$RUN_DIR/phases/elective-tests.log"
+set_replica ezkey-admin-api-2 exited none 1
+echo '2026-10-11T01:00:00.000000001Z' >"$FAKE_DOCKER_STATE/ezkey-admin-api-2.finished"
+restore_after_elective
+assert_eq "$SHEDLOCK_PROOF_PATH" "State.Status=exited" "exited 137 at elective start second → proven"
+
+# Exited replica that is not the one the log named → no proof from Status.
+all_healthy
+echo 'Crashing container: ezkey-admin-api-1' >"$RUN_DIR/phases/elective-tests.log"
+: >"$RUN_DIR/findings-extra.txt"
+set_replica ezkey-admin-api-2 exited none 1
+restore_after_elective || true
+assert_eq "$SHEDLOCK_PROOF_PATH" "" "exited replica ≠ logged replica → no proof path"
+
+# 7c-sexies) fake docker honours --filter event=: oom events never prove a kill,
+# die events never count as OOM.
+all_healthy
+echo 'Crashing container: ezkey-admin-api-2' >"$RUN_DIR/phases/elective-tests.log"
+: >"$RUN_DIR/findings-extra.txt"
+export FAKE_DOCKER_EVENTS_LINES="2026-10-11T01:05:00Z oom ezkey-admin-api-2|137"
+restore_after_elective || true
+assert_eq "$SHEDLOCK_PROOF_PATH" "" "oom event is not a die proof"
+all_healthy
+: >"$RUN_DIR/findings-extra.txt"
+export FAKE_DOCKER_EVENTS_LINES="2026-10-11T01:05:00Z die ezkey-admin-api-2|137"
+check_oom_evidence || true
+unset FAKE_DOCKER_EVENTS_LINES
+assert_eq "$OVERALL_RED" "0" "die event is not OOM evidence"
 
 # 7d) skipped phase → report INCONCLUSIVE (never GO)
 mkdir -p "$RUN_DIR/health"
@@ -622,7 +597,7 @@ printf '%s\n' '{"verdict":"GREEN"}' >"$RUN_DIR/health/health.json"
 printf '%s\n' $'health\tSKIP\t0\t0\t-\t-\tskipped by flag' >"$RUN_DIR/phases.tsv"
 node "$ROOT/scripts/quality-gate-report.mjs" \
   --run-dir "$RUN_DIR" --tip deadbeef --short deadbeef --total-ms 1 \
-  --churn-min 0 --red 0 --amber 0 --ha-invalid 0 --skipped 1 --compose-retry 0 --shedlock-restored 0 \
+  --churn-min 0 --red 0 --amber 0 --ha-invalid 0 --skipped 1 --shedlock-restored 0 \
   >/dev/null
 ov="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).overallVerdict)' \
   "$RUN_DIR/summary.json")"
@@ -649,7 +624,7 @@ OVERALL_RED=0
 OVERALL_AMBER=0
 burst_lines=""
 for i in $(seq 1 25); do
-  burst_lines+="2026-10-11T00:00:00.000000000Z container oom (fake-burst-$i)"$'\n'
+  burst_lines+="oom fake-burst-$i"$'\n'
 done
 export FAKE_DOCKER_EVENTS_LINES="$burst_lines"
 check_oom_evidence || true
@@ -666,7 +641,6 @@ SKIP_OUT="$TMP/skip-all-run"
 set +e
 (
   cd "$ROOT"
-  # Isolate artifacts under TMP via QUALITY_GATE override is unavailable — use --skip all.
   ./scripts/quality-gate.sh \
     --skip preflight --skip unit-tests --skip clean-start --skip post-clean-health \
     --skip c1-rate-limit \
@@ -680,6 +654,11 @@ assert_eq "$skip_ec" "4" "all-phases --skip → exit 4"
 grep -q 'INCONCLUSIVE: skipped phase(s)' "$SKIP_OUT.log" \
   && echo "ok - all-skip → OVERALL INCONCLUSIVE" && pass=$((pass+1)) \
   || { echo "not ok - all-skip → OVERALL INCONCLUSIVE"; fail=$((fail+1)); grep -E 'OVERALL|overall' "$SKIP_OUT.log" || true; }
+# #757 (Patrick): run artifacts land in QUALITY_GATE_OUTPUT_DIR, not the repo logs/.
+SKIP_RUN_DIR="$(sed -n 's/.*run dir: //p' "$SKIP_OUT.log" | head -1)"
+[[ "$SKIP_RUN_DIR" == "$QUALITY_GATE_OUTPUT_DIR"/* && -d "$SKIP_RUN_DIR" ]] \
+  && echo "ok - all-skip run dir under QUALITY_GATE_OUTPUT_DIR" && pass=$((pass+1)) \
+  || { echo "not ok - all-skip run dir under QUALITY_GATE_OUTPUT_DIR (got=${SKIP_RUN_DIR:-none})"; fail=$((fail+1)); }
 
 # 11) --no-clean-start must not call `docker compose … down` (#915 defect 3).
 # Recording fake-docker on PATH; run preflight only (other phases skipped).
@@ -1124,6 +1103,103 @@ C1_GUARD_RUN="$(sed -n 's/.*run dir: //p' "$C1_GUARD_OUT.log" | head -1)"
   && echo "ok - forced guard fail logged in c1-rate-limit phase" && pass=$((pass+1)) \
   || { echo "not ok - forced guard fail logged in c1-rate-limit phase"; fail=$((fail+1)); \
        [[ -n "${C1_GUARD_RUN:-}" ]] && cat "$C1_GUARD_RUN/phases/c1-rate-limit.log" 2>/dev/null || true; }
+
+# 14) JavaMelody expected-error cap for integration cancel:
+# <=15/16 stays GREEN; over-cap stays RED (no endpoint exclusion).
+JM_THR="$TMP/jm-thresholds.json"
+cat >"$JM_THR" <<'EOF'
+{
+  "javamelody": {
+    "maxAgeSeconds": 600,
+    "topHttpMeanMs": { "amber": 200, "red": 1000 },
+    "topHttpMaxMs": { "amber": 5000, "red": 30000 },
+    "httpErrorPct": { "amber": 5.0, "red": 15.0, "minHits": 20 },
+    "httpErrorPctExclusions": {
+      "pattern": "^Error\\d+",
+      "justification": "test fixture"
+    },
+    "httpErrorPctExpectedErrors": [
+      {
+        "pattern": "^POST /api/v1/auth-attempts/[^/]+/cancel$",
+        "maxErrors": 15,
+        "perHits": 16,
+        "justification": "test fixture"
+      }
+    ]
+  },
+  "containers": {}
+}
+EOF
+JM_FIXTURE="$TMP/jm-fixture"
+mkdir -p "$JM_FIXTURE/raw"
+printf '{"capturedAt":"%s"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$JM_FIXTURE/raw/snapshot-meta.json"
+
+mk_jm_fixture() {
+  local error_pct="$1"
+  cat >"$JM_FIXTURE/javamelody.curated.json" <<EOF
+{
+  "ranked": {
+    "admin-api": { "http": [], "sql": [] },
+    "auth-api": { "http": [], "sql": [] },
+    "integration-api": {
+      "http": [
+        {
+          "name": "POST /api/v1/auth-attempts/8f4e3f63-2b44-441f-a2ae-f56f68c8092b/cancel",
+          "hits": 64,
+          "mean": 12,
+          "maximum": 33,
+          "errorRatePct": ${error_pct}
+        }
+      ],
+      "sql": []
+    }
+  },
+  "perApp": {
+    "admin-api": { "errorHits": 0, "lastValue": { "waitingConnections": 0 } },
+    "auth-api": { "errorHits": 0, "lastValue": { "waitingConnections": 0 } },
+    "integration-api": { "errorHits": 0, "lastValue": { "waitingConnections": 0 } }
+  }
+}
+EOF
+}
+
+read_http_error_verdict() {
+  node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const c=(j.checks||[]).find((x)=>x.id==="jm.integration-api.httpErrorPct"); console.log(c?c.verdict:"MISSING");' "$1"
+}
+
+JM_OK_OUT="$TMP/jm-cap-ok"
+mk_jm_fixture 93.75
+set +e
+node "$ROOT/scripts/stack-health-check.mjs" \
+  --output-dir "$JM_OK_OUT" \
+  --jm-dir "$JM_FIXTURE" \
+  --jm-ok 1 \
+  --thresholds "$JM_THR" \
+  --allowlist "$ROOT/config/quality-gate/log-allowlist.txt" \
+  >"$TMP/jm-cap-ok.log" 2>&1
+jm_ok_ec=$?
+set -e
+[[ "$jm_ok_ec" -eq 0 || "$jm_ok_ec" -eq 1 ]] \
+  && echo "ok - stack-health-check completed for cap-at-limit fixture" && pass=$((pass+1)) \
+  || { echo "not ok - stack-health-check completed for cap-at-limit fixture (ec=$jm_ok_ec)"; fail=$((fail+1)); cat "$TMP/jm-cap-ok.log" || true; }
+jm_ok_verdict="$(read_http_error_verdict "$JM_OK_OUT/health.json")"
+assert_eq "$jm_ok_verdict" "GREEN" "15/16 cancel error rate scores GREEN on jm.integration-api.httpErrorPct"
+
+JM_OVER_OUT="$TMP/jm-cap-over"
+mk_jm_fixture 100
+set +e
+node "$ROOT/scripts/stack-health-check.mjs" \
+  --output-dir "$JM_OVER_OUT" \
+  --jm-dir "$JM_FIXTURE" \
+  --jm-ok 1 \
+  --thresholds "$JM_THR" \
+  --allowlist "$ROOT/config/quality-gate/log-allowlist.txt" \
+  >"$TMP/jm-cap-over.log" 2>&1
+jm_over_ec=$?
+set -e
+assert_eq "$jm_over_ec" "1" "over-cap cancel error rate still yields RED"
+jm_over_verdict="$(read_http_error_verdict "$JM_OVER_OUT/health.json")"
+assert_eq "$jm_over_verdict" "RED" "over-cap cancel error rate scores RED on jm.integration-api.httpErrorPct"
 
 echo "passes=$pass fails=$fail"
 [[ "$fail" -eq 0 ]]

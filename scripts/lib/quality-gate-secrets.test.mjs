@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import {
   assertAllowlistRegexAnchored,
   assertKnownAllowlistPhase,
-  assertKnownAllowlistRequires,
   detectSecrets,
   extractLogger,
   isEmittedInPhaseWindows,
@@ -171,6 +170,25 @@ describe('provisioning display-name prefixes → AMBER (run-7 class)', () => {
       assert.equal(r.kinds.includes('opaque-token'), false, line);
       assert.equal(r.severity, 'AMBER', line);
     }
+  });
+
+  it('scores Pending administrator activated username shape AMBER (negative)', () => {
+    const pending = 'e2e-1313-code-1790000000000';
+    const line =
+      `✅ Pending administrator activated: ${pending} (adminId: 7, enrollmentId: 11, tenantId: 4)`;
+    const r = detectSecrets(line);
+    assert.equal(r.kinds.includes('opaque-username'), true, `kinds=${r.kinds}`);
+    assert.equal(r.kinds.includes('opaque-token'), false, `kinds=${r.kinds}`);
+    assert.equal(r.severity, 'AMBER', line);
+  });
+
+  it('keeps opaque secret on Pending administrator activated RED (positive)', () => {
+    const tok = 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0';
+    const line = `✅ Pending administrator activated: ${tok} (adminId: 7, enrollmentId: 11, tenantId: 4)`;
+    const r = detectSecrets(line);
+    assert.equal(r.kinds.includes('opaque-token'), true, `kinds=${r.kinds}`);
+    assert.equal(r.kinds.includes('opaque-username'), false, `kinds=${r.kinds}`);
+    assert.equal(r.severity, 'RED', line);
   });
 
   it('scores Churn Tenant / Tenant A / Integration A1 16-hex suffix AMBER (negative)', () => {
@@ -797,23 +815,10 @@ describe('allowlist regex anchoring', () => {
     assert.throws(() => assertKnownAllowlistPhase('bootstrap'), /unknown phase/);
     assert.throws(() => assertKnownAllowlistPhase('post-clean'), /unknown phase/);
   });
-
-  it('rejects unknown requires= values', () => {
-    assert.doesNotThrow(() => assertKnownAllowlistRequires('COMPOSE_RETRY_FIRED'));
-    assert.doesNotThrow(() => assertKnownAllowlistRequires(null));
-    assert.throws(
-      () => assertKnownAllowlistRequires('COMPOSE_RETY_FIRED'),
-      /unknown requires/,
-    );
-    assert.throws(
-      () => assertKnownAllowlistRequires('COMPOSE_RETRY_FIRED,TYPO'),
-      /unknown requires/,
-    );
-  });
 });
 
 describe('allowlist signature match', () => {
-  it('#747 regex matches signature of a full Spring ERROR line', () => {
+  it('<TS> ERROR regex matches signature of a full Spring ERROR line', () => {
     const springLine =
       '2026-10-09T20:38:05.123Z ERROR 1 --- [ezkey-admin-api] [           main] o.h.engine.jdbc.spi.SqlExceptionHelper   : ERROR: duplicate key value violates unique constraint "ezkey_encryption_key_pkey"';
     const sig = signature(springLine);
@@ -959,6 +964,34 @@ describe('emission-time allowlist windows (#750)', () => {
   });
 });
 
+describe('long key names and AWS access key IDs (#757)', () => {
+  it('scores a short value behind a key name longer than 80 chars RED', () => {
+    const line = `${'a'.repeat(82)}Password=hunter2`;
+    const r = detectSecrets(line);
+    assert.equal(r.severity, 'RED', `kinds=${r.kinds}`);
+    assert.equal(r.kinds.includes('kv-secret'), true, `kinds=${r.kinds}`);
+    assert.equal(sanitize(line).includes('hunter2'), false);
+  });
+
+  it('keeps masked values behind a long key name clean', () => {
+    const r = detectSecrets(`${'a'.repeat(82)}Password=***`);
+    assert.equal(r.severity, null, `kinds=${r.kinds}`);
+  });
+
+  it('scores an AKIA access key ID RED with its own kind', () => {
+    const line = 'loaded credentials accessKeyId AKIAIOSFODNN7EXAMPLE from env';
+    const r = detectSecrets(line);
+    assert.equal(r.severity, 'RED', `kinds=${r.kinds}`);
+    assert.equal(r.kinds.includes('aws-access-key-id'), true, `kinds=${r.kinds}`);
+    assert.equal(sanitize(line).includes('AKIAIOSFODNN7EXAMPLE'), false);
+  });
+
+  it('does not take a 19-char AKIA prefix for a key ID', () => {
+    const r = detectSecrets('AKIAIOSFODNN7EXAMPL');
+    assert.equal(r.kinds.includes('aws-access-key-id'), false, `kinds=${r.kinds}`);
+  });
+});
+
 describe('ReDoS guard on key-stem \\w{0,80} / opaque {20,}', () => {
   it('scans a 100_000-char non-matching line under 200 ms', () => {
     // Adversarial: long word-char run that never hits a secret stem / delimiter.
@@ -975,6 +1008,12 @@ describe('ReDoS guard on key-stem \\w{0,80} / opaque {20,}', () => {
       `token=${'a'.repeat(100_000)}`,
       `a1-${'x'.repeat(100_000)}`,
       `${'a1-'.repeat(20_000)}password=hunter2secret`,
+      // #757 item 2: "aaaa…=", a run of "=", a giant JSON line.
+      `${'a'.repeat(100_000)}=`,
+      '='.repeat(100_000),
+      JSON.stringify({ data: 'x'.repeat(50_000), list: Array(5_000).fill('pwd') }),
+      // #757 item 1 fallback on adversarial input: keyword repeated, never followed by "=".
+      'password'.repeat(12_500),
     ];
     for (const line of cases) {
       const t0 = performance.now();
@@ -1146,31 +1185,5 @@ describe('weekly 2026-11-19 opaque-token false positives', () => {
       assert.equal(r.kinds.includes('opaque-token'), true, name);
       assert.equal(sanitize(line).includes(name), false, name);
     }
-  });
-});
-
-describe('weekly 2026-11-26 pending administrator activation username glue', () => {
-  const ACTIVATED = 'e2e-1368-1790000000000';
-  const OPAQUE = 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0';
-
-  it('scores activation username AMBER for the known test-admin shape (negative)', () => {
-    const line =
-      `✅ Pending administrator activated: ${ACTIVATED} (adminId: 42, enrollmentId: 7, otherActivationCodesRevoked: 1)`;
-    const r = detectSecrets(line);
-    assert.equal(r.kinds.includes('opaque-username'), true, `kinds=${r.kinds}`);
-    assert.equal(r.kinds.includes('opaque-token'), false, `kinds=${r.kinds}`);
-    assert.equal(r.severity, 'AMBER', `kinds=${r.kinds}`);
-    assert.match(sanitize(line), /Pending administrator activated: <USER>/);
-    assert.equal(sanitize(line).includes(ACTIVATED), false, line);
-  });
-
-  it('keeps a realistic secret RED in the same activation log context (positive)', () => {
-    const line =
-      `✅ Pending administrator activated: ${OPAQUE} (adminId: 42, enrollmentId: 7, otherActivationCodesRevoked: 1)`;
-    const r = detectSecrets(line);
-    assert.equal(r.severity, 'RED', `kinds=${r.kinds}`);
-    assert.equal(r.kinds.includes('opaque-token'), true, `kinds=${r.kinds}`);
-    assert.equal(r.kinds.includes('opaque-username'), false, `kinds=${r.kinds}`);
-    assert.equal(sanitize(line).includes(OPAQUE), false, line);
   });
 });

@@ -1689,7 +1689,7 @@
             }
           },
           "409": {
-            "description": "A PENDING encryption key already exists, key rotation is inactive on this instance, or the keyset was modified concurrently (CAS loss — retry is safe)",
+            "description": "A PENDING encryption key already exists, key rotation is inactive on this instance, or the keyset was modified concurrently (CAS loss — retry is safe). A keyset storage failure is a 500, not a 409",
             "content": {
               "*/*": {
                 "schema": {
@@ -1699,7 +1699,7 @@
             }
           },
           "500": {
-            "description": "Key rotation failed",
+            "description": "Key rotation failed, including a keyset storage failure (audited as REENCRYPTION_FAILED; do not retry until storage is healthy)",
             "content": {
               "*/*": {
                 "schema": {
@@ -1717,7 +1717,7 @@
           "Encryption Keys"
         ],
         "summary": "Resume re-encryption batch",
-        "description": "Resumes processing of a failed or paused re-encryption batch. Global Admin only.",
+        "description": "Resumes processing of a FAILED, PENDING or PAUSED re-encryption batch (the retry budget is not checked: this is an explicit operator action). Global Admin only.",
         "operationId": "resumeBatch",
         "parameters": [
           {
@@ -1767,6 +1767,16 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/BatchResumeResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The batch is COMPLETED (nothing to resume) or IN_PROGRESS (a stored IN_PROGRESS is an orphan from a stopped run, not a live batch; FAILED is the resumable state)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }

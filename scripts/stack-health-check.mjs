@@ -12,7 +12,6 @@ import { fileURLToPath } from 'node:url';
 import {
   assertAllowlistRegexAnchored,
   assertKnownAllowlistPhase,
-  assertKnownAllowlistRequires,
   detectSecrets,
   extractLogger,
   isEmittedInPhaseWindows,
@@ -58,8 +57,6 @@ const THRESHOLDS_PATH =
   args.thresholds || join(REPO_ROOT, 'config', 'quality-gate', 'thresholds.json');
 const ALLOWLIST_PATH =
   args.allowlist || join(REPO_ROOT, 'config', 'quality-gate', 'log-allowlist.txt');
-const COMPOSE_RETRY_FIRED =
-  process.env.COMPOSE_RETRY_FIRED === '1' || process.env.COMPOSE_RETRY_FIRED === 'true';
 const GATE_PHASE =
   args.phase || process.env.QUALITY_GATE_PHASE || process.env.GATE_PHASE || '*';
 const PHASE_WINDOWS_PATH =
@@ -132,7 +129,6 @@ function main() {
     generatedAt: new Date().toISOString(),
     thresholdsPath: THRESHOLDS_PATH,
     note: thresholds.note || '',
-    composeRetryFired: COMPOSE_RETRY_FIRED,
     scanPhase: GATE_PHASE,
     phaseWindowsPath: PHASE_WINDOWS_PATH || null,
     phaseWindowCount: phaseWindows ? phaseWindows.size : 0,
@@ -362,6 +358,7 @@ function scoreJavaMelody(jm, thr, checks) {
   } catch (e) {
     throw new Error(`Invalid httpErrorPctExclusions.pattern in thresholds: ${e.message}`);
   }
+  const expectedErrorCaps = compileExpectedHttpErrorCaps(thr.httpErrorPctExpectedErrors);
   const minHits = thr.httpErrorPct?.minHits ?? 20;
 
   for (const app of APPS) {
@@ -376,7 +373,12 @@ function scoreJavaMelody(jm, thr, checks) {
     const topHttpMax = maxOf(http, 'maximum');
     const topHttpErrRow = httpForErr.reduce(
       (best, row) =>
-        Number(row.errorRatePct || 0) > Number(best.errorRatePct || 0) ? row : best,
+        effectiveHttpErrorPct(row, expectedErrorCaps) > Number(best.errorRatePct || 0)
+          ? {
+              ...row,
+              errorRatePct: effectiveHttpErrorPct(row, expectedErrorCaps),
+            }
+          : best,
       { errorRatePct: 0, hits: 0 },
     );
     const topHttpErr =
@@ -430,6 +432,50 @@ function scoreJavaMelody(jm, thr, checks) {
     };
   }
   return { perApp, note: 'crypto-api is not in the JavaMelody collector application list' };
+}
+
+function compileExpectedHttpErrorCaps(raw) {
+  if (!raw) return [];
+  if (!Array.isArray(raw)) {
+    throw new Error('Invalid httpErrorPctExpectedErrors in thresholds: must be an array');
+  }
+  return raw.map((entry, idx) => {
+    const where = `httpErrorPctExpectedErrors[${idx}]`;
+    const pattern = String(entry?.pattern || '').trim();
+    const maxErrors = Number(entry?.maxErrors);
+    const perHits = Number(entry?.perHits);
+    if (!pattern) {
+      throw new Error(`Invalid ${where}.pattern in thresholds: must be non-empty`);
+    }
+    if (!Number.isFinite(maxErrors) || maxErrors < 0) {
+      throw new Error(`Invalid ${where}.maxErrors in thresholds: must be >= 0`);
+    }
+    if (!Number.isFinite(perHits) || perHits <= 0) {
+      throw new Error(`Invalid ${where}.perHits in thresholds: must be > 0`);
+    }
+    let regex;
+    try {
+      regex = new RegExp(pattern, 'i');
+    } catch (e) {
+      throw new Error(`Invalid ${where}.pattern in thresholds: ${e.message}`);
+    }
+    return {
+      regex,
+      capPct: (maxErrors / perHits) * 100,
+    };
+  });
+}
+
+function effectiveHttpErrorPct(row, expectedErrorCaps) {
+  const raw = Number(row?.errorRatePct || 0);
+  if (!Number.isFinite(raw) || raw <= 0) return 0;
+  const name = String(row?.name || '');
+  for (const cap of expectedErrorCaps || []) {
+    if (cap.regex.test(name) && raw <= cap.capPct) {
+      return 0;
+    }
+  }
+  return raw;
 }
 
 function scoreContainers(logScan, thr, allowlistEntries, checks) {
@@ -590,7 +636,7 @@ function loadAllowlist(path) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith('#')) continue;
     const parts = trimmed.split('|').map((p) => p.trim());
-    // service | phase | regex | issue | expires= | [requires=] | [kind=] | justification
+    // service | phase | regex | issue | expires= | [kind=] | justification
     if (parts.length < 6) {
       entries.push({
         raw: trimmed,
@@ -600,12 +646,15 @@ function loadAllowlist(path) {
       continue;
     }
     const [service, phaseField, pattern, issue, expiresField, ...rest] = parts;
-    let requires = null;
     let kind = null;
     const justificationParts = [];
     for (const p of rest) {
       if (/^requires=/i.test(p)) {
-        requires = p.slice('requires='.length).trim();
+        // requires= went with the #747 Compose retry: never let it read as justification
+        // (the entry would silently become unconditional).
+        throw new Error(
+          `Allowlist requires= is no longer supported (removed with #747): ${trimmed}. Fix ${path}`,
+        );
       } else if (/^kind=/i.test(p)) {
         kind = p.slice('kind='.length).trim();
       } else {
@@ -620,11 +669,6 @@ function loadAllowlist(path) {
       } catch (e) {
         throw new Error(`${e.message}. Fix ${path}`);
       }
-    }
-    try {
-      assertKnownAllowlistRequires(requires);
-    } catch (e) {
-      throw new Error(`${e.message}. Fix ${path}`);
     }
     const expM = /^expires=(\d{4}-\d{2}-\d{2})$/.exec(expiresField);
     const expires = expM ? expM[1] : null;
@@ -648,7 +692,6 @@ function loadAllowlist(path) {
       issue,
       expires,
       justification,
-      requires,
       kind,
       re,
       hygieneBad,
@@ -664,17 +707,12 @@ function loadAllowlist(path) {
 
 /**
  * Error/warn allowlist by emission-time phase window.
- * Optional requires=COMPOSE_RETRY_FIRED (explicit; not inferred from issue #).
  */
 function isLineAllowlisted(sig, serviceName, allowlist, emittedAt, phaseWindows) {
   for (const entry of allowlist) {
     if (entry.hygieneBad || !entry.re || entry.kind === 'secret-channel') continue;
     if (!serviceNameMatches(entry.service, serviceName)) continue;
     if (!isEmittedInPhaseWindows(emittedAt, entry.phases, phaseWindows)) continue;
-    if (entry.requires) {
-      const reqs = entry.requires.split(',').map((s) => s.trim()).filter(Boolean);
-      if (reqs.includes('COMPOSE_RETRY_FIRED') && !COMPOSE_RETRY_FIRED) continue;
-    }
     if (entry.re.test(sig)) return true;
   }
   return false;
@@ -697,7 +735,6 @@ function renderMarkdown(health) {
     '',
     `- **Verdict:** ${health.verdict}`,
     `- **Generated:** ${health.generatedAt}`,
-    `- **Compose retry (#747) fired:** ${health.composeRetryFired}`,
   ];
   if (health.note) lines.push(`- **Note:** ${health.note}`);
   lines.push('', '## Checks', '', '| Id | Verdict | Value | Amber | Red | Message |', '| --- | --- | ---: | ---: | ---: | --- |');

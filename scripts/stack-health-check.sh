@@ -18,7 +18,6 @@ KEYWORD="stack-health-check"
 OUTPUT_DIR=""
 SKIP_JM=0
 COLLECTOR_URL="http://127.0.0.1:8088"
-COMPOSE_RETRY_FIRED="${COMPOSE_RETRY_FIRED:-0}"
 
 usage() {
   cat <<'EOF'
@@ -70,7 +69,6 @@ else
   [[ -f "$JM_DIR/javamelody.curated.json" ]] && JM_OK=1
 fi
 
-export COMPOSE_RETRY_FIRED
 EXTRA_ARGS=()
 if [[ -n "${QUALITY_GATE_PHASE:-}" ]]; then
   EXTRA_ARGS+=(--phase "$QUALITY_GATE_PHASE")
