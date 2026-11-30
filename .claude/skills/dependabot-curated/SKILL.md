@@ -244,8 +244,9 @@ Dependabot list as "Java is current."**
    (Marc):** Spring Boot 4.1.2 already manages versions past the original CVEs (logback **1.5.38**,
    Jackson 3 **3.1.7**, Jackson 2 **2.21.7**). No active GHSA or OSV advisory applies to those
    Boot-managed versions. `postgresql.version` / `tomcat.version` were dropped earlier with the
-   same Boot bump (BOM manages those lines; #1031 / #939). **Still present:** `caffeine.version`
-   is a rate-limiting compatibility pin, not a CVE pin — do not drop it in a Boot-catch-up pass.
+   same Boot bump (BOM manages those lines; #1031 / #939). **Dropped 2026-11-30 (Marc):**
+   `caffeine.version` matched Spring Boot 4.2.0's managed 3.3.1, so the parent pin was removed.
+   Do not restore it without an advisory, a reason, and an issue number.
    A new pin follows the Dependabot README § *Active overrides*: an advisory (GHSA), a reason,
    and an issue number, never just to sit ahead of the BOM. On every Monday full, walk **Active
    overrides** (npm `overrides` and the remaining parent pins), not the removed SEC-019 rows:

@@ -320,8 +320,8 @@ On every Monday-full `dependabot-curated` pass the agent must:
 1. Compare root `spring-boot.version` to the latest **same-minor** Boot release.
 2. If newer and no Dependabot PR exists, propose a hygiene-branch lot (closeout as T3 runtime).
 3. Do not restore the removed SEC-019 pins (`logback.version`, `jackson-bom.version`,
-   `jackson-2-bom.version`). They were removed on 2026-11-13. `caffeine.version` stays as a
-   compatibility pin. A new pin follows the rule under § *Active overrides*.
+   `jackson-2-bom.version`). They were removed on 2026-11-13. `caffeine.version` was dropped
+   on 2026-11-30 once Boot 4.2.0 managed the same 3.3.1. A new pin follows the rule under § *Active overrides*.
 4. Check `google-java-format.version` (Spotless nested pin; Dependabot typically misses it).
    Bump only when Spotless, JDK compatibility, or a real formatter bug requires it (T2 tooling).
    **Current pin `2.0.0` (adopted 2026-11-02 hygiene trial):** keep cleanup default on; Spotless
@@ -331,7 +331,7 @@ On every Monday-full `dependabot-curated` pass the agent must:
 **Boot 4.1.2 (2026-10-26, replaces Dependabot [#1031](https://github.com/mgagp/ezkey/pull/1031)):**
 dropped parent `postgresql.version` / `tomcat.version` SEC-019 overrides — Boot BOM already
 manages **42.7.14** / **11.0.27**. Kept `logback` 1.6.5 (and jackson / caffeine ahead pins)
-at that bump. Logback and both Jackson pins were removed on 2026-11-13; `caffeine.version` stays.
+at that bump. Logback and both Jackson pins were removed on 2026-11-13. `caffeine.version` was dropped on 2026-11-30 when Boot 4.2.0 managed the same 3.3.1.
 Dependabot `#1031` `backend` failed resolving Spotless plugin transitive
 `commons-codec:1.22.1` (`PluginResolutionException`) — same Maven Central flake family as
 [#939](https://github.com/mgagp/ezkey/issues/939); hygiene PR retries the bump without pinning
@@ -436,7 +436,7 @@ manifest and **10** in the repo. Pins that are not security pins sit outside it.
 manifest has **0** active overrides: #1348 removed the six obsolete pins. SEC-019 (logback,
 Jackson 3, Jackson 2) was removed on 2026-11-13 (#1349): Boot 4.1.2 covers the original CVEs,
 and no active GHSA or OSV advisory applies to the Boot-managed versions. `caffeine.version`
-stays, as a compatibility pin.
+was dropped on 2026-11-30 (Boot 4.2.0 manages 3.3.1).
 
 Dismissal lines use this shape (also in the posture doc):
 
@@ -445,7 +445,7 @@ Dismissal lines use this shape (also in the posture doc):
 ```
 
 GHSA ids are from the GitHub Advisory Database (`gh api /advisories`, 2026-11-13). **none**
-means no current advisory for that pin. Boot and caffeine versions below are the manifests on
+means no current advisory for that pin. Boot-managed versions cited below are the manifests on
 `02f683b99`.
 
 ### Admin UI npm (`ezkey-admin-ui/package.json` `overrides`)
@@ -466,21 +466,21 @@ version stayed at or above its advisory floor (`linkify-it` was already absent).
 
 ### Pins ahead of Boot / compatibility (outside the cap)
 
-`caffeine.version` in the root `pom.xml` is the remaining parent pin in this table. SEC-019
+No parent pin remains ahead of the Boot BOM. SEC-019
 was the July 2026 security-challenge set (PostgreSQL, Logback, Jackson, Tomcat; see
 [`docs/SECURITY_CHALLENGE_REPORT_2026-07.md`](../../../../docs/SECURITY_CHALLENGE_REPORT_2026-07.md)
 § SEC-019). PostgreSQL and Tomcat were dropped when Boot 4.1.2 already managed 42.7.14 and
 11.0.27 (#1031, #939). **2026-11-13 (Marc):** logback, Jackson 3, and Jackson 2 were removed
 (#1349). Boot 4.1.2 covers the original CVEs (CVE-2026-13006, CVE-2026-59889). No active GHSA
 or OSV advisory applies to the Boot-managed versions (logback 1.5.38, Jackson 3 3.1.7, Jackson 2
-2.21.7). `caffeine.version` stays, as a compatibility pin.
+2.21.7). **2026-11-30 (Marc):** dropped `caffeine.version` because Spring Boot 4.2.0 manages caffeine 3.3.1, so the parent pin was redundant.
 
 | Pin | GHSA | Blocking parent | Removal condition | Expiry | Status | Owner |
 |---|---|---|---|---|---|---|
 | `logback.version` (removed; was 1.6.6 on `logback-classic` / `logback-core`) | none | Spring Boot BOM 4.1.2 manages 1.5.38 | Boot 4.1.2 covers the original CVEs; no active GHSA or OSV advisory on the Boot-managed versions. | none | Removed (#1349), 2026-11-13 | Marc, `0319fcd18` (2026-07-16) |
 | `jackson-bom.version` (removed; was 3.3.0 on `tools.jackson` `jackson-bom`, `jackson-databind`, and `jackson-core`) | none | Spring Boot BOM 4.1.2 manages 3.1.7 | Boot 4.1.2 covers the original CVEs; no active GHSA or OSV advisory on the Boot-managed versions. | none | Removed (#1349), 2026-11-13 | Marc, `0319fcd18` (2026-07-16) |
 | `jackson-2-bom.version` (removed; was 2.23.0 on `com.fasterxml.jackson` `jackson-bom`, `jackson-databind` 2.23.0, and `jackson-annotations` 2.23) | none | Spring Boot BOM 4.1.2 manages 2.21.7 (`jackson-annotations` 2.21) | Boot 4.1.2 covers the original CVEs; no active GHSA or OSV advisory on the Boot-managed versions. | none | Removed (#1349), 2026-11-13 | Marc, `0319fcd18` (2026-07-16) |
-| `caffeine.version` 3.3.1 | none | Compatibility pin for rate limiting (`cf4144f4b`, 2025-10-03). Pulse 2026-11-02: Boot managed 3.2.4 | Stays. Outside the cap. Reviewed 2026-11-13. | none | Keep | Marc, `cf4144f4b` |
+| `caffeine.version` (removed; was 3.3.1) | none | Spring Boot BOM 4.2.0 manages 3.3.1 | Boot 4.2.0 manages the same version the pin held, so the override was redundant. | none | Removed, 2026-11-30 | Marc, `cf4144f4b` (2025-10-03) |
 
 ## Related
 

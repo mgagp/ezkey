@@ -496,7 +496,7 @@ uses the `not_used` row.
 - **2026-11-13 (Marc):** #1348 removed the 6 obsolete Admin UI overrides. That manifest has
   **0** active overrides. SEC-019 (logback, Jackson 3, Jackson 2) was removed on 2026-11-13
   (#1349): Boot 4.1.2 covers the original CVEs, and no active GHSA or OSV advisory applies to
-  the Boot-managed versions. `caffeine.version` stays: it is a compatibility pin, outside the cap.
+  the Boot-managed versions. `caffeine.version` was dropped on 2026-11-30: Spring Boot 4.2.0 manages 3.3.1, so the compatibility pin was redundant.
 - A CI warning when a row has no expiry, is past expiry, or crosses a cap is a follow-up.
   This change does not add that check.
 - The repo has no osv-scanner config yet. The `not_used` row is the rule for the exception
