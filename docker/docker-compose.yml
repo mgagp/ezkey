@@ -150,6 +150,7 @@ services:
       # recovery_primary = no enrollment secrets in logs; recovery codes only in the credentials file.
       EZKEY_ADMIN_MFA_BOOTSTRAP_CREDENTIALS_OUTPUT_MODE: ${EZKEY_ADMIN_MFA_BOOTSTRAP_CREDENTIALS_OUTPUT_MODE:-full}
       EZKEY_ADMIN_MFA_BOOTSTRAP_ENROLLMENT_EXPIRATION_HOURS: ${EZKEY_ADMIN_MFA_BOOTSTRAP_ENROLLMENT_EXPIRATION_HOURS:-24}
+      EZKEY_RUNTIME_REQUIRE_RATE_LIMITS: ${EZKEY_RUNTIME_REQUIRE_RATE_LIMITS:-false}
     volumes:
       - encryption-secrets:/etc/ezkey
       - bootstrap-artifacts:/var/lib/ezkey/bootstrap
@@ -200,6 +201,7 @@ services:
       EZKEY_ORGANIZATION_ABOUT_URL: ${EZKEY_ORGANIZATION_ABOUT_URL:-}
       # Always a valid Duration. Empty host value would fail Spring bind.
       EZKEY_ENCRYPTION_KEYSET_BOOTSTRAP_WAIT: ${EZKEY_ENCRYPTION_KEYSET_BOOTSTRAP_WAIT:-PT90S}
+      EZKEY_RUNTIME_REQUIRE_RATE_LIMITS: ${EZKEY_RUNTIME_REQUIRE_RATE_LIMITS:-false}
     volumes:
       # Auth API is Internet-facing — do not mount bootstrap-artifacts (Global Admin secrets).
       - encryption-secrets:/etc/ezkey
@@ -242,6 +244,7 @@ services:
       # See admin-api MANAGEMENT_SERVER_ADDRESS comment (#905 Patrick M1).
       MANAGEMENT_SERVER_ADDRESS: "0.0.0.0"
       EZKEY_ENCRYPTION_KEYSET_BOOTSTRAP_WAIT: ${EZKEY_ENCRYPTION_KEYSET_BOOTSTRAP_WAIT:-PT90S}
+      EZKEY_RUNTIME_REQUIRE_RATE_LIMITS: ${EZKEY_RUNTIME_REQUIRE_RATE_LIMITS:-false}
     volumes:
       - encryption-secrets:/etc/ezkey
     ports:
