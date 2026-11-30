@@ -10,6 +10,7 @@
   },
   "admin": {
     "validation-failed": "Validation failed. Check the fields and try again.",
+    "page-size-exceeded": "A page can hold at most {{maximum}} rows (requested {{requested}}). Use pagination or narrow the filters.",
     "invalid-argument": "Invalid argument.",
     "state-conflict": "This action conflicts with the current state. Refresh and try again.",
     "optimistic-lock-conflict": "This record was changed elsewhere. Refresh and try again.",
