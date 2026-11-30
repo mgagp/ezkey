@@ -42,6 +42,34 @@ replaces a full-table-scan pattern that degraded as ciphertext columns grew. See
 [ENCRYPTION_KEY_ROTATION_IMPLEMENTATION.md §4.4.2](./ENCRYPTION_KEY_ROTATION_IMPLEMENTATION.md#442-why-include-key-id)
 for the ciphertext prefix format this column is derived from.
 
+### 1.3 Ciphertext cross-check before auto-disable (#1551)
+
+The `ENC:{keyId}:` prefix is written from the key id Tink embeds in the ciphertext (its 5-byte
+output prefix: `0x01` + 4-byte key id), not from a second read of the keyset primary, so the
+prefix always names the key that encrypted the value. Rows written earlier can still disagree
+with their key-id column. Before `KeyRotationService.cleanupOldKeys` disables a `DRAINED` key,
+`KeyRetirementCrossCheckService` scans the four targets for rows whose prefix or embedded id names
+that key, whatever the column says. Each matched row is realigned to its embedded id (column
+and `ENC:` text change, ciphertext bytes do not). If rows still name the key after that, or the
+scan fails, the key stays enabled (fail-closed) and one WARN per target gives the counts (key ids
+only): the normal batch migrates the rows that really use the key, and the next rotation's
+cleanup tries again. Rows with no known embedded id keep the key enabled until repaired by hand.
+Rows whose embedded id names a key that is already `DISABLED` are reported, not repaired. The
+scans run inside the `KEY_ROTATION` lock (10 min): fine at SME scale, watch the job time on very
+large `ezkey_auth_attempt` tables. The Admin UI
+verdict stays column-based: after realignment it is truthful without a prefix scan per page load.
+
+Before an encrypt, an Admin, Auth or Integration node waits (2 s at most, on the version-check
+thread) for a keyset version check that is overdue (node idle for longer than
+`version-check-interval`) or already running, so it does not write under a primary a peer has
+replaced. On timeout it encrypts with the cached keyset and logs a WARN, and later encrypts stop
+waiting on that stuck check (no pile-up while the connection pool is exhausted). Such a write is
+still tracked under the key that encrypted it, so that key cannot be disabled under it.
+
+The last count and the disable are separate steps: a row written in between under the retiring
+key would be missed. Only a node still using that key as primary could write one, and the key was
+demoted at least `auto-disable-days` ago; accepted.
+
 **Drained vs parallelism:** “Drained” (no tracked ciphertext rows and no incomplete migration batches for that old key) is **orthogonal** to parallel workers. Table-level serialization avoids same-row contention across column batches; it does not replace checking batch queue state for lifecycle eligibility.
 
 ---

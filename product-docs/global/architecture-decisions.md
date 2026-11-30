@@ -1442,6 +1442,10 @@ code and to each case observed in the field, one at a time. Existing code is not
   `IntegrityAsyncJobPostgresTest#start_losingInsertRace_refusedAsBusy` hold a competing insert
   open on a second connection, let the service block on the unique index, then commit. Both were
   red before the fix for the reason above.
+- Startup keyset sync on an empty table (#747, 2026-11-29): two HA Admin API nodes syncing at
+  once logged Hibernate `SQLState 23505` on `ezkey_encryption_key_pkey` even though startup
+  survived; `EncryptionKeyRepository.insertIfAbsent` (`ON CONFLICT (key_id) DO NOTHING`) settles
+  it. `KeyRotationServiceConcurrentSyncPostgresTest` (moved off H2) was red on the old code.
 - `GlobalExceptionHandlerLoggingTest` proves both Admin API 500 handlers (`RuntimeException`, which
   catches `DataAccessException`, and `Exception`) log at ERROR with the cause.
 

@@ -150,6 +150,8 @@ class KeyRotationTransactionalInstallPostgresTest {
 
   @MockitoBean private KeyUsageVerificationService keyUsageVerificationService;
 
+  @MockitoBean private KeyRetirementCrossCheckService retirementCrossCheck;
+
   @Autowired private KeyRotationService keyRotationService;
 
   @Autowired private TinkKeyManager tinkKeyManager;

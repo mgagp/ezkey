@@ -36,6 +36,8 @@ final class RateLimitBucketCache {
 
   private final Bucket overflow;
 
+  private final Runnable onOverflow;
+
   private final ConcurrentHashMap<String, TimedBucket> buckets = new ConcurrentHashMap<>();
 
   /**
@@ -46,12 +48,25 @@ final class RateLimitBucketCache {
    * @param overflow shared bucket for keys that cannot be admitted
    */
   RateLimitBucketCache(int maxEntries, Duration idleTtl, Bucket overflow) {
+    this(maxEntries, idleTtl, overflow, () -> {});
+  }
+
+  /**
+   * Creates a cache that reports each overflow hit (#1361).
+   *
+   * @param maxEntries maximum resident keys before new keys share {@code overflow}
+   * @param idleTtl how long an untouched bucket stays resident
+   * @param overflow shared bucket for keys that cannot be admitted
+   * @param onOverflow called each time a new key is served {@code overflow}; must not throw
+   */
+  RateLimitBucketCache(int maxEntries, Duration idleTtl, Bucket overflow, Runnable onOverflow) {
     if (maxEntries < 1) {
       throw new IllegalArgumentException("maxEntries must be >= 1");
     }
     this.maxEntries = maxEntries;
     this.idleTtl = idleTtl;
     this.overflow = overflow;
+    this.onOverflow = onOverflow;
   }
 
   /**
@@ -75,6 +90,7 @@ final class RateLimitBucketCache {
       evictIdle();
     }
     if (buckets.size() >= maxEntries) {
+      onOverflow.run();
       return overflow;
     }
     TimedBucket created = new TimedBucket(factory.get());
