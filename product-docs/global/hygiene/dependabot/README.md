@@ -100,7 +100,7 @@ lint on the Admin UI. Dismissing would have hidden all of it.
 
 | Open alerts waiting on upstream (2026-11-06) | Closes when | Fallback |
 |---|---|---|
-| Bruno: `axios` (9), `form-data`, `js-yaml`, `csv-parse` | Next `@usebruno/cli` release, through the weekly Dependabot PR | None needed: tooling, not shipped |
+| Bruno: `csv-parse` (still 5.x in `@usebruno/cli` 4.4.0; the fix is 7.0.2, a major, so no override). `axios`, `form-data` and `js-yaml` closed by the 4.4.0 bump on 2026-11-30 | Next `@usebruno/cli` release, through the weekly Dependabot PR | None needed: tooling, not shipped |
 | Bruno: `@faker-js/faker`, `uuid` | Upstream moves off `^9` and `^10` (still there on its default branch) | Re-decide if still open after the next release |
 | SDK JS: `minimatch` | `openapi-generator-cli` leaves `glob` 13 | Review with #1218 |
 | Mobile: `minimatch` | `typescript-estree` allows `^11` and tooling leaves `glob` 10 | Longest wait: tooling only, not in the release bundle |
