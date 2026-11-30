@@ -20,6 +20,7 @@ import type {
   ApiKeyResponseDto,
   ApiKeyUpdateRequestDto,
   PagedModelApiKeyResponseDto,
+  ProblemDetail,
 } from '../models/index';
 
 export interface CreateApiKeyRequest {

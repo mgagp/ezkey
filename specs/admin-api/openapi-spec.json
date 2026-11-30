@@ -264,6 +264,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -308,6 +309,16 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "400": {
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           }
         }
       },
@@ -559,6 +570,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -592,11 +604,11 @@
             }
           },
           "400": {
-            "description": "Invalid parameters",
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PagedModelIntegrationResponseDto"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -1160,6 +1172,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -1193,11 +1206,11 @@
             }
           },
           "400": {
-            "description": "Invalid parameters",
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PagedModelEnrollmentResponseDto"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -1993,6 +2006,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -2026,11 +2040,11 @@
             }
           },
           "400": {
-            "description": "Invalid parameters",
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PagedModelAuthAttemptDto"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -2807,6 +2821,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -2845,6 +2860,16 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedModelApiKeyResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -4741,6 +4766,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -4799,6 +4825,16 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedModelEncryptionKeyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -4974,6 +5010,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -5032,6 +5069,16 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedModelReencryptionBatchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -5631,6 +5678,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -5664,11 +5712,11 @@
             }
           },
           "400": {
-            "description": "Invalid parameters",
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PagedModelAuditLogResponseDto"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -5890,6 +5938,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -5938,6 +5987,16 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedModelAuditChainIncidentResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -6466,6 +6525,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -6514,6 +6574,16 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedModelAuditChainCheckpointResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -6569,6 +6639,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -6617,6 +6688,16 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedModelApiKeyResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -6724,6 +6805,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -6772,6 +6854,16 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedModelAlertResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -6870,6 +6962,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -6924,6 +7017,16 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "400": {
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           }
         }
       }

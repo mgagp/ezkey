@@ -165,4 +165,15 @@ public class OpenApiConfig {
   public OpenApiCustomizer openApiContractCustomizer() {
     return OpenApiContractCustomizer.forAdminApi();
   }
+
+  /**
+   * Publishes {@code size.maximum} and the 400 {@code page-size-exceeded} problem on paginated
+   * lists (#1586 E4).
+   *
+   * @return page-size contract customizer
+   */
+  @Bean
+  public OpenApiCustomizer adminPageSizeOpenApiCustomizer() {
+    return new AdminPageSizeOpenApiCustomizer();
+  }
 }
