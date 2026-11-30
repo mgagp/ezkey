@@ -120,7 +120,8 @@ key or the second one answers `401` where a real attempt waits (an enumeration o
   `admin-api-2`. Never commit the value.
 - Left blank, each replica derives the key from the audit HMAC key
   (`/etc/ezkey/secrets/audit-hmac.key` on the shared `encryption-secrets-ha` volume), so the
-  replicas still agree.
+  replicas still agree. Replacing that file, or setting or changing the variable, changes the decoy
+  key: restart both replicas together; decoys issued before the change answer `401` once.
 - Check the startup log of each replica: `Admin login decoy key derived from source CONFIGURED`
   or `AUDIT_HMAC_KEY`. A `WARN` "Admin login decoy key is local to this process" means the
   replicas do not share it.

@@ -209,7 +209,7 @@ concerns: integrity vs. confidentiality).
 |---|---|---|---|---|
 | `ezkey.audit.integrity.enabled` | `boolean` | `true` | optionnel | Enable/disable HMAC signing of audit entries. Disable only in development. |
 | `ezkey.audit.integrity.required` | `boolean` | `false` | optionnel [prod] / **requis [docker]** | When `true`, fail startup if integrity is enabled but HMAC signing is not active (SEC-008). Docker profile sets `true`. |
-| `ezkey.audit.integrity.hmac-key-file` | `String` | *(null)* | requis [docker] | Path to the Base64-encoded 256-bit HMAC key file (e.g. `/etc/ezkey/secrets/audit-hmac.key`). Admin API also derives its login decoy key from it (HKDF, own label) when `ezkey.security.admin.login-decoy-key` is empty (#1586 R8). |
+| `ezkey.audit.integrity.hmac-key-file` | `String` | *(null)* | requis [docker] | Path to the Base64-encoded 256-bit HMAC key file (e.g. `/etc/ezkey/secrets/audit-hmac.key`). Admin API also derives its login decoy key from it (HKDF, own label) when `ezkey.security.admin.login-decoy-key` is empty (#1586 R8): replacing this file then also changes the decoy key, and decoys issued before the change answer `401` instead of waiting, once, for at most one auth-attempt TTL. Replace it on every replica together. |
 | `ezkey.audit.integrity.instance-id` | `String` | *(null)* | optionnel | Instance identifier for HA tracking (e.g. `admin-api-1`). Set from `EZKEY_INSTANCE_ID` env var. |
 
 **Exemple Docker minimal :**

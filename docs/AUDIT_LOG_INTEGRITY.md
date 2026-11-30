@@ -110,6 +110,8 @@ There is currently **no automatic key rotation** for the audit HMAC key. This is
 
 **Current recommendation:** rotate the key only if it is suspected to be compromised. Document the key creation date for auditors.
 
+**Coupled key:** unless `EZKEY_ADMIN_LOGIN_DECOY_KEY` is set, the admin login decoy key is derived from this key, so replacing it also changes the decoy key on every admin-api replica (#1586 R8). See the R8 entry in [`SECURITY_POSTURE.md`](SECURITY_POSTURE.md).
+
 ### Configuration Reference
 
 ```properties
