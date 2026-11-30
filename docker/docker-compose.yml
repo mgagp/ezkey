@@ -20,6 +20,7 @@ x-ezkey-image-build: &ezkey-image-build
   args:
     OCI_IMAGE_REVISION: ${OCI_IMAGE_REVISION:-unknown}
     HTTPS_PROXY: ${EZKEY_BUILD_HTTPS_PROXY:-}
+  secrets: [build_ca]
   labels:
     org.opencontainers.image.revision: ${OCI_IMAGE_REVISION:-unknown}
 
@@ -328,6 +329,7 @@ services:
       dockerfile: ezkey-demo-login/Dockerfile
       args:
         HTTPS_PROXY: ${EZKEY_BUILD_HTTPS_PROXY:-}
+      secrets: [build_ca]
     container_name: ezkey-demo-login
     depends_on:
       integration-api:
@@ -352,6 +354,7 @@ services:
       dockerfile: docker/bootstrap-init/Dockerfile
       args:
         HTTPS_PROXY: ${EZKEY_BUILD_HTTPS_PROXY:-}
+      secrets: [build_ca]
     container_name: ezkey-bootstrap-init
     depends_on:
       admin-api:
@@ -387,3 +390,10 @@ volumes:
   encryption-secrets:
   bootstrap-artifacts:
 
+# Optional extra CA certificates (PEM text in EZKEY_BUILD_CA_PEM) for image builds behind a
+# TLS-intercepting egress (#1569). Downloading RUN steps mount it as the BuildKit secret build_ca; it
+# never lands in an image. Unset by default: the secret is empty and builds are unchanged.
+# docker/README.md § Building behind a TLS-intercepting egress.
+secrets:
+  build_ca:
+    environment: EZKEY_BUILD_CA_PEM

@@ -412,7 +412,7 @@ function Test-PhoneEnrollmentVisible {
 
   & adb shell input keyevent KEYCODE_WAKEUP | Out-Null
   & adb shell wm dismiss-keyguard | Out-Null
-  & adb shell am start -n org.ezkey.mobile/.MainActivity | Out-Null
+  & adb shell am start -n org.ezkey.mobile.debug/org.ezkey.mobile.MainActivity | Out-Null
   Start-Sleep -Milliseconds 1200
   & adb shell uiautomator dump /sdcard/uidump.xml | Out-Null
   & adb pull /sdcard/uidump.xml $dumpPath | Out-Null

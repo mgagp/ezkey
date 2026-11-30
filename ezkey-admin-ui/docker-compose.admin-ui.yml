@@ -8,9 +8,15 @@ services:
       args:
         BUILD_MODE: ${BUILD_MODE:-test}
         VITE_GIT_SHA: ${VITE_GIT_SHA:-unknown}
+      secrets: [build_ca]
     container_name: ezkey-admin-ui
     ports:
       - "${ADMIN_UI_PORT:-3090}:8080"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
+
+# Build-only extra CA certificates (#1569): see docker/README.md § Building behind a TLS-intercepting egress.
+secrets:
+  build_ca:
+    environment: EZKEY_BUILD_CA_PEM

@@ -307,9 +307,10 @@ cd ezkey-tests && ./clean-start.sh
 - After a failed Maven download inside a build, run `docker builder prune -af` before retrying, so
   BuildKit's Maven cache does not keep the cached resolution failures.
 
-**Cloud agent sessions.** The session proxy listens on `127.0.0.1`, which containers cannot reach.
-Relay it on the Docker bridge, deriving the port from `HTTPS_PROXY` (it changes when the session
-container restarts), then point the builds at the relay:
+**Cloud agent sessions** no longer route builds through the session proxy: see the next section
+(#1569). If a session ever has no direct egress, the proxy listens on `127.0.0.1`, which containers
+cannot reach; relay it on the Docker bridge (the port changes when the session container restarts),
+then point the builds at the relay:
 
 ```bash
 port="${HTTPS_PROXY##*:}"
@@ -321,6 +322,35 @@ export EZKEY_BUILD_HTTPS_PROXY="http://${gw}:${port}"
 Hosts the session network must allow for a default clean start: Maven Central, Docker Hub, the npm
 registry and `dl-cdn.alpinelinux.org`. The JavaMelody overlay also downloads its `.war` from a GitHub
 release.
+
+## Building behind a TLS-intercepting egress
+
+Some networks re-sign TLS with their own CA (Claude Code cloud sessions; some corporate networks).
+`apk`, `curl`, `npm` and Maven inside build containers then reject every download. Put the extra CA
+certificates, as PEM text, in **`EZKEY_BUILD_CA_PEM`** before `clean-start.sh`, `start.sh`,
+`start-ha.sh` or `docker compose build` (#1569):
+
+```bash
+export EZKEY_BUILD_CA_PEM="$(cat /path/to/interception-ca.pem)"
+```
+
+- Every compose file hands it to its builds as the BuildKit secret `build_ca`. Unset, the secret is
+  empty and builds behave exactly as before (Mac, Rootbeer, CI).
+- Only the `RUN` steps that download mount it (`--mount=type=secret,id=build_ca`), together with
+  [`build-ca.sh`](build-ca.sh) (bind mount, never `COPY`). The script combines the image's bundle with
+  the extra CAs in a temporary directory (OpenSSL clients through `SSL_CERT_FILE`, npm through
+  `NODE_EXTRA_CA_CERTS`, Maven through a throwaway truststore in `MAVEN_OPTS`) and deletes it when
+  the command ends. Neither the CA nor the script lands in an image layer; check with
+  `docker history --no-trunc <image>` and a `find / -name 'build-ca*'` in the image.
+- A plain `docker build` takes the same secret with `--secret id=build_ca,env=EZKEY_BUILD_CA_PEM`.
+- **Claude Code cloud sessions:** the session hook exports it from the container's locally added CAs
+  (`/usr/local/share/ca-certificates/`). Builds then go straight out through the egress gateway, which
+  re-signs TLS, and no longer through the session proxy: on 2026-11-29 about half of the proxy's
+  connections to Maven Central answered 404 to every request (curl showed `200 200 200 404 404…`, one
+  verdict per connection), while the direct path answered 200 every time. `clean-start.sh` also seeds
+  the image build's Maven cache from the host repository in cloud sessions
+  ([`scripts/ci-seed-docker-maven-cache.sh`](../scripts/ci-seed-docker-maven-cache.sh), the CI
+  `ha-smoke` script), so the image downloads only what the host build never needed.
 
 ## Direct Docker Compose Usage
 

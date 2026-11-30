@@ -1,0 +1,4 @@
+<resources>
+    <!-- Debug launcher name, so a debug install is told apart from the Play app (#1330). -->
+    <string name="app_name">Ezkey Dev</string>
+</resources>

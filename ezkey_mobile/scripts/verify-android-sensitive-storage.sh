@@ -2,7 +2,8 @@
 
 set -euo pipefail
 
-PACKAGE_NAME="${1:-org.ezkey.mobile}"
+# Default: the debug package (#1330); pass org.ezkey.mobile to check a release install.
+PACKAGE_NAME="${1:-org.ezkey.mobile.debug}"
 ADB_CMD=(env MSYS_NO_PATHCONV=1 adb)
 
 if ! command -v adb >/dev/null 2>&1; then
