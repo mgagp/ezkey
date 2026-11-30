@@ -16,10 +16,17 @@ instance runs (lab · discreet · alpha ≠ production · no SLA). Canon:
 In a session, deliver the requested change so that it leaves `main` coherent, recorded and proven
 (see *Done means* and *Evidence*).
 
-Values for every analysis and design ([`design-principles.md`](product-docs/global/design-principles.md)):
+Values for every analysis and design: the decision compass is
+[`design-principles.md`](product-docs/global/design-principles.md), the product intent compass is
+`product-intent.md`. Highlights:
 
+- **Lab posture, modern baseline only:** solo, AI-first, requested by no one but done seriously.
+  The stricter modern choice wins over legacy reach (TLS 1.3 only, HTTPS-only); it is deliberate,
+  not a gap (§12).
 - **Simplicity and pragmatism:** about 80% of the value for 20% of the complexity. Essential
   complexity is fine; accidental complexity (extra indirection, needless abstraction) is not.
+  **Beautiful problems** (§14): defer scale sophistication until real use earns it, never security.
+  **Simple cases stay simple** (§15): a bounded, low-risk topic gets a short path, no ceremony.
 - **Adopter posture:** Ezkey is never the adopter's core business. Every human surface (Admin UI,
   demos, tester pages, mobile copy) lets a person decide in about 3 seconds
   ([`operator-alignment-guide.md`](product-docs/global/operator-alignment-guide.md)).

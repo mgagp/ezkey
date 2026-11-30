@@ -90,6 +90,7 @@ class KeyRotationServiceScheduledCasConflictTest {
   @Mock private AuditLogService auditLogService;
   @Mock private EncryptionKeyMigrationScopeService migrationScopeService;
   @Mock private KeyUsageVerificationService keyUsageVerificationService;
+  @Mock private KeyRetirementCrossCheckService retirementCrossCheck;
   @Mock private PlatformTransactionManager transactionManager;
 
   private final TinkProperties properties = new TinkProperties();
@@ -108,6 +109,7 @@ class KeyRotationServiceScheduledCasConflictTest {
             auditLogService,
             migrationScopeService,
             keyUsageVerificationService,
+            retirementCrossCheck,
             transactionManager,
             clock);
     serviceLogger = (Logger) LoggerFactory.getLogger(KeyRotationService.class);
