@@ -66,7 +66,7 @@ React Native companion app for Ezkey MFA. Core flows only: enroll, list enrollme
 
 ## Contract-First Rules
 
-- Orval is pinned at **8.48.0** (exact). Config uses verb-aware defaults only (`query: { version: 5 }` —
+- Orval is pinned at **8.49.0** (exact). Config uses verb-aware defaults only (`query: { version: 5 }` —
   no global `useQuery` / `useMutation`). Same Option B as Admin UI `TB-2026-05-28` checkpoints 8.10 / 8.11.
   Bump autonomy follows the **Orval risk grid** (O0–O3) in skill `dependabot-curated` § *Orval risk
   grid* (pointer: [`../product-docs/global/hygiene/dependabot/README.md`](../product-docs/global/hygiene/dependabot/README.md));
@@ -117,6 +117,12 @@ Studio 2026.2 ships JDK 25, which is skipped). It also exports `ANDROID_HOME=~/L
 when unset and puts `adb` on `PATH`, so no shell-profile edit is needed. Emulator: AVD
 `ezkey_pixel_9a` (Android 37, arm64), boot headless with
 `$ANDROID_HOME/emulator/emulator -avd ezkey_pixel_9a -no-window -no-audio`.
+
+**Debug package (#1330):** the debug build type is `org.ezkey.mobile.debug`, labelled "Ezkey Dev"
+with an amber icon (not visible with Android themed icons, where only the label differs) and
+"Debug" as the About channel, so it installs beside the Play app with its own
+enrollments. Release stays `org.ezkey.mobile` / "Ezkey" (Gradle guard + `assert-release-identity.sh`).
+The activity class keeps the namespace: `adb shell am start -n org.ezkey.mobile.debug/org.ezkey.mobile.MainActivity`.
 
 ### Mandatory agent workflow
 

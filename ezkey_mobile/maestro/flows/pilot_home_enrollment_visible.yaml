@@ -1,4 +1,4 @@
-appId: org.ezkey.mobile
+appId: org.ezkey.mobile.debug
 ---
 ## Preflight: Home shell visible and the target enrollment row is in the accessibility tree.
 - launchApp:

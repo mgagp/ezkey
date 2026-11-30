@@ -4,7 +4,7 @@
   "private": true,
   "packageManager": "yarn@4.10.3",
   "scripts": {
-    "android": "npx react-native run-android",
+    "android": "npx react-native run-android --appIdSuffix debug",
     "android:jdk17": "node scripts/run-with-git-bash.mjs scripts/android-with-jdk17.sh",
     "ios": "npx react-native run-ios",
     "ios:lint": "bash scripts/ios-lint.sh",
@@ -99,7 +99,7 @@
     "husky": "9.1.7",
     "jest": "30.5.2",
     "lint-staged": "17.6.2",
-    "orval": "8.48.0",
+    "orval": "8.49.0",
     "prettier": "3.10.1",
     "react-native-svg-transformer": "1.5.3",
     "react-test-renderer": "19.3.1",
