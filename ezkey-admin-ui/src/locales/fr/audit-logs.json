@@ -171,6 +171,7 @@
     "login_mfa_invalid_signature": "MFA : mauvais code sur l'appareil (enregistré avant #1465)",
     "login_mfa_invalid_challenge": "Défi MFA invalide (demande de connexion)",
     "login_mfa_error": "Erreur de traitement MFA",
+    "login_session_issuance_refused": "Session refusée à la délivrance",
     "login_failure": "Échec de connexion",
     "logout_success": "Déconnexion réussie",
     "recovery_code_used": "Code de récupération utilisé",

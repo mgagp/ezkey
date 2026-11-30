@@ -18,6 +18,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.persistence.EntityManager;
 import java.util.Optional;
 import org.ezkey.admin.config.AdminTokenRotationProperties;
 import org.ezkey.admin.dto.request.AdminLoginRequestDto;
@@ -31,7 +32,6 @@ import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminType;
 import org.ezkey.integration.domain.entity.Tenant;
 import org.ezkey.integration.domain.repository.AdminTokenRepository;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
-import org.ezkey.integration.domain.repository.TenantRepository;
 import org.ezkey.service.EntityEligibilityService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -50,7 +50,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
   @Mock private AuthAttemptRepository authAttemptRepository;
   @Mock private AdminAuthAttemptTxHelper authAttemptTxHelper;
   @Mock private EntityEligibilityService eligibilityService;
-  @Mock private TenantRepository tenantRepository;
+  @Mock private EntityManager entityManager;
   @Mock private EzkeyCoreProperties coreProperties;
   @Mock private EzkeyCoreProperties.AuthAttempt authAttemptProperties;
 

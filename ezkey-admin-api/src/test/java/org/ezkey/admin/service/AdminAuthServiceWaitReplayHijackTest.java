@@ -20,6 +20,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.persistence.EntityManager;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import org.ezkey.admin.config.AdminTokenRotationProperties;
@@ -37,7 +38,6 @@ import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminLifecycleStatus;
 import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminType;
 import org.ezkey.integration.domain.repository.AdminTokenRepository;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
-import org.ezkey.integration.domain.repository.TenantRepository;
 import org.ezkey.security.SensitiveDataHasher;
 import org.ezkey.service.EntityEligibilityService;
 import org.junit.jupiter.api.DisplayName;
@@ -66,7 +66,7 @@ class AdminAuthServiceWaitReplayHijackTest {
   @Mock private AuthAttemptRepository authAttemptRepository;
   @Mock private AdminAuthAttemptTxHelper authAttemptTxHelper;
   @Mock private EntityEligibilityService eligibilityService;
-  @Mock private TenantRepository tenantRepository;
+  @Mock private EntityManager entityManager;
 
   @InjectMocks private AdminAuthService adminAuthService;
 
@@ -223,8 +223,7 @@ class AdminAuthServiceWaitReplayHijackTest {
     when(adminRepository.findByEnrollmentId(enrollmentId)).thenReturn(Optional.of(admin));
     when(authAttemptService.waitForResponse(eq(attemptId), any()))
         .thenReturn(buildWaitResponse(attempt, "ACCEPTED"));
-    when(adminRepository.findActiveByIdWithEnrollment(1, AdminLifecycleStatus.ACTIVE))
-        .thenReturn(Optional.empty());
+    when(adminRepository.findById(1)).thenReturn(Optional.empty());
 
     assertThrows(
         AdminAuthenticationException.class,
@@ -270,8 +269,7 @@ class AdminAuthServiceWaitReplayHijackTest {
     enrollment.setActive(true);
     enrollment.setStatus(EnrollmentStatus.VERIFIED);
     admin.setEnrollment(enrollment);
-    when(adminRepository.findActiveByIdWithEnrollment(eq(adminId), eq(AdminLifecycleStatus.ACTIVE)))
-        .thenReturn(Optional.of(admin));
+    when(adminRepository.findById(adminId)).thenReturn(Optional.of(admin));
     when(eligibilityService.isAdminOperational(admin)).thenReturn(true);
     when(eligibilityService.isEnrollmentOperational(enrollment)).thenReturn(true);
     return admin;

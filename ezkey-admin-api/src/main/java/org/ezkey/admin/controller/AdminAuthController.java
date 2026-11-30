@@ -39,6 +39,7 @@ import org.ezkey.admin.exception.AdminAuthenticationExpiredException;
 import org.ezkey.admin.exception.AdminAuthenticationRejectedException;
 import org.ezkey.admin.exception.AdminAuthenticationTimeoutException;
 import org.ezkey.admin.exception.AdminChallengeMismatchException;
+import org.ezkey.admin.exception.AdminSessionIssuanceRefusedException;
 import org.ezkey.admin.exception.AuthenticationException;
 import org.ezkey.admin.security.AdminAuthRequestAttributes;
 import org.ezkey.admin.security.AdminCsrfTokenService;
@@ -390,7 +391,22 @@ public class AdminAuthController {
 
     // Call service - will throw specific exceptions on error (caught by
     // GlobalExceptionHandler)
-    AdminLoginResponseDto response = authService.authenticate(request);
+    AdminLoginResponseDto response;
+    try {
+      response = authService.authenticate(request);
+    } catch (AdminSessionIssuanceRefusedException e) {
+      auditLogService.log(
+          AuditHelper.createAdminAudit(
+                  context,
+                  EventType.ADMIN_LOGIN,
+                  AdminAuditConstants.LOGIN_SESSION_ISSUANCE_REFUSED,
+                  adminTenantId)
+              .eventStatus(EventStatus.FAILURE)
+              .adminId(resolveAdminId(request.username()))
+              .errorMessage(issuanceRefusedMessage(e))
+              .build());
+      throw e;
+    }
 
     // Check for successful login outcome
     if (response.success()) {
@@ -702,6 +718,14 @@ public class AdminAuthController {
           AdminAuditConstants.LOGIN_MFA_CHALLENGE_MISMATCH,
           e.getMessage());
       throw e;
+    } catch (AdminSessionIssuanceRefusedException e) {
+      logPasswordlessMfaFailure(
+          auditCtx,
+          context,
+          attemptId,
+          AdminAuditConstants.LOGIN_SESSION_ISSUANCE_REFUSED,
+          issuanceRefusedMessage(e));
+      throw e;
     } catch (AdminAuthenticationException e) {
       if (e.getMessage() != null && e.getMessage().contains("Invalid challenge")) {
         logPasswordlessMfaFailure(
@@ -768,6 +792,10 @@ public class AdminAuthController {
    */
   private static String unresolvedAttemptDetails(Integer authAttemptId) {
     return "Unresolved authAttemptId: " + authAttemptId;
+  }
+
+  private static String issuanceRefusedMessage(AdminSessionIssuanceRefusedException e) {
+    return "Login refused at issuance: " + e.getReason();
   }
 
   private void logPasswordlessMfaFailure(

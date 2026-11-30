@@ -327,6 +327,17 @@ public class AuthAttemptRespondService {
    * <p>This method ensures the enrollment exists and contains the necessary cryptographic keys for
    * validation.
    *
+   * <p><b>Locking:</b> only the enrollment row is locked ({@code FOR UPDATE} through {@link
+   * EnrollmentRepository#findByIdForRespondUpdate}), so a concurrent revocation waits for this
+   * transaction or is seen by it. The integration and its tenant are re-read without a lock: a
+   * deactivation committed after this read does not block the approval. No stricter guarantee
+   * ({@code FOR SHARE} on those rows) was requested.
+   *
+   * <p><b>Administrator enrollments:</b> they belong to the system integration, so {@code
+   * integration.getTenant()} is the system tenant, not the tenant of a Tenant Admin. Deactivating
+   * that administrator's tenant is enforced at session issuance in the Admin API ({@code
+   * AdminAuthService#requireCurrentlyOperationalAdmin}), not here. — Coordination
+   *
    * @param authAttempt the authentication attempt
    * @return the validated enrollment
    */

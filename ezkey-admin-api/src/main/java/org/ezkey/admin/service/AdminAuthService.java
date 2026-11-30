@@ -10,6 +10,9 @@
 
 package org.ezkey.admin.service;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.LockModeType;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -27,6 +30,8 @@ import org.ezkey.admin.exception.AdminAuthenticationExpiredException;
 import org.ezkey.admin.exception.AdminAuthenticationRejectedException;
 import org.ezkey.admin.exception.AdminAuthenticationTimeoutException;
 import org.ezkey.admin.exception.AdminChallengeMismatchException;
+import org.ezkey.admin.exception.AdminSessionIssuanceRefusedException;
+import org.ezkey.admin.exception.AdminSessionIssuanceRefusedException.Reason;
 import org.ezkey.authattempt.domain.AuthAttemptCreateRequest;
 import org.ezkey.authattempt.domain.AuthAttemptCreateResponse;
 import org.ezkey.authattempt.domain.AuthAttemptWaitRequest;
@@ -35,14 +40,15 @@ import org.ezkey.authattempt.domain.entity.AuthAttempt;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
 import org.ezkey.authattempt.service.AuthAttemptService;
 import org.ezkey.config.EzkeyCoreProperties;
+import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.exception.auth.AuthAttemptStateConflictException;
 import org.ezkey.integration.domain.AdminTokenPurpose;
 import org.ezkey.integration.domain.entity.AdminToken;
 import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminLifecycleStatus;
+import org.ezkey.integration.domain.entity.Tenant;
 import org.ezkey.integration.domain.repository.AdminTokenRepository;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
-import org.ezkey.integration.domain.repository.TenantRepository;
 import org.ezkey.security.SensitiveDataHasher;
 import org.ezkey.service.EntityEligibilityService;
 import org.ezkey.util.LogSanitizer;
@@ -95,7 +101,7 @@ public class AdminAuthService {
   private final AdminAuthAttemptTxHelper authAttemptTxHelper;
   private final EzkeyCoreProperties coreProperties;
   private final EntityEligibilityService eligibilityService;
-  private final TenantRepository tenantRepository;
+  private final EntityManager entityManager;
 
   public AdminAuthService(
       EzkeyAdminRepository adminRepository,
@@ -106,7 +112,7 @@ public class AdminAuthService {
       AdminAuthAttemptTxHelper authAttemptTxHelper,
       EzkeyCoreProperties coreProperties,
       EntityEligibilityService eligibilityService,
-      TenantRepository tenantRepository) {
+      EntityManager entityManager) {
     this.adminRepository = adminRepository;
     this.tokenRepository = tokenRepository;
     this.rotationProperties = rotationProperties;
@@ -115,7 +121,7 @@ public class AdminAuthService {
     this.authAttemptTxHelper = authAttemptTxHelper;
     this.coreProperties = coreProperties;
     this.eligibilityService = eligibilityService;
-    this.tenantRepository = tenantRepository;
+    this.entityManager = entityManager;
   }
 
   /**
@@ -850,25 +856,69 @@ public class AdminAuthService {
     return Math.min(coreProperties.getAuthAttempt().getTtlSeconds(), MAX_AUTH_ATTEMPT_TTL_SECONDS);
   }
 
+  /**
+   * Revalidates the administrator, its enrollment and, for non-global administrators, its tenant
+   * from the database immediately before a session is issued.
+   *
+   * <p>The entities loaded at login stay in the persistence context during the device wait ({@code
+   * AuthAttemptWaitService} runs {@code NOT_SUPPORTED} and does not clear it). A locking query
+   * would return those cached instances unchanged, and a {@code @Version} mismatch on the tenant
+   * surfaced as a 409. Each row is therefore re-read with {@link EntityManager#refresh(Object,
+   * LockModeType)} under {@code PESSIMISTIC_WRITE}, which overwrites the cached state with the
+   * committed one.
+   *
+   * <p><b>Lock order:</b> administrator, then enrollment, then tenant. {@link
+   * TenantService#deactivateTenant} locks only the tenant row and then the token rows of that
+   * tenant; it never locks an administrator or an enrollment row, and this method takes no token
+   * lock before the tenant lock. The two paths serialise on the tenant row and cannot form a cycle.
+   * Proven by {@code AdminAuthServiceSessionIssuancePostgresTest}. — Coordination
+   *
+   * @param admin the administrator resolved at login
+   * @return the refreshed, locked administrator
+   * @throws AdminSessionIssuanceRefusedException (HTTP 401, generic) when any link is no longer
+   *     operational; the reason is for the audit log only
+   */
   private EzkeyAdmin requireCurrentlyOperationalAdmin(EzkeyAdmin admin) {
     EzkeyAdmin current =
         adminRepository
-            .findActiveByIdWithEnrollment(admin.getAdminId(), AdminLifecycleStatus.ACTIVE)
-            .orElseThrow(() -> new AdminAuthenticationException("Authentication failed"));
-    if (current.getAdminType() != EzkeyAdmin.AdminType.GLOBAL_ADMIN) {
-      Integer tenantId = current.getTenant() != null ? current.getTenant().getTenantId() : null;
-      if (tenantId == null) {
-        throw new AdminAuthenticationException("Authentication failed");
-      }
-      current.setTenant(
-          tenantRepository
-              .findByIdForUpdate(tenantId)
-              .orElseThrow(() -> new AdminAuthenticationException("Authentication failed")));
+            .findById(admin.getAdminId())
+            .orElseThrow(() -> refused(Reason.ADMIN_NOT_OPERATIONAL));
+    refreshForUpdate(current, Reason.ADMIN_NOT_OPERATIONAL);
+    Enrollment enrollment = current.getEnrollment();
+    if (enrollment == null) {
+      throw refused(Reason.ENROLLMENT_NOT_OPERATIONAL);
     }
-    if (!eligibilityService.isAdminOperational(current)
-        || !eligibilityService.isEnrollmentOperational(current.getEnrollment())) {
-      throw new AdminAuthenticationException("Authentication failed");
+    refreshForUpdate(enrollment, Reason.ENROLLMENT_NOT_OPERATIONAL);
+    boolean globalAdmin = current.getAdminType() == EzkeyAdmin.AdminType.GLOBAL_ADMIN;
+    if (!globalAdmin) {
+      Tenant tenant = current.getTenant();
+      if (tenant == null) {
+        throw refused(Reason.TENANT_NOT_OPERATIONAL);
+      }
+      refreshForUpdate(tenant, Reason.TENANT_NOT_OPERATIONAL);
+      if (!eligibilityService.isTenantOperational(tenant)) {
+        throw refused(Reason.TENANT_NOT_OPERATIONAL);
+      }
+    }
+    if (!eligibilityService.isEnrollmentOperational(enrollment)) {
+      throw refused(Reason.ENROLLMENT_NOT_OPERATIONAL);
+    }
+    if (!eligibilityService.isAdminOperational(current)) {
+      throw refused(Reason.ADMIN_NOT_OPERATIONAL);
     }
     return current;
+  }
+
+  private void refreshForUpdate(Object entity, Reason reasonIfGone) {
+    try {
+      entityManager.refresh(entity, LockModeType.PESSIMISTIC_WRITE);
+    } catch (EntityNotFoundException ex) {
+      throw refused(reasonIfGone);
+    }
+  }
+
+  private static AdminSessionIssuanceRefusedException refused(Reason reason) {
+    logger.warn("❌ Session issuance refused after database revalidation: {}", reason);
+    return new AdminSessionIssuanceRefusedException(reason);
   }
 }

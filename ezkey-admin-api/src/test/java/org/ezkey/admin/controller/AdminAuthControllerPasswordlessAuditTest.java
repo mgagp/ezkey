@@ -8,6 +8,7 @@
 package org.ezkey.admin.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -25,6 +26,7 @@ import org.ezkey.admin.dto.response.AdminLoginResponseDto;
 import org.ezkey.admin.exception.AdminAuthenticationExpiredException;
 import org.ezkey.admin.exception.AdminAuthenticationRejectedException;
 import org.ezkey.admin.exception.AdminChallengeMismatchException;
+import org.ezkey.admin.exception.AdminSessionIssuanceRefusedException;
 import org.ezkey.admin.security.AdminCsrfTokenService;
 import org.ezkey.admin.security.AdminRateLimitFilter;
 import org.ezkey.admin.security.AdminSessionCookieService;
@@ -172,6 +174,53 @@ class AdminAuthControllerPasswordlessAuditTest {
     assertEquals(AdminAuditConstants.LOGIN_MFA_EXPIRED, log.getEventAction());
     assertEquals(EventStatus.FAILURE, log.getEventStatus());
     assertEquals(Integer.valueOf(10), log.getAuthAttemptId());
+  }
+
+  @Test
+  @DisplayName("passwordlessWait refused at issuance audits the internal reason only (#1586 B2)")
+  void issuanceRefused_emitsRefusedAuditWithInternalReason() {
+    when(authService.findAuditContextForAuthAttempt(10)).thenReturn(Optional.of(auditCtx));
+    AdminSessionIssuanceRefusedException refused =
+        new AdminSessionIssuanceRefusedException(
+            AdminSessionIssuanceRefusedException.Reason.TENANT_NOT_OPERATIONAL);
+    when(authService.waitForPasswordlessAuth(10, null, "secret123")).thenThrow(refused);
+
+    AdminSessionIssuanceRefusedException thrown =
+        assertThrows(
+            AdminSessionIssuanceRefusedException.class,
+            () ->
+                controller.passwordlessWait(
+                    new AdminPasswordlessWaitRequestDto(10, null, "secret123"),
+                    httpRequest,
+                    httpResponse));
+
+    assertEquals("Authentication failed", thrown.getMessage());
+    verify(auditLogService).log(auditCaptor.capture());
+    AuditLog log = auditCaptor.getValue();
+    assertEquals(AdminAuditConstants.LOGIN_SESSION_ISSUANCE_REFUSED, log.getEventAction());
+    assertEquals(EventStatus.FAILURE, log.getEventStatus());
+    assertEquals(Integer.valueOf(42), log.getAdminId());
+    assertEquals("Login refused at issuance: TENANT_NOT_OPERATIONAL", log.getErrorMessage());
+  }
+
+  @Test
+  @DisplayName("blocking login refused at issuance audits login_session_issuance_refused")
+  void blockingLoginIssuanceRefused_emitsRefusedAudit() {
+    AdminLoginRequestDto request = new AdminLoginRequestDto("admin1", false, false);
+    when(authService.authenticate(request))
+        .thenThrow(
+            new AdminSessionIssuanceRefusedException(
+                AdminSessionIssuanceRefusedException.Reason.ENROLLMENT_NOT_OPERATIONAL));
+
+    assertThrows(
+        AdminSessionIssuanceRefusedException.class,
+        () -> controller.login(request, httpRequest, httpResponse));
+
+    verify(auditLogService).log(auditCaptor.capture());
+    AuditLog log = auditCaptor.getValue();
+    assertEquals(AdminAuditConstants.LOGIN_SESSION_ISSUANCE_REFUSED, log.getEventAction());
+    assertEquals(EventStatus.FAILURE, log.getEventStatus());
+    assertEquals("Login refused at issuance: ENROLLMENT_NOT_OPERATIONAL", log.getErrorMessage());
   }
 
   @Test
