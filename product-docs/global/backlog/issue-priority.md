@@ -12,14 +12,14 @@ issue; they do not wait to be asked again.
 | `priority:p2` | **Architecture complement, exploratory.** Validates or completes the existing architecture without changing what the product claims. First in line once P1 converges: the inbound directory connector (Active Directory or a similar source, the first connector that calls *into* Ezkey, mirror of the outbound email connector). Also HA and scale hardening and test tooling that raises agent autonomy. | Does it prove or extend a mechanism the architecture already has, with no new product promise? |
 | `priority:p3` | **Experimental or later evolution.** Labs (PAM, Jenkins, other integration labs), extra channels with no adopter asking (SMS), new SDK languages, self-service device transfer, comfort and polish features, studies. | Everything else. |
 
-`priority:p0` is no longer used: a release blocker is a P1 in the release milestone.
+`priority:p0` was retired on 2026-11-29: a release blocker is a P1 in the release milestone.
 
 ## Mechanism
 
 - **The label is the source of truth.** Agents read and write labels through the REST API;
   GitHub Project fields need GraphQL, which some agent sessions cannot use. No separate
   "Priority" field in the Project.
-- **Milestone:** every open P1 issue belongs to the release milestone (named after the first
+- **Milestone:** every open P1 issue belongs to the release milestone `v0.2.0` (the first
   product version, see [`VERSIONING_AND_DEPLOY_TRACEABILITY.md`](../../../docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md)).
   The milestone progress bar is the "how far from release" signal.
 - **Project board:** the board view is filtered on `label:priority:p1`; its Status column
