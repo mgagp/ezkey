@@ -9,6 +9,23 @@ Scope: zones **ezkey.org** and **ezkey.online**, both on the **Free** plan, one 
 The origin IPv4 is never written here (see [`community-host.md`](../lightsail/community-host.md)
 § static IP).
 
+## Posture
+
+Ezkey is a lab project: requested by no one, done seriously, solo and AI-first. On the edge that
+means the stricter modern choice wins over reach to old clients
+([`design-principles.md`](../../product-docs/global/design-principles.md) § 12, *Modern baseline only*):
+
+- **ezkey.online is HTTPS-only, for good and by choice** (Marc, 2026-11-26, #1553). No use case
+  for plain HTTP exists on that domain (checked 2026-11-26: every web record is proxied, no mail,
+  Origin CA so no ACME HTTP-01, no `http://` ezkey.online URL in the repo, local work never uses
+  the domain); the choice is assumed to be irreversible. Consequence: every future ezkey.online
+  hostname is proxied by Cloudflare or, if DNS-only, serves its own publicly trusted HTTPS.
+- **TLS 1.3 only, on the leg that faces clients.** The Lightsail firewall accepts HTTPS from
+  Cloudflare ranges only, so Caddy's TLS 1.3-only setting governs the Cloudflare → origin leg. The
+  client-facing guarantee is the zone **Minimum TLS Version = 1.3** on both zones (Marc,
+  2026-11-26, #1553). Clients that cannot speak TLS 1.3 (for example Android before 10 without
+  updates) are out of scope, knowingly.
+
 ## Header ownership
 
 **Rule (Marc, 2026-11-26, #1553):** one owner per header and per hostname. The repo owns application
@@ -19,18 +36,27 @@ obsolete headers (`X-XSS-Protection`, `Expect-CT`) on top of what the repo decla
 
 | Hostname | Served by | Application headers owner | HSTS owner | State on 2026-11-26 |
 |---|---|---|---|---|
-| `ezkey.org`, `www` (301) | Pages `ezkey-org` | [`sites/ezkey-org/_headers`](../../sites/ezkey-org/_headers) | zone ezkey.org | **Drift:** zone HSTS `max-age=0`; managed transform on (XFO `SAMEORIGIN` beside `DENY`, `same-origin`, X-XSS, Expect-CT). `ezkey-teaser.pages.dev` serves the repo values. |
-| `methodology.ezkey.org` | Pages `methodology-ezkey-org` | none yet (no `_headers`) | zone ezkey.org | **Drift:** same zone HSTS and managed transform; no CSP. |
+| `ezkey.org`, `www` (301) | Pages `ezkey-org` | [`sites/ezkey-org/_headers`](../../sites/ezkey-org/_headers) | zone ezkey.org | OK since 2026-11-26 (zone HSTS 1 year, managed transform off; before: `max-age=0` and XFO `SAMEORIGIN` beside `DENY`). |
+| `methodology.ezkey.org` | Pages `methodology-ezkey-org` | none yet (no `_headers`) | zone ezkey.org | Zone part OK since 2026-11-26; no CSP yet (lot A). |
 | `admin-ui.ezkey.online` | Pages `admin-ui-ezkey-online` | **today:** zone Transform Rule (CSP, XFO `DENY`, Permissions-Policy). **Target:** a `_headers` file in the build | zone ezkey.online | **Drift:** not versioned; the rule description says "Report-Only" but the CSP is enforced; `admin-ui-ezkey-online.pages.dev` gets none of these headers. |
 | `auth-api`, `admin-api`, `integration-api` `.ezkey.online` | Caddy → Spring Boot on Lightsail | [`Caddyfile.ezkey-online`](../../experimental-hybrid/lightsail/Caddyfile.ezkey-online) (`header { defer … }` replaces Spring's own copies) | zone ezkey.online | **Drift until the next Caddyfile sync:** `X-Frame-Options: DENY` sent twice (Caddy added a copy to Spring's; fixed in the repo with `defer`). |
 | `demo-login.ezkey.online` | Caddy → Demo Login | the Demo Login app | zone ezkey.online | OK (CSP, XFO once, `no-referrer`). |
 | `exp1-*.ezkey.org` | exp1 leftovers (Pages `ezkey-admin-ui`, four proxied A records) | — | zone ezkey.org | **Cleanup** (lot D). |
 
-Zone HSTS today: **ezkey.org** enabled with max-age 0 (target: 31536000, no `includeSubDomains`, no
-preload; recorded in [`ezkey-org-site.md`](ezkey-org-site.md), #1453). **ezkey.online** max-age
-7776000 with `includeSubDomains` and preload. **Decision (Marc, 2026-11-26, #1553):** keep
-`includeSubDomains` (every ezkey.online hostname is HTTPS behind Cloudflare), drop preload (hard to
-undo, no submission to the preload list planned); max-age unchanged.
+Zone HSTS (applied and verified 2026-11-26, #1553): **ezkey.org** 31536000, no `includeSubDomains`,
+no preload (other services live on ezkey.org subdomains; [`ezkey-org-site.md`](ezkey-org-site.md),
+#1453). **ezkey.online** 7776000 with `includeSubDomains`, preload dropped because the domain was
+sending it without being eligible (no apex record) and without a decision.
+
+**HSTS preload list** ([hstspreload.org](https://hstspreload.org)): browsers ship a list of domains
+that are HTTPS-only from the very first visit, subdomains included; removal takes months. Neither
+zone is on it or was ever submitted (checked 2026-11-26). ezkey.online is the only candidate, since
+its HTTPS-only choice is final (§ Posture); the gain is limited to the first browser visit of the
+Admin UI and Demo Login, as the mobile app and integrations already call `https://`. Eligibility
+needs (a) a proxied apex record for ezkey.online with a 301 redirect rule to `https://ezkey.org`
+(today the apex does not resolve) and (b) zone HSTS at `max-age=31536000` with `includeSubDomains`
+and preload; then the check and the submission on hstspreload.org. **Decide:** submission is
+irreversible and outward, so it waits for Marc's explicit go (#1553, lot A).
 
 ## Free plan inventory
 
@@ -41,8 +67,8 @@ Status: **Used**, **Not yet** (worth doing, open lot), **No** (decided against, 
 |---|---|---|---|
 | Proxied DNS, Universal SSL, SSL mode Full (strict) | Used | Used | Origin CA on Caddy for ezkey.online. |
 | Always Use HTTPS, HTTP/3, ECH; 0-RTT off | Used | Used | 0-RTT stays off (replay risk on auth POSTs). |
-| Minimum TLS at the edge | 1.3 | 1.2 → **1.3** | **Decision (Marc, 2026-11-26, #1553):** 1.3 on both zones, matching Caddy (1.3 only); lot A applies it. |
-| HSTS (zone) | Drift (max-age 0) | Drift (preload to drop) | Lot A. |
+| Minimum TLS at the edge | 1.3 | 1.3 | § Posture (Marc, 2026-11-26, #1553). |
+| HSTS (zone) | Used (1 year) | Used (90 days, subdomains) | Preload: § Header ownership. |
 | DNSSEC | Not yet | Used | Lot D (needs the DS record at the registrar). |
 | DDoS L7, Managed Free Ruleset, normalization | Used | Used | Always on. |
 | Custom WAF rules (5 on Free) | 1 (country block KP, RU, SA) | 0 | Lot B: rules for the API hosts on ezkey.online. |

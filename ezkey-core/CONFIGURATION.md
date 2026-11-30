@@ -147,7 +147,7 @@ and primary-key status may remain visible and is treated as non-secret operation
 | `ezkey.encryption.keyset.writer` | `boolean` | `false` | **requis [admin]** | When `true`, this process may upsert `ezkey_keyset_blob` and `ezkey_encryption_key` metadata. Admin API sets `true`. Auth/Integration/crypto-api keep `false` (ADR-0012). Do not reuse `rotation.enabled`. |
 | `ezkey.encryption.keyset.bootstrap-wait` | `Duration` | `PT90S` | optionnel | How long a non-writer waits for `ezkey_keyset_blob` on boot before fail-closed (`required=true`). |
 | `ezkey.encryption.keyset.bootstrap-poll-interval` | `Duration` | `PT1S` | optionnel | Sleep between blob polls during `bootstrap-wait`. Tests may use a millisecond interval. |
-| `ezkey.encryption.keyset.version-check-interval` | `Duration` | `PT5S` | optionnel | Async DB version-check tick. Hard upper bound **5 s** (clamped). |
+| `ezkey.encryption.keyset.version-check-interval` | `Duration` | `PT5S` | optionnel | Async DB version-check tick. Hard upper bound **5 s** (clamped). An encrypt after a longer quiet period runs the check first and waits up to 2 s (#1551). |
 | `ezkey.encryption.keyset.degraded-mode-enabled` | `boolean` | `false` | optionnel | When true, a decryption failure triggers a DB reload path; decrypt itself remains fail-closed (never returns ciphertext as plaintext). |
 | `ezkey.encryption.keyset.max-reload-retries` | `int` | `1` | optionnel | Maximum keyset reload attempts on decryption failure. |
 
@@ -162,7 +162,7 @@ and primary-key status may remain visible and is treated as non-secret operation
 | `ezkey.encryption.rotation.backup-retention-days` | `int` | `365` | optionnel | Backup retention period in days. |
 | `ezkey.encryption.rotation.min-keys-in-keyset` | `int` | `2` | optionnel | Minimum number of keys to keep for decryption (old ciphertext decryptability). |
 | `ezkey.encryption.rotation.max-keys-in-keyset` | `int` | `5` | optionnel | Maximum keys before cleanup. |
-| `ezkey.encryption.rotation.auto-disable-days` | `int` | `180` | optionnel | Days after which old keys are automatically disabled. |
+| `ezkey.encryption.rotation.auto-disable-days` | `int` | `180` | optionnel | Days after which old keys are automatically disabled, once drained and once no ciphertext still names them (#1551). |
 | `ezkey.encryption.rotation.sync-window-seconds` | `int` | `30` | optionnel | Seconds a new key stays `PENDING` before promotion to `PRIMARY` (allows HA instance synchronization). |
 | `ezkey.encryption.rotation.promotion-check-interval-seconds` | `int` | `5` | optionnel | Interval in seconds between checks for `PENDING` keys ready for promotion. |
 

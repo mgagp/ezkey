@@ -57,6 +57,7 @@ import org.springframework.context.annotation.FilterType;
             org.ezkey.security.ReencryptionTargetQueryService.class,
             org.ezkey.security.EncryptionKeyMigrationScopeService.class,
             org.ezkey.security.KeyUsageVerificationService.class,
+            org.ezkey.security.KeyRetirementCrossCheckService.class,
             org.ezkey.security.config.ReencryptionExecutorConfiguration.class
           })
     })

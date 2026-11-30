@@ -42,6 +42,8 @@ public class AuthRespondRateLimitService implements AuthRespondOwnershipRateLimi
 
   private final RateLimitProperties properties;
 
+  private final RateLimitTelemetry telemetry;
+
   private final RateLimitBucketCache ipBuckets;
 
   private final RateLimitBucketCache idBuckets;
@@ -52,7 +54,17 @@ public class AuthRespondRateLimitService implements AuthRespondOwnershipRateLimi
    * @param properties Auth API rate-limit properties
    */
   public AuthRespondRateLimitService(RateLimitProperties properties) {
-    this(properties, IP_CACHE_MAX, ID_CACHE_MAX);
+    this(properties, RateLimitTelemetry.noCounters());
+  }
+
+  /**
+   * Creates the respond rate-limit service with production cache bounds and telemetry (#1361).
+   *
+   * @param properties Auth API rate-limit properties
+   * @param telemetry fail-IP and overflow counters
+   */
+  public AuthRespondRateLimitService(RateLimitProperties properties, RateLimitTelemetry telemetry) {
+    this(properties, telemetry, IP_CACHE_MAX, ID_CACHE_MAX);
   }
 
   /**
@@ -63,18 +75,37 @@ public class AuthRespondRateLimitService implements AuthRespondOwnershipRateLimi
    * @param idCacheMax resident auth-attempt ids before overflow
    */
   AuthRespondRateLimitService(RateLimitProperties properties, int ipCacheMax, int idCacheMax) {
+    this(properties, RateLimitTelemetry.noCounters(), ipCacheMax, idCacheMax);
+  }
+
+  /**
+   * Creates the service with explicit cache bounds and telemetry.
+   *
+   * @param properties Auth API rate-limit properties
+   * @param telemetry fail-IP and overflow counters
+   * @param ipCacheMax resident IP keys before overflow
+   * @param idCacheMax resident auth-attempt-id keys before overflow
+   */
+  AuthRespondRateLimitService(
+      RateLimitProperties properties,
+      RateLimitTelemetry telemetry,
+      int ipCacheMax,
+      int idCacheMax) {
+    this.telemetry = telemetry;
     this.properties = properties;
     RateLimitProperties.EndpointConfig config = properties.getRespond();
     this.ipBuckets =
         new RateLimitBucketCache(
             ipCacheMax,
             IDLE_TTL,
-            RateLimitTokens.newBucket(config.getFailIpRequests(), config.getFailIpWindowMinutes()));
+            RateLimitTokens.newBucket(config.getFailIpRequests(), config.getFailIpWindowMinutes()),
+            () -> telemetry.overflow("respond", "fail-ip", ipCacheMax));
     this.idBuckets =
         new RateLimitBucketCache(
             idCacheMax,
             IDLE_TTL,
-            RateLimitTokens.newBucket(config.getRequests(), config.getWindowMinutes()));
+            RateLimitTokens.newBucket(config.getRequests(), config.getWindowMinutes()),
+            () -> telemetry.overflow("respond", "auth-attempt-id", idCacheMax));
   }
 
   /**
@@ -87,14 +118,16 @@ public class AuthRespondRateLimitService implements AuthRespondOwnershipRateLimi
    */
   public RateLimitTokens.Decision tryConsumeFailIp(String clientIp) {
     RateLimitProperties.EndpointConfig config = properties.getRespond();
-    String key = ipKey(clientIp);
+    String normalized = RateLimitIpKey.normalize(clientIp);
     Bucket bucket =
         ipBuckets.resolve(
-            key,
+            ipKey(normalized),
             () ->
                 RateLimitTokens.newBucket(
                     config.getFailIpRequests(), config.getFailIpWindowMinutes()));
-    return RateLimitTokens.probe(bucket);
+    RateLimitTokens.Decision decision = RateLimitTokens.probe(bucket);
+    telemetry.failIpCharged("respond", normalized, decision.allowed());
+    return decision;
   }
 
   @Override
@@ -102,7 +135,7 @@ public class AuthRespondRateLimitService implements AuthRespondOwnershipRateLimi
     if (clientIp == null || clientIp.isBlank()) {
       return;
     }
-    ipBuckets.refundOne(ipKey(clientIp));
+    ipBuckets.refundOne(ipKey(RateLimitIpKey.normalize(clientIp)));
   }
 
   @Override
@@ -122,7 +155,7 @@ public class AuthRespondRateLimitService implements AuthRespondOwnershipRateLimi
     return OptionalLong.of(decision.retryAfterSeconds());
   }
 
-  private static String ipKey(String clientIp) {
-    return "respond:fail-ip:" + RateLimitIpKey.normalize(clientIp);
+  private static String ipKey(String normalizedIp) {
+    return "respond:fail-ip:" + normalizedIp;
   }
 }
