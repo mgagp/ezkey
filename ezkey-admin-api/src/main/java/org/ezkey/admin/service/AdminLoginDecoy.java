@@ -29,6 +29,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.ezkey.authattempt.domain.AuthAttemptWaitRequest;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
 import org.ezkey.authattempt.service.AuthAttemptService;
+import org.ezkey.authattempt.service.WaitPacing;
 import org.ezkey.util.Sleeper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -250,7 +251,9 @@ public class AdminLoginDecoy {
 
   private Outcome awaitLikeAttempt(
       Integer authAttemptId, OffsetDateTime expiresAt, AuthAttemptWaitRequest request) {
-    long deadline = clock.millis() + request.getTimeout() * 1000L;
+    long start = clock.millis();
+    long deadline = start + request.getTimeout() * 1000L;
+    long stopAt = WaitPacing.stopAt(deadline, expiresAt);
     while (true) {
       if (cancelledUntil.containsKey(authAttemptId)
           || OffsetDateTime.now(clock).isAfter(expiresAt)) {
@@ -259,8 +262,12 @@ public class AdminLoginDecoy {
       if (clock.millis() >= deadline) {
         return Outcome.TIMED_OUT;
       }
+      long pause =
+          WaitPacing.pauseMillis(start, request.getPolling() * 1000L, clock.millis(), stopAt);
       try {
-        sleeper.sleep(request.getPolling() * 1000L);
+        if (pause > 0) {
+          sleeper.sleep(pause);
+        }
       } catch (InterruptedException ie) {
         Thread.currentThread().interrupt();
         logger.warn("Wait operation for auth attempt {} was interrupted", authAttemptId);

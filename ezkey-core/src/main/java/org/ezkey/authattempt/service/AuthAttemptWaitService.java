@@ -187,9 +187,18 @@ public class AuthAttemptWaitService {
         return buildWaitResponse(authAttempt, true, waitDuration);
       }
 
-      // Sleep before next poll
+      // Polls on fixed ticks; the last pause ends at the expiry, whatever the queries cost (#1586
+      // R9)
+      long pause =
+          WaitPacing.pauseMillis(
+              startTime,
+              request.getPolling() * 1000L,
+              clock.millis(),
+              WaitPacing.stopAt(deadline, authAttempt.getExpiresAt()));
       try {
-        sleeper.sleep(request.getPolling() * 1000L);
+        if (pause > 0) {
+          sleeper.sleep(pause);
+        }
       } catch (InterruptedException ie) {
         Thread.currentThread().interrupt();
         logger.warn("Wait operation for auth attempt {} was interrupted", authAttemptId);

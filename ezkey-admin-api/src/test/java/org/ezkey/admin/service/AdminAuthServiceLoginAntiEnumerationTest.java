@@ -92,6 +92,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
   private static final int REAL_CHALLENGE = 57;
   private static final long ONE_SECOND_MS = 1_000L;
   private static final long SUPERSEDE_AFTER_MS = 3 * ONE_SECOND_MS;
+  private static final long QUERY_COST_MS = 25L;
 
   @Mock private EzkeyAdminRepository adminRepository;
   @Mock private AdminTokenRepository tokenRepository;
@@ -316,6 +317,42 @@ class AdminAuthServiceLoginAntiEnumerationTest {
         Math.abs(realElapsed - decoyElapsed) <= ONE_SECOND_MS,
         "real " + realElapsed + " ms vs decoy " + decoyElapsed + " ms");
     assertTrue(decoyElapsed >= 120 * ONE_SECOND_MS, "decoy ended before its expiry");
+  }
+
+  @Test
+  @DisplayName(
+      "R9: a full wait ends at the expiry on both paths, even when each real poll costs time")
+  void fullWaitEndsAtExpiryOnBothPathsWhenRealPollsCostTime() {
+    AuthAttempt attempt = stubPendingRealAttempt(null);
+    lenient()
+        .when(authAttemptRepository.findById(REAL_ATTEMPT_ID))
+        .thenAnswer(invocation -> {
+          clock.advance(QUERY_COST_MS);
+          return Optional.of(attempt);
+        });
+    assertThrows(
+        AdminAuthenticationExpiredException.class,
+        () -> adminAuthService.waitForPasswordlessAuth(REAL_ATTEMPT_ID, null, REAL_SECRET));
+    long realPastExpiry = clock.millis() - attempt.getExpiresAt().toInstant().toEpochMilli();
+
+    when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
+    AdminLoginResponseDto decoy =
+        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, true));
+    assertNotNull(decoy.expiresAt());
+    assertThrows(
+        AdminAuthenticationExpiredException.class,
+        () ->
+            adminAuthService.waitForPasswordlessAuth(
+                decoy.authAttemptId(), null, decoy.waiterSecret()));
+    long decoyPastExpiry = clock.millis() - decoy.expiresAt().toInstant().toEpochMilli();
+
+    long oneFinalPoll = 2 * QUERY_COST_MS;
+    assertTrue(
+        realPastExpiry >= 0 && realPastExpiry <= oneFinalPoll,
+        "real wait ended " + realPastExpiry + " ms after its expiry");
+    assertTrue(
+        decoyPastExpiry >= 0 && decoyPastExpiry <= oneFinalPoll,
+        "decoy wait ended " + decoyPastExpiry + " ms after its expiry");
   }
 
   @Test
@@ -586,7 +623,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     stubPendingRealAttempt(null);
   }
 
-  private void stubPendingRealAttempt(Integer challenge) {
+  private AuthAttempt stubPendingRealAttempt(Integer challenge) {
     AuthAttempt attempt = new AuthAttempt();
     attempt.setAuthAttemptChallenge(challenge);
     attempt.setAuthAttemptId(REAL_ATTEMPT_ID);
@@ -601,6 +638,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     lenient()
         .when(adminRepository.findByEnrollmentId(REAL_ENROLLMENT_ID))
         .thenReturn(Optional.of(realGlobalAdmin("real.admin")));
+    return attempt;
   }
 
   private AuthAttemptCreateResponse createResponse(Integer challengeCode) {
