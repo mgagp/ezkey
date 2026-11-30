@@ -389,7 +389,7 @@ printf '%s\n' \
   $'b\tGREEN\t0\t2\tb.log\t-\tok' \
   $'c\tGREEN\t0\t3\tc.log\t-\tok' \
   >"$PHASE_TSV"
-PATH="$TMP/bin-bsd-head:$PATH" /bin/bash -c '
+PATH="$TMP/bin-bsd-head:$PATH" "$BASH" -c '
   source "'"$ROOT"'/scripts/lib/quality-gate-ha.sh"
   PHASE_TSV="'"$PHASE_TSV"'"
   rewrite_last_phase "AMBER" "under-bsd-head-stub"
