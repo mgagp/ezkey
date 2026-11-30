@@ -246,7 +246,7 @@ yarn android:install:debug
 If the device still behaves inconsistently, uninstall the app before reinstalling:
 
 ```bash
-adb uninstall org.ezkey.mobile
+adb uninstall org.ezkey.mobile.debug   # debug package (#1330); a Play/release install is org.ezkey.mobile
 ```
 
 This is the preferred first-line reset for mobile dependency/build drift. Do this before assuming a recent TypeScript or API-layer change caused a native startup regression.

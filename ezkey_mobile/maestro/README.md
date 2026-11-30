@@ -42,7 +42,7 @@ Single-flow inventory still uses `scripts/run-real-device-pilot-maestro.sh` belo
 
 ## Prerequisites
 
-- **JDK / Android**: debug or release APK installed on the device (`org.ezkey.mobile`).
+- **JDK / Android**: debug APK installed on the device. The Android `pilot_*` flows target the debug package `org.ezkey.mobile.debug` (#1330); to run one against a release install, change its `appId` to `org.ezkey.mobile` locally. The `ios_*` flows keep `org.ezkey.mobile`.
 - **`adb`**: one device in `device` state (`adb devices`).
 - **Maestro CLI**: [Maestro installation](https://docs.maestro.dev/getting-started/installing-maestro).
 - **Shell**: Git Bash on Windows (repo convention), bash on macOS; use `scripts/run-real-device-pilot-maestro.sh`.

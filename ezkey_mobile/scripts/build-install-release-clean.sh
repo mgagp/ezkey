@@ -42,6 +42,7 @@ fi
 
 echo "==> Running 16 KB alignment gate on ${APK}"
 "${MOBILE_ROOT}/scripts/check-16kb-alignment.sh" "$APK"
+"${MOBILE_ROOT}/scripts/assert-release-identity.sh" "$APK"
 
 echo "Installing release APK: ${APK}"
 adb install -r "$APK"

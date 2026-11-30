@@ -56,7 +56,9 @@ If needed, force a specific enrollment id:
 ## `build-install-debug-clean.sh` (canonical Android debug install)
 
 Preferred debug install path for devices (JDK probe + path preflight + clean + install).
-See `AGENTS.md` § Android debug build.
+See `AGENTS.md` § Android debug build. The debug package is `org.ezkey.mobile.debug`
+("Ezkey Dev", amber icon), so the script uninstalls and installs only the debug app; a Play or
+release install of `org.ezkey.mobile` stays in place with its enrollments (#1330).
 
 From `ezkey_mobile/`:
 
@@ -99,7 +101,18 @@ pending-auth debug panel. App code also hard-gates F2a on native debug build typ
 Contract: [`docs/MOBILE_TEST_AUTOMATION_PRODUCTION_CLEAN.md`](../docs/MOBILE_TEST_AUTOMATION_PRODUCTION_CLEAN.md).
 
 After a successful `assembleRelease`, the script also runs
-[`check-16kb-alignment.sh`](check-16kb-alignment.sh) on the release APK.
+[`check-16kb-alignment.sh`](check-16kb-alignment.sh) and
+[`assert-release-identity.sh`](assert-release-identity.sh) on the release APK.
+
+## `assert-release-identity.sh` (release package and label gate)
+
+Fails if a release APK or AAB does not carry package `org.ezkey.mobile` and launcher label
+`Ezkey` (the debug identity is `org.ezkey.mobile.debug` / "Ezkey Dev", #1330). APK: `aapt2 dump
+badging` from the SDK build-tools. AAB: `bundletool` when `BUNDLETOOL_JAR` is set; without it the
+package is still enforced by the Gradle guard in `android/app/build.gradle` and the label check is
+skipped with a note. Run by `build-install-release-clean.sh` and `bundle-release.sh`.
+
+Standalone: `./scripts/assert-release-identity.sh path/to/app-release.apk|aab`.
 
 ## `play-upload-internal.sh` (Play internal track upload)
 
@@ -128,7 +141,7 @@ Docs: [`docs/MOBILE_PLAY_PUBLISHING.md`](../docs/MOBILE_PLAY_PUBLISHING.md).
 ## `bundle-release.sh` + `check-16kb-alignment.sh` (16 KB page-size gate)
 
 `yarn android:bundle:release` → `scripts/bundle-release.sh` → Gradle `bundleRelease` →
-`scripts/check-16kb-alignment.sh` on `app-release.aab`.
+`scripts/check-16kb-alignment.sh` then `scripts/assert-release-identity.sh` on `app-release.aab`.
 
 The check extracts `arm64-v8a` / `x86_64` `.so` files and fails the build if:
 
@@ -359,7 +372,7 @@ Runs a repeatable Android debug-build verification for local secret handling:
 Optional package override:
 
 ```bash
-./scripts/verify-android-sensitive-storage.sh org.ezkey.mobile
+./scripts/verify-android-sensitive-storage.sh org.ezkey.mobile   # release install; default is org.ezkey.mobile.debug
 ```
 
 Requirements:

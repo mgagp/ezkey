@@ -1,4 +1,4 @@
-appId: org.ezkey.mobile
+appId: org.ezkey.mobile.debug
 ---
 ## Same as pilot_pending_respond.yaml but enters the 2-digit challenge before Approve.
 ## Pass CHALLENGE_CODE via -e (e.g. -e CHALLENGE_CODE=42).

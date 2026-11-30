@@ -1,4 +1,4 @@
-﻿appId: org.ezkey.mobile
+﻿appId: org.ezkey.mobile.debug
 ---
 ## Full enrollment E2E flow: bind via runtime bypass + verify challenge + confirm enrolled.
 ## Variables required:

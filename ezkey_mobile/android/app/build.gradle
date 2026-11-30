@@ -205,6 +205,10 @@ android {
     }
     buildTypes {
         debug {
+            // Own package (org.ezkey.mobile.debug) so a debug install sits beside the Play/release
+            // app with its own data, and shows as "Ezkey Dev" with a tinted icon (src/debug/res).
+            // Debug enrollments are separate from release ones (#1330).
+            applicationIdSuffix ".debug"
             signingConfig = signingConfigs.debug
             buildConfigField "boolean", "USE_DEVELOPER_SUPPORT", String.valueOf(ezkeyUseMetroInDebug)
         }
@@ -224,6 +228,20 @@ android {
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
             // Release builds never load the Metro dev server.
             buildConfigField "boolean", "USE_DEVELOPER_SUPPORT", "false"
+        }
+    }
+}
+
+
+// Release identity guard (#1330): the debug build type carries a package suffix; the release
+// build type must keep the Play package. Checked on the final DSL, so it fails assembleRelease and
+// bundleRelease alike. No product flavors exist; add them here if that changes.
+androidComponents {
+    finalizeDsl { ext ->
+        def release = ext.buildTypes.getByName("release")
+        def releaseId = "${ext.defaultConfig.applicationId}${ext.defaultConfig.applicationIdSuffix ?: ''}${release.applicationIdSuffix ?: ''}"
+        if (releaseId != "org.ezkey.mobile") {
+            throw new GradleException("Ezkey: release applicationId must be org.ezkey.mobile, got ${releaseId} (#1330)")
         }
     }
 }

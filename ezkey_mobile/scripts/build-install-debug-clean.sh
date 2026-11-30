@@ -13,7 +13,8 @@
 set -euo pipefail
 
 MOBILE_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PKG=org.ezkey.mobile
+# Debug package carries the .debug suffix (#1330); a Play/release install is left alone.
+PKG=org.ezkey.mobile.debug
 APK="${MOBILE_ROOT}/android/app/build/outputs/apk/debug/app-debug.apk"
 SKIP_CLEAN=false
 NO_UNINSTALL=false

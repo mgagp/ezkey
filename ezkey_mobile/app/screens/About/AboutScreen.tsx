@@ -14,6 +14,7 @@ import {createThemedStyles} from '../../theme';
 import {EzkeyLogo} from '../../components/EzkeyLogo';
 import {nativeCrypto} from '../../services/crypto';
 import {APP_VERSION} from '../../config/appInfo';
+import {readIsDebugBuild} from '../../config/buildFlavor';
 
 const EZKEY_SITE_URL = 'https://ezkey.org';
 
@@ -85,7 +86,10 @@ export const AboutScreen: React.FC = () => {
         </View>
         <View style={styles.metaRow}>
           <Text style={styles.metaLabel}>{t('about.channel')}</Text>
-          <Text style={styles.metaValue}>{t('about.publicAlpha')}</Text>
+          {/* Native debug build type (not __DEV__): "Debug" instead of the release channel (#1330). */}
+          <Text style={styles.metaValue}>
+            {readIsDebugBuild() ? t('about.debugBuild') : t('about.publicAlpha')}
+          </Text>
         </View>
         <View style={styles.metaRow}>
           <Text style={styles.metaLabel}>{t('about.revision')}</Text>
