@@ -113,6 +113,20 @@ assert_fail "::/0 hidden in a list refused with --apply" "refuses world-open CID
   bash "${OPEN_PORTS}" --apply --ssh-cidr "${SSH_OK}" --https-cidr "${CF_V4},::/0"
 assert_fail "world-open refused in put mode too" "refuses world-open CIDR 0.0.0.0/0" \
   bash "${OPEN_PORTS}" --apply --mode put --ssh-cidr 0.0.0.0/0 --https-cidr "${CF_V4}"
+for world in "1.2.3.4/0" "0.0.0.0/00" "::0/0" "2001:db8::/0" "::/000" "0::/0" \
+  "0:0:0:0:0:0:0:0/0"; do
+  assert_fail "any /0 prefix refused with --apply: ${world}" "refuses world-open CIDR ${world}" \
+    bash "${OPEN_PORTS}" --apply --ssh-cidr "${SSH_OK}" --https-cidr "${CF_V4},${world}"
+done
+assert_ok "a non-zero prefix written with zeros is not world-open" \
+  bash "${OPEN_PORTS}" --ssh-cidr "10.0.0.0/10" --https-cidr "2001:db8::/32"
+if grep -qF "world-open" "${OUT}"; then
+  echo "FAIL: /10 and /32 must not be reported as world-open" >&2
+  fail=$((fail + 1))
+else
+  echo "PASS: no world-open warning for /10 and /32"
+  pass=$((pass + 1))
+fi
 assert_ok "0.0.0.0/0 dry-run shows the plan with a warning" \
   bash "${OPEN_PORTS}" --ssh-cidr "${SSH_OK}" --https-cidr 0.0.0.0/0
 assert_stdout_contains "dry-run world-open warning" "--apply will refuse it"

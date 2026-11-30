@@ -3,7 +3,7 @@
 # Open Lightsail firewall ports for the community / ezkey.online host (SSH 22 + HTTPS 443).
 # Default: dry-run. Pass --apply to call Lightsail APIs.
 #
-# Every run requires explicit CIDRs, each one validated; --apply refuses 0.0.0.0/0 and ::/0.
+# Every run requires explicit CIDRs, each one validated; --apply refuses any /0 prefix (IPv4 or IPv6).
 # This prevents an operator environment from accidentally widening the live community firewall
 # to the public Internet (#1586 F5).
 #
@@ -33,7 +33,7 @@ Usage (from repository root, Git Bash):
 Safety:
   Default is dry-run. Pass --apply to mutate the instance firewall.
   Both CIDR lists are required. Each entry must be an IPv4 or IPv6 CIDR (or a bare address).
-  --apply refuses 0.0.0.0/0 and ::/0.
+  --apply refuses any CIDR with a /0 prefix, whatever its address (0.0.0.0/0, 1.2.3.4/0, ::/0, ...).
   Does not allocate static IPs, change DNS, or touch certificates.
 
 Options:
@@ -126,11 +126,12 @@ split_cidrs() {
   done
 }
 
+# True when $1 (already validated) has a prefix length of 0, however written (/0, /00, ...): it
+# matches every address of its family, whatever the address part says.
 is_world_open() {
-  case "$1" in
-    0.0.0.0/0|::/0|0::/0|0:0:0:0:0:0:0:0/0) return 0 ;;
-    *) return 1 ;;
-  esac
+  local value="$1"
+  [[ "${value}" == */* ]] || return 1
+  (( 10#${value##*/} == 0 ))
 }
 
 # Lightsail PortInfo shorthand for one port: IPv4 sources in cidrs, IPv6 sources in ipv6Cidrs.
@@ -208,7 +209,7 @@ done
 
 if [[ -n "${APPLY}" ]]; then
   if [[ -n "${WORLD_OPEN}" ]]; then
-    lightsail_die "--apply refuses world-open CIDR ${WORLD_OPEN} (0.0.0.0/0 and ::/0 are never applied)"
+    lightsail_die "--apply refuses world-open CIDR ${WORLD_OPEN} (a /0 prefix is never applied)"
   fi
   lightsail_require_aws_cli
 fi
