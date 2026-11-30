@@ -77,6 +77,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /**
  * Runs the real {@link AuthAttemptService}, {@link AuthAttemptWaitService} and {@link
@@ -106,6 +107,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
   @Mock private AuthAttemptRespondService respondService;
   @Mock private IntegrationRepository integrationRepository;
   @Mock private AuthAttemptCreateLock createLock;
+  @Mock private PlatformTransactionManager transactionManager;
 
   /** Ways a client can get the challenge code wrong on {@code passwordless-wait}. */
   enum ChallengeMistake {
@@ -132,7 +134,8 @@ class AdminAuthServiceLoginAntiEnumerationTest {
   void setUp() {
     clock = new FakeClock(Instant.now());
     AuthAttemptWaitService waitService =
-        new AuthAttemptWaitService(authAttemptRepository, clock, clock::advance);
+        new AuthAttemptWaitService(
+            authAttemptRepository, clock, clock::advance, transactionManager);
     authAttemptService =
         new AuthAttemptService(
             authAttemptRepository,

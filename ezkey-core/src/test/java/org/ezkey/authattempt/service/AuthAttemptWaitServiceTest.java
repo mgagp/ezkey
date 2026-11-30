@@ -33,18 +33,21 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.PlatformTransactionManager;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("AuthAttemptWaitService")
 class AuthAttemptWaitServiceTest {
 
   @Mock private AuthAttemptRepository authAttemptRepository;
+  @Mock private PlatformTransactionManager transactionManager;
 
   @Test
   @DisplayName("Rejects timeout outside allowed range")
   void rejectsTimeoutOutsideAllowedRange() {
     AuthAttemptWaitService service =
-        new AuthAttemptWaitService(authAttemptRepository, Clock.systemUTC(), Thread::sleep);
+        new AuthAttemptWaitService(
+            authAttemptRepository, Clock.systemUTC(), Thread::sleep, transactionManager);
 
     assertThatThrownBy(() -> service.waitForResponse(123, new AuthAttemptWaitRequest(0, 2)))
         .isInstanceOf(AuthAttemptWaitValidationException.class)
@@ -57,7 +60,8 @@ class AuthAttemptWaitServiceTest {
   @DisplayName("Rejects polling outside allowed range")
   void rejectsPollingOutsideAllowedRange() {
     AuthAttemptWaitService service =
-        new AuthAttemptWaitService(authAttemptRepository, Clock.systemUTC(), Thread::sleep);
+        new AuthAttemptWaitService(
+            authAttemptRepository, Clock.systemUTC(), Thread::sleep, transactionManager);
 
     assertThatThrownBy(() -> service.waitForResponse(123, new AuthAttemptWaitRequest(30, 61)))
         .isInstanceOf(AuthAttemptWaitValidationException.class)
@@ -70,7 +74,8 @@ class AuthAttemptWaitServiceTest {
   @DisplayName("Rejects polling greater than timeout")
   void rejectsPollingGreaterThanTimeout() {
     AuthAttemptWaitService service =
-        new AuthAttemptWaitService(authAttemptRepository, Clock.systemUTC(), Thread::sleep);
+        new AuthAttemptWaitService(
+            authAttemptRepository, Clock.systemUTC(), Thread::sleep, transactionManager);
 
     assertThatThrownBy(() -> service.waitForResponse(123, new AuthAttemptWaitRequest(30, 31)))
         .isInstanceOf(AuthAttemptWaitValidationException.class)
@@ -85,7 +90,8 @@ class AuthAttemptWaitServiceTest {
           + " (#727)")
   void wait_twoNewerAttemptsWithinOneSecond_returnsExpired() throws Exception {
     AuthAttemptWaitService service =
-        new AuthAttemptWaitService(authAttemptRepository, Clock.systemUTC(), Thread::sleep);
+        new AuthAttemptWaitService(
+            authAttemptRepository, Clock.systemUTC(), Thread::sleep, transactionManager);
 
     OffsetDateTime t0 = OffsetDateTime.of(2026, 10, 8, 12, 0, 0, 0, ZoneOffset.UTC);
     AuthAttempt original = pendingAttempt(1, 99, t0);

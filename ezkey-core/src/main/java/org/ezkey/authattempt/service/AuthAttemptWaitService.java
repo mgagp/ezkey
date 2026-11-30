@@ -24,8 +24,8 @@ import org.ezkey.util.Sleeper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Specialized service for handling authentication wait operations and polling.
@@ -44,13 +44,19 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li><b>Expiration Handling:</b> Proper handling of expired authentication attempts
  * </ul>
  *
- * <p><b>Transaction Management:</b> This service uses NOT_SUPPORTED propagation to avoid holding
- * long-running transactions while maintaining data consistency through short-lived operations.
+ * <p><b>Transaction Management:</b> No transaction surrounds the wait. Each poll reads the attempt
+ * in its own short read-only transaction, which returns its connection to the pool before the
+ * pause; the pause runs with no transaction, no synchronization and no bound {@code EntityManager}.
+ * The class-level {@code NOT_SUPPORTED} used before did not achieve that: it opened a
+ * synchronization scope in which the shared {@code EntityManager} stayed bound, and Hibernate's
+ * {@code DELAYED_ACQUISITION_AND_HOLD} kept its connection for the whole wait (#1603). The caller
+ * must not call it inside a transaction or under open-in-view, which would hold a connection again
+ * ({@code docs/SECURITY_POSTURE.md} § Waits and database connections).
  *
  * <p><b>Performance Considerations:</b>
  *
  * <ul>
- *   <li><b>Short Transactions:</b> Each poll uses a brief transaction to prevent blocking
+ *   <li><b>Short Transactions:</b> Each poll uses a brief read-only transaction
  *   <li><b>Efficient Queries:</b> Optimized database queries for status checking
  *   <li><b>Resource Management:</b> Proper cleanup and timeout handling
  * </ul>
@@ -67,7 +73,6 @@ import org.springframework.transaction.annotation.Transactional;
  * @see AuthAttemptStatus
  */
 @Service
-@Transactional(propagation = Propagation.NOT_SUPPORTED)
 public class AuthAttemptWaitService {
 
   private static final Logger logger = LoggerFactory.getLogger(AuthAttemptWaitService.class);
@@ -75,6 +80,7 @@ public class AuthAttemptWaitService {
   private final AuthAttemptRepository authAttemptRepository;
   private final Clock clock;
   private final Sleeper sleeper;
+  private final TransactionTemplate pollTransaction;
 
   /**
    * Constructs the wait service with required dependencies.
@@ -82,13 +88,27 @@ public class AuthAttemptWaitService {
    * @param authAttemptRepository the JPA repository for authentication attempts
    * @param clock time source for deadlines and expiry checks
    * @param sleeper pause between polls
+   * @param transactionManager opens the short read-only transaction of each poll
    */
   public AuthAttemptWaitService(
-      AuthAttemptRepository authAttemptRepository, Clock clock, Sleeper sleeper) {
+      AuthAttemptRepository authAttemptRepository,
+      Clock clock,
+      Sleeper sleeper,
+      PlatformTransactionManager transactionManager) {
     this.authAttemptRepository = authAttemptRepository;
     this.clock = clock;
     this.sleeper = sleeper;
+    this.pollTransaction = new TransactionTemplate(transactionManager);
+    this.pollTransaction.setReadOnly(true);
   }
+
+  /**
+   * One poll: the attempt and the newer attempt that supersedes it, if any.
+   *
+   * @param attempt the attempt as committed at this poll
+   * @param newerAttempt a newer attempt for the same enrollment, or null
+   */
+  private record Poll(AuthAttempt attempt, AuthAttempt newerAttempt) {}
 
   /**
    * Waits for authentication response completion with configurable timeout and polling.
@@ -119,24 +139,17 @@ public class AuthAttemptWaitService {
     int pollCount = 0;
 
     while (true) {
-      // Short-lived fetch (no long transaction held between iterations)
-      AuthAttempt authAttempt =
-          authAttemptRepository
-              .findById(authAttemptId)
-              .orElseThrow(
-                  () -> new ResourceNotFoundException("Authorization attempt", authAttemptId));
+      Poll poll = pollTransaction.execute(_ -> poll(authAttemptId));
+      AuthAttempt authAttempt = poll.attempt();
 
       // Check for supersession
-      Optional<AuthAttempt> newerAttempt =
-          authAttemptRepository.findNewerAttemptByEnrollmentId(
-              authAttempt.getEnrollmentId(), authAttempt.getCreatedAt());
-      if (newerAttempt.isPresent()) {
+      if (poll.newerAttempt() != null) {
         int waitDuration = (int) ((clock.millis() - startTime) / 1000);
         logger.info(
             "Auth attempt {} superseded by newer attempt {} for enrollment {} during wait"
                 + " operation",
             authAttemptId,
-            newerAttempt.get().getAuthAttemptId(),
+            poll.newerAttempt().getAuthAttemptId(),
             authAttempt.getEnrollmentId());
         return buildWaitResponse(authAttempt, "EXPIRED", false, waitDuration);
       }
@@ -210,6 +223,25 @@ public class AuthAttemptWaitService {
         logger.debug("Auth attempt {} still pending after {} polls", authAttemptId, pollCount);
       }
     }
+  }
+
+  /**
+   * Reads the attempt and its possible successor; runs inside the poll transaction.
+   *
+   * @param authAttemptId the ID of the authentication attempt
+   * @return the poll result
+   * @throws ResourceNotFoundException if the authentication attempt is not found
+   */
+  private Poll poll(Integer authAttemptId) {
+    AuthAttempt authAttempt =
+        authAttemptRepository
+            .findById(authAttemptId)
+            .orElseThrow(
+                () -> new ResourceNotFoundException("Authorization attempt", authAttemptId));
+    Optional<AuthAttempt> newerAttempt =
+        authAttemptRepository.findNewerAttemptByEnrollmentId(
+            authAttempt.getEnrollmentId(), authAttempt.getCreatedAt());
+    return new Poll(authAttempt, newerAttempt.orElse(null));
   }
 
   /**
