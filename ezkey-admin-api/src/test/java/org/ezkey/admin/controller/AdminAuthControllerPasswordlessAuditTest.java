@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -32,8 +33,10 @@ import org.ezkey.admin.config.AdminSecurityProperties;
 import org.ezkey.admin.constants.AdminAuditConstants;
 import org.ezkey.admin.dto.AdminAuthAuditContext;
 import org.ezkey.admin.dto.request.AdminLoginRequestDto;
+import org.ezkey.admin.dto.request.AdminPasswordlessCancelRequestDto;
 import org.ezkey.admin.dto.request.AdminPasswordlessWaitRequestDto;
 import org.ezkey.admin.dto.response.AdminLoginResponseDto;
+import org.ezkey.admin.exception.AdminAuthenticationException;
 import org.ezkey.admin.exception.AdminAuthenticationExpiredException;
 import org.ezkey.admin.exception.AdminAuthenticationRejectedException;
 import org.ezkey.admin.exception.AdminChallengeMismatchException;
@@ -212,6 +215,24 @@ class AdminAuthControllerPasswordlessAuditTest {
 
     long floor = new AdminSecurityProperties().getLoginResponseFloorMs();
     assertEquals(List.of(floor, floor), floorPauses);
+  }
+
+  @Test
+  @DisplayName("real, decoy and refused passwordless cancels all wait out the floor (#1586 R10)")
+  void realDecoyAndRefusedCancelsWaitOutTheSameFloor() {
+    AdminPasswordlessCancelRequestDto real = new AdminPasswordlessCancelRequestDto(10, "real");
+    AdminPasswordlessCancelRequestDto decoy = new AdminPasswordlessCancelRequestDto(11, "decoy");
+    AdminPasswordlessCancelRequestDto refused = new AdminPasswordlessCancelRequestDto(12, "wrong");
+    doThrow(new AdminAuthenticationException("Authentication failed"))
+        .when(authService)
+        .cancelPasswordlessAuth(12, "wrong");
+
+    assertEquals(HttpStatus.NO_CONTENT, controller.passwordlessCancel(real).getStatusCode());
+    assertEquals(HttpStatus.NO_CONTENT, controller.passwordlessCancel(decoy).getStatusCode());
+    assertThrows(AdminAuthenticationException.class, () -> controller.passwordlessCancel(refused));
+
+    long floor = new AdminSecurityProperties().getLoginResponseFloorMs();
+    assertEquals(List.of(floor, floor, floor), floorPauses);
   }
 
   @Test

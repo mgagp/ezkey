@@ -5,7 +5,7 @@
  * Licensed under the MIT License. See LICENSE file in the project root for full license information.
  *
  * Component: AdminLoginResponseFloor
- * Description: Common latency floor for the first admin login response (#1586 R4).
+ * Description: Common latency floor for admin login and cancel responses (#1586 R4, R10).
  */
 
 package org.ezkey.admin.security;
@@ -18,8 +18,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Holds every {@code POST /login} response until a common floor has elapsed since the request
- * reached the controller.
+ * Holds every {@code POST /login} and {@code POST /passwordless-cancel} response until a common
+ * floor has elapsed since the request reached the controller.
+ *
+ * <p>Cancel had the same gap as login (QA: median 5.0 ms real, 2.8 ms decoy): a real cancel reads
+ * and writes the attempt, a decoy cancel only checks the HMAC, so it waits out the same floor
+ * (#1586 R10).
  *
  * <p>A real pending login creates an auth attempt (lock, inserts, commit); the decoy only reserves
  * an id and seals a secret, so its first response came back faster (campaign 02 re-measure: median

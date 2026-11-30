@@ -814,9 +814,15 @@ public class AdminAuthController {
   public ResponseEntity<Void> passwordlessCancel(
       @Valid @RequestBody AdminPasswordlessCancelRequestDto request) {
 
-    logger.info("🔐 Passwordless cancel request for authAttemptId: {}", request.authAttemptId());
-    authService.cancelPasswordlessAuth(request.authAttemptId(), request.waiterSecret());
-    return ResponseEntity.noContent().build();
+    long start = loginResponseFloor.start();
+    try {
+      logger.info("🔐 Passwordless cancel request for authAttemptId: {}", request.authAttemptId());
+      authService.cancelPasswordlessAuth(request.authAttemptId(), request.waiterSecret());
+      return ResponseEntity.noContent().build();
+    } finally {
+      // A real cancel writes a row, a decoy cancel does not: same floor on both (#1586 R10)
+      loginResponseFloor.pad(start);
+    }
   }
 
   /**

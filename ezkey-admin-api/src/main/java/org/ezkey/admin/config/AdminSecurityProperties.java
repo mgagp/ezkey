@@ -83,11 +83,12 @@ public class AdminSecurityProperties {
   private int minTenantAdminsPerTenant = 1;
 
   /**
-   * Minimum time, in milliseconds, before {@code POST /api/v1/admin/auth/login} answers.
+   * Minimum time, in milliseconds, before {@code POST /api/v1/admin/auth/login} and {@code POST
+   * /api/v1/admin/auth/passwordless-cancel} answer.
    *
    * <p>Default: 250. A real pending login and the decoy for a refused one both wait out this floor,
-   * so their first response takes the same time while the work stays under it (#1586 R4). {@code 0}
-   * disables it.
+   * so their first response takes the same time while the work stays under it (#1586 R4); their
+   * cancels too (#1586 R10). {@code 0} disables it.
    */
   private long loginResponseFloorMs = 250L;
 
