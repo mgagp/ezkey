@@ -33,7 +33,8 @@ See `product-docs/methodology/README.md` — the whole method fits in that one d
 **2 — Open a GitHub issue**
 Once the idea passes the "title that stands alone" test, open an issue on `mgagp/ezkey`. Apply **all**
 appropriate labels (`lane:*`, `type:*`, `component:*`, `priority:*`, `status:*`) at create time via
-`gh issue create --label ...`. See `.claude/skills/github-issue/SKILL.md` for the checklist and taxonomy.
+`gh issue create --label ...`. See `.claude/skills/github-issue/SKILL.md` for the checklist and taxonomy,
+and [`issue-priority.md`](product-docs/global/backlog/issue-priority.md) for the P1/P2/P3 tiers.
 
 **3 — Branch from the issue**  
 Create a branch using the convention:

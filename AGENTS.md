@@ -120,7 +120,7 @@ sections the work needs.
 | First build on a new workstation | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) § *First clone on a new workstation*; `./scripts/build.sh` (`--diagnose-only` if JDK/Maven look wrong) |
 | Node.js / Yarn | [`.nvmrc`](.nvmrc) (24). nvm-windows ignores it: `nvm install 24`, `nvm use 24`, `corepack enable` |
 | CI and the required check | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) § Continuous Integration (`ci-gate`) |
-| What to implement next | [`V-2026-09-26-public-alpha-posture-closeout.md`](product-docs/global/vision/V-2026-09-26-public-alpha-posture-closeout.md), [`backlog/index.md`](product-docs/global/backlog/index.md) |
+| What to implement next | [`V-2026-09-26-public-alpha-posture-closeout.md`](product-docs/global/vision/V-2026-09-26-public-alpha-posture-closeout.md), [`backlog/index.md`](product-docs/global/backlog/index.md), P1/P2/P3 tiers in [`issue-priority.md`](product-docs/global/backlog/issue-priority.md) |
 | Protocol crypto (Auth API ↔ mobile / Demo Device) | [`CRYPTO.md`](docs/CRYPTO.md), [`ENROLLMENT_SIGNATURE_PAYLOAD.md`](docs/ENROLLMENT_SIGNATURE_PAYLOAD.md), [`AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`](docs/AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md); the relevant section of [`ENDPOINT.md`](docs/ENDPOINT.md) |
 | Challenge-code direction, MFA fatigue | [`SECURITY_POSTURE.md`](docs/SECURITY_POSTURE.md) § Challenge-code direction (Decision #960) |
 | At-rest encryption, Tink keysets | [`SECURITY_POSTURE.md`](docs/SECURITY_POSTURE.md), [`ezkey-core/CONFIGURATION.md`](ezkey-core/CONFIGURATION.md) § Encryption at Rest, ADR-0008 / ADR-0011 in [`architecture-decisions.md`](product-docs/global/architecture-decisions.md) |
