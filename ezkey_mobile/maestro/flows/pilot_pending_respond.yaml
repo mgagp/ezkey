@@ -1,4 +1,4 @@
-appId: org.ezkey.mobile
+appId: org.ezkey.mobile.debug
 ---
 ## Pilot: Home → Enrollment detail → Check pending → Approve (no 2-digit challenge).
 ## Prerequisites: device enrolled; a pending auth attempt queued with challengeRequested=false.

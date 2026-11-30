@@ -26,4 +26,5 @@ fi
 
 echo "==> Running 16 KB alignment gate on ${AAB}"
 "${MOBILE_ROOT}/scripts/check-16kb-alignment.sh" "$AAB"
+"${MOBILE_ROOT}/scripts/assert-release-identity.sh" "$AAB"
 echo "Release AAB ready: ${AAB}"

@@ -118,6 +118,11 @@ when unset and puts `adb` on `PATH`, so no shell-profile edit is needed. Emulato
 `ezkey_pixel_9a` (Android 37, arm64), boot headless with
 `$ANDROID_HOME/emulator/emulator -avd ezkey_pixel_9a -no-window -no-audio`.
 
+**Debug package (#1330):** the debug build type is `org.ezkey.mobile.debug`, labelled "Ezkey Dev"
+with an amber icon and "Debug" as the About channel, so it installs beside the Play app with its own
+enrollments. Release stays `org.ezkey.mobile` / "Ezkey" (Gradle guard + `assert-release-identity.sh`).
+The activity class keeps the namespace: `adb shell am start -n org.ezkey.mobile.debug/org.ezkey.mobile.MainActivity`.
+
 ### Mandatory agent workflow
 
 1. **Git Bash** from `ezkey_mobile/` (not bare PowerShell for Gradle). Yarn scripts that invoke `.sh` go through `scripts/run-with-git-bash.mjs` so Windows does not pick WSL `System32\bash.exe`.

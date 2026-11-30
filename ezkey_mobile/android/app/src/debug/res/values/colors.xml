@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Debug icon tint: amber instead of the release pale blue (#d6e6ff), so the launcher shows
+         which install is which (#1330). Only this color is overridden; the rest comes from main. -->
+    <color name="ic_launcher_background">#ffd166</color>
+</resources>
