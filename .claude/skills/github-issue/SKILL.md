@@ -23,7 +23,8 @@ An issue reported **without labels is incomplete**: fix labels before continuing
    - `priority:*`: `priority:p1` (release-credible), `priority:p2` (architecture complement),
      `priority:p3` (experimental or later). Rule and tests:
      [`issue-priority.md`](../../../product-docs/global/backlog/issue-priority.md). A P1 also goes
-     in the release milestone.
+     in the release milestone and, when it needs the Mac or Rootbeer, a
+     `host:mac` / `host:local` label.
    - `status:*`: `status:needs-challenge`, `status:ready`, `status:blocked`
 3. **Verify after create (mandatory):** `gh issue view <N> --json labels`, then add any missing
    group. MCP, web and app clients often drop labels even when they were intended.

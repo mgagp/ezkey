@@ -24,8 +24,27 @@ issue; they do not wait to be asked again.
   The milestone progress bar is the "how far from release" signal.
 - **Project board:** the board view is filtered on `label:priority:p1`; its Status column
   (Backlog, Todo, In progress, Done) is Marc's working order. Agents do not depend on it.
-- **Parallel work:** pick P1 items that touch different components and contracts (see the
-  `component:*` labels) so several agents can run without code or concept conflicts.
+- **Parallel work:** see *Hosts and waves* below.
+
+## Hosts and waves
+
+Decided by Marc on 2026-11-29: work runs on three hosts, and a label says what an issue **needs**,
+not who does it.
+
+| Label | Host | Needs |
+|---|---|---|
+| `host:mac` | the Mac | Xcode, iOS simulator, Android emulator or Pixel (Maestro), PAM on macOS |
+| `host:local` | Rootbeer | the fixed-port stack, ngrok, a local secret (for example the Cloudflare audit token), or the real community instance |
+| *(none)* | cloud agent | the default: Java, docs, CI, bugs with tests, anything a fresh container can build and test |
+
+- Only open P1 issues carry a `host:*` label; it changes only when the issue changes.
+- A host's queue is a filter, for example `milestone:v0.2.0 label:host:mac`.
+- **Wave:** one tracking issue titled `P1 wave N` lists 3 to 6 P1 issues, the host for each, and
+  the pairs that must run one after the other (same component or same contract). Two items of a
+  wave never change the same contract. Marc decides when a wave starts; it closes when its items
+  are merged or moved out.
+- **Indicators:** open and closed counts per `host:*` label in the milestone, and closed waves. No
+  dashboard to maintain.
 
 ## Rules for agents
 
