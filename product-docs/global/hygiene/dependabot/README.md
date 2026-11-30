@@ -107,7 +107,7 @@ lint on the Admin UI. Dismissing would have hidden all of it.
 
 Delete a row when its alert closes.
 
-Admin UI `minimatch` (GHSA-g3hv-75wg-m249, alerts 260 and 289) was removed on 2026-11-30: both alerts are fixed, so the override fallback for this Monday is moot.
+Admin UI `minimatch` (GHSA-g3hv-75wg-m249, alerts 260 and 289) was removed on 2026-11-30: both alerts are fixed, so the override fallback for this Monday is moot (#1597).
 
 **Maven dependency graph:** Dependabot PR updates are separate from GitHub’s Insights dependency
 graph. Ezkey submits the full transitive Maven graph via
