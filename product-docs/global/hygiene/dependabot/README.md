@@ -473,14 +473,14 @@ was the July 2026 security-challenge set (PostgreSQL, Logback, Jackson, Tomcat; 
 11.0.27 (#1031, #939). **2026-11-13 (Marc):** logback, Jackson 3, and Jackson 2 were removed
 (#1349). Boot 4.1.2 covers the original CVEs (CVE-2026-13006, CVE-2026-59889). No active GHSA
 or OSV advisory applies to the Boot-managed versions (logback 1.5.38, Jackson 3 3.1.7, Jackson 2
-2.21.7). **2026-11-30 (Marc):** dropped `caffeine.version` because Spring Boot 4.2.0 manages caffeine 3.3.1, so the parent pin was redundant.
+2.21.7). **2026-11-30 (Marc):** dropped `caffeine.version` because Spring Boot 4.2.0 manages caffeine 3.3.1, so the parent pin was redundant (#1601).
 
 | Pin | GHSA | Blocking parent | Removal condition | Expiry | Status | Owner |
 |---|---|---|---|---|---|---|
 | `logback.version` (removed; was 1.6.6 on `logback-classic` / `logback-core`) | none | Spring Boot BOM 4.1.2 manages 1.5.38 | Boot 4.1.2 covers the original CVEs; no active GHSA or OSV advisory on the Boot-managed versions. | none | Removed (#1349), 2026-11-13 | Marc, `0319fcd18` (2026-07-16) |
 | `jackson-bom.version` (removed; was 3.3.0 on `tools.jackson` `jackson-bom`, `jackson-databind`, and `jackson-core`) | none | Spring Boot BOM 4.1.2 manages 3.1.7 | Boot 4.1.2 covers the original CVEs; no active GHSA or OSV advisory on the Boot-managed versions. | none | Removed (#1349), 2026-11-13 | Marc, `0319fcd18` (2026-07-16) |
 | `jackson-2-bom.version` (removed; was 2.23.0 on `com.fasterxml.jackson` `jackson-bom`, `jackson-databind` 2.23.0, and `jackson-annotations` 2.23) | none | Spring Boot BOM 4.1.2 manages 2.21.7 (`jackson-annotations` 2.21) | Boot 4.1.2 covers the original CVEs; no active GHSA or OSV advisory on the Boot-managed versions. | none | Removed (#1349), 2026-11-13 | Marc, `0319fcd18` (2026-07-16) |
-| `caffeine.version` (removed; was 3.3.1) | none | Spring Boot BOM 4.2.0 manages 3.3.1 | Boot 4.2.0 manages the same version the pin held, so the override was redundant. | none | Removed, 2026-11-30 | Marc, `cf4144f4b` (2025-10-03) |
+| `caffeine.version` (removed; was 3.3.1) | none | Spring Boot BOM 4.2.0 manages 3.3.1 | Boot 4.2.0 manages the same version the pin held, so the override was redundant. | none | Removed (#1601), 2026-11-30 | Marc, `cf4144f4b` (2025-10-03) |
 
 ## Related
 
