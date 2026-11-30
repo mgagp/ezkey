@@ -30,6 +30,7 @@ tenant and integration management, enrollment lifecycle, and audit log chain. It
 | `ezkey.admin.recovery.codes-count` | — | `5` | optionnel |
 | `ezkey.admin.rate-limit.enabled` | — | `true` | optionnel |
 | `ezkey.admin-operations.rate-limit.enabled` | — | `true` | optionnel |
+| `ezkey.runtime.require-rate-limits` | `EZKEY_RUNTIME_REQUIRE_RATE_LIMITS` | `false` (Lightsail compose: `true`) | recommandé [prod] |
 | `ezkey.security.admin.max-global-admins` | — | `3` | optionnel |
 | `ezkey.admin.bootstrap.export.enabled` | — | `false` | optionnel |
 | `ezkey.trusted-proxies.required` | — | `false` | optionnel [prod] |
@@ -132,6 +133,20 @@ token for enrollment re-binding only.
 Cross-cutting families (device vs integration throughput vs admin sensitive ops vs login):
 [rate-limit-baseline-policy.md](../product-docs/global/rate-limit-baseline-policy.md). Sections 5–7 below
 are the Admin API property detail.
+
+**Startup guard (`ezkey.runtime.require-rate-limits`, env `EZKEY_RUNTIME_REQUIRE_RATE_LIMITS`):**
+when `true`, the Admin API refuses to start if `ezkey.admin.rate-limit.enabled` or
+`ezkey.admin-operations.rate-limit.enabled` is `false` (Integration API: `ezkey.api-key.rate-limit.enabled`;
+Auth API: `ezkey.rate-limit.enabled`). An application the guard does not know logs a warning and
+is not checked. Default `false`; the Lightsail compose sets `true`, the local Docker stack `false`
+(`ezkey-tests/clean-start.sh` sets it from the stack mode). Read by `RateLimitDeploymentGuard`
+(`ezkey-core`), not a `@ConfigurationProperties` class (#1586 D4/D5).
+
+**Request body cap:** every POST, PUT or PATCH whose body may reach a JSON reader (JSON or
+`+json` in any letter case, or a missing or malformed `Content-Type`) is limited to 256 KiB
+(262144 bytes); a larger or chunked body over the cap gets `413` `application/problem+json` with
+type `https://ezkey.io/problems/resource/payload-too-large`. Not configurable; enforced by
+`RequestBodyLimitFilter` (`ezkey-core`) in the Admin, Integration and Auth APIs (#1586 D1).
 
 ### 5. Admin Login Rate Limiting (`ezkey.admin.rate-limit.*`)
 
