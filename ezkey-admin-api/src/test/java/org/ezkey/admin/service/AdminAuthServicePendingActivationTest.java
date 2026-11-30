@@ -61,7 +61,7 @@ class AdminAuthServicePendingActivationTest {
 
     when(adminRepository.findByUsernameWithEnrollment("pending.admin"))
         .thenReturn(Optional.of(admin));
-    when(loginDecoy.issue(false))
+    when(loginDecoy.issue("pending.admin", false))
         .thenReturn(
             new AdminLoginDecoy.Issued(
                 77, null, OffsetDateTime.now().plusSeconds(120), 120, "decoy-secret"));

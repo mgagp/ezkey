@@ -43,12 +43,15 @@ import org.springframework.stereotype.Component;
  * generator and its expiry from the real TTL rule. No row is written: the waiter secret seals the
  * expiry and the challenge code under a per-process HMAC key, so {@code passwordless-wait} and
  * {@code passwordless-cancel} recognise the decoy and end it like an attempt nobody answers: same
- * wait window, same final status, same checks on the waiter secret and the challenge code.
+ * wait window, same final status, same checks on the waiter secret and the challenge code. A new
+ * login for the same username supersedes the live decoy, as a new attempt replaces the live one of
+ * a real administrator: the waiting client sees it expire at its next poll (#1586 R3).
  *
  * <p><b>Known limits</b> (recorded in {@code docs/SECURITY_POSTURE.md}): the key lives in one
  * process, so a decoy issued by one replica answers 401 on another one and a restart invalidates
  * outstanding decoys; the decoy follows only the client's challenge flag, not a stored per-admin
- * challenge policy; a cancelled decoy is remembered in memory only, until it expires. —
+ * challenge policy; a cancelled or live decoy is remembered in memory only, until it expires, and
+ * past 10,000 usernames with a live decoy a new name is not tracked, so it cannot be superseded. —
  * Coordination
  *
  * @since 2026
@@ -66,7 +69,10 @@ public class AdminLoginDecoy {
       "ezkey-admin-login-decoy/tag".getBytes(StandardCharsets.US_ASCII);
   private static final byte[] MASK_LABEL =
       "ezkey-admin-login-decoy/mask".getBytes(StandardCharsets.US_ASCII);
+  private static final byte[] NAME_LABEL =
+      "ezkey-admin-login-decoy/name".getBytes(StandardCharsets.US_ASCII);
   private static final long NANOS_PER_SECOND = 1_000_000_000L;
+  private static final int MAX_LIVE_NAMES = 10_000;
 
   private final AuthAttemptService authAttemptService;
   private final AuthAttemptRepository authAttemptRepository;
@@ -74,6 +80,7 @@ public class AdminLoginDecoy {
   private final Sleeper sleeper;
   private final SecretKeySpec key;
   private final Map<Integer, OffsetDateTime> cancelledUntil = new ConcurrentHashMap<>();
+  private final Map<String, Live> liveByName = new ConcurrentHashMap<>();
 
   /**
    * Creates the decoy with a fresh per-process key.
@@ -133,6 +140,8 @@ public class AdminLoginDecoy {
     }
   }
 
+  private record Live(Integer authAttemptId, OffsetDateTime expiresAt) {}
+
   private record Ticket(OffsetDateTime expiresAt, Integer challengeCode) {
 
     @Override
@@ -142,17 +151,19 @@ public class AdminLoginDecoy {
   }
 
   /**
-   * Issues a decoy for a login refused before MFA.
+   * Issues a decoy for a login refused before MFA, superseding the live decoy of the same username.
    *
+   * @param username username from the login request
    * @param challengeRequested whether the client asked for a challenge code
    * @return the decoy to return to the client
    */
-  public Issued issue(boolean challengeRequested) {
+  public Issued issue(String username, boolean challengeRequested) {
     int authAttemptId = Math.toIntExact(authAttemptRepository.reserveNextAuthAttemptId());
     Integer challengeCode = challengeRequested ? authAttemptService.generateChallenge() : null;
     int ttlSeconds = authAttemptService.resolveAppliedTtlSeconds(null);
     OffsetDateTime expiresAt = OffsetDateTime.now(clock).plusSeconds(ttlSeconds);
     String waiterSecret = seal(authAttemptId, expiresAt, challengeCode);
+    supersede(username, new Live(authAttemptId, expiresAt));
     return new Issued(authAttemptId, challengeCode, expiresAt, ttlSeconds, waiterSecret);
   }
 
@@ -208,10 +219,33 @@ public class AdminLoginDecoy {
     if (ticket.isEmpty()) {
       return false;
     }
-    OffsetDateTime now = OffsetDateTime.now(clock);
-    cancelledUntil.values().removeIf(expiresAt -> expiresAt.isBefore(now));
+    purgeExpired();
     cancelledUntil.put(authAttemptId, ticket.get().expiresAt());
     return true;
+  }
+
+  private void supersede(String username, Live issued) {
+    if (username == null) {
+      return;
+    }
+    purgeExpired();
+    String name =
+        Base64.getUrlEncoder()
+            .withoutPadding()
+            .encodeToString(hmac(NAME_LABEL, username.getBytes(StandardCharsets.UTF_8)));
+    if (liveByName.size() >= MAX_LIVE_NAMES && !liveByName.containsKey(name)) {
+      return;
+    }
+    Live previous = liveByName.put(name, issued);
+    if (previous != null) {
+      cancelledUntil.put(previous.authAttemptId(), previous.expiresAt());
+    }
+  }
+
+  private void purgeExpired() {
+    OffsetDateTime now = OffsetDateTime.now(clock);
+    cancelledUntil.values().removeIf(expiresAt -> expiresAt.isBefore(now));
+    liveByName.values().removeIf(live -> live.expiresAt().isBefore(now));
   }
 
   private Outcome awaitLikeAttempt(

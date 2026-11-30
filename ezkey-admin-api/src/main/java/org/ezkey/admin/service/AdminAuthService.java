@@ -867,7 +867,7 @@ public class AdminAuthService {
       AdminLoginRequestDto request, Consumer<String> decoyListener, String reason) {
     decoyListener.accept(reason);
     boolean challengeRequested = Boolean.TRUE.equals(request.challengeRequested());
-    AdminLoginDecoy.Issued issued = loginDecoy.issue(challengeRequested);
+    AdminLoginDecoy.Issued issued = loginDecoy.issue(request.username(), challengeRequested);
     if (!challengeRequested && !Boolean.TRUE.equals(request.nonBlocking())) {
       throw decoyOutcomeException(loginDecoy.awaitUnanswered(issued));
     }

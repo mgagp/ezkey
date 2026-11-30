@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -30,6 +31,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
@@ -86,6 +88,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
   private static final String REAL_SECRET = "real-waiter-secret";
   private static final int REAL_CHALLENGE = 57;
   private static final long ONE_SECOND_MS = 1_000L;
+  private static final long SUPERSEDE_AFTER_MS = 3 * ONE_SECOND_MS;
 
   @Mock private EzkeyAdminRepository adminRepository;
   @Mock private AdminTokenRepository tokenRepository;
@@ -396,6 +399,74 @@ class AdminAuthServiceLoginAntiEnumerationTest {
         () -> adminAuthService.cancelPasswordlessAuth(decoy.authAttemptId(), REAL_SECRET));
   }
 
+  @ParameterizedTest(name = "blocking login = {0}")
+  @ValueSource(booleans = {true, false})
+  @DisplayName(
+      "a new login for the same name ends a waiting decoy like a superseded real attempt (#1586"
+          + " R3)")
+  void supersededDecoyEndsLikeSupersededRealAttempt(boolean blocking) {
+    stubPendingRealAttempt();
+    if (blocking) {
+      when(adminRepository.findByUsernameWithEnrollment("real.admin"))
+          .thenReturn(Optional.of(realGlobalAdmin("real.admin")));
+      when(authAttemptTxHelper.createAuthAttempt(any())).thenReturn(createResponse(null));
+    }
+    when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
+    long realStart = clock.millis();
+    AuthAttempt newer = new AuthAttempt();
+    newer.setAuthAttemptId(REAL_ATTEMPT_ID + 1);
+    when(authAttemptRepository.findNewerAttemptByEnrollmentId(eq(REAL_ENROLLMENT_ID), any()))
+        .thenAnswer(_ ->
+            clock.millis() >= realStart + SUPERSEDE_AFTER_MS
+                ? Optional.of(newer)
+                : Optional.empty());
+
+    AdminAuthenticationExpiredException realFailure =
+        assertThrows(
+            AdminAuthenticationExpiredException.class,
+            () -> {
+              if (blocking) {
+                adminAuthService.authenticate(new AdminLoginRequestDto("real.admin", false, false));
+              } else {
+                adminAuthService.waitForPasswordlessAuth(REAL_ATTEMPT_ID, null, REAL_SECRET);
+              }
+            });
+    long realElapsed = clock.millis() - realStart;
+
+    AdminLoginResponseDto decoy =
+        blocking
+            ? null
+            : adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, true));
+    long decoyStart = clock.millis();
+    clock.schedule(
+        SUPERSEDE_AFTER_MS,
+        () -> adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, true)));
+    AdminAuthenticationExpiredException decoyFailure =
+        assertThrows(
+            AdminAuthenticationExpiredException.class,
+            () -> {
+              if (blocking) {
+                adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, false));
+              } else {
+                adminAuthService.waitForPasswordlessAuth(
+                    decoy.authAttemptId(), null, decoy.waiterSecret());
+              }
+            });
+    long decoyElapsed = clock.millis() - decoyStart;
+
+    assertEquals(
+        4 * ONE_SECOND_MS, realElapsed, "real attempt sees the newer one at its next poll");
+    assertEquals(realElapsed, decoyElapsed);
+    MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/admin/auth/login");
+    AuthenticationExceptionHandler handler = new AuthenticationExceptionHandler();
+    ResponseEntity<ProblemDetail> realBody =
+        handler.handleAdminAuthenticationExpiredException(realFailure, request);
+    ResponseEntity<ProblemDetail> decoyBody =
+        handler.handleAdminAuthenticationExpiredException(decoyFailure, request);
+    assertEquals(realBody.getStatusCode(), decoyBody.getStatusCode());
+    assertEquals(realBody.getBody(), decoyBody.getBody());
+  }
+
   @ParameterizedTest(name = "{0} challenge code")
   @EnumSource(ChallengeMistake.class)
   @DisplayName(
@@ -501,17 +572,33 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     return admin;
   }
 
-  /** UTC clock that only moves when the sleeper advances it. */
+  /**
+   * UTC clock that only moves when the sleeper advances it, running scheduled actions on the way.
+   */
   private static final class FakeClock extends Clock {
 
+    private record Scheduled(Instant at, Runnable action) {}
+
+    private final List<Scheduled> scheduled = new ArrayList<>();
     private Instant instant;
 
     FakeClock(Instant start) {
       this.instant = start;
     }
 
+    void schedule(long afterMillis, Runnable action) {
+      scheduled.add(new Scheduled(instant.plusMillis(afterMillis), action));
+      scheduled.sort(Comparator.comparing(Scheduled::at));
+    }
+
     void advance(long millis) {
-      instant = instant.plusMillis(millis);
+      Instant target = instant.plusMillis(millis);
+      while (!scheduled.isEmpty() && !scheduled.get(0).at().isAfter(target)) {
+        Scheduled next = scheduled.remove(0);
+        instant = next.at();
+        next.action().run();
+      }
+      instant = target;
     }
 
     OffsetDateTime now() {
