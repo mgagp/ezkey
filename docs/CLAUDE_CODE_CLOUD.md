@@ -26,7 +26,8 @@ allowance. The JavaMelody overlay also fetches a GitHub release asset; that work
 resume, clear and compact. In a cloud container it:
 
 1. installs JDK 25 / socat if the setup script did not (fallback);
-2. starts `dockerd` (no init system in the container);
+2. starts `dockerd` (no init system in the container), pulling Docker Hub images through `mirror.gcr.io`
+   (Docker Hub answers 429 to anonymous pulls from the shared egress: #1457, #1569);
 3. exports `JAVA_HOME` (JDK 25; the image default is 21 and **Maven follows `JAVA_HOME`**), `PATH`
    (Node 24 first) and `EZKEY_BUILD_CA_PEM` (the container's locally added CAs, for image builds:
    docker/README.md § *Building behind a TLS-intercepting egress*, #1569).
