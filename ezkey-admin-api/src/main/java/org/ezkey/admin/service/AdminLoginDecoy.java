@@ -102,7 +102,9 @@ public class AdminLoginDecoy {
     /** The attempt reached its expiry (or was cancelled). */
     EXPIRED,
     /** The wait window closed before the expiry. */
-    TIMED_OUT
+    TIMED_OUT,
+    /** The challenge code is wrong, missing or unexpected; the wait does not start. */
+    CHALLENGE_MISMATCH
   }
 
   /**
@@ -173,14 +175,17 @@ public class AdminLoginDecoy {
    * @param authAttemptId id from the client
    * @param challengeCode challenge code from the client, or null
    * @param waiterSecret waiter secret from the client
-   * @return how the decoy wait ended, or empty when the secret is not a decoy for this id or the
-   *     challenge code does not match (the caller then answers like an unknown attempt)
+   * @return how the decoy wait ended, or empty when the secret is not a decoy for this id (the
+   *     caller then answers like an unknown attempt)
    */
   public Optional<Outcome> awaitIfDecoy(
       Integer authAttemptId, Integer challengeCode, String waiterSecret) {
     Optional<Ticket> ticket = open(authAttemptId, waiterSecret);
-    if (ticket.isEmpty() || !Objects.equals(ticket.get().challengeCode(), challengeCode)) {
+    if (ticket.isEmpty()) {
       return Optional.empty();
+    }
+    if (!Objects.equals(ticket.get().challengeCode(), challengeCode)) {
+      return Optional.of(Outcome.CHALLENGE_MISMATCH);
     }
     OffsetDateTime expiresAt = ticket.get().expiresAt();
     return Optional.of(

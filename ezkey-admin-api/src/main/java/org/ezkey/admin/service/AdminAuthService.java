@@ -396,7 +396,12 @@ public class AdminAuthService {
       Optional<AdminLoginDecoy.Outcome> decoyOutcome =
           loginDecoy.awaitIfDecoy(authAttemptId, challengeCode, waiterSecret);
       if (decoyOutcome.isPresent()) {
-        throw unansweredAttemptException(decoyOutcome.get());
+        if (decoyOutcome.get() == AdminLoginDecoy.Outcome.CHALLENGE_MISMATCH) {
+          logger.warn(
+              "❌ Invalid challenge code for authAttemptId: {} (enumeration attack detected)",
+              authAttemptId);
+        }
+        throw decoyOutcomeException(decoyOutcome.get());
       }
       throw attemptNotFound(authAttemptId);
     }
@@ -417,13 +422,13 @@ public class AdminAuthService {
             "❌ Missing challenge code for challenge-backed authAttemptId: {}"
                 + " (enumeration attack detected)",
             authAttemptId);
-        throw new AdminAuthenticationException("Invalid challenge code - authentication failed");
+        throw invalidChallengeCode();
       }
       if (!challengeCode.equals(persistedChallenge)) {
         logger.warn(
             "❌ Invalid challenge code for authAttemptId: {} (enumeration attack detected)",
             authAttemptId);
-        throw new AdminAuthenticationException("Invalid challenge code - authentication failed");
+        throw invalidChallengeCode();
       }
       logger.debug("✅ Challenge code verified for authAttemptId: {}", authAttemptId);
     } else if (challengeCode != null) {
@@ -431,7 +436,7 @@ public class AdminAuthService {
           "❌ Unexpected challenge code for non-challenge authAttemptId: {}"
               + " (enumeration attack detected)",
           authAttemptId);
-      throw new AdminAuthenticationException("Invalid challenge code - authentication failed");
+      throw invalidChallengeCode();
     } else {
       logger.debug("ℹ️ No challenge code (non-blocking flow) for authAttemptId: {}", authAttemptId);
     }
@@ -864,16 +869,23 @@ public class AdminAuthService {
     boolean challengeRequested = Boolean.TRUE.equals(request.challengeRequested());
     AdminLoginDecoy.Issued issued = loginDecoy.issue(challengeRequested);
     if (!challengeRequested && !Boolean.TRUE.equals(request.nonBlocking())) {
-      throw unansweredAttemptException(loginDecoy.awaitUnanswered(issued));
+      throw decoyOutcomeException(loginDecoy.awaitUnanswered(issued));
     }
     return pendingResponse(
         issued.authAttemptId(), issued.challengeCode(), issued.expiresAt(), issued.waiterSecret());
   }
 
-  private static RuntimeException unansweredAttemptException(AdminLoginDecoy.Outcome outcome) {
-    return outcome == AdminLoginDecoy.Outcome.TIMED_OUT
-        ? new AdminAuthenticationTimeoutException(TIMEOUT_MESSAGE)
-        : new AdminAuthenticationExpiredException(EXPIRED_MESSAGE);
+  private static RuntimeException decoyOutcomeException(AdminLoginDecoy.Outcome outcome) {
+    return switch (outcome) {
+      case TIMED_OUT -> new AdminAuthenticationTimeoutException(TIMEOUT_MESSAGE);
+      case EXPIRED -> new AdminAuthenticationExpiredException(EXPIRED_MESSAGE);
+      case CHALLENGE_MISMATCH -> invalidChallengeCode();
+    };
+  }
+
+  /** Wrong, missing or unexpected challenge code: one exception for real attempts and decoys. */
+  private static AdminAuthenticationException invalidChallengeCode() {
+    return new AdminAuthenticationException("Invalid challenge code - authentication failed");
   }
 
   /**

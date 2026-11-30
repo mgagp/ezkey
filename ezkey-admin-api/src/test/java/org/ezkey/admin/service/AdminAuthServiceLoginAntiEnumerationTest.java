@@ -50,6 +50,7 @@ import org.ezkey.authattempt.service.AuthAttemptWaitService;
 import org.ezkey.config.EzkeyCoreProperties;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
+import org.ezkey.exception.AuthenticationExceptionHandler;
 import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminType;
 import org.ezkey.integration.domain.entity.Tenant;
@@ -64,9 +65,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletRequest;
 
 /**
  * Runs the real {@link AuthAttemptService}, {@link AuthAttemptWaitService} and {@link
@@ -79,6 +84,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
   private static final int REAL_ATTEMPT_ID = 41;
   private static final int REAL_ENROLLMENT_ID = 5;
   private static final String REAL_SECRET = "real-waiter-secret";
+  private static final int REAL_CHALLENGE = 57;
   private static final long ONE_SECOND_MS = 1_000L;
 
   @Mock private EzkeyAdminRepository adminRepository;
@@ -93,6 +99,13 @@ class AdminAuthServiceLoginAntiEnumerationTest {
   @Mock private AuthAttemptRespondService respondService;
   @Mock private IntegrationRepository integrationRepository;
   @Mock private AuthAttemptCreateLock createLock;
+
+  /** Ways a client can get the challenge code wrong on {@code passwordless-wait}. */
+  enum ChallengeMistake {
+    WRONG,
+    MISSING,
+    UNEXPECTED
+  }
 
   private final EzkeyCoreProperties coreProperties = new EzkeyCoreProperties();
   private final AtomicLong sequence = new AtomicLong(1_000);
@@ -383,8 +396,63 @@ class AdminAuthServiceLoginAntiEnumerationTest {
         () -> adminAuthService.cancelPasswordlessAuth(decoy.authAttemptId(), REAL_SECRET));
   }
 
+  @ParameterizedTest(name = "{0} challenge code")
+  @EnumSource(ChallengeMistake.class)
+  @DisplayName(
+      "a wrong, missing or unexpected challenge code gets the same 401 body on a decoy (#1586 R1)")
+  void challengeMistakeGetsSameBodyOnDecoyAndRealAttempt(ChallengeMistake mistake) {
+    boolean challenge = mistake != ChallengeMistake.UNEXPECTED;
+    stubPendingRealAttempt(challenge ? REAL_CHALLENGE : null);
+    when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
+    AdminLoginResponseDto decoy =
+        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", challenge, true));
+
+    AdminAuthenticationException realFailure =
+        assertThrows(
+            AdminAuthenticationException.class,
+            () ->
+                adminAuthService.waitForPasswordlessAuth(
+                    REAL_ATTEMPT_ID,
+                    mistaken(mistake, challenge ? REAL_CHALLENGE : null),
+                    REAL_SECRET));
+    AdminAuthenticationException decoyFailure =
+        assertThrows(
+            AdminAuthenticationException.class,
+            () ->
+                adminAuthService.waitForPasswordlessAuth(
+                    decoy.authAttemptId(),
+                    mistaken(mistake, decoy.challengeCode()),
+                    decoy.waiterSecret()));
+
+    assertEquals(realFailure.getClass(), decoyFailure.getClass());
+    ResponseEntity<ProblemDetail> realBody = problem(realFailure);
+    ResponseEntity<ProblemDetail> decoyBody = problem(decoyFailure);
+    assertEquals(realBody.getStatusCode(), decoyBody.getStatusCode());
+    assertEquals(realBody.getBody(), decoyBody.getBody());
+  }
+
+  private static Integer mistaken(ChallengeMistake mistake, Integer issuedCode) {
+    return switch (mistake) {
+      case WRONG -> issuedCode + 1;
+      case MISSING -> null;
+      case UNEXPECTED -> REAL_CHALLENGE;
+    };
+  }
+
+  private static ResponseEntity<ProblemDetail> problem(AdminAuthenticationException failure) {
+    MockHttpServletRequest request =
+        new MockHttpServletRequest("POST", "/api/v1/admin/auth/passwordless-wait");
+    return new AuthenticationExceptionHandler()
+        .handleAdminAuthenticationException(failure, request);
+  }
+
   private void stubPendingRealAttempt() {
+    stubPendingRealAttempt(null);
+  }
+
+  private void stubPendingRealAttempt(Integer challenge) {
     AuthAttempt attempt = new AuthAttempt();
+    attempt.setAuthAttemptChallenge(challenge);
     attempt.setAuthAttemptId(REAL_ATTEMPT_ID);
     attempt.setEnrollmentId(REAL_ENROLLMENT_ID);
     attempt.setAuthAttemptStatus(AuthAttemptStatus.PENDING);
