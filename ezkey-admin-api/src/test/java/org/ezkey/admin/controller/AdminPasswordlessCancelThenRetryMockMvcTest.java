@@ -111,7 +111,7 @@ class AdminPasswordlessCancelThenRetryMockMvcTest {
             "waiting",
             OffsetDateTime.now().plusMinutes(2),
             "waiter-secret-xyz");
-    when(authService.authenticate(any(AdminLoginRequestDto.class))).thenReturn(pending);
+    when(authService.authenticate(any(AdminLoginRequestDto.class), any())).thenReturn(pending);
     doNothing().when(authService).cancelPasswordlessAuth(eq(55), anyString());
     when(authService.waitForPasswordlessAuth(anyInt(), any(), anyString())).thenReturn(pending);
 

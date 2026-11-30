@@ -34,7 +34,7 @@
     },
     "expired": {
       "title": "Request Expired",
-      "message": "The authentication request timed out. Please try again."
+      "message": "No device response arrived before the request expired. Check the username and your enrolled device, then try again."
     },
     "error": {
       "title": "Authentication Error",

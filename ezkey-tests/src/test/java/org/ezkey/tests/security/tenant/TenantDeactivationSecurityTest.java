@@ -16,6 +16,8 @@ import static org.ezkey.tests.util.RestAssuredTestConfig.configureForAdminApi;
 
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
+import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.Map;
 import org.ezkey.tests.security.AbstractSecurityTest;
@@ -269,8 +271,10 @@ public class TenantDeactivationSecurityTest extends AbstractSecurityTest {
    * Test 4: TenantAdmin login is blocked after tenant deactivation.
    *
    * <p>Attempting to login with a TenantAdmin whose tenant has been deactivated must fail. Since
-   * SEC-006, pre-authentication login attempts return an indistinguishable pending decoy. The
-   * capability cannot create a session and is rejected by {@code /passwordless-wait}.
+   * SEC-006, pre-authentication login attempts return an indistinguishable pending decoy. Its
+   * {@code /passwordless-wait} never creates a session and ends like a real attempt nobody answers:
+   * 400 {@code auth-expired} once the attempt TTL has run (#1586 A7). The elapsed time is checked
+   * against a lower bound only (A6).
    */
   @Test
   @Order(4)
@@ -299,6 +303,8 @@ public class TenantDeactivationSecurityTest extends AbstractSecurityTest {
             .then()
             .extract()
             .response();
+    long loginNanos = System.nanoTime();
+    OffsetDateTime loginTime = OffsetDateTime.now();
 
     // Assert: Login response is indistinguishable from a real pending request.
     log.info("Login response status: {}", response.statusCode());
@@ -328,10 +334,18 @@ public class TenantDeactivationSecurityTest extends AbstractSecurityTest {
             .extract()
             .response();
 
+    Duration elapsed = Duration.ofNanos(System.nanoTime() - loginNanos);
+    Duration ttl =
+        Duration.between(
+            loginTime, OffsetDateTime.parse(response.jsonPath().getString("expiresAt")));
+
     assertThat(waitResponse.statusCode())
-        .as("The anti-enumeration decoy must not create an authenticated session")
-        .isEqualTo(401);
-    assertThat(waitResponse.jsonPath().getString("type")).contains("invalid-credentials");
+        .as("The decoy wait ends like an unanswered real attempt, without a session")
+        .isEqualTo(400);
+    assertThat(waitResponse.jsonPath().getString("type")).contains("auth-expired");
+    assertThat(elapsed)
+        .as("The decoy wait lasts until the attempt expiry (ttl %s)", ttl)
+        .isGreaterThanOrEqualTo(ttl.multipliedBy(8).dividedBy(10));
 
     log.info("✅ Test 4 PASSED: TenantAdmin login correctly blocked after deactivation");
   }

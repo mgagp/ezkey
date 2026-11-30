@@ -42,6 +42,7 @@ import org.ezkey.authattempt.service.AuthAttemptPendingService;
 import org.ezkey.authattempt.service.AuthAttemptRespondService;
 import org.ezkey.authattempt.service.AuthAttemptService;
 import org.ezkey.authattempt.service.AuthAttemptWaitService;
+import org.ezkey.config.EzkeyClockConfiguration;
 import org.ezkey.config.EzkeyCoreProperties;
 import org.ezkey.enrollment.domain.EnrollmentStatus;
 import org.ezkey.enrollment.domain.entity.Enrollment;
@@ -126,7 +127,9 @@ class AdminAuthServiceSessionIssuancePostgresTest {
   @Import({
     AdminAuthService.class,
     AdminAuthAttemptTxHelper.class,
+    AdminLoginDecoy.class,
     AuthAttemptWaitService.class,
+    EzkeyClockConfiguration.class,
     EntityEligibilityService.class,
     TenantService.class
   })
@@ -154,7 +157,8 @@ class AdminAuthServiceSessionIssuancePostgresTest {
         EzkeyCoreProperties coreProperties,
         AuthAttemptWaitService waitService,
         IntegrationRepository integrationRepository,
-        AuthAttemptCreateLock createLock) {
+        AuthAttemptCreateLock createLock,
+        Clock clock) {
       AtomicInteger tokens = new AtomicInteger();
       SignatureService signatureService = mock(SignatureService.class);
       when(signatureService.generateProofToken())
@@ -170,7 +174,7 @@ class AdminAuthServiceSessionIssuancePostgresTest {
           waitService,
           integrationRepository,
           createLock,
-          Clock.systemUTC());
+          clock);
     }
   }
 

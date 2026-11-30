@@ -95,6 +95,13 @@ public final class AdminAuditConstants {
    */
   public static final String LOGIN_SESSION_ISSUANCE_REFUSED = "login_session_issuance_refused";
 
+  /**
+   * Audit action when {@code /login} refused the username before MFA (unknown, inactive, pending
+   * activation, tenant deactivated, no bound device). The client gets the decoy pending response;
+   * the internal reason is in {@code error_message} only (#1586 A10).
+   */
+  public static final String LOGIN_REFUSED_BEFORE_MFA = "login_refused_before_mfa";
+
   /** Audit action for failed admin login (invalid credentials, etc.). */
   public static final String LOGIN_FAILURE = "login_failure";
 

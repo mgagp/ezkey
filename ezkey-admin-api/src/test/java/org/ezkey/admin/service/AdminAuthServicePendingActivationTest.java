@@ -12,19 +12,18 @@ package org.ezkey.admin.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import jakarta.persistence.EntityManager;
+import java.time.OffsetDateTime;
 import java.util.Optional;
 import org.ezkey.admin.config.AdminTokenRotationProperties;
 import org.ezkey.admin.dto.request.AdminLoginRequestDto;
 import org.ezkey.admin.dto.response.AdminLoginResponseDto;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
 import org.ezkey.authattempt.service.AuthAttemptService;
-import org.ezkey.config.EzkeyCoreProperties;
 import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminLifecycleStatus;
 import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminType;
@@ -49,16 +48,9 @@ class AdminAuthServicePendingActivationTest {
   @Mock private AdminAuthAttemptTxHelper authAttemptTxHelper;
   @Mock private EntityEligibilityService eligibilityService;
   @Mock private EntityManager entityManager;
-  @Mock private EzkeyCoreProperties coreProperties;
-  @Mock private EzkeyCoreProperties.AuthAttempt authAttemptProperties;
+  @Mock private AdminLoginDecoy loginDecoy;
 
   @InjectMocks private AdminAuthService adminAuthService;
-
-  @org.junit.jupiter.api.BeforeEach
-  void configureCoreProperties() {
-    when(coreProperties.getAuthAttempt()).thenReturn(authAttemptProperties);
-    when(authAttemptProperties.getTtlSeconds()).thenReturn(120);
-  }
 
   @Test
   @DisplayName("authenticate returns indistinguishable pending response for activation state")
@@ -69,13 +61,17 @@ class AdminAuthServicePendingActivationTest {
 
     when(adminRepository.findByUsernameWithEnrollment("pending.admin"))
         .thenReturn(Optional.of(admin));
+    when(loginDecoy.issue(false))
+        .thenReturn(
+            new AdminLoginDecoy.Issued(
+                77, null, OffsetDateTime.now().plusSeconds(120), 120, "decoy-secret"));
 
     AdminLoginResponseDto response =
         adminAuthService.authenticate(new AdminLoginRequestDto("pending.admin", false, true));
 
     assertFalse(response.success());
     assertEquals("pending", response.status());
-    assertNotNull(response.authAttemptId());
+    assertEquals(Integer.valueOf(77), response.authAttemptId());
     verify(adminRepository).findByUsernameWithEnrollment("pending.admin");
     verify(authAttemptTxHelper, never()).createAuthAttempt(org.mockito.ArgumentMatchers.any());
   }

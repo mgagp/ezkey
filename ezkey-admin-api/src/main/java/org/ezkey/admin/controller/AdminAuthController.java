@@ -20,6 +20,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.time.OffsetDateTime;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.ezkey.admin.audit.RecoveryAuditDetails;
 import org.ezkey.admin.config.AdminBrowserSessionCookieProperties;
 import org.ezkey.admin.config.AdminRecoveryProperties;
@@ -392,8 +393,25 @@ public class AdminAuthController {
     // Call service - will throw specific exceptions on error (caught by
     // GlobalExceptionHandler)
     AdminLoginResponseDto response;
+    AtomicBoolean decoy = new AtomicBoolean();
     try {
-      response = authService.authenticate(request);
+      response =
+          authService.authenticate(
+              request,
+              reason -> {
+                decoy.set(true);
+                auditLogService.log(
+                    AuditHelper.createAdminAudit(
+                            context,
+                            EventType.ADMIN_LOGIN,
+                            AdminAuditConstants.LOGIN_REFUSED_BEFORE_MFA,
+                            adminTenantId)
+                        .eventStatus(EventStatus.FAILURE)
+                        .adminId(resolveAdminId(request.username()))
+                        .errorMessage("Login refused before MFA: " + reason)
+                        .eventDetails("Username: " + request.username())
+                        .build());
+              });
     } catch (AdminSessionIssuanceRefusedException e) {
       auditLogService.log(
           AuditHelper.createAdminAudit(
@@ -435,6 +453,9 @@ public class AdminAuthController {
 
       rateLimitFilter.recordSuccessfulAttempt(context.clientIp());
 
+      if (decoy.get()) {
+        return ResponseEntity.ok(response);
+      }
       auditLogService.log(
           AuditHelper.createAdminAudit(
                   context,

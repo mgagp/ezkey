@@ -119,7 +119,7 @@ class AdminAuthControllerLoggingTest {
   @Test
   @DisplayName("login success INFO does not echo CR/LF from username or client IP (LogSanitizer)")
   void loginSuccessSanitizesUsernameAndClientIp() {
-    when(authService.authenticate(any()))
+    when(authService.authenticate(any(), any()))
         .thenReturn(
             AdminLoginResponseDto.success(
                 "tok",

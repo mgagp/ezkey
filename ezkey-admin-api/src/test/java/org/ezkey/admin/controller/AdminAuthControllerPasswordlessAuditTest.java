@@ -8,14 +8,19 @@
 package org.ezkey.admin.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Optional;
+import java.util.function.Consumer;
 import org.ezkey.admin.config.AdminBrowserSessionCookieProperties;
 import org.ezkey.admin.config.AdminRecoveryProperties;
 import org.ezkey.admin.constants.AdminAuditConstants;
@@ -104,7 +109,7 @@ class AdminAuthControllerPasswordlessAuditTest {
   @DisplayName("login pending emits login_mfa_requested audit with the authAttemptId (#1477)")
   void loginPending_emitsMfaRequestedAuditWithAuthAttemptId() {
     AdminLoginRequestDto request = new AdminLoginRequestDto("admin1", false, false);
-    when(authService.authenticate(request))
+    when(authService.authenticate(eq(request), any()))
         .thenReturn(
             AdminLoginResponseDto.pendingPasswordless(
                 10,
@@ -124,6 +129,41 @@ class AdminAuthControllerPasswordlessAuditTest {
     assertEquals(EventType.ADMIN_LOGIN, log.getEventType());
     assertEquals(AdminAuditConstants.LOGIN_MFA_REQUESTED, log.getEventAction());
     assertEquals(Integer.valueOf(10), log.getAuthAttemptId());
+  }
+
+  @Test
+  @DisplayName("decoy login audits login_refused_before_mfa FAILURE, not an MFA request (#1586)")
+  void decoyLogin_auditsRefusedBeforeMfaInsteadOfMfaRequested() {
+    AdminLoginRequestDto request = new AdminLoginRequestDto("ghost", false, true);
+    AdminLoginResponseDto decoyResponse =
+        AdminLoginResponseDto.pendingPasswordless(
+            11,
+            null,
+            null,
+            null,
+            "Waiting for device response",
+            java.time.OffsetDateTime.now().plusMinutes(2),
+            "secret123");
+    when(authService.authenticate(eq(request), any()))
+        .thenAnswer(invocation -> {
+          Consumer<String> decoyListener = invocation.getArgument(1);
+          decoyListener.accept("unknown username");
+          return decoyResponse;
+        });
+
+    ResponseEntity<AdminLoginResponseDto> response =
+        controller.login(request, httpRequest, httpResponse);
+
+    assertEquals(HttpStatus.OK, response.getStatusCode());
+    assertEquals(decoyResponse, response.getBody());
+    verify(rateLimitFilter).recordSuccessfulAttempt("127.0.0.1");
+    verify(auditLogService, times(1)).log(auditCaptor.capture());
+    AuditLog log = auditCaptor.getValue();
+    assertEquals(EventType.ADMIN_LOGIN, log.getEventType());
+    assertEquals(AdminAuditConstants.LOGIN_REFUSED_BEFORE_MFA, log.getEventAction());
+    assertEquals(EventStatus.FAILURE, log.getEventStatus());
+    assertEquals("Login refused before MFA: unknown username", log.getErrorMessage());
+    assertNull(log.getAuthAttemptId());
   }
 
   @Test
@@ -207,7 +247,7 @@ class AdminAuthControllerPasswordlessAuditTest {
   @DisplayName("blocking login refused at issuance audits login_session_issuance_refused")
   void blockingLoginIssuanceRefused_emitsRefusedAudit() {
     AdminLoginRequestDto request = new AdminLoginRequestDto("admin1", false, false);
-    when(authService.authenticate(request))
+    when(authService.authenticate(eq(request), any()))
         .thenThrow(
             new AdminSessionIssuanceRefusedException(
                 AdminSessionIssuanceRefusedException.Reason.ENROLLMENT_NOT_OPERATIONAL));
