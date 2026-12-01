@@ -1,6 +1,6 @@
 ---
 name: monthly-digest
-description: Distills a calendar month of Git activity into a structured monthly digest published in the ezkey.org monthly-digests lane (index excerpt + detailed page). Use when the operator asks for the monthly digest / monthly activity recap.
+description: Distills a calendar month of Git activity into a structured monthly digest published in the ezkey.org monthly-digests lane (index excerpt + detailed page). Commits are the central signal; a short optional note may cover significant unfinished work and issue themes. Use when the operator asks for the monthly digest / monthly activity recap.
 disable-model-invocation: true
 ---
 # Monthly Digest
@@ -10,25 +10,32 @@ disable-model-invocation: true
 Turn one calendar month of repository Git history into a short, distilled activity digest —
 an executive summary plus a breakdown by subject — and publish it on ezkey.org in the unified
 **Monthly digests** lane. The value is comparable month-over-month signal, not an exhaustive
-changelog.
+changelog. Commits on the working branch stay the central signal (*work done*). A short optional
+note may also name significant unfinished work and the themes of issues opened or triaged that
+month, when an outside reader would remember the product intention. That note stays inside the
+same digest and inside the word budget below.
 
 ## Boundary contract
 
 - **Enter when:** the operator asks for the monthly digest / monthly activity recap, or a
   calendar month has closed and a recap is wanted.
-- **Exit when:** the digest is distilled into the template, the bilingual detail page is
-  published (or staged), the index excerpt is added to `monthly-digest.html` / RSS (EN + FR),
-  and `sitemap.xml` is updated.
-- **Call next:** the Cloudflare preview deploy for human visual validation, then production.
+- **Exit when:** the digest is distilled into the template, the bilingual pages and the
+  index, RSS, and sitemap edits are in the digest PR, and the word count is at or under the cap.
+- **Call next:** Communication / editorial review of the public copy, then the Cloudflare
+  preview for the operator's visual check. Production waits for the operator's explicit go.
 - **Not needed when:** the operator wants a product-facing **versioned** release note (use
   `changelog.html` when that lane carries real content).
 
 ## Input
 
 - The target month (default: the most recently completed calendar month).
-- Repository Git history for that window (working/default branch).
-- Optional enrichment: `I-*` / `TB-*` artifacts closed during the month for program names.
+- Repository Git history for that window on the working branch — the central signal.
+- Pull requests and issues in the same window, used only for the optional **Still in motion**
+  note. Leave Dependabot and routine hygiene out of that note.
+- Optional enrichment: `I-*` / `TB-*` artifacts closed during the month, for naming a program
+  in plain language. Those codes never appear in the public copy.
 - Template: `sites/ezkey-org-editorial/templates/monthly-digest.template.md`.
+- The word budget and the unfinished-work rules below.
 
 ## Output
 
@@ -44,27 +51,54 @@ changelog.
 
 ## Procedure
 
-1. **Fix the window.** Determine `YYYY-MM`; the range is `[YYYY-MM-01, next-month-01)`.
-2. **Pull the raw signal**, always with `--no-merges` to cut noise from merge/multi-area commits:
-   - Subjects/volume: `git log --no-merges --since="YYYY-MM-01" --until="YYYY-MM+1-01" --pretty="%h %s"`
-   - Per-path footprint: `git log --no-merges --since=... --until=... --pretty="%s" -- <path>`
-   - Optional shape: `git shortlog -sn --no-merges --since=... --until=...`
-   - Note: path-scoped counts still overlap when one commit touches several areas; read them as
-     a qualitative footprint for the trend sentence, not exact totals.
-3. **Map commits to subject buckets by path** (see palette below) and gauge where the energy went.
-   The proportion across buckets drives the "In short" trend sentence.
-4. **Distill, do not dump.** Write the executive summary, then 1-3 sentences per *active* bucket.
-   Cite at most a few concrete milestones. Never list commits line by line.
-5. **Write the index excerpt** (see rules below) — a tighter version of "In short" for the hub page.
-6. **Instantiate the template** into the draft path above; author in English first.
-7. **Omit empty sections** — only render buckets that saw real activity. Keep the palette order so
-   months stay comparable.
-8. **Publish bilingually:** create EN + FR HTML for the detailed digest; prepend the index entry on
+1. **Fix the window.** Determine `YYYY-MM`. The range is the calendar month in
+   **America/Toronto**: from 00:00 on the 1st through 00:00 on the 1st of the next month. Pass
+   absolute instants to `git` and to the GitHub API. GitHub day qualifiers such as
+   `created:YYYY-MM-DD` are UTC dates and drop the last evening of the month in Toronto; bound
+   the search with `created:>=START created:<END`, where START and END are those midnights in
+   UTC. Toronto is UTC-5 on standard time and UTC-4 on daylight time (a November midnight is
+   05:00Z; a July midnight is 04:00Z). Compute the offset at each midnight.
+2. **Pull the raw commit signal** (central), always with `--no-merges`, using the instants from
+   step 1:
+   - Subjects/volume: `git log --no-merges --since="START" --until="END" --pretty="%h %s"`
+   - Per-path footprint: `git log --no-merges --since="START" --until="END" --pretty="%s" -- <path>`
+   - Optional shape: `git shortlog -sn --no-merges --since="START" --until="END"`
+   - Path-scoped counts still overlap when one commit touches several areas; read them as a
+     qualitative footprint for the trend sentence, not exact totals.
+   - A pull request merged before the window end is already in this signal. Leave it out of
+     any second list.
+   - `--since` / `--until` filter by commit date. A commit dated inside the window can still
+     be absent from the working branch at the window end, when the merge lands later. That
+     work has not landed for the month. See **Ongoing work**.
+3. **Pull the secondary signals** only for the optional **Still in motion** block. Same Toronto
+   instants. List pull requests and issues created in the window; for triage, also look at
+   issues closed in the window. Classify open, merged, and closed as of the window end, not as
+   of the day you write, and not by commit date alone. Recompute the figures at writing time.
+   Details under **Ongoing work**.
+4. **Map commits to subject buckets by path** (see palette below) and gauge where the energy went.
+   The proportion across buckets drives the "In short" trend sentence. **Still in motion** is
+   not a palette bucket.
+5. **Distill, do not dump.** Write the executive summary, then 1-3 sentences per *active* bucket.
+   The optional block is at most 2-4 sentences. Cite at most a few concrete milestones. Never
+   list commits, pull requests, or issues line by line. Stay inside the **word budget**.
+6. **Write the index excerpt** (see rules below) — a tighter version of "In short" for the hub page.
+7. **Instantiate the template** into the draft path above; author in English first. Place
+   **Still in motion** after "In short" and before the subject palette.
+8. **Omit empty sections** — only render buckets that saw real activity, and omit **Still in
+   motion** when nothing qualifies. Keep the palette order so months stay comparable.
+9. **Publish bilingually:** create EN + FR HTML for the detailed digest; prepend the index entry on
    `monthly-digest.html` and `fr/monthly-digest.html`; add matching RSS `<item>` at the top of
    [`monthly-digest.rss`](../../../sites/ezkey-org/monthly-digest.rss) and
    [`fr/monthly-digest.rss`](../../../sites/ezkey-org/fr/monthly-digest.rss); add detail URLs to
-   `sitemap.xml`.
-9. **Hand off to deploy:** Cloudflare preview -> human visual validation -> production.
+   `sitemap.xml`. On the first digest published under the ongoing-work rule, update the index
+   lede (EN and FR) as described under **Monthly digests index**, and align the one-line
+   description in `sites/ezkey-org/README.md` (it still says the months are Git-distilled only).
+   Leave already published detail pages as they are.
+10. **Hand off.** Stop once the draft pages are in the digest PR. Coordination routes
+    Communication / editorial review of the public copy, then a Cloudflare preview
+    (`scripts/cloudflare/deploy-ezkey-org-preview.sh`) for the operator's visual check.
+    Production (`scripts/cloudflare/deploy-ezkey-org-production.sh`) waits for the operator's
+    explicit go. This ritual publishes ezkey.org only.
 
 ## Index excerpt rules
 
@@ -75,6 +109,8 @@ changelog.
   straight to the substance (e.g. *"A more useful admin console, …"* not *"A distilled digest of
   June: a more useful admin console, …"*).
 - **Tone:** sober, outward-facing, momentum and context.
+- **Unfinished work:** mention it in the excerpt only when it is the month's main point.
+  Otherwise the excerpt stays a tighter "In short".
 - **Index HTML pattern** (months with a full digest):
   - Month label in `.digest-date`
   - Title as link (`.digest-title`) → `/monthly-digest-YYYY-MM.html` (EN) /
@@ -89,11 +125,21 @@ changelog.
 
 - **One index only:** `/monthly-digest.html` and `/fr/monthly-digest.html` — no monthly archive
   pages under `monthly-digest/YYYY-MM/`.
-- **Content:** monthly Git-distilled activity digests (detail pages when published) plus legacy
-  index-only milestone paragraphs for months not yet retrofilled.
+- **Content:** monthly distilled activity digests (detail pages when published) plus legacy
+  index-only milestone paragraphs for months not yet retrofilled. Commits on the working branch
+  are the center. From the November 2026 digest on, the optional **Still in motion** note may
+  add significant unfinished work and issue themes. Leave already published months unchanged.
 - **Ordering:** newest month first.
-- **Page intro:** state that these are monthly distilled looks at project activity from Git
-  history — not day-by-day reflections.
+- **Page intro:** state that these are monthly distilled looks at project activity — not
+  day-by-day reflections. When the first digest under the ongoing-work rule is published,
+  replace the "from Git history" claim in the EN and FR index ledes. Keep the existing link to
+  long-form articles. Proposed EN lede, unless the operator adjusts it: "Newest first. Each
+  month, a distilled look at where the work went — what landed in Git, by subject, and a short
+  note when something important is still in motion. Kept separate from long-form articles."
+  French mirror, with named HTML entities in the page: "Les plus r&eacute;cents en premier.
+  Chaque mois, un regard distill&eacute; sur o&ugrave; le travail est all&eacute; — ce qui a
+  atterri dans Git, par sujet, et une note br&egrave;ve quand quelque chose d'important est
+  encore en cours. &Agrave; part des articles longs."
 
 ## Subject palette (path -> bucket)
 
@@ -121,6 +167,70 @@ technical months drowned the reader.
   Volume (dozens of log-hardening or dependency PRs) becomes one sentence about the guarantee.
 - **Readable by a curious non-specialist.** Name industry tools as landmarks, but explain the
   benefit in plain words; no protocol field names, config keys or class names.
+- **Unfinished work stays in its block.** "In short" and the buckets still answer what merged
+  before the window end, for whom. Work not merged by then, and issue themes, go only in
+  **Still in motion**, and only when they serve the same one or two product intentions.
+
+## Word budget
+
+Recorded 2026-12-01 (Marc). Past published months are the upper bound, not the target.
+
+Count whitespace-separated words in the text inside the published `<article>`, after stripping
+tags and decoding HTML entities. That is the count behind the figures below: meta line, eyebrow,
+title, tagline, sections, closing, and the short sibling links at the bottom of `<article>`.
+Page navigation and the footer sit outside `<article>` and do not count. The index excerpt has
+its own rule (typically under ~30 words) and is not part of this count.
+
+Through the October 2026 digest, English runs from 420 words (February) to 817 (August); the
+median is 635.5. French runs from 520 to 1008; the median is 755. October 2026 is 641 English /
+778 French, already close to three minutes at about 220 words a minute. The two-minute read
+sits under that median.
+
+- **Target:** about **400** English words / **480** French words (about two minutes).
+- **Hard cap:** **500** English / **600** French. Stay at or under the cap.
+- The higher French budget is room for the same sentences, not for new ideas.
+- If **Still in motion** would push the digest over the cap, shorten the subject buckets.
+  Keep that note to 2-4 sentences. Do not open a second, longer section to make room.
+
+## Ongoing work (WIP and issues)
+
+Recorded 2026-12-01 (Marc). Applies from the November 2026 digest onward. The product-intention
+pass above stays the tone compass.
+
+Ezkey is a solo, AI-first lab, and product intention lives in the repository and in GitHub
+issues, so the digest may briefly show intention that has not landed yet. The public page
+states that intention. It does not argue the point.
+
+Two secondary signals, and only when an outside reader would remember the product intention:
+
+1. **Unmerged work**, judged at the window end. Significant pull requests opened in the window
+   that are still open when it closes, including drafts. Also notable work opened in the window
+   and closed without a merge before the window ends (for example a research draft that was
+   not adopted). Use the closed-without-merge case rarely: one clause, and only when leaving
+   it out would hide a product intention. Always say that it is work in progress, or that it
+   was not merged and not adopted.
+2. **Issue themes.** Issues created in the window, and issues triaged in the window when the
+   triage is itself a product decision (taken up, deferred, or dropped). A few themes, in
+   prose. A theme whose work merged before the window end belongs in the matching subject
+   bucket, not again here.
+
+**Not merged at the window end.** Recorded 2026-12-01 (Marc). Work that was not on the working
+branch when the window closed is in motion, even when its commits are dated inside the window.
+`git log --since` / `--until` will still list those commits. Put that work in **Still in
+motion**, including when it merged the next day, and say when it landed if that day is known.
+Do not also tell it as done in a subject bucket, the index excerpt, or the page description.
+
+Leave Dependabot, dependency bumps, and routine hygiene out of this note. Pull requests merged
+before the window end stay in the commit signal; do not narrate them a second time.
+
+**Where it goes.** One optional block titled **Still in motion** (French heading **Encore en
+cours**), after "In short" and before the subject palette. Two to four sentences. Omit the
+block when nothing qualifies — the same rule as an empty bucket. **Where this is heading**
+stays a forward look and does not repeat this block. The block is not a palette bucket and
+does not change palette order.
+
+Issue numbers, pull-request numbers, and internal codes stay out of the public copy
+(Distillation rules).
 
 ## Distillation rules
 
@@ -177,8 +287,10 @@ technical months drowned the reader.
 
 ## Rule
 
-This is a distilled digest, never a commit log. If a month was quiet, say so plainly and keep it
-short; do not pad with empty sections to look productive.
+This is a distilled digest, never a commit log, a pull-request log, or an issue catalog. If a
+month was quiet, say so plainly and keep it short; do not pad with empty sections to look
+productive. Unmerged work and issue themes, when they appear, stay inside the word budget and
+inside **Still in motion**.
 
 ## Related documents
 

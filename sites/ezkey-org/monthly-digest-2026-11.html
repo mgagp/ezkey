@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta property="og:title" content="Monthly digest: November 2026 in review — Ezkey">
+    <meta property="og:description" content="A supervised security review of the public alpha, and a plainer way in: email invitations, operators inviting evaluators, and a reference login.">
+    <meta property="og:url" content="https://ezkey.org/monthly-digest-2026-11.html">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Ezkey">
+    <meta property="og:image" content="https://ezkey.org/logo.svg">
+    <meta property="og:locale" content="en_US">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Monthly digest: November 2026 in review — Ezkey">
+    <meta name="twitter:description" content="A supervised security review of the public alpha, and a plainer way in: email invitations, operators inviting evaluators, and a reference login.">
+    <meta name="twitter:image" content="https://ezkey.org/logo.svg">
+    <link rel="canonical" href="https://ezkey.org/monthly-digest-2026-11.html">
+    <link rel="alternate" hreflang="en" href="https://ezkey.org/monthly-digest-2026-11.html">
+    <link rel="alternate" hreflang="fr" href="https://ezkey.org/fr/monthly-digest-2026-11.html">
+    <link rel="alternate" hreflang="x-default" href="https://ezkey.org/monthly-digest-2026-11.html">
+    <title>Monthly digest: November 2026 in review — Ezkey</title>
+    <meta name="description" content="A supervised security review of the public alpha, and a plainer way in: email invitations, operators inviting evaluators, and a reference login.">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { min-height: 100vh; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #1a1a2e; line-height: 1.65; }
+        .shell { max-width: 820px; margin: 0 auto; padding: 28px 20px 48px; }
+        .nav-top, footer { color: rgba(255,255,255,0.9); font-size: 0.92rem; }
+        .nav-top { margin-bottom: 20px; }
+        .nav-top a, footer a { color: rgba(255,255,255,0.95); text-decoration: underline; }
+        article { background: #fff; border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,0.18); padding: 40px 36px 48px; }
+        .doc-meta { color: #555; font-size: 0.85rem; margin-bottom: 16px; }
+        .hero-title { text-align: center; margin-bottom: 28px; padding-bottom: 24px; border-bottom: 2px solid #667eea; }
+        .hero-title .label { color: #667eea; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; margin-bottom: 8px; text-transform: uppercase; }
+        h1 { color: #111; font-size: 1.72rem; line-height: 1.25; margin-bottom: 12px; }
+        .tagline { color: #444; font-size: 1.05rem; font-weight: 600; }
+        h2 { color: #667eea; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin: 28px 0 10px; }
+        p { font-size: 0.98rem; margin-bottom: 12px; }
+        .lead { font-size: 1.02rem; color: #222; }
+        ul { margin: 0 0 12px 22px; }
+        li { font-size: 0.96rem; margin-bottom: 6px; }
+        .closing { margin-top: 24px; padding: 18px 20px; background: linear-gradient(135deg, rgba(102,126,234,0.08), rgba(118,75,162,0.08)); border-left: 4px solid #667eea; border-radius: 12px; }
+        .doc-link-sibling { font-size: 0.92rem; margin-top: 14px; }
+        footer { margin-top: 24px; text-align: center; }
+        @media (max-width: 600px) { article { padding: 28px 20px 36px; } }
+    </style>
+</head>
+<body>
+    <div class="shell">
+        <p class="nav-top"><a href="/monthly-digest.html">Monthly digests</a> &middot; <a href="/fr/monthly-digest-2026-11.html">Lire en francais</a></p>
+        <article>
+            <p class="doc-meta">Monthly digest &middot; November 2026</p>
+            <header class="hero-title">
+                <p class="label">November 2026 in review</p>
+                <h1>A supervised review, and a plainer way in</h1>
+                <p class="tagline">November put the public alpha through a supervised security review and made it plainer to invite someone in.</p>
+            </header>
+
+            <h2>In short</h2>
+            <p class="lead">November served two intentions. The first was to put the public alpha through a supervised security review and fix what it found. The second was a plainer way in: invitations by email, and a reference login in place of the earlier demo app.</p>
+            <h2>Still in motion</h2>
+            <p>At month end, two pieces of work had not yet merged: the proof that a phone release is the genuine app rather than a debug build, and login waits that release their database connection and cap how many run at once. Both landed on 1 December. Marc has paused a study of a simpler, proportionate design for those waits, to think it through before starting it. An open question asks what the phone-to-server protocol must freeze before a first numbered release.</p>
+            <h2>Documentation &amp; methodology</h2>
+            <p>The written security posture now matches what the review found and what was actually fixed. The community instance moved to PostgreSQL 19, and development and CI builds use it too.</p>
+            <h2>Code hygiene</h2>
+            <p>Dependency updates continued in the background, mostly small patches in short passes.</p>
+            <h2>Admin UI</h2>
+            <p>An administrator now has a page of their own, and creating an enrollment opens its record. Global Admins can step through alerts without losing the link to the audit record.</p>
+            <h2>Mobile app</h2>
+            <p>A development install of the Android app now looks different from a release, and the enrollment screen names the server you are about to trust. The app gained a light theme and its own language setting. An iOS rebuild began with the same choices, Keychain-held secrets and the same cryptographic role as Android.</p>
+            <h2>Backend &amp; API contracts</h2>
+            <p>A login for an unknown name is now paced and shaped like a real one, so the answer does not hint at which names exist. Request bodies and page sizes now have hard ceilings. Evaluators no longer create their own tenant; an operator invites them, and the enrollment QR code can be sent by email through an SMTP connector.</p>
+            <h2>The rest worth mentioning</h2>
+            <p>Demo Login, the reference sign-in, is built on the TypeScript SDK. The experimental Linux login module now also builds and runs its tests on macOS. The public site now sends a Content-Security-Policy, so the browser runs only the site's own code.</p>
+
+            <p class="doc-link-sibling"><strong>Francais:</strong> <a href="/fr/monthly-digest-2026-11.html">Version francaise de cette note</a></p>
+            <p class="doc-link-sibling"><strong>Back to index:</strong> <a href="/monthly-digest.html">Monthly digests</a></p>
+        </article>
+        <footer><p>Ezkey &middot; <a href="/">ezkey.org</a></p></footer>
+    </div>
+</body>
+</html>
