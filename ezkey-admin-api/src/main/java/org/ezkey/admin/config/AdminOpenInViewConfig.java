@@ -18,11 +18,14 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * Open-in-view as before on every route, except the QR delivery send.
+ * Open-in-view as before on every route, except the QR delivery send and the routes that wait.
  *
  * <p>With open-in-view, the session holds its database connection until the response. A send calls
- * a slow external service, so it must not hold one. {@code spring.jpa.open-in-view=false} turns off
- * Spring Boot's own interceptor, and this registers the same interceptor with that one exclusion.
+ * a slow external service, so it must not hold one. The login, {@code passwordless-wait} and auth
+ * attempt wait routes wait for a device (or run out a decoy timer) and the login and cancel routes
+ * wait out the response floor: under open-in-view each held a connection for that whole time, and
+ * anonymous decoy waits exhausted the pool (#1603). {@code spring.jpa.open-in-view=false} turns off
+ * Spring Boot's own interceptor, and this registers the same interceptor with those exclusions.
  *
  * @since 2026
  */
@@ -31,6 +34,14 @@ public class AdminOpenInViewConfig implements WebMvcConfigurer {
 
   /** Routes that call an external service and must not hold a database connection. */
   static final String QR_DELIVERY_SEND_PATTERN = "/api/v1/enrollments/*/qr-delivery";
+
+  /** Routes that wait (long-poll, decoy timer, response floor) and must not hold a connection. */
+  static final String[] WAITING_PATTERNS = {
+    "/api/v1/admin/auth/login",
+    "/api/v1/admin/auth/passwordless-wait",
+    "/api/v1/admin/auth/passwordless-cancel",
+    "/api/v1/auth-attempts/*/wait"
+  };
 
   private final ObjectProvider<EntityManagerFactory> entityManagerFactory;
 
@@ -51,6 +62,9 @@ public class AdminOpenInViewConfig implements WebMvcConfigurer {
     }
     OpenEntityManagerInViewInterceptor interceptor = new OpenEntityManagerInViewInterceptor();
     interceptor.setEntityManagerFactory(factory);
-    registry.addWebRequestInterceptor(interceptor).excludePathPatterns(QR_DELIVERY_SEND_PATTERN);
+    registry
+        .addWebRequestInterceptor(interceptor)
+        .excludePathPatterns(QR_DELIVERY_SEND_PATTERN)
+        .excludePathPatterns(WAITING_PATTERNS);
   }
 }

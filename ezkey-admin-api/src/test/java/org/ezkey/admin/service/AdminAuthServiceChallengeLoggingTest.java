@@ -40,6 +40,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /**
  * Output-capture tests: admin login challenge codes stay out of logs (issue #750).
@@ -60,6 +61,8 @@ class AdminAuthServiceChallengeLoggingTest {
   @Mock private AdminAuthAttemptTxHelper authAttemptTxHelper;
   @Mock private EntityEligibilityService eligibilityService;
   @Mock private EntityManager entityManager;
+
+  @Mock private PlatformTransactionManager transactionManager;
 
   @InjectMocks private AdminAuthService adminAuthService;
 

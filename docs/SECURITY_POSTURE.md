@@ -316,6 +316,108 @@ See [`../product-docs/global/normative-posture.md`](../product-docs/global/norma
     `ezkey.rate_limit.cache.overflow` (tags `endpoint`, `cache`) and logs one WARN at most per
     minute per node, without any address.
 
+## Waits and database connections
+
+Several paths wait: a long poll for a device answer (up to the auth-attempt TTL, at most 300 s)
+or a fixed response floor (250 ms, #1586 R4/R10). **Rule:** a wait runs with no transaction, no
+transaction synchronization and no bound EntityManager (no open-in-view), so it holds no JDBC
+connection and no row lock. The database work around it runs in short transactions that commit
+before the pause. How many waits run at once is bounded separately, without the database
+(#1603).
+
+| Path | Short transaction (why) | Outside any transaction | OSIV | Proof |
+| --- | --- | --- | --- | --- |
+| Admin `POST /login`, blocking, real account | Username lookup, eligibility, pending attempt (committed by `AdminAuthAttemptTxHelper`); after `ACCEPTED`, a **new** issuance transaction: `requireCurrentlyOperationalAdmin` re-reads admin → enrollment → tenant with `PESSIMISTIC_WRITE` (C07, same lock order), then the `session_issued_at` compare-and-set and the token rows | Device wait: each poll is its own read-only transaction, the pause between polls is outside; login floor | Excluded | `AdminWaitConnectionHoldingPostgresTest`, `AdminWaitSleepsOutsideTransactionPostgresTest`, `AdminAuthServiceSessionIssuancePostgresTest` (C1–C5), `AdminOpenInViewConfigPoolTest` |
+| Admin `POST /login`, blocking, decoy | Same lookup as a real account until the refusal, then the attempt id reserved from the sequence (`nextval` needs a read-write transaction) | Decoy timer (`AdminLoginDecoy`, clock only, no database); login floor | Excluded | Same as above |
+| Admin `POST /login`, two-call (real or decoy) | Same as the blocking shape up to the pending answer | Login floor (no device wait) | Excluded | `AdminOpenInViewConfigPoolTest` |
+| Admin `POST /login`, the writes after the decision (every shape) | The lookup transaction only decides and commits; then, with no transaction open, the decoy's refusal audit (`AuditLogService`, its own `REQUIRES_NEW`) and attempt id, or the real account's `createAuthAttempt` (`REQUIRES_NEW`) and, in the controller, the `LOGIN_MFA_REQUESTED` audit. Each holds one connection at a time, except the keyset freshness check (#1551), which may wait up to 2 s for a second connection and then falls back to the cached keyset; follow-up pending | Login floor, device wait or decoy timer | Excluded | `AdminLoginBurstPostgresTest` (3× the pool through a barrier, decoy and real mixed, two-call and blocking; a per-thread recorder fails on any request for a second connection). `AnonymousAdminAuthTransactionGuardTest` reads `@Transactional` only |
+| Admin `POST /passwordless-wait` | Audit-context read; then one transaction for the attempt row, waiter secret, challenge, admin and tenant reads (one consistent snapshot for the checks); issuance as for login | Device wait (real) or decoy timer (no stored row) | Excluded | `AdminWaitConnectionHoldingPostgresTest` (decoy, real, mixed 3× pool), spy `Sleeper` test, `AdminLoginBurstPostgresTest` (3× the pool through a barrier; the recorder fails if the check transaction asks for a second connection) |
+| Admin `POST /passwordless-cancel` | Two in sequence: the attempt lookup, then the conditional `EXPIRED` update (a decoy cancel checks the HMAC only, no database) | Login floor | Excluded | `AdminOpenInViewConfigPoolTest`, `AnonymousAdminAuthTransactionGuardTest` |
+| Admin `GET /api/v1/auth-attempts/{id}/wait` (authenticated) | Access check; each poll a read-only transaction | Pause between polls | Excluded | `AdminOpenInViewConfigPoolTest`, spy `Sleeper` test (core wait) |
+| Integration `GET /api/v1/auth-attempts/{id}/wait` (API key) | Access check (`canAccessAuthAttempt`); each poll a read-only transaction | Pause between polls | Excluded (`IntegrationOpenInViewConfig`; kept on every other route) | `IntegrationWaitConnectionPoolTest` (12 waits on a pool of 10, with the spy `Sleeper`) |
+
+**Wait cap:** `AdminWaitLimiter` counts the blocking logins and `passwordless-wait` calls in
+flight, per process: `ezkey.security.admin.max-concurrent-waits` (default 100, a third of
+`server.tomcat.threads.max=300`) and `max-concurrent-waits-per-ip` (default 10). The decision uses
+the request shape and the resolved client IP, before any username or attempt lookup, so a decoy
+and a real account get the same refusal (429 `rate-limit-exceeded`, fixed detail, `Retry-After:
+5`, login floor applied); the slot is released on every ending (`AdminWaitCapMockMvcTest`). Not
+capped, deliberately: the two-call login and cancel (no device wait, only the 250 ms floor), the
+admin auth-attempt wait (authenticated administrator), and the Integration `/wait`, which needs an
+API key, is rate-limited per key (`ezkey.api-key.rate-limit.wait-auth-attempt.*`), checks
+ownership before waiting, runs on virtual threads (a wait parks no platform thread) and now holds
+no connection. A per-key concurrency cap is the next lever if a key is abused.
+
+**Residual: wait-cap exhaustion.** The cap protects threads and the pool, not admin logins: about
+10 client IPs at 10 waits each fill the global cap of 100. It applies per replica, so in HA the
+effective cap is replicas × 100, and the counters live in memory, unshared between replicas. The
+per-IP cap is shared by every user behind one proxy or NAT. While the cap is full, an admin gets
+an immediate 429 (`rate-limit-exceeded`, `Retry-After: 5`); existing sessions and health are
+unaffected (measured 13–30 ms per authenticated request, health 200). The Admin UI's two-call login
+gets 200 on login, then 429 on its wait, which is a dead end for the user (Interface follow-up).
+Accepted for the public alpha: bounding the waits keeps the API and its pool alive, and an
+exhausted cap fails closed only for new logins, visibly (#1603). A deeper redesign of the wait
+mechanism is tracked separately (study to come, see
+[`I-2026-07-18-authentication-wait-evolution.md`](../product-docs/global/backlog/ideas/I-2026-07-18-authentication-wait-evolution.md)).
+
+**Observations, and why each did not hold** (the connection was held on `8878112a`; the spy
+`Sleeper` recorded `tx=true sync=true resources=[ConnectionHolder, EntityManagerHolder]` and
+`tx=false sync=true resources=[EntityManagerHolder]` on every pause):
+
+1. `90977441` (2025-09-22): `AuthAttemptWaitService` got a class-level
+   `@Transactional(NOT_SUPPORTED)` so its polls would run outside a transaction. With the JPA
+   transaction manager's default (synchronization always), `NOT_SUPPORTED` still opens a
+   synchronization scope; the first non-transactional repository call binds a shared
+   EntityManager to it for the whole method.
+2. `0a923c8b` (#727): the supersession check `findNewerAttemptByEnrollmentId` is a `default`
+   repository method over a declared query. Spring Data applies no transaction to either, so the
+   call used, and bound, that scope's EntityManager on every poll.
+3. Hibernate `DELAYED_ACQUISITION_AND_HOLD`, the connection handling Spring's
+   `HibernateJpaVendorAdapter` sets: once the session acquires a connection it keeps it until the
+   session closes. Short polls therefore did not mean short connection use: the bound session held
+   one connection for the whole wait (framework default, no Ezkey commit).
+4. Open-in-view, Spring Boot's default: one EntityManager per request. `58badec7` (#1206) turned
+   the Admin API's off and re-registered it with only the QR-delivery send excluded; waits and
+   floors stayed under it, and the Integration API kept Boot's default. Any read before the wait
+   (an access check, a username lookup) kept its connection until the response.
+5. The #1586 floors, `b3732deb` (R4) and `ac088860` (R10): the pause runs in the controller,
+   outside any transaction, as intended, but under open-in-view the request's session still held
+   the connection the login work had acquired, for 250 ms per request.
+6. `c3b9b8e0` (2025-09-29): a class-level `@Transactional` on `AdminAuthService` wrapped the
+   whole login, wait included. `NOT_SUPPORTED` suspended that transaction, but a suspended
+   transaction keeps its connection. `5259b2ed` (#1586 A) then put the decoy wait, a pure timer,
+   inside it: twelve anonymous decoy logins held the ten-connection pool for about 120 s (security
+   review: High 7.5, #1603).
+7. Nested transactions on the anonymous login: since `94bf2da6` (2025-10-12) the real account's
+   pending attempt is written by `createAuthAttempt` (`REQUIRES_NEW`) inside the login
+   transaction, and since `5259b2ed` (#1586 A) the decoy's refusal audit (`AuditLogService`,
+   `REQUIRES_NEW`) runs from a listener inside it too. Each login held one connection while it
+   asked for a second: ten simultaneous logins took the ten connections, every one waited for a
+   second until Hikari's 30 s connection timeout, then answered 500 and lost the refusal audit
+   (security review N3, #1603). `AdminLoginBurstPostgresTest` at `fffe0e96`: 26 of 30 two-call
+   logins answered 500 with no audit row, 13 of 30 blocking logins answered 500; after the fix,
+   none, and one audit row per login.
+
+**Guard rule:** no sleep or wait inside a transaction, a synchronization scope or an open-in-view
+request. Database work around a wait goes in short transactions (`TransactionTemplate` or a
+`@Transactional` method) that return before the pause; a route that waits or pads is excluded from
+open-in-view (`AdminOpenInViewConfig.WAITING_PATTERNS`, `IntegrationOpenInViewConfig`). The spy
+`Sleeper` (`AdminWaitSleepsOutsideTransactionPostgresTest`, `IntegrationWaitConnectionPoolTest`)
+fails on any pause taken with a transaction, a synchronization or a bound resource; a new wait path
+that sleeps joins one of them.
+
+On an anonymous path, no `REQUIRES_NEW` (or any second connection) is acquired while an outer
+transaction holds one, except the keyset freshness check (#1551), which may wait up to 2 s for
+a second connection and then falls back to the cached keyset (bounded: no 500, no lost audit;
+follow-up pending). A burst of anonymous requests would otherwise take the whole pool and wait
+on itself. Writes that need their own transaction (audit, a new attempt) run after the outer
+one commits, never inside it. `AnonymousAdminAuthTransactionGuardTest` reads
+`@Transactional` only: it fails when an anonymous entry point or its class is annotated while it
+reaches a `REQUIRES_NEW` bean, and a call nested inside `inTransaction` or a `TransactionTemplate`
+is invisible to it. That nesting is the barrier of `AdminLoginBurstPostgresTest`: three times the
+pool through a barrier, on two-call login, blocking login and `passwordless-wait`, with a recorder
+that fails on any request for a second connection (#1603 N3).
+
 ## Session and cookies
 
 - **2026-10-14:** Stateless APIs — no servlet session cookie emitted, 401 included
@@ -533,8 +635,9 @@ issue** (table above). Decision records for those components land in this subsec
 - **2026-11-09 (#1311):** The system integration (administrator sign-in) is fixed to **REPLACE**. Its cooldown uses the same device-signed set as every other integration (`REJECTED` and `INVALID` only). Admin login is passwordless (`AdminAuthService`): no password step precedes the MFA attempt. Until #1586, a login by username allowed admin-name enumeration (generic 401 when the name was unknown, 200 with a pending attempt when it existed); see the 2026-11-30 entry for the decoy that replaced it. A prompt flood on admin login remains a residual risk that predates #1311. It is bounded only by the per-IP limit in `AdminRateLimitFilter` (15 per minute, and a 30 minute block after 10 failures). Multiple IPs can bypass that limit, and there is no per-account limit. A cooldown block, once armed by signed outcomes, clears itself after 5 minutes without another administrator's action.
 - **2026-11-30 (#1586 A, campaign 02 SEC-006):** An admin login refused before MFA (unknown name, inactive or pending-activation admin, deactivated tenant, no bound device) gets a **decoy** that follows the real path: same 200 pending body built by the same code, a challenge code from the real generator, an `authAttemptId` reserved from the auth-attempt sequence (no row written), the real TTL, and a waiter secret that seals expiry and challenge under an HMAC key. `passwordless-wait` on a decoy waits until expiry and ends like an unanswered real attempt (`400 auth-expired`); cancel behaves like a real cancel; a wrong secret, id or code gets the same immediate 401 as for a real attempt. The audit records `login_refused_before_mfa` (FAILURE) with the internal reason. **Residual oracles:** the HMAC key lives in one process, so a decoy issued by one replica answers 401 on another and a restart invalidates outstanding decoys (a real attempt survives both; closed by R8 below when the key is shared); the decoy follows only the client's challenge flag, not a stored per-admin challenge policy, so an admin whose policy forces a challenge differs when the client does not ask for one; a cancelled decoy is remembered in memory only, until it expires; a real attempt reaches the device and a decoy does not, which the account owner can notice. The per-IP limit above still bounds probing. Severity of the original finding: Medium, CVSS 5.3 (`AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N`).
 - **2026-11-30 (#1586 R1–R3, security review of the decoy):** Three more oracles closed. A wrong, missing or unexpected challenge code on a decoy gets the body a real attempt gets (`401`, `Invalid challenge code - authentication failed`), no longer the unknown-attempt one (R1). A second cancel of a real attempt answers `204` like a decoy instead of `500`: `AuthAttemptService.cancel` no longer marks the caller's transaction rollback-only when the attempt is already final (R2). A new login for the same username supersedes the live decoy, as REPLACE supersedes a real attempt: the waiting client gets `400 auth-expired` at its next poll (R3). **Residual:** the decoy keeps the usernames with a live decoy (as an HMAC) in process memory only, up to 10,000 names; past that, a new name is not superseded. — Coordination
-- **2026-11-30 (#1586 R4, first-response timing):** The campaign 02 re-measure found the first `POST /login` response faster on the decoy (median 8 ms) than on a real pending login (19 ms: the real path creates an auth attempt). Equal work would mean writing rows for unknown names, so both paths wait out a common floor instead: `AdminLoginResponseFloor` holds every login response until `ezkey.security.admin.login-response-floor-ms` (default 250 ms) has elapsed since the controller received it, on success and on error, outside any transaction (no database connection held). In-process measurement (Testcontainers PostgreSQL, interleaved, after warm-up): without the floor, median 7.9 ms real and 1.6 ms decoy; with it, 250.1 ms on both. **Cancel (R10):** QA measured `passwordless-cancel` at 5.0 ms real and 2.8 ms decoy (a real cancel reads and writes the attempt, a decoy cancel only checks the HMAC); cancel now waits out the same floor, on success and on error. In process, N=60 interleaved: without the floor, median 3.76 ms real and 1.04 ms decoy; with it, 250.23 ms real and 250.13 ms decoy (p90 250.83 and 250.72). **Full wait (R9):** QA measured a full `passwordless-wait` at 120.26 to 121.20 s on a real attempt and 120.02 to 120.04 s on a decoy: the real loop queried the attempt before each fixed pause, so the query time added up over about 60 polls. Both loops now pace their polls on ticks fixed from the start of the wait (`WaitPacing`), and the last pause ends at the first millisecond past expiry, so both end at expiry whatever the query costs (fake-clock test: 25 ms per query, both within 50 ms of expiry; before, the real wait ended 1550 ms late). This pacing is in `AuthAttemptWaitService`, so the Integration API and Admin API auth-attempt waits get it too. **Residual:** a request whose work exceeds the floor is not padded, so under load the real path's tail can still show; the pause adds scheduler jitter to both paths; the immediate answers of `passwordless-wait` (unknown id, wrong secret) do the same lookup on both paths and are not floored. These are in-process measurements; the stack re-measure (N≥10 full waits on each side, cancel and first response) belongs to the next QA pass. — Coordination
+- **2026-11-30 (#1586 R4, first-response timing):** The campaign 02 re-measure found the first `POST /login` response faster on the decoy (median 8 ms) than on a real pending login (19 ms: the real path creates an auth attempt). Equal work would mean writing rows for unknown names, so both paths wait out a common floor instead: `AdminLoginResponseFloor` holds every login response until `ezkey.security.admin.login-response-floor-ms` (default 250 ms) has elapsed since the controller received it, on success and on error, outside any transaction (no database connection held; in fact open-in-view still held one until #1603, see the 2026-11-30 #1603 entry). In-process measurement (Testcontainers PostgreSQL, interleaved, after warm-up): without the floor, median 7.9 ms real and 1.6 ms decoy; with it, 250.1 ms on both. **Cancel (R10):** QA measured `passwordless-cancel` at 5.0 ms real and 2.8 ms decoy (a real cancel reads and writes the attempt, a decoy cancel only checks the HMAC); cancel now waits out the same floor, on success and on error. In process, N=60 interleaved: without the floor, median 3.76 ms real and 1.04 ms decoy; with it, 250.23 ms real and 250.13 ms decoy (p90 250.83 and 250.72). **Full wait (R9):** QA measured a full `passwordless-wait` at 120.26 to 121.20 s on a real attempt and 120.02 to 120.04 s on a decoy: the real loop queried the attempt before each fixed pause, so the query time added up over about 60 polls. Both loops now pace their polls on ticks fixed from the start of the wait (`WaitPacing`), and the last pause ends at the first millisecond past expiry, so both end at expiry whatever the query costs (fake-clock test: 25 ms per query, both within 50 ms of expiry; before, the real wait ended 1550 ms late). This pacing is in `AuthAttemptWaitService`, so the Integration API and Admin API auth-attempt waits get it too. **Residual:** a request whose work exceeds the floor is not padded, so under load the real path's tail can still show; the pause adds scheduler jitter to both paths; the immediate answers of `passwordless-wait` (unknown id, wrong secret) do the same lookup on both paths and are not floored. These are in-process measurements; the stack re-measure (N≥10 full waits on each side, cancel and first response) belongs to the next QA pass. — Coordination
 - **2026-11-30 (#1586 R8, decoy key shared across replicas):** QA on the HA stack found `TenantDeactivationSecurityTest.test04` getting `401` in 0.11 s instead of `400 auth-expired`: login and wait reached two admin-api replicas, and the decoy key was per process. The key is now shared, with no session affinity: `AdminLoginDecoyKey` derives it with HKDF-SHA256 and the label `ezkey-admin-login-decoy/v1` from `EZKEY_ADMIN_LOGIN_DECOY_KEY` (`ezkey.security.admin.login-decoy-key`, Base64 of at least 32 bytes, the same on every replica) or, when that is blank, from the audit HMAC key that the replicas already share through the secrets volume (`AuditHmacService.deriveKey`; the audit key itself never leaves that service). Neither the key nor its source is logged. Fail-open: without either source the key stays per process and startup logs a `WARN`; login keeps working. A configured value that does not decode to 32 bytes stops startup. `docker-compose.ha.yml` passes the variable to both admin replicas ([`docker/README-HA.md`](../docker/README-HA.md)). A shared key also lets a decoy survive a restart. **Residual:** the cancel and supersede memory of a decoy (R3) stays in the replica that saw the cancel or the new login; a wait reaching another replica runs to the decoy's expiry, where a real attempt ends at its next poll. **Coupling with the audit key:** when `EZKEY_ADMIN_LOGIN_DECOY_KEY` is blank, the decoy key follows `audit-hmac.key`. Replacing that file (rotation after a suspected compromise, a recreated secrets volume), or setting, changing or clearing the variable, changes the decoy key: decoys issued before the change (at most one auth-attempt TTL old) answer `401` instead of waiting, a one-off oracle, and replicas restarted at different times disagree until all run the same key. Change the key on every admin-api replica together. A compromised audit key also exposes a decoy key derived from it (whoever holds it can tell a decoy waiter secret from a real one), so rotating the audit key after a compromise rotates the decoy key with it, as intended; a configured variable keeps the two independent. — Coordination
+- **2026-11-30 (#1603, waits held database connections):** Security review rated High 7.5 that twelve anonymous decoy logins followed by `passwordless-wait` kept the Admin API's ten-connection pool busy for about 120 s; engineering review confirmed three causes on PostgreSQL: the class-level `@Transactional` on `AdminAuthService`, `NOT_SUPPORTED` on `AuthAttemptWaitService` (a synchronization scope whose bound session holds its connection), and open-in-view on the routes that wait or pad. Now every poll is its own short read-only transaction and every pause runs outside any transaction; admin login work runs in a short transaction before the wait and session issuance in a new one where the C07 `PESSIMISTIC_WRITE` revalidation runs, lock order unchanged; login, `passwordless-wait`, `passwordless-cancel` and `/auth-attempts/*/wait` leave open-in-view on the Admin API, and the Integration API's `/wait` leaves it too. A wait cap independent of the database (`ezkey.security.admin.max-concurrent-waits`, default 100; `...-per-ip`, default 10) bounds the request threads waits can take, with the same refusal for a decoy and a real account. Proven red on `8878112a` and green after by a Hikari pool test, a spy `Sleeper` test and open-in-view pool tests; detail, the full path table and the guard rule in § *Waits and database connections*. — Coordination
 
 **Rules (Christophe):**
 

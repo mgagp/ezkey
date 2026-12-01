@@ -26,6 +26,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
 import org.ezkey.admin.config.AdminRateLimitProperties;
 import org.ezkey.admin.config.TrustedProxyProperties;
+import org.ezkey.exception.AdminApiProblemCatalog;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -37,6 +38,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Unit tests for {@link AdminRateLimitFilter}: separate login / passwordless-wait caches, ip+id
@@ -117,6 +120,7 @@ class AdminRateLimitFilterTest {
     filter.doFilter(request2, response2, filterChain);
     assertThat(response2.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value());
     assertThat(response2.getHeader("Retry-After")).isNotNull();
+    assertRateLimitProblem(response2, LOGIN_PATH);
   }
 
   @Test
@@ -130,6 +134,7 @@ class AdminRateLimitFilterTest {
         filterWait("203.0.113.60", "{\"authAttemptId\":42,\"waiterSecret\":\"s\"}");
     assertThat(response2.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value());
     assertThat(response2.getHeader("Retry-After")).isNotNull();
+    assertRateLimitProblem(response2, PASSWORDLESS_WAIT_PATH);
   }
 
   @Test
@@ -278,6 +283,7 @@ class AdminRateLimitFilterTest {
     MockHttpServletResponse denied =
         filterWait("198.51.100.3", "{\"authAttemptId\":3,\"waiterSecret\":\"c\"}");
     assertThat(denied.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value());
+    assertRateLimitProblem(denied, PASSWORDLESS_WAIT_PATH);
     assertThat(
             meterRegistry
                 .counter("ezkey.rate_limit.backstop.rejected", "endpoint", "passwordless-wait")
@@ -321,6 +327,43 @@ class AdminRateLimitFilterTest {
     MockHttpServletResponse cancelResponse = new MockHttpServletResponse();
     filter.doFilter(cancel, cancelResponse, filterChain);
     assertThat(cancelResponse.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value());
+    assertRateLimitProblem(cancelResponse, PASSWORDLESS_CANCEL_PATH);
+  }
+
+  @Test
+  @DisplayName("A blocked IP gets the same 429 problem detail, Retry-After and reason header")
+  void blockedIp_tooManyRequestsProblemDetail() throws Exception {
+    properties.getLogin().setBlockAfterFailures(1);
+    properties.getLogin().setBlockDurationMinutes(15);
+    filter = new AdminRateLimitFilter(properties, trustedProxyProperties, meterRegistry);
+    filter.recordFailedAttempt("203.0.113.77");
+
+    MockHttpServletRequest request = new MockHttpServletRequest("POST", LOGIN_PATH);
+    request.setRemoteAddr("203.0.113.77");
+    MockHttpServletResponse denied = new MockHttpServletResponse();
+    filter.doFilter(request, denied, filterChain);
+
+    assertThat(denied.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value());
+    assertThat(Long.parseLong(denied.getHeader("Retry-After"))).isBetween(1L, 15L * 60);
+    assertThat(denied.getHeader("X-Rate-Limit-Reason")).isNotBlank();
+    assertRateLimitProblem(denied, LOGIN_PATH);
+  }
+
+  @Test
+  @DisplayName("The 429 body never echoes the request URI")
+  void tooManyRequestsBodyNeverEchoesTheUri() throws Exception {
+    String forged = "/x%22%7D/api/v1/admin/auth/login";
+    MockHttpServletRequest first = new MockHttpServletRequest("POST", forged);
+    first.setRemoteAddr("203.0.113.78");
+    filter.doFilter(first, new MockHttpServletResponse(), filterChain);
+    MockHttpServletRequest second = new MockHttpServletRequest("POST", forged);
+    second.setRemoteAddr("203.0.113.78");
+    MockHttpServletResponse denied = new MockHttpServletResponse();
+    filter.doFilter(second, denied, filterChain);
+
+    assertThat(denied.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value());
+    assertThat(denied.getContentAsString()).doesNotContain("%22");
+    assertRateLimitProblem(denied, LOGIN_PATH);
   }
 
   @Test
@@ -378,6 +421,7 @@ class AdminRateLimitFilterTest {
     filter.doFilter(ip3, r3, filterChain);
     assertThat(r3.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value());
     assertThat(Long.parseLong(r3.getHeader("Retry-After"))).isBetween(1L, 60L);
+    assertRateLimitProblem(r3, LOGIN_PATH);
     assertThat(
             meterRegistry
                 .counter("ezkey.rate_limit.backstop.rejected", "endpoint", "login")
@@ -408,6 +452,27 @@ class AdminRateLimitFilterTest {
     assertThat(joined).doesNotContain("\rinjected");
     assertThat(joined).doesNotContain("\ninjected");
     assertThat(joined).contains("203.0.113.9__injected");
+  }
+
+  /**
+   * Every filter 429 has the global handler's shape and type, the one the wait cap also uses (#1603
+   * N2).
+   */
+  private static void assertRateLimitProblem(MockHttpServletResponse response, String path)
+      throws Exception {
+    assertThat(response.getContentType()).startsWith("application/problem+json");
+    JsonNode body = new ObjectMapper().readTree(response.getContentAsString());
+    assertThat(body.propertyNames())
+        .containsExactlyInAnyOrder("type", "title", "status", "detail", "path");
+    assertThat(body.get("type").asString())
+        .isEqualTo(AdminApiProblemCatalog.TYPE_RATE_LIMIT_EXCEEDED)
+        .isEqualTo("https://ezkey.io/problems/admin/rate-limit-exceeded");
+    assertThat(body.get("title").asString())
+        .isEqualTo(AdminApiProblemCatalog.TITLE_TOO_MANY_REQUESTS);
+    assertThat(body.get("status").asInt()).isEqualTo(429);
+    assertThat(body.get("detail").asString()).isEqualTo(AdminRateLimitFilter.RATE_LIMIT_DETAIL);
+    assertThat(body.get("path").asString()).isEqualTo(path);
+    assertThat(response.getHeader("Retry-After")).matches("\\d+");
   }
 
   private MockHttpServletResponse filterWait(String remoteAddr, String jsonBody) throws Exception {

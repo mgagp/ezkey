@@ -15,10 +15,33 @@
     },
     "httpErrorPctExpectedErrors": [
       {
+        "app": "integration-api",
         "pattern": "^POST /api/v1/auth-attempts/[^/]+/cancel$",
         "maxErrors": 15,
         "perHits": 16,
-        "justification": "ApiKeySecurityTest (#1448) intentionally drives concurrent cancel races where 409 is the documented contract. Cap expected 409s at 15/16 hits for this endpoint."
+        "justification": "ApiKeySecurityTest (#1448) intentionally drives concurrent cancel races where 409 is the documented contract. Cap expected 409s at 15/16 hits for this endpoint, on integration-api only: admin-api serves the same path and is not exempt (#1603)."
+      }
+    ],
+    "httpRouteBands": [
+      {
+        "id": "long-poll",
+        "pattern": "^(GET /api/v[^/]+/auth-attempts/[^/]+/wait|POST /api/v[^/]+/admin/auth/passwordless-wait)$",
+        "maxMs": { "amber": 130000, "red": 140000 },
+        "justification": "#1603: long polls last up to the auth-attempt TTL (120 s by default) by design; their mean only reflects how fast devices answer. Max only, RED once a wait outlives the TTL by about 20 s. Excluded from topHttpMeanMs/topHttpMaxMs; httpErrorPct still applies."
+      },
+      {
+        "id": "login",
+        "pattern": "^POST /api/v[^/]+/admin/auth/login$",
+        "meanMs": { "amber": 400, "red": 1000 },
+        "maxMs": { "amber": 130000, "red": 140000 },
+        "justification": "#1603: every login waits out the 250 ms response floor (#1586 R4) and a blocking login waits for the device up to the TTL. Dedicated mean above the floor; max as a long poll. Excluded from the global latency bands; httpErrorPct still applies."
+      },
+      {
+        "id": "cancel",
+        "pattern": "^POST /api/v[^/]+/admin/auth/passwordless-cancel$",
+        "meanMs": { "amber": 400, "red": 1000 },
+        "maxMs": { "amber": 5000, "red": 30000 },
+        "justification": "#1603: every cancel waits out the 250 ms response floor (#1586 R10). Dedicated mean above the floor; max as the global band. Excluded from the global latency bands; httpErrorPct still applies."
       }
     ],
     "topSqlMeanMs": { "amber": 20, "red": 100 },

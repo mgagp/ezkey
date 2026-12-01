@@ -12,6 +12,8 @@ package org.ezkey.exception;
 
 import java.net.URI;
 import java.util.Set;
+import org.ezkey.admin.exception.AdminWaitCapExceededException;
+import org.ezkey.admin.security.AdminWaitLimiter;
 import org.ezkey.util.LogSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,6 +55,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
  * <ul>
  *   <li><b>ResourceNotFoundException:</b> Returns HTTP 404 with RFC 9457 {@link ProblemDetail}
  *   <li><b>RateLimitExceededException:</b> Returns HTTP 429 with {@link ProblemDetail}
+ *   <li><b>AdminWaitCapExceededException:</b> Returns HTTP 429 with {@link ProblemDetail}
  *   <li><b>RuntimeException:</b> Returns HTTP 500 with sanitized {@link ProblemDetail}
  *   <li><b>Exception:</b> Catches all other exceptions and returns HTTP 500 with sanitized {@link
  *       ProblemDetail}
@@ -121,6 +124,31 @@ public class GlobalExceptionHandler {
             request);
     return ResponseEntity.status(response.getStatusCode())
         .header(HttpHeaders.RETRY_AFTER, retryAfterSeconds(ex))
+        .body(response.getBody());
+  }
+
+  /**
+   * Handles {@link AdminWaitCapExceededException} and returns HTTP 429.
+   *
+   * <p>The body depends only on the route: the cap is decided before any username or attempt
+   * lookup, so a decoy and a real account get the same refusal (#1603).
+   *
+   * @param ex the refusal
+   * @param request the current request
+   * @return 429 problem detail with {@code Retry-After}
+   */
+  @ExceptionHandler(AdminWaitCapExceededException.class)
+  public ResponseEntity<ProblemDetail> handleAdminWaitCapExceededException(
+      AdminWaitCapExceededException ex, WebRequest request) {
+    ResponseEntity<ProblemDetail> response =
+        problemResponse(
+            HttpStatus.TOO_MANY_REQUESTS,
+            AdminApiProblemCatalog.TYPE_RATE_LIMIT_EXCEEDED,
+            AdminApiProblemCatalog.TITLE_TOO_MANY_REQUESTS,
+            AdminWaitCapExceededException.DETAIL,
+            request);
+    return ResponseEntity.status(response.getStatusCode())
+        .header(HttpHeaders.RETRY_AFTER, String.valueOf(AdminWaitLimiter.RETRY_AFTER_SECONDS))
         .body(response.getBody());
   }
 

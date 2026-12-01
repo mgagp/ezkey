@@ -41,6 +41,7 @@ import org.ezkey.admin.exception.AdminAuthenticationRejectedException;
 import org.ezkey.admin.exception.AdminAuthenticationTimeoutException;
 import org.ezkey.admin.exception.AdminChallengeMismatchException;
 import org.ezkey.admin.exception.AdminSessionIssuanceRefusedException;
+import org.ezkey.admin.exception.AdminWaitCapExceededException;
 import org.ezkey.admin.exception.AuthenticationException;
 import org.ezkey.admin.security.AdminAuthRequestAttributes;
 import org.ezkey.admin.security.AdminCsrfTokenService;
@@ -48,6 +49,7 @@ import org.ezkey.admin.security.AdminLoginResponseFloor;
 import org.ezkey.admin.security.AdminPrincipal;
 import org.ezkey.admin.security.AdminRateLimitFilter;
 import org.ezkey.admin.security.AdminSessionCookieService;
+import org.ezkey.admin.security.AdminWaitLimiter;
 import org.ezkey.admin.service.AdminAuthService;
 import org.ezkey.admin.service.AdminProvisioningService;
 import org.ezkey.admin.service.QrCodePayloadService;
@@ -119,6 +121,8 @@ public class AdminAuthController {
 
   private final AdminLoginResponseFloor loginResponseFloor;
 
+  private final AdminWaitLimiter waitLimiter;
+
   public AdminAuthController(
       AdminAuthService authService,
       AdminProvisioningService provisioningService,
@@ -131,7 +135,8 @@ public class AdminAuthController {
       AdminSessionCookieService sessionCookieService,
       AdminCsrfTokenService csrfTokenService,
       QrCodePayloadService qrCodePayloadService,
-      AdminLoginResponseFloor loginResponseFloor) {
+      AdminLoginResponseFloor loginResponseFloor,
+      AdminWaitLimiter waitLimiter) {
     this.authService = authService;
     this.provisioningService = provisioningService;
     this.recoveryService = recoveryService;
@@ -144,6 +149,7 @@ public class AdminAuthController {
     this.csrfTokenService = csrfTokenService;
     this.qrCodePayloadService = qrCodePayloadService;
     this.loginResponseFloor = loginResponseFloor;
+    this.waitLimiter = waitLimiter;
   }
 
   /**
@@ -338,6 +344,7 @@ public class AdminAuthController {
    * @throws AdminAuthenticationRejectedException (400) if device rejects authentication
    * @throws AdminChallengeMismatchException (400) if the code entered on the device did not match
    * @throws AdminAuthenticationTimeoutException (408) if no device response within timeout
+   * @throws AdminWaitCapExceededException (429) if too many waits are in progress
    * @since 2025
    */
   @Operation(
@@ -375,8 +382,10 @@ public class AdminAuthController {
         @ApiResponse(
             responseCode = "429",
             description =
-                "Too Many Requests - Rate limit exceeded for this IP address. "
-                    + "Applies after 10 failed attempts in 15 minutes."),
+                "Too Many Requests - Rate limit exceeded for this IP address (applies after 10"
+                    + " failed attempts in 15 minutes), or too many blocking waits in progress"
+                    + " (globally or for this IP). Both return RFC 9457 ProblemDetail:"
+                    + " type='...rate-limit-exceeded', and set Retry-After."),
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
       })
   @PostMapping("/login")
@@ -385,7 +394,10 @@ public class AdminAuthController {
       HttpServletRequest httpRequest,
       HttpServletResponse httpResponse) {
     long start = loginResponseFloor.start();
-    try {
+    // The wait cap is decided on the request shape and IP before any username lookup, so its
+    // refusal is the same for a decoy and a real account, and waits out the same floor (#1603)
+    try (AdminWaitLimiter.Permit waitSlot =
+        waitLimiter.acquireForLogin(request, ClientContext.from(httpRequest).clientIp())) {
       return authenticateAndAudit(request, httpRequest, httpResponse);
     } finally {
       // Real and decoy logins answer after the same floor, success and errors alike (#1586 R4)
@@ -669,6 +681,7 @@ public class AdminAuthController {
    * @throws AdminAuthenticationRejectedException (400) if device rejects authentication
    * @throws AdminChallengeMismatchException (400) if the code entered on the device did not match
    * @throws AdminAuthenticationTimeoutException (408) if no device response within timeout
+   * @throws AdminWaitCapExceededException (429) if too many waits are in progress
    * @since 2025
    */
   @Operation(
@@ -701,6 +714,12 @@ public class AdminAuthController {
             description =
                 "Request Timeout - No device response within the wait window (max 300 seconds). "
                     + "Returns RFC 9457 ProblemDetail: type='...auth-timeout'"),
+        @ApiResponse(
+            responseCode = "429",
+            description =
+                "Too Many Requests - Rate limit exceeded, or too many waits in progress"
+                    + " (globally or for this IP). Both return RFC 9457 ProblemDetail:"
+                    + " type='...rate-limit-exceeded', and set Retry-After."),
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
       })
   @PostMapping("/passwordless-wait")
@@ -712,6 +731,16 @@ public class AdminAuthController {
     logger.info("🔐 Passwordless wait request for authAttemptId: {}", request.authAttemptId());
 
     ClientContext context = ClientContext.from(httpRequest);
+    // Before the attempt lookup, so a refusal says nothing about the id (#1603)
+    try (AdminWaitLimiter.Permit waitSlot = waitLimiter.acquire(context.clientIp())) {
+      return awaitAndAudit(request, context, httpResponse);
+    }
+  }
+
+  private ResponseEntity<AdminLoginResponseDto> awaitAndAudit(
+      AdminPasswordlessWaitRequestDto request,
+      ClientContext context,
+      HttpServletResponse httpResponse) {
     Optional<AdminAuthAuditContext> auditCtx =
         authService.findAuditContextForAuthAttempt(request.authAttemptId());
     Integer attemptId = request.authAttemptId();
@@ -808,6 +837,12 @@ public class AdminAuthController {
         @ApiResponse(
             responseCode = "401",
             description = "Missing or invalid waiter secret capability"),
+        @ApiResponse(
+            responseCode = "429",
+            description =
+                "Too Many Requests - Rate limit exceeded (shared with passwordless-wait). Returns"
+                    + " RFC 9457 ProblemDetail: type='...rate-limit-exceeded', and sets"
+                    + " Retry-After."),
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
       })
   @PostMapping("/passwordless-cancel")

@@ -29,10 +29,11 @@ import org.springframework.stereotype.Component;
  * an id and seals a secret, so its first response came back faster (campaign 02 re-measure: median
  * 19 ms real, 8 ms decoy). Doing the same work on the decoy path would mean writing rows for
  * unknown names, so both paths instead wait out a floor calibrated above the real path. The pause
- * runs in the controller, outside any transaction, so it holds no database connection; a servlet
- * filter would run after the body is written. A response whose work exceeds the floor is not
- * padded, so the floor hides the difference only while both paths stay under it (residual recorded
- * in {@code docs/SECURITY_POSTURE.md}). — Coordination
+ * runs in the controller, outside any transaction, on routes excluded from open-in-view ({@code
+ * AdminOpenInViewConfig}), so it holds no database connection (#1603); a servlet filter would run
+ * after the body is written. A response whose work exceeds the floor is not padded, so the floor
+ * hides the difference only while both paths stay under it (residual recorded in {@code
+ * docs/SECURITY_POSTURE.md}). — Coordination
  *
  * @since 2026
  */

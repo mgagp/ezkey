@@ -115,8 +115,8 @@ class AdminAuthServiceSessionIssuancePostgresTest {
     registry.add("spring.flyway.enabled", () -> "false");
     registry.add("spring.sql.init.mode", () -> "never");
     registry.add("spring.jpa.open-in-view", () -> "false");
-    // Each blocking login keeps its suspended connection and borrows another for the attempt
-    // insert and every poll; eight parallel logins plus deactivations exceed Hikari's default 10.
+    // Headroom so the parallel issuance and deactivation transactions, blocked on row locks, never
+    // surface as pool timeouts. The waits themselves hold no connection (#1603).
     registry.add("spring.datasource.hikari.maximum-pool-size", () -> "48");
   }
 

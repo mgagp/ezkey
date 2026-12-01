@@ -3648,8 +3648,17 @@
               }
             }
           },
-          "500": {
-            "description": "Internal Server Error",
+          "429": {
+            "description": "Too Many Requests - Rate limit exceeded, or too many waits in progress (globally or for this IP). Both return RFC 9457 ProblemDetail: type='...rate-limit-exceeded', and set Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until retry is allowed",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3658,14 +3667,12 @@
               }
             }
           },
-          "429": {
-            "description": "Too many requests. Retry-After is seconds until the rate-limit budget refills.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until retry is allowed",
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
                 "schema": {
-                  "type": "integer",
-                  "format": "int32"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -3705,8 +3712,17 @@
               }
             }
           },
-          "500": {
-            "description": "Internal Server Error",
+          "429": {
+            "description": "Too Many Requests - Rate limit exceeded (shared with passwordless-wait). Returns RFC 9457 ProblemDetail: type='...rate-limit-exceeded', and sets Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until retry is allowed",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3715,14 +3731,12 @@
               }
             }
           },
-          "429": {
-            "description": "Too many requests. Retry-After is seconds until the rate-limit budget refills.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until retry is allowed",
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
                 "schema": {
-                  "type": "integer",
-                  "format": "int32"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -3816,13 +3830,20 @@
             }
           },
           "429": {
-            "description": "Too Many Requests - Rate limit exceeded for this IP address. Applies after 10 failed attempts in 15 minutes.",
+            "description": "Too Many Requests - Rate limit exceeded for this IP address (applies after 10 failed attempts in 15 minutes), or too many blocking waits in progress (globally or for this IP). Both return RFC 9457 ProblemDetail: type='...rate-limit-exceeded', and set Retry-After.",
             "headers": {
               "Retry-After": {
                 "description": "Seconds until retry is allowed",
                 "schema": {
                   "type": "integer",
                   "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }

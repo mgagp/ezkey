@@ -102,6 +102,12 @@ poll would pin a connection for the whole TTL. The designed answer is:
 1. **Commit the pending row first** (so a wait with no surrounding transaction can see it).
 2. **`AuthAttemptWaitService`** — class-level `@Transactional(propagation = NOT_SUPPORTED)`.
    Each poll is a short repository read; nothing is held between iterations.
+   **Superseded (#1603):** that intent did not hold. The synchronization scope `NOT_SUPPORTED`
+   opens bound a session that kept its connection for the whole wait, and the class-level
+   `@Transactional` on `AdminAuthService` kept its suspended connection too. Each poll is now a
+   short read-only `TransactionTemplate`, the pause runs outside any transaction, and
+   `AdminAuthService` has per-method transactions; see
+   [`SECURITY_POSTURE.md`](SECURITY_POSTURE.md) § *Waits and database connections*.
 3. **Device `respond`** runs in its own transaction on another bean
    (`AuthAttemptRespondService`). Wait observes that commit; it does not join it.
 

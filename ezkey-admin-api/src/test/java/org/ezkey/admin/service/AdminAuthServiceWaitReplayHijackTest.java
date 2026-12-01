@@ -46,6 +46,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /**
  * Verifies mitigation of S3 replay and session hijacking on {@code /passwordless-wait} via waiter
@@ -67,6 +68,8 @@ class AdminAuthServiceWaitReplayHijackTest {
   @Mock private AdminAuthAttemptTxHelper authAttemptTxHelper;
   @Mock private EntityEligibilityService eligibilityService;
   @Mock private EntityManager entityManager;
+
+  @Mock private PlatformTransactionManager transactionManager;
 
   @InjectMocks private AdminAuthService adminAuthService;
 

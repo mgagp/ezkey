@@ -23,20 +23,19 @@ import org.springframework.transaction.annotation.Transactional;
  * Transaction helper for creating auth attempts in independent transactions.
  *
  * <p>This service ensures that auth attempts are created and committed to the database in a
- * separate transaction before the passwordless authentication flow begins waiting. This is critical
- * because AuthAttemptWaitService uses NOT_SUPPORTED propagation and needs to see the committed auth
- * attempt.
+ * separate transaction before the passwordless authentication flow begins waiting, so the attempt
+ * is committed whatever happens to the login checks around it.
  *
  * <p><b>Transaction Flow:</b>
  *
  * <ol>
- *   <li>Parent transaction: AdminAuthService.authenticatePasswordless() [@Transactional]
- *   <li>Helper transaction: createAuthAttempt() [REQUIRES_NEW - commits immediately]
- *   <li>No transaction: AuthAttemptWaitService.waitForResponse() [NOT_SUPPORTED]
+ *   <li>Short lookup transaction: AdminAuthService.authenticatePasswordless(), committed first
+ *   <li>Helper transaction: createAuthAttempt() [REQUIRES_NEW - commits immediately], called with
+ *       no transaction open, so the login never holds one connection while it asks for a second
+ *       (#1603 N3)
+ *   <li>No transaction: AuthAttemptWaitService.waitForResponse(), one short read-only transaction
+ *       per poll (#1603)
  * </ol>
- *
- * <p>Without this helper, the wait service cannot see the auth attempt because the parent
- * transaction hasn't committed yet, and NOT_SUPPORTED propagation suspends the parent.
  *
  * <p><b>Project:</b> Ezkey - Open Source Cryptographic MFA Platform
  *
@@ -60,8 +59,7 @@ public class AdminAuthAttemptTxHelper {
    * Create auth attempt in a new transaction that commits immediately.
    *
    * <p>This method creates an authentication attempt in a REQUIRES_NEW transaction that commits
-   * before returning. This ensures the auth attempt is visible to the waitForResponse() method
-   * which uses NOT_SUPPORTED propagation.
+   * before returning. This ensures the auth attempt is visible to the polls of waitForResponse().
    *
    * @param request the auth attempt creation request
    * @return the created auth attempt response with ID and challenge

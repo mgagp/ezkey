@@ -33,8 +33,9 @@ import org.springdoc.core.customizers.OpenApiCustomizer;
  * <p>Springdoc applies the module-level security requirement to every operation, including public
  * ones, unless the operation sets {@code security: []}. {@code @Operation(security = {})} does not
  * emit that empty array, so public paths are forced here. Login-family error responses inherit the
- * success DTO (string {@code status}) unless rewritten to ProblemDetail. Servlet rate-limit filters
- * return an empty 429 plus {@code Retry-After}, not JSON.
+ * success DTO (string {@code status}) unless rewritten to ProblemDetail. The Auth API's servlet
+ * rate-limit filters return an empty 429 plus {@code Retry-After}, not JSON; the Admin API's
+ * login-family 429 (filter and wait cap) is ProblemDetail plus {@code Retry-After} (#1603 N2).
  *
  * @since 2026
  */
@@ -43,7 +44,7 @@ public final class OpenApiContractCustomizer implements OpenApiCustomizer {
   private static final String PROBLEM_DETAIL_REF = "#/components/schemas/ProblemDetail";
   private static final String PROBLEM_JSON = "application/problem+json";
   private static final List<String> PROBLEM_DETAIL_ERROR_CODES =
-      List.of("400", "401", "408", "500");
+      List.of("400", "401", "408", "429", "500");
 
   private final Set<String> publicPaths;
   private final Set<String> emptyBodyRateLimitedPostPaths;
@@ -55,7 +56,8 @@ public final class OpenApiContractCustomizer implements OpenApiCustomizer {
    *
    * @param publicPaths paths that must declare {@code security: []} (all methods)
    * @param emptyBodyRateLimitedPostPaths POST paths whose 429 is an empty filter body
-   * @param problemDetailErrorPostPaths POST paths whose 4xx/5xx (except 429) are ProblemDetail
+   * @param problemDetailErrorPostPaths POST paths whose 4xx/5xx are ProblemDetail (a 429 also
+   *     carries {@code Retry-After})
    * @param documentUnauthorizedOnSecuredOps whether to add empty 401 on non-public operations
    */
   public OpenApiContractCustomizer(
@@ -70,7 +72,8 @@ public final class OpenApiContractCustomizer implements OpenApiCustomizer {
   }
 
   /**
-   * Admin API: public instance-info; login-family 401/429; empty 401 elsewhere.
+   * Admin API: public instance-info; login-family errors, 429 included, as ProblemDetail; empty 401
+   * elsewhere.
    *
    * @return admin contract customizer
    */
@@ -81,7 +84,7 @@ public final class OpenApiContractCustomizer implements OpenApiCustomizer {
             "/api/v1/admin/auth/passwordless-wait",
             "/api/v1/admin/auth/passwordless-cancel");
     return new OpenApiContractCustomizer(
-        Set.of("/api/v1/public/instance-info"), loginFamily, loginFamily, true);
+        Set.of("/api/v1/public/instance-info"), Set.of(), loginFamily, true);
   }
 
   /**
@@ -167,7 +170,11 @@ public final class OpenApiContractCustomizer implements OpenApiCustomizer {
       if (description == null || description.isBlank()) {
         description = "RFC 9457 Problem Details";
       }
-      responses.addApiResponse(code, problemDetailResponse(description));
+      ApiResponse rewritten = problemDetailResponse(description);
+      if ("429".equals(code)) {
+        rewritten.addHeaderObject("Retry-After", retryAfterHeader());
+      }
+      responses.addApiResponse(code, rewritten);
     }
   }
 
