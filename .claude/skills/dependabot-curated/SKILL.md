@@ -263,7 +263,7 @@ Dependabot list as "Java is current."**
 Out of this pulse (operator-owned, separate hygiene): Docker image tags (e.g. `postgres:19-alpine`).
 Do not add a `docker` ecosystem or invent a Compose-image lot unless the operator asks.
 **Maven Temurin build images:** project JDK = **25 LTS** (Marc 2026-10-12; revisit at
-JDK 29 LTS). On `/docker`, Dependabot ignore for `maven` uses Bundler ranges
+JDK 29 LTS). On `/docker`, Dependabot ignore for `maven` used (#764) Bundler ranges
 `">= 3.9.26, < 3.9.29"`, `">= 3.10.26, < 3.10.29"`, `">= 4.0.26, < 4.0.29"` (comma AND
 form; each array entry is OR’d). Mechanism: dependabot-core `Tag` captures
 `WORDS_WITH_BUILD` so `3.9-eclipse-temurin-N` → numeric `3.9-N` → `Docker::Version`
@@ -272,11 +272,10 @@ form; each array entry is OR’d). Mechanism: dependabot-core `Tag` captures
 /
 [version.rb](https://github.com/dependabot/dependabot-core/blob/main/docker/lib/dependabot/docker/version.rb).
 That encoding made #718 propose temurin-26 as a patch. A Maven patch on Temurin 25
-(`3.9.11-eclipse-temurin-25` → `3.9.11.25`) is not blocked. **Manual:** extend one range
-per new Maven minor; at JDK 29 LTS, revisit. **Fallback:** if a non-LTS Temurin PR still
+(`3.9.11-eclipse-temurin-25` → `3.9.11.25`) is not blocked. **Manual:** add the same slot for a Maven minor outside 3.9–3.25 and 4.0–4.25, or for a later Maven 5 base. **Fallback:** if a non-LTS Temurin PR still
 opens, curated pass closes it with `@dependabot ignore this version`. Do **not** use
 shell-style globs in docker `ignore.versions` — they fail `.github/dependabot.yml`
-validation (#762). Playwright browser-test image tags must match `@playwright/test` in the
+validation (#762). Widened after #1614 (JDK 25 LTS; `3.10.0-eclipse-temurin-27` folds to `3.10.0.27`, which is below #764's `>= 3.10.26`): on the docker ecosystem entry, each Maven slot is its own Bundler interval so the last segment is Temurin N>=26 (major-only 3 and 4; minors 3.9–3.25 and 4.0–4.25; patches 0–25), `eclipse-temurin` uses `>= 26`, and Temurin 25 tags (including Maven 3.9.x/3.10.x) stay allowed. Playwright browser-test image tags must match `@playwright/test` in the
 Admin UI lockfile.
 
 Tink / ShedLock / ipaddress now live in parent properties (`tink.version`, `shedlock.version`,
