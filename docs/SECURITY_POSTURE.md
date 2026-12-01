@@ -348,6 +348,18 @@ API key, is rate-limited per key (`ezkey.api-key.rate-limit.wait-auth-attempt.*`
 ownership before waiting, runs on virtual threads (a wait parks no platform thread) and now holds
 no connection. A per-key concurrency cap is the next lever if a key is abused.
 
+**Residual: wait-cap exhaustion.** The cap protects threads and the pool, not admin logins: about
+10 client IPs at 10 waits each fill the global cap of 100. It applies per replica, so in HA the
+effective cap is replicas × 100, and the counters live in memory, unshared between replicas. The
+per-IP cap is shared by every user behind one proxy or NAT. While the cap is full, an admin gets
+an immediate 429 (`rate-limit-exceeded`, `Retry-After: 5`); existing sessions and health are
+unaffected (measured 13–30 ms per authenticated request, health 200). The Admin UI's two-call login
+gets 200 on login, then 429 on its wait, which is a dead end for the user (Interface follow-up).
+Accepted for the public alpha: bounding the waits keeps the API and its pool alive, and an
+exhausted cap fails closed only for new logins, visibly (#1603). A deeper redesign of the wait
+mechanism is tracked separately (study to come, see
+[`I-2026-07-18-authentication-wait-evolution.md`](../product-docs/global/backlog/ideas/I-2026-07-18-authentication-wait-evolution.md)).
+
 **Observations, and why each did not hold** (the connection was held on `8878112a`; the spy
 `Sleeper` recorded `tx=true sync=true resources=[ConnectionHolder, EntityManagerHolder]` and
 `tx=false sync=true resources=[EntityManagerHolder]` on every pause):
