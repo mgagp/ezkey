@@ -2,9 +2,40 @@
 
 Status of the iOS rebuild (issue #152, ADR-MOB-0005) against the Android reference app, area by
 area. Written for phase 7 (`plans/mobile_ios_phase_7_auth_flow_parity_and_hardening.plan.md`),
-recorded 2026-11-03. Parity is judged on **trust boundaries** (keys, secrets, signatures, wipe),
+recorded 2026-11-03, last synced 2026-12-01 (see *Sync with Android*). Parity is judged on **trust boundaries** (keys, secrets, signatures, wipe),
 not on screens: all TypeScript (screens, flows, protocol, signed-payload checks) is shared, so
 behavior differs only where the native layer or the OS differs.
+
+## Sync with Android
+
+**iOS synced through:** `e4fe80f33` (main, 2026-12-01; sync PR for #152, previous sync #1236 `7308d9d90`)
+
+Android is the reference: features land there first, and iOS catches up in a periodic sync. The line
+above is the last `main` commit an iOS sync reviewed; a sync PR moves it to the `main` commit its
+branch started from (commits merged meanwhile stay for the next sync). Change it only in a sync
+PR, never by hand elsewhere. Procedure:
+
+1. `scripts/ios-sync-report.sh` lists the `ezkey_mobile` commits since that line, tagged by iOS
+   impact. Each `⚠` (Android native code, no iOS change) gets a port or a one-line reason here.
+2. Baseline on the branch: `yarn install`, `bundle exec pod install`, `yarn lint && yarn typecheck
+   && yarn test`, `yarn ios:lint`, `yarn ios:test`.
+3. Native dependency upgrades that touch stored data (Keychain, AsyncStorage): install the build of
+   the previous sync on the simulator, enroll, install the new build over it, then approve and
+   clear-all. A fresh install does not prove an upgrade. Both builds must share one bundle id, or
+   the second installs beside the first and finds nothing: build both in Debug with
+   `FORCE_BUNDLING=1` (JS embedded, no Metro) and the same `PRODUCT_BUNDLE_IDENTIFIER=...` override
+   on the `xcodebuild` command line.
+4. Clean-start stack, then the shared Maestro flows on the iOS Debug build (`pilot_enrollment_*`,
+   `pilot_pending_*`, `ios_*`); the `ezkey-tests` `mobile-real-device-tests` profile creates the
+   enrollments and auth attempts and asserts their server status. `yarn ios:test` reinstalls the Debug app
+   without embedded JS on the same simulator: reinstall the `FORCE_BUNDLING=1` build (or start
+   Metro) before the Maestro flows.
+5. Update the tables below and the line above in the same PR.
+
+Sync log: 2026-11-06 #1236 (language, sensitive screens); 2026-12-01 #1627, `7308d9d90` → `e4fe80f33`
+(Keychain 11 upgrade, proof-token-only bind, Debug identity, #1353, #1530, Maestro fixes). Its `⚠`
+commits: #1330 ported (Debug identity); #1288 and #1544 (conscrypt, Ed25519 on old Android) need
+nothing, iOS verifies with CryptoKit; #1345 (Gradle wrapper pin) is Android build tooling.
 
 Legend: **=** same behavior · **≈** equivalent by a different mechanism (reason given) · **—** not
 applicable on this platform · **≠** accepted, intentional difference · **open** not proven yet.
@@ -26,7 +57,7 @@ applicable on this platform · **≠** accepted, intentional difference · **ope
 | Enrollment key (EC P-256, one per enrollment) | Android Keystore, StrongBox when available | Keychain item holding a Secure Enclave key (device) or a software key (simulator) | **≈** | XCTest key lifecycle |
 | Storage tier reported to the Auth API | `STRONG` (StrongBox) / `STANDARD` (TEE) / `NONE` | `STRONG` (Secure Enclave) / `NONE` (simulator, by policy) | **≈** | iOS has no TEE-without-SE tier; a simulator never claims `STRONG` |
 | Local authentication before signing | BiometricPrompt | `LAContext` `.deviceOwnerAuthentication` | **≈** / **open** on device | Simulator only (Face ID simulation); real prompt needs step 6 |
-| Long-lived secrets (proof token, integration public key) | AES/GCM seal key per installation, ciphertext in AsyncStorage (ADR-MOB-0006, MOB-017) | One Keychain item per secret per enrollment, `AfterFirstUnlockThisDeviceOnly` (ADR-MOB-0007) | **≈** | Isolation is per enrollment on iOS (the item name contains the installation-scoped local enrollment id), finer than per installation |
+| Long-lived secrets (proof token, integration public key) | AES/GCM seal key per installation, ciphertext in AsyncStorage (ADR-MOB-0006, MOB-017) | One Keychain item per secret per enrollment, `AfterFirstUnlockThisDeviceOnly`, never synchronizable (`cloudSync: false`, react-native-keychain 11, #1384) (ADR-MOB-0007) | **≈** | Isolation is per enrollment on iOS (the item name contains the installation-scoped local enrollment id), finer than per installation. Simulator, 2026-12-01: items carry `sync=0`, `pdmn=cku`; an enrollment made by the #1236 build (Keychain 10) is read, signs an approval (`ACCEPTED`) and is wiped by clear-all after an in-place upgrade to the Keychain 11 build |
 | Clear-all (Danger Zone) is a true local reset (MOB-015) | Deletes metadata, sealed payloads, every `ezkey_seal_*` key | Deletes metadata and every enrollment secret item in the Keychain, orphans included (prefix sweep) | **=** | Jest `enrollmentStorage` / `secureStorage` (sweep, fail-open) |
 | Reinstall | The OS deletes the app's Keystore keys | Keychain survives uninstall: enrollment keys are purged before first use (fail-closed); orphaned secret items stay unreachable until the next clear-all | **≈** | XCTest purge probe (seed → uninstall → check) |
 
@@ -44,6 +75,8 @@ applicable on this platform · **≠** accepted, intentional difference · **ope
 | Backup and device transfer of enrollment metadata (#1154) | Excluded (`data_extraction_rules.xml`) | AsyncStorage directory excluded from backup by the library's default; Keychain items are `ThisDeviceOnly` | **=** | Simulator, 2026-11-06: attribute `com_apple_backup_excludeItem` on `RCTAsyncLocalStorage_V1`. `Library/Preferences` is backed up: no secret there (install marker, language, appearance) |
 | Open source notices | Maven + JS + C/C++ in `react-android` | CocoaPods (RN, Hermes) + JS + C/C++ in `ReactNativeDependencies` | **=** | #1149, #1153; Maestro `ios_licenses.yaml` |
 | Appearance (Light / Dark / System default, #1156) | Per-app night mode (`UiModeManager`), kept by the system: splash, system dialogs and first frame match from the next cold start | Choice kept in `UserDefaults`, applied to the window by `SceneDelegate` before React Native starts; plain launch screen (`AppBackground` color, light / dark variants) | **≈** | #1188; XCTest `EzkeyAppearanceModuleTests`, Maestro `ios_appearance.yaml`. iOS limit: the launch screen follows the system appearance (no API applies an app's choice there), so an app on Light with the phone in dark shows a dark launch screen, then the light app with no flash |
+| Debug install identity (#1330) | `org.ezkey.mobile.debug`, label "Ezkey Dev", amber icon background; release guard in Gradle and `assert-release-identity.sh` | Debug configuration: `org.ezkey.mobile.debug`, display name "Ezkey Dev" (`EZKEY_DISPLAY_NAME`); release guard in `scripts/ios-lint.sh` (CI) | **≈** | No icon tint: the iOS app has no icon yet (see App icon). Simulator, 2026-12-01: Debug and Release installed side by side with their own data |
+| App icon | Adaptive launcher icon | **None**: `AppIcon.appiconset` is empty, iOS shows a blank icon | **open** | Needed before any distribution; a Debug variant can follow #1330 then |
 | Build info on About | `BuildConfig` | Built Info.plist (`EzkeyBuildTimestamp`, `EzkeyGitShortSha`) | **=** | |
 | In-app update prompt | Google Play flexible update | — | **—** | The App Store updates apps itself; TypeScript no-ops |
 | 16 KB page-size alignment | CI check | — | **—** | Android-only constraint |
@@ -56,7 +89,7 @@ applicable on this platform · **≠** accepted, intentional difference · **ope
 | Shared logic | Jest (`yarn validate`, Linux CI) | same |
 | Native unit tests | JVM unit tests (`android-jvm-unit-tests`) | Hosted XCTest `EzkeyMobileTests` (`yarn ios:test`, CI `mobile-ios`) |
 | Native lint | Detekt (curated pass) | swift-format + SwiftLint, strict (`yarn ios:lint`, CI) |
-| UI flows | Maestro | Maestro (`back` and long texts behave differently, see [IOS_SETUP.md](IOS_SETUP.md)) |
+| UI flows | Maestro | Maestro (`back` and long texts behave differently, see [IOS_SETUP.md](IOS_SETUP.md)). Debug build only: the first tap low on the screen (about the bottom 85 pt) after a cold start can be lost, so the enrollment flows tap the FAB again on iOS when the wizard did not open (Release: first tap works, 3/3, 2026-12-01) |
 | Real device | Documented churn and StrongBox checklists | **open** (step 6) |
 
 ## Follow-up backlog

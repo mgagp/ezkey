@@ -1,0 +1,23 @@
+# Home → Enrollment wizard through the FAB, shared by the pilot_enrollment_* flows.
+# iOS Debug build only: the first tap low on the screen after a cold start can be lost (Release taps
+# fine, measured 2026-12-01). Tap again only on iOS and only when the wizard did not open within 8 s.
+# A late second tap is harmless: navigate('EnrollmentWizard') does not stack a second wizard.
+appId: org.ezkey.mobile.debug
+---
+- tapOn:
+    id: "ezkey.e2e.home.fabAddEnrollment"
+- extendedWaitUntil:
+    visible:
+      id: "ezkey.e2e.enrollmentWizard.screen"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      platform: iOS
+      notVisible:
+        id: "ezkey.e2e.enrollmentWizard.screen"
+      visible:
+        id: "ezkey.e2e.home.fabAddEnrollment"
+    commands:
+      - tapOn:
+          id: "ezkey.e2e.home.fabAddEnrollment"

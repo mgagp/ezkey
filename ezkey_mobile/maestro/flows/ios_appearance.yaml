@@ -4,7 +4,7 @@
 #   maestro test maestro/flows/ios_appearance.yaml
 # Ends on System default (the app default). iOS exposes the radio state in the accessibility
 # value ("radio button, checked"), not in Maestro's `checked` attribute.
-appId: org.ezkey.mobile
+appId: org.ezkey.mobile.debug
 ---
 - launchApp:
     stopApp: true

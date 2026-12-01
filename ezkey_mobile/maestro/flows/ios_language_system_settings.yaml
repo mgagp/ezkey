@@ -1,14 +1,14 @@
-# In-app Language and iOS Settings → Ezkey → Language stay in sync both ways (#1157). Needs a phone
+# In-app Language and iOS Settings → Ezkey Dev → Language stay in sync both ways (#1157). Needs a phone
 # with French first and English second: iOS hides the row with a single language, and choosing the
 # phone's first language clears the per-app language, so the app shows System default.
 # Debug build + Metro, no backend needed:
 #   maestro test maestro/flows/ios_language_system_settings.yaml
 # Ends on System default, set from the app.
-appId: org.ezkey.mobile
+appId: org.ezkey.mobile.debug
 ---
 # App → iOS Settings
 - launchApp:
-    appId: org.ezkey.mobile
+    appId: org.ezkey.mobile.debug
     stopApp: true
 - extendedWaitUntil:
     visible: "Settings|Paramètres"
@@ -23,8 +23,10 @@ appId: org.ezkey.mobile
 - scrollUntilVisible:
     element: "Apps"
     direction: DOWN
+    # Center the row: on a fresh simulator it can stop under the floating search bar.
+    centerElement: true
 - tapOn: "Apps"
-- tapOn: "Ezkey"
+- tapOn: "Ezkey Dev"
 - scrollUntilVisible:
     element: "Langue, .*"
     direction: DOWN
@@ -34,7 +36,7 @@ appId: org.ezkey.mobile
 - tapOn: "Langue, .*"
 - tapOn: "Français"
 - launchApp:
-    appId: org.ezkey.mobile
+    appId: org.ezkey.mobile.debug
 - extendedWaitUntil:
     visible: "Authentificateur Ezkey"
     timeout: 60000
@@ -50,15 +52,17 @@ appId: org.ezkey.mobile
 - scrollUntilVisible:
     element: "Apps"
     direction: DOWN
+    # Center the row: on a fresh simulator it can stop under the floating search bar.
+    centerElement: true
 - tapOn: "Apps"
-- tapOn: "Ezkey"
+- tapOn: "Ezkey Dev"
 - scrollUntilVisible:
     element: "Langue, .*"
     direction: DOWN
 - tapOn: "Langue, .*"
 - tapOn: "English"
 - launchApp:
-    appId: org.ezkey.mobile
+    appId: org.ezkey.mobile.debug
 - extendedWaitUntil:
     visible: "Ezkey Authenticator"
     timeout: 60000

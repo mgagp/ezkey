@@ -117,6 +117,16 @@ Standalone: `./scripts/assert-release-identity.sh path/to/app-release.apk|aab`.
 Self-test, no Android SDK: `./scripts/assert-release-identity.test.sh` (CI `js-validate`).
 It stubs `aapt2` and `bundletool` and checks the debug package and label are refused.
 
+iOS counterpart: `scripts/ios-lint.sh` fails when the Release configuration of `project.pbxproj`
+is not `org.ezkey.mobile` / "Ezkey" or the Debug one is not `org.ezkey.mobile.debug` / "Ezkey Dev".
+
+## `ios-sync-report.sh` (what iOS must catch up on)
+
+Lists the `ezkey_mobile` commits since the *iOS synced through* line of
+`docs/IOS_ANDROID_PARITY.md`, tagged by iOS impact (`ANDROID-NATIVE`, `IOS`, `SHARED-TS`, `DEPS`,
+`E2E`, `OTHER`); `⚠` marks Android native changes with no iOS change. Start of every iOS sync.
+`--since <sha>` overrides the line; the target defaults to `origin/main`.
+
 ## `play-upload-internal.sh` (Play internal track upload)
 
 Uploads an **already-built** signed AAB to the Google Play **internal** track via the

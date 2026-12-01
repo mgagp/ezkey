@@ -7,7 +7,7 @@
 // Reinstall purge probe on the REAL enrollment-key service (plan step 4, proof ladder). Skipped
 // unless TEST_RUNNER_EZKEY_PURGE_PROBE=seed|check is set on xcodebuild. Procedure (docs/IOS_SETUP.md):
 //   1. TEST_RUNNER_EZKEY_PURGE_PROBE=seed  xcodebuild test ... -only-testing:EzkeyMobileTests/EzkeyReinstallPurgeProbeTests
-//   2. xcrun simctl uninstall <udid> org.ezkey.mobile      (Keychain survives, UserDefaults does not)
+//   2. xcrun simctl uninstall <udid> org.ezkey.mobile.debug (Keychain survives, UserDefaults does not)
 //   3. TEST_RUNNER_EZKEY_PURGE_PROBE=check xcodebuild test ... (same filter)
 //
 
