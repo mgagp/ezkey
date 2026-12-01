@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.OffsetDateTime;
@@ -324,6 +326,65 @@ class AuditChainVerificationServiceTest {
     assertEquals(1, report.undeclaredGaps().size());
     assertEquals(from, report.undeclaredGaps().get(0).gapStart());
     assertEquals(WIN_END, report.undeclaredGaps().get(0).gapEnd());
+  }
+
+  @Test
+  void verifyOperatorChain_offGrid24hOverContiguousCheckpoints_reportsNoGap() {
+    // #1617: rolling "now" falls inside the checkpoint that covers `from`. Overlap keeps it.
+    AuditLog entry = buildSignedEntry(1L);
+    AuditChainCheckpoint earliest = buildGenesisCheckpoint(List.of(entry));
+    OffsetDateTime coverStart = WIN_END;
+    OffsetDateTime coverEnd = WIN_END.plusMinutes(5);
+    AuditChainCheckpoint covering =
+        buildLinkedCheckpointWithWindow(
+            List.of(entry), earliest.getChainHmac(), coverStart, coverEnd);
+    AuditChainCheckpoint next =
+        buildLinkedCheckpointWithWindow(
+            List.of(entry), covering.getChainHmac(), coverEnd, coverEnd.plusMinutes(5));
+    stubAuditLogs(List.of(entry));
+
+    OffsetDateTime from = coverStart.plusMinutes(2).plusNanos(17_123_000);
+    OffsetDateTime to = from.plusHours(24);
+    when(checkpointRepository.findByOverlappingWindowRange(eq(from), eq(to)))
+        .thenReturn(List.of(covering, next));
+    when(checkpointRepository.findEarliest()).thenReturn(Optional.of(earliest));
+    when(checkpointRepository.findLatest()).thenReturn(Optional.of(next));
+
+    ChainVerificationReport report = verificationService.verifyOperatorChain(from, to);
+
+    assertTrue(report.undeclaredGaps().isEmpty());
+    assertEquals("OK", report.status());
+    assertTrue(report.intact());
+    assertEquals(2, report.totalCheckpoints());
+    verify(checkpointRepository).findByOverlappingWindowRange(eq(from), eq(to));
+    verify(checkpointRepository, never()).findByWindowRange(any(), any());
+  }
+
+  @Test
+  void verifyOperatorChain_realMissingWindow_stillReportsGap() {
+    AuditLog entry = buildSignedEntry(1L);
+    AuditChainCheckpoint first = buildGenesisCheckpoint(List.of(entry));
+    OffsetDateTime holeStart = WIN_END;
+    OffsetDateTime resume = WIN_END.plusMinutes(10);
+    AuditChainCheckpoint second =
+        buildLinkedCheckpointWithWindow(
+            List.of(entry), first.getChainHmac(), resume, resume.plusMinutes(5));
+    stubAuditLogs(List.of(entry));
+
+    OffsetDateTime from = WIN_START.plusMinutes(1);
+    OffsetDateTime to = resume.plusMinutes(5);
+    when(checkpointRepository.findByOverlappingWindowRange(eq(from), eq(to)))
+        .thenReturn(List.of(first, second));
+    when(checkpointRepository.findEarliest()).thenReturn(Optional.of(first));
+    when(checkpointRepository.findLatest()).thenReturn(Optional.of(second));
+
+    ChainVerificationReport report = verificationService.verifyOperatorChain(from, to);
+
+    assertEquals("UNDECLARED_GAP_DETECTED", report.status());
+    assertEquals(1, report.undeclaredGaps().size());
+    assertEquals(holeStart, report.undeclaredGaps().get(0).gapStart());
+    assertEquals(resume, report.undeclaredGaps().get(0).gapEnd());
+    assertEquals(10L, report.undeclaredGaps().get(0).gapMinutes());
   }
 
   @Test

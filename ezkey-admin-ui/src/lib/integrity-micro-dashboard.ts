@@ -26,6 +26,12 @@ export const INTEGRITY_VERDICT_FRESH_MS = 24 * 60 * 60 * 1000;
 /** Auto-run Instant window when D1 fires (OQ3 — last 24 h, not legacy 7-day UI default). */
 export const INTEGRITY_AUTO_VERIFY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * Audit-chain checkpoint grid (default {@code ezkey.audit.chain.window-minutes}=5).
+ * Operator rolling windows align to it so {@code to} is not mid-window (#1617).
+ */
+export const INTEGRITY_CHECKPOINT_GRID_MS = 5 * 60 * 1000;
+
 /** Default backend max async window days when bootstrap omits the field (#788). */
 export const INTEGRITY_DEFAULT_MAX_WINDOW_DAYS = 92;
 
@@ -61,7 +67,8 @@ export type IntegrityMicroDashboardSource =
   | 'unknown';
 
 /**
- * Instant bounds for a D1 auto-run (last 24 h ending at {@code now}).
+ * Instant bounds for a D1 auto-run. {@code to} is floored to the 5-minute checkpoint grid
+ * and {@code from} is 24 hours earlier (#1617).
  *
  * @param now reference instant (defaults to current time)
  * @returns ISO Instant `{ from, to }` for `POST …/jobs`
@@ -69,7 +76,8 @@ export type IntegrityMicroDashboardSource =
 export function defaultAutoVerifyInstantRange(
   now: Date = new Date(),
 ): { from: string; to: string } {
-  const toMs = now.getTime();
+  const toMs =
+    Math.floor(now.getTime() / INTEGRITY_CHECKPOINT_GRID_MS) * INTEGRITY_CHECKPOINT_GRID_MS;
   const fromMs = toMs - INTEGRITY_AUTO_VERIFY_WINDOW_MS;
   return {
     from: new Date(fromMs).toISOString(),

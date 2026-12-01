@@ -165,8 +165,11 @@ public class RetroactiveIntegrityValidationService {
     List<EntryIntegrityViolation> entryViolations = entryViolationCollection.reportingViolations();
     List<EntryIntegrityViolation> alertEligibleEntryViolations =
         entryViolationCollection.alertEligibleViolations();
+    // Operator bounds are often off the 5-minute grid (#1617). Nightly stays on verifyChain.
     AuditChainVerificationService.ChainVerificationReport chainReport =
-        chainVerificationService.verifyChain(from, to, onChunkHeartbeat);
+        options.triggerSource() == RetroactiveIntegrityValidationTriggerSource.OPERATOR
+            ? chainVerificationService.verifyOperatorChain(from, to, onChunkHeartbeat)
+            : chainVerificationService.verifyChain(from, to, onChunkHeartbeat);
 
     boolean entryHmacIntact = entryViolations.isEmpty();
     boolean chainIntact = chainReport.intact();

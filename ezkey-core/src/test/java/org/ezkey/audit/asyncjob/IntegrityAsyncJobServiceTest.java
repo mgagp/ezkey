@@ -638,7 +638,7 @@ class IntegrityAsyncJobServiceTest {
 
       String leakySql =
           "PreparedStatementCallback; SQL [SELECT * FROM secrets WHERE token='abc123']";
-      when(chainVerificationService.verifyChain(any(), any(), any()))
+      when(chainVerificationService.verifyOperatorChain(any(), any(), any()))
           .thenThrow(new DataAccessResourceFailureException(leakySql));
 
       IntegrityAsyncJobStartRequest request =

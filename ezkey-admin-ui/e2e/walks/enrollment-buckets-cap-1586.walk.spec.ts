@@ -48,9 +48,13 @@ function statusPage(status: string, total: number, url: URL) {
 }
 
 const copy = {
-  en: { banner: `More than ${API_MAX} rows exist in one of the combined status filters` },
-  fr: { banner: `Plus de ${API_MAX} lignes pour l'un des statuts combinés` },
-} satisfies Record<WalkLocale, unknown>;
+  en: {
+    banner: `More rows exist than this view can show: it lists the ${API_MAX} most recent per status and may be incomplete. Filter by integration, or use the Status filter to page through every row.`,
+  },
+  fr: {
+    banner: `Il existe plus de lignes que cette vue ne peut en afficher : elle montre les ${API_MAX} plus récentes par statut et peut être incomplète. Filtrez par intégration, ou utilisez le filtre Statut pour parcourir toutes les lignes.`,
+  },
+} satisfies Record<WalkLocale, { banner: string }>;
 
 for (const locale of ['en', 'fr'] as const) {
   test(`walk #1586 enrollment buckets cap (${locale.toUpperCase()})`, async ({ context, page }, testInfo) => {
@@ -114,6 +118,16 @@ for (const locale of ['en', 'fr'] as const) {
       await expect.soft(banner).toHaveCount(1);
     });
     await shot('05-combined-bucket');
+
+    await openBucket('unavailable', { INVALID: 101, REVOKED: 0 });
+    await check(7, 'unavailable bucket: same most-recent banner', async () => {
+      await expect.soft(banner).toHaveCount(1);
+    });
+
+    await openBucket('revoked', { REVOKED: 101 });
+    await check(8, 'revoked bucket: same most-recent banner', async () => {
+      await expect.soft(banner).toHaveCount(1);
+    });
 
     await check(6, 'network: no enrollment list request asks for more than 100 rows', async () => {
       expect.soft(requestedSizes.length).toBeGreaterThan(0);

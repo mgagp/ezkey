@@ -359,7 +359,11 @@ The Integrity page (`/integrity`, Global Admin only) drives gap declaration from
    fresh verdict, chain integrity **auto-runs** over the **last 24 hours**
    (aligned with the nightly window). Use **Re-verify** / **Verify chain** to
    re-run after changing the range (explicit click never silently reuses a stale
-   result). The Vérifier date picker aligns to the verdict’s scope; if the filter
+   result). Operator chain verification loads checkpoints whose windows overlap
+   the requested range (`window_start < to` and `window_end > from`). Nightly
+   validation keeps the grid-aligned start-in-range selection (ADR-0008). The
+   auto-run and Re-verify rolling window aligns `to` down to the 5-minute grid
+   and sets `from` to 24 hours before that. The Vérifier date picker aligns to the verdict’s scope; if the filter
    differs, the micro-dashboard says so. Deep-links that pass exclusive
    `createdAfter` / `createdBefore` Instant bounds render inclusive end dates in
    the effective display timezone (not the browser local zone — #693). After a
@@ -373,6 +377,8 @@ The Integrity page (`/integrity`, Global Admin only) drives gap declaration from
 3. On success the dialog reports the new `GAP_DECLARATION` checkpoint and the chain check is automatically re-run, removing the row from the list.
 
 When no undeclared gaps remain for the selected range the page shows an explicit "no undeclared gaps detected" confirmation rather than an empty list, so operators can distinguish "nothing to do" from "not yet checked".
+
+> 2026-12-01 : « Gaps non déclarés (1) » après Revérifier sur 24 h glissantes = artefact de bord (borne `from` non alignée sur la grille 5 min exclut le checkpoint qui la couvre) ; aucun gap de déploiement — ne rien déclarer ; correctif #1617 (régression visible depuis #1528).
 
 ### Operator alerts (`AUDIT_CHAIN_GAP_PENDING`)
 

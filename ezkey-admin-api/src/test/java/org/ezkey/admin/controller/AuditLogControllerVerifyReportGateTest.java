@@ -127,7 +127,7 @@ class AuditLogControllerVerifyReportGateTest {
             false,
             false,
             "UNDECLARED_GAP_DETECTED");
-    when(auditChainVerificationService.verifyChain(eq(FROM), eq(TO))).thenReturn(report);
+    when(auditChainVerificationService.verifyOperatorChain(eq(FROM), eq(TO))).thenReturn(report);
 
     ResponseEntity<AuditChainVerificationService.ChainVerificationReport> response =
         controller.checkChainIntegrity(FROM, TO);
@@ -170,7 +170,7 @@ class AuditLogControllerVerifyReportGateTest {
               IntegrityAsyncJobBusyException.class, () -> controller.checkChainIntegrity(FROM, TO));
       assertEquals(IntegrityAsyncJobBusyException.HEAVY_CRYPTO_BUSY_MESSAGE, ex.getMessage());
       assertEquals(IntegrityHeavyCryptoGate.Holder.OPERATOR_JOB, ex.getBusyHolder());
-      verify(auditChainVerificationService, never()).verifyChain(eq(FROM), eq(TO));
+      verify(auditChainVerificationService, never()).verifyOperatorChain(eq(FROM), eq(TO));
     } finally {
       heavyCryptoGate.exit(IntegrityHeavyCryptoGate.Holder.OPERATOR_JOB);
     }
@@ -213,13 +213,14 @@ class AuditLogControllerVerifyReportGateTest {
             true,
             true,
             "OK");
-    when(auditChainVerificationService.verifyChain(eq(FROM), eq(toExclusive))).thenReturn(report);
+    when(auditChainVerificationService.verifyOperatorChain(eq(FROM), eq(toExclusive)))
+        .thenReturn(report);
 
     ResponseEntity<AuditChainVerificationService.ChainVerificationReport> response =
         controller.checkChainIntegrity(FROM, toExclusive);
 
     assertEquals(200, response.getStatusCode().value());
-    verify(auditChainVerificationService).verifyChain(eq(FROM), eq(toExclusive));
+    verify(auditChainVerificationService).verifyOperatorChain(eq(FROM), eq(toExclusive));
     assertFalse(heavyCryptoGate.isBusy());
   }
 
@@ -258,7 +259,7 @@ class AuditLogControllerVerifyReportGateTest {
     assertEquals(8, ex.getMaxWindowDays());
     assertEquals(IntegrityWindowOverCapException.CAP_KIND_SYNC, ex.getCapKind());
     assertEquals(IntegrityWindowOverCapException.ASYNC_ALTERNATIVE, ex.getAsyncAlternative());
-    verify(auditChainVerificationService, never()).verifyChain(eq(FROM), eq(overCapTo));
+    verify(auditChainVerificationService, never()).verifyOperatorChain(eq(FROM), eq(overCapTo));
     assertFalse(heavyCryptoGate.isBusy());
   }
 
@@ -298,7 +299,8 @@ class AuditLogControllerVerifyReportGateTest {
             true,
             true,
             "OK");
-    when(auditChainVerificationService.verifyChain(eq(FROM), eq(toExclusive))).thenReturn(report);
+    when(auditChainVerificationService.verifyOperatorChain(eq(FROM), eq(toExclusive)))
+        .thenReturn(report);
 
     ResponseEntity<AuditChainVerificationService.ChainVerificationReport> response =
         controller.checkChainIntegrity(FROM, toExclusive);
@@ -307,9 +309,9 @@ class AuditLogControllerVerifyReportGateTest {
   }
 
   @Test
-  @DisplayName("gate is released when verifyChain throws")
+  @DisplayName("gate is released when verifyOperatorChain throws")
   void checkChainIntegrity_serviceThrows_releasesGate() {
-    when(auditChainVerificationService.verifyChain(eq(FROM), eq(TO)))
+    when(auditChainVerificationService.verifyOperatorChain(eq(FROM), eq(TO)))
         .thenThrow(new IllegalStateException("boom"));
 
     assertThrows(IllegalStateException.class, () -> controller.checkChainIntegrity(FROM, TO));

@@ -10,7 +10,7 @@
   },
   "admin": {
     "validation-failed": "Échec de la validation. Vérifiez les champs et réessayez.",
-    "page-size-exceeded": "Une page contient au plus {{maximum}} lignes ({{requested}} demandées). Utilisez la pagination ou restreignez les filtres.",
+    "page-size-exceeded": "Une page peut contenir au plus {{maximum}} lignes ({{requested}} demandées). Utilisez la pagination ou restreignez les filtres.",
     "invalid-argument": "Argument invalide.",
     "state-conflict": "Cette action est incompatible avec l'état actuel. Actualisez la page et réessayez.",
     "optimistic-lock-conflict": "Cet enregistrement a été modifié ailleurs. Actualisez la page et réessayez.",

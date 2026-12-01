@@ -14,6 +14,7 @@ These are allowlisted in `shouldPreferI18nOverDetail` because messages are fixed
 | `type` (suffix) | Notes |
 | ----------------| ----- |
 | `authentication/*` | Pilot coverage |
+| `admin/rate-limit-exceeded` | Fixed filter detail (#1621). Login and passwordless-wait show the login-page warning instead of this catalog string. Other screens use `errors.admin.rate-limit-exceeded` so the English `Retry-After` detail is not shown. |
 | `domain/integration-has-enrollments` | Fixed `IntegrationHasEnrollmentsException` message |
 | `domain/pending-encryption-key-exists` | Fixed message from key introduction path |
 | `domain/encryption-rotation-disabled` | Fixed message when `ezkey.encryption.rotation.enabled` is false |

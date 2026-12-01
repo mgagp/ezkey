@@ -476,7 +476,8 @@ public class IntegrityAsyncJobService {
 
   private void completeChainVerify(IntegrityAsyncJob job, Runnable heartbeat) {
     AuditChainVerificationService.ChainVerificationReport report =
-        chainVerificationService.verifyChain(job.getScopeFrom(), job.getScopeTo(), heartbeat);
+        chainVerificationService.verifyOperatorChain(
+            job.getScopeFrom(), job.getScopeTo(), heartbeat);
     String summary =
         "Chain: status="
             + report.status()
