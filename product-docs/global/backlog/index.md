@@ -8,28 +8,12 @@ This index provides a lightweight list of active ideas and their current state.
 
 **“What should be next?”** — the release milestone
 [`v0.2.0`](https://github.com/mgagp/ezkey/milestone/1) (every open `priority:p1` issue) and the
-P1/P2/P3 rule in `issue-priority.md` (this folder, added by #1571), decided by Marc on 2026-11-29.
+P1/P2/P3 tiers in [`issue-priority.md`](issue-priority.md) (Marc, 2026-11-29). How ideas relate to
+issues (hybrid model, 2026-11-30): same file, § *Ideas, visions and issues*.
 
 **“Where are we?”** — posture reference (canon, no longer the next-work gate since 2026-11-30):
 
 → [`../vision/V-2026-09-26-public-alpha-posture-closeout.md`](../vision/V-2026-09-26-public-alpha-posture-closeout.md)
-
-### Ideas and issues (hybrid model, decided by Marc on 2026-11-30)
-
-An issue is a work commitment; the `I-*` file stays the memory.
-
-1. An idea gets a GitHub issue when it is P1, or P2 and next in line. P3 and parked ideas stay
-   here; this index is their parking place.
-2. The issue links to the `I-*` file and carries only the next slice and its done criterion; it
-   does not copy the design.
-3. One priority: once an issue exists, the idea's `Priority` line says "see #NNN" and the issue
-   label is the source of truth. The idea carries `- **GitHub issue:** #NNN`.
-4. The PR that closes the issue moves the idea to `done` in the same change.
-5. A `V-*` never gets its own issue: its locks reach issues through ideas. A delivered vision moves
-   to `promoted` and leaves the backlog.
-
-The first pass under this model (2026-11-30) re-triaged every live `I-*` and `V-*` and opened
-#1580–#1584.
 
 **Summary (2026-09-26, amended 2026-10-08):** Public alpha posture closeout — laboratory · discreet ·
 alpha ≠ prod · no SLA; public runtime names **`base`** / **`integrity`** (not « eval profile »);
@@ -56,9 +40,6 @@ Canon sync 2026-08-24/25 closed delivered-but-stale index rows. Parallel mobile 
 remains orthogonal to the closed September operability program. Wave B closeout:
 [`method-logs/ML-2026-07-03-wave-b-integrity-cluster-closeout.md`](method-logs/ML-2026-07-03-wave-b-integrity-cluster-closeout.md).
 
-**Issue priority tiers (2026-11-29):** P1 release-credible, P2 architecture complement, P3
-experimental → [`issue-priority.md`](issue-priority.md).
-
 ## Lab / experimental (folder-local)
 
 | Folder | Issue | Note |
@@ -74,6 +55,7 @@ experimental → [`issue-priority.md`](issue-priority.md).
 | `I-2026-0003` | High-availability Docker stack: parity review with `cleanstart.sh` | `incubating` | `P2` (#953) | `infra`, `admin-api`, `auth-api`, `integration-api` | `2026-11-30` |
 | `I-2026-08-29-admin-api-remove-m2m-hatch` | Remove the Admin API API-key M2M hatch | `done` | `P1` | `admin-api`, `integration-api`, `demo-acme`, `infra (community)`, `docs`, `ezkey-tests` | `2026-08-29` |
 | `I-2026-0010` | Phone-to-phone enrollment transfer ceremony | `ready` | `P3` | `mobile`, `auth-api`, `admin-api`, `admin-ui` | `2026-11-30` |
+| `I-2026-11-29-self-service-device-transfer` | Self-service transfer of enrollments to a new phone (same need as `I-2026-0010`) | `captured` | `P3` | `mobile`, `auth-api`, `security` | `2026-12-01` |
 | `I-2026-0011` | Bootstrap clean-start: activation-code mode as default | `incubating` | `P1` (#1223) | `admin-api`, `infra`, `bootstrap`, `docs` | `2026-11-30` |
 | `I-2026-0012` | Hard-coded Ezkey System user sensitivity audit | `incubating` | `P2` (#1393) | `admin-api`, `core`, `infra` | `2026-11-30` |
 | `I-2026-0015` | Business limits on potentially large-volume SQL queries | `incubating` | `P3` | `admin-api`, `auth-api`, `integration-api`, `repositories` | `2026-11-30` |

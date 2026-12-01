@@ -5,6 +5,7 @@
 - **ID:** `I-2026-0015`
 - **Status:** `incubating`
 - **Priority:** `P3` (re-triaged 2026-11-30 under the issue-priority rule; was `P2`)
+- **Partly delivered:** page size capped at 100 rows with a 400 problem, and request bodies capped, in #1586 (2026-11-30); the repository-layer limits beyond pagination stay open
 - **Created at:** `2026-05-08`
 - **Updated at:** `2026-11-30`
 - **Last reviewed at:** `2026-11-30`

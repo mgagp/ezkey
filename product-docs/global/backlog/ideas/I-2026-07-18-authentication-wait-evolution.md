@@ -14,6 +14,7 @@
 - **Lane:** `B`
 - **Captured by:** Marc
 - **GitHub issue:** `#992`
+- **Partly delivered:** waits hold no JDBC connection and concurrent login waits are capped (#1603, 2026-11-30); the wait redesign itself stays here
 
 ## Intent
 

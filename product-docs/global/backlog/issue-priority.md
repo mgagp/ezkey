@@ -46,6 +46,23 @@ not who does it.
 - **Indicators:** open and closed counts per `host:*` label in the milestone, and closed waves. No
   dashboard to maintain.
 
+## Ideas, visions and issues
+
+Hybrid model, decided by Marc on 2026-11-30: an issue is a work commitment; the `I-*` file stays
+the memory.
+
+1. An idea gets a GitHub issue when it is P1, or P2 and next in line. P3 and parked ideas stay in
+   the corpus; [`index.md`](index.md) is their parking place.
+2. The issue links to the `I-*` file and carries only the next slice and its done criterion; it
+   does not copy the design.
+3. One priority: once an issue exists, the idea's `Priority` line says "see #NNN" and the issue
+   label is the source of truth. The idea carries `- **GitHub issue:** #NNN`.
+4. The PR that closes the issue moves the idea to `done` in the same change.
+5. A `V-*` never gets its own issue: its locks reach issues through ideas. A delivered vision moves
+   to `promoted` and leaves the backlog.
+
+The first pass (2026-11-30, #1585) re-triaged every live `I-*` and `V-*` and opened #1580–#1584.
+
 ## Rules for agents
 
 1. Every new issue gets one `priority:*` label from this table (the `github-issue` skill enforces

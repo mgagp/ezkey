@@ -5,6 +5,7 @@
 - **ID:** `I-2026-0010`
 - **Status:** `ready`
 - **Priority:** `P3` (re-triaged 2026-11-30 under the issue-priority rule; was `P2`)
+- **Related:** [`I-2026-11-29-self-service-device-transfer`](I-2026-11-29-self-service-device-transfer.md) (Marc, 2026-11-29) restates the need and its trust model; this file keeps the design
 - **Created at:** `2026-05-08`
 - **Updated at:** `2026-11-30`
 - **Last reviewed at:** `2026-11-30`

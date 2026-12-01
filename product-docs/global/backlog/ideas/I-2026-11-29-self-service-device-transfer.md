@@ -9,6 +9,7 @@
 - **Component tags:** `mobile`, `auth-api`, `security`
 - **Captured by:** Marc
 - **GitHub issue:** none yet
+- **Related:** [`I-2026-0010`](I-2026-0010-phone-to-phone-enrollment-transfer.md) is the same need with a grilled design pack (QR pairing, Auth API ceremony, old device wiped); start there when this idea comes back
 
 ## Intent
 
