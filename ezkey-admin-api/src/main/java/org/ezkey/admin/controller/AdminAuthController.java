@@ -383,9 +383,9 @@ public class AdminAuthController {
             responseCode = "429",
             description =
                 "Too Many Requests - Rate limit exceeded for this IP address (applies after 10"
-                    + " failed attempts in 15 minutes; empty body), or too many blocking waits in"
-                    + " progress (globally or for this IP; RFC 9457 ProblemDetail:"
-                    + " type='...rate-limit-exceeded'). Both set Retry-After."),
+                    + " failed attempts in 15 minutes), or too many blocking waits in progress"
+                    + " (globally or for this IP). Both return RFC 9457 ProblemDetail:"
+                    + " type='...rate-limit-exceeded', and set Retry-After."),
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
       })
   @PostMapping("/login")
@@ -717,9 +717,9 @@ public class AdminAuthController {
         @ApiResponse(
             responseCode = "429",
             description =
-                "Too Many Requests - Rate limit exceeded (empty body), or too many waits in"
-                    + " progress (globally or for this IP; RFC 9457 ProblemDetail:"
-                    + " type='...rate-limit-exceeded'). Both set Retry-After."),
+                "Too Many Requests - Rate limit exceeded, or too many waits in progress"
+                    + " (globally or for this IP). Both return RFC 9457 ProblemDetail:"
+                    + " type='...rate-limit-exceeded', and set Retry-After."),
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
       })
   @PostMapping("/passwordless-wait")
@@ -837,6 +837,12 @@ public class AdminAuthController {
         @ApiResponse(
             responseCode = "401",
             description = "Missing or invalid waiter secret capability"),
+        @ApiResponse(
+            responseCode = "429",
+            description =
+                "Too Many Requests - Rate limit exceeded (shared with passwordless-wait). Returns"
+                    + " RFC 9457 ProblemDetail: type='...rate-limit-exceeded', and sets"
+                    + " Retry-After."),
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
       })
   @PostMapping("/passwordless-cancel")
