@@ -99,11 +99,12 @@ import tools.jackson.databind.ObjectMapper;
  * real controller, services, audit log and PostgreSQL (#1603 N3).
  *
  * <p>The pool keeps the Admin API's settings (Hikari defaults: 10 connections, 30 s connection
- * timeout). A login that held its lookup transaction's connection while it asked for a second (the
- * refusal audit or the new auth attempt, both {@code REQUIRES_NEW}) deadlocks the pool once ten
- * logins do so at once: the API stalls for the connection timeout, then answers 500 and loses
- * refusal audits. The data source wrapper records every request for a second connection by a thread
- * that already holds one, on every anonymous path the test drives.
+ * timeout). A request that held its transaction's connection while it asked for a second (a {@code
+ * REQUIRES_NEW} write nested in the login lookup, or in {@code prepareWait}) deadlocks the pool
+ * once ten do so at once: the API stalls for the connection timeout, then answers 500. The data
+ * source wrapper records every request for a second connection by a thread that already holds one.
+ * This is the barrier for that nesting: {@code AnonymousAdminAuthTransactionGuardTest} only reads
+ * {@code @Transactional} and cannot see a call inside {@code inTransaction}.
  *
  * @since 2026
  */
@@ -122,6 +123,7 @@ class AdminLoginBurstPostgresTest {
   private static final int BURST = 3 * POOL;
 
   private static final String LOGIN = "/api/v1/admin/auth/login";
+  private static final String WAIT = "/api/v1/admin/auth/passwordless-wait";
   private static final String CANCEL = "/api/v1/admin/auth/passwordless-cancel";
 
   private static final List<String> SECOND_CONNECTION_REQUESTS = new CopyOnWriteArrayList<>();
@@ -321,13 +323,55 @@ class AdminLoginBurstPostgresTest {
         .isEmpty();
   }
 
-  /** Request body for login {@code i} of the burst. */
+  @Test
+  @DisplayName("3x the pool in simultaneous passwordless-waits")
+  void simultaneousPasswordlessWaitsNeverWaitForASecondConnection() throws Exception {
+    assertThat(dataSource.unwrap(HikariDataSource.class).getMaximumPoolSize())
+        .as("the Admin API leaves Hikari's pool at its default, which is the production size")
+        .isEqualTo(POOL);
+    List<String> real = seedAdmins(BURST);
+    List<Outcome> opened = new ArrayList<>();
+    for (int i = 0; i < BURST; i++) {
+      opened.add(
+          perform(
+              LOGIN,
+              "{\"username\":\"%s\",\"nonBlocking\":true}".formatted(real.get(i)),
+              "203.0.113." + (i + 1)));
+    }
+    assertThat(opened).extracting(Outcome::status).containsOnly(200);
+    assertThat(SECOND_CONNECTION_REQUESTS).as("the logins that open the attempts").isEmpty();
+
+    List<Outcome> waits =
+        burst(
+            WAIT,
+            i ->
+                "{\"authAttemptId\":%d,\"waiterSecret\":\"%s\"}"
+                    .formatted(
+                        opened.get(i).body().get("authAttemptId").asInt(),
+                        opened.get(i).body().get("waiterSecret").asText()));
+
+    report("passwordless-wait", waits);
+    assertNoPoolFailure("passwordless-waits", waits);
+    assertThat(waits)
+        .as("nobody answers: every wait ends as an expired (400) or timed-out (408) attempt")
+        .extracting(Outcome::status)
+        .isSubsetOf(400, 408);
+    assertThat(SECOND_CONNECTION_REQUESTS)
+        .as("threads that asked for a second connection while holding one")
+        .isEmpty();
+  }
+
+  /** Request body for request {@code i} of the burst. */
   @FunctionalInterface
   private interface LoginBody {
     String forLogin(int i);
   }
 
   private List<Outcome> burst(LoginBody body) throws Exception {
+    return burst(LOGIN, body);
+  }
+
+  private List<Outcome> burst(String path, LoginBody body) throws Exception {
     CyclicBarrier barrier = new CyclicBarrier(BURST);
     ExecutorService executor = Executors.newFixedThreadPool(BURST);
     try {
@@ -338,7 +382,7 @@ class AdminLoginBurstPostgresTest {
         futures.add(
             executor.submit(() -> {
               barrier.await(10, TimeUnit.SECONDS);
-              return perform(LOGIN, request, clientIp);
+              return perform(path, request, clientIp);
             }));
       }
       List<Outcome> outcomes = new ArrayList<>();

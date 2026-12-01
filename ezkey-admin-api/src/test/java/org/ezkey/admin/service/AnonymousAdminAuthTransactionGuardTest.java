@@ -5,7 +5,7 @@
  * Licensed under the MIT License. See LICENSE file in the project root for full license information.
  *
  * Test: AnonymousAdminAuthTransactionGuardTest
- * Description: Anonymous admin auth entry points open no transaction around a REQUIRES_NEW bean.
+ * Description: Anonymous admin auth entry points carry no @Transactional (annotation only).
  */
 
 package org.ezkey.admin.service;
@@ -33,14 +33,16 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 /**
- * Architectural guard for #1603 N3: an anonymous admin auth entry point that opened a transaction
- * and then reached a {@code REQUIRES_NEW} bean would hold one pooled connection while asking for a
- * second, and a burst of anonymous logins would deadlock the pool.
+ * Annotation-only guard for #1603 N3. When a {@code REQUIRES_NEW} bean is reachable through the
+ * constructor dependencies of an anonymous admin auth entry point, neither that class nor the entry
+ * point may carry {@code @Transactional}: that annotation would hold one pooled connection while
+ * the nested transaction asks for a second.
  *
- * <p>Reflection cannot follow calls, so the guard is conservative: when a REQUIRES_NEW bean is
- * reachable through the constructor dependencies of the entry point's class, neither the class nor
- * the entry point may carry {@code @Transactional}. {@link AdminLoginBurstPostgresTest} checks the
- * same rule at runtime on PostgreSQL.
+ * <p>It reads annotations only. A {@code REQUIRES_NEW} call nested inside {@code inTransaction} or
+ * a {@code TransactionTemplate} carries no annotation, so this guard stays green for it. That
+ * nesting is caught at runtime by {@link AdminLoginBurstPostgresTest}, which drives three times the
+ * pool through a barrier on login and on {@code passwordless-wait} and records every request for a
+ * second connection.
  *
  * @since 2026
  */
@@ -104,8 +106,9 @@ class AnonymousAdminAuthTransactionGuardTest {
     for (Method method : methods) {
       assertThat(isTransactional(method))
           .as(
-              "%s.%s is an anonymous entry point and reaches REQUIRES_NEW beans %s: an outer"
-                  + " transaction would hold a connection while they ask for a second (#1603 N3)",
+              "%s.%s is an anonymous entry point and reaches REQUIRES_NEW beans %s: @Transactional"
+                  + " here would hold a connection while they ask for a second (#1603 N3;"
+                  + " inTransaction nesting is AdminLoginBurstPostgresTest)",
               owner.getSimpleName(), method.getName(), reachable)
           .isFalse();
     }
