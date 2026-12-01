@@ -120,6 +120,14 @@ It stubs `aapt2` and `bundletool` and checks the debug package and label are ref
 iOS counterpart: `scripts/ios-lint.sh` fails when the Release configuration of `project.pbxproj`
 is not `org.ezkey.mobile` / "Ezkey" or the Debug one is not `org.ezkey.mobile.debug` / "Ezkey Dev".
 
+## `generate_ios_app_icon.py` (iOS app icons)
+
+Writes `AppIcon` (Release, `#d6e6ff`) and `AppIcon-Dev` (Debug, `#ffd166`, #1330) into
+`ios/EzkeyMobile/Images.xcassets` from the repo `logo.svg`: one 1024 px opaque PNG each, same
+composition as the Android legacy icon (it imports the Android generator). Same prerequisites:
+`pip install -r scripts/requirements-generate-icons.txt` (cairosvg needs Homebrew `cairo`; set
+`DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` if it is not found).
+
 ## `ios-sync-report.sh` (what iOS must catch up on)
 
 Lists the `ezkey_mobile` commits since the *iOS synced through* line of
