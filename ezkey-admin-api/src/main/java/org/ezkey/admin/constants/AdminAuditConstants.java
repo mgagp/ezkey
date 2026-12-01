@@ -88,6 +88,20 @@ public final class AdminAuditConstants {
   /** Audit action for unexpected errors during /passwordless-wait. */
   public static final String LOGIN_MFA_ERROR = "login_mfa_error";
 
+  /**
+   * Audit action when the device approved but the final database revalidation found the
+   * administrator, enrollment or tenant no longer operational. The client gets a generic 401; the
+   * internal reason is in {@code error_message} only.
+   */
+  public static final String LOGIN_SESSION_ISSUANCE_REFUSED = "login_session_issuance_refused";
+
+  /**
+   * Audit action when {@code /login} refused the username before MFA (unknown, inactive, pending
+   * activation, tenant deactivated, no bound device). The client gets the decoy pending response;
+   * the internal reason is in {@code error_message} only (#1586 A10).
+   */
+  public static final String LOGIN_REFUSED_BEFORE_MFA = "login_refused_before_mfa";
+
   /** Audit action for failed admin login (invalid credentials, etc.). */
   public static final String LOGIN_FAILURE = "login_failure";
 

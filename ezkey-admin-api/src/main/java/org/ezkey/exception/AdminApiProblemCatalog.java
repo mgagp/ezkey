@@ -34,6 +34,9 @@ public final class AdminApiProblemCatalog {
   public static final String TYPE_MALFORMED_REQUEST = BASE + "/malformed-request";
   public static final String TYPE_DATA_CONSTRAINT_VIOLATION = BASE + "/data-constraint-violation";
 
+  /** {@code size} above the served maximum on a paginated read (#1586 E1). */
+  public static final String TYPE_PAGE_SIZE_EXCEEDED = BASE + "/page-size-exceeded";
+
   public static final String TITLE_INTERNAL_ERROR = "Internal error";
   public static final String TITLE_TOO_MANY_REQUESTS = "Too many requests";
   public static final String TITLE_NOT_FOUND = "Resource not found";
@@ -62,6 +65,7 @@ public final class AdminApiProblemCatalog {
   public static final String TITLE_OPTIMISTIC_LOCK = "Concurrent modification";
   public static final String TITLE_MALFORMED_REQUEST = "Invalid request body";
   public static final String TITLE_DATA_CONSTRAINT = "Data constraint violation";
+  public static final String TITLE_PAGE_SIZE_EXCEEDED = "Page size exceeded";
 
   /** Safe detail when the server cannot complete the request (no stack or tenant internals). */
   public static final String DETAIL_UNEXPECTED = "An unexpected error occurred";

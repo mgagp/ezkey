@@ -112,10 +112,10 @@
         },
         {
             "uniqueId": "androidx.camera.featurecombinationquery:featurecombinationquery",
-            "artifactVersion": "1.7.0-alpha03",
+            "artifactVersion": "1.7.0-rc02",
             "name": "Camera Feature Combination Query",
             "description": "Camera feature combination components for the Camera Library, a library providing a seamless experience for querying camera features across all of Android.",
-            "website": "https://developer.android.com/jetpack/androidx/releases/camera-featurecombinationquery#1.7.0-alpha03",
+            "website": "https://developer.android.com/jetpack/androidx/releases/camera-featurecombinationquery#1.7.0-rc02",
             "licenses": [
                 "Apache-2.0"
             ]
@@ -132,40 +132,40 @@
         },
         {
             "uniqueId": "androidx.camera:camera-camera2",
-            "artifactVersion": "1.7.0-alpha03",
+            "artifactVersion": "1.7.0-rc02",
             "name": "Camera2",
             "description": "A Camera2 Pipe implementation of CameraX, a library providing a consistent and reliable camera foundation that enables great camera driven experiences across all of Android.",
-            "website": "https://developer.android.com/jetpack/androidx/releases/camera#1.7.0-alpha03",
+            "website": "https://developer.android.com/jetpack/androidx/releases/camera#1.7.0-rc02",
             "licenses": [
                 "Apache-2.0"
             ]
         },
         {
             "uniqueId": "androidx.camera:camera-camera2-pipe",
-            "artifactVersion": "1.7.0-alpha03",
+            "artifactVersion": "1.7.0-rc02",
             "name": "Camera2 Pipe",
             "description": "CameraPipe is a low level, high performance alternative to Camera2 built on Kotlin",
-            "website": "https://developer.android.com/jetpack/androidx/releases/camera#1.7.0-alpha03",
+            "website": "https://developer.android.com/jetpack/androidx/releases/camera#1.7.0-rc02",
             "licenses": [
                 "Apache-2.0"
             ]
         },
         {
             "uniqueId": "androidx.camera:camera-common",
-            "artifactVersion": "1.7.0-alpha03",
+            "artifactVersion": "1.7.0-rc02",
             "name": "androidx.camera:camera-common",
             "description": "CameraX Common is a collection of well documented common types, interfaces, wrappers, math and utilities designed to enable library and application developers to build on a shared set of types regardless of CameraX or Camera2 usage.",
-            "website": "https://developer.android.com/jetpack/androidx/releases/camera#1.7.0-alpha03",
+            "website": "https://developer.android.com/jetpack/androidx/releases/camera#1.7.0-rc02",
             "licenses": [
                 "Apache-2.0"
             ]
         },
         {
             "uniqueId": "androidx.camera:camera-core",
-            "artifactVersion": "1.7.0-alpha03",
+            "artifactVersion": "1.7.0-rc02",
             "name": "Camera Core",
             "description": "Core components for the Jetpack Camera Library, a library providing a consistent and reliable camera foundation that enables great camera driven experiences across all of Android. This library includes code from libyuv, which is licensed under the BSD-3-Clause license.",
-            "website": "https://developer.android.com/jetpack/androidx/releases/camera#1.7.0-alpha03",
+            "website": "https://developer.android.com/jetpack/androidx/releases/camera#1.7.0-rc02",
             "licenses": [
                 "Apache-2.0",
                 "BSD-3-Clause"
@@ -173,40 +173,40 @@
         },
         {
             "uniqueId": "androidx.camera:camera-extensions",
-            "artifactVersion": "1.7.0-alpha03",
+            "artifactVersion": "1.7.0-rc02",
             "name": "Camera Extensions",
             "description": "OEM Extensions for the Jetpack Camera Library, a library providing interfaces to integrate with OEM specific camera features.",
-            "website": "https://developer.android.com/jetpack/androidx/releases/camera#1.7.0-alpha03",
+            "website": "https://developer.android.com/jetpack/androidx/releases/camera#1.7.0-rc02",
             "licenses": [
                 "Apache-2.0"
             ]
         },
         {
             "uniqueId": "androidx.camera:camera-lifecycle",
-            "artifactVersion": "1.7.0-alpha03",
+            "artifactVersion": "1.7.0-rc02",
             "name": "Camera Lifecycle",
             "description": "Lifecycle components for the Jetpack Camera Library, a library providing a consistent and reliable camera foundation that enables great camera driven experiences across all of Android.",
-            "website": "https://developer.android.com/jetpack/androidx/releases/camera#1.7.0-alpha03",
+            "website": "https://developer.android.com/jetpack/androidx/releases/camera#1.7.0-rc02",
             "licenses": [
                 "Apache-2.0"
             ]
         },
         {
             "uniqueId": "androidx.camera:camera-video",
-            "artifactVersion": "1.7.0-alpha03",
+            "artifactVersion": "1.7.0-rc02",
             "name": "Camera Video",
             "description": "Video components for the Jetpack Camera Library, a library providing a consistent and reliable camera foundation that enables great camera driven experiences across all of Android.",
-            "website": "https://developer.android.com/jetpack/androidx/releases/camera#1.7.0-alpha03",
+            "website": "https://developer.android.com/jetpack/androidx/releases/camera#1.7.0-rc02",
             "licenses": [
                 "Apache-2.0"
             ]
         },
         {
             "uniqueId": "androidx.camera:camera-view",
-            "artifactVersion": "1.7.0-alpha03",
+            "artifactVersion": "1.7.0-rc02",
             "name": "Camera View",
             "description": "UI tools for the Jetpack Camera Library, a library providing a consistent and reliable camera foundation that enables great camera driven experiences across all of Android.",
-            "website": "https://developer.android.com/jetpack/androidx/releases/camera#1.7.0-alpha03",
+            "website": "https://developer.android.com/jetpack/androidx/releases/camera#1.7.0-rc02",
             "licenses": [
                 "Apache-2.0"
             ]
@@ -1611,7 +1611,7 @@
         },
         {
             "uniqueId": "org.jetbrains.kotlin:kotlin-stdlib",
-            "artifactVersion": "2.2.10",
+            "artifactVersion": "2.2.20",
             "name": "Kotlin Stdlib",
             "description": "Kotlin Standard Library",
             "website": "https://kotlinlang.org/",

@@ -149,7 +149,10 @@ public class TenantService {
     tenant.setDeactivatedByAdmin(actor);
     tenant.setUpdatedByAdmin(actor);
 
-    tenantRepository.save(tenant);
+    // Flush before the token sweep: the tenant row lock must come before the token row locks, the
+    // order AdminAuthService takes at session issuance, and a session issued while this update
+    // waits must be visible to the sweep (#1586 B3, C4).
+    tenantRepository.saveAndFlush(tenant);
 
     // Revoke all active tokens for administrators in this tenant
     int tokensRevoked = tokenRepository.deactivateAllTokensForTenant(tenantId);

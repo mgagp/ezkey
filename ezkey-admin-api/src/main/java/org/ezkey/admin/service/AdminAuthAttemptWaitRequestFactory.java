@@ -11,6 +11,7 @@
 
 package org.ezkey.admin.service;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import org.ezkey.authattempt.domain.AuthAttemptWaitRequest;
@@ -74,11 +75,23 @@ public final class AdminAuthAttemptWaitRequestFactory {
    * AuthAttempt#getExpiresAt()} plus slack, capped at {@link #TIMEOUT_MAX_SECONDS}.
    */
   public static AuthAttemptWaitRequest forLoadedAttempt(AuthAttempt authAttempt) {
-    OffsetDateTime expiresAt = authAttempt.getExpiresAt();
+    return forExpiresAt(authAttempt.getExpiresAt(), Clock.systemUTC());
+  }
+
+  /**
+   * Wait request for an attempt that expires at {@code expiresAt}: remaining time on {@code clock}
+   * plus slack, capped at {@link #TIMEOUT_MAX_SECONDS}. The login decoy uses it with the same clock
+   * as its wait loop (#1586 A4).
+   *
+   * @param expiresAt attempt expiry; null falls back to {@link #TIMEOUT_MAX_SECONDS}
+   * @param clock time source for the remaining duration
+   * @return the wait request
+   */
+  public static AuthAttemptWaitRequest forExpiresAt(OffsetDateTime expiresAt, Clock clock) {
     if (expiresAt == null) {
       return new AuthAttemptWaitRequest(TIMEOUT_MAX_SECONDS, POLLING_SECONDS);
     }
-    long remaining = Duration.between(OffsetDateTime.now(), expiresAt).getSeconds();
+    long remaining = Duration.between(OffsetDateTime.now(clock), expiresAt).getSeconds();
     int timeout =
         (int) Math.min(TIMEOUT_MAX_SECONDS, Math.max(1, remaining + TIMEOUT_SLACK_SECONDS));
     if (timeout < POLLING_SECONDS) {

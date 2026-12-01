@@ -34,10 +34,12 @@ import java.util.regex.Pattern;
 import org.ezkey.admin.config.AdminRateLimitProperties;
 import org.ezkey.admin.config.TrustedProxyProperties;
 import org.ezkey.audit.util.ClientIpResolver;
+import org.ezkey.exception.AdminApiProblemCatalog;
 import org.ezkey.util.LogSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 
 /**
  * HTTP filter for applying rate limiting to admin authentication endpoints.
@@ -71,7 +73,9 @@ import org.springframework.http.HttpStatus;
  * <p><b>Response Behavior:</b>
  *
  * <ul>
- *   <li>HTTP 429 Too Many Requests when limit exceeded
+ *   <li>HTTP 429 Too Many Requests when limit exceeded, as {@code application/problem+json} of type
+ *       {@code https://ezkey.io/problems/admin/rate-limit-exceeded} with a fixed detail: the same
+ *       shape as the concurrent wait cap, so a client handles every 429 alike (#1603 N2)
  *   <li>HTTP 413 Payload Too Large when wait/cancel body exceeds the cap
  *   <li>Retry-After header with seconds to wait
  *   <li>Pass-through for non-targeted endpoints
@@ -96,6 +100,10 @@ public class AdminRateLimitFilter implements Filter {
   private static final String PASSWORDLESS_CANCEL_ENDPOINT_PATH =
       "/api/v1/admin/auth/passwordless-cancel";
   private static final String BACKSTOP_METRIC = "ezkey.rate_limit.backstop.rejected";
+
+  /** Fixed client-facing detail of every 429 this filter writes. */
+  public static final String RATE_LIMIT_DETAIL =
+      "Too many requests. Retry after the delay given in Retry-After.";
 
   private static final Pattern AUTH_ATTEMPT_ID_PATTERN =
       Pattern.compile("\"authAttemptId\"\\s*:\\s*(\\d+)");
@@ -232,9 +240,8 @@ public class AdminRateLimitFilter implements Filter {
 
       meterRegistry.counter("rate_limit.ip_blocked.total").increment();
 
-      res.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-      res.setHeader("Retry-After", String.valueOf(Math.max(1, retryAfter)));
       res.setHeader("X-Rate-Limit-Reason", "IP blocked due to too many failed attempts");
+      writeTooManyRequests(res, LOGIN_ENDPOINT_PATH, Math.max(1, retryAfter));
       return;
     }
 
@@ -247,11 +254,10 @@ public class AdminRateLimitFilter implements Filter {
 
       meterRegistry.counter("rate_limit.login_blocked.total", "endpoint", "login").increment();
 
-      res.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-      res.setHeader("Retry-After", String.valueOf(result.retryAfterSeconds));
       res.setHeader("X-Rate-Limit-Limit", String.valueOf(properties.getLogin().getRequests()));
       res.setHeader(
           "X-Rate-Limit-Window", String.valueOf(properties.getLogin().getWindowMinutes()));
+      writeTooManyRequests(res, LOGIN_ENDPOINT_PATH, result.retryAfterSeconds);
       return;
     }
 
@@ -262,8 +268,7 @@ public class AdminRateLimitFilter implements Filter {
               + " seconds",
           backstop.retryAfterSeconds);
       meterRegistry.counter(BACKSTOP_METRIC, "endpoint", "login").increment();
-      res.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-      res.setHeader("Retry-After", String.valueOf(backstop.retryAfterSeconds));
+      writeTooManyRequests(res, LOGIN_ENDPOINT_PATH, backstop.retryAfterSeconds);
       return;
     }
 
@@ -299,6 +304,10 @@ public class AdminRateLimitFilter implements Filter {
       return;
     }
 
+    String path =
+        req.getRequestURI().contains(PASSWORDLESS_CANCEL_ENDPOINT_PATH)
+            ? PASSWORDLESS_CANCEL_ENDPOINT_PATH
+            : PASSWORDLESS_WAIT_ENDPOINT_PATH;
     Integer authAttemptId = extractAuthAttemptId(body);
     HttpServletRequest requestToForward = new CachedBodyHttpServletRequest(req, body);
 
@@ -306,7 +315,7 @@ public class AdminRateLimitFilter implements Filter {
     String attemptBucketKey = passwordlessWaitBucketKey(authAttemptId, clientId);
     RateLimitResult attemptResult = checkPasswordlessWaitAttemptRateLimit(attemptBucketKey);
     if (!attemptResult.allowed) {
-      rejectWait(res, clientIdForLog, "passwordless-wait", attemptResult);
+      rejectWait(res, path, clientIdForLog, "passwordless-wait", attemptResult);
       return;
     }
 
@@ -317,14 +326,13 @@ public class AdminRateLimitFilter implements Filter {
               + " after {} seconds",
           backstop.retryAfterSeconds);
       meterRegistry.counter(BACKSTOP_METRIC, "endpoint", "passwordless-wait").increment();
-      res.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-      res.setHeader("Retry-After", String.valueOf(backstop.retryAfterSeconds));
+      writeTooManyRequests(res, path, backstop.retryAfterSeconds);
       return;
     }
 
     RateLimitResult ipResult = checkPasswordlessWaitIpRateLimit(clientId);
     if (!ipResult.allowed) {
-      rejectWait(res, clientIdForLog, "passwordless-wait-ip", ipResult);
+      rejectWait(res, path, clientIdForLog, "passwordless-wait-ip", ipResult);
       return;
     }
 
@@ -332,7 +340,11 @@ public class AdminRateLimitFilter implements Filter {
   }
 
   private void rejectWait(
-      HttpServletResponse res, String clientIdForLog, String endpoint, RateLimitResult result)
+      HttpServletResponse res,
+      String path,
+      String clientIdForLog,
+      String endpoint,
+      RateLimitResult result)
       throws IOException {
     logger.warn(
         "Rate limit exceeded for IP: {} path={} - Retry after {} seconds",
@@ -342,8 +354,6 @@ public class AdminRateLimitFilter implements Filter {
 
     meterRegistry.counter("rate_limit.login_blocked.total", "endpoint", endpoint).increment();
 
-    res.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-    res.setHeader("Retry-After", String.valueOf(result.retryAfterSeconds));
     AdminRateLimitProperties.PasswordlessWaitConfig config = properties.getPasswordlessWait();
     if ("passwordless-wait-ip".equals(endpoint)) {
       res.setHeader("X-Rate-Limit-Limit", String.valueOf(config.getIpRequests()));
@@ -352,6 +362,37 @@ public class AdminRateLimitFilter implements Filter {
       res.setHeader("X-Rate-Limit-Limit", String.valueOf(config.getRequests()));
       res.setHeader("X-Rate-Limit-Window", String.valueOf(config.getWindowMinutes()));
     }
+    writeTooManyRequests(res, path, result.retryAfterSeconds);
+  }
+
+  /**
+   * Writes a 429 problem detail with the same shape as the global exception handler's.
+   *
+   * <p>Every field is fixed: {@code path} is the matched endpoint, never the request URI, so the
+   * body echoes nothing the caller sent. Response headers must be set before this call.
+   *
+   * @param res HTTP response
+   * @param path matched endpoint path
+   * @param retryAfterSeconds value of the {@code Retry-After} header
+   * @throws IOException if the body cannot be written
+   */
+  private static void writeTooManyRequests(
+      HttpServletResponse res, String path, long retryAfterSeconds) throws IOException {
+    res.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+    res.setHeader("Retry-After", String.valueOf(retryAfterSeconds));
+    res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+    res.setCharacterEncoding(StandardCharsets.UTF_8.name());
+    res.getWriter()
+        .write(
+            "{\"type\":\""
+                + AdminApiProblemCatalog.TYPE_RATE_LIMIT_EXCEEDED
+                + "\",\"title\":\""
+                + AdminApiProblemCatalog.TITLE_TOO_MANY_REQUESTS
+                + "\",\"status\":429,\"detail\":\""
+                + RATE_LIMIT_DETAIL
+                + "\",\"path\":\""
+                + path
+                + "\"}");
   }
 
   private static boolean isLoginPath(String requestUri, String requestMethod) {

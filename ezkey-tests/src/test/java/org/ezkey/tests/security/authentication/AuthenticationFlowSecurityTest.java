@@ -18,9 +18,22 @@ import static org.ezkey.tests.util.RestAssuredTestConfig.configureForIntegration
 
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.ezkey.tests.config.GateC1RateLimitThresholds;
 import org.ezkey.tests.security.AbstractSecurityTest;
 import org.ezkey.tests.tags.TestTags;
@@ -876,6 +889,79 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
               "The authentication request is in a state that does not allow this operation.");
       assertThat(response.jsonPath().getString("type")).doesNotContain("auth-attempt-expired");
       assertThat(response.jsonPath().getString("detail")).doesNotContain("expired");
+    } catch (IllegalStateException e) {
+      org.junit.jupiter.api.Assumptions.assumeTrue(
+          false, "Admin token not available. Set EZKEY_ADMIN_TOKEN environment variable.");
+    }
+  }
+
+  /**
+   * Sixteen signed responds to one claimed attempt, released together (#1586 C5).
+   *
+   * <p>Respond locks the enrollment row, so the calls serialise: the first approves, the others see
+   * a finalized attempt. Exactly one 200 and fifteen 409 per round; never 401 nor 5xx. The default
+   * functional stack runs without rate limits; with them on, the per-attempt respond budget answers
+   * 429 after ownership instead of 409.
+   */
+  @Test
+  @DisplayName("16 parallel signed responds: one 200, fifteen 409, no 401 nor 5xx (#1586 C5)")
+  public void testParallelSignedRespondsApproveExactlyOnce() throws Exception {
+    final int rounds = 3;
+    final int parallel = 16;
+    try {
+      String adminToken = authTokenManager.getAdminToken();
+      configureForAdminApi(dockerStackConfig);
+      Integer integrationId = testDataFactory.createIntegration();
+      VerifiedEnrollmentFixture fixture = createVerifiedEnrollment(integrationId, adminToken);
+
+      HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+      ExecutorService pool = Executors.newFixedThreadPool(parallel);
+      try {
+        for (int round = 0; round < rounds; round++) {
+          configureForAdminApi(dockerStackConfig);
+          Integer authAttemptId = testDataFactory.createAuthAttempt(fixture.enrollmentId(), false);
+          PendingAttemptFixture pending = claimPendingAttempt(fixture, authAttemptId);
+          String signature =
+              cryptoApiClient.signData(
+                  pending.authAttemptProofToken() + "|true", fixture.deviceKeyPair().privateKey());
+          HttpRequest respond =
+              HttpRequest.newBuilder(
+                      URI.create(
+                          dockerStackConfig.getAuthApiUrl() + "/api/v1/auth-attempts/respond"))
+                  .timeout(Duration.ofSeconds(30))
+                  .header("Content-Type", "application/json")
+                  .POST(
+                      HttpRequest.BodyPublishers.ofString(
+                          "{\"authAttemptId\":"
+                              + authAttemptId
+                              + ",\"authAttemptAccepted\":true"
+                              + ",\"authAttemptProofTokenSignedByDevice\":\""
+                              + signature
+                              + "\"}"))
+                  .build();
+
+          CountDownLatch start = new CountDownLatch(1);
+          List<Future<Integer>> results = new ArrayList<>();
+          for (int i = 0; i < parallel; i++) {
+            results.add(
+                pool.submit(() -> {
+                  start.await();
+                  return client.send(respond, HttpResponse.BodyHandlers.discarding()).statusCode();
+                }));
+          }
+          start.countDown();
+          Map<Integer, Integer> statusCounts = new TreeMap<>();
+          for (Future<Integer> result : results) {
+            statusCounts.merge(result.get(60, TimeUnit.SECONDS), 1, Integer::sum);
+          }
+
+          assertThat(statusCounts)
+              .as("round %s status distribution", round)
+              .isEqualTo(Map.of(200, 1, 409, parallel - 1));
+        }
+      } finally {
+        pool.shutdownNow();
+      }
     } catch (IllegalStateException e) {
       org.junit.jupiter.api.Assumptions.assumeTrue(
           false, "Admin token not available. Set EZKEY_ADMIN_TOKEN environment variable.");

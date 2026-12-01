@@ -11,6 +11,7 @@
 package org.ezkey.config;
 
 import java.time.Clock;
+import org.ezkey.util.Sleeper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -30,5 +31,15 @@ public class EzkeyClockConfiguration {
   @Bean
   public Clock ezkeyClock() {
     return Clock.systemUTC();
+  }
+
+  /**
+   * Thread sleep used between wait polls. Tests replace it to advance a fake clock instead.
+   *
+   * @return the platform sleeper
+   */
+  @Bean
+  public Sleeper ezkeySleeper() {
+    return Thread::sleep;
   }
 }

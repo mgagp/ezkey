@@ -18,6 +18,7 @@ from ezkey_cli.utils.pagination_utils import (
     extract_page_content,
     is_paginated_response,
     SORTABLE_FIELDS,
+    ADMIN_API_MAX_PAGE_SIZE,
 )
 
 
@@ -146,12 +147,16 @@ class TestValidatePaginationOptions:
         validate_pagination_options(None, None, None, 'enrollment')
         # Should not raise any exception
 
-    def test_large_size_triggers_warning(self, capsys):
-        """Test large page size triggers warning but doesn't raise error."""
-        # This test verifies the warning is issued
-        # The actual warning display depends on OutputUtils which we'd need to mock
-        validate_pagination_options(0, 150, None, 'enrollment')
-        # Should not raise any exception
+    @pytest.mark.parametrize("size", [101, 150, 100000])
+    def test_size_above_admin_maximum_raises(self, size):
+        """A size above the Admin API maximum is refused before the call (#1586 E7)."""
+        with pytest.raises(click.BadParameter, match="Page size must be <= 100"):
+            validate_pagination_options(0, size, None, 'enrollment')
+
+    def test_size_at_admin_maximum_passes(self):
+        """The Admin API maximum itself is accepted."""
+        assert ADMIN_API_MAX_PAGE_SIZE == 100
+        validate_pagination_options(0, ADMIN_API_MAX_PAGE_SIZE, None, 'enrollment')
 
 
 class TestExtractPageContent:

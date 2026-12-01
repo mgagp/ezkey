@@ -32,8 +32,8 @@ import org.springframework.test.context.TestPropertySource;
  * Boots a minimal Auth API web surface (SecurityConfig + JavaMelody guard) to prove management-port
  * separation and JavaMelody report placement.
  *
- * <p>Auth SecurityConfig is {@code anyRequest().permitAll()}, so {@code /actuator/**} on the
- * management port is reachable without extra matchers (documented for operators).
+ * <p>Auth SecurityConfig uses an explicit allow-list for known auth routes and keeps {@code
+ * /actuator/**} reachable on the management port.
  */
 @SpringBootTest(
     classes = ManagementPortSeparationTest.TestApp.class,
@@ -67,7 +67,7 @@ class ManagementPortSeparationTest {
     assertThat(managementPort).isNotEqualTo(businessPort);
 
     assertThat(status("http://127.0.0.1:" + managementPort + "/actuator/health")).isEqualTo(200);
-    assertThat(status("http://127.0.0.1:" + businessPort + "/actuator/health")).isEqualTo(404);
+    assertThat(status("http://127.0.0.1:" + businessPort + "/actuator/health")).isIn(401, 403, 404);
 
     // JavaMelody filter on the business port refuses the report with 403 when
     // management-endpoint-monitoring-enabled=true.
@@ -76,6 +76,9 @@ class ManagementPortSeparationTest {
     // Report is the Actuator endpoint on the management port (permitAll / anyRequest).
     assertThat(status("http://127.0.0.1:" + managementPort + "/actuator/monitoring"))
         .isEqualTo(200);
+
+    // Unknown routes are no longer open by default on the business port.
+    assertThat(status("http://127.0.0.1:" + businessPort + "/internal/probe")).isIn(401, 403);
   }
 
   private int status(String url) throws Exception {

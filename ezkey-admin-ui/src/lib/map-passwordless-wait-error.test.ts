@@ -4,6 +4,8 @@ import '@/i18n';
 import { ApiError } from './api-client';
 import { getTranslatedApiError } from './api-error-i18n';
 import { mapPasswordlessWaitError } from './map-passwordless-wait-error';
+import enLogin from '@/locales/en/login.json';
+import frLogin from '@/locales/fr/login.json';
 
 const FALLBACK = 'fallback';
 const CONNECTION_LOST = 'connection lost';
@@ -128,5 +130,18 @@ describe('mapPasswordlessWaitError', () => {
       outcome: 'connectionLost',
       message: CONNECTION_LOST,
     });
+  });
+});
+
+describe('expired login copy (#1586 A9)', () => {
+  // A decoy and a real unanswered attempt both end as auth-expired: the copy must point at the
+  // username and the device without saying which one is wrong.
+  it.each([
+    ['en', enLogin.states.expired.message, /username/i, /device/i, /unknown|not found|does not exist/i],
+    ['fr', frLogin.states.expired.message, /nom d'utilisateur/i, /appareil/i, /inconnu|introuvable|n'existe pas/i],
+  ])('%s message stays generic', (_lng, message, nameHint, deviceHint, revealing) => {
+    expect(message).toMatch(nameHint);
+    expect(message).toMatch(deviceHint);
+    expect(message).not.toMatch(revealing);
   });
 });

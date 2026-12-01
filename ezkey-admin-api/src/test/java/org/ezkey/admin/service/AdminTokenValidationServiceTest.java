@@ -30,6 +30,7 @@ import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminLifecycleStatus;
 import org.ezkey.integration.domain.repository.AdminTokenRepository;
 import org.ezkey.security.SensitiveDataHasher;
+import org.ezkey.service.EntityEligibilityService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -66,12 +67,15 @@ class AdminTokenValidationServiceTest {
   @Mock private EzkeyAdmin admin;
 
   @Mock private Enrollment enrollment;
+  @Mock private EntityEligibilityService eligibilityService;
 
   private AdminTokenValidationService service;
 
   @BeforeEach
   void setUp() {
-    service = new AdminTokenValidationService(tokenRepository, rotationProperties);
+    service =
+        new AdminTokenValidationService(tokenRepository, rotationProperties, eligibilityService);
+    lenient().when(eligibilityService.isAdminOperational(admin)).thenReturn(true);
   }
 
   @Test
@@ -83,6 +87,18 @@ class AdminTokenValidationServiceTest {
     Optional<AdminToken> result = service.validateTokenWithRelations(TOKEN);
 
     assertThat(result).isEmpty();
+  }
+
+  @Test
+  @DisplayName("Should reject SESSION token when administrator is no longer operational")
+  void validateTokenWithRelations_shouldReturnEmpty_whenAdminIsInactive() {
+    stubFullyValidTokenWithPurpose(AdminTokenPurpose.SESSION);
+    when(eligibilityService.isAdminOperational(admin)).thenReturn(false);
+
+    Optional<AdminToken> result = service.validateTokenWithRelations(TOKEN);
+
+    assertThat(result).isEmpty();
+    verify(admin, never()).getEnrollment();
   }
 
   @Test

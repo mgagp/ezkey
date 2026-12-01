@@ -57,7 +57,8 @@ public record AuthAttemptRespondRequestDto(
      * The authentication attempt ID being responded to. Must reference a valid pending
      * authentication attempt.
      */
-    @Schema(
+    @NotNull
+        @Schema(
             description = "Authentication attempt ID being responded to",
             example = "123",
             requiredMode = RequiredMode.REQUIRED)

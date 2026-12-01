@@ -29,6 +29,7 @@ import { ENROLLMENT_BUCKET_PARAM, type EnrollmentDrilldownBucket } from '@/lib/d
 import { ApiError } from '@/lib/api-client';
 import { getTranslatedApiError, parseProblemParameters } from '@/lib/api-error-i18n';
 import { enrollmentDemoPresets, isDemoMode } from '@/lib/demo-mode';
+import { ADMIN_API_MAX_PAGE_SIZE, isEnrollmentBucketTruncated } from '@/lib/enrollment-bucket-cap';
 import {
   enrollmentNameField,
   enrollmentUserIdField,
@@ -477,7 +478,7 @@ export default function EnrollmentsPage() {
             search1({
               status: 'CREATED',
               page: 0,
-              size: 500,
+              size: ADMIN_API_MAX_PAGE_SIZE,
               sort: ['createdAt,DESC'],
               integrationId: integrationFilter ? parseInt(integrationFilter, 10) : undefined,
             } as Search1Params),
@@ -491,7 +492,7 @@ export default function EnrollmentsPage() {
             search1({
               status: 'BOUND',
               page: 0,
-              size: 500,
+              size: ADMIN_API_MAX_PAGE_SIZE,
               sort: ['createdAt,DESC'],
               integrationId: integrationFilter ? parseInt(integrationFilter, 10) : undefined,
             } as Search1Params),
@@ -506,7 +507,7 @@ export default function EnrollmentsPage() {
               status: 'INVALID',
               active: true,
               page: 0,
-              size: 500,
+              size: ADMIN_API_MAX_PAGE_SIZE,
               sort: ['createdAt,DESC'],
               integrationId: integrationFilter ? parseInt(integrationFilter, 10) : undefined,
             } as Search1Params),
@@ -521,7 +522,7 @@ export default function EnrollmentsPage() {
               status: 'REVOKED',
               active: true,
               page: 0,
-              size: 500,
+              size: ADMIN_API_MAX_PAGE_SIZE,
               sort: ['createdAt,DESC'],
               integrationId: integrationFilter ? parseInt(integrationFilter, 10) : undefined,
             } as Search1Params),
@@ -535,7 +536,7 @@ export default function EnrollmentsPage() {
             search1({
               status: 'INVALID',
               page: 0,
-              size: 500,
+              size: ADMIN_API_MAX_PAGE_SIZE,
               sort: ['createdAt,DESC'],
               integrationId: integrationFilter ? parseInt(integrationFilter, 10) : undefined,
             } as Search1Params),
@@ -549,7 +550,7 @@ export default function EnrollmentsPage() {
             search1({
               status: 'REVOKED',
               page: 0,
-              size: 500,
+              size: ADMIN_API_MAX_PAGE_SIZE,
               sort: ['createdAt,DESC'],
               integrationId: integrationFilter ? parseInt(integrationFilter, 10) : undefined,
             } as Search1Params),
@@ -581,17 +582,17 @@ export default function EnrollmentsPage() {
     return [];
   }, [bucketQueries, enrollmentBucket]);
 
-  const bucketTruncated =
-    (enrollmentBucket === 'inProgress'
-      && ((bucketQueries[0].data?.page?.totalElements ?? 0) > 500
-        || (bucketQueries[1].data?.page?.totalElements ?? 0) > 500))
-    || (enrollmentBucket === 'unavailable'
-      && ((bucketQueries[2].data?.page?.totalElements ?? 0) > 500
-        || (bucketQueries[3].data?.page?.totalElements ?? 0) > 500))
-    || (enrollmentBucket === 'invalid'
-      && (bucketQueries[4].data?.page?.totalElements ?? 0) > 500)
-    || (enrollmentBucket === 'revoked'
-      && (bucketQueries[5].data?.page?.totalElements ?? 0) > 500);
+  const bucketTruncated = isEnrollmentBucketTruncated(
+    enrollmentBucket === 'inProgress'
+      ? [bucketQueries[0].data, bucketQueries[1].data]
+      : enrollmentBucket === 'unavailable'
+        ? [bucketQueries[2].data, bucketQueries[3].data]
+        : enrollmentBucket === 'invalid'
+          ? [bucketQueries[4].data]
+          : enrollmentBucket === 'revoked'
+            ? [bucketQueries[5].data]
+            : [],
+  );
 
   const bucketSlice = useMemo(() => {
     const start = bucketPage * bucketPageSize;
@@ -874,7 +875,9 @@ export default function EnrollmentsPage() {
         </div>
 
         {enrollmentBucket && bucketTruncated && (
-          <Alert variant="warning">{t('list.bucketTruncationWarning')}</Alert>
+          <Alert variant="warning">
+            {t('list.bucketTruncationWarning', { cap: ADMIN_API_MAX_PAGE_SIZE })}
+          </Alert>
         )}
 
         {/* Table */}

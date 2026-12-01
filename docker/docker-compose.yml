@@ -11,6 +11,13 @@ x-buildkit: &buildkit
 x-container-tz: &container-tz
   TZ: ${TZ:-UTC}
 
+# Application containers never need Linux capabilities and must not acquire privileges.
+x-app-security: &app-security
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
 # OCI image revision (#814): full git SHA from OCI_IMAGE_REVISION (rolling upgrade exports it).
 # Admin API and Auth API images also set EZKEY_BUILD_REVISION from it: public instance-info
 # exposes the short SHA (gitShortSha, #1477). "unknown" is exposed as null.
@@ -55,6 +62,7 @@ services:
     restart: unless-stopped
 
   migration:
+    <<: *app-security
     build:
       <<: *ezkey-image-build
       target: migration
@@ -95,6 +103,7 @@ services:
     restart: "no"
 
   admin-api:
+    <<: *app-security
     build:
       <<: *ezkey-image-build
       target: admin-api
@@ -141,6 +150,7 @@ services:
       # recovery_primary = no enrollment secrets in logs; recovery codes only in the credentials file.
       EZKEY_ADMIN_MFA_BOOTSTRAP_CREDENTIALS_OUTPUT_MODE: ${EZKEY_ADMIN_MFA_BOOTSTRAP_CREDENTIALS_OUTPUT_MODE:-full}
       EZKEY_ADMIN_MFA_BOOTSTRAP_ENROLLMENT_EXPIRATION_HOURS: ${EZKEY_ADMIN_MFA_BOOTSTRAP_ENROLLMENT_EXPIRATION_HOURS:-24}
+      EZKEY_RUNTIME_REQUIRE_RATE_LIMITS: ${EZKEY_RUNTIME_REQUIRE_RATE_LIMITS:-false}
     volumes:
       - encryption-secrets:/etc/ezkey
       - bootstrap-artifacts:/var/lib/ezkey/bootstrap
@@ -159,6 +169,7 @@ services:
       retries: 5
 
   auth-api:
+    <<: *app-security
     build:
       <<: *ezkey-image-build
       target: auth-api
@@ -190,6 +201,7 @@ services:
       EZKEY_ORGANIZATION_ABOUT_URL: ${EZKEY_ORGANIZATION_ABOUT_URL:-}
       # Always a valid Duration. Empty host value would fail Spring bind.
       EZKEY_ENCRYPTION_KEYSET_BOOTSTRAP_WAIT: ${EZKEY_ENCRYPTION_KEYSET_BOOTSTRAP_WAIT:-PT90S}
+      EZKEY_RUNTIME_REQUIRE_RATE_LIMITS: ${EZKEY_RUNTIME_REQUIRE_RATE_LIMITS:-false}
     volumes:
       # Auth API is Internet-facing — do not mount bootstrap-artifacts (Global Admin secrets).
       - encryption-secrets:/etc/ezkey
@@ -207,6 +219,7 @@ services:
       retries: 5
 
   integration-api:
+    <<: *app-security
     build:
       <<: *ezkey-image-build
       target: integration-api
@@ -231,6 +244,7 @@ services:
       # See admin-api MANAGEMENT_SERVER_ADDRESS comment (#905 Patrick M1).
       MANAGEMENT_SERVER_ADDRESS: "0.0.0.0"
       EZKEY_ENCRYPTION_KEYSET_BOOTSTRAP_WAIT: ${EZKEY_ENCRYPTION_KEYSET_BOOTSTRAP_WAIT:-PT90S}
+      EZKEY_RUNTIME_REQUIRE_RATE_LIMITS: ${EZKEY_RUNTIME_REQUIRE_RATE_LIMITS:-false}
     volumes:
       - encryption-secrets:/etc/ezkey
     ports:
@@ -248,6 +262,7 @@ services:
       retries: 5
 
   demo-device:
+    <<: *app-security
     build:
       <<: *ezkey-image-build
       target: demo-device
@@ -278,6 +293,7 @@ services:
       retries: 3
 
   crypto-api:
+    <<: *app-security
     build:
       <<: *ezkey-image-build
       target: crypto-api
@@ -318,6 +334,7 @@ services:
       retries: 3
 
   demo-login:
+    <<: *app-security
     # Demo Login (#1430): a small web app that signs its users in with Ezkey through the
     # TypeScript SDK. Node, no JVM; users and sessions in a SQLite file on the volume.
     # After creating an integration and an API key in the Admin UI:
@@ -349,6 +366,7 @@ services:
     restart: on-failure:3
 
   bootstrap-init:
+    <<: *app-security
     build:
       context: ..
       dockerfile: docker/bootstrap-init/Dockerfile

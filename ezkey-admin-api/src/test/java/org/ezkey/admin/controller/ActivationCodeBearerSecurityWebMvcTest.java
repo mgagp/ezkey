@@ -68,6 +68,7 @@ import org.ezkey.integration.domain.repository.TenantRepository;
 import org.ezkey.integration.mapper.IntegrationControllerMapper;
 import org.ezkey.integration.service.IntegrationService;
 import org.ezkey.security.SensitiveDataHasher;
+import org.ezkey.service.EntityEligibilityService;
 import org.ezkey.signature.Ed25519KeyPair;
 import org.ezkey.signature.SignatureService;
 import org.junit.jupiter.api.AfterEach;
@@ -428,7 +429,8 @@ class ActivationCodeBearerSecurityWebMvcTest {
     @Bean
     @Primary
     AdminTokenValidationService adminTokenValidationService(AdminTokenRepository repository) {
-      return new AdminTokenValidationService(repository, new AdminTokenRotationProperties());
+      return new AdminTokenValidationService(
+          repository, new AdminTokenRotationProperties(), new EntityEligibilityService());
     }
 
     @Bean

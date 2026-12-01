@@ -61,6 +61,8 @@ Exceptions to RFC 9457:
 | Wrong code entered on device | 400 | `authentication/challenge-mismatch` | `login_mfa_challenge_mismatch` (#1465). |
 | Integration name duplicate | 400 | `admin/invalid-argument` | as applicable. |
 | System tenant update | 400 | `tenant/not-allowed` | optional. |
+| Paginated list with `size` above 100 | 400 | `admin/page-size-exceeded` (`parameters.maximum`, `parameters.requested`) | none (#1586 E1). |
+| JSON-capable request body above 256 KiB | 413 | `resource/payload-too-large` (servlet filter, before the controller) | none (#1586 D1). |
 | Delete integration with enrollments | 409 | `integration/delete-has-enrollments` | optional. |
 | Auth attempt already terminal | 409 | `auth-attempt/conflict` | optional. |
 | Encryption key rotate with pending key | 409 | legacy Problem Details (being aligned with ADR-0003) | audited. |

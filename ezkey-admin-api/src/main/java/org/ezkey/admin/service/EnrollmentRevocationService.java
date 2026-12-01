@@ -175,7 +175,7 @@ public class EnrollmentRevocationService {
     enrollment.setActive(false);
     enrollment.setRevokedAt(OffsetDateTime.now());
     enrollment.setRevokedByAdminId(principal.adminId());
-    enrollmentRepository.save(enrollment);
+    enrollmentRepository.saveAndFlush(enrollment);
 
     invalidateAdminTokensIfAdminEnrollment(enrollment);
 
@@ -254,7 +254,7 @@ public class EnrollmentRevocationService {
     enrollment.setActive(false);
     enrollment.setDeactivatedAt(OffsetDateTime.now());
     enrollment.setDeactivatedByAdminId(principal.adminId());
-    enrollmentRepository.save(enrollment);
+    enrollmentRepository.saveAndFlush(enrollment);
 
     invalidateAdminTokensIfAdminEnrollment(enrollment);
 
@@ -424,7 +424,7 @@ public class EnrollmentRevocationService {
       enrollment.setActive(false);
       enrollment.setRevokedAt(OffsetDateTime.now());
       enrollment.setRevokedByAdminId(principal.adminId());
-      enrollmentRepository.save(enrollment);
+      enrollmentRepository.saveAndFlush(enrollment);
 
       invalidateAdminTokensIfAdminEnrollment(enrollment);
       revokedCount++;
@@ -519,7 +519,7 @@ public class EnrollmentRevocationService {
       enrollment.setActive(false);
       enrollment.setDeactivatedAt(OffsetDateTime.now());
       enrollment.setDeactivatedByAdminId(principal.adminId());
-      enrollmentRepository.save(enrollment);
+      enrollmentRepository.saveAndFlush(enrollment);
 
       invalidateAdminTokensIfAdminEnrollment(enrollment);
       deactivatedCount++;
@@ -739,6 +739,12 @@ public class EnrollmentRevocationService {
    *
    * <p>This method is a no-op if the enrollment does not belong to any administrator (i.e., it is a
    * regular user enrollment for a non-system integration).
+   *
+   * <p><b>Lock order:</b> callers flush the enrollment update before this sweep, so the enrollment
+   * row is locked before the token rows. Session issuance ({@code
+   * AdminAuthService#requireCurrentlyOperationalAdmin}) locks the enrollment before it rotates the
+   * administrator's tokens; with the update left to commit time, the two paths formed a cycle
+   * (40P01) and a session issued meanwhile escaped the sweep (#1586 B-S1). — Coordination
    *
    * @param enrollment the enrollment that was just revoked or deactivated
    */

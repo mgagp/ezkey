@@ -667,18 +667,25 @@ class ApiClient:
     if enrollments_resp:
       stats["enrollments"] = self._extract_total_elements(enrollments_resp)
 
-    # Get auth attempts (24h)
-    auth_attempts_resp = self.get_auth_attempts(size=1000, hours=24)
+    # Auth attempts (24h): totals from totalElements, never from a page of rows, because the
+    # Admin API serves at most 100 rows per page (#1586 E7).
+    created_after_24h = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+    auth_attempts_resp = self.get_auth_attempts_list(size=1, created_after=created_after_24h)
     if self.last_auth_error:
       return None
     if auth_attempts_resp:
-      total = self._extract_total_elements(auth_attempts_resp)
-      stats["auth_attempts_24h"] = total
+      stats["auth_attempts_24h"] = self._extract_total_elements(auth_attempts_resp)
 
-      # Count failed attempts
-      content = auth_attempts_resp.get("content", [])
-      failed = sum(1 for attempt in content if attempt.get("status") in ["REJECTED", "EXPIRED", "FAILED"])
-      stats["auth_failed_24h"] = failed
+    for failed_status in ("REJECTED", "EXPIRED"):
+      failed_resp = self.get_auth_attempts_list(
+          size=1,
+          status=failed_status,
+          created_after=created_after_24h
+      )
+      if self.last_auth_error:
+        return None
+      if failed_resp:
+        stats["auth_failed_24h"] += self._extract_total_elements(failed_resp)
 
     return stats
 

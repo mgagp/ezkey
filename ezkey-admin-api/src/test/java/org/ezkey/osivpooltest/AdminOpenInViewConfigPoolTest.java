@@ -24,6 +24,8 @@ import javax.sql.DataSource;
 import org.ezkey.admin.config.AdminOpenInViewConfig;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -39,8 +41,9 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Proves why the send route leaves open-in-view: with a pool of one connection, a request that read
- * the database and then waits on a slow connector must leave the connection free for others.
+ * Proves why the send route and the waiting auth routes leave open-in-view: with a pool of one
+ * connection, a request that read the database and then waits (on a slow connector, a device or a
+ * response floor) must leave the connection free for others (#1206, #1603).
  *
  * <p>In its own package, so the Admin API's component scan and the test slices' configuration
  * search do not pick up its nested classes.
@@ -110,6 +113,19 @@ class AdminOpenInViewConfigPoolTest {
     assertThat(connectionFreeDuringSlowCall("/api/v1/enrollments/7/other")).isFalse();
   }
 
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "/api/v1/admin/auth/login",
+        "/api/v1/admin/auth/passwordless-wait",
+        "/api/v1/admin/auth/passwordless-cancel",
+        "/api/v1/auth-attempts/7/wait"
+      })
+  @DisplayName("waiting and padded auth routes leave the connection free while they wait")
+  void waitingRoutesHoldNoConnection(String path) throws Exception {
+    assertThat(connectionFreeDuringSlowCall(path)).isTrue();
+  }
+
   /** Reads the database in a transaction, then waits as a slow connector would. */
   @RestController
   static class SlowController {
@@ -127,8 +143,16 @@ class AdminOpenInViewConfigPoolTest {
       release = new CountDownLatch(1);
     }
 
-    @PostMapping({"/api/v1/enrollments/{id}/qr-delivery", "/api/v1/enrollments/{id}/other"})
-    void slow(@PathVariable("id") Integer id) throws InterruptedException {
+    @PostMapping({
+      "/api/v1/enrollments/{id}/qr-delivery",
+      "/api/v1/enrollments/{id}/other",
+      "/api/v1/admin/auth/login",
+      "/api/v1/admin/auth/passwordless-wait",
+      "/api/v1/admin/auth/passwordless-cancel",
+      "/api/v1/auth-attempts/{id}/wait"
+    })
+    void slow(@PathVariable(value = "id", required = false) Integer id)
+        throws InterruptedException {
       tx.executeWithoutResult(_ -> entityManager.createNativeQuery("SELECT 1").getSingleResult());
       reachedSlowCall.countDown();
       release.await(5, TimeUnit.SECONDS);

@@ -127,8 +127,8 @@ class OpenApiContractCustomizerTest {
   }
 
   @Test
-  @DisplayName("Login 429 JSON body is stripped to match the empty filter response")
-  void adminLogin_tooManyRequests_emptyBodyAndRetryAfter() {
+  @DisplayName("Login 429 is ProblemDetail with Retry-After, like the filter and the wait cap")
+  void adminLogin_tooManyRequests_problemDetailAndRetryAfter() {
     OpenAPI openApi = new OpenAPI();
     Operation login = new Operation();
     ApiResponses responses = new ApiResponses();
@@ -153,7 +153,9 @@ class OpenApiContractCustomizerTest {
 
     ApiResponse tooMany =
         openApi.getPaths().get("/api/v1/admin/auth/login").getPost().getResponses().get("429");
-    assertThat(tooMany.getContent()).isNull();
+    assertThat(tooMany.getContent()).containsOnlyKeys("application/problem+json");
+    assertThat(tooMany.getContent().get("application/problem+json").getSchema().get$ref())
+        .isEqualTo("#/components/schemas/ProblemDetail");
     assertThat(tooMany.getHeaders()).containsKey("Retry-After");
   }
 

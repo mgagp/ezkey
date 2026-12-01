@@ -34,6 +34,7 @@ import org.ezkey.exception.auth.AuthAttemptRequestFailedException;
 import org.ezkey.exception.auth.AuthAttemptStateConflictException;
 import org.ezkey.exception.auth.AuthRespondRateLimitExceededException;
 import org.ezkey.exception.auth.IntegrationSigningUnavailableException;
+import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.ezkey.signature.SignatureService;
 import org.ezkey.util.LogSanitizer;
 import org.slf4j.Logger;
@@ -121,6 +122,7 @@ public class AuthAttemptRespondService {
   private final ObjectProvider<AuthRespondOwnershipRateLimiter> ownershipRateLimiter;
 
   private final AuthAttemptEnrollmentAlert enrollmentAlert;
+  private final IntegrationRepository integrationRepository;
 
   /**
    * Constructs the respond service with required dependencies.
@@ -141,7 +143,8 @@ public class AuthAttemptRespondService {
       AuthAttemptTxHelper authAttemptTxHelper,
       AuditLogService auditLogService,
       ObjectProvider<AuthRespondOwnershipRateLimiter> ownershipRateLimiter,
-      AuthAttemptEnrollmentAlert enrollmentAlert) {
+      AuthAttemptEnrollmentAlert enrollmentAlert,
+      IntegrationRepository integrationRepository) {
     this.authAttemptRepository = authAttemptRepository;
     this.enrollmentRepository = enrollmentRepository;
     this.authAttemptTxHelper = authAttemptTxHelper;
@@ -149,6 +152,7 @@ public class AuthAttemptRespondService {
     this.auditLogService = auditLogService;
     this.ownershipRateLimiter = ownershipRateLimiter;
     this.enrollmentAlert = enrollmentAlert;
+    this.integrationRepository = integrationRepository;
   }
 
   /**
@@ -323,12 +327,23 @@ public class AuthAttemptRespondService {
    * <p>This method ensures the enrollment exists and contains the necessary cryptographic keys for
    * validation.
    *
+   * <p><b>Locking:</b> only the enrollment row is locked ({@code FOR UPDATE} through {@link
+   * EnrollmentRepository#findByIdForRespondUpdate}), so a concurrent revocation waits for this
+   * transaction or is seen by it. The integration and its tenant are re-read without a lock: a
+   * deactivation committed after this read does not block the approval. No stricter guarantee
+   * ({@code FOR SHARE} on those rows) was requested.
+   *
+   * <p><b>Administrator enrollments:</b> they belong to the system integration, so {@code
+   * integration.getTenant()} is the system tenant, not the tenant of a Tenant Admin. Deactivating
+   * that administrator's tenant is enforced at session issuance in the Admin API ({@code
+   * AdminAuthService#requireCurrentlyOperationalAdmin}), not here. — Coordination
+   *
    * @param authAttempt the authentication attempt
    * @return the validated enrollment
    */
   private Enrollment validateEnrollment(AuthAttempt authAttempt) {
     Optional<Enrollment> enrollmentOpt =
-        enrollmentRepository.findById(authAttempt.getEnrollmentId());
+        enrollmentRepository.findByIdForRespondUpdate(authAttempt.getEnrollmentId());
     if (enrollmentOpt.isEmpty()) {
       logger.warn(
           "Respond refused: enrollment {} not found for auth attempt {} (client → 409"
@@ -339,6 +354,21 @@ public class AuthAttemptRespondService {
           "Cannot respond to authentication attempt: enrollment not found");
     }
     Enrollment enrollment = enrollmentOpt.get();
+    var integration = integrationRepository.findById(enrollment.getIntegrationId()).orElse(null);
+    boolean operational =
+        enrollment.getStatus() == org.ezkey.enrollment.domain.EnrollmentStatus.VERIFIED
+            && Boolean.TRUE.equals(enrollment.getActive())
+            && integration != null
+            && integration.isOperational()
+            && integration.getTenant() != null
+            && Boolean.TRUE.equals(integration.getTenant().getActive());
+    if (!operational) {
+      logger.warn(
+          "Respond refused: enrollment or integration is no longer operational for auth attempt {}",
+          authAttempt.getAuthAttemptId());
+      throw new AuthAttemptStateConflictException(
+          "Cannot respond to authentication attempt: enrollment not operational");
+    }
 
     // Validate device public key — missing key: generic 409, no INVALID (#895 Patrick M2 / #912)
     String devicePublicKey = enrollment.getDevicePublicKey();
@@ -579,7 +609,7 @@ public class AuthAttemptRespondService {
             ? authAttempt.getAuthAttemptProofToken()
             : "";
     Optional<Enrollment> enrollmentOpt =
-        enrollmentRepository.findById(authAttempt.getEnrollmentId());
+        enrollmentRepository.findByIdForRespondUpdate(authAttempt.getEnrollmentId());
     if (enrollmentOpt.isEmpty()) {
       logger.warn(
           "Respond FAILED path: enrollment {} missing for auth attempt {} (client → 409"

@@ -74,6 +74,12 @@ jobs:
           chmod +x scripts/metro-adb-selftest.sh scripts/lib/metro-adb.sh
           ./scripts/metro-adb-selftest.sh
 
+      - name: Release identity gate self-test
+        working-directory: ezkey_mobile
+        run: |
+          chmod +x scripts/assert-release-identity.sh scripts/assert-release-identity.test.sh
+          ./scripts/assert-release-identity.test.sh
+
       - name: Play internal upload script self-test
         working-directory: ezkey_mobile
         run: |

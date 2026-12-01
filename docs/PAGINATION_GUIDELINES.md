@@ -6,6 +6,16 @@ This document describes the standardized approach for implementing pagination an
 
 **Admin API policy:** Operator **list** and **search** endpoints are paginated (`Pageable` → `Page<T>`). Do not add unpaginated full-`List` responses for Admin console collection screens (tenants, API keys, encryption keys, re-encryption batches, and peers).
 
+**Admin API page-size contract (#1586 E1):** default `size` is 20 and the maximum is 100
+(`AdminPaginationConfig.MAX_PAGE_SIZE`, the single source). `size > 100` on any paginated Admin
+API read returns **400** `application/problem+json` with type
+`https://ezkey.io/problems/admin/page-size-exceeded` and `parameters` (`maximum`, `requested`).
+Reason: a silent clamp let a client mistake a truncated page for the whole set (campaign 09, C09).
+An omitted, zero, negative or non-numeric `size` keeps Spring Data's fallback to the endpoint
+default. The resolver clamp at 100 stays as a safety net only. Server-side pagination of the Admin
+UI combined enrollment buckets is deferred (P2 issue to come). Clients read totals from
+`page.totalElements`, never by counting a page of rows.
+
 ## Standard Pattern
 
 ### Controller Layer
@@ -32,7 +42,7 @@ public ResponseEntity<Page<EntityDto>> search(
 - `@ParameterObject` (SpringDoc) automatically documents `page`, `size`, and `sort` parameters in Swagger
 - Spring Boot automatically resolves `?page=0&size=20&sort=field,direction` into `Pageable`
 - No manual `PageRequest.of()` construction needed
-- No manual size validation needed (Spring handles it)
+- `size` above 100 is refused with 400 `page-size-exceeded` by `AdminPaginationConfig` (Admin API); do not add per-controller size checks
 
 ### Service Layer
 
@@ -134,24 +144,15 @@ GET /api/v1/entities?status=PENDING&page=0&size=10&sort=authAttemptId,asc
 
 ### Pageable Validation
 
-Spring Boot automatically validates `Pageable` parameters:
-- `page` must be >= 0
-- `size` must be > 0
+Spring Data resolves `Pageable` leniently: a negative `page` becomes 0, and a `size` below 1 or
+non-numeric falls back to the endpoint default.
 
-If custom validation is needed (e.g., max size limit), create a custom `Pageable` wrapper:
-
-```java
-public class ValidatedPageable {
-    @Min(0)
-    private int page;
-    
-    @Min(1)
-    @Max(100)
-    private int size;
-    
-    // ... getters, setters
-}
-```
+The Admin API maximum is enforced once, in `AdminPaginationConfig` (Admin API): an interceptor
+refuses `size > 100` on every handler that takes a `Pageable` (400 `page-size-exceeded`, see
+Overview), and the resolver clamp (`setMaxPageSize(100)`) remains as a safety net. Springdoc
+publishes `maximum: 100` and the 400 on each paginated operation through
+`AdminPageSizeOpenApiCustomizer`. Do not add a `ValidatedPageable` wrapper or per-endpoint
+`@Max` on `size`.
 
 **Note**: For nested validation, ensure `@Valid` is used correctly and that `@ExceptionHandler(MethodArgumentNotValidException.class)` handles nested validation errors properly.
 

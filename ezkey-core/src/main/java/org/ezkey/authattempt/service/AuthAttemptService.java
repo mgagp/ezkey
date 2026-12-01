@@ -617,11 +617,14 @@ public class AuthAttemptService {
    *   <li>{@code > 120} → clamped to 120
    * </ul>
    *
+   * <p>Public so the Admin API login decoy expires on the same rule as a real admin login attempt
+   * (#1586 A4).
+   *
    * @param requestedTtlSeconds optional per-request TTL from the initiator
    * @return applied TTL in seconds
    * @throws AuthAttemptCreateValidationException when the requested TTL is below 15
    */
-  int resolveAppliedTtlSeconds(Integer requestedTtlSeconds) {
+  public int resolveAppliedTtlSeconds(Integer requestedTtlSeconds) {
     if (requestedTtlSeconds != null && requestedTtlSeconds < REQUEST_TTL_MIN_SECONDS) {
       throw new AuthAttemptCreateValidationException(
           "ttlSeconds must be at least " + REQUEST_TTL_MIN_SECONDS);
@@ -662,7 +665,9 @@ public class AuthAttemptService {
    * @throws AuthAttemptStateConflictException if the authentication attempt is already in a final
    *     state
    */
-  @Transactional
+  // The conflict path writes nothing; without noRollbackFor it would mark a caller's transaction
+  // rollback-only, and a caller that treats the conflict as success then fails on commit (#1586 R2)
+  @Transactional(noRollbackFor = AuthAttemptStateConflictException.class)
   public AuthAttempt cancel(Integer authAttemptId) {
     // Conditional UPDATE — no read-modify-write race with approve/deny (#833 m1).
     int updated =
@@ -836,10 +841,13 @@ public class AuthAttemptService {
    * 6 is configured, it will be truncated to 6 with a trace log message. Challenge generation is
    * delegated to {@link SignatureService} to ensure cryptographic security using SecureRandom.
    *
+   * <p>Public so the Admin API login decoy draws its code from the same generator and digit count
+   * as a real attempt (#1586 A2).
+   *
    * @return the generated challenge code as an integer
    * @since 2025
    */
-  private Integer generateChallenge() {
+  public Integer generateChallenge() {
     int effectiveDigits = ezkeyCoreProperties.getAuthAttempt().getChallengeDigits();
 
     // Validate and truncate if necessary

@@ -30,7 +30,9 @@ tenant and integration management, enrollment lifecycle, and audit log chain. It
 | `ezkey.admin.recovery.codes-count` | — | `5` | optionnel |
 | `ezkey.admin.rate-limit.enabled` | — | `true` | optionnel |
 | `ezkey.admin-operations.rate-limit.enabled` | — | `true` | optionnel |
+| `ezkey.runtime.require-rate-limits` | `EZKEY_RUNTIME_REQUIRE_RATE_LIMITS` | `false` (Lightsail compose: `true`) | recommandé [prod] |
 | `ezkey.security.admin.max-global-admins` | — | `3` | optionnel |
+| `ezkey.security.admin.login-decoy-key` | `EZKEY_ADMIN_LOGIN_DECOY_KEY` | *(empty: derived from the audit HMAC key)* | optionnel |
 | `ezkey.admin.bootstrap.export.enabled` | — | `false` | optionnel |
 | `ezkey.trusted-proxies.required` | — | `false` | optionnel [prod] |
 | `ezkey.trusted-proxies.cidrs` | — | *(empty list)* | optionnel |
@@ -133,6 +135,25 @@ Cross-cutting families (device vs integration throughput vs admin sensitive ops 
 [rate-limit-baseline-policy.md](../product-docs/global/rate-limit-baseline-policy.md). Sections 5–7 below
 are the Admin API property detail.
 
+**Startup guard (`ezkey.runtime.require-rate-limits`, env `EZKEY_RUNTIME_REQUIRE_RATE_LIMITS`):**
+when `true`, the Admin API refuses to start if `ezkey.admin.rate-limit.enabled` or
+`ezkey.admin-operations.rate-limit.enabled` is `false` (Integration API: `ezkey.api-key.rate-limit.enabled`;
+Auth API: `ezkey.rate-limit.enabled`). An application the guard does not know logs a warning and
+is not checked. Default `false`; the Lightsail compose sets `true`, the local Docker stack `false`
+(`ezkey-tests/clean-start.sh` sets it from the stack mode). Read by `RateLimitDeploymentGuard`
+(`ezkey-core`), not a `@ConfigurationProperties` class (#1586 D4/D5).
+
+**Request body cap:** every POST, PUT or PATCH whose body may reach a JSON reader (JSON or
+`+json` in any letter case, or a missing or malformed `Content-Type`) is limited to 256 KiB
+(262144 bytes); a larger or chunked body over the cap gets `413` `application/problem+json` with
+type `https://ezkey.io/problems/resource/payload-too-large`. Not configurable; enforced by
+`RequestBodyLimitFilter` (`ezkey-core`) in the Admin, Integration and Auth APIs (#1586 D1).
+
+**Page size:** paginated reads default to 20 rows and serve at most 100
+(`AdminPaginationConfig.MAX_PAGE_SIZE`); `size > 100` gets `400` with type
+`https://ezkey.io/problems/admin/page-size-exceeded`. Not configurable; the former
+`spring.data.web.pageable.max-page-size` property is no longer set (#1586 E1/E2).
+
 ### 5. Admin Login Rate Limiting (`ezkey.admin.rate-limit.*`)
 
 **Description:** protects the admin login endpoint against brute-force. Applied by IP. Includes
@@ -217,7 +238,8 @@ M2M create/wait limits live on [ezkey-integration-api](../ezkey-integration-api/
 ### 8. Admin Security Limits (`ezkey.security.admin.*`)
 
 **Description:** hard caps on Global Admin and Tenant Admin count. Prevent accidental lockout
-(min floor) and excessive privilege proliferation (max cap).
+(min floor) and excessive privilege proliferation (max cap). Also holds the admin login response
+floor and the source of the login decoy key.
 
 **Defined in:** `AdminSecurityProperties`
 
@@ -227,6 +249,10 @@ M2M create/wait limits live on [ezkey-integration-api](../ezkey-integration-api/
 | `ezkey.security.admin.min-global-admins` | `int` | `1` | optionnel | Minimum active Global Admins; deactivation blocked below this floor. |
 | `ezkey.security.admin.max-tenant-admins-per-tenant` | `int` | `3` | optionnel | Maximum Tenant Admins per tenant. |
 | `ezkey.security.admin.min-tenant-admins-per-tenant` | `int` | `1` | optionnel | Minimum Tenant Admins per tenant; deactivation blocked below this floor. |
+| `ezkey.security.admin.login-response-floor-ms` | `long` | `250` | optionnel | Minimum time before `POST /api/v1/admin/auth/login` and `POST /api/v1/admin/auth/passwordless-cancel` answer, so a real pending login and the decoy for a refused one take the same time, on login (#1586 R4) and on cancel (#1586 R10). `0` disables it. See [`SECURITY_POSTURE.md`](../docs/SECURITY_POSTURE.md). |
+| `ezkey.security.admin.max-concurrent-waits` | `int` | `100` | optionnel | Maximum admin login waits (blocking `POST /api/v1/admin/auth/login`, `POST /api/v1/admin/auth/passwordless-wait`) running at once in this process. Each keeps a request thread for up to the auth-attempt TTL; the default is a third of `server.tomcat.threads.max=300`, so waits never take the threads other routes need. Beyond it: HTTP 429 `rate-limit-exceeded` with `Retry-After: 5`, decided on the request shape and client IP before any username or attempt lookup, so a decoy and a real account get the same refusal (the login floor still applies). Per process, like the rate-limit buckets. `0` disables it (#1603). See [`SECURITY_POSTURE.md`](../docs/SECURITY_POSTURE.md) § Waits and database connections. |
+| `ezkey.security.admin.max-concurrent-waits-per-ip` | `int` | `10` | optionnel | Same cap for one client IP (resolved through the trusted-proxy settings), so one source cannot take the whole global cap while a few administrators behind one NAT still can wait. `0` disables it (#1603). |
+| `ezkey.security.admin.login-decoy-key` | `String` (Base64) | *(empty)* | optionnel | Secret the login decoy key is derived from (HKDF-SHA256, decoy-specific label), Base64 of at least 32 bytes; env `EZKEY_ADMIN_LOGIN_DECOY_KEY`. Every admin-api replica must get the same value, so a decoy issued by one replica ends on another like a real attempt (#1586 R8). A value that does not decode to 32 bytes stops startup. Empty: derived from the audit HMAC key (`ezkey.audit.integrity.hmac-key-file`, shared by the replicas through the secrets volume); without an active audit key, a per-process key and a startup `WARN`. Never logged. Changing the source (replacing `audit-hmac.key` while this is empty, or setting, changing or clearing this value) changes the decoy key: decoys already issued answer `401` instead of waiting, once, for at most one auth-attempt TTL. Change it on every replica together. See [`docker/README-HA.md`](../docker/README-HA.md). |
 
 ---
 

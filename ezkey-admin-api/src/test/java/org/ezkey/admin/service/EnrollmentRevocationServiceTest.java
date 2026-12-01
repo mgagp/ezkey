@@ -122,7 +122,7 @@ class EnrollmentRevocationServiceTest {
       assertThat(enrollment.getActive()).isFalse();
       assertThat(enrollment.getRevokedAt()).isNotNull();
       assertThat(enrollment.getRevokedByAdminId()).isEqualTo(1);
-      verify(enrollmentRepository).save(enrollment);
+      verify(enrollmentRepository).saveAndFlush(enrollment);
       verify(auditLogService).log(any());
     }
 
@@ -148,7 +148,7 @@ class EnrollmentRevocationServiceTest {
               service.revoke(1, globalAdminPrincipal, "Valid reason here", clientContext, null))
           .isInstanceOf(SelfRevocationNotAllowedException.class);
 
-      verify(enrollmentRepository, never()).save(any());
+      verify(enrollmentRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -160,7 +160,7 @@ class EnrollmentRevocationServiceTest {
 
       service.revoke(1, globalAdminPrincipal, "Valid reason here", clientContext, null);
 
-      verify(enrollmentRepository, never()).save(any());
+      verify(enrollmentRepository, never()).saveAndFlush(any());
       verify(auditLogService, never()).log(any());
     }
   }
@@ -185,7 +185,7 @@ class EnrollmentRevocationServiceTest {
       assertThat(enrollment.getActive()).isFalse();
       assertThat(enrollment.getDeactivatedAt()).isNotNull();
       assertThat(enrollment.getDeactivatedByAdminId()).isEqualTo(1);
-      verify(enrollmentRepository).save(enrollment);
+      verify(enrollmentRepository).saveAndFlush(enrollment);
       verify(auditLogService).log(any());
     }
 
@@ -201,7 +201,7 @@ class EnrollmentRevocationServiceTest {
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("permanently revoked");
 
-      verify(enrollmentRepository, never()).save(any());
+      verify(enrollmentRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -217,7 +217,7 @@ class EnrollmentRevocationServiceTest {
               () -> service.deactivate(2, globalAdminPrincipal, "reason", clientContext, null))
           .isInstanceOf(SelfRevocationNotAllowedException.class);
 
-      verify(enrollmentRepository, never()).save(any());
+      verify(enrollmentRepository, never()).saveAndFlush(any());
     }
   }
 
@@ -279,7 +279,7 @@ class EnrollmentRevocationServiceTest {
                   10, globalAdminPrincipal, "Valid long reason here", clientContext, null))
           .isInstanceOf(SystemIntegrationRevocationException.class);
 
-      verify(enrollmentRepository, never()).save(any());
+      verify(enrollmentRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -313,10 +313,10 @@ class EnrollmentRevocationServiceTest {
       assertThat(enrollmentC.getActive()).isFalse();
       assertThat(enrollmentD.getStatus()).isEqualTo(EnrollmentStatus.REVOKED);
       assertThat(enrollmentD.getActive()).isFalse();
-      verify(enrollmentRepository).save(enrollmentA);
-      verify(enrollmentRepository).save(enrollmentB);
-      verify(enrollmentRepository).save(enrollmentC);
-      verify(enrollmentRepository).save(enrollmentD);
+      verify(enrollmentRepository).saveAndFlush(enrollmentA);
+      verify(enrollmentRepository).saveAndFlush(enrollmentB);
+      verify(enrollmentRepository).saveAndFlush(enrollmentC);
+      verify(enrollmentRepository).saveAndFlush(enrollmentD);
       verify(auditLogService).log(any());
     }
 
@@ -337,7 +337,7 @@ class EnrollmentRevocationServiceTest {
       assertThat(result.affectedCount()).isZero();
       assertThat(result.skippedCount()).isZero();
       assertThat(result.noOp()).isTrue();
-      verify(enrollmentRepository, never()).save(any());
+      verify(enrollmentRepository, never()).saveAndFlush(any());
       verify(auditLogService, never()).log(any());
     }
 
@@ -368,9 +368,9 @@ class EnrollmentRevocationServiceTest {
       assertThat(selfEnrollment.getStatus()).isEqualTo(EnrollmentStatus.VERIFIED);
       assertThat(inactiveVerified.getStatus()).isEqualTo(EnrollmentStatus.REVOKED);
       assertThat(created.getStatus()).isEqualTo(EnrollmentStatus.REVOKED);
-      verify(enrollmentRepository, never()).save(selfEnrollment);
-      verify(enrollmentRepository).save(inactiveVerified);
-      verify(enrollmentRepository).save(created);
+      verify(enrollmentRepository, never()).saveAndFlush(selfEnrollment);
+      verify(enrollmentRepository).saveAndFlush(inactiveVerified);
+      verify(enrollmentRepository).saveAndFlush(created);
     }
   }
 
@@ -393,7 +393,7 @@ class EnrollmentRevocationServiceTest {
                   10, globalAdminPrincipal, "Optional reason", clientContext, null))
           .isInstanceOf(SystemIntegrationRevocationException.class);
 
-      verify(enrollmentRepository, never()).save(any());
+      verify(enrollmentRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -423,8 +423,8 @@ class EnrollmentRevocationServiceTest {
       assertThat(enrollmentB.getStatus()).isEqualTo(EnrollmentStatus.VERIFIED);
       assertThat(enrollmentB.getActive()).isFalse();
       assertThat(enrollmentB.getDeactivatedByAdminId()).isEqualTo(1);
-      verify(enrollmentRepository).save(enrollmentA);
-      verify(enrollmentRepository).save(enrollmentB);
+      verify(enrollmentRepository).saveAndFlush(enrollmentA);
+      verify(enrollmentRepository).saveAndFlush(enrollmentB);
       verify(auditLogService).log(any());
     }
 
@@ -451,9 +451,9 @@ class EnrollmentRevocationServiceTest {
       assertThat(result.skippedCount()).isEqualTo(1);
       assertThat(result.noOp()).isFalse();
       assertThat(selfEnrollment.getActive()).isTrue();
-      verify(enrollmentRepository, never()).save(selfEnrollment);
+      verify(enrollmentRepository, never()).saveAndFlush(selfEnrollment);
       assertThat(otherEnrollment.getActive()).isFalse();
-      verify(enrollmentRepository).save(otherEnrollment);
+      verify(enrollmentRepository).saveAndFlush(otherEnrollment);
       verify(auditLogService).log(any());
     }
 
@@ -472,7 +472,7 @@ class EnrollmentRevocationServiceTest {
       assertThat(result.affectedCount()).isZero();
       assertThat(result.skippedCount()).isZero();
       assertThat(result.noOp()).isTrue();
-      verify(enrollmentRepository, never()).save(any());
+      verify(enrollmentRepository, never()).saveAndFlush(any());
       verify(auditLogService, never()).log(any());
     }
   }
