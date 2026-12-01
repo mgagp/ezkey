@@ -1218,6 +1218,55 @@ set -e
 assert_eq "$(read_http_error_verdict "$JM_REAL_CAP_OUT/health.json")" "GREEN" \
   "real thresholds: 15/16 errors on '/api/v\$/auth-attempts/\$/cancel POST' fall under the #1448 cap"
 
+# The same JavaMelody name exists on admin-api. The #1448 cap is integration-api only, so 93.75%
+# there stays RED while integration-api stays exempt (#1603).
+mk_cancel_both_fixture() {
+  cat >"$JM_FIXTURE/javamelody.curated.json" <<'EOF'
+{
+  "ranked": {
+    "admin-api": {
+      "http": [
+        { "name": "/api/v$/auth-attempts/$/cancel POST", "hits": 64, "mean": 12, "maximum": 33, "errorRatePct": 93.75 }
+      ],
+      "sql": []
+    },
+    "auth-api": { "http": [], "sql": [] },
+    "integration-api": {
+      "http": [
+        { "name": "/api/v$/auth-attempts/$/cancel POST", "hits": 64, "mean": 12, "maximum": 33, "errorRatePct": 93.75 }
+      ],
+      "sql": []
+    }
+  },
+  "perApp": {
+    "admin-api": { "errorHits": 0, "lastValue": { "waitingConnections": 0 } },
+    "auth-api": { "errorHits": 0, "lastValue": { "waitingConnections": 0 } },
+    "integration-api": { "errorHits": 0, "lastValue": { "waitingConnections": 0 } }
+  }
+}
+EOF
+}
+
+read_named_verdict() {
+  node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const c=(j.checks||[]).find((x)=>x.id===process.argv[2]); console.log(c?c.verdict:"MISSING");' "$1" "$2"
+}
+
+JM_BOTH_OUT="$TMP/jm-cap-both-apps"
+mk_cancel_both_fixture
+set +e
+node "$ROOT/scripts/stack-health-check.mjs" \
+  --output-dir "$JM_BOTH_OUT" \
+  --jm-dir "$JM_FIXTURE" \
+  --jm-ok 1 \
+  --thresholds "$ROOT/config/quality-gate/thresholds.json" \
+  --allowlist "$ROOT/config/quality-gate/log-allowlist.txt" \
+  >"$TMP/jm-cap-both-apps.log" 2>&1
+set -e
+assert_eq "$(read_named_verdict "$JM_BOTH_OUT/health.json" jm.admin-api.httpErrorPct)" "RED" \
+  "real thresholds: 15/16 errors on admin-api '/api/v\$/auth-attempts/\$/cancel POST' stay RED"
+assert_eq "$(read_named_verdict "$JM_BOTH_OUT/health.json" jm.integration-api.httpErrorPct)" "GREEN" \
+  "real thresholds: the same row on integration-api stays under the #1448 cap"
+
 # The `METHOD path` form (older collectors, hand-written fixtures) still matches.
 JM_METHOD_FIRST_OUT="$TMP/jm-cap-method-first"
 JM_CANCEL_NAME='POST /api/v1/auth-attempts/8f4e3f63-2b44-441f-a2ae-f56f68c8092b/cancel' mk_jm_fixture 93.75

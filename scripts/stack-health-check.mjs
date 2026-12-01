@@ -380,10 +380,10 @@ function scoreJavaMelody(jm, thr, checks) {
     const topHttpMax = maxOf(http, 'maximum');
     const topHttpErrRow = httpForErr.reduce(
       (best, row) =>
-        effectiveHttpErrorPct(row, expectedErrorCaps) > Number(best.errorRatePct || 0)
+        effectiveHttpErrorPct(row, expectedErrorCaps, app) > Number(best.errorRatePct || 0)
           ? {
               ...row,
-              errorRatePct: effectiveHttpErrorPct(row, expectedErrorCaps),
+              errorRatePct: effectiveHttpErrorPct(row, expectedErrorCaps, app),
             }
           : best,
       { errorRatePct: 0, hits: 0 },
@@ -530,6 +530,10 @@ function compileExpectedHttpErrorCaps(raw) {
     if (!Number.isFinite(perHits) || perHits <= 0) {
       throw new Error(`Invalid ${where}.perHits in thresholds: must be > 0`);
     }
+    const app = entry.app == null || entry.app === '' ? null : String(entry.app);
+    if (app && !APPS.includes(app)) {
+      throw new Error(`Invalid ${where}.app in thresholds: one of ${APPS.join(', ')}`);
+    }
     let regex;
     try {
       regex = new RegExp(pattern, 'i');
@@ -539,14 +543,16 @@ function compileExpectedHttpErrorCaps(raw) {
     return {
       regex,
       capPct: (maxErrors / perHits) * 100,
+      app,
     };
   });
 }
 
-function effectiveHttpErrorPct(row, expectedErrorCaps) {
+function effectiveHttpErrorPct(row, expectedErrorCaps, app) {
   const raw = Number(row?.errorRatePct || 0);
   if (!Number.isFinite(raw) || raw <= 0) return 0;
   for (const cap of expectedErrorCaps || []) {
+    if (cap.app && cap.app !== app) continue;
     if (httpRowMatches(cap.regex, row) && raw <= cap.capPct) {
       return 0;
     }

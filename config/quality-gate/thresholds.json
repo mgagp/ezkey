@@ -15,10 +15,11 @@
     },
     "httpErrorPctExpectedErrors": [
       {
+        "app": "integration-api",
         "pattern": "^POST /api/v1/auth-attempts/[^/]+/cancel$",
         "maxErrors": 15,
         "perHits": 16,
-        "justification": "ApiKeySecurityTest (#1448) intentionally drives concurrent cancel races where 409 is the documented contract. Cap expected 409s at 15/16 hits for this endpoint."
+        "justification": "ApiKeySecurityTest (#1448) intentionally drives concurrent cancel races where 409 is the documented contract. Cap expected 409s at 15/16 hits for this endpoint, on integration-api only: admin-api serves the same path and is not exempt (#1603)."
       }
     ],
     "httpRouteBands": [
