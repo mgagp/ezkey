@@ -13,6 +13,10 @@ if ! xcrun --find swift-format >/dev/null 2>&1; then
   echo "ios-lint: swift-format not found (install Xcode 16+)" >&2
   exit 2
 fi
+if ! command -v jq >/dev/null 2>&1; then
+  echo "ios-lint: jq not found (brew install jq); needed by the release identity guard" >&2
+  exit 2
+fi
 if ! command -v swiftlint >/dev/null 2>&1; then
   echo "ios-lint: swiftlint not found (brew install swiftlint)" >&2
   exit 2
@@ -33,12 +37,12 @@ swiftlint lint --strict --quiet "${FILES[@]}" || status=1
 
 # Release identity guard (#1330, iOS side of the Android Gradle guard): Debug is
 # org.ezkey.mobile.debug / "Ezkey Dev"; Release must stay org.ezkey.mobile / "Ezkey".
-identity="$(plutil -convert json -o - EzkeyMobile.xcodeproj/project.pbxproj | jq -r '
+identity="$(plutil -convert json -o - EzkeyMobile.xcodeproj/project.pbxproj 2>&1 | jq -r '
   .objects | to_entries | map(.value)
   | map(select(.isa == "XCBuildConfiguration"
       and .buildSettings.INFOPLIST_FILE == "EzkeyMobile/Info.plist"))
   | map("\(.name)=\(.buildSettings.PRODUCT_BUNDLE_IDENTIFIER)|\(.buildSettings.EZKEY_DISPLAY_NAME)")
-  | sort | join(" ")')"
+  | sort | join(" ")' 2>/dev/null || echo "unreadable project.pbxproj (merge conflict?)")"
 expected="Debug=org.ezkey.mobile.debug|Ezkey Dev Release=org.ezkey.mobile|Ezkey"
 plist_name="$(plutil -extract CFBundleDisplayName raw EzkeyMobile/Info.plist)"
 if [[ "$identity" != "$expected" || "$plist_name" != '$(EZKEY_DISPLAY_NAME)' ]]; then

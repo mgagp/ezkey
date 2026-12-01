@@ -7,8 +7,9 @@
 # Usage: scripts/ios-sync-report.sh [--since <sha>] [<target-ref>]   (default target: origin/main)
 # Tags per commit (a commit can carry several):
 #   ANDROID-NATIVE  android/**                        → port or record why iOS needs nothing
-#   IOS             ios/**                            → already on iOS (deps bump, fix)
-#   SHARED-TS       app/**, App.tsx, index.js         → runs on iOS as is: test it on the simulator
+#   IOS             ios/** except Podfile.lock        → iOS native change in the same commit
+#   SHARED-TS       app/**, App.tsx, index.js, app.json, RN/Babel/Metro config
+#                                                     → runs on iOS as is: test it on the simulator
 #   DEPS            package.json, yarn.lock, Pods     → yarn install, pod install, rebuild
 #   E2E             maestro/**                        → check appId / platform branches on iOS
 #   OTHER           tests, docs, scripts, licenses    → read only if the subject suggests it
@@ -23,7 +24,7 @@ TARGET="origin/main"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --since) SINCE="${2:?--since needs a sha}"; shift 2 ;;
-    -h|--help) sed -n '2,17p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) TARGET="$1"; shift ;;
   esac
 done
@@ -37,8 +38,10 @@ if [[ -z "$SINCE" ]]; then
 fi
 
 cd "$ROOT"
-git rev-parse --verify --quiet "$SINCE^{commit}" >/dev/null || {
-  echo "ios-sync-report: unknown commit $SINCE (git fetch?)" >&2; exit 2; }
+for ref in "$SINCE" "$TARGET"; do
+  git rev-parse --verify --quiet "$ref^{commit}" >/dev/null || {
+    echo "ios-sync-report: unknown commit or ref $ref (git fetch?)" >&2; exit 2; }
+done
 
 echo "iOS sync report: $(git rev-parse --short "$SINCE")..$TARGET ($(git rev-list --count "$SINCE..$TARGET") commits on the branch)"
 echo
@@ -49,8 +52,9 @@ while IFS= read -r sha; do
   files="$(git diff-tree --no-commit-id --name-only -r "$sha" -- . | sed 's#^ezkey_mobile/##')"
   tags=""
   grep -q '^android/' <<<"$files" && tags+=" ANDROID-NATIVE"
-  grep -q '^ios/' <<<"$files" && tags+=" IOS"
-  grep -qE '^(app/|App\.tsx$|index\.js$)' <<<"$files" && tags+=" SHARED-TS"
+  grep -v '^ios/Podfile\.lock$' <<<"$files" | grep -q '^ios/' && tags+=" IOS"
+  grep -qE '^(app/|App\.tsx$|index\.js$|app\.json$|(babel|metro|react-native)\.config\.js$)' <<<"$files" \
+    && tags+=" SHARED-TS"
   grep -qE '^(package\.json|yarn\.lock|ios/Podfile(\.lock)?|Gemfile(\.lock)?)$' <<<"$files" && tags+=" DEPS"
   grep -q '^maestro/' <<<"$files" && tags+=" E2E"
   [[ -z "$tags" ]] && tags=" OTHER"

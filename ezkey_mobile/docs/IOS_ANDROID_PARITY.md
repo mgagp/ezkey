@@ -21,14 +21,21 @@ PR, never by hand elsewhere. Procedure:
    && yarn test`, `yarn ios:lint`, `yarn ios:test`.
 3. Native dependency upgrades that touch stored data (Keychain, AsyncStorage): install the build of
    the previous sync on the simulator, enroll, install the new build over it, then approve and
-   clear-all. A fresh install does not prove an upgrade.
+   clear-all. A fresh install does not prove an upgrade. Both builds must share one bundle id, or
+   the second installs beside the first and finds nothing: build both in Debug with
+   `FORCE_BUNDLING=1` (JS embedded, no Metro) and the same `PRODUCT_BUNDLE_IDENTIFIER=...` override
+   on the `xcodebuild` command line.
 4. Clean-start stack, then the shared Maestro flows on the iOS Debug build (`pilot_enrollment_*`,
    `pilot_pending_*`, `ios_*`); the `ezkey-tests` `mobile-real-device-tests` profile creates the
-   enrollments and auth attempts and asserts their server status.
+   enrollments and auth attempts and asserts their server status. `yarn ios:test` reinstalls the Debug app
+   without embedded JS on the same simulator: reinstall the `FORCE_BUNDLING=1` build (or start
+   Metro) before the Maestro flows.
 5. Update the tables below and the line above in the same PR.
 
-Sync log: 2026-11-06 #1236 (language, sensitive screens); 2026-12-01 #1236 → `e4fe80f33`
-(Keychain 11 upgrade, proof-token-only bind, Debug identity, #1353, #1530, Maestro fixes).
+Sync log: 2026-11-06 #1236 (language, sensitive screens); 2026-12-01 #1627, `7308d9d90` → `e4fe80f33`
+(Keychain 11 upgrade, proof-token-only bind, Debug identity, #1353, #1530, Maestro fixes). Its `⚠`
+commits: #1330 ported (Debug identity); #1288 and #1544 (conscrypt, Ed25519 on old Android) need
+nothing, iOS verifies with CryptoKit; #1345 (Gradle wrapper pin) is Android build tooling.
 
 Legend: **=** same behavior · **≈** equivalent by a different mechanism (reason given) · **—** not
 applicable on this platform · **≠** accepted, intentional difference · **open** not proven yet.
