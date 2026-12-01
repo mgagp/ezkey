@@ -491,9 +491,24 @@ function compileHttpRouteBands(raw) {
   });
 }
 
+// JavaMelody names an HTTP row `path METHOD`, with digits and UUIDs replaced by `$`
+// (http-transform-pattern): `/api/v$/admin/auth/login POST`. Threshold patterns are written
+// `METHOD path`, with `v[^/]+` or `v1`; a row matches when any of these forms does (#1603).
+const HTTP_ROW_PATH_FIRST = /^(\/\S*)\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/i;
+
+function httpRowNameForms(name) {
+  const raw = String(name || '').trim();
+  const pathFirst = raw.match(HTTP_ROW_PATH_FIRST);
+  const methodFirst = pathFirst ? `${pathFirst[2].toUpperCase()} ${pathFirst[1]}` : raw;
+  return [...new Set([raw, methodFirst, methodFirst.replace(/\/v\$(?=\/)/g, '/v1')])];
+}
+
+function httpRowMatches(regex, row) {
+  return httpRowNameForms(row?.name).some((form) => regex.test(form));
+}
+
 function routeBandFor(row, routeBands) {
-  const name = String(row?.name || '');
-  return routeBands.find((band) => band.regex.test(name)) || null;
+  return routeBands.find((band) => httpRowMatches(band.regex, row)) || null;
 }
 
 function compileExpectedHttpErrorCaps(raw) {
@@ -531,9 +546,8 @@ function compileExpectedHttpErrorCaps(raw) {
 function effectiveHttpErrorPct(row, expectedErrorCaps) {
   const raw = Number(row?.errorRatePct || 0);
   if (!Number.isFinite(raw) || raw <= 0) return 0;
-  const name = String(row?.name || '');
   for (const cap of expectedErrorCaps || []) {
-    if (cap.regex.test(name) && raw <= cap.capPct) {
+    if (httpRowMatches(cap.regex, row) && raw <= cap.capPct) {
       return 0;
     }
   }

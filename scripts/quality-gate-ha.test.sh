@@ -1106,7 +1106,8 @@ C1_GUARD_RUN="$(sed -n 's/.*run dir: //p' "$C1_GUARD_OUT.log" | head -1)"
        [[ -n "${C1_GUARD_RUN:-}" ]] && cat "$C1_GUARD_RUN/phases/c1-rate-limit.log" 2>/dev/null || true; }
 
 # 14) JavaMelody expected-error cap for integration cancel:
-# <=15/16 stays GREEN; over-cap stays RED (no endpoint exclusion).
+# <=15/16 stays GREEN; over-cap stays RED (no endpoint exclusion). Rows use the names JavaMelody
+# really reports: `path METHOD`, digits and UUIDs replaced by `$` (http-transform-pattern).
 JM_THR="$TMP/jm-thresholds.json"
 cat >"$JM_THR" <<'EOF'
 {
@@ -1145,7 +1146,7 @@ mk_jm_fixture() {
     "integration-api": {
       "http": [
         {
-          "name": "POST /api/v1/auth-attempts/8f4e3f63-2b44-441f-a2ae-f56f68c8092b/cancel",
+          "name": "${JM_CANCEL_NAME:-/api/v\$/auth-attempts/\$/cancel POST}",
           "hits": 64,
           "mean": 12,
           "maximum": 33,
@@ -1202,25 +1203,57 @@ assert_eq "$jm_over_ec" "1" "over-cap cancel error rate still yields RED"
 jm_over_verdict="$(read_http_error_verdict "$JM_OVER_OUT/health.json")"
 assert_eq "$jm_over_verdict" "RED" "over-cap cancel error rate scores RED on jm.integration-api.httpErrorPct"
 
+# The #1448 exemption in the real thresholds matches the real JavaMelody name too.
+JM_REAL_CAP_OUT="$TMP/jm-cap-real-thresholds"
+mk_jm_fixture 93.75
+set +e
+node "$ROOT/scripts/stack-health-check.mjs" \
+  --output-dir "$JM_REAL_CAP_OUT" \
+  --jm-dir "$JM_FIXTURE" \
+  --jm-ok 1 \
+  --thresholds "$ROOT/config/quality-gate/thresholds.json" \
+  --allowlist "$ROOT/config/quality-gate/log-allowlist.txt" \
+  >"$TMP/jm-cap-real-thresholds.log" 2>&1
+set -e
+assert_eq "$(read_http_error_verdict "$JM_REAL_CAP_OUT/health.json")" "GREEN" \
+  "real thresholds: 15/16 errors on '/api/v\$/auth-attempts/\$/cancel POST' fall under the #1448 cap"
+
+# The `METHOD path` form (older collectors, hand-written fixtures) still matches.
+JM_METHOD_FIRST_OUT="$TMP/jm-cap-method-first"
+JM_CANCEL_NAME='POST /api/v1/auth-attempts/8f4e3f63-2b44-441f-a2ae-f56f68c8092b/cancel' mk_jm_fixture 93.75
+set +e
+node "$ROOT/scripts/stack-health-check.mjs" \
+  --output-dir "$JM_METHOD_FIRST_OUT" \
+  --jm-dir "$JM_FIXTURE" \
+  --jm-ok 1 \
+  --thresholds "$JM_THR" \
+  --allowlist "$ROOT/config/quality-gate/log-allowlist.txt" \
+  >"$TMP/jm-cap-method-first.log" 2>&1
+set -e
+assert_eq "$(read_http_error_verdict "$JM_METHOD_FIRST_OUT/health.json")" "GREEN" \
+  "15/16 errors on 'POST /api/v1/auth-attempts/<uuid>/cancel' fall under the cap"
+
 # 15) Per-route latency bands (#1603): long polls and floored login/cancel are scored on their
-# own bands and leave the global ones; httpErrorPct still sees them.
+# own bands and leave the global ones; httpErrorPct still sees them. Row names are the real
+# JavaMelody ones (`path METHOD`, `v$`); every band must produce its jm.*.route.* checks.
 mk_route_fixture() {
-  local wait_max="$1" login_mean="$2" wait_err="$3"
+  local wait_max="$1" login_mean="$2" wait_err="$3" cancel_mean="${4:-300}"
   cat >"$JM_FIXTURE/javamelody.curated.json" <<EOF
 {
   "ranked": {
     "admin-api": {
       "http": [
-        { "name": "POST /api/v\$/admin/auth/passwordless-wait", "hits": 40, "mean": 60000, "maximum": ${wait_max}, "errorRatePct": ${wait_err} },
-        { "name": "POST /api/v\$/admin/auth/login", "hits": 40, "mean": ${login_mean}, "maximum": 2000, "errorRatePct": 0 },
-        { "name": "GET /api/v\$/admin/tenants", "hits": 40, "mean": 50, "maximum": 400, "errorRatePct": 0 }
+        { "name": "/api/v\$/admin/auth/passwordless-wait POST", "hits": 40, "mean": 60000, "maximum": ${wait_max}, "errorRatePct": ${wait_err} },
+        { "name": "/api/v\$/admin/auth/login POST", "hits": 40, "mean": ${login_mean}, "maximum": 2000, "errorRatePct": 0 },
+        { "name": "/api/v\$/admin/auth/passwordless-cancel POST", "hits": 40, "mean": ${cancel_mean}, "maximum": 900, "errorRatePct": 0 },
+        { "name": "/api/v\$/admin/tenants GET", "hits": 40, "mean": 50, "maximum": 400, "errorRatePct": 0 }
       ],
       "sql": []
     },
     "auth-api": { "http": [], "sql": [] },
     "integration-api": {
       "http": [
-        { "name": "GET /api/v\$/auth-attempts/\$/wait", "hits": 40, "mean": 30000, "maximum": 121000, "errorRatePct": 0 }
+        { "name": "/api/v\$/auth-attempts/\$/wait GET", "hits": 40, "mean": 30000, "maximum": 121000, "errorRatePct": 0 }
       ],
       "sql": []
     }
@@ -1265,9 +1298,15 @@ assert_eq "$(read_check_verdict "$JM_ROUTE_OK/health.json" jm.integration-api.ro
   "route bands: integration /wait uses the long-poll band"
 assert_eq "$(read_check_verdict "$JM_ROUTE_OK/health.json" jm.admin-api.route.login.httpMean)" "GREEN" \
   "route bands: a 300 ms login mean is GREEN on the login band"
+assert_eq "$(read_check_verdict "$JM_ROUTE_OK/health.json" jm.admin-api.route.login.httpMax)" "GREEN" \
+  "route bands: the login band scores max too"
+assert_eq "$(read_check_verdict "$JM_ROUTE_OK/health.json" jm.admin-api.route.cancel.httpMean)" "GREEN" \
+  "route bands: a 300 ms passwordless-cancel mean is GREEN on the cancel band"
+assert_eq "$(read_check_verdict "$JM_ROUTE_OK/health.json" jm.admin-api.route.cancel.httpMax)" "GREEN" \
+  "route bands: the cancel band scores max too"
 
 JM_ROUTE_RED="$TMP/jm-route-red"
-mk_route_fixture 150000 1200 50
+mk_route_fixture 150000 1200 50 1100
 run_route_fixture "$JM_ROUTE_RED"
 assert_eq "$(read_check_verdict "$JM_ROUTE_RED/health.json" jm.admin-api.route.long-poll.httpMax)" "RED" \
   "route bands: a 150 s wait is RED on the long-poll band"
@@ -1275,6 +1314,8 @@ assert_eq "$(read_check_verdict "$JM_ROUTE_RED/health.json" jm.admin-api.route.l
   "route bands: a 1200 ms login mean is RED on the login band"
 assert_eq "$(read_check_verdict "$JM_ROUTE_RED/health.json" jm.admin-api.httpErrorPct)" "RED" \
   "route bands: httpErrorPct still applies to the long-poll route"
+assert_eq "$(read_check_verdict "$JM_ROUTE_RED/health.json" jm.admin-api.route.cancel.httpMean)" "RED" \
+  "route bands: a 1100 ms passwordless-cancel mean is RED on the cancel band"
 
 echo "passes=$pass fails=$fail"
 [[ "$fail" -eq 0 ]]
