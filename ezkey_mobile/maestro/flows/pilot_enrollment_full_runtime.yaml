@@ -23,6 +23,23 @@
     timeout: 30000
 - tapOn:
     id: "ezkey.e2e.home.fabAddEnrollment"
+## iOS debug build: the first tap low on the screen after a cold start can be lost (Release taps
+## fine, measured 2026-12-01). Tap again only on iOS and only when the wizard did not open.
+- extendedWaitUntil:
+    visible:
+      id: "ezkey.e2e.enrollmentWizard.screen"
+    timeout: 4000
+    optional: true
+- runFlow:
+    when:
+      platform: iOS
+      notVisible:
+        id: "ezkey.e2e.enrollmentWizard.screen"
+      visible:
+        id: "ezkey.e2e.home.fabAddEnrollment"
+    commands:
+      - tapOn:
+          id: "ezkey.e2e.home.fabAddEnrollment"
 - extendedWaitUntil:
     visible:
       id: "ezkey.e2e.enrollmentWizard.controlledBypassSeed"
@@ -34,7 +51,10 @@
 - waitForAnimationToEnd:
     timeout: 1500
 ## Same JSON as the enrollment QR (#1301 removed the legacy id|token|url seed).
-- inputText: '{"enrollmentProofToken":"${ENROLLMENT_PROOF_TOKEN}","authUrl":"${ENROLLMENT_AUTH_URL}"}'
+## Maestro's JS interpolation rejects two ${...} inside one JSON literal ("Missing close quote"):
+## build the seed with JSON.stringify, then type it.
+- evalScript: '${output.enrollmentSeed = JSON.stringify({enrollmentProofToken: ENROLLMENT_PROOF_TOKEN, authUrl: ENROLLMENT_AUTH_URL})}'
+- inputText: ${output.enrollmentSeed}
 - waitForAnimationToEnd:
     timeout: 1500
 # hideKeyboard fails on iOS (Maestro): Android keeps it, iOS taps a neutral header area (#1175).

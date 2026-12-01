@@ -31,7 +31,23 @@ status=0
 xcrun swift-format lint --strict "${FILES[@]}" || status=1
 swiftlint lint --strict --quiet "${FILES[@]}" || status=1
 
+# Release identity guard (#1330, iOS side of the Android Gradle guard): Debug is
+# org.ezkey.mobile.debug / "Ezkey Dev"; Release must stay org.ezkey.mobile / "Ezkey".
+identity="$(plutil -convert json -o - EzkeyMobile.xcodeproj/project.pbxproj | jq -r '
+  .objects | to_entries | map(.value)
+  | map(select(.isa == "XCBuildConfiguration"
+      and .buildSettings.INFOPLIST_FILE == "EzkeyMobile/Info.plist"))
+  | map("\(.name)=\(.buildSettings.PRODUCT_BUNDLE_IDENTIFIER)|\(.buildSettings.EZKEY_DISPLAY_NAME)")
+  | sort | join(" ")')"
+expected="Debug=org.ezkey.mobile.debug|Ezkey Dev Release=org.ezkey.mobile|Ezkey"
+plist_name="$(plutil -extract CFBundleDisplayName raw EzkeyMobile/Info.plist)"
+if [[ "$identity" != "$expected" || "$plist_name" != '$(EZKEY_DISPLAY_NAME)' ]]; then
+  echo "ios-lint: app identity drift (#1330): got '$identity', CFBundleDisplayName '$plist_name'" >&2
+  echo "ios-lint: expected '$expected', CFBundleDisplayName '\$(EZKEY_DISPLAY_NAME)'" >&2
+  status=1
+fi
+
 if [[ $status -eq 0 ]]; then
-  echo "ios-lint: ${#FILES[@]} Swift files clean (swift-format + SwiftLint, strict)"
+  echo "ios-lint: ${#FILES[@]} Swift files clean (swift-format + SwiftLint, strict); Release identity org.ezkey.mobile / Ezkey"
 fi
 exit $status

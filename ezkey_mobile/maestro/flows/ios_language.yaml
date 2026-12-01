@@ -1,9 +1,9 @@
 # Settings → Language (#1157): the choice applies at once, survives a cold start, and returns to the
-# phone's language on System default. The sync with iOS Settings → Ezkey → Language is in
+# phone's language on System default. The sync with iOS Settings → Ezkey Dev → Language is in
 # ios_language_system_settings.yaml. Debug build + Metro, no backend needed:
 #   maestro test maestro/flows/ios_language.yaml
 # Ends on System default (the app default).
-appId: org.ezkey.mobile
+appId: org.ezkey.mobile.debug
 ---
 - launchApp:
     stopApp: true

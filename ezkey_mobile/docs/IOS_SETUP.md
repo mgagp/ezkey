@@ -11,8 +11,8 @@ rewritten. Android remains the reference implementation.
 | React Native | 0.88.1 (`ios/` regenerated from the 0.88.1 template: Swift `AppDelegate` + `SceneDelegate`) |
 | Xcode | 27.0 (27A266a), iOS Simulator SDK 27.0 |
 | Minimum iOS | **15.5** (see *Platform support floor*) |
-| Bundle identifier | `org.ezkey.mobile` (same as Android `applicationId`) |
-| Display name | `Ezkey` |
+| Bundle identifier | Release `org.ezkey.mobile` (same as Android `applicationId`); Debug `org.ezkey.mobile.debug` (#1330, same as the Android debug package) |
+| Display name | Release `Ezkey`; Debug `Ezkey Dev` (`EZKEY_DISPLAY_NAME` build setting). `scripts/ios-lint.sh` fails if the Release identity drifts |
 | Marketing version | `MARKETING_VERSION` `0.2.0` (same as Android `versionName` / `package.json`; synced from the parent POM) |
 | Build number | `CURRENT_PROJECT_VERSION` `1` for the first `0.2.0` archive. Apple-only; not the Play `versionCode` |
 | Ruby | Homebrew Ruby 4.0 (macOS system Ruby 2.6 is too old) |
@@ -33,6 +33,11 @@ bundle install                 # CocoaPods into vendor/bundle
 cd ios && bundle exec pod install && cd ..
 ```
 
+`ios/.xcode.env.local` (gitignored, written by the RN CLI) pins `NODE_BINARY`. If it names a
+versioned Homebrew path (`/opt/homebrew/Cellar/node/<version>/bin/node`), the next `brew upgrade`
+breaks every build in the Hermes script phase (`node: No such file or directory`). Point it at the
+stable link: `export NODE_BINARY=/opt/homebrew/bin/node`.
+
 ## Run on the simulator
 
 ```bash
@@ -44,6 +49,10 @@ yarn ios                       # or open ios/EzkeyMobile.xcworkspace in Xcode (n
 No physical iPhone / Apple Developer account yet: iOS work is simulator-only. The simulator has no
 camera, so QR capture needs a real device later. The iOS 27 simulator on Apple Silicon *does* expose a
 working Secure Enclave, but the app deliberately uses a software key there (see *Native crypto*).
+
+The Debug build installs as `org.ezkey.mobile.debug` ("Ezkey Dev", #1330) next to a Release build
+(`org.ezkey.mobile`), each with its own data and Keychain items. Maestro flows target the Debug one.
+Catching up with Android: [IOS_ANDROID_PARITY.md](IOS_ANDROID_PARITY.md) § *Sync with Android*.
 
 ## Platform support floor
 
@@ -156,7 +165,7 @@ Reinstall-purge probe on the real Keychain service (skipped by default):
 ```bash
 P='-only-testing:EzkeyMobileTests/EzkeyReinstallPurgeProbeTests'
 TEST_RUNNER_EZKEY_PURGE_PROBE=seed  xcodebuild test <same args> $P
-xcrun simctl uninstall booted org.ezkey.mobile
+xcrun simctl uninstall booted org.ezkey.mobile.debug
 TEST_RUNNER_EZKEY_PURGE_PROBE=check xcodebuild test <same args> $P
 ```
 
