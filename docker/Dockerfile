@@ -4,7 +4,7 @@
 # External bases use tag@sha256 of the multi-arch index (not a single-platform
 # manifest) so Dependabot can keep bumping the tag and the digest together.
 # Stage 1: Build all modules with Maven
-FROM maven:3.9-eclipse-temurin-25@sha256:93b8a14ea2f412782e4e842651273b4d903e35cc496284f178fbbe2d67d00976 AS build
+FROM maven:3.10.0-eclipse-temurin-27@sha256:a83dca2f65c72ace081f55a63231adbd6d88741caa4fdc68f7d5c9e450d1070c AS build
 WORKDIR /build
 # HTTPS_PROXY-aware Maven wrapper (build stage only): docker/README.md § Building behind an HTTPS proxy
 COPY docker/mvn-proxy.sh /usr/local/bin/mvn-proxy
