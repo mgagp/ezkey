@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta property="og:title" content="Monthly digest: November 2026 in review — Ezkey">
-    <meta property="og:description" content="A supervised security review of the public alpha, login waits that release the database, and a plainer way in by email and a reference login.">
+    <meta property="og:description" content="A supervised security review of the public alpha, and a plainer way in: email invitations, operators inviting evaluators, and a reference login.">
     <meta property="og:url" content="https://ezkey.org/monthly-digest-2026-11.html">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Ezkey">
@@ -12,14 +12,14 @@
     <meta property="og:locale" content="en_US">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Monthly digest: November 2026 in review — Ezkey">
-    <meta name="twitter:description" content="A supervised security review of the public alpha, login waits that release the database, and a plainer way in by email and a reference login.">
+    <meta name="twitter:description" content="A supervised security review of the public alpha, and a plainer way in: email invitations, operators inviting evaluators, and a reference login.">
     <meta name="twitter:image" content="https://ezkey.org/logo.svg">
     <link rel="canonical" href="https://ezkey.org/monthly-digest-2026-11.html">
     <link rel="alternate" hreflang="en" href="https://ezkey.org/monthly-digest-2026-11.html">
     <link rel="alternate" hreflang="fr" href="https://ezkey.org/fr/monthly-digest-2026-11.html">
     <link rel="alternate" hreflang="x-default" href="https://ezkey.org/monthly-digest-2026-11.html">
     <title>Monthly digest: November 2026 in review — Ezkey</title>
-    <meta name="description" content="A supervised security review of the public alpha, login waits that release the database, and a plainer way in by email and a reference login.">
+    <meta name="description" content="A supervised security review of the public alpha, and a plainer way in: email invitations, operators inviting evaluators, and a reference login.">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { min-height: 100vh; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #1a1a2e; line-height: 1.65; }
@@ -56,21 +56,21 @@
             </header>
 
             <h2>In short</h2>
-            <p class="lead">November served two intentions. The first was to let the public alpha withstand a supervised security review. The second was a plainer way in: someone can be invited by email, and a reference login replaced the earlier demo app.</p>
+            <p class="lead">November served two intentions. The first was to put the public alpha through a supervised security review and fix what it found. The second was a plainer way in: invitations by email, and a reference login in place of the earlier demo app.</p>
             <h2>Still in motion</h2>
-            <p>Three things were unfinished when November ended. The proof that a release build of the phone app is the genuine app, not a debug build with the same name, had not been merged. A calmer redesign of login waits was only a study and was not adopted, and what must be frozen before a first public version, including a Google Play listing, was still open.</p>
+            <p>At month end, two pieces of work had not yet merged: the proof that a phone release is the genuine app rather than a debug build, and login waits that release their database connection and cap how many run at once. Both landed on 1 December. Marc has paused a study of a simpler, proportionate design for those waits, to think it through before starting it. An open question asks what the phone-to-server protocol must freeze before a first numbered release.</p>
             <h2>Documentation &amp; methodology</h2>
-            <p>The written security posture was brought in line with what the review found and what was actually fixed. The community instance's move to PostgreSQL 19 was recorded as done, and development builds use that version too.</p>
+            <p>The written security posture now matches what the review found and what was actually fixed. The community instance moved to PostgreSQL 19, and development and CI builds use it too.</p>
             <h2>Code hygiene</h2>
-            <p>Dependency updates continued in the background, mostly small patches in short passes. Automated checks treat a long login wait as slow on purpose, so a healthy wait is not marked as a failure.</p>
+            <p>Dependency updates continued in the background, mostly small patches in short passes.</p>
             <h2>Admin UI</h2>
-            <p>Administrators and enrollments now open on their own page, and creating one lands there. Global Admins can step through alerts without losing the link to the audit record.</p>
+            <p>An administrator now has a page of their own, and creating an enrollment opens its record. Global Admins can step through alerts without losing the link to the audit record.</p>
             <h2>Mobile app</h2>
-            <p>A development install of the Android app now looks different from a release, and the enrollment screen names the server you are about to trust. The app gained a light theme and its own language, and an iOS line began with those choices, secrets in the Keychain, and the same cryptographic role as Android.</p>
+            <p>A development install of the Android app now looks different from a release, and the enrollment screen names the server you are about to trust. The app gained a light theme and its own language setting. An iOS rebuild began with the same choices, Keychain-held secrets and the same cryptographic role as Android.</p>
             <h2>Backend &amp; API contracts</h2>
-            <p>Login waits let go of their database connection while they pause, and too many at once are turned away so one client cannot exhaust the pool. A login for an unknown name is paced and shaped like a real one, and a request now has a hard ceiling on its size and on how many rows it may ask for. Evaluators no longer create their own tenant; an operator invites them. A promise that every audit record arrives is not made.</p>
+            <p>A login for an unknown name is now paced and shaped like a real one, so the answer does not hint at which names exist. Request bodies and page sizes now have hard ceilings. Evaluators no longer create their own tenant; an operator invites them, and the enrollment QR code can be sent by email through an SMTP connector.</p>
             <h2>The rest worth mentioning</h2>
-            <p>Demo Login is that reference sign-in, on the TypeScript SDK. An experimental Linux login module gained a portable build. The public site now tells the browser to run only the site's own code, with a Content-Security-Policy.</p>
+            <p>Demo Login, the reference sign-in, is built on the TypeScript SDK. The experimental Linux login module now also builds and runs its tests on macOS. The public site now sends a Content-Security-Policy, so the browser runs only the site's own code.</p>
 
             <p class="doc-link-sibling"><strong>Francais:</strong> <a href="/fr/monthly-digest-2026-11.html">Version francaise de cette note</a></p>
             <p class="doc-link-sibling"><strong>Back to index:</strong> <a href="/monthly-digest.html">Monthly digests</a></p>

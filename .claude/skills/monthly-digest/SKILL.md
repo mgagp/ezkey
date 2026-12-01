@@ -65,12 +65,16 @@ same digest and inside the word budget below.
    - Optional shape: `git shortlog -sn --no-merges --since="START" --until="END"`
    - Path-scoped counts still overlap when one commit touches several areas; read them as a
      qualitative footprint for the trend sentence, not exact totals.
-   - Merged pull requests are already in this signal (almost everything lands as a squash).
-     Leave them out of any second list.
+   - A pull request merged before the window end is already in this signal. Leave it out of
+     any second list.
+   - `--since` / `--until` filter by commit date. A commit dated inside the window can still
+     be absent from the working branch at the window end, when the merge lands later. That
+     work has not landed for the month. See **Ongoing work**.
 3. **Pull the secondary signals** only for the optional **Still in motion** block. Same Toronto
    instants. List pull requests and issues created in the window; for triage, also look at
    issues closed in the window. Classify open, merged, and closed as of the window end, not as
-   of the day you write. Recompute the figures at writing time. Details under **Ongoing work**.
+   of the day you write, and not by commit date alone. Recompute the figures at writing time.
+   Details under **Ongoing work**.
 4. **Map commits to subject buckets by path** (see palette below) and gauge where the energy went.
    The proportion across buckets drives the "In short" trend sentence. **Still in motion** is
    not a palette bucket.
@@ -163,9 +167,9 @@ technical months drowned the reader.
   Volume (dozens of log-hardening or dependency PRs) becomes one sentence about the guarantee.
 - **Readable by a curious non-specialist.** Name industry tools as landmarks, but explain the
   benefit in plain words; no protocol field names, config keys or class names.
-- **Unfinished work stays in its block.** "In short" and the buckets still answer what landed,
-  for whom. Unmerged work and issue themes go only in **Still in motion**, and only when they
-  serve the same one or two product intentions.
+- **Unfinished work stays in its block.** "In short" and the buckets still answer what merged
+  before the window end, for whom. Work not merged by then, and issue themes, go only in
+  **Still in motion**, and only when they serve the same one or two product intentions.
 
 ## Word budget
 
@@ -207,11 +211,17 @@ Two secondary signals, and only when an outside reader would remember the produc
    was not merged and not adopted.
 2. **Issue themes.** Issues created in the window, and issues triaged in the window when the
    triage is itself a product decision (taken up, deferred, or dropped). A few themes, in
-   prose. A theme whose work already landed belongs in the matching subject bucket, not again
-   here.
+   prose. A theme whose work merged before the window end belongs in the matching subject
+   bucket, not again here.
 
-Leave Dependabot, dependency bumps, and routine hygiene out of this note. Merged pull requests
-stay in the commit signal; do not narrate them a second time.
+**Not merged at the window end.** Recorded 2026-12-01 (Marc). Work that was not on the working
+branch when the window closed is in motion, even when its commits are dated inside the window.
+`git log --since` / `--until` will still list those commits. Put that work in **Still in
+motion**, including when it merged the next day, and say when it landed if that day is known.
+Do not also tell it as done in a subject bucket, the index excerpt, or the page description.
+
+Leave Dependabot, dependency bumps, and routine hygiene out of this note. Pull requests merged
+before the window end stay in the commit signal; do not narrate them a second time.
 
 **Where it goes.** One optional block titled **Still in motion** (French heading **Encore en
 cours**), after "In short" and before the subject palette. Two to four sentences. Omit the
