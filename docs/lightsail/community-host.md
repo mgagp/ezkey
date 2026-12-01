@@ -96,7 +96,7 @@ hostnames in generic defaults. Other docs should **link here** instead of duplic
 |------|------|-----------|-----|-----------------|
 | `admin-ui.ezkey.online` | Admin UI | Cloudflare Pages (custom domain) | Pages | 200 |
 | `admin-api.ezkey.online` | Admin API | Caddy on Lightsail | A proxied → `<static-ip ezkey-online-community>` | 401 |
-| `auth-api.ezkey.online` | Auth API (QR URL) | Caddy on Lightsail | A proxied → `<static-ip ezkey-online-community>` | 404 (no `/` route) |
+| `auth-api.ezkey.online` | Auth API (QR URL) | Caddy on Lightsail | A proxied → `<static-ip ezkey-online-community>` | 403 (no `/` route) |
 | `integration-api.ezkey.online` | Integration API | Caddy on Lightsail | A proxied → `<static-ip ezkey-online-community>` | 401 |
 | `demo-login.ezkey.online` | Demo Login (#1430) | Caddy on Lightsail | A proxied → `<static-ip ezkey-online-community>` (created 2026-11-22, manual Cloudflare DNS) | 200 |
 
