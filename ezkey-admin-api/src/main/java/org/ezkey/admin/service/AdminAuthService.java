@@ -82,8 +82,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * passwordless-wait} runs its checks in one short transaction, waits for the device (or runs out
  * the decoy timer) outside any transaction, and issues the session in a second short transaction
  * that revalidates the administrator under {@code PESSIMISTIC_WRITE}. No JDBC connection is held
- * while a request waits (#1603; table in {@code docs/SECURITY_POSTURE.md} § Waits and database
- * connections).
+ * while a request waits, and no request holds one connection while it asks for a second: the
+ * refusal audit, the decoy id and the new auth attempt are written after the lookup transaction has
+ * committed (#1603; table in {@code docs/SECURITY_POSTURE.md} § Waits and database connections).
  *
  * <p><b>Project:</b> Ezkey - Open Source Cryptographic MFA Platform
  *
@@ -223,9 +224,10 @@ public class AdminAuthService {
    *   <li>Optional local device confirmation in the enrolled app; not server-attested
    * </ul>
    *
-   * <p>Runs inside the caller's short transaction and returns the rest of the login, which the
-   * caller runs after that transaction has ended: the pending response itself, or the blocking wait
-   * (real or decoy), so no connection is held while it waits.
+   * <p>Runs inside the caller's short transaction, which only reads, and returns the rest of the
+   * login, which the caller runs after that transaction has ended: the refusal audit and the decoy,
+   * or the new auth attempt, each in its own short transaction, then the pending response or the
+   * blocking wait. No connection is held while it waits, and none while another is requested.
    *
    * @param request the login request with username, optional challenge flag, and optional
    *     nonBlocking flag
@@ -275,14 +277,32 @@ public class AdminAuthService {
       return decoy(request, decoyListener, "no bound device enrollment");
     }
 
-    // 2. Create auth attempt in separate transaction that commits immediately
-    // Apply OR logic: challenge required if BD demands it OR client requests it
-    // This ensures DB policy (admin.getChallengeRequired) always takes precedence
-    Boolean challengeRequested =
+    // 2. The attempt is created after this transaction has committed, so the login never holds a
+    // connection while it asks for another (#1603 N3). Apply OR logic: challenge required if the
+    // database demands it OR the client requests it, so admin.getChallengeRequired() wins.
+    boolean challengeRequested =
         admin.getChallengeRequired() || Boolean.TRUE.equals(request.challengeRequested());
+    Integer enrollmentId = admin.getEnrollment().getEnrollmentId();
+    return () -> startRealAttempt(admin, enrollmentId, challengeRequested, request);
+  }
 
+  /**
+   * Creates the auth attempt of an eligible administrator, outside any transaction of the caller,
+   * and returns the pending response or runs the blocking wait.
+   *
+   * @param admin the administrator resolved by the lookup (detached)
+   * @param enrollmentId the administrator's bound enrollment
+   * @param challengeRequested whether the attempt carries a challenge code
+   * @param request the login request
+   * @return the pending response, or the session after a blocking wait
+   */
+  private AdminLoginResponseDto startRealAttempt(
+      EzkeyAdmin admin,
+      Integer enrollmentId,
+      boolean challengeRequested,
+      AdminLoginRequestDto request) {
     AuthAttemptCreateRequest attemptReq = new AuthAttemptCreateRequest();
-    attemptReq.setEnrollmentId(admin.getEnrollment().getEnrollmentId());
+    attemptReq.setEnrollmentId(enrollmentId);
     attemptReq.setChallengeRequested(challengeRequested);
 
     String waiterSecret = null;
@@ -319,13 +339,11 @@ public class AdminAuthService {
           "📋 Passwordless with challenge: returning auth attempt info (ID: {})",
           attemptResponse.getAuthAttemptId());
 
-      AdminLoginResponseDto pending =
-          pendingResponse(
-              attemptResponse.getAuthAttemptId(),
-              challengeCode,
-              attemptResponse.getExpiresAt(),
-              waiterSecret);
-      return () -> pending;
+      return pendingResponse(
+          attemptResponse.getAuthAttemptId(),
+          challengeCode,
+          attemptResponse.getExpiresAt(),
+          waiterSecret);
     } else if (Boolean.TRUE.equals(request.nonBlocking())) {
       // NO CHALLENGE + NON-BLOCKING MODE: Return immediately with authAttemptId
       // Client will poll /passwordless-wait and display countdown based on expiresAt
@@ -333,13 +351,8 @@ public class AdminAuthService {
           "📋 Passwordless (no challenge, non-blocking): returning auth attempt info"
               + " for polling");
 
-      AdminLoginResponseDto pending =
-          pendingResponse(
-              attemptResponse.getAuthAttemptId(),
-              null,
-              attemptResponse.getExpiresAt(),
-              waiterSecret);
-      return () -> pending;
+      return pendingResponse(
+          attemptResponse.getAuthAttemptId(), null, attemptResponse.getExpiresAt(), waiterSecret);
     } else {
       // NO CHALLENGE + BLOCKING MODE: Block and wait (original behavior, backward
       // compatible)
@@ -347,8 +360,8 @@ public class AdminAuthService {
 
       AuthAttemptWaitRequest waitReq =
           AdminAuthAttemptWaitRequestFactory.forNewAttempt(attemptResponse.getTimeoutSeconds());
-      Integer authAttemptId = attemptResponse.getAuthAttemptId();
-      return () -> awaitDevice(admin, authAttemptId, waitReq, "blocking", null, null);
+      return awaitDevice(
+          admin, attemptResponse.getAuthAttemptId(), waitReq, "blocking", null, null);
     }
   }
 
@@ -805,11 +818,13 @@ public class AdminAuthService {
    * UPDATE … WHERE status IN (PENDING, READ)} so a concurrent approve/deny wins cleanly (#833 m1).
    * Idempotent when the attempt is already in a final state.
    *
+   * <p>No transaction around the method: the lookup and the conditional update each run in their
+   * own short transaction, so an anonymous caller never holds a connection across both (#1603 N3).
+   *
    * @param authAttemptId the authentication attempt ID from the login response
    * @param waiterSecret the one-time waiter secret capability received at login
    * @throws AdminAuthenticationException if the attempt is missing or the waiter secret is invalid
    */
-  @Transactional
   public void cancelPasswordlessAuth(Integer authAttemptId, String waiterSecret) {
     Optional<AuthAttempt> stored = authAttemptRepository.findById(authAttemptId);
     if (stored.isEmpty()) {
@@ -949,26 +964,26 @@ public class AdminAuthService {
    * @param request the login request
    * @param decoyListener receives the internal reason before the client is answered
    * @param reason internal refusal reason, for the audit log only
-   * @return the rest of the login: the pending decoy response, or the decoy wait, which the caller
-   *     runs after its transaction has ended, like the real wait
+   * @return the rest of the login, which the caller runs after its transaction has ended, like the
+   *     real one: the listener (the refusal audit writes in its own transaction), the decoy id
+   *     reserved in a short transaction, then the pending decoy response or the decoy wait
    */
   private Supplier<AdminLoginResponseDto> decoy(
       AdminLoginRequestDto request, Consumer<String> decoyListener, String reason) {
-    decoyListener.accept(reason);
-    boolean challengeRequested = Boolean.TRUE.equals(request.challengeRequested());
-    AdminLoginDecoy.Issued issued = loginDecoy.issue(request.username(), challengeRequested);
-    if (!challengeRequested && !Boolean.TRUE.equals(request.nonBlocking())) {
-      return () -> {
+    return () -> {
+      decoyListener.accept(reason);
+      boolean challengeRequested = Boolean.TRUE.equals(request.challengeRequested());
+      AdminLoginDecoy.Issued issued =
+          inTransaction(() -> loginDecoy.issue(request.username(), challengeRequested));
+      if (!challengeRequested && !Boolean.TRUE.equals(request.nonBlocking())) {
         throw decoyOutcomeException(loginDecoy.awaitUnanswered(issued));
-      };
-    }
-    AdminLoginResponseDto pending =
-        pendingResponse(
-            issued.authAttemptId(),
-            issued.challengeCode(),
-            issued.expiresAt(),
-            issued.waiterSecret());
-    return () -> pending;
+      }
+      return pendingResponse(
+          issued.authAttemptId(),
+          issued.challengeCode(),
+          issued.expiresAt(),
+          issued.waiterSecret());
+    };
   }
 
   private static RuntimeException decoyOutcomeException(AdminLoginDecoy.Outcome outcome) {

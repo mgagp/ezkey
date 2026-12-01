@@ -29,8 +29,10 @@ import org.springframework.transaction.annotation.Transactional;
  * <p><b>Transaction Flow:</b>
  *
  * <ol>
- *   <li>Short login transaction: AdminAuthService.authenticatePasswordless()
- *   <li>Helper transaction: createAuthAttempt() [REQUIRES_NEW - commits immediately]
+ *   <li>Short lookup transaction: AdminAuthService.authenticatePasswordless(), committed first
+ *   <li>Helper transaction: createAuthAttempt() [REQUIRES_NEW - commits immediately], called with
+ *       no transaction open, so the login never holds one connection while it asks for a second
+ *       (#1603 N3)
  *   <li>No transaction: AuthAttemptWaitService.waitForResponse(), one short read-only transaction
  *       per poll (#1603)
  * </ol>

@@ -330,8 +330,9 @@ before the pause. How many waits run at once is bounded separately, without the 
 | Admin `POST /login`, blocking, real account | Username lookup, eligibility, pending attempt (committed by `AdminAuthAttemptTxHelper`); after `ACCEPTED`, a **new** issuance transaction: `requireCurrentlyOperationalAdmin` re-reads admin → enrollment → tenant with `PESSIMISTIC_WRITE` (C07, same lock order), then the `session_issued_at` compare-and-set and the token rows | Device wait: each poll is its own read-only transaction, the pause between polls is outside; login floor | Excluded | `AdminWaitConnectionHoldingPostgresTest`, `AdminWaitSleepsOutsideTransactionPostgresTest`, `AdminAuthServiceSessionIssuancePostgresTest` (C1–C5), `AdminOpenInViewConfigPoolTest` |
 | Admin `POST /login`, blocking, decoy | Same lookup as a real account until the refusal, then the attempt id reserved from the sequence (`nextval` needs a read-write transaction) | Decoy timer (`AdminLoginDecoy`, clock only, no database); login floor | Excluded | Same as above |
 | Admin `POST /login`, two-call (real or decoy) | Same as the blocking shape up to the pending answer | Login floor (no device wait) | Excluded | `AdminOpenInViewConfigPoolTest` |
+| Admin `POST /login`, the writes after the decision (every shape) | The lookup transaction only decides and commits; then, with no transaction open, the decoy's refusal audit (`AuditLogService`, its own `REQUIRES_NEW`) and attempt id, or the real account's `createAuthAttempt` (`REQUIRES_NEW`) and, in the controller, the `LOGIN_MFA_REQUESTED` audit. Each holds one connection at a time | Login floor, device wait or decoy timer | Excluded | `AdminLoginBurstPostgresTest` (3× the pool through a barrier, decoy and real mixed, two-call and blocking; a per-thread recorder fails on any request for a second connection), `AnonymousAdminAuthTransactionGuardTest` |
 | Admin `POST /passwordless-wait` | Audit-context read; then one transaction for the attempt row, waiter secret, challenge, admin and tenant reads (one consistent snapshot for the checks); issuance as for login | Device wait (real) or decoy timer (no stored row) | Excluded | `AdminWaitConnectionHoldingPostgresTest` (decoy, real, mixed 3× pool), spy `Sleeper` test |
-| Admin `POST /passwordless-cancel` | One transaction (a real cancel writes `EXPIRED`; a decoy cancel checks the HMAC only) | Login floor | Excluded | `AdminOpenInViewConfigPoolTest` |
+| Admin `POST /passwordless-cancel` | Two in sequence: the attempt lookup, then the conditional `EXPIRED` update (a decoy cancel checks the HMAC only, no database) | Login floor | Excluded | `AdminOpenInViewConfigPoolTest`, `AnonymousAdminAuthTransactionGuardTest` |
 | Admin `GET /api/v1/auth-attempts/{id}/wait` (authenticated) | Access check; each poll a read-only transaction | Pause between polls | Excluded | `AdminOpenInViewConfigPoolTest`, spy `Sleeper` test (core wait) |
 | Integration `GET /api/v1/auth-attempts/{id}/wait` (API key) | Access check (`canAccessAuthAttempt`); each poll a read-only transaction | Pause between polls | Excluded (`IntegrationOpenInViewConfig`; kept on every other route) | `IntegrationWaitConnectionPoolTest` (12 waits on a pool of 10, with the spy `Sleeper`) |
 
@@ -375,6 +376,15 @@ no connection. A per-key concurrency cap is the next lever if a key is abused.
    transaction keeps its connection. `5259b2ed` (#1586 A) then put the decoy wait, a pure timer,
    inside it: twelve anonymous decoy logins held the ten-connection pool for about 120 s (security
    review: High 7.5, #1603).
+7. Nested transactions on the anonymous login: since `94bf2da6` (2025-10-12) the real account's
+   pending attempt is written by `createAuthAttempt` (`REQUIRES_NEW`) inside the login
+   transaction, and since `5259b2ed` (#1586 A) the decoy's refusal audit (`AuditLogService`,
+   `REQUIRES_NEW`) runs from a listener inside it too. Each login held one connection while it
+   asked for a second: ten simultaneous logins took the ten connections, every one waited for a
+   second until Hikari's 30 s connection timeout, then answered 500 and lost the refusal audit
+   (security review N3, #1603). `AdminLoginBurstPostgresTest` at `fffe0e96`: 26 of 30 two-call
+   logins answered 500 with no audit row, 13 of 30 blocking logins answered 500; after the fix,
+   none, and one audit row per login.
 
 **Guard rule:** no sleep or wait inside a transaction, a synchronization scope or an open-in-view
 request. Database work around a wait goes in short transactions (`TransactionTemplate` or a
@@ -383,6 +393,13 @@ open-in-view (`AdminOpenInViewConfig.WAITING_PATTERNS`, `IntegrationOpenInViewCo
 `Sleeper` (`AdminWaitSleepsOutsideTransactionPostgresTest`, `IntegrationWaitConnectionPoolTest`)
 fails on any pause taken with a transaction, a synchronization or a bound resource; a new wait path
 that sleeps joins one of them.
+
+On an anonymous path, no `REQUIRES_NEW` (or any second connection) is acquired while an outer
+transaction holds one: a burst of anonymous requests would otherwise take the whole pool and
+wait on itself. Writes that need their own transaction (audit, a new attempt) run after the
+outer one commits, never inside it. `AnonymousAdminAuthTransactionGuardTest` fails if an anonymous
+admin auth entry point is `@Transactional` while it reaches a `REQUIRES_NEW` bean;
+`AdminLoginBurstPostgresTest` records every second-connection request at runtime (#1603 N3).
 
 ## Session and cookies
 
