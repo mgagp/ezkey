@@ -41,7 +41,7 @@ avoids conflating method/deploy pointers with the product line —
 | Field | Rule |
 |-------|------|
 | **`versionName`** | Equals the product version `X.Y.Z` (same string as the SemVer without the leading `v`; use a matching pre-release suffix when the product tag does). |
-| **iOS `MARKETING_VERSION`** | Same string as `versionName` (`CFBundleShortVersionString`). Debug and Release of `org.ezkey.mobile`. |
+| **iOS `MARKETING_VERSION`** | Same string as `versionName` (`CFBundleShortVersionString`). Debug and Release of the app target (`EzkeyMobile/Info.plist`; Debug installs as `org.ezkey.mobile.debug`, #1330). |
 | **`versionCode`** | Monotonic increasing integer (Play requirement). Independent of the Apple build number. |
 | **iOS `CURRENT_PROJECT_VERSION`** | Apple build integer. Starts at **1** for the `0.2.0` line. Increases on each App Store Connect upload. Not tied to `versionCode`. |
 
