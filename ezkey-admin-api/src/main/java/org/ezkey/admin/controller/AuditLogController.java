@@ -653,7 +653,7 @@ public class AuditLogController {
 
     windowCapProperties.validateSyncWindow(from, to);
     AuditChainVerificationService.ChainVerificationReport report =
-        withHeavyCryptoGate(() -> auditChainVerificationService.verifyChain(from, to));
+        withHeavyCryptoGate(() -> auditChainVerificationService.verifyOperatorChain(from, to));
     return ResponseEntity.ok(report);
   }
 
