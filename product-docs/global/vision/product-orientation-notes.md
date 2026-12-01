@@ -15,10 +15,10 @@ feature branches.
 |----|-------|--------|------|------|
 | `V-2026-0001` | Enrollment-scoped local-auth posture for mobile respond | `under-review` | `2026-05-07` | [V-2026-0001](V-2026-0001-mobile-local-auth-per-enrollment.md) |
 | `V-2026-0003` | API-key acceptance posture across Admin API and Integration API | `under-review` | `2026-05-08` | [V-2026-0003](V-2026-0003-api-key-acceptance-posture.md) |
-| `V-2026-0004` | Integrity validation strategy: rolling windows, retroactive batches, dashboard transparency | `under-review` | `2026-05-08` | [V-2026-0004](V-2026-0004-integrity-validation-strategy.md) |
-| `V-2026-0005` | Email integration strategy and deployment-profile cohabitation | `under-review` | `2026-05-08` | [V-2026-0005](V-2026-0005-email-integration-strategy.md) |
+| `V-2026-0004` | Integrity validation strategy: rolling windows, retroactive batches, dashboard transparency | `promoted` | `2026-05-08` | [V-2026-0004](V-2026-0004-integrity-validation-strategy.md) |
+| `V-2026-0005` | Email integration strategy and deployment-profile cohabitation | `promoted` | `2026-05-08` | [V-2026-0005](V-2026-0005-email-integration-strategy.md) |
 | `V-2026-0006` | Mobile certificate pinning posture | `under-review` | `2026-05-08` | [V-2026-0006](V-2026-0006-mobile-certificate-pinning.md) |
-| `V-2026-0007` | SMS integration strategy and SPI protocol | `under-review` | `2026-05-08` | [V-2026-0007](V-2026-0007-sms-integration-spi.md) |
+| `V-2026-0007` | SMS integration strategy and SPI protocol | `parked` | `2026-05-08` | [V-2026-0007](V-2026-0007-sms-integration-spi.md) |
 | `V-2026-0008` | Auth API versioning for mobile protocol evolution | `under-review` | `2026-05-08` | [V-2026-0008](V-2026-0008-auth-api-protocol-versioning.md) |
 | `V-2026-0009` | Lightweight observability posture: Java Melody first | `under-review` | `2026-05-08` | [V-2026-0009](V-2026-0009-java-melody-observability.md) |
 | `V-2026-0010` | Per-installation profile elaboration via AI-assisted methodology | `draft` | `2026-05-08` | [V-2026-0010](V-2026-0010-per-installation-profile-elaboration.md) |
