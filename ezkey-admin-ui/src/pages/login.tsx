@@ -17,6 +17,7 @@ import { I18N_STORAGE_KEY } from '@/i18n';
 import { fetchApi, type FetchOptions } from '@/lib/api-client';
 import { getTranslatedApiError } from '@/lib/api-error-i18n';
 import { loginCooldownMessage } from '@/lib/login-cooldown-message';
+import { isLoginRateLimitError, loginRateLimitMessage } from '@/lib/login-rate-limit-message';
 import { mapPasswordlessWaitError } from '@/lib/map-passwordless-wait-error';
 import { isBrowserSessionCookieBuild, type AuthSession } from '@/lib/auth';
 import { persistUsernamePref, readUsernamePref } from '@/lib/last-username-pref';
@@ -38,6 +39,22 @@ interface WaitingData {
   challengeCode: number | null;
   expiresAt: string;
   waiterSecret: string;
+}
+
+/** Best-effort passwordless-cancel so a failed wait does not leave the attempt PENDING (#1621). */
+function cancelPendingAttempt(pending: WaitingData | null): void {
+  if (pending?.authAttemptId == null || !pending.waiterSecret) {
+    return;
+  }
+  void passwordlessCancel(
+    {
+      authAttemptId: pending.authAttemptId,
+      waiterSecret: pending.waiterSecret,
+    },
+    { requireAuth: false },
+  ).catch(() => {
+    // Network or 429 must not block leaving the wait.
+  });
 }
 
 export default function LoginPage() {
@@ -62,6 +79,7 @@ export default function LoginPage() {
   const [waitingData, setWaitingData] = useState<WaitingData | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [cooldownPaused, setCooldownPaused] = useState(false);
+  const [rateLimitPaused, setRateLimitPaused] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
 
   // Guards against race conditions — once a final state is set, ignore further callbacks.
@@ -189,6 +207,7 @@ export default function LoginPage() {
           (e, fb) => getTranslatedApiError(e, t, fb),
         );
 
+        const rateLimited = isLoginRateLimitError(err);
         switch (mapped.outcome) {
           case 'rejected':
             finalStatusRef.current = 'REJECTED';
@@ -202,13 +221,16 @@ export default function LoginPage() {
             break;
           case 'error':
             finalStatusRef.current = 'ERROR';
+            setRateLimitPaused(rateLimited);
             setLoginState('error');
-            setErrorMessage(mapped.message);
+            setErrorMessage(rateLimited ? loginRateLimitMessage(t) : mapped.message);
+            cancelPendingAttempt(waitingData);
             break;
           case 'connectionLost':
             finalStatusRef.current = 'ERROR';
             setLoginState('error');
             setErrorMessage(mapped.message);
+            cancelPendingAttempt(waitingData);
             break;
         }
       }
@@ -223,6 +245,7 @@ export default function LoginPage() {
     setLoginState('submitting');
     setErrorMessage(null);
     setCooldownPaused(false);
+    setRateLimitPaused(false);
     try {
       const loginRequestOptions: FetchOptions = { requireAuth: false };
       const result = await loginApi(
@@ -248,10 +271,15 @@ export default function LoginPage() {
       }
     } catch (err) {
       const cooldown = loginCooldownMessage(err, t);
+      const rateLimited = cooldown == null && isLoginRateLimitError(err);
       setCooldownPaused(cooldown != null);
+      setRateLimitPaused(rateLimited);
       setLoginState('error');
       setErrorMessage(
-        cooldown ?? getTranslatedApiError(err, t, t('login:states.error.serverUnreachable')),
+        cooldown
+          ?? (rateLimited
+            ? loginRateLimitMessage(t)
+            : getTranslatedApiError(err, t, t('login:states.error.serverUnreachable'))),
       );
     }
   };
@@ -263,23 +291,20 @@ export default function LoginPage() {
     setLoginState('idle');
     setWaitingData(null);
     setErrorMessage(null);
+    setRateLimitPaused(false);
     // Server-side cancel so the attempt is not left PENDING until TTL (#831).
-    if (pending?.authAttemptId != null && pending.waiterSecret) {
-      void passwordlessCancel(
-        {
-          authAttemptId: pending.authAttemptId,
-          waiterSecret: pending.waiterSecret,
-        },
-        { requireAuth: false },
-      ).catch(() => {
-        // Best-effort: network / 429 must not block returning to idle login.
-      });
-    }
+    cancelPendingAttempt(pending);
   };
 
   const handleRetry = () => {
+    const pending = waitingData;
     setLoginState('idle');
+    setWaitingData(null);
     setErrorMessage(null);
+    setCooldownPaused(false);
+    setRateLimitPaused(false);
+    // The wait may already have cancelled on the way to error; a second call is best-effort.
+    cancelPendingAttempt(pending);
   };
 
   const countdownColor =
@@ -560,11 +585,13 @@ export default function LoginPage() {
           {authFlow === 'passwordless' && loginState === 'error' && (
             <div data-testid="login-error-state" className="space-y-4">
               <Alert
-                variant={cooldownPaused ? 'warning' : 'error'}
+                variant={cooldownPaused || rateLimitPaused ? 'warning' : 'error'}
                 title={
                   cooldownPaused
                     ? t('login:states.error.cooldownTitle')
-                    : t('login:states.error.title')
+                    : rateLimitPaused
+                      ? t('login:states.error.rateLimitTitle')
+                      : t('login:states.error.title')
                 }
               >
                 {errorMessage ?? t('login:states.error.messageFallback')}

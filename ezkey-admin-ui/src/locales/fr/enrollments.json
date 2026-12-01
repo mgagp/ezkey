@@ -16,7 +16,7 @@
     "refresh": "Actualiser",
     "newEnrollment": "Nouvel enrôlement",
     "emptyMessage": "Aucun enrôlement trouvé. Créez votre premier enrôlement pour commencer.",
-    "bucketTruncationWarning": "Plus de {{cap}} lignes pour l'un des statuts combinés — cette vue n'affiche que les {{cap}} premières de chacun et peut être incomplète. Restreignez par intégration ou utilisez un seul filtre de statut.",
+    "bucketTruncationWarning": "Il existe plus de lignes que cette vue ne peut en afficher : elle montre les {{cap}} plus récentes par statut et peut être incomplète. Filtrez par intégration, ou utilisez le filtre Statut pour parcourir toutes les lignes.",
     "columns": {
       "id": "ID",
       "name": "Nom",
