@@ -51,7 +51,8 @@ camera, so QR capture needs a real device later. The iOS 27 simulator on Apple S
 working Secure Enclave, but the app deliberately uses a software key there (see *Native crypto*).
 
 The Debug build installs as `org.ezkey.mobile.debug` ("Ezkey Dev", #1330) next to a Release build
-(`org.ezkey.mobile`), each with its own data and Keychain items. Maestro flows target the Debug one.
+(`org.ezkey.mobile`), each with its own data and Keychain items, and an amber icon (`AppIcon-Dev`,
+from `scripts/generate_ios_app_icon.py`). Maestro flows target the Debug one.
 Catching up with Android: [IOS_ANDROID_PARITY.md](IOS_ANDROID_PARITY.md) § *Sync with Android*.
 
 ## Platform support floor

@@ -33,7 +33,7 @@ PR, never by hand elsewhere. Procedure:
 5. Update the tables below and the line above in the same PR.
 
 Sync log: 2026-11-06 #1236 (language, sensitive screens); 2026-12-01 #1627, `7308d9d90` → `e4fe80f33`
-(Keychain 11 upgrade, proof-token-only bind, Debug identity, #1353, #1530, Maestro fixes). Its `⚠`
+(Keychain 11 upgrade, proof-token-only bind, Debug identity, app icon, #1353, #1530, Maestro fixes). Its `⚠`
 commits: #1330 ported (Debug identity); #1288 and #1544 (conscrypt, Ed25519 on old Android) need
 nothing, iOS verifies with CryptoKit; #1345 (Gradle wrapper pin) is Android build tooling.
 
@@ -75,8 +75,8 @@ applicable on this platform · **≠** accepted, intentional difference · **ope
 | Backup and device transfer of enrollment metadata (#1154) | Excluded (`data_extraction_rules.xml`) | AsyncStorage directory excluded from backup by the library's default; Keychain items are `ThisDeviceOnly` | **=** | Simulator, 2026-11-06: attribute `com_apple_backup_excludeItem` on `RCTAsyncLocalStorage_V1`. `Library/Preferences` is backed up: no secret there (install marker, language, appearance) |
 | Open source notices | Maven + JS + C/C++ in `react-android` | CocoaPods (RN, Hermes) + JS + C/C++ in `ReactNativeDependencies` | **=** | #1149, #1153; Maestro `ios_licenses.yaml` |
 | Appearance (Light / Dark / System default, #1156) | Per-app night mode (`UiModeManager`), kept by the system: splash, system dialogs and first frame match from the next cold start | Choice kept in `UserDefaults`, applied to the window by `SceneDelegate` before React Native starts; plain launch screen (`AppBackground` color, light / dark variants) | **≈** | #1188; XCTest `EzkeyAppearanceModuleTests`, Maestro `ios_appearance.yaml`. iOS limit: the launch screen follows the system appearance (no API applies an app's choice there), so an app on Light with the phone in dark shows a dark launch screen, then the light app with no flash |
-| Debug install identity (#1330) | `org.ezkey.mobile.debug`, label "Ezkey Dev", amber icon background; release guard in Gradle and `assert-release-identity.sh` | Debug configuration: `org.ezkey.mobile.debug`, display name "Ezkey Dev" (`EZKEY_DISPLAY_NAME`); release guard in `scripts/ios-lint.sh` (CI) | **≈** | No icon tint: the iOS app has no icon yet (see App icon). Simulator, 2026-12-01: Debug and Release installed side by side with their own data |
-| App icon | Adaptive launcher icon | **None**: `AppIcon.appiconset` is empty, iOS shows a blank icon | **open** | Needed before any distribution; a Debug variant can follow #1330 then |
+| Debug install identity (#1330) | `org.ezkey.mobile.debug`, label "Ezkey Dev", amber icon background; release guard in Gradle and `assert-release-identity.sh` | Debug configuration: `org.ezkey.mobile.debug`, display name "Ezkey Dev" (`EZKEY_DISPLAY_NAME`), amber icon `AppIcon-Dev`; release guard in `scripts/ios-lint.sh` (CI) | **=** | Simulator, 2026-12-01: Debug and Release installed side by side with their own data and icons |
+| App icon | Adaptive launcher icon from `logo.svg` on `#d6e6ff` (`generate_android_launcher_icons.py`) | Single-size 1024 px opaque icon from the same `logo.svg` and colors (`generate_ios_app_icon.py`): `AppIcon` (Release), `AppIcon-Dev` (Debug) | **=** | Added 2026-12-01 (the rebuilt `ios/` had none). iOS applies its own mask and glass effect |
 | Build info on About | `BuildConfig` | Built Info.plist (`EzkeyBuildTimestamp`, `EzkeyGitShortSha`) | **=** | |
 | In-app update prompt | Google Play flexible update | — | **—** | The App Store updates apps itself; TypeScript no-ops |
 | 16 KB page-size alignment | CI check | — | **—** | Android-only constraint |
