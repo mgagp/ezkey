@@ -163,7 +163,8 @@ class AuthAttemptAlertPersistedPostgresTest {
         AuditLogService auditLogService,
         ObjectProvider<AuthRespondOwnershipRateLimiter> ownershipRateLimiter,
         AuthAttemptEnrollmentAlert enrollmentAlert,
-        IntegrationRepository integrationRepository) {
+        IntegrationRepository integrationRepository,
+        PlatformTransactionManager transactionManager) {
       return new AuthAttemptRespondService(
           authAttemptRepository,
           enrollmentRepository,
@@ -172,7 +173,8 @@ class AuthAttemptAlertPersistedPostgresTest {
           auditLogService,
           ownershipRateLimiter,
           enrollmentAlert,
-          integrationRepository);
+          integrationRepository,
+          transactionManager);
     }
   }
 

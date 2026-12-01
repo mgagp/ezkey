@@ -59,6 +59,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -109,7 +110,8 @@ class AuthAttemptRespondServicePostgresTest {
         AuthAttemptRepository authAttemptRepository,
         EnrollmentRepository enrollmentRepository,
         ObjectProvider<AuthRespondOwnershipRateLimiter> ownershipRateLimiter,
-        IntegrationRepository integrationRepository) {
+        IntegrationRepository integrationRepository,
+        PlatformTransactionManager transactionManager) {
       SignatureService signatureService = mock(SignatureService.class);
       when(signatureService.validateSignature(anyString(), anyString(), anyString()))
           .thenReturn(true);
@@ -123,7 +125,8 @@ class AuthAttemptRespondServicePostgresTest {
           mock(AuditLogService.class),
           ownershipRateLimiter,
           mock(AuthAttemptEnrollmentAlert.class),
-          integrationRepository);
+          integrationRepository,
+          transactionManager);
     }
   }
 

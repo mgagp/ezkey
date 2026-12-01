@@ -115,7 +115,7 @@ HTTP **4xx** and **5xx** responses from the Auth API use **RFC 9457** Problem De
 
 Unauthenticated public operations (`GET /api/v1/public/instance-info`) declare no HTTP security requirement in OpenAPI (`security: []`). Device POSTs authenticate with signatures in the JSON body, not a Bearer header.
 
-**Contributor rule:** every new Auth API route must be added to the `permitAll` allowlist in `ezkey-auth-api/.../config/SecurityConfig.java`; any other path is denied by default (`anyRequest().authenticated()`, 403), which is the intended boundary (campaign 01, #1586 G8).
+**Contributor rule:** every new Auth API route must be added to the `permitAll` allowlist in `ezkey-auth-api/.../config/SecurityConfig.java`; any other path is denied by default (`anyRequest().authenticated()`, 403), which is the intended boundary (campaign 01, #1586 G8). `AuthApiAllowlistGuardTest` fails if that list, the controllers and the OpenAPI spec disagree, and it expects **403** for any other path, including `/error` (#1620).
 
 Rate-limit **429** on `bind` / `verify` / enrolled `instance-info` / `pending` / `respond` is emitted by the servlet filter: **empty body**, `Retry-After` in seconds. It is not a Problem Details document.
 
@@ -136,7 +136,7 @@ HTTP-level outcomes for respond (RFC 9457 Problem Details unless noted):
 | Attempt or enrollment not found, still `PENDING`, or terminal (`ACCEPTED`, `REJECTED`, `EXPIRED`, `INVALID`) / cancel-win / superseded | **409** | `auth-attempt-state-conflict` (unified client surface; distinction only in server logs — #844 Marc m1) |
 | Invalid device signature or missing device public key (before proof of possession) | **409** | `auth-attempt-state-conflict` (no status transition; audit `AUTH_ATTEMPT_RESPOND_SIGNATURE_REJECTED` for invalid signature — #912) |
 | Wall-clock expiry after ownership proof (`expiresAt` reached; conditional UPDATE refused) | **409** | `auth-attempt-expired` (#895; only after device-signature verification — Christophe) |
-| Per-enrollment integration private key missing/blank when signing is required (runtime; transaction rolls back — except FAILED on a wrong challenge: INVALID is already committed, a retry gets a 409; no JVM startup gate) | **503** | `integration-signing-unavailable` |
+| Per-enrollment integration private key missing/blank when signing is required (runtime; the request transaction rolls back — except FAILED on a wrong challenge: INVALID is already committed after that transaction, a retry gets a 409; no JVM startup gate) | **503** | `integration-signing-unavailable` |
 
 A raw `IllegalArgumentException` or other uncaught exception from that flow is not converted to `FAILED` and is handled like other Auth API errors (typically Problem Details **400** for `IllegalArgumentException`).
 
@@ -294,7 +294,7 @@ Content-Type: application/json
 ```
 
 **Response**
-- **200 OK** + validation result — always integration-signed (`authAttemptProofTokenResultSignedByIntegration`); verify with the integration public key. The server **never** returns an unsigned 200 on this path (#844). If the per-enrollment integration private key is missing/blank, the API returns **503** `integration-signing-unavailable` (transaction rolls back) instead of a null signature — see the status table under § Error responses above.
+- **200 OK** + validation result — always integration-signed (`authAttemptProofTokenResultSignedByIntegration`); verify with the integration public key. The server **never** returns an unsigned 200 on this path (#844). If the per-enrollment integration private key is missing/blank, the API returns **503** `integration-signing-unavailable` (the request transaction rolls back; a wrong-challenge `INVALID` is already committed) instead of a null signature — see the status table under § Error responses above. The signature-rejected audit and that `INVALID` update run after the request transaction commits, so they do not take a second connection while it holds one (#1620).
 - **429 Too Many Requests** when the post-ownership per-`authAttemptId` budget or the unproven IP ceiling is exceeded; **empty body** plus a `Retry-After` header (seconds).
 ```json
 {
