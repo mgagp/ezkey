@@ -16,8 +16,8 @@ appId: org.ezkey.mobile.debug
       visible:
         id: "ezkey.e2e.home.root"
     commands:
-      - tapOn:
-          id: "ezkey.e2e.home.fabAddEnrollment"
+      ## Opens the wizard; on iOS Debug it re-taps a lost first FAB tap (see the subflow).
+      - runFlow: ../subflows/open_enrollment_wizard.yaml
 - extendedWaitUntil:
     visible:
       id: "ezkey.e2e.enrollmentWizard.controlledBypassSeed"

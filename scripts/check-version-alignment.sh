@@ -162,7 +162,7 @@ while IFS= read -r ios_ver; do
   ios_ver="${ios_ver//$'\r'/}"
   [[ -n "$ios_ver" ]] || continue
   ios_count=$((ios_count + 1))
-  check_eq "iOS MARKETING_VERSION (org.ezkey.mobile)" "$ios_ver" "$ANDROID_NAME"
+  check_eq "iOS MARKETING_VERSION (app target)" "$ios_ver" "$ANDROID_NAME"
 done < <(ezkey_read_ios_marketing_versions "$PBX")
 if [[ "$ios_count" -ne 2 ]]; then
   fail "expected 2 iOS app MARKETING_VERSION entries (Debug and Release), got ${ios_count}"

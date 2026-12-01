@@ -2,7 +2,7 @@
 # section), and the C/C++ libraries bundled by React Native open their full license text.
 # Debug build + Metro, no backend needed: maestro test maestro/flows/ios_licenses.yaml
 # (The license body is not exposed to the accessibility tree: Jest checks the texts.)
-appId: org.ezkey.mobile
+appId: org.ezkey.mobile.debug
 ---
 - launchApp
 - extendedWaitUntil:
