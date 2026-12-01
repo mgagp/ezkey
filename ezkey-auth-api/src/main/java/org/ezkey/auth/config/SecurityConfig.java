@@ -10,6 +10,7 @@
 
 package org.ezkey.auth.config;
 
+import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -50,6 +51,35 @@ import org.springframework.security.web.savedrequest.NullRequestCache;
 public class SecurityConfig {
 
   /**
+   * Routes a device or an operator client may call without Spring authentication.
+   *
+   * <p>The concrete paths are the mobile and public routes. The three wildcard patterns are
+   * actuator and the generated API docs. {@code AuthApiAllowlistGuardTest} compares this list with
+   * the controllers and the OpenAPI spec (#1620). Any other path, including {@code /error}, is
+   * denied.
+   */
+  private static final List<String> PERMIT_ALL_PATTERNS =
+      List.of(
+          "/api/v1/auth-attempts/pending",
+          "/api/v1/auth-attempts/respond",
+          "/api/v1/enrollments/bind",
+          "/api/v1/enrollments/verify",
+          "/api/v1/enrollments/instance-info",
+          "/api/v1/public/instance-info",
+          "/actuator/**",
+          "/swagger-ui/**",
+          "/api-docs/**");
+
+  /**
+   * Returns the permit-all patterns the filter chain uses.
+   *
+   * @return the patterns, in match order
+   */
+  public static List<String> permitAllPatterns() {
+    return PERMIT_ALL_PATTERNS;
+  }
+
+  /**
    * Security filter chain configuration with explicit route allow-list.
    *
    * <p>This configuration:
@@ -74,16 +104,7 @@ public class SecurityConfig {
         .requestCache(cache -> cache.requestCache(new NullRequestCache()))
         .authorizeHttpRequests(authz ->
             authz
-                .requestMatchers(
-                    "/api/v1/auth-attempts/pending",
-                    "/api/v1/auth-attempts/respond",
-                    "/api/v1/enrollments/bind",
-                    "/api/v1/enrollments/verify",
-                    "/api/v1/enrollments/instance-info",
-                    "/api/v1/public/instance-info",
-                    "/actuator/**",
-                    "/swagger-ui/**",
-                    "/api-docs/**")
+                .requestMatchers(permitAllPatterns().toArray(String[]::new))
                 .permitAll()
                 .anyRequest()
                 .authenticated())

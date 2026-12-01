@@ -84,6 +84,10 @@ caught, logged, and re-thrown — the audit log is the primary observability mec
   device proof token is **persisted only when a pending attempt is claimed** (200). On **204** (no
   pending), nothing is stored—the same signed token may be reused on later polls until a claim
   occurs; see `AuthAttemptPendingService` Javadoc and `docs/ENDPOINT.md`.
+- **Allowlist guard (#1620):** `AuthApiAllowlistGuardTest` compares `SecurityConfig`'s permit-all
+  list with the controllers and the OpenAPI spec. A mobile route that is not allowlisted, or an
+  allowlisted route that no longer exists, fails the test. Anything outside the list, including
+  `/error`, is 403.
 - **Respond endpoint**: Invalid device signature or missing device key → generic **409**
   `auth-attempt-state-conflict` with **no** status transition (#912); wrong challenge after a valid
   device signature still marks **INVALID** (conditional on `READ`). The per-`authAttemptId` budget
