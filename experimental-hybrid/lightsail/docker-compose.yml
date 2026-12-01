@@ -7,6 +7,12 @@ name: ezkey-experimental-lightsail
 x-container-tz: &container-tz
   TZ: ${TZ:-UTC}
 
+x-app-security: &app-security
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
 # Bound container log growth (json-file) for next install on a small Lightsail VM
 # (~4 GB RAM / ~40 GB disk). Ceiling ≈ 8 services × 20m × 3 files ≈ 480 MiB.
 # Applies only when containers are (re)created — does not resize live log config.
@@ -87,6 +93,7 @@ services:
     restart: unless-stopped
 
   migration:
+    <<: *app-security
     image: ezkey-migration:latest
     container_name: ezkey-exp-migration
     logging: *default-logging
@@ -127,6 +134,7 @@ services:
     restart: "no"
 
   admin-api:
+    <<: *app-security
     image: ezkey-admin-api:latest
     container_name: ezkey-exp-admin-api
     logging: *default-logging
@@ -172,6 +180,9 @@ services:
       EZKEY_ADMIN_CORS_ALLOW_CREDENTIALS: ${EZKEY_ADMIN_CORS_ALLOW_CREDENTIALS:-false}
       EZKEY_ADMIN_AUTH_BROWSER_SESSION_COOKIE_ENABLED: ${EZKEY_ADMIN_AUTH_BROWSER_SESSION_COOKIE_ENABLED:-false}
       EZKEY_ADMIN_AUTH_BROWSER_SESSION_COOKIE_SECURE: ${EZKEY_ADMIN_AUTH_BROWSER_SESSION_COOKIE_SECURE:-true}
+      # Login decoy key source (#1586 R8). Blank: derived from the audit HMAC key on encryption-secrets.
+      EZKEY_ADMIN_LOGIN_DECOY_KEY: ${EZKEY_ADMIN_LOGIN_DECOY_KEY:-}
+      EZKEY_RUNTIME_REQUIRE_RATE_LIMITS: ${EZKEY_RUNTIME_REQUIRE_RATE_LIMITS:-true}
     volumes:
       - encryption-secrets:/etc/ezkey
       - bootstrap-artifacts:/var/lib/ezkey/bootstrap
@@ -186,6 +197,7 @@ services:
       retries: 5
 
   auth-api:
+    <<: *app-security
     image: ezkey-auth-api:latest
     container_name: ezkey-exp-auth-api
     logging: *default-logging
@@ -213,6 +225,7 @@ services:
       EZKEY_ORGANIZATION_ABOUT_URL: ${EZKEY_ORGANIZATION_ABOUT_URL:-}
       EZKEY_TRUSTED_PROXIES_CIDRS: ${EZKEY_TRUSTED_PROXIES_CIDRS:-172.16.0.0/12,10.0.0.0/8,172.17.0.0/16}
       EZKEY_TRUSTED_PROXIES_REQUIRED: ${EZKEY_TRUSTED_PROXIES_REQUIRED:-true}
+      EZKEY_RUNTIME_REQUIRE_RATE_LIMITS: ${EZKEY_RUNTIME_REQUIRE_RATE_LIMITS:-true}
     volumes:
       # Auth API is Internet-facing — do not mount bootstrap-artifacts (Global Admin secrets).
       - encryption-secrets:/etc/ezkey
@@ -227,6 +240,7 @@ services:
       retries: 5
 
   integration-api:
+    <<: *app-security
     image: ezkey-integration-api:latest
     container_name: ezkey-exp-integration-api
     logging: *default-logging
@@ -251,6 +265,7 @@ services:
       MANAGEMENT_SERVER_ADDRESS: 127.0.0.1
       EZKEY_TRUSTED_PROXIES_CIDRS: ${EZKEY_TRUSTED_PROXIES_CIDRS:-172.16.0.0/12,10.0.0.0/8,172.17.0.0/16}
       EZKEY_TRUSTED_PROXIES_REQUIRED: ${EZKEY_TRUSTED_PROXIES_REQUIRED:-true}
+      EZKEY_RUNTIME_REQUIRE_RATE_LIMITS: ${EZKEY_RUNTIME_REQUIRE_RATE_LIMITS:-true}
     volumes:
       - encryption-secrets:/etc/ezkey
     networks:
@@ -267,6 +282,7 @@ services:
   # integration; keys come from .env (DEMO_LOGIN_INTEGRATION_KEY / DEMO_LOGIN_SECRET_KEY).
   # Users: docker exec ezkey-exp-demo-login node server/cli.js user add <name>
   demo-login:
+    <<: *app-security
     image: ezkey-demo-login:latest
     container_name: ezkey-exp-demo-login
     logging: *default-logging
@@ -291,6 +307,15 @@ services:
   caddy:
     image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     container_name: ezkey-exp-caddy
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      # Root in the container still needs it to read ./caddy-certs, whose PEMs stay owned by the
+      # operator in 700/600 (#1586 F1).
+      - DAC_READ_SEARCH
+    security_opt:
+      - no-new-privileges:true
     logging: *default-logging
     mem_limit: 128m
     memswap_limit: 128m

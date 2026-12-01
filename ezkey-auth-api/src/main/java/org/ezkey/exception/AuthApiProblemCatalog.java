@@ -60,6 +60,7 @@ public final class AuthApiProblemCatalog {
 
   public static final String TYPE_VALIDATION_FAILED = BASE + "/validation-failed";
   public static final String TYPE_INVALID_REQUEST_BODY = BASE + "/invalid-request-body";
+  public static final String TYPE_UNSUPPORTED_MEDIA_TYPE = BASE + "/unsupported-media-type";
   public static final String TYPE_INTERNAL_ERROR = BASE + "/internal-error";
 
   /** Stable problem type when audit-chain supervision cannot confirm checkpoint progress. */
@@ -70,6 +71,7 @@ public final class AuthApiProblemCatalog {
   public static final String TITLE_METHOD_NOT_ALLOWED = "Method not allowed";
   public static final String TITLE_CONFLICT = "Request cannot be completed";
   public static final String TITLE_BAD_REQUEST = "Request not acceptable";
+  public static final String TITLE_UNSUPPORTED_MEDIA_TYPE = "Unsupported media type";
   public static final String TITLE_VALIDATION_FAILED = "Validation failed";
   public static final String TITLE_INTERNAL_ERROR = "Internal error";
 
@@ -111,6 +113,8 @@ public final class AuthApiProblemCatalog {
   public static final String DETAIL_VALIDATION_FAILED =
       "One or more fields are invalid or missing.";
   public static final String DETAIL_INVALID_JSON = "The request body could not be read.";
+  public static final String DETAIL_UNSUPPORTED_MEDIA_TYPE =
+      "The request Content-Type is not supported.";
   public static final String DETAIL_INTERNAL = "An unexpected error occurred. Please try again.";
 
   public static final String DETAIL_AUDIT_CHAIN_HEARTBEAT_DEGRADED =

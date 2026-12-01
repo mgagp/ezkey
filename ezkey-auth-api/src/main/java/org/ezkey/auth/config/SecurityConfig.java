@@ -10,6 +10,7 @@
 
 package org.ezkey.auth.config;
 
+import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -21,14 +22,15 @@ import org.springframework.security.web.savedrequest.NullRequestCache;
 /**
  * Spring Security configuration for auth API.
  *
- * <p>This configuration allows public access to all auth API endpoints without authentication. The
- * auth API is designed for mobile device access and does not require Spring Security
- * authentication.
+ * <p>This configuration allows only the explicitly documented auth-api routes and denies any
+ * unexpected route by default. The auth API is designed for mobile device access and does not use
+ * Spring user authentication for its core flows.
  *
  * <p><b>Security Model:</b>
  *
  * <ul>
- *   <li>All endpoints are publicly accessible
+ *   <li>Explicit allow-list for documented auth-api routes
+ *   <li>Deny-by-default fallback for non-documented routes
  *   <li>Security is handled at the application level with cryptographic signatures
  *   <li>Rate limiting is configured separately in application properties
  * </ul>
@@ -49,13 +51,43 @@ import org.springframework.security.web.savedrequest.NullRequestCache;
 public class SecurityConfig {
 
   /**
-   * Security filter chain configuration that allows public access to all endpoints.
+   * Routes a device or an operator client may call without Spring authentication.
+   *
+   * <p>The concrete paths are the mobile and public routes. The three wildcard patterns are
+   * actuator and the generated API docs. {@code AuthApiAllowlistGuardTest} compares this list with
+   * the controllers and the OpenAPI spec (#1620). Any other path, including {@code /error}, is
+   * denied.
+   */
+  private static final List<String> PERMIT_ALL_PATTERNS =
+      List.of(
+          "/api/v1/auth-attempts/pending",
+          "/api/v1/auth-attempts/respond",
+          "/api/v1/enrollments/bind",
+          "/api/v1/enrollments/verify",
+          "/api/v1/enrollments/instance-info",
+          "/api/v1/public/instance-info",
+          "/actuator/**",
+          "/swagger-ui/**",
+          "/api-docs/**");
+
+  /**
+   * Returns the permit-all patterns the filter chain uses.
+   *
+   * @return the patterns, in match order
+   */
+  public static List<String> permitAllPatterns() {
+    return PERMIT_ALL_PATTERNS;
+  }
+
+  /**
+   * Security filter chain configuration with explicit route allow-list.
    *
    * <p>This configuration:
    *
    * <ul>
    *   <li>Disables CSRF protection (not needed for mobile API)
-   *   <li>Permits all requests without authentication
+   *   <li>Permits only documented auth-api routes and docs/actuator routes
+   *   <li>Requires authentication for any other route (deny-by-default in this service)
    *   <li>Disables HTTP Basic authentication
    *   <li>Disables form login
    * </ul>
@@ -70,7 +102,12 @@ public class SecurityConfig {
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .requestCache(cache -> cache.requestCache(new NullRequestCache()))
-        .authorizeHttpRequests(authz -> authz.anyRequest().permitAll())
+        .authorizeHttpRequests(authz ->
+            authz
+                .requestMatchers(permitAllPatterns().toArray(String[]::new))
+                .permitAll()
+                .anyRequest()
+                .authenticated())
         .httpBasic(httpBasic -> httpBasic.disable())
         .formLogin(formLogin -> formLogin.disable());
 

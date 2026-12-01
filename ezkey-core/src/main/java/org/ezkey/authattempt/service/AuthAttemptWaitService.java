@@ -10,6 +10,7 @@
 
 package org.ezkey.authattempt.service;
 
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import org.ezkey.authattempt.domain.AuthAttemptStatus;
@@ -19,11 +20,12 @@ import org.ezkey.authattempt.domain.entity.AuthAttempt;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
 import org.ezkey.exception.ResourceNotFoundException;
 import org.ezkey.exception.auth.AuthAttemptWaitValidationException;
+import org.ezkey.util.Sleeper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Specialized service for handling authentication wait operations and polling.
@@ -42,13 +44,19 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li><b>Expiration Handling:</b> Proper handling of expired authentication attempts
  * </ul>
  *
- * <p><b>Transaction Management:</b> This service uses NOT_SUPPORTED propagation to avoid holding
- * long-running transactions while maintaining data consistency through short-lived operations.
+ * <p><b>Transaction Management:</b> No transaction surrounds the wait. Each poll reads the attempt
+ * in its own short read-only transaction, which returns its connection to the pool before the
+ * pause; the pause runs with no transaction, no synchronization and no bound {@code EntityManager}.
+ * The class-level {@code NOT_SUPPORTED} used before did not achieve that: it opened a
+ * synchronization scope in which the shared {@code EntityManager} stayed bound, and Hibernate's
+ * {@code DELAYED_ACQUISITION_AND_HOLD} kept its connection for the whole wait (#1603). The caller
+ * must not call it inside a transaction or under open-in-view, which would hold a connection again
+ * ({@code docs/SECURITY_POSTURE.md} § Waits and database connections).
  *
  * <p><b>Performance Considerations:</b>
  *
  * <ul>
- *   <li><b>Short Transactions:</b> Each poll uses a brief transaction to prevent blocking
+ *   <li><b>Short Transactions:</b> Each poll uses a brief read-only transaction
  *   <li><b>Efficient Queries:</b> Optimized database queries for status checking
  *   <li><b>Resource Management:</b> Proper cleanup and timeout handling
  * </ul>
@@ -65,21 +73,42 @@ import org.springframework.transaction.annotation.Transactional;
  * @see AuthAttemptStatus
  */
 @Service
-@Transactional(propagation = Propagation.NOT_SUPPORTED)
 public class AuthAttemptWaitService {
 
   private static final Logger logger = LoggerFactory.getLogger(AuthAttemptWaitService.class);
 
   private final AuthAttemptRepository authAttemptRepository;
+  private final Clock clock;
+  private final Sleeper sleeper;
+  private final TransactionTemplate pollTransaction;
 
   /**
    * Constructs the wait service with required dependencies.
    *
    * @param authAttemptRepository the JPA repository for authentication attempts
+   * @param clock time source for deadlines and expiry checks
+   * @param sleeper pause between polls
+   * @param transactionManager opens the short read-only transaction of each poll
    */
-  public AuthAttemptWaitService(AuthAttemptRepository authAttemptRepository) {
+  public AuthAttemptWaitService(
+      AuthAttemptRepository authAttemptRepository,
+      Clock clock,
+      Sleeper sleeper,
+      PlatformTransactionManager transactionManager) {
     this.authAttemptRepository = authAttemptRepository;
+    this.clock = clock;
+    this.sleeper = sleeper;
+    this.pollTransaction = new TransactionTemplate(transactionManager);
+    this.pollTransaction.setReadOnly(true);
   }
+
+  /**
+   * One poll: the attempt and the newer attempt that supersedes it, if any.
+   *
+   * @param attempt the attempt as committed at this poll
+   * @param newerAttempt a newer attempt for the same enrollment, or null
+   */
+  private record Poll(AuthAttempt attempt, AuthAttempt newerAttempt) {}
 
   /**
    * Waits for authentication response completion with configurable timeout and polling.
@@ -105,36 +134,29 @@ public class AuthAttemptWaitService {
     // Validate request parameters
     validateWaitRequest(request);
 
-    long startTime = System.currentTimeMillis();
+    long startTime = clock.millis();
     long deadline = startTime + (request.getTimeout() * 1000L);
     int pollCount = 0;
 
     while (true) {
-      // Short-lived fetch (no long transaction held between iterations)
-      AuthAttempt authAttempt =
-          authAttemptRepository
-              .findById(authAttemptId)
-              .orElseThrow(
-                  () -> new ResourceNotFoundException("Authorization attempt", authAttemptId));
+      Poll poll = pollTransaction.execute(_ -> poll(authAttemptId));
+      AuthAttempt authAttempt = poll.attempt();
 
       // Check for supersession
-      Optional<AuthAttempt> newerAttempt =
-          authAttemptRepository.findNewerAttemptByEnrollmentId(
-              authAttempt.getEnrollmentId(), authAttempt.getCreatedAt());
-      if (newerAttempt.isPresent()) {
-        int waitDuration = (int) ((System.currentTimeMillis() - startTime) / 1000);
+      if (poll.newerAttempt() != null) {
+        int waitDuration = (int) ((clock.millis() - startTime) / 1000);
         logger.info(
             "Auth attempt {} superseded by newer attempt {} for enrollment {} during wait"
                 + " operation",
             authAttemptId,
-            newerAttempt.get().getAuthAttemptId(),
+            poll.newerAttempt().getAuthAttemptId(),
             authAttempt.getEnrollmentId());
         return buildWaitResponse(authAttempt, "EXPIRED", false, waitDuration);
       }
 
       // Check if completed
       if (isAttemptCompleted(authAttempt)) {
-        int waitDuration = (int) ((System.currentTimeMillis() - startTime) / 1000);
+        int waitDuration = (int) ((clock.millis() - startTime) / 1000);
         logger.info(
             "Auth attempt {} completed with status {} after {}s ({} polls)",
             authAttemptId,
@@ -146,7 +168,7 @@ public class AuthAttemptWaitService {
 
       // Check if status is already EXPIRED (e.g., from cancel operation)
       if (authAttempt.getAuthAttemptStatus() == AuthAttemptStatus.EXPIRED) {
-        int waitDuration = (int) ((System.currentTimeMillis() - startTime) / 1000);
+        int waitDuration = (int) ((clock.millis() - startTime) / 1000);
         logger.info(
             "Auth attempt {} cancelled/expired with status EXPIRED after {}s ({} polls)",
             authAttemptId,
@@ -160,14 +182,14 @@ public class AuthAttemptWaitService {
       // This ensures that REJECTED/ACCEPTED/INVALID statuses are not overridden by
       // expiration
       if (isAttemptExpired(authAttempt)) {
-        int waitDuration = (int) ((System.currentTimeMillis() - startTime) / 1000);
+        int waitDuration = (int) ((clock.millis() - startTime) / 1000);
         logger.info(
             "Auth attempt {} expired during wait at {}", authAttemptId, authAttempt.getExpiresAt());
         return buildWaitResponse(authAttempt, "EXPIRED", false, waitDuration);
       }
 
       // Check timeout
-      long nowMs = System.currentTimeMillis();
+      long nowMs = clock.millis();
       if (nowMs >= deadline) {
         int waitDuration = (int) ((nowMs - startTime) / 1000);
         logger.info(
@@ -178,9 +200,18 @@ public class AuthAttemptWaitService {
         return buildWaitResponse(authAttempt, true, waitDuration);
       }
 
-      // Sleep before next poll
+      // Polls on fixed ticks; the last pause ends at the expiry, whatever the queries cost (#1586
+      // R9)
+      long pause =
+          WaitPacing.pauseMillis(
+              startTime,
+              request.getPolling() * 1000L,
+              clock.millis(),
+              WaitPacing.stopAt(deadline, authAttempt.getExpiresAt()));
       try {
-        Thread.sleep(request.getPolling() * 1000L);
+        if (pause > 0) {
+          sleeper.sleep(pause);
+        }
       } catch (InterruptedException ie) {
         Thread.currentThread().interrupt();
         logger.warn("Wait operation for auth attempt {} was interrupted", authAttemptId);
@@ -192,6 +223,25 @@ public class AuthAttemptWaitService {
         logger.debug("Auth attempt {} still pending after {} polls", authAttemptId, pollCount);
       }
     }
+  }
+
+  /**
+   * Reads the attempt and its possible successor; runs inside the poll transaction.
+   *
+   * @param authAttemptId the ID of the authentication attempt
+   * @return the poll result
+   * @throws ResourceNotFoundException if the authentication attempt is not found
+   */
+  private Poll poll(Integer authAttemptId) {
+    AuthAttempt authAttempt =
+        authAttemptRepository
+            .findById(authAttemptId)
+            .orElseThrow(
+                () -> new ResourceNotFoundException("Authorization attempt", authAttemptId));
+    Optional<AuthAttempt> newerAttempt =
+        authAttemptRepository.findNewerAttemptByEnrollmentId(
+            authAttempt.getEnrollmentId(), authAttempt.getCreatedAt());
+    return new Poll(authAttempt, newerAttempt.orElse(null));
   }
 
   /**
@@ -245,7 +295,7 @@ public class AuthAttemptWaitService {
     if (isAttemptCompleted(authAttempt)) {
       return false;
     }
-    OffsetDateTime now = OffsetDateTime.now();
+    OffsetDateTime now = OffsetDateTime.now(clock);
     return authAttempt.getExpiresAt() != null && now.isAfter(authAttempt.getExpiresAt());
   }
 
@@ -266,7 +316,7 @@ public class AuthAttemptWaitService {
     boolean completed = isAttemptCompleted(authAttempt);
 
     return new AuthAttemptWaitResponse(
-        authAttempt, status, completed, timeoutReached, waitDuration, OffsetDateTime.now());
+        authAttempt, status, completed, timeoutReached, waitDuration, OffsetDateTime.now(clock));
   }
 
   /**
@@ -286,7 +336,7 @@ public class AuthAttemptWaitService {
     boolean completed = isAttemptCompleted(authAttempt);
 
     return new AuthAttemptWaitResponse(
-        authAttempt, status, completed, timeoutReached, waitDuration, OffsetDateTime.now());
+        authAttempt, status, completed, timeoutReached, waitDuration, OffsetDateTime.now(clock));
   }
 
   /**

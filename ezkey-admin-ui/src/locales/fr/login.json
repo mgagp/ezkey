@@ -34,7 +34,7 @@
     },
     "expired": {
       "title": "Demande expirée",
-      "message": "La demande d'authentification a expiré. Veuillez réessayer."
+      "message": "Aucune réponse de l'appareil avant l'expiration de la demande. Vérifiez le nom d'utilisateur et votre appareil enrôlé, puis réessayez."
     },
     "error": {
       "title": "Erreur d'authentification",
@@ -43,6 +43,8 @@
       "connectionLost": "Connexion perdue. Vérifiez votre réseau et réessayez.",
       "loginFailed": "Échec de la connexion. Vérifiez votre nom d'utilisateur.",
       "serverUnreachable": "Impossible de joindre le serveur. L'API Admin est-elle démarrée ?",
+      "rateLimitTitle": "Trop de demandes de connexion",
+      "rateLimit": "Trop de demandes de connexion en ce moment. Patientez quelques secondes, puis sélectionnez Réessayer.",
       "cooldownTitle": "Connexion suspendue",
       "cooldown": "La connexion est suspendue après plusieurs demandes refusées ou codes erronés. Réessayez dans quelques minutes.",
       "cooldownMinutes_one": "La connexion est suspendue encore {{count}} minute après plusieurs demandes refusées ou codes erronés. Réessayez ensuite.",

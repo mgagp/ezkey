@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -41,6 +42,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -111,8 +113,9 @@ class TenantServiceTest {
       assertEquals(actor, tenant.getDeactivatedByAdmin());
       assertNotNull(tenant.getUpdatedAt());
       assertEquals(actor, tenant.getUpdatedByAdmin());
-      verify(tenantRepository).save(tenant);
-      verify(tokenRepository).deactivateAllTokensForTenant(2);
+      InOrder lockOrder = inOrder(tenantRepository, tokenRepository);
+      lockOrder.verify(tenantRepository).saveAndFlush(tenant);
+      lockOrder.verify(tokenRepository).deactivateAllTokensForTenant(2);
     }
 
     @Test

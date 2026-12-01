@@ -7,6 +7,13 @@
     <language>en</language>
     <atom:link href="https://ezkey.org/monthly-digest.rss" rel="self" type="application/rss+xml"/>
     <item>
+      <title>November 2026 — A supervised review, and a plainer way in</title>
+      <link>https://ezkey.org/monthly-digest-2026-11.html</link>
+      <guid isPermaLink="true">https://ezkey.org/monthly-digest-2026-11.html</guid>
+      <pubDate>Tue, 01 Dec 2026 12:00:00 GMT</pubDate>
+      <description><![CDATA[A supervised security review of the public alpha, and a plainer way in: email invitations, operators inviting evaluators, and a reference login.]]></description>
+    </item>
+    <item>
       <title>October 2026 — A safer alpha, ready for its first testers</title>
       <link>https://ezkey.org/monthly-digest-2026-10.html</link>
       <guid isPermaLink="true">https://ezkey.org/monthly-digest-2026-10.html</guid>

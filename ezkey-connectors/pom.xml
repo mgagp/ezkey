@@ -29,6 +29,14 @@
 
 	<build>
 		<plugins>
+			<!-- Same Checkstyle gate as the core modules (Marc, 2026-11-30, #1576): connectors are the
+			     core's direct periphery (email today, a directory tomorrow), so they keep its quality bar.
+			     The shared rules come from the checkstyle-config module, declared once in the root
+			     pluginManagement. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-checkstyle-plugin</artifactId>
+			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-enforcer-plugin</artifactId>

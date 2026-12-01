@@ -20,6 +20,7 @@ import type {
   EnrollmentResponseDto,
   EnrollmentUpdateRequestDto,
   PagedModelEnrollmentResponseDto,
+  ProblemDetail,
   QrDeliveryCapabilityDto,
   QrDeliveryRequestDto,
   QrDeliveryResponseDto,

@@ -135,6 +135,6 @@ docs {
   **Status Codes:**
   - 200: Authentication successful or pending (login DTO)
   - 400 / 401 / 408: Problem Details (invalid credentials, timeout, device rejected)
-  - 429: Rate limit exceeded — empty body, `Retry-After` in seconds (per IP and per-instance backstop)
+  - 429: Rate limit exceeded (per IP and per-instance backstop) or concurrent wait cap — Problem Details `type` `.../admin/rate-limit-exceeded`, `Retry-After` in seconds (#1603 N2)
   - 500: Problem Details
 }

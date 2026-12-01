@@ -78,6 +78,24 @@ public interface AuditChainCheckpointRepository
       @Param("from") OffsetDateTime from, @Param("to") OffsetDateTime to);
 
   /**
+   * Finds checkpoints whose window overlaps {@code [from, to)}, ordered by window start.
+   *
+   * <p>Used by operator-triggered verification (#1617). A bound that falls inside a checkpoint
+   * still selects that checkpoint. Nightly verification keeps {@link #findByWindowRange}, which
+   * selects windows that start inside a grid-aligned range (ADR-0008).
+   *
+   * @param from start boundary (exclusive of windows that end at or before it)
+   * @param to end boundary (exclusive of windows that start at or after it)
+   * @return checkpoints overlapping the range, in chronological order
+   */
+  @Query(
+      "SELECT c FROM AuditChainCheckpoint c "
+          + "WHERE c.windowStart < :to AND c.windowEnd > :from "
+          + "ORDER BY c.windowStart ASC")
+  List<AuditChainCheckpoint> findByOverlappingWindowRange(
+      @Param("from") OffsetDateTime from, @Param("to") OffsetDateTime to);
+
+  /**
    * Finds all checkpoints whose checkpoint_id falls within [idFrom, idTo] (both inclusive), ordered
    * by checkpoint_id ascending.
    *

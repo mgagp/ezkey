@@ -16,6 +16,8 @@ Ezkey records **Admin API** authentication steps in the audit log (`event_type` 
 | `login_mfa_invalid_signature` | FAILURE | **Legacy** — older rows only: the same wrong-code-on-device case, mislabelled before #1465. |
 | `login_mfa_invalid_challenge` | FAILURE | The `challengeCode` sent to `/passwordless-wait` was missing, unexpected or did not match the attempt (HTTP 401, before any device outcome). |
 | `login_mfa_error` | ERROR | Unexpected processing failure (including bad `authAttemptId` / admin link when applicable). |
+| `login_session_issuance_refused` | FAILURE | The device approved, but the final database revalidation found the administrator, its enrollment or its tenant no longer operational (#1586). The client gets the generic 401 `invalid-credentials`; `error_message` holds the internal reason (`ADMIN_NOT_OPERATIONAL`, `ENROLLMENT_NOT_OPERATIONAL`, `TENANT_NOT_OPERATIONAL`). |
+| `login_refused_before_mfa` | FAILURE | `/login` refused the username before MFA (unknown, inactive, pending activation, tenant deactivated, no bound device). The client gets the anti-enumeration decoy, a pending response that ends like an unanswered attempt; no MFA request exists. `error_message` holds the internal reason; `auth_attempt_id` stays null (#1586 A10). |
 | `login_failure` | FAILURE | Unexpected response status from `/login` (should be rare). |
 | `login_pending` | SUCCESS | **Legacy** — older rows only; new pending flows use `login_mfa_requested`. |
 

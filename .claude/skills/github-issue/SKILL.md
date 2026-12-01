@@ -20,7 +20,11 @@ An issue reported **without labels is incomplete**: fix labels before continuing
      `type:security`
    - `component:*` (one or more), e.g. `component:admin-api`, `component:admin-ui`,
      `component:mobile`, `component:core`, `component:methodology`
-   - `priority:*`: `priority:p0` (blocks release) … `priority:p3` (backlog, no urgency)
+   - `priority:*`: `priority:p1` (release-credible), `priority:p2` (architecture complement),
+     `priority:p3` (experimental or later). Rule and tests:
+     [`issue-priority.md`](../../../product-docs/global/backlog/issue-priority.md). A P1 also goes
+     in the release milestone and, when it needs the Mac or Rootbeer, a
+     `host:mac` / `host:local` label.
    - `status:*`: `status:needs-challenge`, `status:ready`, `status:blocked`
 3. **Verify after create (mandatory):** `gh issue view <N> --json labels`, then add any missing
    group. MCP, web and app clients often drop labels even when they were intended.
@@ -28,6 +32,6 @@ An issue reported **without labels is incomplete**: fix labels before continuing
    issue anchors one.
 
 Hygiene-lane work usually takes `lane:c`, `type:refactor` (or `type:chore` for tooling),
-`component:<target>`, `priority:p1`/`p2`, `status:ready`.
+`component:<target>`, a `priority:*` from the tier rule, `status:ready`.
 
 On Windows, if `gh` is not on PATH: `C:\Program Files\GitHub CLI\gh.exe`.

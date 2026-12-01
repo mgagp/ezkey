@@ -27,6 +27,12 @@ services:
     image: ezkey-connector-smtp:latest
     pull_policy: never
     container_name: ezkey-exp-connector-smtp
+    # Same hardening as x-app-security in docker-compose.yml, duplicated because YAML anchors do
+    # not cross compose files (#1586 F6). Non-root image, port 8091: no capability needed.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     # Logging options duplicated (YAML anchors do not cross compose files).
     logging:
       driver: json-file

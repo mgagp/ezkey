@@ -102,6 +102,12 @@ poll would pin a connection for the whole TTL. The designed answer is:
 1. **Commit the pending row first** (so a wait with no surrounding transaction can see it).
 2. **`AuthAttemptWaitService`** — class-level `@Transactional(propagation = NOT_SUPPORTED)`.
    Each poll is a short repository read; nothing is held between iterations.
+   **Superseded (#1603):** that intent did not hold. The synchronization scope `NOT_SUPPORTED`
+   opens bound a session that kept its connection for the whole wait, and the class-level
+   `@Transactional` on `AdminAuthService` kept its suspended connection too. Each poll is now a
+   short read-only `TransactionTemplate`, the pause runs outside any transaction, and
+   `AdminAuthService` has per-method transactions; see
+   [`SECURITY_POSTURE.md`](SECURITY_POSTURE.md) § *Waits and database connections*.
 3. **Device `respond`** runs in its own transaction on another bean
    (`AuthAttemptRespondService`). Wait observes that commit; it does not join it.
 
@@ -159,8 +165,9 @@ These were checked and do **not** need a finding this pass.
   `AlertService`, `AuditLifecycleService`, `AuthAttemptService` create/update/cancel). Public
   methods call **private** helpers, not other public transactional methods.
 - **Class-level `@Transactional` on protocol services** (`EnrollmentBindService`,
-  `EnrollmentVerifyService`, `AuthAttemptPendingService`, `AuthAttemptRespondService`) is
-  coherent: one use-case per class, public API is the transaction.
+  `EnrollmentVerifyService`, `AuthAttemptPendingService`) is coherent: one use-case per class,
+  public API is the transaction. `AuthAttemptRespondService` left that shape in #1620: its request
+  transaction commits before the signature-rejected audit and `markAsInvalid`.
 - **`this::` in controllers / rate-limit / dashboard `CompletableFuture`** is mapping or
   non-transactional setup, not a service proxy issue.
 - **`DashboardService` `this::buildAlerts` via `CompletableFuture`:** not a `@Transactional`
@@ -172,7 +179,7 @@ These were checked and do **not** need a finding this pass.
 | --- | --- |
 | `AdminAuthService` | Broad **by design** with the wait exception (F-005 closed). |
 | `AdminRecoveryService` | Class-level plus a redundant method-level `deactivateRecoveryToken`. `generateRecoveryCodes()` is public and CPU-only — opens a needless TX when called through the proxy. Hygiene only; not a correctness bug. |
-| Protocol bind / verify / pending / respond | Appropriate (one use case). |
+| Protocol bind / verify / pending / respond | Appropriate (one use case). Later (#1620): respond no longer uses a class-level `@Transactional`. The request transaction commits before the signature-rejected audit and `markAsInvalid`, so those `REQUIRES_NEW` writes do not take a second connection. |
 
 ## Finding details
 

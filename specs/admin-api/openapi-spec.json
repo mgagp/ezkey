@@ -264,6 +264,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -308,6 +309,16 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "400": {
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           }
         }
       },
@@ -559,6 +570,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -592,11 +604,11 @@
             }
           },
           "400": {
-            "description": "Invalid parameters",
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PagedModelIntegrationResponseDto"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -1160,6 +1172,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -1193,11 +1206,11 @@
             }
           },
           "400": {
-            "description": "Invalid parameters",
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PagedModelEnrollmentResponseDto"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -1993,6 +2006,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -2026,11 +2040,11 @@
             }
           },
           "400": {
-            "description": "Invalid parameters",
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PagedModelAuthAttemptDto"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -2807,6 +2821,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -2845,6 +2860,16 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedModelApiKeyResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -3623,8 +3648,17 @@
               }
             }
           },
-          "500": {
-            "description": "Internal Server Error",
+          "429": {
+            "description": "Too Many Requests - Rate limit exceeded, or too many waits in progress (globally or for this IP). Both return RFC 9457 ProblemDetail: type='...rate-limit-exceeded', and set Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until retry is allowed",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3633,14 +3667,12 @@
               }
             }
           },
-          "429": {
-            "description": "Too many requests. Retry-After is seconds until the rate-limit budget refills.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until retry is allowed",
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
                 "schema": {
-                  "type": "integer",
-                  "format": "int32"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -3680,8 +3712,17 @@
               }
             }
           },
-          "500": {
-            "description": "Internal Server Error",
+          "429": {
+            "description": "Too Many Requests - Rate limit exceeded (shared with passwordless-wait). Returns RFC 9457 ProblemDetail: type='...rate-limit-exceeded', and sets Retry-After.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until retry is allowed",
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3690,14 +3731,12 @@
               }
             }
           },
-          "429": {
-            "description": "Too many requests. Retry-After is seconds until the rate-limit budget refills.",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until retry is allowed",
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
                 "schema": {
-                  "type": "integer",
-                  "format": "int32"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -3751,7 +3790,7 @@
         },
         "responses": {
           "200": {
-            "description": "Authentication successful or pending. If status='approved', bearer token is present. If status='pending', authAttemptId and challengeCode present for two-call flow.",
+            "description": "Authentication successful or pending. If status='approved', bearer token is present. If status='pending', authAttemptId and waiter capability are present for the two-call flow. Unknown/ineligible usernames receive a non-working decoy with the same public shape.",
             "content": {
               "*/*": {
                 "schema": {
@@ -3771,7 +3810,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized - Invalid credentials or login not permitted (generic message; SEC-006). Returns RFC 9457 ProblemDetail: type='...invalid-credentials'",
+            "description": "Unauthorized - A later authentication state check failed (generic message).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3791,13 +3830,20 @@
             }
           },
           "429": {
-            "description": "Too Many Requests - Rate limit exceeded for this IP address. Applies after 10 failed attempts in 15 minutes.",
+            "description": "Too Many Requests - Rate limit exceeded for this IP address (applies after 10 failed attempts in 15 minutes), or too many blocking waits in progress (globally or for this IP). Both return RFC 9457 ProblemDetail: type='...rate-limit-exceeded', and set Retry-After.",
             "headers": {
               "Retry-After": {
                 "description": "Seconds until retry is allowed",
                 "schema": {
                   "type": "integer",
                   "format": "int32"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -4741,6 +4787,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -4799,6 +4846,16 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedModelEncryptionKeyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -4974,6 +5031,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -5032,6 +5090,16 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedModelReencryptionBatchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -5631,6 +5699,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -5664,11 +5733,11 @@
             }
           },
           "400": {
-            "description": "Invalid parameters",
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PagedModelAuditLogResponseDto"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -5890,6 +5959,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -5938,6 +6008,16 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedModelAuditChainIncidentResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -6466,6 +6546,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -6514,6 +6595,16 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedModelAuditChainCheckpointResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -6569,6 +6660,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -6617,6 +6709,16 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedModelApiKeyResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -6724,6 +6826,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -6772,6 +6875,16 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PagedModelAlertResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
@@ -6870,6 +6983,7 @@
             "schema": {
               "type": "integer",
               "default": 20,
+              "maximum": 100,
               "minimum": 1
             }
           },
@@ -6924,6 +7038,16 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "400": {
+            "description": "Invalid parameters, or size above 100 (https://ezkey.io/problems/admin/page-size-exceeded)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
           }
         }
       }
@@ -8896,7 +9020,7 @@
           },
           "adminType": {
             "type": "string",
-            "description": "Type of administrator",
+            "description": "Type of administrator; omitted from pending pre-authentication responses",
             "enum": [
               "GLOBAL_ADMIN",
               "TENANT_ADMIN",
@@ -8906,7 +9030,7 @@
           },
           "username": {
             "type": "string",
-            "description": "Administrator username",
+            "description": "Administrator username; omitted from pending pre-authentication responses",
             "example": "admin"
           },
           "expiresAt": {
@@ -11146,9 +11270,9 @@
     "securitySchemes": {
       "bearerAuth": {
         "type": "http",
-        "description": "JWT authentication token for admin API",
+        "description": "Opaque database-backed authentication token for admin API",
         "scheme": "bearer",
-        "bearerFormat": "JWT"
+        "bearerFormat": "Opaque"
       }
     }
   },

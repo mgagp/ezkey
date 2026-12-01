@@ -115,6 +115,8 @@ HTTP **4xx** and **5xx** responses from the Auth API use **RFC 9457** Problem De
 
 Unauthenticated public operations (`GET /api/v1/public/instance-info`) declare no HTTP security requirement in OpenAPI (`security: []`). Device POSTs authenticate with signatures in the JSON body, not a Bearer header.
 
+**Contributor rule:** every new Auth API route must be added to the `permitAll` allowlist in `ezkey-auth-api/.../config/SecurityConfig.java`; any other path is denied by default (`anyRequest().authenticated()`, 403), which is the intended boundary (campaign 01, #1586 G8). `AuthApiAllowlistGuardTest` fails if that list, the controllers and the OpenAPI spec disagree, and it expects **403** for any other path, including `/error` (#1620).
+
 Rate-limit **429** on `bind` / `verify` / enrolled `instance-info` / `pending` / `respond` is emitted by the servlet filter: **empty body**, `Retry-After` in seconds. It is not a Problem Details document.
 
 **IPv6 key scope (#1361):** the unproven-call IP ceilings of `pending` and `respond` group IPv6 clients by their **/64** (with the Docker key strategies `enrollment-id` and `auth-attempt-id`; a `client-ip` strategy keys on the full address); `verify`, `bind` and enrolled `instance-info` key on the full address (**/128**), because they already require a secret and a /64 can be a whole office or carrier. IPv4 and IPv4-mapped IPv6 are never aggregated. Buckets are per API node, so 2 nodes allow up to twice the configured ceiling. Rationale, counters and overflow behaviour: [`SECURITY_POSTURE.md`](SECURITY_POSTURE.md) § Observability.
@@ -134,7 +136,7 @@ HTTP-level outcomes for respond (RFC 9457 Problem Details unless noted):
 | Attempt or enrollment not found, still `PENDING`, or terminal (`ACCEPTED`, `REJECTED`, `EXPIRED`, `INVALID`) / cancel-win / superseded | **409** | `auth-attempt-state-conflict` (unified client surface; distinction only in server logs — #844 Marc m1) |
 | Invalid device signature or missing device public key (before proof of possession) | **409** | `auth-attempt-state-conflict` (no status transition; audit `AUTH_ATTEMPT_RESPOND_SIGNATURE_REJECTED` for invalid signature — #912) |
 | Wall-clock expiry after ownership proof (`expiresAt` reached; conditional UPDATE refused) | **409** | `auth-attempt-expired` (#895; only after device-signature verification — Christophe) |
-| Per-enrollment integration private key missing/blank when signing is required (runtime; transaction rolls back — except FAILED on a wrong challenge: INVALID is already committed, a retry gets a 409; no JVM startup gate) | **503** | `integration-signing-unavailable` |
+| Per-enrollment integration private key missing/blank when signing is required (runtime; the request transaction rolls back — except FAILED on a wrong challenge: INVALID is already committed after that transaction, a retry gets a 409; no JVM startup gate) | **503** | `integration-signing-unavailable` |
 
 A raw `IllegalArgumentException` or other uncaught exception from that flow is not converted to `FAILED` and is handled like other Auth API errors (typically Problem Details **400** for `IllegalArgumentException`).
 
@@ -292,7 +294,7 @@ Content-Type: application/json
 ```
 
 **Response**
-- **200 OK** + validation result — always integration-signed (`authAttemptProofTokenResultSignedByIntegration`); verify with the integration public key. The server **never** returns an unsigned 200 on this path (#844). If the per-enrollment integration private key is missing/blank, the API returns **503** `integration-signing-unavailable` (transaction rolls back) instead of a null signature — see the status table under § Error responses above.
+- **200 OK** + validation result — always integration-signed (`authAttemptProofTokenResultSignedByIntegration`); verify with the integration public key. The server **never** returns an unsigned 200 on this path (#844). If the per-enrollment integration private key is missing/blank, the API returns **503** `integration-signing-unavailable` (the request transaction rolls back; a wrong-challenge `INVALID` is already committed) instead of a null signature — see the status table under § Error responses above. The signature-rejected audit and that `INVALID` update run after the request transaction commits, so they do not take a second connection while it holds one (#1620).
 - **429 Too Many Requests** when the post-ownership per-`authAttemptId` budget or the unproven IP ceiling is exceeded; **empty body** plus a `Retry-After` header (seconds).
 ```json
 {
@@ -393,7 +395,7 @@ See **Error responses (RFC 9457)** above. Before the signature verifies over the
 
 ## 2. Admin API Endpoints (internal)
 
-**Error responses (RFC 9457):** HTTP **4xx** and **5xx** responses from the Admin API use **RFC 9457** Problem Details (`Content-Type: application/problem+json`) with `type`, `title`, `status`, `detail`, and extension property `path`. RFC 9457 `instance` is the request path (a URI-reference, not an absolute URI). Some problems include an optional extension property **`parameters`** (JSON object of scalar values, **camelCase** keys) for client-side localization when `detail` contains dynamic fragments; clients should still branch on **`type`** and HTTP status. Unsupported HTTP methods on a mapped path return **405** (`type` `https://ezkey.io/problems/admin/method-not-allowed`) with an `Allow` header; they are not mapped as **500**. Missing or invalid session credentials on protected operations return **401** with an empty body (Spring `HttpStatusEntryPoint`). Login-family **400 / 401 / 408 / 500** remain Problem Details. Login and passwordless-wait **429** from the rate-limit filter are an **empty body** plus `Retry-After`.
+**Error responses (RFC 9457):** HTTP **4xx** and **5xx** responses from the Admin API use **RFC 9457** Problem Details (`Content-Type: application/problem+json`) with `type`, `title`, `status`, `detail`, and extension property `path`. RFC 9457 `instance` is the request path (a URI-reference, not an absolute URI). Some problems include an optional extension property **`parameters`** (JSON object of scalar values, **camelCase** keys) for client-side localization when `detail` contains dynamic fragments; clients should still branch on **`type`** and HTTP status. Unsupported HTTP methods on a mapped path return **405** (`type` `https://ezkey.io/problems/admin/method-not-allowed`) with an `Allow` header; they are not mapped as **500**. Missing or invalid session credentials on protected operations return **401** with an empty body (Spring `HttpStatusEntryPoint`). Login-family **400 / 401 / 408 / 500** remain Problem Details. Login, passwordless-wait and passwordless-cancel **429** from the rate-limit filter are Problem Details (`type` `https://ezkey.io/problems/admin/rate-limit-exceeded`, fixed `detail`, `path` the endpoint) with `Retry-After` in seconds until the budget refills (#1603 N2; an empty body before). The concurrent wait cap (a blocking login or a passwordless-wait beyond `ezkey.security.admin.max-concurrent-waits` or `max-concurrent-waits-per-ip`, #1603) answers **429** with the same `type` and its own fixed `detail`, with `Retry-After: 5`, decided before any username or attempt lookup. A client handles both alike.
 
 The only public operation (`GET /api/v1/public/instance-info`) declares no HTTP security requirement in OpenAPI (`security: []`). No unauthenticated route creates a tenant or an administrator: a Global Admin creates the tenant and the Tenant Admin and hands over an activation code. Anonymous evaluator self-registration and the temporary evaluator console were retired in #1365 (#1368); `POST /api/v1/public/evaluator-signup` now answers **404**.
 
@@ -537,9 +539,12 @@ Content-Type: application/json
 ```http
 HTTP/1.1 429 Too Many Requests
 Retry-After: 300
+Content-Type: application/problem+json
+
+{"type":"https://ezkey.io/problems/admin/rate-limit-exceeded","title":"Too many requests","status":429,"detail":"Too many requests. Retry after the delay given in Retry-After.","path":"/api/v1/admin/auth/login"}
 ```
 
-Empty body (servlet filter). `Retry-After` is seconds until the per-IP or per-instance backstop budget refills.
+Problem Details from the servlet filter, fixed `detail` (#1603 N2). `Retry-After` is seconds until the per-IP or per-instance backstop budget refills.
 
 **Rate Limiting:**
 - 5 requests per minute per IP address
@@ -665,6 +670,7 @@ Errors use `Content-Type: application/problem+json` (or JSON with the same field
 | 400 | `.../authentication/challenge-mismatch` | Challenge Mismatch (the device signed, but the code entered on it did not match; attempt is terminal `INVALID`, start a new sign-in; replaces `invalid-signature`, #1465) |
 | 401 | `.../authentication/invalid-credentials` | Authentication failed (invalid/missing waiter secret, `challengeCode` in the request missing or not matching the attempt, or attempt already consumed) |
 | 408 | `.../authentication/auth-timeout` | Authentication Timeout |
+| 429 | `.../admin/rate-limit-exceeded` | Too many requests (rate-limit filter, `Retry-After` until refill; or concurrent wait cap, `Retry-After: 5`, #1603) |
 
 **Example (device denied):**
 ```json

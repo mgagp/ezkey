@@ -10,6 +10,7 @@
 
 package org.ezkey.integration.domain.repository;
 
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.ezkey.integration.domain.entity.EzkeyAdmin;
@@ -18,6 +19,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -71,6 +73,18 @@ public interface EzkeyAdminRepository extends JpaRepository<EzkeyAdmin, Integer>
    */
   @Query("SELECT a FROM EzkeyAdmin a LEFT JOIN FETCH a.enrollment WHERE a.username = :username")
   Optional<EzkeyAdmin> findByUsernameWithEnrollment(@Param("username") String username);
+
+  /**
+   * Loads and locks an administrator for a lifecycle write that also sweeps its tokens, so the
+   * write sees the row as committed by a concurrent session issuance and takes the administrator
+   * lock before any token lock, the order session issuance uses (#1586 B-S1).
+   *
+   * @param adminId the administrator id
+   * @return the locked administrator, or empty if not found
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT a FROM EzkeyAdmin a WHERE a.adminId = :adminId")
+  Optional<EzkeyAdmin> findByIdForUpdate(@Param("adminId") Integer adminId);
 
   /**
    * Finds an active administrator by username.

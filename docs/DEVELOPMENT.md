@@ -497,6 +497,10 @@ has its own key, otherwise its 42 MB repository wins on `main` and every PR rest
 Measured on #1475: 730 MB restored, 288 MB seeded; the image's `clean package` step then made 4
 requests to Central. The `dependency:go-offline` step before it still fetches plugins the runner never
 used (about 1,200 files), but it is tolerant (`|| true`), so a 429 there does not stop the build.
+Since `maven-dependency-plugin` 3.11.0, `go-offline` also resolves plugins declared only in
+`pluginManagement`, so Checkstyle's unpublished `org.ezkey:checkstyle-config` must resolve: the reactor
+image skips it as a reactor artifact, and the connector images (one module built alone with `-f`) install
+the parent POM and `checkstyle-config` first (#1576).
 To check a run: `grep -E "Cache restored from|Cache not found|seeded:"` in the job log.
 
 CI checks that the Admin UI’s committed OpenAPI copy matches `specs/admin-api/`, but it does **not**

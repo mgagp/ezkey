@@ -41,6 +41,9 @@ import org.ezkey.exception.auth.AuthAttemptExpiredException;
 import org.ezkey.exception.auth.AuthAttemptStateConflictException;
 import org.ezkey.exception.auth.AuthRespondRateLimitExceededException;
 import org.ezkey.exception.auth.IntegrationSigningUnavailableException;
+import org.ezkey.integration.domain.entity.Integration;
+import org.ezkey.integration.domain.entity.Tenant;
+import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.ezkey.signature.SignatureService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -54,6 +57,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
 
 /**
@@ -80,6 +84,7 @@ class AuthAttemptRespondServiceTest {
   @Mock private ObjectProvider<AuthRespondOwnershipRateLimiter> ownershipRateLimiter;
 
   @Mock private AlertService alertService;
+  @Mock private IntegrationRepository integrationRepository;
 
   private AuthAttemptRespondService respondService;
 
@@ -94,7 +99,31 @@ class AuthAttemptRespondServiceTest {
             authAttemptTxHelper,
             auditLogService,
             ownershipRateLimiter,
-            enrollmentAlert());
+            enrollmentAlert(),
+            integrationRepository,
+            passThroughTransactions());
+    lenient()
+        .when(integrationRepository.findById(any()))
+        .thenReturn(Optional.of(operationalIntegration()));
+    lenient()
+        .when(enrollmentRepository.findByIdForRespondUpdate(any()))
+        .thenAnswer(
+            invocation -> enrollmentRepository.findById((Integer) invocation.getArgument(0)));
+  }
+
+  /**
+   * Runs each {@link org.springframework.transaction.support.TransactionTemplate} callback without
+   * a database. The request transaction and the short transaction around a signed FAILED body both
+   * come through here.
+   *
+   * @return a transaction manager that commits nothing
+   */
+  private static PlatformTransactionManager passThroughTransactions() {
+    PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
+    lenient()
+        .when(transactionManager.getTransaction(any(TransactionDefinition.class)))
+        .thenReturn(mock(TransactionStatus.class));
+    return transactionManager;
   }
 
   private AuthAttemptEnrollmentAlert enrollmentAlert() {
@@ -637,6 +666,25 @@ class AuthAttemptRespondServiceTest {
     verify(authAttemptRepository, never()).updateStatusIfCurrent(any(), any(), any(), any());
   }
 
+  @Test
+  @DisplayName("Enrollment revoked after claim cannot approve the existing attempt")
+  void respond_revokedEnrollmentAfterClaim_raisesStateConflict() {
+    AuthAttempt attempt = readAttempt();
+    Enrollment enrollment = enrollmentWithKeys();
+    enrollment.setActive(false);
+
+    when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
+    when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
+    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
+        .thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
+        .isInstanceOf(AuthAttemptStateConflictException.class);
+
+    verify(signatureService, never()).validateSignature(any(), any(), any());
+    verify(authAttemptRepository, never()).updateStatusIfCurrent(any(), any(), any(), any());
+  }
+
   private static AuthAttempt readAttempt() {
     AuthAttempt attempt = new AuthAttempt();
     attempt.setAuthAttemptId(42);
@@ -651,9 +699,22 @@ class AuthAttemptRespondServiceTest {
   private static Enrollment enrollmentWithKeys() {
     Enrollment enrollment = new Enrollment();
     enrollment.setEnrollmentId(7);
+    enrollment.setIntegrationId(3);
+    enrollment.setStatus(org.ezkey.enrollment.domain.EnrollmentStatus.VERIFIED);
+    enrollment.setActive(true);
     enrollment.setDevicePublicKey(DEVICE_PUBLIC_KEY);
     enrollment.setIntegrationPrivateKey(INTEGRATION_PRIVATE_KEY);
     return enrollment;
+  }
+
+  private static Integration operationalIntegration() {
+    Tenant tenant = new Tenant();
+    tenant.setActive(true);
+    Integration integration = new Integration();
+    integration.setId(3);
+    integration.setTenant(tenant);
+    integration.setLifecycleStatus(org.ezkey.integration.domain.IntegrationLifecycleStatus.ACTIVE);
+    return integration;
   }
 
   private static AuthAttemptRespondRequest approveRequest() {

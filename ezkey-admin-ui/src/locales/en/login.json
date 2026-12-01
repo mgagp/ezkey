@@ -34,7 +34,7 @@
     },
     "expired": {
       "title": "Request Expired",
-      "message": "The authentication request timed out. Please try again."
+      "message": "No device response arrived before the request expired. Check the username and your enrolled device, then try again."
     },
     "error": {
       "title": "Authentication Error",
@@ -43,6 +43,8 @@
       "connectionLost": "Connection lost. Please check your network and try again.",
       "loginFailed": "Login failed. Check your username.",
       "serverUnreachable": "Could not reach the server. Is the Admin API running?",
+      "rateLimitTitle": "Too many sign-in requests",
+      "rateLimit": "Too many sign-in requests right now. Wait a few seconds, then select Try Again.",
       "cooldownTitle": "Sign-in paused",
       "cooldown": "Sign-in is paused after several refused requests or wrong codes. Try again in a few minutes.",
       "cooldownMinutes_one": "Sign-in is paused for {{count}} more minute after several refused requests or wrong codes. Try again then.",

@@ -93,7 +93,7 @@ class RunValidationHeartbeatTest {
           }
           return new EntryIntegrityViolationClassifier.ViolationCollection(List.of(), List.of());
         });
-    when(chainVerificationServiceMock.verifyChain(any(), any(), any()))
+    when(chainVerificationServiceMock.verifyOperatorChain(any(), any(), any()))
         .thenAnswer(inv -> {
           Runnable hb = inv.getArgument(2);
           if (hb != null) {
@@ -128,7 +128,7 @@ class RunValidationHeartbeatTest {
     assertEquals(3, heartbeats.get());
     verify(entryIntegrityViolationClassifier)
         .collectRangeViolations(eq(auditLogRepository), any(), any(), any());
-    verify(chainVerificationServiceMock).verifyChain(any(), any(), any());
+    verify(chainVerificationServiceMock).verifyOperatorChain(any(), any(), any());
   }
 
   private List<AuditChainCheckpoint> buildLinkedRegularCheckpoints(int count) {

@@ -31,6 +31,10 @@ import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
 import org.ezkey.enrollment.domain.EnrollmentStatus;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
+import org.ezkey.integration.domain.IntegrationLifecycleStatus;
+import org.ezkey.integration.domain.entity.Integration;
+import org.ezkey.integration.domain.entity.Tenant;
+import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.ezkey.signature.SignatureService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -117,7 +121,20 @@ class AuthAttemptAlertPersistedPostgresTest {
       enrollment.setDevicePublicKey("device-key");
       enrollment.setIntegrationPrivateKey("integration-key");
       EnrollmentRepository repository = mock(EnrollmentRepository.class);
-      when(repository.findById(7)).thenReturn(Optional.of(enrollment));
+      when(repository.findByIdForRespondUpdate(7)).thenReturn(Optional.of(enrollment));
+      return repository;
+    }
+
+    @Bean
+    IntegrationRepository integrationRepository() {
+      Tenant tenant = new Tenant();
+      tenant.setActive(true);
+      Integration integration = new Integration();
+      integration.setId(3);
+      integration.setTenant(tenant);
+      integration.setLifecycleStatus(IntegrationLifecycleStatus.ACTIVE);
+      IntegrationRepository repository = mock(IntegrationRepository.class);
+      when(repository.findById(3)).thenReturn(Optional.of(integration));
       return repository;
     }
 
@@ -145,7 +162,9 @@ class AuthAttemptAlertPersistedPostgresTest {
         AuthAttemptTxHelper authAttemptTxHelper,
         AuditLogService auditLogService,
         ObjectProvider<AuthRespondOwnershipRateLimiter> ownershipRateLimiter,
-        AuthAttemptEnrollmentAlert enrollmentAlert) {
+        AuthAttemptEnrollmentAlert enrollmentAlert,
+        IntegrationRepository integrationRepository,
+        PlatformTransactionManager transactionManager) {
       return new AuthAttemptRespondService(
           authAttemptRepository,
           enrollmentRepository,
@@ -153,7 +172,9 @@ class AuthAttemptAlertPersistedPostgresTest {
           authAttemptTxHelper,
           auditLogService,
           ownershipRateLimiter,
-          enrollmentAlert);
+          enrollmentAlert,
+          integrationRepository,
+          transactionManager);
     }
   }
 

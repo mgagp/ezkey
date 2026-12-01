@@ -14,6 +14,12 @@ The TUI home screen (`home.py`) loads data via **`get_dashboard_snapshot()`** in
 
 - Returns a single dict: `status`, `actions`, `activity`, `security`, `meta`.
 
+- **Page-size cap (#1586 E7):** every TUI and CLI call stays at or below the Admin API maximum of
+  100 rows (`ADMIN_API_MAX_PAGE_SIZE` in `utils/pagination_utils.py`); counts come from
+  `page.totalElements` with `size=1` and `status` filters. The legacy `get_dashboard_stats()` no
+  longer reads `size=1000` and counts rows. The nine list screens cap the viewport size, the `+`
+  key and the persisted `pageSize` at 100.
+
 So the TUI dashboard is a **custom, multi-call aggregation** that predates the unified Dashboard API.
 
 ## Modern Dashboard API (Admin UI)

@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -50,6 +51,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -344,7 +346,7 @@ class AdminProvisioningServiceTest {
       org.ezkey.admin.security.AdminPrincipal principal =
           new org.ezkey.admin.security.AdminPrincipal(1, AdminType.GLOBAL_ADMIN, null, null);
 
-      when(adminRepository.findById(2)).thenReturn(java.util.Optional.of(target));
+      when(adminRepository.findByIdForUpdate(2)).thenReturn(java.util.Optional.of(target));
       when(adminRepository.countByAdminTypeAndActiveTrue(AdminType.GLOBAL_ADMIN)).thenReturn(2L);
       when(securityProperties.getMinGlobalAdmins()).thenReturn(1);
       when(tokenRepository.deactivateAllTokensForAdmin(2)).thenReturn(3);
@@ -353,9 +355,10 @@ class AdminProvisioningServiceTest {
       service.deactivateAdmin(2, principal);
 
       // Assert
-      verify(adminRepository).findById(2);
-      verify(adminRepository).save(target);
-      verify(tokenRepository).deactivateAllTokensForAdmin(2);
+      verify(adminRepository).findByIdForUpdate(2);
+      InOrder lockOrder = inOrder(adminRepository, tokenRepository);
+      lockOrder.verify(adminRepository).saveAndFlush(target);
+      lockOrder.verify(tokenRepository).deactivateAllTokensForAdmin(2);
       assertFalse(target.getActive());
       assertEquals(AdminLifecycleStatus.DEACTIVATED, target.getLifecycleStatus());
     }
@@ -373,12 +376,12 @@ class AdminProvisioningServiceTest {
       org.ezkey.admin.security.AdminPrincipal principal =
           new org.ezkey.admin.security.AdminPrincipal(1, AdminType.GLOBAL_ADMIN, null, null);
 
-      when(adminRepository.findById(1)).thenReturn(java.util.Optional.of(admin));
+      when(adminRepository.findByIdForUpdate(1)).thenReturn(java.util.Optional.of(admin));
 
       // Act & Assert
       org.junit.jupiter.api.Assertions.assertThrows(
           AdminNotAllowedException.class, () -> service.deactivateAdmin(1, principal));
-      verify(adminRepository).findById(1);
+      verify(adminRepository).findByIdForUpdate(1);
       verify(adminRepository, org.mockito.Mockito.never()).save(any());
       verify(tokenRepository, org.mockito.Mockito.never()).deactivateAllTokensForAdmin(any());
     }
@@ -397,16 +400,17 @@ class AdminProvisioningServiceTest {
       org.ezkey.admin.security.AdminPrincipal principal =
           new org.ezkey.admin.security.AdminPrincipal(1, AdminType.GLOBAL_ADMIN, null, null);
 
-      when(adminRepository.findById(2)).thenReturn(java.util.Optional.of(target));
+      when(adminRepository.findByIdForUpdate(2)).thenReturn(java.util.Optional.of(target));
       when(tokenRepository.deactivateAllTokensForAdmin(2)).thenReturn(1);
 
       // Act
       service.deactivateAdmin(2, principal);
 
       // Assert
-      verify(adminRepository).findById(2);
-      verify(adminRepository).save(target);
-      verify(tokenRepository).deactivateAllTokensForAdmin(2);
+      verify(adminRepository).findByIdForUpdate(2);
+      InOrder lockOrder = inOrder(adminRepository, tokenRepository);
+      lockOrder.verify(adminRepository).saveAndFlush(target);
+      lockOrder.verify(tokenRepository).deactivateAllTokensForAdmin(2);
       assertFalse(target.getActive());
     }
 
@@ -423,14 +427,14 @@ class AdminProvisioningServiceTest {
       org.ezkey.admin.security.AdminPrincipal principal =
           new org.ezkey.admin.security.AdminPrincipal(1, AdminType.GLOBAL_ADMIN, null, null);
 
-      when(adminRepository.findById(2)).thenReturn(java.util.Optional.of(target));
+      when(adminRepository.findByIdForUpdate(2)).thenReturn(java.util.Optional.of(target));
       when(adminRepository.countByAdminTypeAndActiveTrue(AdminType.GLOBAL_ADMIN)).thenReturn(1L);
       when(securityProperties.getMinGlobalAdmins()).thenReturn(1);
 
       // Act & Assert
       org.junit.jupiter.api.Assertions.assertThrows(
           AdminLimitException.class, () -> service.deactivateAdmin(2, principal));
-      verify(adminRepository).findById(2);
+      verify(adminRepository).findByIdForUpdate(2);
       verify(adminRepository, org.mockito.Mockito.never()).save(any());
       verify(tokenRepository, org.mockito.Mockito.never()).deactivateAllTokensForAdmin(any());
     }
@@ -448,7 +452,7 @@ class AdminProvisioningServiceTest {
       org.ezkey.admin.security.AdminPrincipal principal =
           new org.ezkey.admin.security.AdminPrincipal(1, AdminType.GLOBAL_ADMIN, null, null);
 
-      when(adminRepository.findById(2)).thenReturn(java.util.Optional.of(target));
+      when(adminRepository.findByIdForUpdate(2)).thenReturn(java.util.Optional.of(target));
       when(adminRepository.countByAdminTypeAndActiveTrue(AdminType.GLOBAL_ADMIN)).thenReturn(3L);
       when(securityProperties.getMinGlobalAdmins()).thenReturn(1);
       when(tokenRepository.deactivateAllTokensForAdmin(2)).thenReturn(5);
@@ -473,13 +477,13 @@ class AdminProvisioningServiceTest {
       org.ezkey.admin.security.AdminPrincipal principal =
           new org.ezkey.admin.security.AdminPrincipal(1, AdminType.GLOBAL_ADMIN, null, null);
 
-      when(adminRepository.findById(2)).thenReturn(java.util.Optional.of(target));
+      when(adminRepository.findByIdForUpdate(2)).thenReturn(java.util.Optional.of(target));
 
       // Act
       service.deactivateAdmin(2, principal);
 
       // Assert
-      verify(adminRepository).findById(2);
+      verify(adminRepository).findByIdForUpdate(2);
       verify(adminRepository, org.mockito.Mockito.never()).save(any());
       verify(tokenRepository, org.mockito.Mockito.never()).deactivateAllTokensForAdmin(any());
     }
@@ -498,16 +502,17 @@ class AdminProvisioningServiceTest {
       org.ezkey.admin.security.AdminPrincipal principal =
           new org.ezkey.admin.security.AdminPrincipal(1, AdminType.GLOBAL_ADMIN, null, null);
 
-      when(adminRepository.findById(2)).thenReturn(java.util.Optional.of(target));
+      when(adminRepository.findByIdForUpdate(2)).thenReturn(java.util.Optional.of(target));
       when(tokenRepository.deactivateAllTokensForAdmin(2)).thenReturn(2);
 
       // Act
       service.deactivateAdmin(2, principal);
 
       // Assert
-      verify(adminRepository).findById(2);
-      verify(adminRepository).save(target);
-      verify(tokenRepository).deactivateAllTokensForAdmin(2);
+      verify(adminRepository).findByIdForUpdate(2);
+      InOrder lockOrder = inOrder(adminRepository, tokenRepository);
+      lockOrder.verify(adminRepository).saveAndFlush(target);
+      lockOrder.verify(tokenRepository).deactivateAllTokensForAdmin(2);
       assertFalse(target.getActive());
       // Note: No check for min tenant admin limit - this is allowed per requirements
     }

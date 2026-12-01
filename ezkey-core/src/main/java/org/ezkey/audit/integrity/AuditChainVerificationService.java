@@ -109,6 +109,11 @@ public class AuditChainVerificationService {
    * Verifies chain checkpoint integrity, invoking {@code onChunkHeartbeat} periodically when
    * non-null (async job heartbeat).
    *
+   * <p>Selects checkpoints whose {@code window_start} falls in {@code [from, to)}. Nightly
+   * validation uses this selection with grid-aligned bounds (ADR-0008). Operator runs use {@link
+   * #verifyOperatorChain(OffsetDateTime, OffsetDateTime, Runnable)} so an off-grid bound still
+   * includes the checkpoint that covers it (#1617).
+   *
    * @param from start of the verification range (inclusive)
    * @param to end of the verification range (exclusive)
    * @param onChunkHeartbeat optional callback during the checkpoint loop
@@ -117,6 +122,46 @@ public class AuditChainVerificationService {
   @Transactional(readOnly = true)
   public ChainVerificationReport verifyChain(
       OffsetDateTime from, OffsetDateTime to, Runnable onChunkHeartbeat) {
+    return verifyChainSelected(from, to, onChunkHeartbeat, false);
+  }
+
+  /**
+   * Operator-triggered chain verification (#1617).
+   *
+   * <p>Loads checkpoints whose window overlaps {@code [from, to)} ({@code window_start &lt; to} and
+   * {@code window_end &gt; from}). A rolling 24 h bound that falls inside a 5-minute window still
+   * selects that window, so the head of the range is not reported as an undeclared gap. Nightly
+   * validation stays on {@link #verifyChain(OffsetDateTime, OffsetDateTime, Runnable)}.
+   *
+   * @param from start of the verification range (inclusive)
+   * @param to end of the verification range (exclusive)
+   * @return chain verification report
+   */
+  @Transactional(readOnly = true)
+  public ChainVerificationReport verifyOperatorChain(OffsetDateTime from, OffsetDateTime to) {
+    return verifyOperatorChain(from, to, null);
+  }
+
+  /**
+   * Operator-triggered chain verification with an optional async-job heartbeat (#1617).
+   *
+   * @param from start of the verification range (inclusive)
+   * @param to end of the verification range (exclusive)
+   * @param onChunkHeartbeat optional callback during the checkpoint loop
+   * @return chain verification report
+   * @see #verifyOperatorChain(OffsetDateTime, OffsetDateTime)
+   */
+  @Transactional(readOnly = true)
+  public ChainVerificationReport verifyOperatorChain(
+      OffsetDateTime from, OffsetDateTime to, Runnable onChunkHeartbeat) {
+    return verifyChainSelected(from, to, onChunkHeartbeat, true);
+  }
+
+  private ChainVerificationReport verifyChainSelected(
+      OffsetDateTime from,
+      OffsetDateTime to,
+      Runnable onChunkHeartbeat,
+      boolean overlappingWindows) {
     if (!auditHmacService.isActive()) {
       return new ChainVerificationReport(
           0,
@@ -136,7 +181,10 @@ public class AuditChainVerificationService {
           "HMAC signing is not active");
     }
 
-    List<AuditChainCheckpoint> checkpoints = checkpointRepository.findByWindowRange(from, to);
+    List<AuditChainCheckpoint> checkpoints =
+        overlappingWindows
+            ? checkpointRepository.findByOverlappingWindowRange(from, to)
+            : checkpointRepository.findByWindowRange(from, to);
 
     if (checkpoints.isEmpty()) {
       return new ChainVerificationReport(

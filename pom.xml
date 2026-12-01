@@ -86,7 +86,6 @@
 		<!-- 2.0.0 (2026-10-30): new layout engine; cleanup pass on by default (Spotless 3.10.4 supports <cleanup>). -->
 		<google-java-format.version>2.0.0</google-java-format.version>
 		<bucket4j.version>8.23.0</bucket4j.version>
-		<caffeine.version>3.3.1</caffeine.version>
 		<tink.version>1.24.0</tink.version>
 		<shedlock.version>7.12.0</shedlock.version>
 		<javamelody.version>2.9.0</javamelody.version>
@@ -145,11 +144,6 @@
 				<groupId>com.bucket4j</groupId>
 				<artifactId>bucket4j_jdk17-core</artifactId>
 				<version>${bucket4j.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>com.github.ben-manes.caffeine</groupId>
-				<artifactId>caffeine</artifactId>
-				<version>${caffeine.version}</version>
 			</dependency>
 
 			<!-- Tink / ShedLock / IPAddress (same parent-pin shape as ZXing and Bucket4j) -->
@@ -415,10 +409,11 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-dependency-plugin</artifactId>
-					<!-- 3.7.0 = the Maven 3.9 super-POM default the image builds always used. 3.11.0 makes the
-					     connector images' go-offline resolve org.ezkey:checkstyle-config (outside their
-					     reactor) and fail (#1569 CI). -->
-					<version>3.7.0</version>
+					<!-- 3.11.0 go-offline also resolves plugins declared only in pluginManagement, including
+					     Checkstyle's org.ezkey:checkstyle-config. Inside the reactor it is skipped as a reactor
+					     artifact (excludeReactor); the connector images build alone, so they install it first
+					     (#1576). -->
+					<version>3.11.0</version>
 				</plugin>
 
 				<!-- Maven Resources Plugin — copy committed root THIRD-PARTY.txt into
@@ -646,9 +641,10 @@
 		<profile>
 			<id>licenses</id>
 			<properties>
-				<!-- Generation only — do not require checkstyle-config for this profile.
-				     Plugin dependency resolution can fail before checkstyle.skip is honoured,
-				     so pluginManagement below also unbinds Checkstyle (same approach as no-checkstyle). -->
+				<!-- Generation only: Checkstyle does not run. Its execution is unbound below, so the
+				     plugin (and its checkstyle-config dependency) is not loaded for the lifecycle.
+				     A profile cannot remove a plugin dependency: Maven merges plugin <dependencies>,
+				     so goals that resolve all plugins (go-offline) still need checkstyle-config (#1576). -->
 				<checkstyle.skip>true</checkstyle.skip>
 			</properties>
 			<build>
@@ -660,9 +656,6 @@
 							<configuration>
 								<skip>true</skip>
 							</configuration>
-							<dependencies>
-								<!-- Empty: avoid resolving reactor checkstyle-config. -->
-							</dependencies>
 							<executions>
 								<execution>
 									<id>validate</id>
@@ -720,8 +713,11 @@
 		<!--
 			Profile used for Docker image builds and other environments
 			where we explicitly want to skip all Checkstyle execution.
-			This keeps local Maven builds unchanged while ensuring that
-			container builds are fast and do not depend on quality tooling.
+			This keeps local Maven builds unchanged while keeping container
+			builds fast: build.sh and CI run the Checkstyle gate. The plugin
+			keeps its checkstyle-config dependency (Maven merges plugin
+			<dependencies>, so a profile cannot drop it); a standalone build
+			that resolves all plugins installs checkstyle-config first (#1576).
 		-->
 		<profile>
 			<id>no-checkstyle</id>
@@ -732,17 +728,13 @@
 			<build>
 				<pluginManagement>
 					<plugins>
-						<!-- Disable Checkstyle plugin completely in Docker builds -->
+						<!-- Unbind the Checkstyle execution in Docker builds -->
 						<plugin>
 							<groupId>org.apache.maven.plugins</groupId>
 							<artifactId>maven-checkstyle-plugin</artifactId>
 							<configuration>
 								<skip>true</skip>
 							</configuration>
-							<dependencies>
-								<!-- Override: Remove checkstyle-config dependency in Docker builds -->
-								<!-- Empty dependencies list prevents resolution of checkstyle-config -->
-							</dependencies>
 							<executions>
 								<execution>
 									<id>validate</id>

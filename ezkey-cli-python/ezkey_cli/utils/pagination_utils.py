@@ -13,6 +13,9 @@ from typing import Any, Dict, Optional
 import click
 from colorama import Fore, Style
 
+#: Largest page the Admin API serves; a larger ``size`` is a 400 ``page-size-exceeded`` (#1586 E7).
+ADMIN_API_MAX_PAGE_SIZE = 100
+
 
 # Sortable fields for each entity type (aligned with Spring Data repository definitions)
 SORTABLE_FIELDS = {
@@ -266,7 +269,7 @@ def validate_pagination_options(
 
     Performs comprehensive validation of pagination parameters:
     - Page number must be >= 0
-    - Size must be between 1 and 100 (warns if > 100)
+    - Size must be between 1 and ADMIN_API_MAX_PAGE_SIZE (100), the Admin API maximum
     - Sort field must be valid for the entity type
     - Sort format must be "field,direction"
 
@@ -297,12 +300,10 @@ def validate_pagination_options(
     if size is not None:
         if size < 1:
             raise click.BadParameter("Page size must be >= 1")
-        if size > 100:
-            # Warning only, not an error
-            from .output_utils import OutputUtils
-            OutputUtils.warning(
-                f"Large page size ({size}) may impact performance. "
-                "Consider using smaller pages with --page navigation."
+        if size > ADMIN_API_MAX_PAGE_SIZE:
+            raise click.BadParameter(
+                f"Page size must be <= {ADMIN_API_MAX_PAGE_SIZE} (Admin API maximum); "
+                "use --page to read further pages"
             )
 
     # Validate sort field

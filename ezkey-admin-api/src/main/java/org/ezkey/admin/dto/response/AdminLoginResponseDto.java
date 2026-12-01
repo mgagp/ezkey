@@ -72,11 +72,16 @@ public record AdminLoginResponseDto(
             requiredMode = RequiredMode.NOT_REQUIRED)
         String token,
     @Schema(
-            description = "Type of administrator",
+            description =
+                "Type of administrator; omitted from pending pre-authentication responses",
             example = "GLOBAL_ADMIN",
             allowableValues = {"GLOBAL_ADMIN", "TENANT_ADMIN", "INTEGRATION_ADMIN"})
         String adminType,
-    @Schema(description = "Administrator username", example = "admin") String username,
+    @Schema(
+            description =
+                "Administrator username; omitted from pending pre-authentication responses",
+            example = "admin")
+        String username,
     @Schema(
             description =
                 "Expiration timestamp (UTC). When authentication succeeded: bearer token expiry."

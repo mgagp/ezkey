@@ -56,6 +56,9 @@ Canon sync 2026-08-24/25 closed delivered-but-stale index rows. Parallel mobile 
 remains orthogonal to the closed September operability program. Wave B closeout:
 [`method-logs/ML-2026-07-03-wave-b-integrity-cluster-closeout.md`](method-logs/ML-2026-07-03-wave-b-integrity-cluster-closeout.md).
 
+**Issue priority tiers (2026-11-29):** P1 release-credible, P2 architecture complement, P3
+experimental → [`issue-priority.md`](issue-priority.md).
+
 ## Lab / experimental (folder-local)
 
 | Folder | Issue | Note |

@@ -20,6 +20,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.time.OffsetDateTime;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.ezkey.admin.audit.RecoveryAuditDetails;
 import org.ezkey.admin.config.AdminBrowserSessionCookieProperties;
 import org.ezkey.admin.config.AdminRecoveryProperties;
@@ -39,12 +40,16 @@ import org.ezkey.admin.exception.AdminAuthenticationExpiredException;
 import org.ezkey.admin.exception.AdminAuthenticationRejectedException;
 import org.ezkey.admin.exception.AdminAuthenticationTimeoutException;
 import org.ezkey.admin.exception.AdminChallengeMismatchException;
+import org.ezkey.admin.exception.AdminSessionIssuanceRefusedException;
+import org.ezkey.admin.exception.AdminWaitCapExceededException;
 import org.ezkey.admin.exception.AuthenticationException;
 import org.ezkey.admin.security.AdminAuthRequestAttributes;
 import org.ezkey.admin.security.AdminCsrfTokenService;
+import org.ezkey.admin.security.AdminLoginResponseFloor;
 import org.ezkey.admin.security.AdminPrincipal;
 import org.ezkey.admin.security.AdminRateLimitFilter;
 import org.ezkey.admin.security.AdminSessionCookieService;
+import org.ezkey.admin.security.AdminWaitLimiter;
 import org.ezkey.admin.service.AdminAuthService;
 import org.ezkey.admin.service.AdminProvisioningService;
 import org.ezkey.admin.service.QrCodePayloadService;
@@ -114,6 +119,10 @@ public class AdminAuthController {
 
   private final QrCodePayloadService qrCodePayloadService;
 
+  private final AdminLoginResponseFloor loginResponseFloor;
+
+  private final AdminWaitLimiter waitLimiter;
+
   public AdminAuthController(
       AdminAuthService authService,
       AdminProvisioningService provisioningService,
@@ -125,7 +134,9 @@ public class AdminAuthController {
       AdminBrowserSessionCookieProperties browserSessionCookieProperties,
       AdminSessionCookieService sessionCookieService,
       AdminCsrfTokenService csrfTokenService,
-      QrCodePayloadService qrCodePayloadService) {
+      QrCodePayloadService qrCodePayloadService,
+      AdminLoginResponseFloor loginResponseFloor,
+      AdminWaitLimiter waitLimiter) {
     this.authService = authService;
     this.provisioningService = provisioningService;
     this.recoveryService = recoveryService;
@@ -137,6 +148,8 @@ public class AdminAuthController {
     this.sessionCookieService = sessionCookieService;
     this.csrfTokenService = csrfTokenService;
     this.qrCodePayloadService = qrCodePayloadService;
+    this.loginResponseFloor = loginResponseFloor;
+    this.waitLimiter = waitLimiter;
   }
 
   /**
@@ -279,9 +292,9 @@ public class AdminAuthController {
    * <ul>
    *   <li><b>401 Unauthorized:</b>
    *       <ul>
-   *         <li>{@code https://ezkey.io/problems/authentication/invalid-credentials} - Username not
-   *             found, account not eligible for login, or device signature validation failed
-   *             (generic message — SEC-006 anti-enumeration)
+   *         <li>{@code https://ezkey.io/problems/authentication/invalid-credentials} - A later
+   *             authentication state check failed (generic message). Unknown or ineligible
+   *             usernames receive an indistinguishable decoy pending response.
    *       </ul>
    *   <li><b>400 Bad Request:</b>
    *       <ul>
@@ -321,29 +334,17 @@ public class AdminAuthController {
    * }
    * }</pre>
    *
-   * <p><b>Example Error Response (HTTP 401):</b>
-   *
-   * <pre>{@code
-   * {
-   * "type": "https://ezkey.io/problems/authentication/invalid-credentials",
-   * "title": "Invalid Credentials",
-   * "status": 401,
-   * "detail": "Username not found or device signature failed",
-   * "path": "/api/v1/admin/auth/login",
-   * "instance": "uuid-here"
-   * }
-   * }</pre>
-   *
    * @param request the login request containing username and optional flow configuration flags
    * @param httpRequest the HTTP servlet request for client IP extraction and audit logging
    * @return ResponseEntity containing authentication response with bearer token or challenge info
    *     (HTTP 200) on success, or error response (HTTP 400-408) on failure via
    *     GlobalExceptionHandler
-   * @throws AdminAuthenticationException (401) if login is not permitted or credentials are invalid
+   * @throws AdminAuthenticationException (401) if a later authentication state check fails
    * @throws AdminAuthenticationExpiredException (400) if auth attempt is superseded or expired
    * @throws AdminAuthenticationRejectedException (400) if device rejects authentication
    * @throws AdminChallengeMismatchException (400) if the code entered on the device did not match
    * @throws AdminAuthenticationTimeoutException (408) if no device response within timeout
+   * @throws AdminWaitCapExceededException (429) if too many waits are in progress
    * @since 2025
    */
   @Operation(
@@ -359,8 +360,9 @@ public class AdminAuthController {
             responseCode = "200",
             description =
                 "Authentication successful or pending. If status='approved', bearer token is"
-                    + " present. If status='pending', authAttemptId and challengeCode present for"
-                    + " two-call flow."),
+                    + " present. If status='pending', authAttemptId and waiter capability are"
+                    + " present for the two-call flow. Unknown/ineligible usernames receive"
+                    + " a non-working decoy with the same public shape."),
         @ApiResponse(
             responseCode = "400",
             description =
@@ -370,8 +372,7 @@ public class AdminAuthController {
         @ApiResponse(
             responseCode = "401",
             description =
-                "Unauthorized - Invalid credentials or login not permitted (generic message; "
-                    + "SEC-006). Returns RFC 9457 ProblemDetail: type='...invalid-credentials'"),
+                "Unauthorized - A later authentication state check failed (generic message)."),
         @ApiResponse(
             responseCode = "408",
             description =
@@ -381,8 +382,10 @@ public class AdminAuthController {
         @ApiResponse(
             responseCode = "429",
             description =
-                "Too Many Requests - Rate limit exceeded for this IP address. "
-                    + "Applies after 10 failed attempts in 15 minutes."),
+                "Too Many Requests - Rate limit exceeded for this IP address (applies after 10"
+                    + " failed attempts in 15 minutes), or too many blocking waits in progress"
+                    + " (globally or for this IP). Both return RFC 9457 ProblemDetail:"
+                    + " type='...rate-limit-exceeded', and set Retry-After."),
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
       })
   @PostMapping("/login")
@@ -390,7 +393,22 @@ public class AdminAuthController {
       @Valid @RequestBody AdminLoginRequestDto request,
       HttpServletRequest httpRequest,
       HttpServletResponse httpResponse) {
+    long start = loginResponseFloor.start();
+    // The wait cap is decided on the request shape and IP before any username lookup, so its
+    // refusal is the same for a decoy and a real account, and waits out the same floor (#1603)
+    try (AdminWaitLimiter.Permit waitSlot =
+        waitLimiter.acquireForLogin(request, ClientContext.from(httpRequest).clientIp())) {
+      return authenticateAndAudit(request, httpRequest, httpResponse);
+    } finally {
+      // Real and decoy logins answer after the same floor, success and errors alike (#1586 R4)
+      loginResponseFloor.pad(start);
+    }
+  }
 
+  private ResponseEntity<AdminLoginResponseDto> authenticateAndAudit(
+      AdminLoginRequestDto request,
+      HttpServletRequest httpRequest,
+      HttpServletResponse httpResponse) {
     logger.info(
         "🌐 Login request received for username: {}",
         LogSanitizer.sanitizeForLog(request.username()));
@@ -403,7 +421,39 @@ public class AdminAuthController {
 
     // Call service - will throw specific exceptions on error (caught by
     // GlobalExceptionHandler)
-    AdminLoginResponseDto response = authService.authenticate(request);
+    AdminLoginResponseDto response;
+    AtomicBoolean decoy = new AtomicBoolean();
+    try {
+      response =
+          authService.authenticate(
+              request,
+              reason -> {
+                decoy.set(true);
+                auditLogService.log(
+                    AuditHelper.createAdminAudit(
+                            context,
+                            EventType.ADMIN_LOGIN,
+                            AdminAuditConstants.LOGIN_REFUSED_BEFORE_MFA,
+                            adminTenantId)
+                        .eventStatus(EventStatus.FAILURE)
+                        .adminId(resolveAdminId(request.username()))
+                        .errorMessage("Login refused before MFA: " + reason)
+                        .eventDetails("Username: " + request.username())
+                        .build());
+              });
+    } catch (AdminSessionIssuanceRefusedException e) {
+      auditLogService.log(
+          AuditHelper.createAdminAudit(
+                  context,
+                  EventType.ADMIN_LOGIN,
+                  AdminAuditConstants.LOGIN_SESSION_ISSUANCE_REFUSED,
+                  adminTenantId)
+              .eventStatus(EventStatus.FAILURE)
+              .adminId(resolveAdminId(request.username()))
+              .errorMessage(issuanceRefusedMessage(e))
+              .build());
+      throw e;
+    }
 
     // Check for successful login outcome
     if (response.success()) {
@@ -432,6 +482,9 @@ public class AdminAuthController {
 
       rateLimitFilter.recordSuccessfulAttempt(context.clientIp());
 
+      if (decoy.get()) {
+        return ResponseEntity.ok(response);
+      }
       auditLogService.log(
           AuditHelper.createAdminAudit(
                   context,
@@ -628,6 +681,7 @@ public class AdminAuthController {
    * @throws AdminAuthenticationRejectedException (400) if device rejects authentication
    * @throws AdminChallengeMismatchException (400) if the code entered on the device did not match
    * @throws AdminAuthenticationTimeoutException (408) if no device response within timeout
+   * @throws AdminWaitCapExceededException (429) if too many waits are in progress
    * @since 2025
    */
   @Operation(
@@ -660,6 +714,12 @@ public class AdminAuthController {
             description =
                 "Request Timeout - No device response within the wait window (max 300 seconds). "
                     + "Returns RFC 9457 ProblemDetail: type='...auth-timeout'"),
+        @ApiResponse(
+            responseCode = "429",
+            description =
+                "Too Many Requests - Rate limit exceeded, or too many waits in progress"
+                    + " (globally or for this IP). Both return RFC 9457 ProblemDetail:"
+                    + " type='...rate-limit-exceeded', and set Retry-After."),
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
       })
   @PostMapping("/passwordless-wait")
@@ -671,6 +731,16 @@ public class AdminAuthController {
     logger.info("🔐 Passwordless wait request for authAttemptId: {}", request.authAttemptId());
 
     ClientContext context = ClientContext.from(httpRequest);
+    // Before the attempt lookup, so a refusal says nothing about the id (#1603)
+    try (AdminWaitLimiter.Permit waitSlot = waitLimiter.acquire(context.clientIp())) {
+      return awaitAndAudit(request, context, httpResponse);
+    }
+  }
+
+  private ResponseEntity<AdminLoginResponseDto> awaitAndAudit(
+      AdminPasswordlessWaitRequestDto request,
+      ClientContext context,
+      HttpServletResponse httpResponse) {
     Optional<AdminAuthAuditContext> auditCtx =
         authService.findAuditContextForAuthAttempt(request.authAttemptId());
     Integer attemptId = request.authAttemptId();
@@ -714,6 +784,14 @@ public class AdminAuthController {
           attemptId,
           AdminAuditConstants.LOGIN_MFA_CHALLENGE_MISMATCH,
           e.getMessage());
+      throw e;
+    } catch (AdminSessionIssuanceRefusedException e) {
+      logPasswordlessMfaFailure(
+          auditCtx,
+          context,
+          attemptId,
+          AdminAuditConstants.LOGIN_SESSION_ISSUANCE_REFUSED,
+          issuanceRefusedMessage(e));
       throw e;
     } catch (AdminAuthenticationException e) {
       if (e.getMessage() != null && e.getMessage().contains("Invalid challenge")) {
@@ -759,15 +837,27 @@ public class AdminAuthController {
         @ApiResponse(
             responseCode = "401",
             description = "Missing or invalid waiter secret capability"),
+        @ApiResponse(
+            responseCode = "429",
+            description =
+                "Too Many Requests - Rate limit exceeded (shared with passwordless-wait). Returns"
+                    + " RFC 9457 ProblemDetail: type='...rate-limit-exceeded', and sets"
+                    + " Retry-After."),
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
       })
   @PostMapping("/passwordless-cancel")
   public ResponseEntity<Void> passwordlessCancel(
       @Valid @RequestBody AdminPasswordlessCancelRequestDto request) {
 
-    logger.info("🔐 Passwordless cancel request for authAttemptId: {}", request.authAttemptId());
-    authService.cancelPasswordlessAuth(request.authAttemptId(), request.waiterSecret());
-    return ResponseEntity.noContent().build();
+    long start = loginResponseFloor.start();
+    try {
+      logger.info("🔐 Passwordless cancel request for authAttemptId: {}", request.authAttemptId());
+      authService.cancelPasswordlessAuth(request.authAttemptId(), request.waiterSecret());
+      return ResponseEntity.noContent().build();
+    } finally {
+      // A real cancel writes a row, a decoy cancel does not: same floor on both (#1586 R10)
+      loginResponseFloor.pad(start);
+    }
   }
 
   /**
@@ -781,6 +871,10 @@ public class AdminAuthController {
    */
   private static String unresolvedAttemptDetails(Integer authAttemptId) {
     return "Unresolved authAttemptId: " + authAttemptId;
+  }
+
+  private static String issuanceRefusedMessage(AdminSessionIssuanceRefusedException e) {
+    return "Login refused at issuance: " + e.getReason();
   }
 
   private void logPasswordlessMfaFailure(

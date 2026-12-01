@@ -18,6 +18,13 @@ The connectors are modules of the root Maven reactor (#1278): they share its ver
 enforcer rule in [`pom.xml`](pom.xml) fails the build if a connector depends on any `org.ezkey` module. Each connector
 has its own Dockerfile, built from the repository root.
 
+Connectors bind the core's Checkstyle gate to `validate`, declared once in [`pom.xml`](pom.xml) (Marc, 2026-11-30,
+[#1576](https://github.com/mgagp/ezkey/issues/1576)): they are the core's direct periphery (email today, a directory
+later), so they keep its quality bar. The rules come from the `checkstyle-config` module as a build-time plugin
+dependency, which the enforcer rule does not cover and which never reaches the connector at runtime. The images build
+a connector alone, so their build stage installs the parent POM and `checkstyle-config` before `dependency:go-offline`
+(which resolves managed plugins since 3.11.0); Checkstyle itself does not run there (`-Pno-checkstyle`).
+
 ## Trial with a real provider
 
 [`docker/docker-compose.connector-smtp-gmail.yml`](../docker/docker-compose.connector-smtp-gmail.yml) replaces the

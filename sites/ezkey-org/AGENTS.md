@@ -16,7 +16,7 @@ For repo-wide rules (Maven, Java, etc.), see **[../../AGENTS.md](../../AGENTS.md
 - **Landing pages (compact):** [`index.html`](index.html) (en), [`fr/index.html`](fr/index.html) (fr) — hero, pillars, primary navigation, evaluation CTAs (run locally, docs, trust), and secondary links into product writing. They are **not** the archive for updates or articles.
 - **Trust / diligence (short):** [`trust.html`](trust.html) / [`fr/trust.html`](fr/trust.html) — plain-language trust model, disclosure posture, security reporting (`security@ezkey.org`), and pointers to the **public** GitHub repository plus on-site evaluation pages.
 - **Source & evaluation hub:** [`source-and-evaluation.html`](source-and-evaluation.html) / [`fr/source-and-evaluation.html`](fr/source-and-evaluation.html) — public MIT repo (`https://github.com/mgagp/ezkey`), alpha status, docs and **Run locally** (clean-start); anchors `#documentation` and `#run-locally` are the nav targets for **Docs** / **Run locally**.
-- **Monthly digests (reverse chronological):** [`monthly-digest.html`](monthly-digest.html) / [`fr/monthly-digest.html`](fr/monthly-digest.html) — distilled month-by-month activity from Git history; optional type pill on legacy index-only entries. Full months link to detail pages (`monthly-digest-YYYY-MM.html`). Cross-links to the changelog for future versioned release notes.
+- **Monthly digests (reverse chronological):** [`monthly-digest.html`](monthly-digest.html) / [`fr/monthly-digest.html`](fr/monthly-digest.html) — distilled month-by-month activity. Commits on the working branch are the central signal; from the November 2026 digest on, a short optional note may name significant unfinished work and issue themes. Still a distilled summary, not a log. Optional type pill on legacy index-only entries. Full months link to detail pages (`monthly-digest-YYYY-MM.html`). Cross-links to the changelog for future versioned release notes.
 - **Guides & walkthroughs hub:** [`guides.html`](guides.html) / [`fr/guides.html`](fr/guides.html) — dedicated hub for evaluator-oriented step-by-step content (community guided tour, upcoming guides). Linked from the primary nav as **Guides**.
 - **Articles & notes index:** [`articles.html`](articles.html) / [`fr/articles.html`](fr/articles.html) — three labeled sections: **About Ezkey** (product-explaining content, newest first), **Craft & engineering** (independent essays, newest first), and **Lab papers** (pointer card into `/lab.html` / `/fr/labo.html`). No longer contains a guides lane.
 - **Changelog placeholder (technical release notes later):** [`changelog.html`](changelog.html) / [`fr/changelog.html`](fr/changelog.html) — reserved for versioned technical notes. **Not** listed on the primary navigation of the landing page or content hubs so an empty section does not dilute IA integrity; the changelog page itself repeats full nav **plus** a contextual “Changelog” / “Notes de version” item with `aria-current="page"`. Discoverable by URL and from copy on **Monthly digests**.
@@ -228,8 +228,12 @@ When generating HTML from a draft, **omit** the YAML front matter and **omit** e
 ## Monthly digests
 
 The **Monthly digests** nav lane (`/monthly-digest.html`, `/fr/monthly-digest.html`) is the unified
-home for **monthly Git-distilled activity recaps** — index excerpt plus optional detail page. It
-replaces the former separate Updates and Field notes lanes.
+home for **monthly distilled activity recaps** — index excerpt plus optional detail page. It
+replaces the former separate Updates and Field notes lanes. Commits on the working branch remain
+the central signal. From the November 2026 digest onward, a short optional note may also name
+significant unfinished work and the themes of issues opened or triaged that month, and the public
+index lede must stop describing the lane as Git history alone — the lane stays a distilled summary,
+not a log of commits, pull requests, or issues.
 
 - **Trigger phrase:** *"time for the monthly digest"* or *"do the monthly activity recap"*.
   A cold agent should run [`.claude/skills/monthly-digest/SKILL.md`](../../.claude/skills/monthly-digest/SKILL.md).

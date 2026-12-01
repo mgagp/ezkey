@@ -238,10 +238,18 @@ describe('pickNewerIntegrityJob', () => {
 });
 
 describe('defaultAutoVerifyInstantRange', () => {
-  it('returns a 24 h Instant window ending at now', () => {
+  it('returns a 24 h Instant window ending at now when now is on the grid', () => {
     const now = new Date('2026-10-13T12:00:00.000Z');
     const range = defaultAutoVerifyInstantRange(now);
     expect(range.to).toBe(now.toISOString());
+    expect(Date.parse(range.to) - Date.parse(range.from)).toBe(INTEGRITY_AUTO_VERIFY_WINDOW_MS);
+  });
+
+  it('aligns an off-grid now down to the 5-min grid and keeps a 24 h span (#1617)', () => {
+    const now = new Date('2026-12-01T16:42:17.123Z');
+    const range = defaultAutoVerifyInstantRange(now);
+    expect(range.to).toBe('2026-12-01T16:40:00.000Z');
+    expect(range.from).toBe('2026-11-30T16:40:00.000Z');
     expect(Date.parse(range.to) - Date.parse(range.from)).toBe(INTEGRITY_AUTO_VERIFY_WINDOW_MS);
   });
 });

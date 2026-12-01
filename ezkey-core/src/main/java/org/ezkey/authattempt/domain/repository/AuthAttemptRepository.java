@@ -437,4 +437,15 @@ public interface AuthAttemptRepository
       "UPDATE AuthAttempt a SET a.sessionIssuedAt = :now WHERE a.authAttemptId = :id AND"
           + " a.sessionIssuedAt IS NULL")
   int markSessionIssued(@Param("id") Integer id, @Param("now") OffsetDateTime now);
+
+  /**
+   * Reserves the next value of the auth-attempt identity sequence without inserting a row.
+   *
+   * <p>The Admin API login decoy takes its id here so that a decoy and a real attempt created in
+   * sequence carry consecutive ids (#1586 A3). The value is consumed even though no row is written.
+   *
+   * @return the reserved auth attempt id
+   */
+  @NativeQuery("SELECT nextval(pg_get_serial_sequence('ezkey_auth_attempt', 'auth_attempt_id'))")
+  long reserveNextAuthAttemptId();
 }

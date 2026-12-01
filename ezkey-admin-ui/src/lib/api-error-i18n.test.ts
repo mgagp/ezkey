@@ -145,6 +145,34 @@ describe('getTranslatedApiError', () => {
     );
   });
 
+  it('maps page-size-exceeded and interpolates maximum and requested (#1586 E6)', async () => {
+    const problem = {
+      type: `${EZKEY_PROBLEM_TYPE_BASE}/admin/page-size-exceeded`,
+      detail: 'The page size must not exceed 100.',
+      parameters: { maximum: 100, requested: 500 },
+    };
+    const t = i18n.t.bind(i18n);
+
+    await i18n.changeLanguage('en');
+    expect(getTranslatedApiError(new ApiError(400, {}, 'x', problem), t, 'fallback')).toBe(
+      'A page can hold at most 100 rows (requested 500). Use pagination or narrow the filters.',
+    );
+    await i18n.changeLanguage('fr');
+    expect(getTranslatedApiError(new ApiError(400, {}, 'x', problem), t, 'fallback')).toBe(
+      'Une page peut contenir au plus 100 lignes (500 demandées). Utilisez la pagination ou restreignez les filtres.',
+    );
+  });
+
+  it('falls back to detail when page-size-exceeded has no parameters (#1586 E6)', async () => {
+    await i18n.changeLanguage('en');
+    const err = new ApiError(400, {}, 'x', {
+      type: `${EZKEY_PROBLEM_TYPE_BASE}/admin/page-size-exceeded`,
+      detail: 'The page size must not exceed 100.',
+    });
+    const t = i18n.t.bind(i18n);
+    expect(getTranslatedApiError(err, t, 'fallback')).toBe('The page size must not exceed 100.');
+  });
+
   it('tells the operator what to do when a deactivated enrollment holds the name (#1404)', async () => {
     await i18n.changeLanguage('fr');
     const t = i18n.t.bind(i18n);
@@ -157,6 +185,25 @@ describe('getTranslatedApiError', () => {
       "Un enrôlement désactivé utilise déjà ce nom sur cette intégration. Réactivez-le, ou révoquez-le pour remplacer l'appareil.",
     );
     expect(parseProblemParameters(err.problemDetail)?.existingEnrollmentId).toBe(16);
+  });
+
+  it('prefers locale copy over a Retry-After detail for admin.rate-limit-exceeded (#1621)', async () => {
+    const detail = 'Too many requests. Retry after the delay given in Retry-After.';
+    const err = new ApiError(429, {}, detail, {
+      type: `${EZKEY_PROBLEM_TYPE_BASE}/admin/rate-limit-exceeded`,
+      detail,
+    });
+    const t = i18n.t.bind(i18n);
+
+    await i18n.changeLanguage('en');
+    expect(getTranslatedApiError(err, t, 'fallback')).toBe(
+      'Too many requests. Please wait and try again.',
+    );
+    await i18n.changeLanguage('fr');
+    expect(getTranslatedApiError(err, t, 'fallback')).toBe(
+      'Trop de requêtes. Veuillez patienter et réessayer.',
+    );
+    expect(getTranslatedApiError(err, t, 'fallback')).not.toContain('Retry-After');
   });
 
   it('uses the French pending-attempt problem copy instead of a generic error', async () => {

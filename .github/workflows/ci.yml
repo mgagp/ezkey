@@ -114,6 +114,8 @@ jobs:
               - 'scripts/db/verify-grants.test.sh'
               - 'scripts/issue-response-reminder.sh'
               - 'scripts/issue-response-reminder.test.sh'
+              - 'scripts/security-pentest-curated.mjs'
+              - 'scripts/lib/security-pentest-unsupported-methods*.mjs'
               - 'specs/**'
               - '.mvn/**'
               - 'THIRD-PARTY.txt'
@@ -418,6 +420,9 @@ jobs:
       - name: Servlet session cookie name guard (#799)
         run: node --test scripts/lib/session-cookie-names.test.mjs
 
+      - name: Pentest curator unsupported-method filter (#1586 A8)
+        run: node --test scripts/lib/security-pentest-unsupported-methods.test.mjs
+
       - name: Upload Surefire reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -642,6 +647,9 @@ jobs:
 
       - name: Lightsail target-aware + delete guards (fake aws)
         run: ./scripts/lightsail/target-aware.test.sh
+
+      - name: Lightsail open-ports CIDR guards (fake aws)
+        run: ./scripts/lightsail/open-ports.test.sh
 
       - name: JavaMelody non-exposure business-port acceptance (fake curl)
         run: ./scripts/ops/verify-javamelody-non-exposure.test.sh

@@ -61,6 +61,17 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
+      # Dependabot branches often start from an empty Maven cache. Restoring the
+      # newest setup-java cache by prefix reduces Maven Central throttling (HTTP
+      # 429 on Spring Boot BOM downloads, #1458) during the warm install.
+      - name: Restore backend Maven repository (restore only)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: /home/runner/.m2/repository
+          key: setup-java-${{ runner.os }}-x64-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            setup-java-${{ runner.os }}-x64-maven-
+
       # generate-resources walks the multi-module reactor; child modules need
       # reactor jars installed. The licenses profile itself skips Checkstyle.
       - name: Install reactor (warm jars for generate-resources)

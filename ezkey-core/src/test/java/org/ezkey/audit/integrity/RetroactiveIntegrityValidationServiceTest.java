@@ -136,7 +136,8 @@ class RetroactiveIntegrityValidationServiceTest {
         .thenReturn(
             new EntryIntegrityViolationClassifier.ViolationCollection(
                 List.of(violation), List.of(violation)));
-    when(chainVerificationService.verifyChain(any(), any(), any())).thenReturn(intactReport());
+    when(chainVerificationService.verifyOperatorChain(any(), any(), any()))
+        .thenReturn(intactReport());
     Alert saved = new Alert();
     saved.setAlertId(7L);
     when(alertService.raiseOrTouch(
@@ -173,7 +174,8 @@ class RetroactiveIntegrityValidationServiceTest {
         .thenReturn(
             new EntryIntegrityViolationClassifier.ViolationCollection(
                 List.of(violation), List.of(violation)));
-    when(chainVerificationService.verifyChain(any(), any(), any())).thenReturn(intactReport());
+    when(chainVerificationService.verifyOperatorChain(any(), any(), any()))
+        .thenReturn(intactReport());
 
     RetroactiveIntegrityValidationService.RetroactiveIntegrityValidationResult result =
         service.runValidation(

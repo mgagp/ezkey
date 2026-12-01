@@ -54,7 +54,7 @@ def integration_group(ctx):
               help='Filter by created timestamp (ISO-8601, e.g., 2025-01-31T12:00:00Z)')
 @click.option('--tenant-id', type=int, help='Filter by tenant ID (GlobalAdmin only)')
 @click.option('--page', type=int, default=0, help='Page number (0-based, default: 0)')
-@click.option('--size', type=int, default=20, help='Results per page (default: 20)')
+@click.option('--size', type=int, default=20, help='Results per page (default: 20, maximum: 100)')
 @click.option('--sort', type=str, default='createdAt,desc',
               help='Sort by field (field,asc|desc, default: createdAt,desc)')
 @click.option('--summary', is_flag=True, help='Show pagination metadata')
@@ -281,7 +281,7 @@ def enrollment_group(ctx):
 @click.option('--page', type=int, default=None,
               help='Page number (0-based). Default: 0')
 @click.option('--size', type=int, default=None,
-              help='Page size (number of results per page). Default: 20')
+              help='Page size (number of results per page). Default: 20, maximum: 100')
 @click.option('--sort', type=str, default=None,
               help='Sort criteria in format: field,direction (e.g., createdAt,desc). '
                    'Valid fields: enrollmentId, enrollmentName, createdAt, integrationId, status')
@@ -610,7 +610,7 @@ def auth_attempt_group(ctx):
 @click.option('--created-before', type=str,
               help='Filter by created timestamp (ISO-8601, e.g., 2025-01-31T12:00:00Z)')
 @click.option('--page', type=int, default=0, help='Page number (0-based, default: 0)')
-@click.option('--size', type=int, default=20, help='Results per page (default: 20)')
+@click.option('--size', type=int, default=20, help='Results per page (default: 20, maximum: 100)')
 @click.option('--sort', type=str, default='createdAt,desc',
               help='Sort by field (field,asc|desc, default: createdAt,desc)')
 @click.option('--summary', is_flag=True, help='Show pagination metadata')
@@ -887,7 +887,7 @@ def audit_log_group(ctx):
 @click.option('--enrollment-id', type=int, help='Filter by enrollment ID')
 @click.option('--admin-id', type=int, help='Filter by admin ID')
 @click.option('--page', type=int, default=0, help='Page number (0-based, default: 0)')
-@click.option('--size', type=int, default=20, help='Results per page (default: 20)')
+@click.option('--size', type=int, default=20, help='Results per page (default: 20, maximum: 100)')
 @click.option('--sort', type=str, default='createdAt,desc',
               help='Sort by field (field,asc|desc, default: createdAt,desc)')
 @click.option('--summary', is_flag=True, help='Show pagination metadata')
@@ -1697,7 +1697,7 @@ def create_reencryption_batches(ctx):
 @click.option('--created-before', type=str,
               help='Inclusive upper bound on createdAt (ISO-8601, e.g. 2025-01-31T23:59:59Z)')
 @click.option('--page', type=int, default=0, help='Page number (0-based, default: 0)')
-@click.option('--size', type=int, default=20, help='Results per page (default: 20)')
+@click.option('--size', type=int, default=20, help='Results per page (default: 20, maximum: 100)')
 @click.option('--sort', type=str, default='createdAt,desc',
               help='Sort by field (field,asc|desc, default: createdAt,desc)')
 @click.option('--summary', is_flag=True, help='Show pagination metadata')
@@ -2176,7 +2176,7 @@ def tenant_group(ctx):
 
 @provisioning_group.command('list')
 @click.option('--page', type=int, default=0, help='Page number (0-based, default: 0)')
-@click.option('--size', type=int, default=20, help='Results per page (default: 20)')
+@click.option('--size', type=int, default=20, help='Results per page (default: 20, maximum: 100)')
 @click.option('--sort', type=str, default='createdAt,desc',
               help='Sort by field (field,asc|desc, default: createdAt,desc)')
 @click.option('--summary', is_flag=True, help='Show pagination metadata')

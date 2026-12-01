@@ -13,6 +13,7 @@ package org.ezkey.authattempt.service;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.function.Supplier;
 import org.ezkey.audit.constants.AuthAttemptAuditConstants;
 import org.ezkey.audit.domain.ApiName;
 import org.ezkey.audit.domain.EventStatus;
@@ -30,17 +31,18 @@ import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
 import org.ezkey.exception.auth.AuthAttemptExpiredException;
-import org.ezkey.exception.auth.AuthAttemptRequestFailedException;
 import org.ezkey.exception.auth.AuthAttemptStateConflictException;
 import org.ezkey.exception.auth.AuthRespondRateLimitExceededException;
 import org.ezkey.exception.auth.IntegrationSigningUnavailableException;
+import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.ezkey.signature.SignatureService;
 import org.ezkey.util.LogSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Specialized service for processing authentication responses from mobile devices.
@@ -79,8 +81,13 @@ import org.springframework.transaction.annotation.Transactional;
  * AUTH_ATTEMPT_RESPOND_SIGNATURE_REJECTED} (attempt id, enrollment id, sanitized IP/UA — never the
  * signature).
  *
- * <p><b>Transaction Management:</b> This service uses Spring's declarative transaction management
- * to ensure data consistency during the authentication response processing.
+ * <p><b>Transaction Management:</b> One short transaction decides and commits. Approve and deny
+ * update the status and sign the result inside it, so a missing integration key rolls that status
+ * change back. A bad-signature audit and a wrong-challenge invalidation each need their own
+ * transaction ({@code REQUIRES_NEW}). They run only after the request transaction has released its
+ * connection, so a burst of responds cannot take a second connection from the pool while the first
+ * is held (#1620, the same shape as #1604 N3). Statuses, audit events and invalidation are
+ * unchanged.
  *
  * <p><b>Project:</b> Ezkey - Open Source Cryptographic MFA Platform
  *
@@ -96,7 +103,6 @@ import org.springframework.transaction.annotation.Transactional;
  * @see AuthenticationResult
  */
 @Service
-@Transactional
 public class AuthAttemptRespondService {
 
   private static final Logger logger = LoggerFactory.getLogger(AuthAttemptRespondService.class);
@@ -121,6 +127,8 @@ public class AuthAttemptRespondService {
   private final ObjectProvider<AuthRespondOwnershipRateLimiter> ownershipRateLimiter;
 
   private final AuthAttemptEnrollmentAlert enrollmentAlert;
+  private final IntegrationRepository integrationRepository;
+  private final TransactionTemplate transactionTemplate;
 
   /**
    * Constructs the respond service with required dependencies.
@@ -133,6 +141,8 @@ public class AuthAttemptRespondService {
    * @param ownershipRateLimiter optional post-ownership per-id budget (#912 C1); empty when rate
    *     limiting is disabled
    * @param enrollmentAlert operator alert raised after a device deny commits
+   * @param integrationRepository integration store for the operational re-read
+   * @param transactionManager starts the request transaction, which commits before any second one
    */
   public AuthAttemptRespondService(
       AuthAttemptRepository authAttemptRepository,
@@ -141,7 +151,9 @@ public class AuthAttemptRespondService {
       AuthAttemptTxHelper authAttemptTxHelper,
       AuditLogService auditLogService,
       ObjectProvider<AuthRespondOwnershipRateLimiter> ownershipRateLimiter,
-      AuthAttemptEnrollmentAlert enrollmentAlert) {
+      AuthAttemptEnrollmentAlert enrollmentAlert,
+      IntegrationRepository integrationRepository,
+      PlatformTransactionManager transactionManager) {
     this.authAttemptRepository = authAttemptRepository;
     this.enrollmentRepository = enrollmentRepository;
     this.authAttemptTxHelper = authAttemptTxHelper;
@@ -149,6 +161,8 @@ public class AuthAttemptRespondService {
     this.auditLogService = auditLogService;
     this.ownershipRateLimiter = ownershipRateLimiter;
     this.enrollmentAlert = enrollmentAlert;
+    this.integrationRepository = integrationRepository;
+    this.transactionTemplate = new TransactionTemplate(transactionManager);
   }
 
   /**
@@ -158,46 +172,86 @@ public class AuthAttemptRespondService {
    * its response (approve/deny) with cryptographic proof. It validates the device signature, checks
    * challenge responses if required, and updates the authentication attempt status accordingly.
    *
+   * <p>The transaction only decides. Writes that need their own transaction (the signature-rejected
+   * audit, the {@code INVALID} update) run after it commits, from the returned supplier. Approve
+   * and deny, including the integration signature, stay inside the transaction.
+   *
    * @param request the authentication response request from mobile device
    * @param clientContext optional client IP/UA for signature-rejected audit (#912); may be null
    * @return the authentication response result with status and message
    */
   public AuthAttemptRespondResponse respond(
       AuthAttemptRespondRequest request, ClientContext clientContext) {
-    AuthAttempt authAttempt = null;
-    try {
-      // Step 1: Validate and get the authentication attempt (no wall-clock expiry yet — #895)
-      authAttempt = validateAndGetAttempt(request);
+    return inTransaction(() -> prepare(request, clientContext)).get();
+  }
 
-      // Step 2: Validate enrollment
-      Enrollment enrollment = validateEnrollment(authAttempt);
-
-      // Step 3: Validate device signature (ownership) before typed expiry (#895 Christophe)
-      validateDeviceSignature(request, authAttempt, enrollment, clientContext);
-
-      // Step 3a: proven call does not keep the IP-ceiling token (#918)
-      refundFailIpAfterOwnership(clientContext);
-
-      // Step 3b: per-authAttemptId budget only after ownership (#912 C1)
-      consumeOwnershipRateLimit(authAttempt.getAuthAttemptId());
-
-      // Step 4: Wall-clock expiry after ownership, before challenge (#895 Patrick M1)
-      ensureNotExpired(authAttempt);
-
-      // Step 5: Validate challenge if required
-      validateChallenge(request, authAttempt, enrollment);
-
-      // Step 6: Update attempt status
-      updateAttemptStatus(authAttempt, enrollment, request);
-
-      // Step 7: Build and return response (integration-signed result payload)
-      return buildResponse(request, authAttempt, enrollment);
-    } catch (AuthAttemptRequestFailedException ignored) {
-      // Legitimate domain FAILED only (challenge mismatch after ownership). Invalid signature and
-      // missing device key are state-conflict (#912). Missing integration signing key propagates
-      // as problem+json — never unsigned 200 (#844).
-      return buildFailedResponse(request, authAttempt);
+  /**
+   * Runs the respond decision inside the request transaction and returns the rest of the call.
+   *
+   * <p>The caller invokes the supplier only after this transaction has committed and released its
+   * connection. A bad signature and a wrong challenge therefore audit or invalidate with nothing
+   * open around them.
+   *
+   * @param request the authentication response request from mobile device
+   * @param clientContext optional client IP/UA for the reject audit
+   * @return the rest of the respond, run after the request transaction
+   */
+  private Supplier<AuthAttemptRespondResponse> prepare(
+      AuthAttemptRespondRequest request, ClientContext clientContext) {
+    AuthAttempt authAttempt = validateAndGetAttempt(request);
+    Enrollment enrollment = validateEnrollment(authAttempt);
+    if (!deviceSignatureValid(request, authAttempt, enrollment)) {
+      logger.warn(
+          "Respond refused: invalid device signature on auth attempt {}"
+              + " (client → 409 state-conflict)",
+          authAttempt.getAuthAttemptId());
+      return () -> rejectSignature(authAttempt, clientContext);
     }
+    refundFailIpAfterOwnership(clientContext);
+    consumeOwnershipRateLimit(authAttempt.getAuthAttemptId());
+    ensureNotExpired(authAttempt);
+    if (challengeRejected(request, authAttempt, enrollment)) {
+      logger.warn(
+          "❌ Challenge validation failed for authAttemptId: {}", authAttempt.getAuthAttemptId());
+      return () -> failChallenge(request, authAttempt);
+    }
+    updateAttemptStatus(authAttempt, enrollment, request);
+    AuthAttemptRespondResponse response = buildResponse(request, authAttempt, enrollment);
+    return () -> response;
+  }
+
+  /**
+   * Records the signature rejection and answers the generic state conflict, after the request
+   * transaction has ended. The attempt stays {@code READ}.
+   *
+   * @param authAttempt the attempt under respond
+   * @param clientContext optional client IP/UA for the reject audit
+   * @return never, the conflict is thrown
+   */
+  private AuthAttemptRespondResponse rejectSignature(
+      AuthAttempt authAttempt, ClientContext clientContext) {
+    auditSignatureRejected(authAttempt, clientContext);
+    throw new AuthAttemptStateConflictException(
+        "Cannot respond to authentication attempt: not authorized");
+  }
+
+  /**
+   * Commits {@code INVALID} and then signs the {@code FAILED} body, each in its own transaction,
+   * after the request transaction has ended. Invalidation is already committed if signing then
+   * fails, so a retry sees a terminal attempt.
+   *
+   * @param request the authentication response request
+   * @param authAttempt the attempt whose challenge did not match
+   * @return the signed FAILED response
+   */
+  private AuthAttemptRespondResponse failChallenge(
+      AuthAttemptRespondRequest request, AuthAttempt authAttempt) {
+    authAttemptTxHelper.markAsInvalid(authAttempt.getAuthAttemptId());
+    return inTransaction(() -> buildFailedResponse(request, authAttempt));
+  }
+
+  private <T> T inTransaction(Supplier<T> work) {
+    return transactionTemplate.execute(_ -> work.get());
   }
 
   /**
@@ -323,12 +377,23 @@ public class AuthAttemptRespondService {
    * <p>This method ensures the enrollment exists and contains the necessary cryptographic keys for
    * validation.
    *
+   * <p><b>Locking:</b> only the enrollment row is locked ({@code FOR UPDATE} through {@link
+   * EnrollmentRepository#findByIdForRespondUpdate}), so a concurrent revocation waits for this
+   * transaction or is seen by it. The integration and its tenant are re-read without a lock: a
+   * deactivation committed after this read does not block the approval. No stricter guarantee
+   * ({@code FOR SHARE} on those rows) was requested.
+   *
+   * <p><b>Administrator enrollments:</b> they belong to the system integration, so {@code
+   * integration.getTenant()} is the system tenant, not the tenant of a Tenant Admin. Deactivating
+   * that administrator's tenant is enforced at session issuance in the Admin API ({@code
+   * AdminAuthService#requireCurrentlyOperationalAdmin}), not here. — Coordination
+   *
    * @param authAttempt the authentication attempt
    * @return the validated enrollment
    */
   private Enrollment validateEnrollment(AuthAttempt authAttempt) {
     Optional<Enrollment> enrollmentOpt =
-        enrollmentRepository.findById(authAttempt.getEnrollmentId());
+        enrollmentRepository.findByIdForRespondUpdate(authAttempt.getEnrollmentId());
     if (enrollmentOpt.isEmpty()) {
       logger.warn(
           "Respond refused: enrollment {} not found for auth attempt {} (client → 409"
@@ -339,6 +404,21 @@ public class AuthAttemptRespondService {
           "Cannot respond to authentication attempt: enrollment not found");
     }
     Enrollment enrollment = enrollmentOpt.get();
+    var integration = integrationRepository.findById(enrollment.getIntegrationId()).orElse(null);
+    boolean operational =
+        enrollment.getStatus() == org.ezkey.enrollment.domain.EnrollmentStatus.VERIFIED
+            && Boolean.TRUE.equals(enrollment.getActive())
+            && integration != null
+            && integration.isOperational()
+            && integration.getTenant() != null
+            && Boolean.TRUE.equals(integration.getTenant().getActive());
+    if (!operational) {
+      logger.warn(
+          "Respond refused: enrollment or integration is no longer operational for auth attempt {}",
+          authAttempt.getAuthAttemptId());
+      throw new AuthAttemptStateConflictException(
+          "Cannot respond to authentication attempt: enrollment not operational");
+    }
 
     // Validate device public key — missing key: generic 409, no INVALID (#895 Patrick M2 / #912)
     String devicePublicKey = enrollment.getDevicePublicKey();
@@ -354,43 +434,29 @@ public class AuthAttemptRespondService {
   }
 
   /**
-   * Validates the device signature for the authentication attempt.
+   * Checks the device signature for the authentication attempt.
    *
    * <p>The device signs the canonical payload {@code proofToken|accepted} (UTF-8) so that
    * authAttemptAccepted cannot be flipped by a MITM. See {@link AuthAttemptSignaturePayload} and
    * docs/AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md.
    *
-   * <p>Invalid signature → generic 409, no status transition, audit {@code
-   * AUTH_ATTEMPT_RESPOND_SIGNATURE_REJECTED} (#912 / #895). Never logs the signature bytes.
+   * <p>An invalid signature is reported by the caller after this transaction ends: generic 409, no
+   * status transition, audit {@code AUTH_ATTEMPT_RESPOND_SIGNATURE_REJECTED} (#912 / #895). The
+   * signature bytes are never logged.
    *
    * @param request the authentication response request
    * @param authAttempt the authentication attempt
    * @param enrollment the enrollment containing device public key
-   * @param clientContext optional client IP/UA for the reject audit
+   * @return {@code true} when the device signature verifies
    */
-  private void validateDeviceSignature(
-      AuthAttemptRespondRequest request,
-      AuthAttempt authAttempt,
-      Enrollment enrollment,
-      ClientContext clientContext) {
+  private boolean deviceSignatureValid(
+      AuthAttemptRespondRequest request, AuthAttempt authAttempt, Enrollment enrollment) {
     boolean accepted = Boolean.TRUE.equals(request.getAuthAttemptAccepted());
     String payload =
         AuthAttemptSignaturePayload.buildRespondPayload(
             authAttempt.getAuthAttemptProofToken(), accepted);
-    boolean isValid =
-        signatureService.validateSignature(
-            payload,
-            request.getAuthAttemptProofTokenSignedByDevice(),
-            enrollment.getDevicePublicKey());
-    if (!isValid) {
-      logger.warn(
-          "Respond refused: invalid device signature on auth attempt {}"
-              + " (client → 409 state-conflict)",
-          authAttempt.getAuthAttemptId());
-      auditSignatureRejected(authAttempt, clientContext);
-      throw new AuthAttemptStateConflictException(
-          "Cannot respond to authentication attempt: not authorized");
-    }
+    return signatureService.validateSignature(
+        payload, request.getAuthAttemptProofTokenSignedByDevice(), enrollment.getDevicePublicKey());
   }
 
   /**
@@ -445,8 +511,10 @@ public class AuthAttemptRespondService {
    * @param request the authentication response request
    * @param authAttempt the authentication attempt
    * @param enrollment the enrollment containing challenge requirements
+   * @return {@code true} when the challenge does not match and the attempt must become {@code
+   *     INVALID} after this transaction
    */
-  private void validateChallenge(
+  private boolean challengeRejected(
       AuthAttemptRespondRequest request, AuthAttempt authAttempt, Enrollment enrollment) {
     // Skip challenge validation if user rejected - no need to validate challenge for rejects
     // This ensures rejects are properly marked as REJECTED rather than INVALID
@@ -454,7 +522,7 @@ public class AuthAttemptRespondService {
       logger.debug(
           "Skipping challenge validation for rejected auth attempt: {}",
           authAttempt.getAuthAttemptId());
-      return;
+      return false;
     }
 
     // Validate challenge if this auth attempt has a challenge code
@@ -462,23 +530,19 @@ public class AuthAttemptRespondService {
     boolean challengeRequired =
         Boolean.TRUE.equals(enrollment.getAuthAttemptChallengeRequired())
             || authAttempt.getAuthAttemptChallenge() != null;
-    if (challengeRequired) {
-      if (request.getAuthAttemptChallengeResponse() == null
-          || !request
-              .getAuthAttemptChallengeResponse()
-              .equals(authAttempt.getAuthAttemptChallenge())) {
-        // Use TxHelper to commit INVALID status before throwing exception
-        // This prevents rollback and ensures audit trail is preserved
-        authAttemptTxHelper.markAsInvalid(authAttempt.getAuthAttemptId());
-
-        logger.warn(
-            "❌ Challenge validation failed for authAttemptId: {}", authAttempt.getAuthAttemptId());
-        throw new AuthAttemptRequestFailedException("Challenge value mismatch");
-      }
+    if (!challengeRequired) {
+      return false;
+    }
+    if (request.getAuthAttemptChallengeResponse() != null
+        && request
+            .getAuthAttemptChallengeResponse()
+            .equals(authAttempt.getAuthAttemptChallenge())) {
       logger.debug(
           "✅ Challenge validated successfully for authAttemptId: {}",
           authAttempt.getAuthAttemptId());
+      return false;
     }
+    return true;
   }
 
   /**
@@ -579,7 +643,7 @@ public class AuthAttemptRespondService {
             ? authAttempt.getAuthAttemptProofToken()
             : "";
     Optional<Enrollment> enrollmentOpt =
-        enrollmentRepository.findById(authAttempt.getEnrollmentId());
+        enrollmentRepository.findByIdForRespondUpdate(authAttempt.getEnrollmentId());
     if (enrollmentOpt.isEmpty()) {
       logger.warn(
           "Respond FAILED path: enrollment {} missing for auth attempt {} (client → 409"
@@ -597,8 +661,8 @@ public class AuthAttemptRespondService {
    * Signs {@code proofToken|authAttemptId|result|message} with the enrollment's integration private
    * key. When the key is missing or blank, throws {@link IntegrationSigningUnavailableException}
    * (HTTP 503) instead of returning an unsigned body (#844). Integration keys are per enrollment —
-   * there is no application-startup gate; the outer {@code @Transactional} respond method rolls
-   * back (so a status flip to ACCEPTED/REJECTED in the same transaction is undone).
+   * there is no application-startup gate; the request transaction rolls back (so a status flip to
+   * ACCEPTED/REJECTED in that transaction is undone).
    *
    * @param response respond body being built
    * @param enrollment enrollment holding the integration private key
