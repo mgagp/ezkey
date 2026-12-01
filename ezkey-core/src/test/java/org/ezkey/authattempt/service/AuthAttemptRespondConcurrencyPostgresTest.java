@@ -59,6 +59,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -117,7 +118,8 @@ class AuthAttemptRespondConcurrencyPostgresTest {
         EnrollmentRepository enrollmentRepository,
         SignatureService signatureService,
         ObjectProvider<AuthRespondOwnershipRateLimiter> ownershipRateLimiter,
-        IntegrationRepository integrationRepository) {
+        IntegrationRepository integrationRepository,
+        PlatformTransactionManager transactionManager) {
       return new AuthAttemptRespondService(
           authAttemptRepository,
           enrollmentRepository,
@@ -126,7 +128,8 @@ class AuthAttemptRespondConcurrencyPostgresTest {
           mock(AuditLogService.class),
           ownershipRateLimiter,
           mock(AuthAttemptEnrollmentAlert.class),
-          integrationRepository);
+          integrationRepository,
+          transactionManager);
     }
 
     @Bean

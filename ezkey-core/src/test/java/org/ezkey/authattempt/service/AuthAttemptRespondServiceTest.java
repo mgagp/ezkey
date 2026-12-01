@@ -57,6 +57,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
 
 /**
@@ -99,7 +100,8 @@ class AuthAttemptRespondServiceTest {
             auditLogService,
             ownershipRateLimiter,
             enrollmentAlert(),
-            integrationRepository);
+            integrationRepository,
+            passThroughTransactions());
     lenient()
         .when(integrationRepository.findById(any()))
         .thenReturn(Optional.of(operationalIntegration()));
@@ -107,6 +109,21 @@ class AuthAttemptRespondServiceTest {
         .when(enrollmentRepository.findByIdForRespondUpdate(any()))
         .thenAnswer(
             invocation -> enrollmentRepository.findById((Integer) invocation.getArgument(0)));
+  }
+
+  /**
+   * Runs each {@link org.springframework.transaction.support.TransactionTemplate} callback without
+   * a database. The request transaction and the short transaction around a signed FAILED body both
+   * come through here.
+   *
+   * @return a transaction manager that commits nothing
+   */
+  private static PlatformTransactionManager passThroughTransactions() {
+    PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
+    lenient()
+        .when(transactionManager.getTransaction(any(TransactionDefinition.class)))
+        .thenReturn(mock(TransactionStatus.class));
+    return transactionManager;
   }
 
   private AuthAttemptEnrollmentAlert enrollmentAlert() {

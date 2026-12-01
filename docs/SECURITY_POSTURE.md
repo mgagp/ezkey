@@ -418,6 +418,19 @@ is invisible to it. That nesting is the barrier of `AdminLoginBurstPostgresTest`
 pool through a barrier, on two-call login, blocking login and `passwordless-wait`, with a recorder
 that fails on any request for a second connection (#1603 N3).
 
+Auth API `POST /api/v1/auth-attempts/respond` (#1620): the request transaction decides and
+commits. The bad-signature audit (`AuditLogService.log`, its own `REQUIRES_NEW`) and a
+wrong-challenge `markAsInvalid` (`REQUIRES_NEW`) run after that commit, so neither asks for a
+connection while the request transaction holds one. A bad signature still leaves the attempt
+`READ` and writes `AUTH_ATTEMPT_RESPOND_SIGNATURE_REJECTED`. A wrong challenge still commits
+`INVALID` before the signed `FAILED` body, including when signing then fails. Open-in-view stays
+on for the Auth API. Proof: `AuthAttemptRespondBurstPostgresTest` (30 responds, three times the
+pool of 10, through a barrier; the recorder fails if a thread asks for a second connection, which
+is what putting a `REQUIRES_NEW` back inside the request transaction does).
+`AuthApiAllowlistGuardTest` compares the Auth API permit-all list with the controllers and the
+OpenAPI spec: a mapped route the mobile app uses that is not allowlisted fails, an allowlisted
+route that no longer exists fails, and any other route, including `/error`, is 403.
+
 ## Session and cookies
 
 - **2026-10-14:** Stateless APIs — no servlet session cookie emitted, 401 included

@@ -150,7 +150,8 @@ class AuthAttemptAlertAfterCommitPostgresTest {
         SignatureService signatureService,
         AuthAttemptTxHelper authAttemptTxHelper,
         ObjectProvider<AuthRespondOwnershipRateLimiter> ownershipRateLimiter,
-        AuthAttemptEnrollmentAlert enrollmentAlert) {
+        AuthAttemptEnrollmentAlert enrollmentAlert,
+        PlatformTransactionManager transactionManager) {
       Tenant tenant = new Tenant();
       tenant.setActive(true);
       Integration integration = new Integration();
@@ -167,7 +168,8 @@ class AuthAttemptAlertAfterCommitPostgresTest {
           mock(AuditLogService.class),
           ownershipRateLimiter,
           enrollmentAlert,
-          integrationRepository);
+          integrationRepository,
+          transactionManager);
     }
 
     @Bean

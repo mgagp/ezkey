@@ -32,7 +32,7 @@
 
 **Honesty (Christophe m2):** There is **no** “refuse to start without an integration signing key” check. Integration Ed25519 keys live on each enrollment row. The protection is **runtime 503** + transaction rollback when signing cannot run.
 
-**`markAsInvalid` before 503 (Patrick nit):** Device-signature / challenge failures call `AuthAttemptTxHelper.markAsInvalid` with `REQUIRES_NEW` **before** building the signed FAILED body. If signing then fails (blank integration key) → **503**, but **INVALID is already committed**. A client retry therefore sees terminal status → **409** `auth-attempt-state-conflict`, not another 503.
+**`markAsInvalid` before 503 (Patrick nit):** A wrong challenge calls `AuthAttemptTxHelper.markAsInvalid` with `REQUIRES_NEW` **before** building the signed FAILED body. If signing then fails (blank integration key) → **503**, but **INVALID is already committed**. A client retry therefore sees terminal status → **409** `auth-attempt-state-conflict`, not another 503. Later (#1620): that `REQUIRES_NEW` runs after the request transaction commits, not inside it. A bad signature does not call `markAsInvalid` (#912).
 
 Not-found / PENDING / terminal / signing-unavailable must **not** be swallowed by the `AuthAttemptRequestFailedException` catch that builds domain FAILED.
 
