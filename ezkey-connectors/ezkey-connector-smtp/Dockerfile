@@ -6,7 +6,7 @@
 # the plugin is managed with org.ezkey:checkstyle-config as a dependency and go-offline resolves
 # managed plugins, so the parent POM and checkstyle-config are installed into this stage first.
 # External bases use tag@sha256 of the multi-arch index so Dependabot can bump tag and digest.
-FROM maven:3.9-eclipse-temurin-25@sha256:93b8a14ea2f412782e4e842651273b4d903e35cc496284f178fbbe2d67d00976 AS build
+FROM maven:3.10.0-eclipse-temurin-25@sha256:84bd96155bf37d1be2858433aee89320f487c2d21faf06406640e7dc2b82d686 AS build
 WORKDIR /build
 COPY docker/mvn-proxy.sh /usr/local/bin/mvn-proxy
 COPY .mvn .mvn
