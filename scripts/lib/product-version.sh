@@ -316,7 +316,7 @@ open(path, "w", encoding="utf-8", newline="\n").write(new2)
 PY
 }
 
-# App-target MARKETING_VERSION only (bundle id org.ezkey.mobile). Debug and Release.
+# App-target MARKETING_VERSION only (INFOPLIST_FILE EzkeyMobile/Info.plist). Debug and Release.
 # CURRENT_PROJECT_VERSION is the Apple build integer and is not rewritten here.
 ezkey_read_ios_marketing_versions() {
   local pbx="${1:?}"
@@ -325,7 +325,8 @@ import sys
 
 path = sys.argv[1]
 text = open(path, encoding="utf-8", newline="").read()
-app_id = "PRODUCT_BUNDLE_IDENTIFIER = org.ezkey.mobile;"
+# App target by its Info.plist: the Debug bundle id is org.ezkey.mobile.debug (#1330).
+app_id = "INFOPLIST_FILE = EzkeyMobile/Info.plist;"
 found = 0
 start = 0
 key = "buildSettings = {"
@@ -374,7 +375,8 @@ import sys
 
 path, version = sys.argv[1], sys.argv[2]
 text = open(path, encoding="utf-8", newline="").read()
-app_id = "PRODUCT_BUNDLE_IDENTIFIER = org.ezkey.mobile;"
+# App target by its Info.plist: the Debug bundle id is org.ezkey.mobile.debug (#1330).
+app_id = "INFOPLIST_FILE = EzkeyMobile/Info.plist;"
 out = []
 start = 0
 key = "buildSettings = {"
