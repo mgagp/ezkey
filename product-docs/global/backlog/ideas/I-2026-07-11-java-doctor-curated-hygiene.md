@@ -3,11 +3,11 @@
 ## Metadata
 
 - **ID:** `I-2026-07-11-java-doctor-curated-hygiene`
-- **Status:** `ready` (MVP tooling landed under `TB-2026-07-11-java-doctor-curated-mvp`; close when first hygiene campaign PR merges or TB exits)
+- **Status:** `done` (2026-11-30 canon sync: the `java-doctor-curated` lane is its home (#326 closed))
 - **Priority:** `P3`
 - **Created at:** `2026-07-11`
-- **Updated at:** `2026-07-11`
-- **Last reviewed at:** `2026-07-11`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Progression markers:** `P3-polish`
 - **Component tags:** `core`, `admin-api`, `auth-api`, `integration-api`, `docs`, `tooling`
 - **Lane:** `C`

@@ -4,10 +4,10 @@
 
 - **ID:** `I-2026-0001`
 - **Status:** `incubating`
-- **Priority:** `P1`
+- **Priority:** `P3` (re-triaged 2026-11-30 under the issue-priority rule; was `P1`)
 - **Created at:** `2026-05-07`
-- **Updated at:** `2026-07-26`
-- **Last reviewed at:** `2026-07-26`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Phase tags:** `P2-hardening`, `P1-operability`
 - **Component tags:** `mobile`, `auth-api`, `admin-api`, `admin-ui`
 - **In-app promise:** mobile Settings → Coming soon card `comingSoon.auth` (“Clearer approval rules”); update it when this idea ships or is parked — see [`settings-copy-end-user-compass.md`](../../../components/mobile/settings-copy-end-user-compass.md)

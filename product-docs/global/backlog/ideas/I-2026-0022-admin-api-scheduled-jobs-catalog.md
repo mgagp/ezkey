@@ -4,10 +4,11 @@
 
 - **ID:** `I-2026-0022`
 - **Status:** `incubating`
-- **Priority:** `P2`
+- **Priority:** `P2`, see `#1583`: the issue label is the source of truth (re-triaged 2026-11-30)
+- **GitHub issue:** `#1583`
 - **Created at:** `2026-05-19`
-- **Updated at:** `2026-05-24`
-- **Last reviewed at:** `2026-05-24`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Phase tags:** `P1-operability`
 - **Component tags:** `admin-api`, `docs`
 - **Captured by:** Marc

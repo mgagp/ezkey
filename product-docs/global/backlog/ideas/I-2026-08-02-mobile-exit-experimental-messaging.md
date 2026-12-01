@@ -3,11 +3,11 @@
 ## Metadata
 
 - **ID:** `I-2026-08-02-mobile-exit-experimental-messaging`
-- **Status:** `active`
+- **Status:** `done` (2026-11-30 canon sync: the experimental framing is gone from the app copy (`ReleaseNotesScreen` test))
 - **Priority:** `P2`
 - **Created at:** `2026-08-02`
-- **Updated at:** `2026-08-14`
-- **Last reviewed at:** `2026-08-14`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Progression markers:** `P3-distribution`
 - **Component tags:** `mobile`, `docs`
 - **Lane:** `D`

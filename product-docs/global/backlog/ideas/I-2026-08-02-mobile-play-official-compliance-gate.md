@@ -4,15 +4,15 @@
 
 - **ID:** `I-2026-08-02-mobile-play-official-compliance-gate`
 - **Status:** `active`
-- **Priority:** `P2`
+- **Priority:** `P1`, see `#1580`: the issue label is the source of truth (re-triaged 2026-11-30; was `P2`)
 - **Created at:** `2026-08-02`
-- **Updated at:** `2026-08-14`
-- **Last reviewed at:** `2026-08-14`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Progression markers:** `P3-distribution`
 - **Component tags:** `mobile`, `docs`
 - **Lane:** `D`
 - **Captured by:** Marc
-- **GitHub issue:** none
+- **GitHub issue:** `#1580`
 
 ## Intent
 

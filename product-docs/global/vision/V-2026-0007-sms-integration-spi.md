@@ -1,7 +1,7 @@
 # V-2026-0007 — SMS integration strategy and SPI protocol for peripheral integrations
 
 - **Date:** `2026-05-08`
-- **Status:** `under-review`
+- **Status:** `parked` (2026-11-30 canon sync: SMS is parked with `I-2026-0024` (2026-11-25))
 - **Intent:** **Optional**, **operator-triggered** SMS for enrolment via
   **peripheral HTTP adapter** (e.g. `ezkey-sms-twilio`) — not in-core, same model as email
   (`V-2026-11-04-connector-spi`). Connector code incubates in the monorepo; a separate repository is a

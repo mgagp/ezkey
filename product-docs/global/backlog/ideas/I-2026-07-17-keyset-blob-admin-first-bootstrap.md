@@ -3,11 +3,11 @@
 ## Metadata
 
 - **ID:** `I-2026-07-17-keyset-blob-admin-first-bootstrap`
-- **Status:** `ready`
+- **Status:** `done` (2026-11-30 canon sync: `TB-2026-08-28-admin-first-keyset-bootstrap` implemented)
 - **Priority:** `P1`
 - **Created at:** `2026-07-17`
-- **Updated at:** `2026-08-28`
-- **Last reviewed at:** `2026-08-28`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Phase tags:** `crypto-at-rest`, `ops-ordering`
 - **Component tags:** `core`, `core-security`, `admin-api`, `auth-api`, `integration-api`, `infra`, `docs`, `crypto`
 - **Lane:** `C`

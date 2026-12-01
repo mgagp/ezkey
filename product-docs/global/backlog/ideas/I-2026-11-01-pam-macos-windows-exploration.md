@@ -4,13 +4,13 @@
 
 - **ID:** `I-2026-11-01-pam-macos-windows-exploration`
 - **Status:** `active`
-- **Priority:** `P1`
+- **Priority:** `P3`, see `#1112`: the issue label is the source of truth (re-triaged 2026-11-30; was `P1`)
 - **Created at:** `2026-11-01`
-- **Updated at:** `2026-11-04`
-- **Last reviewed at:** `2026-11-04`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Component tags:** `pam`, `docs`, `lab:experimental`
 - **Captured by:** Marc
-- **GitHub issue:** `#1112` (source of truth — do not duplicate the issue body here)
+- **GitHub issue:** `#1112` (source of truth; do not duplicate the issue body here)
 
 ## Intent
 

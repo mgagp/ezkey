@@ -4,15 +4,15 @@
 
 - **ID:** `I-2026-11-24-mobile-android-release-pipeline`
 - **Status:** `captured`
-- **Priority:** `P2` (proposed)
+- **Priority:** `P2`, see `#1584`: the issue label is the source of truth (re-triaged 2026-11-30)
 - **Created at:** `2026-11-24`
-- **Updated at:** `2026-11-24`
-- **Last reviewed at:** `2026-11-24`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Progression markers:** `P3-distribution`
 - **Component tags:** `mobile`, `ci`, `docs`, `security`
 - **Lane:** `D`
 - **Captured by:** Marc
-- **GitHub issue:** none
+- **GitHub issue:** `#1584`
 - **Classification:** program (distribution), not hygiene
 
 ## Intent

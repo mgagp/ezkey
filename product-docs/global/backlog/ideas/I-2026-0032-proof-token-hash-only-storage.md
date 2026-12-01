@@ -4,15 +4,15 @@
 
 - **ID:** `I-2026-0032`
 - **Status:** `incubating` (Tier 0 done via `TB-2026-07-06`; Tier 1 / Tier 2 remain)
-- **Priority:** `P1`
+- **Priority:** `P2`, see `#1299`: the issue label is the source of truth (re-triaged 2026-11-30; was `P1`)
 - **Created at:** `2026-07-06`
-- **Updated at:** `2026-08-02`
-- **Last reviewed at:** `2026-08-02`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Progression markers:** `P2-hardening`
 - **Component tags:** `core`, `auth-api`, `admin-api`, `docs`, `crypto`
 - **Lane:** `D`
 - **Captured by:** Marc (plan incubation handoff)
-- **GitHub issue:** `#296` (closed with Tier 0; reopen or new issue for Tier 1+)
+- **GitHub issue:** `#1299` (Tier 1+; `#296` closed with Tier 0)
 - **Issue labels:** `lane:d`, `type:security`, `component:core`, `component:auth-api`, `component:migration`, `priority:p1`, `status:ready`
 - **GitHub branch:** `feature/296-i-2026-0032-device-proof-token-hash-only`
 

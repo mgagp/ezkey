@@ -3,11 +3,11 @@
 ## Metadata
 
 - **ID:** `I-2026-0023`
-- **Status:** `incubating`
+- **Status:** `archived` (2026-11-30 canon sync: superseded by the email connector (`V-2026-11-04-connector-spi`, #1206))
 - **Priority:** `P2`
 - **Created at:** `2026-05-19`
-- **Updated at:** `2026-11-04`
-- **Last reviewed at:** `2026-11-04`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **GitHub issue:** `#1206`
 - **Phase tags:** `P1-operability`
 - **Component tags:** `admin-api`, `admin-ui`, `infra`, `docs`

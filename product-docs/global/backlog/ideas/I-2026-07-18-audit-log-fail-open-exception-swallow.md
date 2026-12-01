@@ -4,10 +4,11 @@
 
 - **ID:** `I-2026-07-18-audit-log-fail-open-exception-swallow`
 - **Status:** `captured`
-- **Priority:** `P2`
+- **Priority:** `P1`, see `#1581`: the issue label is the source of truth (re-triaged 2026-11-30; was `P2`)
+- **GitHub issue:** `#1581`
 - **Created at:** `2026-07-18`
-- **Updated at:** `2026-07-18`
-- **Last reviewed at:** `2026-07-18`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Progression markers:** `P2-hardening`
 - **Component tags:** `core`, `audit`, `admin-api`, `auth-api`, `integration-api`, `docs`, `security`
 - **Lane:** `D`

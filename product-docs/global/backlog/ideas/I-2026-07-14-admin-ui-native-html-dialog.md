@@ -4,10 +4,10 @@
 
 - **ID:** `I-2026-07-14-admin-ui-native-html-dialog`
 - **Status:** `triaged`
-- **Priority:** `P2`
+- **Priority:** `P3` (re-triaged 2026-11-30 under the issue-priority rule; was `P2`)
 - **Created at:** `2026-07-14`
-- **Updated at:** `2026-07-14`
-- **Last reviewed at:** `2026-07-14`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Progression markers:** `P3-polish`
 - **Component tags:** `admin-ui`
 - **Lane:** `C`

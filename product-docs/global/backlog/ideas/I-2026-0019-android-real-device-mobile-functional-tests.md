@@ -4,10 +4,11 @@
 
 - **ID:** `I-2026-0019`
 - **Status:** `active`
-- **Priority:** `P1`
+- **Priority:** `P2`, see `#1175`: the issue label is the source of truth (re-triaged 2026-11-30; was `P1`)
+- **GitHub issue:** `#1175`
 - **Created at:** `2026-05-08`
-- **Updated at:** `2026-08-26`
-- **Last reviewed at:** `2026-08-26`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **GitHub issues:** [#254](https://github.com/mgagp/ezkey/issues/254) (F2a, closed). Umbrella [#179](https://github.com/mgagp/ezkey/issues/179) and F1 [#239](https://github.com/mgagp/ezkey/issues/239) closed 2026-08-26 (`not_planned`); execution continues on `TB-2026-0002`.
 - **Captured by:** Marc
 

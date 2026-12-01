@@ -4,15 +4,15 @@
 
 - **ID:** `I-2026-08-02-mobile-installation-version-and-compat-discovery`
 - **Status:** `incubating`
-- **Priority:** `P3`
+- **Priority:** `P2`, see `#1582`: the issue label is the source of truth (re-triaged 2026-11-30; was `P3`)
 - **Created at:** `2026-08-02`
-- **Updated at:** `2026-08-09`
-- **Last reviewed at:** `2026-08-02`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Progression markers:** `P2-hardening`, `P3-distribution`
 - **Component tags:** `mobile`, `auth-api`, `admin-api`, `core`, `docs`, `security`
 - **Lane:** `D`
 - **Captured by:** Marc
-- **GitHub issue:** none
+- **GitHub issue:** `#1582`
 
 ## Intent
 

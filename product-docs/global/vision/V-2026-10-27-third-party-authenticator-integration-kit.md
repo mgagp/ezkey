@@ -7,9 +7,9 @@
 - **Status:** `draft`
 - **Lane:** program (SDK contract + new canonical docs + first external consumer; not hygiene)
 - **Created at:** `2026-10-27`
-- **Updated at:** `2026-11-24` (the first consumer's role beyond Android, #1491)
+- **Updated at:** `2026-11-30`
 - **Captured by:** Marc (owner)
-- **Priority:** to be set by Marc at triage
+- **Priority:** `P2` (re-triaged 2026-11-30 under the issue-priority rule)
 - **First consumer:** the Open Authenticator fork `mgagp/openauthenticator` (Flutter, Android first)
 - **Does not edit:** vision index (`product-orientation-notes.md` is updated post-merge on `main` only), backlog index
 

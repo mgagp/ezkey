@@ -3,11 +3,11 @@
 ## Metadata
 
 - **ID:** `I-2026-08-24-java-melody-collector`
-- **Status:** `active`
+- **Status:** `done` (2026-11-30 canon sync: opt-in compose files and the `javamelody-curated` lane ship)
 - **Priority:** `P2`
 - **Created at:** `2026-08-24`
-- **Updated at:** `2026-08-24`
-- **Last reviewed at:** `2026-08-24`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Component tags:** `infra`, `admin-api`, `auth-api`, `integration-api`, `docs`
 - **Captured by:** Marc
 - **Parent vision:** [`V-2026-0009`](../../vision/V-2026-0009-java-melody-observability.md)

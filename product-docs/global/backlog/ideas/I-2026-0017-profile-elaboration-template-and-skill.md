@@ -4,10 +4,10 @@
 
 - **ID:** `I-2026-0017`
 - **Status:** `captured`
-- **Priority:** `P1`
+- **Priority:** `P3` (re-triaged 2026-11-30 under the issue-priority rule; was `P1`)
 - **Created at:** `2026-05-08`
-- **Updated at:** `2026-05-08`
-- **Last reviewed at:** `2026-05-08`
+- **Updated at:** `2026-11-30`
+- **Last reviewed at:** `2026-11-30`
 - **Phase tags:** `P1-operability`
 - **Component tags:** `docs (product-docs)`, `methodology`, `skills`
 - **Captured by:** Marc

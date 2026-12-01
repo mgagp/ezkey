@@ -348,7 +348,7 @@ ranges `">= 3.9.26, < 3.9.29"` / `3.10.*` / `4.0.*` (JDK 26–28 on those Maven 
 [tag.rb](https://github.com/dependabot/dependabot-core/blob/main/docker/lib/dependabot/docker/tag.rb)
 `WORDS_WITH_BUILD` (see skill § Java BOM pulse). Fallback: close stray non-LTS Temurin PRs with
 `@dependabot ignore this version`. Shell globs in docker `versions` fail the
-`.github/dependabot.yml` check (#762). Widened after #1614 (JDK 25 LTS; `3.10.0-eclipse-temurin-27` folds to `3.10.0.27`, which is below #764's `>= 3.10.26`): each Maven slot is its own Bundler interval so the last segment is Temurin N>=26 (major-only 3 and 4; minors 3.9–3.25 and 4.0–4.25; patches 0–25), `eclipse-temurin` uses `>= 26`, and Temurin 25 tags (including Maven 3.9.x/3.10.x) stay allowed. Align Playwright
+`.github/dependabot.yml` check (#762). Widened after #1614 (JDK 25 LTS; `3.10.0-eclipse-temurin-27` folds to `3.10.0.27`, which is below #764's `>= 3.10.26`): each Maven slot is its own Bundler interval so the last segment is Temurin N>=26, kept to a short list after the exhaustive 1,163-range version failed Dependabot's config validation (#1626 follow-up): major-only 3, floating 3.9–3.12, patches 3.10.0–3.10.9 and 3.11.0–3.11.9; extend one line per new Maven line, `eclipse-temurin` uses `>= 26`, and Temurin 25 tags (including Maven 3.9.x/3.10.x) stay allowed. Align Playwright
 `mcr.microsoft.com/playwright:vX.Y.Z-noble` with the Admin UI lockfile `@playwright/test`
 version — do not jump the image ahead of npm.
 
