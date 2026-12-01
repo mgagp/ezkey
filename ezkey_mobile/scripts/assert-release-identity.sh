@@ -4,6 +4,7 @@
 # org.ezkey.mobile.debug / "Ezkey Dev"; this catches a debug identity leaking into release.
 #
 # Usage: ./scripts/assert-release-identity.sh <app-release.apk|app-release.aab>
+# Self-test (no Android SDK): ./scripts/assert-release-identity.test.sh
 #   APK: aapt2 from the Android SDK build-tools (required; same SDK as zipalign).
 #   AAB: bundletool when BUNDLETOOL_JAR is set (same variable as play-upload-internal.sh).
 #        Without it, the package is still enforced by the Gradle guard in

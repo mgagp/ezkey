@@ -114,6 +114,9 @@ skipped with a note. Run by `build-install-release-clean.sh` and `bundle-release
 
 Standalone: `./scripts/assert-release-identity.sh path/to/app-release.apk|aab`.
 
+Self-test, no Android SDK: `./scripts/assert-release-identity.test.sh` (CI `js-validate`).
+It stubs `aapt2` and `bundletool` and checks the debug package and label are refused.
+
 ## `play-upload-internal.sh` (Play internal track upload)
 
 Uploads an **already-built** signed AAB to the Google Play **internal** track via the
