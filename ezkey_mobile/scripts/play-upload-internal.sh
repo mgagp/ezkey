@@ -4,11 +4,14 @@
 # Usage (from ezkey_mobile/, Git Bash on Windows OK):
 #   export EZKEY_PLAY_SERVICE_ACCOUNT_JSON="/path/to/key.json"   # outside the repo
 #   ./scripts/play-upload-internal.sh [--dry-run] [--status draft|completed] \
-#       [--release-name NAME] [--allow-same-version-name] <aab>
+#       [--release-name NAME] [--release-notes-file PATH] \
+#       [--allow-same-version-name] <aab>
 #   ./scripts/play-upload-internal.sh --self-test
 #
 # Default release status is *draft*. Default Play release name is
 # '<versionCode> (<versionName>)' from the AAB manifest.
+# --release-notes-file points at an archive under docs/play-release-notes/
+# (fenced <en-CA>/<fr-CA> tags). Omitting it warns loudly and continues.
 # Hard-refuses any track other than internal, and a versionCode that is not
 # strictly greater than every build already on Play. The same versionName is
 # allowed: several uploads of one product cut share it. Never prints the service-account JSON.
@@ -30,11 +33,12 @@ DRY_RUN=false
 STATUS="draft"
 SELF_TEST=false
 RELEASE_NAME=""
+RELEASE_NOTES_FILE=""
 ALLOW_SAME_VERSION_NAME=false
 AAB_PATH=""
 
 usage() {
-  sed -n '2,20p' "$0"
+  sed -n '2,22p' "$0"
 }
 
 die() {
@@ -64,6 +68,11 @@ while [[ $# -gt 0 ]]; do
     --release-name)
       [[ $# -ge 2 ]] || die "--release-name requires a value"
       RELEASE_NAME="$2"
+      shift 2
+      ;;
+    --release-notes-file)
+      [[ $# -ge 2 ]] || die "--release-notes-file requires a path"
+      RELEASE_NOTES_FILE="$2"
       shift 2
       ;;
     --allow-same-version-name)
@@ -200,6 +209,11 @@ if [[ -n "${RELEASE_NAME}" ]]; then
 else
   echo "  release: <versionCode> (<versionName>) from AAB"
 fi
+if [[ -n "${RELEASE_NOTES_FILE}" ]]; then
+  echo "  notes:   ${RELEASE_NOTES_FILE}"
+else
+  echo "  notes:   (none — WARNING: pass --release-notes-file from vc8 on)"
+fi
 echo "  sa json: (path set, not printed)"
 
 PY_ARGS=("${PYTHON_HELPER}" --json "${JSON_PATH}" --status "${STATUS}")
@@ -208,6 +222,9 @@ if [[ "${DRY_RUN}" == true ]]; then
 fi
 if [[ -n "${RELEASE_NAME}" ]]; then
   PY_ARGS+=(--release-name "${RELEASE_NAME}")
+fi
+if [[ -n "${RELEASE_NOTES_FILE}" ]]; then
+  PY_ARGS+=(--release-notes-file "${RELEASE_NOTES_FILE}")
 fi
 if [[ "${ALLOW_SAME_VERSION_NAME}" == true ]]; then
   PY_ARGS+=(--allow-same-version-name)

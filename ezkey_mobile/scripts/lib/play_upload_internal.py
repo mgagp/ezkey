@@ -462,6 +462,94 @@ def version_names_on_tracks(tracks_payload: dict[str, Any]) -> set[str]:
     return names
 
 
+# Play release notes locales shipped for Ezkey Mobile.
+REQUIRED_NOTE_LANGUAGES = ("en-CA", "fr-CA")
+PLAY_RELEASE_NOTES_MAX_CHARS = 500
+_FENCE_BLOCK_RE = re.compile(r"```[^\n]*\n(.*?)```", re.DOTALL)
+_NOTE_TAG_RE = re.compile(
+    r"<(?P<lang>en-CA|fr-CA)>\n?(?P<body>.*?)\n?</(?P=lang)>",
+    re.DOTALL,
+)
+
+
+@dataclass(frozen=True)
+class ReleaseNotes:
+    """Play track release notes for en-CA and fr-CA."""
+
+    texts: dict[str, str]
+
+    def as_api_payload(self) -> list[dict[str, str]]:
+        """Shape expected by Android Publisher tracks.update releaseNotes."""
+        return [
+            {"language": lang, "text": self.texts[lang]}
+            for lang in REQUIRED_NOTE_LANGUAGES
+        ]
+
+
+def parse_release_notes_file(path: Path) -> ReleaseNotes:
+    """
+    Extract en-CA / fr-CA notes from an archive markdown file.
+
+    Rule: take the first fenced code block that contains both ``<en-CA>`` and
+    ``<fr-CA>`` tags; use the text inside each tag (one leading and one trailing
+    newline stripped if present).
+    """
+    raw = path.read_text(encoding="utf-8")
+    for match in _FENCE_BLOCK_RE.finditer(raw):
+        block = match.group(1)
+        if "<en-CA>" not in block or "<fr-CA>" not in block:
+            continue
+        found: dict[str, str] = {}
+        for tag_match in _NOTE_TAG_RE.finditer(block):
+            lang = tag_match.group("lang")
+            body = tag_match.group("body")
+            if body.startswith("\n"):
+                body = body[1:]
+            if body.endswith("\n"):
+                body = body[:-1]
+            found[lang] = body
+        missing = [lang for lang in REQUIRED_NOTE_LANGUAGES if lang not in found]
+        if missing:
+            raise ValueError(
+                f"Release notes file {path} is missing language tag(s): "
+                + ", ".join(missing)
+            )
+        return ReleaseNotes(texts={lang: found[lang] for lang in REQUIRED_NOTE_LANGUAGES})
+    raise ValueError(
+        f"Release notes file {path} has no fenced block with both "
+        "<en-CA> and <fr-CA> tags"
+    )
+
+
+def validate_release_notes(notes: ReleaseNotes) -> None:
+    """Fail closed when a language is empty or over the Play 500-character limit."""
+    for lang in REQUIRED_NOTE_LANGUAGES:
+        text = notes.texts.get(lang, "")
+        if not text.strip():
+            raise ValueError(f"Release notes for {lang} are empty")
+        length = len(text)
+        if length > PLAY_RELEASE_NOTES_MAX_CHARS:
+            raise ValueError(
+                f"Release notes for {lang} are {length} characters "
+                f"(max {PLAY_RELEASE_NOTES_MAX_CHARS})"
+            )
+
+
+def load_and_validate_release_notes(path: Path) -> ReleaseNotes:
+    """Parse then validate; used by upload and offline self-tests."""
+    notes = parse_release_notes_file(path)
+    validate_release_notes(notes)
+    return notes
+
+
+def _print_release_notes(notes: ReleaseNotes) -> None:
+    for lang in REQUIRED_NOTE_LANGUAGES:
+        text = notes.texts[lang]
+        print(f"Release notes {lang}: {len(text)} characters")
+        print(text)
+        print("---")
+
+
 def _build_service(json_path: Path):
     try:
         from google.oauth2 import service_account
@@ -494,6 +582,7 @@ def _run_upload(
     dry_run: bool,
     release_name_override: str | None,
     allow_same_version_name: bool,
+    release_notes: ReleaseNotes | None,
 ) -> int:
     from googleapiclient.http import MediaFileUpload
 
@@ -506,6 +595,16 @@ def _run_upload(
         f"package={PACKAGE_NAME}"
     )
     print(f"Play release name: {release_name}")
+    if release_notes is not None:
+        _print_release_notes(release_notes)
+    else:
+        print(
+            "WARNING: --release-notes-file was not set. "
+            "Play track notes will not be uploaded. "
+            "Draft EN/FR notes, archive under docs/play-release-notes/, "
+            "and pass --release-notes-file from vc8 on "
+            "(see MOBILE_PLAY_PUBLISHING.md § Release notes)."
+        )
 
     service = _build_service(json_path)
     edit = service.edits().insert(body={}, packageName=PACKAGE_NAME).execute()
@@ -584,15 +683,16 @@ def _run_upload(
             if not (release_name_override or "").strip():
                 release_name = format_release_name(uploaded_vc, info.version_name)
 
+            release_entry: dict[str, Any] = {
+                "name": release_name,
+                "versionCodes": [str(uploaded_vc)],
+                "status": status,
+            }
+            if release_notes is not None:
+                release_entry["releaseNotes"] = release_notes.as_api_payload()
             track_body = {
                 "track": INTERNAL_TRACK,
-                "releases": [
-                    {
-                        "name": release_name,
-                        "versionCodes": [str(uploaded_vc)],
-                        "status": status,
-                    }
-                ],
+                "releases": [release_entry],
             }
             service.edits().tracks().update(
                 packageName=PACKAGE_NAME,
@@ -603,6 +703,11 @@ def _run_upload(
             print(
                 f"Updated track '{INTERNAL_TRACK}' status={status} name={release_name!r}"
             )
+            if release_notes is not None:
+                print(
+                    "Attached releaseNotes for "
+                    + ", ".join(REQUIRED_NOTE_LANGUAGES)
+                )
 
             service.edits().commit(packageName=PACKAGE_NAME, editId=edit_id).execute()
             print("Committed edit.")
@@ -664,6 +769,15 @@ def main(argv: list[str] | None = None) -> int:
         help="No-op. Same versionName is allowed; versionCode must still increase. Kept so existing commands work.",
     )
     parser.add_argument(
+        "--release-notes-file",
+        type=Path,
+        default=None,
+        help=(
+            "Archive markdown with <en-CA>/<fr-CA> tags "
+            "(see MOBILE_PLAY_PUBLISHING.md § Release notes)"
+        ),
+    )
+    parser.add_argument(
         "--print-version-code",
         action="store_true",
         help="Only print versionCode from the AAB and exit (no API calls)",
@@ -703,6 +817,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{info.version_code}\t{info.version_name}")
         return 0
 
+    release_notes: ReleaseNotes | None = None
+    if args.release_notes_file is not None:
+        notes_path = args.release_notes_file.expanduser().resolve()
+        if not notes_path.is_file():
+            print(f"Release notes file not found: {notes_path}", file=sys.stderr)
+            return 1
+        try:
+            release_notes = load_and_validate_release_notes(notes_path)
+        except ValueError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+
     if args.json is None:
         print("--json is required for upload / dry-run", file=sys.stderr)
         return 1
@@ -723,6 +849,7 @@ def main(argv: list[str] | None = None) -> int:
         dry_run=args.dry_run,
         release_name_override=args.release_name,
         allow_same_version_name=args.allow_same_version_name,
+        release_notes=release_notes,
     )
 
 
@@ -863,6 +990,101 @@ def _fixture_proto_manifest_path() -> Path:
     )
 
 
+def _sample_notes_markdown(*, en: str, fr: str, fence_lang: str = "") -> str:
+    fence = f"```{fence_lang}".rstrip()
+    return (
+        "# title\n\nSome prose.\n\n"
+        f"{fence}\n"
+        f"<en-CA>\n{en}\n</en-CA>\n"
+        f"<fr-CA>\n{fr}\n</fr-CA>\n"
+        "```\n"
+    )
+
+
+def _release_notes_self_checks(check) -> None:
+    """Parse, validate, and payload-shape checks for --release-notes-file."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        good = root / "good.md"
+        good.write_text(
+            _sample_notes_markdown(en="Hello EN", fr="Bonjour FR"),
+            encoding="utf-8",
+        )
+        notes = load_and_validate_release_notes(good)
+        check("parse en-CA body", notes.texts["en-CA"] == "Hello EN")
+        check("parse fr-CA body", notes.texts["fr-CA"] == "Bonjour FR")
+        payload = notes.as_api_payload()
+        check(
+            "payload shape languages",
+            payload
+            == [
+                {"language": "en-CA", "text": "Hello EN"},
+                {"language": "fr-CA", "text": "Bonjour FR"},
+            ],
+        )
+
+        over = root / "over.md"
+        over.write_text(
+            _sample_notes_markdown(en="x" * 501, fr="ok"),
+            encoding="utf-8",
+        )
+        try:
+            load_and_validate_release_notes(over)
+            check("over-limit en-CA raises", False)
+        except ValueError as exc:
+            check(
+                "over-limit en-CA raises",
+                "en-CA" in str(exc) and "501" in str(exc),
+            )
+
+        missing_fr = root / "missing-fr.md"
+        missing_fr.write_text(
+            "# t\n\n```\n<en-CA>\nonly english\n</en-CA>\n```\n",
+            encoding="utf-8",
+        )
+        try:
+            parse_release_notes_file(missing_fr)
+            check("missing fr-CA fence raises", False)
+        except ValueError as exc:
+            check(
+                "missing fr-CA fence raises",
+                "fr-CA" in str(exc) or "fenced block" in str(exc),
+            )
+
+        empty_en = root / "empty-en.md"
+        empty_en.write_text(
+            _sample_notes_markdown(en="   ", fr="Bonjour"),
+            encoding="utf-8",
+        )
+        try:
+            load_and_validate_release_notes(empty_en)
+            check("empty en-CA raises", False)
+        except ValueError as exc:
+            check("empty en-CA raises", "en-CA" in str(exc) and "empty" in str(exc))
+
+        # Exact published vc7 archive must parse within limits when present.
+        vc7 = (
+            Path(__file__).resolve().parent.parent.parent
+            / "docs"
+            / "play-release-notes"
+            / "vc7-0.2.0.md"
+        )
+        if vc7.is_file():
+            vc7_notes = load_and_validate_release_notes(vc7)
+            check(
+                "vc7 archive en-CA length == 470",
+                len(vc7_notes.texts["en-CA"]) == 470,
+            )
+            check(
+                "vc7 archive fr-CA length == 500",
+                len(vc7_notes.texts["fr-CA"]) == 500,
+            )
+        else:
+            check("vc7 archive present for self-test", False)
+
+
 def _self_test() -> int:
     import tempfile
 
@@ -952,6 +1174,7 @@ def _self_test() -> int:
         == {"0.1.0-alpha"},
     )
     _parser_edge_self_checks(check)
+    _release_notes_self_checks(check)
 
     fixture = _fixture_proto_manifest_path()
     check("proto fixture file exists", fixture.is_file())
