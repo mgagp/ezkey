@@ -53,7 +53,9 @@ Native constant: `EzkeyCryptoModule` → `isDebugBuild`.
 
 `scripts/build-install-release-clean.sh` sources
 `scripts/assert-release-production-clean-env.sh`, which fails if the active `.env` (or `ENVFILE`)
-still enables the forbidden flags above.
+still enables the forbidden flags above. The preflight does **not** check `EZKEY_API_BASE_URL`, so
+a Play release still needs the runbook step that neutralizes a debug `.env`
+([`MOBILE_PLAY_PUBLISHING.md`](MOBILE_PLAY_PUBLISHING.md) § *Release runbook*).
 
 App code remains the last line of defense: even a mis-baked env cannot show F2a UI on a release
 binary because `isDebugBuild` is false.

@@ -1,5 +1,9 @@
 # Ezkey Mobile — Release Decision Memo
 
+> **Historical snapshot** (2026-08-14 era: `versionName` 1.0.0, `versionCode` 2, React Native 0.86.2).
+> Not the current Play upload procedure. Use
+> [`MOBILE_PLAY_PUBLISHING.md`](MOBILE_PLAY_PUBLISHING.md) § *Release runbook (end to end)*.
+
 Decision memo for Android Play Store release timing versus React Native stack upgrade timing.
 
 ## Purpose

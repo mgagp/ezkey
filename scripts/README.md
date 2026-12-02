@@ -42,7 +42,8 @@ Mapping rules (Android strips `-SNAPSHOT`; Python maps it to `.dev0`): see
 ## Git fast-forward helper
 
 Deterministic helper to update the current branch from an upstream branch using fetch + ff-only.
-It refuses dirty working trees and stops on divergence.
+It refuses dirty working trees and stops on divergence. It also refuses a detached HEAD: run
+`git switch -c <local-branch>` first, then re-run (no reset).
 
 ```bash
 ./scripts/git-ff-only.sh

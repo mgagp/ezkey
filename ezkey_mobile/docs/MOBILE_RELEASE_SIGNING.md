@@ -72,11 +72,21 @@ jarsigner -verify -verbose -certs app-release.aab
 ```
 
 The output should contain `jar verified` and the certificate CN you set above.
+A **PKIX path building** error and a **missing timestamp** are normal for this
+self-signed upload key — they do not mean the AAB is unsigned. Record the AAB
+SHA-256 (for dry-run / real-upload reconciliation) before leaving the build host.
 
 ## 4. Test the signed AAB on a device
 
-The `.aab` is the Play Store delivery format; you need
-[`bundletool`](https://github.com/google/bundletool) to install it locally:
+**Do not** install an upload-key-signed AAB or APK over a Play-installed
+`org.ezkey.mobile`. Play App Signing re-signs the distributed artifact, so the
+device signature differs from the upload key and the install is refused (or would
+require uninstall). Do **not** run `build-install-release-clean.sh`, `adb uninstall`,
+or `pm clear` on that package — they wipe enrollments. Validate a Play candidate
+through the **internal-testing** Play update on a tester device.
+
+`bundletool` local install is only for a device that has **no** Play install of
+`org.ezkey.mobile`:
 
 ```bash
 bundletool build-apks --bundle=app-release.aab --output=ezkey.apks `
@@ -84,9 +94,9 @@ bundletool build-apks --bundle=app-release.aab --output=ezkey.apks `
 bundletool install-apks --apks=ezkey.apks
 ```
 
-Run the critical end-to-end flow with R8 enabled (QR scan → enroll → pending
-auth → respond) on a real device or emulator. If anything crashes only in
-release mode, it is almost always a missing ProGuard `-keep` rule; add it to
+On that clean device, run the critical end-to-end flow with R8 enabled (QR scan →
+enroll → pending auth → respond). If anything crashes only in release mode, it is
+almost always a missing ProGuard `-keep` rule; add it to
 `android/app/proguard-rules.pro` and rebuild.
 
 ## 5. Version bumping

@@ -7,7 +7,7 @@ Companion copy and form answers:
 - Listing text, What's new, screenshot shot list: [`MOBILE_PLAY_STORE_LISTING.md`](MOBILE_PLAY_STORE_LISTING.md)
 - Data Safety answers from current app behavior: [`MOBILE_PLAY_DATA_SAFETY.md`](MOBILE_PLAY_DATA_SAFETY.md)
 - Signing: [`MOBILE_RELEASE_SIGNING.md`](MOBILE_RELEASE_SIGNING.md)
-- Readiness snapshot: [`MOBILE_PLAY_RELEASE_READINESS_AUDIT.md`](MOBILE_PLAY_RELEASE_READINESS_AUDIT.md)
+- Readiness / decision memos (historical snapshots, 2026-08-14 era): [`MOBILE_PLAY_RELEASE_READINESS_AUDIT.md`](MOBILE_PLAY_RELEASE_READINESS_AUDIT.md), [`MOBILE_RELEASE_DECISION_MEMO.md`](MOBILE_RELEASE_DECISION_MEMO.md) — current procedure is the [Release runbook](#release-runbook-end-to-end)
 
 ## Developer account
 
@@ -24,6 +24,26 @@ Use the same app, stacked tracks:
 Recommended path: **Internal → Closed → Production**. Open testing (public early access) is optional.
 
 Delivery is **AAB** (not APK). Play App Signing holds the app-signing key; you keep the **upload key** — see [`MOBILE_RELEASE_SIGNING.md`](MOBILE_RELEASE_SIGNING.md).
+
+## Release runbook (end to end)
+
+Ordered path for a signed Android upload to the Play **internal** track. Use the linked sections for detail; do not skip the human gates.
+
+1. Wait until the targeted PRs are merged into `main`. In a short Windows worktree (`C:\w\…`, Git Bash; see [`ezkey_mobile/scripts/README.md`](../scripts/README.md) § Windows path-length), fast-forward only with `./scripts/git-ff-only.sh` (root [`scripts/README.md`](../../scripts/README.md) § Git fast-forward helper). The script refuses a detached HEAD: `git switch -c <local-branch>`, then re-run. No rebase, merge commit, reset, or push.
+2. Neutralize a debug `ezkey_mobile/.env` (a tunnel or localhost `EZKEY_API_BASE_URL` is baked into `BuildConfig`). Rename the file; do not delete it. `assert-release-production-clean-env.sh` (sourced by `bundle-release.sh`) only rejects test-harness flags, not a non-production API URL.
+3. After any `yarn.lock` change: from `ezkey_mobile/`, `corepack yarn install --immutable`.
+4. JDK 17 via `scripts/resolve-android-jdk.sh` (never JDK 25). Run `adb devices -l` before a long build only when a device will be used; an AAB-only Play build does not need one.
+5. Confirm `EZKEY_UPLOAD_*` in `~/.gradle/gradle.properties` and that the keystore exists outside the repo ([`MOBILE_RELEASE_SIGNING.md`](MOBILE_RELEASE_SIGNING.md) §2). A missing key falls back to the debug keystore with a Gradle warning; reject the artifact if that warning appears.
+6. Build with `yarn android:bundle:release` (16 KB gate). Verify with `jarsigner -verify -verbose -certs` (`jar verified`, expected CN). A PKIX error and a missing timestamp are normal for this self-signed upload key. `BUNDLETOOL_JAR not set` from `assert-release-identity.sh` is expected when unset. Record the AAB SHA-256.
+7. Read the highest Play `versionCode` (App bundle explorer, or `--dry-run` of `play-upload-internal.sh`, which prints it). If the workspace code is not strictly greater, bump `android/app/build.gradle`; that is a commit and needs Marc's explicit approval.
+8. Draft EN/FR notes from the inventory, archive them under `docs/play-release-notes/`, pass `--release-notes-file`. See [Release notes](#release-notes).
+9. Stop after a successful dry-run and give a GO / NO-GO status. Upload for real only after Marc's explicit go (default status `draft`). Re-check the AAB SHA-256 just before the real upload. One Play edit at a time. Never print keystore passwords, `EZKEY_UPLOAD_*` values, or the service-account JSON.
+10. Play Console: Testing → Internal testing → the draft → Edit release → Next → review errors and warnings → Save / Roll out. Promote release appears only after a release is published; it is not how a draft becomes active.
+11. All app bundles: bundles cannot be deleted; Active means a track still serves that version; publishing on internal replaces the previous internal release. Alpha hygiene (promote or pause) is Marc's call. See [Track hygiene](#track-hygiene).
+12. Do not install an upload-key-signed AAB/APK over a Play-installed `org.ezkey.mobile` (Play re-signs, so the signatures differ). Do not run `build-install-release-clean.sh`, `adb uninstall`, or `pm clear` on that package (it wipes enrollments). Validate on the device through the internal-testing Play update.
+13. Record the uploaded git SHA in the notes archive; it is the next inventory baseline.
+
+**Trace:** Marc, 2026-12-02 — the repository is the memory: a cold agent must reproduce a signed Play upload from this runbook, not from chat history.
 
 ## Store listing
 
@@ -89,9 +109,10 @@ Align from the monorepo parent POM (strips Maven `-SNAPSHOT` for `versionName`):
 ./scripts/check-version-alignment.sh
 ```
 
-`versionCode` must stay **strictly greater than 6** (Play already shipped vc6). The sync script
-raises the workspace floor to **7** when needed; bump further before each Play upload if Console
-already has that integer.
+`versionCode` must be **strictly greater than the highest `versionCode` already on Play**
+(vc7 shipped 2026-12-02; next is **8**). Confirm against App bundle explorer (or a
+`play-upload-internal.sh --dry-run`) before each upload; bump in `android/app/build.gradle`
+when the workspace is not ahead.
 
 ### Version bump recipe
 
@@ -99,9 +120,9 @@ Before each Play upload:
 
 1. Open Play Console → the Ezkey app → **App bundle explorer**. Note the highest published `versionCode`.
 2. Run `./scripts/sync-version.sh` so `package.json` / `versionName` match the parent POM product SemVer.
-3. If the workspace `versionCode` is **not** greater than the Console high-water mark, bump it in `android/app/build.gradle` (must remain > 6).
+3. If the workspace `versionCode` is **not** greater than the Console high-water mark, bump it in `android/app/build.gradle` (must stay strictly greater than the highest code already on Play; as of 2026-12-02 that means **≥ 8**).
 4. If dependencies changed, run `yarn license:app-data` and commit the JSON snapshot.
-5. Build the signed AAB (`./scripts/build-install-release-clean.sh` or `yarn android:bundle:release` with JDK 17).
+5. Build the signed AAB with `yarn android:bundle:release` (JDK 17). Do **not** use `build-install-release-clean.sh` for a Play upload (it uninstalls `org.ezkey.mobile` and wipes enrollments).
 6. Draft EN/FR Play release notes from the inventory (see [Release notes](#release-notes)), archive them under
    `docs/play-release-notes/`, and pass the archive to the upload with `--release-notes-file`.
 
@@ -109,8 +130,8 @@ Before each Play upload:
 `versionCode` in the release name exists). vc5 = `0.1.1-alpha`. **vc6 = `0.1.2-alpha`** is
 PR [#1083](https://github.com/mgagp/ezkey/pull/1083) (issue [#1082](https://github.com/mgagp/ezkey/issues/1082),
 RN 0.88.1); the Play binary also included [#1110](https://github.com/mgagp/ezkey/pull/1110)
-(`fadea529b63bb10ec8b941e86714397a49814dd3`). Product line `0.2.0` starts at **vc7**. Do not reuse a
-`versionCode`.
+(`fadea529b63bb10ec8b941e86714397a49814dd3`). Product line `0.2.0` starts at **vc7** (shipped
+2026-12-02 on internal). Do not reuse a `versionCode`.
 
 ## Release notes
 
@@ -209,7 +230,7 @@ Until it lands, the commands above on Rootbeer are the release path.
 
 ### Track hygiene
 
-Each track has one active release; a new upload on that track replaces the previous active release. Older bundles remain in Console history and cannot be deleted — that is normal. Keep tracks tidy on purpose: **alpha** (closed testing) may still serve vc3 `3 (0.1.0-alpha)` to its testers while **internal** moves ahead — either promote the current internal build to alpha or pause/stop alpha when it is unused (Marc’s call). Promotion is **not** automated by `play-upload-internal.sh` (internal-only by design).
+Each track has one active release; a new upload on that track replaces the previous active release. Older bundles remain in Console history and cannot be deleted — that is normal. **As of 2026-12-02:** **alpha** (closed testing) serves **vc5** and **internal** serves **vc7**. Keep tracks tidy on purpose — either promote the current internal build to alpha or pause/stop alpha when it is unused (Marc’s call). Promotion is **not** automated by `play-upload-internal.sh` (internal-only by design).
 
 ## In-app third-party licenses snapshot
 
