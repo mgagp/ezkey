@@ -49,8 +49,9 @@ container restart, rerun it by hand: daemons are gone.
   does not apply. Plain `git commit` with a HEREDOC and `gh pr create --body-file` are fine here.
 - iOS work (issue #152, ADR-MOB-0005) happens in the worktree `~/w/ezkey-ios` on branch
   `feature/152-mobile-ios`. Start with `ezkey_mobile/AGENTS.md`.
-- No physical iPhone and no Apple Developer account yet: iOS work is simulator-only until then
-  (Secure Enclave is not available on the simulator).
+- Apple Developer Program active (team `YZZ2XK2NPR`, 2026-12-01): TestFlight uploads run from this
+  Mac with `ezkey_mobile/scripts/ios-testflight-upload.sh` (`ezkey_mobile/docs/IOS_TESTFLIGHT.md`).
+  No physical iPhone on the Mac yet: local iOS work stays on the simulator.
 
 ## Windows workstation notes (Claude Code desktop)
 
