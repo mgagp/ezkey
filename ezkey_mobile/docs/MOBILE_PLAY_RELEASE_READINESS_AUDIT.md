@@ -1,5 +1,9 @@
 # Ezkey Mobile — Play Release Readiness Audit
 
+> **Historical snapshot** (2026-08-14 era: `versionName` 1.0.0, `versionCode` 2, React Native 0.86.2).
+> Not the current Play upload procedure. Use
+> [`MOBILE_PLAY_PUBLISHING.md`](MOBILE_PLAY_PUBLISHING.md) § *Release runbook (end to end)*.
+
 Focused audit for deciding whether Ezkey Mobile can move toward a Play Store release from the current workspace state.
 
 **Last refreshed:** 2026-08-14 (official Play-release work order).

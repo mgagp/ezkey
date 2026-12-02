@@ -94,6 +94,12 @@ self-test: `./scripts/metro-adb-selftest.sh` (also in CI `js-validate`).
 
 ## `build-install-release-clean.sh` + `assert-release-production-clean-env.sh`
 
+**Warning:** this script **uninstalls** `org.ezkey.mobile` before installing the local release
+APK and therefore **wipes enrollments**. It is a device install / clean-reinstall path — **not**
+the Play upload path (use `yarn android:bundle:release` / `bundle-release.sh`, then
+`play-upload-internal.sh`; see [`docs/MOBILE_PLAY_PUBLISHING.md`](../docs/MOBILE_PLAY_PUBLISHING.md)
+§ Release runbook).
+
 Release install path. Before Gradle, sources `assert-release-production-clean-env.sh`, which
 **fails** if `.env` (or `ENVFILE`) still enables F2a bypass, pending-auth flow trace, or the
 pending-auth debug panel. App code also hard-gates F2a on native debug build type.

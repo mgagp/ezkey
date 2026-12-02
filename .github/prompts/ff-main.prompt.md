@@ -23,6 +23,7 @@ If the user explicitly asks another upstream ref, pass it as argument:
 - Never create merge commits.
 - Never push.
 - Never run destructive commands (`reset --hard`, `checkout --`, force-clean, etc.).
+- `git-ff-only.sh` refuses a detached HEAD: run `git switch -c <local-branch>` first, then re-run (no reset).
 - If the script fails, stop immediately and report the exact error.
 
 ## Output contract
