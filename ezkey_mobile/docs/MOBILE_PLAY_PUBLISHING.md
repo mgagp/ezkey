@@ -102,10 +102,68 @@ Before each Play upload:
 3. If the workspace `versionCode` is **not** greater than the Console high-water mark, bump it in `android/app/build.gradle` (must remain > 6).
 4. If dependencies changed, run `yarn license:app-data` and commit the JSON snapshot.
 5. Build the signed AAB (`./scripts/build-install-release-clean.sh` or `yarn android:bundle:release` with JDK 17).
+6. Draft EN/FR Play release notes from the inventory (see [Release notes](#release-notes)), archive them under
+   `docs/play-release-notes/`, and pass the archive to the upload with `--release-notes-file`.
 
 **Upload history (pre–ADR-0017):** vc4 = `0.1.0-alpha` (internal; same name as vc3 — why the
-`versionCode` in the release name exists). vc5 = `0.1.1-alpha`. **vc6 = `0.1.2-alpha`** (#1082 on
-RN 0.88.1). Product line `0.2.0` starts at **vc7**. Do not reuse a `versionCode`.
+`versionCode` in the release name exists). vc5 = `0.1.1-alpha`. **vc6 = `0.1.2-alpha`** is
+PR [#1083](https://github.com/mgagp/ezkey/pull/1083) (issue [#1082](https://github.com/mgagp/ezkey/issues/1082),
+RN 0.88.1); the Play binary also included [#1110](https://github.com/mgagp/ezkey/pull/1110)
+(`fadea529b63bb10ec8b941e86714397a49814dd3`). Product line `0.2.0` starts at **vc7**. Do not reuse a
+`versionCode`.
+
+## Release notes
+
+Play “What’s new” / track release notes are the **delta since the previous published `versionCode`**,
+not a generic product blurb. Never use Play Console’s **Copy from a previous release** for a new cut.
+
+### Inventory
+
+1. Commits touching mobile:
+   `git log <previous-upload-sha>..<candidate-sha> -- ezkey_mobile`
+   (helper: [`scripts/list-mobile-changes.sh`](../scripts/list-mobile-changes.sh)).
+2. Merged PR titles and bodies in that range.
+3. Mobile guides changed in range:
+   `MOBILE_SCREENS_AND_WIREFLOWS.md`, `MOBILE_FUNCTIONAL_FLOWS.md`, `MOBILE_PLAY_DATA_SAFETY.md`.
+
+Keep **user-visible** items separate from **internal** ones (dependency bumps, CI, tooling). Exclude
+iOS-only and debug-only changes. Invent nothing. No URL, IP, or hostname in the notes (say
+“community instance” if a lab deploy must be named).
+
+### Not the same as listing / in-app copy
+
+- In-app `releaseNotes.*` and the store listing **What’s new** are a **product snapshot** kept in
+  lockstep. They are **not** per-`versionCode` Play track notes.
+- [`product-docs/methodology/release-notes/`](../../product-docs/methodology/release-notes/) is the
+  Methodology site, not Play.
+- As of vc7, the What’s new and in-app Release Notes screen still describe the 1.0 / public alpha
+  text and **must be refreshed before production**. Do not change them as part of a notes-upload
+  tooling PR.
+
+### Format
+
+| Rule | Detail |
+|------|--------|
+| Locales | `en-CA` (source) and `fr-CA` (always shipped) |
+| Limit | **500 characters** per language (text inside each tag) |
+| Tone | Honest lab / public-alpha posture |
+
+Archive each cut at
+`ezkey_mobile/docs/play-release-notes/vc<versionCode>-<versionName>.md` with the exact EN/FR text
+(in a fenced block using `<en-CA>…</en-CA>` / `<fr-CA>…</fr-CA>` tags), the inventory with PR
+numbers, both SHAs, the upload SHA, and character counts. Reuse that archive on promotion to alpha
+or production; do **not** silently rewrite it.
+
+Extraction rule for `--release-notes-file`: read the archive markdown; take the **first** fenced
+code block that contains both `<en-CA>` and `<fr-CA>` tags; use the text inside each tag (one
+leading and one trailing newline stripped if present). Both languages required, non-empty, each
+≤ 500 characters — validated **before** any Play API call.
+
+### Missing `--release-notes-file`
+
+The upload scripts **warn loudly** and continue when the flag is omitted (vc7 was published with
+hand-pasted notes; forcing the flag would break existing operator muscle memory overnight). A hard
+requirement can land once the archive habit is routine. Prefer passing the flag from vc8 on.
 
 ## Upload signed AAB to internal testing (CLI)
 
@@ -130,13 +188,19 @@ Build the signed AAB, then upload to the **internal** track as a **draft** by de
 cd ezkey_mobile
 export EZKEY_PLAY_SERVICE_ACCOUNT_JSON="/c/Users/marcg/.gradle/ezkey-play-publisher.json"
 ./scripts/bundle-release.sh
-./scripts/play-upload-internal.sh --dry-run android/app/build/outputs/bundle/release/app-release.aab
-./scripts/play-upload-internal.sh android/app/build/outputs/bundle/release/app-release.aab
+./scripts/play-upload-internal.sh --dry-run \
+  --release-notes-file docs/play-release-notes/vc8-0.2.0.md \
+  android/app/build/outputs/bundle/release/app-release.aab
+./scripts/play-upload-internal.sh \
+  --release-notes-file docs/play-release-notes/vc8-0.2.0.md \
+  android/app/build/outputs/bundle/release/app-release.aab
 ```
 
 **One edit at a time:** the Play Developer API allows only one open edit per app. On 2026-10-19 a parallel `--dry-run` deleted the edit under a concurrent vc5 upload (`HttpError 400 This Edit has been deleted.`); the retry succeeded alone — never run `play-upload-internal.sh` (dry-run or real) concurrently; dry-run first, then upload only after it has exited.
 
-Optional flags: `--dry-run` (auth + list tracks/versionCodes, delete edit, no commit), `--status draft|completed` (default `draft`), `--release-name` (override the default `'<versionCode> (<versionName>)'`), `--allow-same-version-name` (accepted, no longer required: the same `versionName` warns and continues). The script refuses any track other than `internal` and refuses an AAB whose `versionCode` is not strictly greater than the highest `versionCode` already on any track. On Windows Git Bash set `EZKEY_PYTHON` if `python3` is the Microsoft Store stub. (Why the proto-manifest fix: AAB `base/manifest/AndroidManifest.xml` is aapt2 protobuf `XmlNode`, not binary AXML — the first upload dry-run failed until the reader handled that format.)
+Optional flags: `--dry-run` (parse/validate release notes when given, then auth + list tracks/versionCodes, delete edit, no commit), `--status draft|completed` (default `draft`), `--release-name` (override the default `'<versionCode> (<versionName>)'`), `--release-notes-file PATH` (archive markdown with `<en-CA>` / `<fr-CA>` tags; sent as Play `releaseNotes`), `--allow-same-version-name` (accepted, no longer required: the same `versionName` warns and continues). Omitting `--release-notes-file` prints a loud warning and continues (see [Release notes](#release-notes)). The script refuses any track other than `internal` and refuses an AAB whose `versionCode` is not strictly greater than the highest `versionCode` already on any track. On Windows Git Bash set `EZKEY_PYTHON` if `python3` is the Microsoft Store stub. (Why the proto-manifest fix: AAB `base/manifest/AndroidManifest.xml` is aapt2 protobuf `XmlNode`, not binary AXML — the first upload dry-run failed until the reader handled that format.)
+
+**Trace:** Marc, 2026-12-02 — notes generated EN/FR and uploaded with the build from vc8 on (vc7 notes were pasted manually in Console because the script had no notes support yet; archive: [`play-release-notes/vc7-0.2.0.md`](play-release-notes/vc7-0.2.0.md)).
 
 **Automation direction:** moving this build-and-upload sequence to a GitHub Actions workflow
 (internal track only, promotion stays human) is captured in

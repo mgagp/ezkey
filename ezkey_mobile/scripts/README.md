@@ -135,6 +135,16 @@ Lists the `ezkey_mobile` commits since the *iOS synced through* line of
 `E2E`, `OTHER`); `⚠` marks Android native changes with no iOS change. Start of every iOS sync.
 `--since <sha>` overrides the line; the target defaults to `origin/main`.
 
+## `list-mobile-changes.sh` (Play notes inventory helper)
+
+Read-only: `git log --oneline <from-sha>..<to-sha> -- ezkey_mobile`. Use when drafting
+Play release notes (see [`docs/MOBILE_PLAY_PUBLISHING.md`](../docs/MOBILE_PLAY_PUBLISHING.md)
+§ Release notes).
+
+```bash
+./scripts/list-mobile-changes.sh <previous-upload-sha> <candidate-sha>
+```
+
 ## `play-upload-internal.sh` (Play internal track upload)
 
 Uploads an **already-built** signed AAB to the Google Play **internal** track via the
@@ -149,12 +159,15 @@ export EZKEY_PLAY_SERVICE_ACCOUNT_JSON="/c/Users/marcg/.gradle/ezkey-play-publis
 # export EZKEY_PYTHON="/c/Users/marcg/AppData/Local/Programs/Python/Python312/python.exe"
 ./scripts/bundle-release.sh
 ./scripts/play-upload-internal.sh [--dry-run] [--status draft|completed] \
-  [--release-name NAME] [--allow-same-version-name] path/to/app-release.aab
+  [--release-name NAME] [--release-notes-file PATH] \
+  [--allow-same-version-name] path/to/app-release.aab
 ./scripts/play-upload-internal.sh --self-test
 ```
 
 Default `--status` is `draft`. Default Play release name is `'<versionCode> (<versionName>)'`
-from the AAB manifest. Hard-refuses any track other than `internal`. Refuses if the AAB
+from the AAB manifest. `--release-notes-file` takes an archive under
+`docs/play-release-notes/` (fenced `<en-CA>` / `<fr-CA>` tags) and sends Play `releaseNotes`;
+omitting it warns loudly and continues. Hard-refuses any track other than `internal`. Refuses if the AAB
 `versionCode` is ≤ the highest on any track. The same `versionName` warns and continues
 (`--allow-same-version-name` is accepted and no longer required). Never prints the service-account JSON.
 Docs: [`docs/MOBILE_PLAY_PUBLISHING.md`](../docs/MOBILE_PLAY_PUBLISHING.md).
