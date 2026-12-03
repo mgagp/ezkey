@@ -52,3 +52,8 @@ services:
   demo-login:
     mem_limit: 256m
     mem_reservation: 64m
+  # Gate stack only. Product compose (docker-compose.yml, docker-compose.ha.yml) stays
+  # unchanged. log_lock_waits records a wait that outlives deadlock_timeout (default 1s)
+  # as "still waiting for ... Lock". Shorter waits are not logged (#1645 follow-up).
+  postgres:
+    command: ["postgres", "-c", "log_lock_waits=on"]

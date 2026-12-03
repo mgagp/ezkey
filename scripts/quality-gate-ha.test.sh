@@ -1373,12 +1373,25 @@ read_check_value() {
   node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const c=(j.checks||[]).find((x)=>x.id===process.argv[2]); console.log(c?String(c.value):"MISSING");' "$1" "$2"
 }
 
+read_overall_verdict() {
+  node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); console.log(j.verdict||"MISSING");' "$1"
+}
+
 read_sql_scored() {
   node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const rows=j.javamelody?.perApp?.["admin-api"]?.topSql||[]; const row=rows.find((r)=>String(r.name||"").includes(process.argv[2])); console.log(row?(row.scored?"scored":"excluded"):"MISSING");' "$1" "$2"
 }
 
+read_sql_single_hit() {
+  node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const rows=j.javamelody?.perApp?.["admin-api"]?.topSql||[]; const row=rows.find((r)=>String(r.name||"").includes(process.argv[2])); console.log(row?(row.singleHit?"single-hit":"no"):"MISSING");' "$1" "$2"
+}
+
+read_check_band() {
+  node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const c=(j.checks||[]).find((x)=>x.id===process.argv[2]); console.log(c?String(c.amber)+","+String(c.red):"MISSING");' "$1" "$2"
+}
+
 mk_sql_band_fixture() {
   local repeated="$1"
+  local insert_ms="${2:-937}"
   local repeated_row=""
   if [[ "$repeated" == "yes" ]]; then
     repeated_row='{ "name": "select a0_.api_key_id from ezkey_api_key a0_ where a0_.key_hash=?", "hits": 2, "mean": 250, "maximum": 1500 },'
@@ -1389,7 +1402,7 @@ mk_sql_band_fixture() {
     "admin-api": {
       "http": [],
       "sql": [
-        { "name": "insert into ezkey_enrollment (enrollment_id, integration_id, enrollment_status) values (?, ?, ?)", "hits": 1, "mean": 937, "maximum": 937 },
+        { "name": "insert into ezkey_enrollment (enrollment_id, integration_id, enrollment_status) values (?, ?, ?)", "hits": 1, "mean": ${insert_ms}, "maximum": ${insert_ms} },
         { "name": "SELECT create_monthly_partition(?, ?, ?, ?)", "hits": 16, "mean": 74.56, "maximum": 1010 },
         { "name": "CREATE TABLE ezkey_audit_log_2027_03 PARTITION OF ezkey_audit_log FOR VALUES FROM (?) TO (?)", "hits": 4, "mean": 800, "maximum": 2000 },
         ${repeated_row}
@@ -1432,14 +1445,39 @@ assert_eq "$(read_check_verdict "$JM_SQL_COLD/health.json" jm.admin-api.sqlMax)"
 assert_eq "$(read_check_value "$JM_SQL_COLD/health.json" jm.admin-api.sqlMax)" "9" \
   "sql bands: sqlMax is the repeated fast select (9), not the 1010 ms partition create"
 assert_eq "$(read_sql_scored "$JM_SQL_COLD/health.json" "insert into ezkey_enrollment")" "excluded" \
-  "sql bands: the 1-hit enrollment insert is excluded from the band"
+  "sql bands: the 1-hit enrollment insert stays off sqlMean/sqlMax"
+assert_eq "$(read_sql_single_hit "$JM_SQL_COLD/health.json" "insert into ezkey_enrollment")" "single-hit" \
+  "sql bands: the 1-hit enrollment insert is on the single-hit band"
+assert_eq "$(read_check_verdict "$JM_SQL_COLD/health.json" jm.admin-api.sqlSingleHit)" "AMBER" \
+  "sql bands: one cold enrollment insert (1x937 ms) is AMBER on sqlSingleHit, not silent green"
+assert_eq "$(read_check_value "$JM_SQL_COLD/health.json" jm.admin-api.sqlSingleHit)" "937" \
+  "sql bands: sqlSingleHit reports the 937 ms insert"
+assert_eq "$(read_check_band "$JM_SQL_COLD/health.json" jm.admin-api.sqlSingleHit)" "500,2000" \
+  "sql bands: sqlSingleHit is AMBER at 500 ms and RED at 2000 ms"
+assert_eq "$(read_overall_verdict "$JM_SQL_COLD/health.json")" "AMBER" \
+  "sql bands: the cold-insert fixture verdict is AMBER"
 assert_eq "$(read_sql_scored "$JM_SQL_COLD/health.json" "create_monthly_partition")" "excluded" \
-  "sql bands: create_monthly_partition is excluded from the band"
+  "sql bands: create_monthly_partition is excluded from sqlMean/sqlMax"
+assert_eq "$(read_sql_single_hit "$JM_SQL_COLD/health.json" "create_monthly_partition")" "no" \
+  "sql bands: create_monthly_partition is not on the single-hit band"
 assert_eq "$(read_sql_scored "$JM_SQL_COLD/health.json" "CREATE TABLE ezkey_audit_log")" "excluded" \
-  "sql bands: leading DDL is excluded from the band"
+  "sql bands: leading DDL is excluded from sqlMean/sqlMax"
+assert_eq "$(read_sql_single_hit "$JM_SQL_COLD/health.json" "CREATE TABLE ezkey_audit_log")" "no" \
+  "sql bands: leading DDL is not on the single-hit band"
 grep -q 'not scored' "$JM_SQL_COLD/HEALTH.md" \
   && echo "ok - sql bands: HEALTH.md marks excluded SQL as not scored" && pass=$((pass+1)) \
   || { echo "not ok - sql bands: HEALTH.md marks excluded SQL as not scored"; fail=$((fail+1)); }
+grep -q 'single-hit band' "$JM_SQL_COLD/HEALTH.md" \
+  && echo "ok - sql bands: HEALTH.md marks the cold insert on the single-hit band" && pass=$((pass+1)) \
+  || { echo "not ok - sql bands: HEALTH.md marks the cold insert on the single-hit band"; fail=$((fail+1)); }
+
+JM_SQL_SINGLE_RED="$TMP/jm-sql-single-red"
+mk_sql_band_fixture no 2000
+run_sql_band_fixture "$JM_SQL_SINGLE_RED"
+assert_eq "$(read_check_verdict "$JM_SQL_SINGLE_RED/health.json" jm.admin-api.sqlSingleHit)" "RED" \
+  "sql bands: a 2000 ms single-hit statement is RED"
+assert_eq "$(read_check_verdict "$JM_SQL_SINGLE_RED/health.json" jm.admin-api.sqlMean)" "GREEN" \
+  "sql bands: a single-hit RED does not move sqlMean"
 
 JM_SQL_REPEATED="$TMP/jm-sql-repeated"
 mk_sql_band_fixture yes
@@ -1452,6 +1490,10 @@ assert_eq "$(read_check_verdict "$JM_SQL_REPEATED/health.json" jm.admin-api.sqlM
   "sql bands: a repeated slow query (2 hits, max 1500 ms) still RED sqlMax"
 assert_eq "$(read_sql_scored "$JM_SQL_REPEATED/health.json" "ezkey_api_key")" "scored" \
   "sql bands: the repeated slow query is scored"
+assert_eq "$(read_check_verdict "$JM_SQL_REPEATED/health.json" jm.admin-api.sqlSingleHit)" "AMBER" \
+  "sql bands: the repeated slow query stays off sqlSingleHit; the 937 ms insert stays AMBER"
+assert_eq "$(read_check_value "$JM_SQL_REPEATED/health.json" jm.admin-api.sqlSingleHit)" "937" \
+  "sql bands: sqlSingleHit is still the 937 ms insert when a repeated query is present"
 
 # 17) PostgreSQL deadlock lines are their own check (#1656). A relieved SQL band
 # (the #1645 one-shot / partition-DDL relief) and an allowlisted ERROR signature
@@ -1466,6 +1508,16 @@ data.javamelody.topSqlMaxMs = { amber: 100000, red: 100000 };
 const band = (data.containers || {}).postgresDeadlock;
 if (!band || band.amber !== 1 || band.red !== 1) {
   console.error("thresholds.json postgresDeadlock must be amber 1 / red 1, got " + JSON.stringify(band));
+  process.exit(1);
+}
+const lockBand = (data.containers || {}).postgresLockWait;
+if (!lockBand || lockBand.amber !== 1 || lockBand.red !== 1) {
+  console.error("thresholds.json postgresLockWait must be amber 1 / red 1, got " + JSON.stringify(lockBand));
+  process.exit(1);
+}
+const single = (data.javamelody || {}).topSqlSingleHitMs;
+if (!single || single.amber !== 500 || single.red !== 2000) {
+  console.error("thresholds.json topSqlSingleHitMs must be amber 500 / red 2000, got " + JSON.stringify(single));
   process.exit(1);
 }
 fs.writeFileSync(process.argv[2], JSON.stringify(data));
@@ -1521,6 +1573,12 @@ assert_eq "$(read_check_verdict "$DL_OUT/health.json" jm.admin-api.sqlMax)" "GRE
   "relieved SQL band stays GREEN while the deadlock check is RED (#1645 independence)"
 assert_eq "$(read_check_verdict "$DL_OUT/health.json" jm.admin-api.sqlMean)" "GREEN" \
   "relieved SQL mean stays GREEN while the deadlock check is RED"
+assert_eq "$(read_check_verdict "$DL_OUT/health.json" jm.admin-api.sqlSingleHit)" "GREEN" \
+  "a 1-hit create_monthly_partition stays off sqlSingleHit"
+assert_eq "$(read_check_value "$DL_OUT/health.json" jm.admin-api.sqlSingleHit)" "0" \
+  "sqlSingleHit is 0 when the only statement is partition DDL"
+assert_eq "$(read_check_verdict "$DL_OUT/health.json" containers.postgresLockWait)" "GREEN" \
+  "a 40P01 deadlock line does not trip containers.postgresLockWait"
 
 # Same logs with no deadlock text: the check is GREEN and is not the SQL band.
 mkdir -p "$TMP/deadlock-clean-logs"
@@ -1541,6 +1599,71 @@ set -e
 assert_eq "$dl_green_ec" "0" "no deadlock line keeps the gate from going RED on this fixture"
 assert_eq "$(read_check_verdict "$DL_GREEN/health.json" containers.postgresDeadlock)" "GREEN" \
   "containers.postgresDeadlock is GREEN when the PostgreSQL log has no deadlock"
+assert_eq "$(read_check_verdict "$DL_GREEN/health.json" containers.postgresLockWait)" "GREEN" \
+  "containers.postgresLockWait is GREEN when the PostgreSQL log has no lock wait"
+
+# 18) A plain lock wait is its own check (#1645 follow-up). Independent of 40P01.
+# An allowlisted ERROR line and an application log that mentions the same words
+# must not hide or invent the count. "acquired ShareLock" is a completed wait.
+LW_DIR="$TMP/lockwait-logs"
+mkdir -p "$LW_DIR"
+cat >"$LW_DIR/ezkey-postgres.log" <<'EOF'
+ERROR:  canceling statement due to lock timeout
+DETAIL: SQLSTATE 55P03
+LOG:  process 7 still waiting for ShareLock on transaction 123 after 1001.003 ms
+LOG:  process 8 acquired ShareLock on transaction 123 after 1100.000 ms
+EOF
+cat >"$LW_DIR/ezkey-admin-api.log" <<'EOF'
+ERROR lock timeout mentioned only in the application log SQLSTATE 55P03
+EOF
+cat >"$JM_FIXTURE/javamelody.curated.json" <<'EOF'
+{
+  "ranked": {
+    "admin-api": { "http": [], "sql": [] },
+    "auth-api": { "http": [], "sql": [] },
+    "integration-api": { "http": [], "sql": [] }
+  },
+  "perApp": {
+    "admin-api": { "errorHits": 0, "lastValue": { "waitingConnections": 0 } },
+    "auth-api": { "errorHits": 0, "lastValue": { "waitingConnections": 0 } },
+    "integration-api": { "errorHits": 0, "lastValue": { "waitingConnections": 0 } }
+  }
+}
+EOF
+LW_ALLOW="$TMP/lockwait-allowlist.txt"
+cat >"$LW_ALLOW" <<'EOF'
+ezkey-postgres | * | ^ERROR: canceling statement due to lock timeout$ | #1645 | expires=2027-12-31 | fixture: allowlisting the ERROR line must not clear containers.postgresLockWait
+EOF
+LW_OUT="$TMP/lockwait-red"
+set +e
+node "$ROOT/scripts/stack-health-check.mjs" \
+  --output-dir "$LW_OUT" \
+  --jm-dir "$JM_FIXTURE" \
+  --jm-ok 1 \
+  --thresholds "$DL_THR" \
+  --allowlist "$LW_ALLOW" \
+  --container-log-dir "$LW_DIR" \
+  >"$TMP/lockwait-red.log" 2>&1
+lw_ec=$?
+set -e
+assert_eq "$lw_ec" "1" "postgres lock-wait fixture exits RED"
+assert_eq "$(read_check_verdict "$LW_OUT/health.json" containers.postgresLockWait)" "RED" \
+  "lock timeout / 55P03 / still waiting for ShareLock is RED on containers.postgresLockWait"
+assert_eq "$(read_check_value "$LW_OUT/health.json" containers.postgresLockWait)" "3" \
+  "lock-wait count is the three postgres lines, not the acquired line or the app log"
+assert_eq "$(read_check_verdict "$LW_OUT/health.json" containers.postgresDeadlock)" "GREEN" \
+  "a lock-wait fixture does not trip containers.postgresDeadlock"
+
+grep -q 'log_lock_waits=on' "$ROOT/docker/docker-compose.ha.quality-gate.yml" \
+  && echo "ok - gate overlay enables log_lock_waits" && pass=$((pass+1)) \
+  || { echo "not ok - gate overlay enables log_lock_waits"; fail=$((fail+1)); }
+if grep -q 'log_lock_waits' "$ROOT/docker/docker-compose.yml" "$ROOT/docker/docker-compose.ha.yml"; then
+  echo "not ok - product compose must not set log_lock_waits"
+  fail=$((fail+1))
+else
+  echo "ok - product compose does not set log_lock_waits"
+  pass=$((pass+1))
+fi
 
 echo "passes=$pass fails=$fail"
 [[ "$fail" -eq 0 ]]
