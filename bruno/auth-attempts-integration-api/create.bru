@@ -17,8 +17,7 @@ auth:basic {
 
 body:json {
   {
-      "enrollmentId": {{enrollmentId}},
-      "challengeRequested": false
+      "enrollmentId": {{enrollmentId}}
   }
 }
 
@@ -36,12 +35,10 @@ script:post-response {
           expect(jsonData.authAttemptId).to.be.a('number');
       });
   
-      test("Response may contain authAttemptChallenge", function () {
-          if (jsonData.hasOwnProperty('authAttemptChallenge') && jsonData.authAttemptChallenge !== null) {
-              expect(jsonData.authAttemptChallenge).to.be.a('number');
-              expect(jsonData.authAttemptChallenge).to.be.at.least(0);
-              expect(jsonData.authAttemptChallenge).to.be.at.most(999999);
-          }
+      test("Response contains the challenge code", function () {
+          expect(jsonData.authAttemptChallenge).to.be.a('number');
+          expect(jsonData.authAttemptChallenge).to.be.at.least(0);
+          expect(jsonData.authAttemptChallenge).to.be.at.most(999999);
       });
   
       test("Response contains timeoutSeconds", function () {
@@ -73,17 +70,16 @@ docs {
   Provide `enrollmentId` OR `userIdentifier` (at least one required):
   - `enrollmentId` (optional): Direct enrollment ID — must belong to the API key's integration
   - `userIdentifier` (optional): Username/user ID for enrollment lookup within the API key's integration. Returns 400 if multiple active enrollments are found for that user.
-  - `challengeRequested` (required): Whether to generate a numeric challenge code displayed to the user
   - `ttlSeconds` (optional, #895): Per-request TTL. Min 15 (400 if lower, before user lookup). Values above 120 are clamped to 120. Absent → server default (typically 120).
   
   **Response (201 Created):**
   - `authAttemptId`: Use this ID for subsequent `/wait` and `/cancel` calls
-  - `authAttemptChallenge`: Numeric challenge to display to the user (null if not requested)
+  - `authAttemptChallenge`: Challenge code to display to the user, present on every attempt
   - `timeoutSeconds`: Applied TTL in seconds (after clamp / default) — prefer this over wall-clock comparison
   - `expiresAt`: Absolute expiration timestamp (ISO-8601 with timezone)
   
   **Challenge Flow:**
-  When `challengeRequested: true`:
+  Every attempt carries a code:
   1. Display the challenge code to the user
   2. User enters it on their mobile device
   3. User approves the authentication
