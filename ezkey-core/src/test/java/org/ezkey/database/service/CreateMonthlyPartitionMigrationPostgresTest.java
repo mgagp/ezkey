@@ -21,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -169,21 +170,13 @@ class CreateMonthlyPartitionMigrationPostgresTest {
     Thread ddl =
         new Thread(
             () -> {
-              try (Connection connection = connect(CLEAN_DB);
-                  Statement statement = connection.createStatement()) {
+              try (Connection connection = connect(CLEAN_DB)) {
                 if (!holdsTenant.await(20, TimeUnit.SECONDS)) {
                   throw new IllegalStateException("writer did not lock ezkey_tenant");
                 }
                 startTogether.countDown();
                 long started = System.nanoTime();
-                statement.execute(
-                    "SELECT create_monthly_partition('ezkey_audit_log', '"
-                        + partition
-                        + "', '"
-                        + start
-                        + "'::timestamptz, '"
-                        + end
-                        + "'::timestamptz)");
+                selectCreatePartition(connection, "ezkey_audit_log", partition, start, end);
                 ddlMs.set((System.nanoTime() - started) / 1_000_000L);
               } catch (Exception ex) {
                 ddlFailure.set(ex);
@@ -247,42 +240,11 @@ class CreateMonthlyPartitionMigrationPostgresTest {
       String auditCreated = "ezkey_audit_log_" + yearMonth.replace("-", "_");
       String start = yearMonth + "-01 00:00:00+00";
       String end = nextMonth(yearMonth) + "-01 00:00:00+00";
-      try (Statement statement = connection.createStatement()) {
-        statement.execute(
-            "SELECT create_monthly_partition('ezkey_auth_attempt', '"
-                + authCreated
-                + "', '"
-                + start
-                + "'::timestamptz, '"
-                + end
-                + "'::timestamptz)");
-        statement.execute(
-            "SELECT create_monthly_partition('ezkey_audit_log', '"
-                + auditCreated
-                + "', '"
-                + start
-                + "'::timestamptz, '"
-                + end
-                + "'::timestamptz)");
-        statement.execute(
-            "INSERT INTO ezkey_audit_log (event_type, event_action, event_status, api_name,"
-                + " created_at) VALUES ('ADMIN_LOGIN', 'partition_probe', 'SUCCESS', 'ADMIN_API',"
-                + " '"
-                + start
-                + "'::timestamptz + interval '1 day')");
-        statement.execute(
-            "INSERT INTO ezkey_audit_log (event_type, event_action, event_status, api_name,"
-                + " created_at) VALUES ('ADMIN_LOGIN', 'partition_probe', 'SUCCESS', 'AUTH_API',"
-                + " '"
-                + start
-                + "'::timestamptz + interval '2 days')");
-        statement.execute(
-            "INSERT INTO ezkey_audit_log (event_type, event_action, event_status, api_name,"
-                + " created_at) VALUES ('ADMIN_LOGIN', 'partition_probe', 'SUCCESS',"
-                + " 'INTEGRATION_API', '"
-                + start
-                + "'::timestamptz + interval '3 days')");
-      }
+      selectCreatePartition(connection, "ezkey_auth_attempt", authCreated, start, end);
+      selectCreatePartition(connection, "ezkey_audit_log", auditCreated, start, end);
+      insertAuditProbe(connection, "ADMIN_API", start, 1);
+      insertAuditProbe(connection, "AUTH_API", start, 2);
+      insertAuditProbe(connection, "INTEGRATION_API", start, 3);
       assertThat(signature(connection, authCreated))
           .isEqualTo(signature(connection, authReference));
       assertThat(signature(connection, auditCreated))
@@ -302,20 +264,19 @@ class CreateMonthlyPartitionMigrationPostgresTest {
 
   private static String earliestPartition(Connection connection, String parent)
       throws SQLException {
-    try (Statement statement = connection.createStatement();
-        ResultSet rs =
-            statement.executeQuery(
-                "SELECT child.relname FROM pg_inherits i"
-                    + " JOIN pg_class parent ON parent.oid = i.inhparent"
-                    + " JOIN pg_class child ON child.oid = i.inhrelid"
-                    + " WHERE parent.relname = '"
-                    + parent
-                    + "' AND child.relname ~ '^"
-                    + parent
-                    + "_[0-9]{4}_[0-9]{2}$'"
-                    + " ORDER BY child.relname LIMIT 1")) {
-      assertThat(rs.next()).as("V4-style partition of %s", parent).isTrue();
-      return rs.getString(1);
+    try (PreparedStatement statement =
+        connection.prepareStatement(
+            "SELECT child.relname FROM pg_inherits i"
+                + " JOIN pg_class parent ON parent.oid = i.inhparent"
+                + " JOIN pg_class child ON child.oid = i.inhrelid"
+                + " WHERE parent.relname = ? AND child.relname ~ ?"
+                + " ORDER BY child.relname LIMIT 1")) {
+      statement.setString(1, parent);
+      statement.setString(2, "^" + parent + "_[0-9]{4}_[0-9]{2}$");
+      try (ResultSet rs = statement.executeQuery()) {
+        assertThat(rs.next()).as("V4-style partition of %s", parent).isTrue();
+        return rs.getString(1);
+      }
     }
   }
 
@@ -326,93 +287,98 @@ class CreateMonthlyPartitionMigrationPostgresTest {
    */
   private static String signature(Connection connection, String partition) throws SQLException {
     List<String> lines = new ArrayList<>();
-    try (Statement statement = connection.createStatement();
-        ResultSet tree =
-            statement.executeQuery(
-                "WITH RECURSIVE nodes AS ("
-                    + " SELECT c.oid, c.relname, c.relkind, 0 AS depth,"
-                    + " pg_get_expr(c.relpartbound, c.oid) AS bound"
-                    + " FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
-                    + " WHERE n.nspname = 'public' AND c.relname = '"
-                    + partition
-                    + "' UNION ALL"
-                    + " SELECT child.oid, child.relname, child.relkind, nodes.depth + 1,"
-                    + " pg_get_expr(child.relpartbound, child.oid)"
-                    + " FROM nodes JOIN pg_inherits i ON i.inhparent = nodes.oid"
-                    + " JOIN pg_class child ON child.oid = i.inhrelid"
-                    + ") SELECT oid::bigint, relname, relkind, depth, bound FROM nodes")) {
-      List<Node> nodes = new ArrayList<>();
-      while (tree.next()) {
-        nodes.add(
-            new Node(
-                tree.getLong(1),
-                tree.getString(2),
-                tree.getString(3),
-                tree.getInt(4),
-                tree.getString(5)));
-      }
-      nodes.sort(
-          Comparator.comparingInt((Node n) -> n.depth).thenComparing(n -> normalizeBound(n.bound)));
-      for (Node node : nodes) {
-        String role = node.relname.replace(partition, "MONTH");
-        lines.add(
-            "rel "
-                + role
-                + " kind="
-                + node.relkind
-                + " bound="
-                + normalizeBound(node.bound)
-                + " strat="
-                + partStrat(connection, node.oid));
-        lines.addAll(columnLines(connection, node.oid, partition, role));
-        lines.addAll(constraintLines(connection, node.oid, partition));
-        lines.addAll(indexLines(connection, node.oid, partition, role));
+    try (PreparedStatement statement =
+        connection.prepareStatement(
+            "WITH RECURSIVE nodes AS ("
+                + " SELECT c.oid, c.relname, c.relkind, 0 AS depth,"
+                + " pg_get_expr(c.relpartbound, c.oid) AS bound"
+                + " FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+                + " WHERE n.nspname = 'public' AND c.relname = ?"
+                + " UNION ALL"
+                + " SELECT child.oid, child.relname, child.relkind, nodes.depth + 1,"
+                + " pg_get_expr(child.relpartbound, child.oid)"
+                + " FROM nodes JOIN pg_inherits i ON i.inhparent = nodes.oid"
+                + " JOIN pg_class child ON child.oid = i.inhrelid"
+                + ") SELECT oid::bigint, relname, relkind, depth, bound FROM nodes")) {
+      statement.setString(1, partition);
+      try (ResultSet tree = statement.executeQuery()) {
+        List<Node> nodes = new ArrayList<>();
+        while (tree.next()) {
+          nodes.add(
+              new Node(
+                  tree.getLong(1),
+                  tree.getString(2),
+                  tree.getString(3),
+                  tree.getInt(4),
+                  tree.getString(5)));
+        }
+        nodes.sort(
+            Comparator.comparingInt((Node n) -> n.depth)
+                .thenComparing(n -> normalizeBound(n.bound)));
+        for (Node node : nodes) {
+          String role = node.relname.replace(partition, "MONTH");
+          lines.add(
+              "rel "
+                  + role
+                  + " kind="
+                  + node.relkind
+                  + " bound="
+                  + normalizeBound(node.bound)
+                  + " strat="
+                  + partStrat(connection, node.oid));
+          lines.addAll(columnLines(connection, node.oid, partition, role));
+          lines.addAll(constraintLines(connection, node.oid, partition));
+          lines.addAll(indexLines(connection, node.oid, partition, role));
+        }
       }
     }
     return String.join("\n", lines);
   }
 
   private static String partStrat(Connection connection, long oid) throws SQLException {
-    try (Statement statement = connection.createStatement();
-        ResultSet rs =
-            statement.executeQuery(
-                "SELECT partstrat::text FROM pg_partitioned_table WHERE partrelid = " + oid)) {
-      if (!rs.next()) {
-        return "-";
+    try (PreparedStatement statement =
+        connection.prepareStatement(
+            "SELECT partstrat::text FROM pg_partitioned_table WHERE partrelid = ?")) {
+      statement.setLong(1, oid);
+      try (ResultSet rs = statement.executeQuery()) {
+        if (!rs.next()) {
+          return "-";
+        }
+        return rs.getString(1);
       }
-      return rs.getString(1);
     }
   }
 
   private static List<String> columnLines(
       Connection connection, long oid, String partition, String role) throws SQLException {
     List<String> lines = new ArrayList<>();
-    try (Statement statement = connection.createStatement();
-        ResultSet rs =
-            statement.executeQuery(
-                "SELECT a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull,"
-                    + " a.attidentity, pg_get_expr(d.adbin, d.adrelid)"
-                    + " FROM pg_attribute a"
-                    + " LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum"
-                    + " WHERE a.attrelid = "
-                    + oid
-                    + " AND a.attnum > 0 AND NOT a.attisdropped ORDER BY a.attnum")) {
-      while (rs.next()) {
-        String identity = rs.getString(4);
-        String def = rs.getString(5);
-        lines.add(
-            "col "
-                + role
-                + " "
-                + rs.getString(1)
-                + "|"
-                + rs.getString(2)
-                + "|notnull="
-                + rs.getBoolean(3)
-                + "|identity="
-                + (identity == null || identity.isEmpty() ? "-" : identity)
-                + "|default="
-                + normalizeText(def, partition));
+    try (PreparedStatement statement =
+        connection.prepareStatement(
+            "SELECT a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull,"
+                + " a.attidentity, pg_get_expr(d.adbin, d.adrelid)"
+                + " FROM pg_attribute a"
+                + " LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum"
+                + " WHERE a.attrelid = ? AND a.attnum > 0 AND NOT a.attisdropped"
+                + " ORDER BY a.attnum")) {
+      statement.setLong(1, oid);
+      try (ResultSet rs = statement.executeQuery()) {
+        while (rs.next()) {
+          String identity = rs.getString(4);
+          String def = rs.getString(5);
+          lines.add(
+              "col "
+                  + role
+                  + " "
+                  + rs.getString(1)
+                  + "|"
+                  + rs.getString(2)
+                  + "|notnull="
+                  + rs.getBoolean(3)
+                  + "|identity="
+                  + (identity == null || identity.isEmpty() ? "-" : identity)
+                  + "|default="
+                  + normalizeText(def, partition));
+        }
       }
     }
     return lines;
@@ -421,15 +387,15 @@ class CreateMonthlyPartitionMigrationPostgresTest {
   private static List<String> constraintLines(Connection connection, long oid, String partition)
       throws SQLException {
     List<String> lines = new ArrayList<>();
-    try (Statement statement = connection.createStatement();
-        ResultSet rs =
-            statement.executeQuery(
-                "SELECT contype::text, pg_get_constraintdef(oid)"
-                    + " FROM pg_constraint WHERE conrelid = "
-                    + oid
-                    + " ORDER BY 1, 2")) {
-      while (rs.next()) {
-        lines.add("con " + rs.getString(1) + "|" + normalizeText(rs.getString(2), partition));
+    try (PreparedStatement statement =
+        connection.prepareStatement(
+            "SELECT contype::text, pg_get_constraintdef(oid)"
+                + " FROM pg_constraint WHERE conrelid = ? ORDER BY 1, 2")) {
+      statement.setLong(1, oid);
+      try (ResultSet rs = statement.executeQuery()) {
+        while (rs.next()) {
+          lines.add("con " + rs.getString(1) + "|" + normalizeText(rs.getString(2), partition));
+        }
       }
     }
     lines.sort(Comparator.naturalOrder());
@@ -439,15 +405,17 @@ class CreateMonthlyPartitionMigrationPostgresTest {
   private static List<String> indexLines(
       Connection connection, long oid, String partition, String role) throws SQLException {
     List<String> lines = new ArrayList<>();
-    try (Statement statement = connection.createStatement();
-        ResultSet rs =
-            statement.executeQuery(
-                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indrelid = " + oid)) {
-      while (rs.next()) {
-        String def = normalizeText(rs.getString(1), partition);
-        def = def.replace(role, "REL");
-        def = def.replaceAll("INDEX\\s+\\S+\\s+ON", "INDEX ON");
-        lines.add("idx " + def);
+    try (PreparedStatement statement =
+        connection.prepareStatement(
+            "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indrelid = ?")) {
+      statement.setLong(1, oid);
+      try (ResultSet rs = statement.executeQuery()) {
+        while (rs.next()) {
+          String def = normalizeText(rs.getString(1), partition);
+          def = def.replace(role, "REL");
+          def = def.replaceAll("INDEX\\s+\\S+\\s+ON", "INDEX ON");
+          lines.add("idx " + def);
+        }
       }
     }
     lines.sort(Comparator.naturalOrder());
@@ -496,14 +464,46 @@ class CreateMonthlyPartitionMigrationPostgresTest {
 
   private static boolean partitionPresent(String database, String name) throws SQLException {
     try (Connection connection = connect(database);
-        Statement statement = connection.createStatement();
-        ResultSet rs =
-            statement.executeQuery(
+        PreparedStatement statement =
+            connection.prepareStatement(
                 "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
-                    + " WHERE n.nspname = 'public' AND c.relname = '"
-                    + name
-                    + "'")) {
-      return rs.next();
+                    + " WHERE n.nspname = 'public' AND c.relname = ?")) {
+      statement.setString(1, name);
+      try (ResultSet rs = statement.executeQuery()) {
+        return rs.next();
+      }
+    }
+  }
+
+  /** Values are bound. Names and bounds never become part of the SQL text. */
+  private static void selectCreatePartition(
+      Connection connection, String table, String partition, String start, String end)
+      throws SQLException {
+    try (PreparedStatement statement =
+        connection.prepareStatement(
+            "SELECT create_monthly_partition(?, ?, CAST(? AS timestamptz),"
+                + " CAST(? AS timestamptz))")) {
+      statement.setString(1, table);
+      statement.setString(2, partition);
+      statement.setString(3, start);
+      statement.setString(4, end);
+      try (ResultSet rs = statement.executeQuery()) {
+        assertThat(rs.next()).isTrue();
+      }
+    }
+  }
+
+  private static void insertAuditProbe(
+      Connection connection, String apiName, String start, int plusDays) throws SQLException {
+    try (PreparedStatement statement =
+        connection.prepareStatement(
+            "INSERT INTO ezkey_audit_log (event_type, event_action, event_status, api_name,"
+                + " created_at) VALUES ('ADMIN_LOGIN', 'partition_probe', 'SUCCESS', ?,"
+                + " CAST(? AS timestamptz) + make_interval(days => ?))")) {
+      statement.setString(1, apiName);
+      statement.setString(2, start);
+      statement.setInt(3, plusDays);
+      statement.executeUpdate();
     }
   }
 
@@ -523,9 +523,17 @@ class CreateMonthlyPartitionMigrationPostgresTest {
   }
 
   private static void createDatabase(String name) throws SQLException {
+    String sql;
+    if (CLEAN_DB.equals(name)) {
+      sql = "CREATE DATABASE ezkey_clean";
+    } else if (UPGRADE_DB.equals(name)) {
+      sql = "CREATE DATABASE ezkey_upgrade";
+    } else {
+      throw new IllegalArgumentException("unexpected database name");
+    }
     try (Connection connection = connect(postgres.getDatabaseName());
         Statement statement = connection.createStatement()) {
-      statement.execute("CREATE DATABASE " + name);
+      statement.execute(sql);
     }
   }
 
