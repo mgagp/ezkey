@@ -55,17 +55,12 @@ ADMIN_PASS="$(jenkins_pass)"
 BASE_URL="${EZKEY_MOCK_BASE_URL:-http://integration-api:7080}"
 INT_KEY="${EZKEY_MOCK_INTEGRATION_KEY:-lab-integration-key}"
 SECRET="${EZKEY_MOCK_SECRET:-lab-ezkey-secret}"
-FORCE_CHALLENGE="${EZKEY_JENKINS_FORCE_CHALLENGE:-true}"
 ENABLED_USERS="${EZKEY_JENKINS_ENABLED_USERS:-labuser}"
 
 # Escape for Groovy single-quoted string (keys/secrets must not contain ')
 escape_sq() { printf '%s' "$1" | sed "s/'/\\\\'/g"; }
 
 # Normalize boolean for Groovy
-case "$(printf '%s' "${FORCE_CHALLENGE}" | tr '[:upper:]' '[:lower:]')" in
-  1|true|yes|on) FORCE_GROOVY=true ;;
-  *) FORCE_GROOVY=false ;;
-esac
 
 ACCOUNTS=""
 IFS=',' read -ra ENTRIES <<< "${ENABLED_USERS}"
@@ -96,17 +91,16 @@ def realm = new EzkeySecurityRealm(
   '$(escape_sq "${ADMIN_USER}")',
   Secret.fromString('$(escape_sq "${ADMIN_PASS}")')
 )
-realm.setForceChallenge(${FORCE_GROOVY})
 realm.setEnabledUsers([${ACCOUNTS}])
 j.setSecurityRealm(realm)
 def strategy = new FullControlOnceLoggedInAuthorizationStrategy()
 strategy.setAllowAnonymousRead(false)
 j.setAuthorizationStrategy(strategy)
 j.save()
-println 'ezkey-lab: EzkeySecurityRealm applied forceChallenge=' + realm.isForceChallenge()
+println 'ezkey-lab: EzkeySecurityRealm applied'
 EOF
 
-echo "Applying EzkeySecurityRealm via script console (forceChallenge=${FORCE_GROOVY}) ..."
+echo "Applying EzkeySecurityRealm via script console ..."
 for attempt in $(seq 1 30); do
   jenkins_prepare_crumb || { sleep 2; continue; }
   if jenkins_is_unsecured; then
@@ -150,4 +144,3 @@ echo "Configure OK."
 echo "  Break-glass: ${BASE}/login  (${ADMIN_USER})"
 echo "  Ezkey:       ${BASE}/ezkey-login/"
 echo "  Integration base URL in realm: ${BASE_URL}"
-echo "  forceChallenge: ${FORCE_GROOVY}"

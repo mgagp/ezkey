@@ -9,7 +9,7 @@ Tracking: [GitHub #972](https://github.com/mgagp/ezkey/issues/972) (phase 1), [G
 
 - Status: [`STATUS.md`](STATUS.md)
 - Tutorial: [`TUTORIAL.md`](TUTORIAL.md)
-- Design / SDK decision / challenge matrix: [`DESIGN.md`](DESIGN.md)
+- Design / SDK decision / challenge code: [`DESIGN.md`](DESIGN.md)
 
 ## What is here
 
@@ -38,7 +38,6 @@ cd ezkey-jenkins
 ./scripts/build-auth-plugin.sh          # Docker / BuildKit — no local JDK
 # Live keys (dedicated jenkins-lab integration — not system enrollment #1):
 #   ./scripts/m5-provision-lab-integration.sh && source .ezkey/m5-integration.env
-# Optional: EZKEY_JENKINS_FORCE_CHALLENGE=true|false (default true)
 # Optional: EZKEY_JENKINS_ENABLED_USERS=labuser (comma list; alice=alice-id maps the Integration id)
 ./scripts/configure-mock-auth.sh
 ./scripts/smoke.sh   # break-glass basic auth
@@ -49,25 +48,10 @@ cd ezkey-jenkins
   username → **Send Ezkey sign-in request** → type the code on the device → approved / denied / expired / cancelled
 - Live passwordless check: `./scripts/m6-live-passwordless.sh approve|deny|wrong-code`
 
-## Challenge matrix (see `DESIGN.md`)
+## Challenge code
 
-| | Enrollment requires code | `forceChallenge` | Behaviour |
-|---|--------------------------|------------------|-----------|
-| **A** | no | false | No code shown |
-| **B** | yes | false | Code displayed |
-| **C** | no | false, user checks the box | Code requested for that sign-in only (#1184) |
-| **D** | — | true (default) | Code forced; missing → deny |
-
-`forceChallenge` defaults to **true**. Case C is the sign-in checkbox, and it can only add a code. It is hidden while the realm already requires one.
-
-Default `m5-provision-lab-integration.sh` seeds **matrix B**
-(`authAttemptChallengeRequired=true`). For **matrix A** at provision:
-
-```bash
-EZKEY_JENKINS_ENROLLMENT_CHALLENGE_REQUIRED=false ./scripts/m5-provision-lab-integration.sh
-```
-
-Or patch after the fact: `./scripts/m5-live-no-challenge.sh`.
+Every sign-in shows a challenge code that the user types on the device; there is no setting for it
+(#1649). A create response without a code is refused. See [`DESIGN.md`](DESIGN.md).
 
 ## Lab notes
 

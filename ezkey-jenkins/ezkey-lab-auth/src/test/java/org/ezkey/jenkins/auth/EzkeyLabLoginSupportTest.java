@@ -1,12 +1,9 @@
 package org.ezkey.jenkins.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -38,67 +35,34 @@ class EzkeyLabLoginSupportTest {
         assertEquals(42, ex.getAuthAttemptId());
     }
 
-    /** Matrix A: forceChallenge off, enrollment/server returns no code → OK, nothing to display. */
     @Test
-    void outcomeFromCreate_matrixA_noCodeWhenNotForced() throws Exception {
-        AuthAttemptCreateResponse created = new AuthAttemptCreateResponse(10, null, 60, "t", null, null);
-        EzkeyLabLoginSupport.CreateOutcome out = EzkeyLabLoginSupport.outcomeFromCreate(created, false);
-        assertEquals(10, out.authAttemptId());
-        assertNull(out.challenge());
-    }
-
-    /** Matrix B: challenge present → always returned for display (forceChallenge false). */
-    @Test
-    void outcomeFromCreate_matrixB_displaysCodeFromEnrollment() throws Exception {
+    void outcomeFromCreate_returnsTheCodeToDisplay() throws Exception {
         AuthAttemptCreateResponse created = new AuthAttemptCreateResponse(11, 25, 60, "t", null, null);
-        EzkeyLabLoginSupport.CreateOutcome out = EzkeyLabLoginSupport.outcomeFromCreate(created, false);
+        EzkeyLabLoginSupport.CreateOutcome out = EzkeyLabLoginSupport.outcomeFromCreate(created);
         assertEquals(11, out.authAttemptId());
         assertEquals(25, out.challenge());
     }
 
-    /** Matrix B with forceChallenge true still displays a returned code. */
     @Test
-    void outcomeFromCreate_matrixB_displaysCodeWhenAlsoForced() throws Exception {
-        AuthAttemptCreateResponse created = new AuthAttemptCreateResponse(12, 39, 60, "t", null, null);
-        EzkeyLabLoginSupport.CreateOutcome out = EzkeyLabLoginSupport.outcomeFromCreate(created, true);
-        assertEquals(39, out.challenge());
-    }
-
-    /** Matrix D: forceChallenge on, no code → fail closed. */
-    @Test
-    void outcomeFromCreate_matrixD_failClosedWhenForcedAndMissing() {
+    void outcomeFromCreate_failsClosedWithoutACode() {
         AuthAttemptCreateResponse created = new AuthAttemptCreateResponse(13, null, 60, "t", null, null);
         EzkeyLabLoginSupport.ChallengeMissingException ex =
                 assertThrows(
                         EzkeyLabLoginSupport.ChallengeMissingException.class,
-                        () -> EzkeyLabLoginSupport.outcomeFromCreate(created, true));
+                        () -> EzkeyLabLoginSupport.outcomeFromCreate(created));
         assertEquals(13, ex.getAuthAttemptId());
     }
 
-    /** Matrix D: createAfterConfirm must best-effort cancel the orphan attempt. */
+    /** createAfterConfirm must best-effort cancel the orphan attempt. */
     @Test
-    void createAfterConfirm_matrixD_callsCancel() throws Exception {
+    void createAfterConfirm_withoutACode_callsCancel() throws Exception {
         EzkeyClient client = mock(EzkeyClient.class);
-        when(client.createAuthAttemptByUserIdentifier(eq("labuser"), eq(true)))
+        when(client.createAuthAttemptByUserIdentifier(eq("labuser")))
                 .thenReturn(new AuthAttemptCreateResponse(99, null, 60, "t", null, null));
         assertThrows(
                 EzkeyLabLoginSupport.ChallengeMissingException.class,
-                () -> EzkeyLabLoginSupport.createAfterConfirm(client, "labuser", true));
+                () -> EzkeyLabLoginSupport.createAfterConfirm(client, "labuser"));
         verify(client).cancelAuthAttempt(99);
-    }
-
-    @Test
-    void forceChallengeDefaultsTrue() {
-        EzkeySecurityRealm realm =
-                new EzkeySecurityRealm(
-                        "http://example.invalid",
-                        "ikey",
-                        Secret.fromString("s"),
-                        "admin",
-                        Secret.fromString("x"));
-        assertEquals(true, realm.isForceChallenge());
-        realm.setForceChallenge(false);
-        assertEquals(false, realm.isForceChallenge());
     }
 
     /** B1: clamp below min → 1. */
@@ -160,16 +124,5 @@ class EzkeyLabLoginSupportTest {
         assertTrue(EzkeyLabLoginSupport.CLIENT_POLL_WAIT_SECONDS > 0);
         assertTrue(EzkeyLabLoginSupport.WAIT_PAGE_POLL_INTERVAL_MS < 2000);
         assertTrue(EzkeyLabLoginSupport.WAIT_PAGE_POLL_ERROR_INTERVAL_MS > 1500);
-    }
-
-    @Test
-    void createAfterConfirm_matrixA_doesNotCancel() throws Exception {
-        EzkeyClient client = mock(EzkeyClient.class);
-        when(client.createAuthAttemptByUserIdentifier(anyString(), anyBoolean()))
-                .thenReturn(new AuthAttemptCreateResponse(5, null, 60, "t", null, null));
-        EzkeyLabLoginSupport.CreateOutcome out =
-                EzkeyLabLoginSupport.createAfterConfirm(client, "labuser", false);
-        assertEquals(5, out.authAttemptId());
-        verify(client).createAuthAttemptByUserIdentifier("labuser", false);
     }
 }
