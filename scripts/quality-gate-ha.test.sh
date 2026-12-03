@@ -1366,5 +1366,94 @@ assert_eq "$(read_check_verdict "$JM_ROUTE_RED/health.json" jm.admin-api.httpErr
 assert_eq "$(read_check_verdict "$JM_ROUTE_RED/health.json" jm.admin-api.route.cancel.httpMean)" "RED" \
   "route bands: a 1100 ms passwordless-cancel mean is RED on the cancel band"
 
+# 16) PostgreSQL deadlock lines are their own check (#1656). A relieved SQL band
+# (the #1645 one-shot / partition-DDL relief) and an allowlisted ERROR signature
+# must not hide `deadlock detected` / 40P01.
+DL_THR="$TMP/deadlock-thresholds.json"
+node -e '
+const fs = require("fs");
+const data = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+data.javamelody = data.javamelody || {};
+data.javamelody.topSqlMeanMs = { amber: 100000, red: 100000 };
+data.javamelody.topSqlMaxMs = { amber: 100000, red: 100000 };
+const band = (data.containers || {}).postgresDeadlock;
+if (!band || band.amber !== 1 || band.red !== 1) {
+  console.error("thresholds.json postgresDeadlock must be amber 1 / red 1, got " + JSON.stringify(band));
+  process.exit(1);
+}
+fs.writeFileSync(process.argv[2], JSON.stringify(data));
+' "$ROOT/config/quality-gate/thresholds.json" "$DL_THR"
+DL_DIR="$TMP/deadlock-logs"
+mkdir -p "$DL_DIR"
+cat >"$DL_DIR/ezkey-postgres.log" <<'EOF'
+ERROR:  deadlock detected
+DETAIL: Process 42 waits for AccessExclusiveLock on relation ezkey_audit_log. SQLSTATE 40P01
+EOF
+cat >"$DL_DIR/ezkey-admin-api.log" <<'EOF'
+ERROR deadlock detected mentioned only in the application log
+EOF
+cat >"$JM_FIXTURE/javamelody.curated.json" <<'EOF'
+{
+  "ranked": {
+    "admin-api": {
+      "http": [],
+      "sql": [
+        { "name": "SELECT create_monthly_partition(?, ?, ?, ?)", "hits": 1, "mean": 1010, "maximum": 1010 }
+      ]
+    },
+    "auth-api": { "http": [], "sql": [] },
+    "integration-api": { "http": [], "sql": [] }
+  },
+  "perApp": {
+    "admin-api": { "errorHits": 0, "lastValue": { "waitingConnections": 0 } },
+    "auth-api": { "errorHits": 0, "lastValue": { "waitingConnections": 0 } },
+    "integration-api": { "errorHits": 0, "lastValue": { "waitingConnections": 0 } }
+  }
+}
+EOF
+DL_ALLOW="$TMP/deadlock-allowlist.txt"
+cat >"$DL_ALLOW" <<'EOF'
+ezkey-postgres | * | ^ERROR: deadlock detected$ | #1656 | expires=2027-12-31 | fixture: allowlisting the ERROR line must not clear containers.postgresDeadlock
+EOF
+DL_OUT="$TMP/deadlock-red"
+set +e
+node "$ROOT/scripts/stack-health-check.mjs" \
+  --output-dir "$DL_OUT" \
+  --jm-dir "$JM_FIXTURE" \
+  --jm-ok 1 \
+  --thresholds "$DL_THR" \
+  --allowlist "$DL_ALLOW" \
+  --container-log-dir "$DL_DIR" \
+  >"$TMP/deadlock-red.log" 2>&1
+dl_ec=$?
+set -e
+assert_eq "$dl_ec" "1" "postgres deadlock fixture exits RED"
+assert_eq "$(read_check_verdict "$DL_OUT/health.json" containers.postgresDeadlock)" "RED" \
+  "deadlock detected / 40P01 is RED on containers.postgresDeadlock"
+assert_eq "$(read_check_verdict "$DL_OUT/health.json" jm.admin-api.sqlMax)" "GREEN" \
+  "relieved SQL band stays GREEN while the deadlock check is RED (#1645 independence)"
+assert_eq "$(read_check_verdict "$DL_OUT/health.json" jm.admin-api.sqlMean)" "GREEN" \
+  "relieved SQL mean stays GREEN while the deadlock check is RED"
+
+# Same logs with no deadlock text: the check is GREEN and is not the SQL band.
+mkdir -p "$TMP/deadlock-clean-logs"
+printf '%s\n' '2026-12-03T01:00:00.000000000Z LOG:  checkpoint complete' \
+  >"$TMP/deadlock-clean-logs/ezkey-postgres.log"
+DL_GREEN="$TMP/deadlock-green"
+set +e
+node "$ROOT/scripts/stack-health-check.mjs" \
+  --output-dir "$DL_GREEN" \
+  --jm-dir "$JM_FIXTURE" \
+  --jm-ok 1 \
+  --thresholds "$DL_THR" \
+  --allowlist "$DL_ALLOW" \
+  --container-log-dir "$TMP/deadlock-clean-logs" \
+  >"$TMP/deadlock-green.log" 2>&1
+dl_green_ec=$?
+set -e
+assert_eq "$dl_green_ec" "0" "no deadlock line keeps the gate from going RED on this fixture"
+assert_eq "$(read_check_verdict "$DL_GREEN/health.json" containers.postgresDeadlock)" "GREEN" \
+  "containers.postgresDeadlock is GREEN when the PostgreSQL log has no deadlock"
+
 echo "passes=$pass fails=$fail"
 [[ "$fail" -eq 0 ]]

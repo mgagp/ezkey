@@ -21,10 +21,15 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import net.javacrumbs.shedlock.core.LockProvider;
 import org.ezkey.alert.domain.entity.Alert;
 import org.ezkey.alert.repository.AlertRepository;
@@ -288,6 +293,55 @@ class PartitionSchedulerPostgresTest {
   }
 
   @Test
+  @DisplayName(
+      "55P03 from the migrated function's lock_timeout is retried and the partition exists")
+  void lockTimeout55P03_retryCreatesPartition() throws Exception {
+    applyMigratedFunction();
+    String source = functionSource();
+    assertThat(source).contains("pg_advisory_xact_lock");
+    assertThat(source).contains("ATTACH PARTITION");
+    assertThat(source).contains("lock_timeout");
+    assertThat(source).contains("2s");
+
+    CountDownLatch locked = new CountDownLatch(1);
+    AtomicReference<Throwable> holderFailure = new AtomicReference<>();
+    Thread holder =
+        new Thread(
+            () -> {
+              try (Connection connection =
+                  DriverManager.getConnection(
+                      postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
+                connection.setAutoCommit(false);
+                try (Statement statement = connection.createStatement()) {
+                  statement.execute("LOCK TABLE ezkey_audit_log IN SHARE UPDATE EXCLUSIVE MODE");
+                }
+                locked.countDown();
+                Thread.sleep(3000);
+                connection.commit();
+              } catch (Exception ex) {
+                holderFailure.set(ex);
+                locked.countDown();
+              }
+            },
+            "audit-log-lock-holder");
+    holder.start();
+    assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+    assertThat(holderFailure.get()).isNull();
+
+    scheduler.createNextMonthPartitions();
+    holder.join(15000);
+
+    assertThat(holderFailure.get()).isNull();
+    assertThat(partitionExists("ezkey_audit_log_2026_12")).isTrue();
+    assertThat(partitionExists("ezkey_audit_log_2026_12_admin")).isTrue();
+    assertThat(partitionExists("ezkey_audit_log_2026_12_auth")).isTrue();
+    assertThat(partitionExists("ezkey_audit_log_2026_12_integration")).isTrue();
+    assertThat(jobRow().status()).isEqualTo("SUCCESS");
+    assertThat(postgres.getLogs()).contains("canceling statement due to lock timeout");
+    assertThat(postgres.getLogs()).doesNotContain("deadlock detected");
+  }
+
+  @Test
   @DisplayName("one partition in the middle fails and the other seven still commit")
   void midHorizonFailure_commitsTheOtherTargetsThenResolves() {
     jdbc.execute("ALTER FUNCTION " + FUNCTION + " RENAME TO create_monthly_partition_real");
@@ -347,6 +401,98 @@ class PartitionSchedulerPostgresTest {
     assertThat(partitionExists(parent + "_admin")).isTrue();
     assertThat(partitionExists(parent + "_auth")).isTrue();
     assertThat(partitionExists(parent + "_integration")).isTrue();
+  }
+
+  /** Installs {@code V33__partition_attach_without_writer_deadlock.sql}, not the test copy. */
+  private void applyMigratedFunction() throws IOException {
+    String migration;
+    try (InputStream in =
+        PartitionSchedulerPostgresTest.class
+            .getClassLoader()
+            .getResourceAsStream(
+                "db/migration/V33__partition_attach_without_writer_deadlock.sql")) {
+      if (in == null) {
+        throw new IllegalStateException("missing V33 migration");
+      }
+      migration = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+    }
+    for (String statement : splitSqlScript(migration)) {
+      jdbc.execute(statement);
+    }
+    jdbc.execute("GRANT EXECUTE ON FUNCTION " + FUNCTION + " TO PUBLIC");
+  }
+
+  private String functionSource() {
+    return jdbc.queryForObject(
+        "SELECT prosrc FROM pg_proc WHERE proname = 'create_monthly_partition'", String.class);
+  }
+
+  /**
+   * Splits a Flyway script on semicolons outside dollar quotes, line comments, and string literals.
+   * Header comments in the migration contain semicolons.
+   */
+  private static List<String> splitSqlScript(String script) {
+    List<String> statements = new ArrayList<>();
+    StringBuilder current = new StringBuilder();
+    boolean dollar = false;
+    boolean lineComment = false;
+    boolean singleQuote = false;
+    for (int i = 0; i < script.length(); i++) {
+      char c = script.charAt(i);
+      char next = i + 1 < script.length() ? script.charAt(i + 1) : '\0';
+      if (lineComment) {
+        current.append(c);
+        if (c == '\n') {
+          lineComment = false;
+        }
+        continue;
+      }
+      if (!dollar && !singleQuote && c == '-' && next == '-') {
+        lineComment = true;
+        current.append(c);
+        continue;
+      }
+      if (singleQuote) {
+        current.append(c);
+        if (c == '\'' && next == '\'') {
+          current.append(next);
+          i++;
+        } else if (c == '\'') {
+          singleQuote = false;
+        }
+        continue;
+      }
+      if (!dollar && c == '\'') {
+        singleQuote = true;
+        current.append(c);
+        continue;
+      }
+      if (c == '$' && next == '$') {
+        dollar = !dollar;
+        current.append("$$");
+        i++;
+        continue;
+      }
+      if (c == ';' && !dollar) {
+        String statement = current.toString().trim();
+        current.setLength(0);
+        if (executableSql(statement)) {
+          statements.add(statement);
+        }
+        continue;
+      }
+      current.append(c);
+    }
+    String tail = current.toString().trim();
+    if (executableSql(tail)) {
+      statements.add(tail);
+    }
+    return statements;
+  }
+
+  private static boolean executableSql(String statement) {
+    String stripped = statement.replaceAll("(?m)^--.*$", "").trim();
+    return !stripped.isEmpty();
   }
 
   private static String failingFunction(String message) {

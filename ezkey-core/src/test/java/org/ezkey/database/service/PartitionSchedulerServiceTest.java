@@ -28,6 +28,7 @@ import static org.mockito.Mockito.when;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -291,8 +292,61 @@ class PartitionSchedulerServiceTest {
   }
 
   @Test
+  @DisplayName("55P03 is retried and the later attempt is a successful horizon")
+  void createNextMonthPartitions_whenLockTimesOut_retriesAndRecordsSuccess() {
+    stubQuery();
+    when(nativeQuery.getSingleResult())
+        .thenThrow(sqlState("55P03", "canceling statement due to lock timeout"))
+        .thenReturn(Boolean.TRUE);
+
+    service.createNextMonthPartitions();
+
+    verify(nativeQuery, times(9)).getSingleResult();
+    verify(jobLastRunService).recordSuccess(ScheduledJobKey.PARTITION_CREATION, SUCCESS_SCOPE);
+    verify(jobLastRunService, never()).recordFailure(any(), any(), any());
+  }
+
+  @Test
+  @DisplayName("55P03 stops after the bounded attempts and the other targets still run")
+  void createNextMonthPartitions_whenLockTimeoutPersists_recordsFailure() {
+    stubQuery();
+    when(nativeQuery.getSingleResult())
+        .thenThrow(sqlState("55P03", "canceling statement due to lock timeout"))
+        .thenThrow(sqlState("55P03", "canceling statement due to lock timeout"))
+        .thenThrow(sqlState("55P03", "canceling statement due to lock timeout"))
+        .thenReturn(Boolean.TRUE);
+
+    service.createNextMonthPartitions();
+
+    verify(nativeQuery, times(10)).getSingleResult();
+    verify(jobLastRunService)
+        .recordFailure(
+            eq(ScheduledJobKey.PARTITION_CREATION),
+            eq("UTC 2026-11..2027-02 monthsAhead=3 failed=1/8"),
+            eq("SQLException"));
+  }
+
+  @Test
+  @DisplayName("40P01 is not retried")
+  void createNextMonthPartitions_whenDeadlock_doesNotRetry() {
+    stubQuery();
+    when(nativeQuery.getSingleResult())
+        .thenThrow(sqlState("40P01", "deadlock detected"))
+        .thenReturn(Boolean.TRUE);
+
+    service.createNextMonthPartitions();
+
+    verify(nativeQuery, times(8)).getSingleResult();
+    verify(jobLastRunService)
+        .recordFailure(
+            eq(ScheduledJobKey.PARTITION_CREATION),
+            eq("UTC 2026-11..2027-02 monthsAhead=3 failed=1/8"),
+            eq("SQLException"));
+  }
+
+  @Test
   @DisplayName("startup still creates partitions when the lock store errors")
-  void startup_whenLockStoreFails_runsBecauseFunctionIsIdempotent() {
+  void startup_whenLockStoreFails_stillCreatesPartitions() {
     LockProvider locks = mock(LockProvider.class);
     when(locks.lock(any())).thenThrow(new IllegalStateException("shedlock down"));
     when(lockProvider.getIfAvailable()).thenReturn(locks);
@@ -331,6 +385,10 @@ class PartitionSchedulerServiceTest {
     assertEquals("PT10M", lock.lockAtMostFor());
     assertNotNull(scheduled);
     assertEquals("${ezkey.database.partition.scheduler.cron:0 0 1 * * ?}", scheduled.cron());
+  }
+
+  private static PersistenceException sqlState(String sqlState, String message) {
+    return new PersistenceException(new SQLException(message, sqlState));
   }
 
   private PartitionSchedulerService newService(int monthsAhead, boolean startupEnabled) {

@@ -5,7 +5,7 @@
  */
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -49,6 +49,7 @@ const args = parseFlagArgs(process.argv.slice(2), {
   '--phase-windows': 'phaseWindows',
   '--since': 'since',
   '--until': 'until',
+  '--container-log-dir': 'containerLogDir',
 });
 const OUTPUT_DIR = args.outputDir || join(REPO_ROOT, 'logs', 'quality-gate', 'health');
 const JM_DIR = args.jmDir || join(OUTPUT_DIR, 'javamelody');
@@ -67,6 +68,9 @@ const DOCKER_LOGS_SINCE =
   args.since || process.env.QUALITY_GATE_LOG_SINCE || process.env.DOCKER_LOGS_SINCE || '';
 const DOCKER_LOGS_UNTIL =
   args.until || process.env.QUALITY_GATE_LOG_UNTIL || process.env.DOCKER_LOGS_UNTIL || '';
+const CONTAINER_LOG_DIR = args.containerLogDir || '';
+const POSTGRES_SERVICE_RE = /postgres/i;
+const POSTGRES_DEADLOCK_RE = /deadlock detected|\b40P01\b/i;
 
 function main() {
   mkdirSync(OUTPUT_DIR, { recursive: true });
@@ -157,15 +161,25 @@ function main() {
 
 function scanContainers(allowlist, phaseWindows) {
   let names = [];
-  try {
-    const out = execFileSync(
-      'docker',
-      ['ps', '-a', '--filter', 'name=ezkey', '--format', '{{.Names}}'],
-      { encoding: 'utf8' },
-    );
-    names = out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-  } catch {
-    names = [];
+  const fixtureLogs = new Map();
+  if (CONTAINER_LOG_DIR && existsSync(CONTAINER_LOG_DIR)) {
+    for (const file of readdirSync(CONTAINER_LOG_DIR)) {
+      if (!file.endsWith('.log')) continue;
+      const name = file.slice(0, -'.log'.length);
+      names.push(name);
+      fixtureLogs.set(name, readFileSync(join(CONTAINER_LOG_DIR, file), 'utf8'));
+    }
+  } else if (!CONTAINER_LOG_DIR) {
+    try {
+      const out = execFileSync(
+        'docker',
+        ['ps', '-a', '--filter', 'name=ezkey', '--format', '{{.Names}}'],
+        { encoding: 'utf8' },
+      );
+      names = out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    } catch {
+      names = [];
+    }
   }
 
   const services = [];
@@ -175,10 +189,12 @@ function scanContainers(allowlist, phaseWindows) {
 
   for (const name of names) {
     let inspect = {};
-    try {
-      inspect = JSON.parse(execFileSync('docker', ['inspect', name], { encoding: 'utf8' }))[0];
-    } catch {
-      /* ignore */
+    if (!fixtureLogs.has(name)) {
+      try {
+        inspect = JSON.parse(execFileSync('docker', ['inspect', name], { encoding: 'utf8' }))[0];
+      } catch {
+        /* ignore */
+      }
     }
     const state = inspect.State || {};
     const health = (state.Health || {}).Status;
@@ -191,7 +207,10 @@ function scanContainers(allowlist, phaseWindows) {
     const status = state.Status;
 
     let logs = '';
-    try {
+    let deadlockLines = 0;
+    if (fixtureLogs.has(name)) {
+      logs = fixtureLogs.get(name);
+    } else try {
       // docker logs: container stdout→client stdout, stderr→client stderr — merge both.
       const dockerArgs = ['logs', '--timestamps', '--tail', '4000'];
       if (DOCKER_LOGS_SINCE) dockerArgs.push('--since', DOCKER_LOGS_SINCE);
@@ -231,6 +250,11 @@ function scanContainers(allowlist, phaseWindows) {
           emittedAt: emittedAt ? emittedAt.toISOString() : null,
         });
       }
+      if (POSTGRES_SERVICE_RE.test(name) && POSTGRES_DEADLOCK_RE.test(body)) {
+        // Own counter. Not the SQL latency bands (#1645) and not the allowlisted
+        // ERROR-signature tally: one deadlock must fail the gate by itself (#1656).
+        deadlockLines += 1;
+      }
       if (ERROR_HINT.test(body)) {
         errTotal += 1;
         const sig = signature(body);
@@ -263,6 +287,7 @@ function scanContainers(allowlist, phaseWindows) {
       oneshot,
       errorCount: errTotal,
       warnCount: warnTotal,
+      deadlockLines,
       // Keep all signatures for transientIo scoring; report still shows top N.
       errorSignatures: [...errC.entries()]
         .sort((a, b) => b[1].count - a[1].count)
@@ -651,6 +676,16 @@ function scoreContainers(logScan, thr, allowlistEntries, checks) {
     `Distinct actionable WARN signatures ${actionableWarns.length}`,
   );
   pushCheck(checks, 'containers.totalErrors', totalErrors, thr.totalErrorLines, `Total ERROR/exception lines ${totalErrors}`);
+  const deadlockLines = services
+    .filter((svc) => POSTGRES_SERVICE_RE.test(svc.name || ''))
+    .reduce((sum, svc) => sum + (svc.deadlockLines || 0), 0);
+  pushCheck(
+    checks,
+    'containers.postgresDeadlock',
+    deadlockLines,
+    thr.postgresDeadlock || { amber: 1, red: 1 },
+    `PostgreSQL log deadlock detected / 40P01 lines ${deadlockLines}`,
+  );
 
   return {
     serviceCount: services.length,
