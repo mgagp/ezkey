@@ -66,7 +66,6 @@ secret_key=${SKEY}
 wait_timeout=${WAIT_TIMEOUT}
 wait_polling=${WAIT_POLLING}
 api_timeout=${API_TIMEOUT}
-challenge_requested=true
 lab_http=true
 context_title=${TITLE}
 context_message=${MESSAGE}

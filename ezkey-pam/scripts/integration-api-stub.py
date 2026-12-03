@@ -2,16 +2,14 @@
 """Minimal Integration API stub for ezkey-pam lab/CI proofs (Patrick CHANGES / #895).
 
 Modes (EZKEY_STUB_MODE):
-  ok             — POST 201; challenge only when request challengeRequested=true;
-                   GET wait → ACCEPTED
-  no_challenge   — POST 201 without authAttemptChallenge (even if requested)
-  enrollment_challenge — POST 201 with authAttemptChallenge even when request
-                   challengeRequested=false (enrollment-required; #975); wait → ACCEPTED
-  delayed_accept — POST 201 (+ challenge when requested); GET wait sleeps
+  ok             — POST 201 with authAttemptChallenge; GET wait → ACCEPTED
+  no_challenge   — POST 201 without authAttemptChallenge (broken server; PAM
+                   must fail closed)
+  delayed_accept — POST 201 (with challenge); GET wait sleeps
                    EZKEY_STUB_ACCEPT_DELAY then ACCEPTED (#982 approve-after-Enter)
   slow_create    — sleep then 201 (for api_timeout)
   pending        — POST 201; GET wait sleeps for ?timeout= then PENDING + timeoutReached
-  hold           — POST 201 (+ challenge when requested); GET wait blocks until
+  hold           — POST 201 (with challenge); GET wait blocks until
                    EZKEY_STUB_RELEASE_PATH exists (deterministic gate), then
                    ACCEPTED + HOLD_RELEASE marker in req log. Caps at
                    EZKEY_STUB_HOLD_MAX_SECS (default 120) → PENDING/timeoutReached
@@ -110,23 +108,9 @@ def _parse_req_ttl(body: bytes) -> int | None:
     return None
 
 
-def _req_challenge_requested(body: bytes) -> bool:
-    if not body:
-        return False
-    try:
-        parsed = json.loads(body.decode("utf-8"))
-        return bool(parsed.get("challengeRequested"))
-    except (json.JSONDecodeError, UnicodeDecodeError, TypeError, ValueError):
-        return False
-
-
-def _include_challenge(body: bytes) -> bool:
-    """Mirror Integration API: challenge when requested, forced, or legacy fixture."""
-    if MODE == "no_challenge":
-        return False
-    if MODE == "enrollment_challenge" or MODE in LEGACY_CREATE_MODES:
-        return True
-    return _req_challenge_requested(body)
+def _include_challenge() -> bool:
+    """Mirror Integration API: every attempt carries a code."""
+    return MODE != "no_challenge"
 
 
 def _legacy_create_body() -> dict:
@@ -200,7 +184,7 @@ class Handler(BaseHTTPRequestHandler):
                 "timeoutSeconds": None,
                 "expiresAt": "2099-01-01T00:00:00Z",
             }
-            if _include_challenge(body):
+            if _include_challenge():
                 resp["authAttemptChallenge"] = CHALLENGE
             self._json(201, resp)
             return
@@ -212,7 +196,7 @@ class Handler(BaseHTTPRequestHandler):
                 "timeoutSeconds": 0,
                 "expiresAt": "2099-01-01T00:00:00Z",
             }
-            if _include_challenge(body):
+            if _include_challenge():
                 resp["authAttemptChallenge"] = CHALLENGE
             self._json(201, resp)
             return
@@ -240,7 +224,7 @@ class Handler(BaseHTTPRequestHandler):
             "timeoutSeconds": applied_ttl,
             "expiresAt": "2099-01-01T00:00:00Z",
         }
-        if _include_challenge(body):
+        if _include_challenge():
             resp["authAttemptChallenge"] = CHALLENGE
         self._json(201, resp)
 
@@ -340,7 +324,7 @@ class Handler(BaseHTTPRequestHandler):
                 },
             )
             return
-        # ok / enrollment_challenge / legacy_create / applied_* / no_challenge / slow_create
+        # ok / legacy_create / applied_* / no_challenge / slow_create
         self._json(
             200,
             {

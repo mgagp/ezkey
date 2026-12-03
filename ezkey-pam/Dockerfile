@@ -38,7 +38,7 @@ WORKDIR /src
 COPY src/ /src/src/
 COPY Makefile /src/Makefile
 COPY test/ /src/test/
-# Sample conf for check-source (#995 challenge_requested=true guard).
+# Sample conf for check-source guards.
 COPY config/ /src/config/
 # Shared MaxAuthTries helper + awk + unit test (Patrick #908 / #934).
 COPY install.sh /src/install.sh

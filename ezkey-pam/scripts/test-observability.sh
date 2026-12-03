@@ -195,7 +195,7 @@ ssh_run() {
   local out="$1"
   local cmd="$2"
   local rc=0
-  # #941: no-challenge waiting prompt needs Enter; capture includes PAM markers.
+  # #941: prompts need an answer; capture includes PAM markers.
   set +e
   ezkey_ssh_kbdint_autoenter "${out}" "${cmd}" 10
   rc=$?

@@ -1,7 +1,7 @@
 /*
  * Lab helper: pam_authenticate with a conversation that always fails.
- * Expectation when challenge_requested=true: PAM_AUTHINFO_UNAVAIL (user must
- * see the challenge code — Christophe nit). Print pam_rc and exit 0 only if
+ * Expectation: PAM_AUTHINFO_UNAVAIL (the user must see the prompts
+ * — Christophe nit). Print pam_rc and exit 0 only if
  * UNAVAIL (9 on Linux).
  */
 

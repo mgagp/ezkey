@@ -379,7 +379,6 @@ secret_key=${SKEY}
 wait_timeout=15
 wait_polling=2
 api_timeout=3
-challenge_requested=true
 lab_http=true
 lab_http = FALSE
 context_title=SSH login

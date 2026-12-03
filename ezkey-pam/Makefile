@@ -168,19 +168,8 @@ check-source:
 	@grep -q '/var/log/ezkey-pam' $(SRC_DIR)/ezkey_filelog.h
 	@grep -q 'ezkey_format_waiting_prompt' $(SRC_DIR)/pam_ezkey.c
 	@grep -q 'ezkey_challenge_display_ok' $(SRC_DIR)/pam_ezkey.c
-	@grep -q 'ezkey_prewait_prompt_mode' $(SRC_DIR)/pam_ezkey.c
+	@grep -q 'ezkey_challenge_in_range' $(SRC_DIR)/pam_ezkey.c
 	@grep -q 'ezkey_prewait_response_confirmed' $(SRC_DIR)/pam_ezkey.c
-	@grep -q 'EZKEY_DEFAULT_CHALLENGE_REQUESTED' $(SRC_DIR)/ezkey_config.h
-	# Patrick #995 B1: assignment only — a comment must not satisfy this guard.
-	@grep -qE 'cfg->challenge_requested[[:space:]]*=[[:space:]]*EZKEY_DEFAULT_CHALLENGE_REQUESTED' \
-		$(SRC_DIR)/ezkey_conf.c
-	@grep -qE '^challenge_requested=true$$' config/pam_ezkey.conf
-	@grep -qE '^challenge_requested=true$$' docker-entrypoint.sh
-	# #1011: sample conf comment must say default true (not the pre-#995 false).
-	@grep -qE 'challenge_requested[[:space:]].*default true' config/pam_ezkey.conf
-	@if grep -nE 'challenge_requested[[:space:]].*default false' config/pam_ezkey.conf; then \
-		echo "error: challenge_requested comment still says default false (#1011)" >&2; exit 1; \
-	fi
 	# #1011 B3: format/call sites must be real statements (comment-only fails).
 	# cancel=%s sits mid-string (not at a quote boundary) after the #1011 field split.
 	@grep -qE 'cancel=%s timeoutSeconds=%s' $(SRC_DIR)/ezkey_diag.c
@@ -376,7 +365,7 @@ test-challenge: $(BUILD_DIR)/ezkey_challenge.o $(BUILD_DIR)/ezkey_sanitize.o \
 		-lpam -o $(BUILD_DIR)/test_challenge_harness
 	$(EZKEY_TEST_WRAPPER) $(BUILD_DIR)/test_challenge_harness
 
-# Harness: conf missing challenge_requested key + bool typo fallback (#995 B1/m1).
+# Harness: conf parsing and bool typo fallback (#995 m1).
 test-conf: $(BUILD_DIR)/ezkey_conf.o $(BUILD_DIR)/ezkey_budget.o \
 		$(BUILD_DIR)/ezkey_sanitize.o $(TEST_DIR)/test_conf_harness.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -I$(SRC_DIR) $(TEST_DIR)/test_conf_harness.c \
