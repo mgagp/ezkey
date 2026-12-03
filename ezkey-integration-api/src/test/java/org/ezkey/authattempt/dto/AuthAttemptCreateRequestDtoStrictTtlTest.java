@@ -19,12 +19,12 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Patrick B2/M3 on #898: strict {@code ttlSeconds} JSON and required {@code challengeRequested}.
+ * Patrick B2 on #898: strict {@code ttlSeconds} JSON. A removed field in a request is ignored (#1649).
  *
  * @author Ezkey contributors
  * @since 2026
  */
-@DisplayName("AuthAttemptCreateRequestDto strict ttlSeconds + challengeRequested (#895)")
+@DisplayName("AuthAttemptCreateRequestDto strict ttlSeconds (#895)")
 class AuthAttemptCreateRequestDtoStrictTtlTest {
 
   private final ObjectMapper mapper = JsonMapper.builder().build();
@@ -36,7 +36,7 @@ class AuthAttemptCreateRequestDtoStrictTtlTest {
     assertThatThrownBy(() ->
             mapper.readValue(
                 """
-                {"enrollmentId":1,"challengeRequested":false,"ttlSeconds":20.5}
+                {"enrollmentId":1,"ttlSeconds":20.5}
                 """,
                 AuthAttemptCreateRequestDto.class))
         .isInstanceOf(JacksonException.class);
@@ -48,7 +48,7 @@ class AuthAttemptCreateRequestDtoStrictTtlTest {
     assertThatThrownBy(() ->
             mapper.readValue(
                 """
-                {"enrollmentId":1,"challengeRequested":false,"ttlSeconds":"20"}
+                {"enrollmentId":1,"ttlSeconds":"20"}
                 """,
                 AuthAttemptCreateRequestDto.class))
         .isInstanceOf(JacksonException.class);
@@ -60,7 +60,7 @@ class AuthAttemptCreateRequestDtoStrictTtlTest {
     assertThatThrownBy(() ->
             mapper.readValue(
                 """
-                {"enrollmentId":1,"challengeRequested":false,"ttlSeconds":true}
+                {"enrollmentId":1,"ttlSeconds":true}
                 """,
                 AuthAttemptCreateRequestDto.class))
         .isInstanceOf(JacksonException.class);
@@ -72,7 +72,7 @@ class AuthAttemptCreateRequestDtoStrictTtlTest {
     assertThatThrownBy(() ->
             mapper.readValue(
                 """
-                {"enrollmentId":1,"challengeRequested":false,"ttlSeconds":null}
+                {"enrollmentId":1,"ttlSeconds":null}
                 """,
                 AuthAttemptCreateRequestDto.class))
         .isInstanceOf(JacksonException.class);
