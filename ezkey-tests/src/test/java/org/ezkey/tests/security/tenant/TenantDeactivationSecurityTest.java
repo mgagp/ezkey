@@ -292,7 +292,6 @@ public class TenantDeactivationSecurityTest extends AbstractSecurityTest {
 
     Map<String, Object> loginRequest = new HashMap<>();
     loginRequest.put("username", tenantAdminUsername);
-    loginRequest.put("challengeRequested", true);
 
     Response response =
         given()

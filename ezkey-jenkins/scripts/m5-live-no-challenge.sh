@@ -26,7 +26,7 @@ USERNAME="${EZKEY_JENKINS_MFA_USER:-labuser}"
 echo "Admin two-call login (system enrollment ${ADMIN_ENROLLMENT_ID}) ..."
 RESP="$(curl -fsS -m 30 -X POST "${ADMIN_API}/api/v1/admin/auth/login" \
   -H 'Content-Type: application/json' \
-  -d '{"username":"admin.docker","challengeRequested":true}')"
+  -d '{"username":"admin.docker"}')"
 AID="$(printf '%s' "$RESP" | python3 -c "import json,sys; print(json.load(sys.stdin)['authAttemptId'])")"
 CHAL="$(printf '%s' "$RESP" | python3 -c "import json,sys; print(json.load(sys.stdin)['challengeCode'])")"
 WAIT="$(printf '%s' "$RESP" | python3 -c "import json,sys; print(json.load(sys.stdin)['waiterSecret'])")"

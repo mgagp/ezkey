@@ -95,7 +95,7 @@ class AdminAuthServiceChallengeLoggingTest {
     attemptResponse.setExpiresAt(OffsetDateTime.now().plusMinutes(2));
     when(authAttemptTxHelper.createAuthAttempt(any())).thenReturn(attemptResponse);
 
-    adminAuthService.authenticate(new AdminLoginRequestDto("admin.docker", true, false));
+    adminAuthService.authenticate(new AdminLoginRequestDto("admin.docker", true));
 
     String joined =
         logAppender.list.stream()

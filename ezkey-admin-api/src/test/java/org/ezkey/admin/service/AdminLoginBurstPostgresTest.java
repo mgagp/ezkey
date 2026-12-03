@@ -257,16 +257,14 @@ class AdminLoginBurstPostgresTest {
   }
 
   @Test
-  @DisplayName("3x the pool in simultaneous two-call logins, decoy and real, then cancels")
+  @DisplayName("3x the pool in simultaneous logins, decoy and real, then cancels")
   void simultaneousTwoCallLoginsNeverWaitForASecondConnection() throws Exception {
     List<String> real = seedAdmins(BURST / 2);
 
     List<Outcome> logins =
         burst(i -> {
           String username = i % 2 == 0 ? real.get(i / 2) : "ghost-" + i;
-          boolean challenge = (i / 2) % 2 == 0;
-          return "{\"username\":\"%s\",\"challengeRequested\":%s,\"nonBlocking\":true}"
-              .formatted(username, challenge);
+          return "{\"username\":\"%s\"}".formatted(username);
         });
 
     List<Outcome> cancels = new ArrayList<>();
@@ -299,31 +297,6 @@ class AdminLoginBurstPostgresTest {
   }
 
   @Test
-  @DisplayName("3x the pool in simultaneous blocking logins, decoy and real")
-  void simultaneousBlockingLoginsNeverWaitForASecondConnection() throws Exception {
-    List<String> real = seedAdmins(BURST / 2);
-
-    List<Outcome> logins =
-        burst(i -> {
-          String username = i % 2 == 0 ? real.get(i / 2) : "ghost-" + i;
-          return "{\"username\":\"%s\"}".formatted(username);
-        });
-
-    report("blocking", logins);
-    assertNoPoolFailure("blocking logins", logins);
-    assertThat(logins)
-        .as("nobody answers: every login ends as an expired (400) or timed-out (408) attempt")
-        .extracting(Outcome::status)
-        .isSubsetOf(400, 408);
-    assertThat(auditRows(AdminAuditConstants.LOGIN_REFUSED_BEFORE_MFA))
-        .as("one refusal audit per decoy login")
-        .isEqualTo(BURST / 2);
-    assertThat(SECOND_CONNECTION_REQUESTS)
-        .as("threads that asked for a second connection while holding one")
-        .isEmpty();
-  }
-
-  @Test
   @DisplayName("3x the pool in simultaneous passwordless-waits")
   void simultaneousPasswordlessWaitsNeverWaitForASecondConnection() throws Exception {
     assertThat(dataSource.unwrap(HikariDataSource.class).getMaximumPoolSize())
@@ -333,10 +306,7 @@ class AdminLoginBurstPostgresTest {
     List<Outcome> opened = new ArrayList<>();
     for (int i = 0; i < BURST; i++) {
       opened.add(
-          perform(
-              LOGIN,
-              "{\"username\":\"%s\",\"nonBlocking\":true}".formatted(real.get(i)),
-              "203.0.113." + (i + 1)));
+          perform(LOGIN, "{\"username\":\"%s\"}".formatted(real.get(i)), "203.0.113." + (i + 1)));
     }
     assertThat(opened).extracting(Outcome::status).containsOnly(200);
     assertThat(SECOND_CONNECTION_REQUESTS).as("the logins that open the attempts").isEmpty();
@@ -345,9 +315,10 @@ class AdminLoginBurstPostgresTest {
         burst(
             WAIT,
             i ->
-                "{\"authAttemptId\":%d,\"waiterSecret\":\"%s\"}"
+                "{\"authAttemptId\":%d,\"challengeCode\":%d,\"waiterSecret\":\"%s\"}"
                     .formatted(
                         opened.get(i).body().get("authAttemptId").asInt(),
+                        opened.get(i).body().get("challengeCode").asInt(),
                         opened.get(i).body().get("waiterSecret").asText()));
 
     report("passwordless-wait", waits);

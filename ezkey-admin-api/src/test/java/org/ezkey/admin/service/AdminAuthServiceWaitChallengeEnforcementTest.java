@@ -94,19 +94,19 @@ class AdminAuthServiceWaitChallengeEnforcementTest {
   }
 
   @Test
-  @DisplayName("waitForPasswordlessAuth allows null challenge when attempt has no stored challenge")
-  void waitAllowsNullChallengeForNonChallengeAttempt() {
+  @DisplayName("waitForPasswordlessAuth refuses an attempt with no stored challenge (fail-closed)")
+  void waitRefusesAttemptWithoutStoredChallenge() {
     AuthAttempt attempt = buildAttempt(16, 9, null);
     when(authAttemptRepository.findById(16)).thenReturn(Optional.of(attempt));
-    when(adminRepository.findByEnrollmentId(9)).thenReturn(Optional.of(buildAdmin()));
-    when(authAttemptService.waitForResponse(eq(16), any()))
-        .thenReturn(buildWaitResponse(attempt, "EXPIRED"));
 
     assertThrows(
-        AdminAuthenticationExpiredException.class,
+        AdminAuthenticationException.class,
         () -> adminAuthService.waitForPasswordlessAuth(16, null, VALID_SECRET));
+    assertThrows(
+        AdminAuthenticationException.class,
+        () -> adminAuthService.waitForPasswordlessAuth(16, 42, VALID_SECRET));
 
-    verify(authAttemptService).waitForResponse(eq(16), any());
+    verify(authAttemptService, never()).waitForResponse(any(), any());
   }
 
   @Test

@@ -57,6 +57,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 @ExtendWith(MockitoExtension.class)
 class AdminAuthServiceWaitReplayHijackTest {
 
+  private static final Integer CHALLENGE = 42;
   private static final String VALID_SECRET = "valid-waiter-secret-capability-token-32bytes";
   private static final String VALID_SECRET_HASH = SensitiveDataHasher.sha256Hex(VALID_SECRET);
 
@@ -80,7 +81,7 @@ class AdminAuthServiceWaitReplayHijackTest {
     Integer enrollmentId = 42;
     Integer adminId = 1;
 
-    AuthAttempt attempt = buildAttempt(attemptId, enrollmentId, null);
+    AuthAttempt attempt = buildAttempt(attemptId, enrollmentId, CHALLENGE);
     when(authAttemptRepository.findById(attemptId)).thenReturn(Optional.of(attempt));
 
     EzkeyAdmin admin = buildAdmin(adminId);
@@ -97,7 +98,7 @@ class AdminAuthServiceWaitReplayHijackTest {
 
     // Call 1: Legitimate client waits with valid waiter secret -> success
     AdminLoginResponseDto session1 =
-        adminAuthService.waitForPasswordlessAuth(attemptId, null, VALID_SECRET);
+        adminAuthService.waitForPasswordlessAuth(attemptId, CHALLENGE, VALID_SECRET);
     assertNotNull(session1.token());
 
     // Mark attempt as consumed in local entity to simulate pre-check or CAS reject
@@ -107,7 +108,7 @@ class AdminAuthServiceWaitReplayHijackTest {
     AdminAuthenticationException ex =
         assertThrows(
             AdminAuthenticationException.class,
-            () -> adminAuthService.waitForPasswordlessAuth(attemptId, null, VALID_SECRET));
+            () -> adminAuthService.waitForPasswordlessAuth(attemptId, CHALLENGE, VALID_SECRET));
     assertEquals("Authentication failed", ex.getMessage());
 
     // Crucial: Token rotation and token generation were called only ONCE (for session 1)
@@ -119,20 +120,20 @@ class AdminAuthServiceWaitReplayHijackTest {
   @DisplayName("waitForPasswordlessAuth rejects null or blank waiter secret")
   void waitFailsWhenWaiterSecretMissing() {
     Integer attemptId = 101;
-    AuthAttempt attempt = buildAttempt(attemptId, 42, null);
+    AuthAttempt attempt = buildAttempt(attemptId, 42, CHALLENGE);
     when(authAttemptRepository.findById(attemptId)).thenReturn(Optional.of(attempt));
 
     assertThrows(
         AdminAuthenticationException.class,
-        () -> adminAuthService.waitForPasswordlessAuth(attemptId, null, null));
+        () -> adminAuthService.waitForPasswordlessAuth(attemptId, CHALLENGE, null));
 
     assertThrows(
         AdminAuthenticationException.class,
-        () -> adminAuthService.waitForPasswordlessAuth(attemptId, null, ""));
+        () -> adminAuthService.waitForPasswordlessAuth(attemptId, CHALLENGE, ""));
 
     assertThrows(
         AdminAuthenticationException.class,
-        () -> adminAuthService.waitForPasswordlessAuth(attemptId, null, "   "));
+        () -> adminAuthService.waitForPasswordlessAuth(attemptId, CHALLENGE, "   "));
 
     verify(authAttemptService, never()).waitForResponse(any(), any());
   }
@@ -141,13 +142,14 @@ class AdminAuthServiceWaitReplayHijackTest {
   @DisplayName("waitForPasswordlessAuth rejects mismatched waiter secret")
   void waitFailsWhenWaiterSecretMismatched() {
     Integer attemptId = 102;
-    AuthAttempt attempt = buildAttempt(attemptId, 42, null);
+    AuthAttempt attempt = buildAttempt(attemptId, 42, CHALLENGE);
     when(authAttemptRepository.findById(attemptId)).thenReturn(Optional.of(attempt));
 
     AdminAuthenticationException ex =
         assertThrows(
             AdminAuthenticationException.class,
-            () -> adminAuthService.waitForPasswordlessAuth(attemptId, null, "tampered-secret"));
+            () ->
+                adminAuthService.waitForPasswordlessAuth(attemptId, CHALLENGE, "tampered-secret"));
 
     assertEquals("Authentication failed", ex.getMessage());
     verify(authAttemptService, never()).waitForResponse(any(), any());
@@ -189,7 +191,7 @@ class AdminAuthServiceWaitReplayHijackTest {
     Integer enrollmentId = 42;
     Integer adminId = 1;
 
-    AuthAttempt attempt = buildAttempt(attemptId, enrollmentId, null);
+    AuthAttempt attempt = buildAttempt(attemptId, enrollmentId, CHALLENGE);
     when(authAttemptRepository.findById(attemptId)).thenReturn(Optional.of(attempt));
 
     EzkeyAdmin admin = buildAdmin(adminId);
@@ -204,7 +206,7 @@ class AdminAuthServiceWaitReplayHijackTest {
     AdminAuthenticationException ex =
         assertThrows(
             AdminAuthenticationException.class,
-            () -> adminAuthService.waitForPasswordlessAuth(attemptId, null, VALID_SECRET));
+            () -> adminAuthService.waitForPasswordlessAuth(attemptId, CHALLENGE, VALID_SECRET));
 
     assertEquals("Authentication failed", ex.getMessage());
     verify(tokenRepository, never()).deactivateAllTokensForAdmin(any());
@@ -220,7 +222,7 @@ class AdminAuthServiceWaitReplayHijackTest {
     Integer enrollmentId = 42;
     EzkeyAdmin admin = new EzkeyAdmin("admin.docker", AdminType.GLOBAL_ADMIN);
     admin.setAdminId(1);
-    AuthAttempt attempt = buildAttempt(attemptId, enrollmentId, null);
+    AuthAttempt attempt = buildAttempt(attemptId, enrollmentId, CHALLENGE);
 
     when(authAttemptRepository.findById(attemptId)).thenReturn(Optional.of(attempt));
     when(adminRepository.findByEnrollmentId(enrollmentId)).thenReturn(Optional.of(admin));
@@ -230,7 +232,7 @@ class AdminAuthServiceWaitReplayHijackTest {
 
     assertThrows(
         AdminAuthenticationException.class,
-        () -> adminAuthService.waitForPasswordlessAuth(attemptId, null, VALID_SECRET));
+        () -> adminAuthService.waitForPasswordlessAuth(attemptId, CHALLENGE, VALID_SECRET));
 
     verify(authAttemptRepository, never()).markSessionIssued(eq(attemptId), any());
     verify(tokenRepository, never()).save(any());
@@ -240,14 +242,14 @@ class AdminAuthServiceWaitReplayHijackTest {
   @DisplayName("Attempt consumed by blocking login cannot be waited on subsequently")
   void blockingLoginConsumesAttemptPreventingSubsequentWait() {
     Integer attemptId = 105;
-    AuthAttempt attempt = buildAttempt(attemptId, 42, null);
+    AuthAttempt attempt = buildAttempt(attemptId, 42, CHALLENGE);
     attempt.setSessionIssuedAt(OffsetDateTime.now()); // Already marked issued by blocking login
     when(authAttemptRepository.findById(attemptId)).thenReturn(Optional.of(attempt));
 
     AdminAuthenticationException ex =
         assertThrows(
             AdminAuthenticationException.class,
-            () -> adminAuthService.waitForPasswordlessAuth(attemptId, null, VALID_SECRET));
+            () -> adminAuthService.waitForPasswordlessAuth(attemptId, CHALLENGE, VALID_SECRET));
 
     assertEquals("Authentication failed", ex.getMessage());
     verify(authAttemptService, never()).waitForResponse(any(), any());

@@ -10,7 +10,7 @@ Phase 1 seeds two representative workflows. Additional workflows are added as en
 
 | ID | Workflow | Status | Related feature |
 |----|----------|--------|-----------------|
-| `W-ui-login-passwordless` | Passwordless login with optional challenge | `implemented` | [`F-admin-ui-shell`](../../global/features-and-phases.md#f-admin-ui-shell) |
+| `W-ui-login-passwordless` | Passwordless login with a challenge code | `implemented` | [`F-admin-ui-shell`](../../global/features-and-phases.md#f-admin-ui-shell) |
 | `W-ui-integration-create` | Create an integration | `implemented` | [`F-admin-ui-workflows`](../../global/features-and-phases.md#f-admin-ui-workflows) |
 
 ---
@@ -40,11 +40,11 @@ Authenticate an operator into the Admin UI using Ezkey passwordless authenticati
 
 ### Nominal Flow
 
-1. Operator opens `/login`, enters username, optionally toggles "challenge required", submits.
-2. Admin UI calls `POST /api/v1/admin/auth/login` with `nonBlocking: true`.
-3. Admin API returns `authAttemptId`, `expiresAt`, and optionally a `challengeCode`.
-4. Admin UI renders a countdown driven by `expiresAt` and, when present, displays the challenge code zero-padded (for example `"07"`).
-5. Operator approves the request on the mobile device (matching the challenge code if requested).
+1. Operator opens `/login`, enters username, submits. There is no challenge option: every sign-in has a code (#1648).
+2. Admin UI calls `POST /api/v1/admin/auth/login`.
+3. Admin API returns `authAttemptId`, `expiresAt`, `challengeCode` and `waiterSecret`.
+4. Admin UI displays the challenge code zero-padded (for example `"07"`) and a countdown driven by `expiresAt`.
+5. Operator types that code on the mobile device and approves.
 6. Admin UI calls `POST /api/v1/admin/auth/passwordless-wait` (long-running) with `AbortController`-guarded race handling.
 7. On success, Admin UI persists the session and redirects to the dashboard.
 
@@ -56,9 +56,9 @@ sequenceDiagram
     participant device as Mobile Device
     operator->>ui: Submit username
     ui->>api: POST /admin/auth/login
-    api-->>ui: authAttemptId + expiresAt [+ challengeCode]
-    ui-->>operator: Countdown [+ challenge display]
-    operator->>device: Approve (enter challenge if required)
+    api-->>ui: authAttemptId + expiresAt + challengeCode
+    ui-->>operator: Code and countdown
+    operator->>device: Type the code, approve
     ui->>api: POST /admin/auth/passwordless-wait
     api-->>ui: Session token and adminType
     ui-->>operator: Redirect to dashboard
@@ -68,7 +68,6 @@ sequenceDiagram
 
 | Decision | Condition | Branch |
 |----------|-----------|--------|
-| Challenge requested? | `challengeRequested = true` | Display challenge code and require device-side entry. |
 | Pin username? | User toggles "remember" | Persist `ezkey_admin_username_pref` in `localStorage`. |
 
 ### Exception Paths
@@ -104,8 +103,9 @@ sequenceDiagram
 
 ### Acceptance Criteria
 
-- Login form sends `nonBlocking: true` on the initial call.
-- Challenge code, when present, is zero-padded to 2 digits via `formatChallengeCode`.
+- Login form sends the username only.
+- A refused wait (`invalid-credentials`) says the sign-in could not be completed; it never blames the username.
+- The challenge code is zero-padded to 2 digits via `formatChallengeCode`.
 - Abort handling prevents race conditions on success after expiry.
 - Session is populated exactly once; a duplicate login never overrides an existing active session without explicit logout.
 

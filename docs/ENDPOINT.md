@@ -447,34 +447,48 @@ Base URL: `http://localhost:9080/api/v1/admin/auth`
 ---
 
 #### POST /login (Passwordless)
-Authenticate admin user using Ezkey cryptographic authentication.
+Start an administrator sign-in with Ezkey cryptographic authentication.
 
-**Two Authentication Modes:**
-1. **Single-call (no challenge):** Blocking wait for device approval - convenient
-2. **Two-call (with challenge):** Returns challenge code, requires separate wait - more secure
+**One flow, two calls, always with a challenge code** (#1648): `/login` creates the attempt and
+answers at once with the code to show; the person types it on the enrolled device;
+`/passwordless-wait` waits for the device and returns the session.
 
-**Request (Single-Call Mode):**
+**Request:**
 ```http
 POST /api/v1/admin/auth/login
 Content-Type: application/json
 
 {
-  "username": "admin",
-  "challengeRequested": false
+  "username": "admin"
 }
 ```
 
-**Success Response (200 OK) - After Device Approval:**
+`challengeRequested` is still accepted and ignored (deprecated, to be removed): the server requests
+a code whatever the request or the admin's `challengeRequired` setting says. The former
+`nonBlocking` field and the blocking single-call shape are gone.
+
+**Pending Response (200 OK):**
 ```json
 {
-  "success": true,
-  "token": "ezkey_abc123def456...",
-  "adminType": "GLOBAL_ADMIN",
+  "success": false,
+  "status": "pending",
+  "authAttemptId": 123,
+  "challengeCode": 42,
+  "waiterSecret": "xK8_j9L2mNp...",
   "username": "admin",
-  "expiresAt": "2025-10-04T10:00:00Z",
-  "message": "Authentication successful"
+  "adminType": "GLOBAL_ADMIN",
+  "expiresAt": "2025-10-04T10:05:00Z",
+  "message": "Challenge verification required. Enter code 42 on your device, then call /passwordless-wait."
 }
 ```
+
+**Pending `expiresAt`:** Matches the stored authentication attempt’s expiry (`ezkey.core.auth-attempt.ttl-seconds`, default 120 seconds). Use it for countdown timers; it is not a fixed five-minute window.
+
+**Audit (pending):** Ezkey records `event_action` `login_mfa_requested` with **SUCCESS** (MFA request created — not a full session yet), carrying the `authAttemptId` of the response (#1477). Legacy rows may show `login_pending`; see [AUDIT_ADMIN_LOGIN_ACTIONS.md](AUDIT_ADMIN_LOGIN_ACTIONS.md).
+
+**Unknown or ineligible usernames** receive an indistinguishable pending response (a decoy) that never yields a session.
+
+**Failure Responses:** RFC 9457 Problem Details: 400 validation, 401 generic authentication failure, 429 rate limit or enrollment cooldown, 500.
 
 **Browser session cookie mode (`ezkey.admin.auth.browser-session-cookie-enabled=true`):** the
 JSON body **omits** `token`. The session arrives in the HttpOnly cookie `EZKEY_ADMIN_SESSION`
@@ -618,9 +632,9 @@ See [AUDIT_LOG_INTEGRITY.md](AUDIT_LOG_INTEGRITY.md) for integrity verification,
 ---
 
 **Security Notes:**
-- **No passwords** - phishing resistant, cannot be stolen
+- **No passwords** - nothing to steal from the server database
 - Device-bound credentials (private key never leaves device)
-- Optional challenge code for high-security scenarios
+- Challenge code on every sign-in: the person types the code from their own screen (it counters reflex approval, not real-time proxy phishing; see [SECURITY_POSTURE.md](SECURITY_POSTURE.md) § Challenge-code direction)
 - Session token lifetime is **2 hours, sliding**: each validated request pushes `expiresAt` to now + 2 h (`ezkey.admin.token.expiration-hours`, default `2`). Recovery and activation tokens never slide (SEC-021). (#1477)
 - Cryptographic signatures prevent forgery
 - IP-based rate limiting prevents brute force attacks
@@ -628,9 +642,9 @@ See [AUDIT_LOG_INTEGRITY.md](AUDIT_LOG_INTEGRITY.md) for integrity verification,
 ---
 
 #### POST /passwordless-wait (Two-Step Flow)
-Wait for device approval in challenge-based or non-blocking authentication.
+Second call of a sign-in: wait for the device and receive the session.
 
-**Usage:** After receiving `authAttemptId`, optional `challengeCode`, and `waiterSecret` capability from `/login`, call this endpoint to wait for device approval.
+**Usage:** Send the `authAttemptId`, `challengeCode` and `waiterSecret` returned by `/login`. All three are required; a missing `challengeCode` is a 400 validation error, for a real account and a decoy alike (#1648).
 
 **Request:**
 ```http
@@ -668,7 +682,7 @@ Errors use `Content-Type: application/problem+json` (or JSON with the same field
 | 400 | `.../authentication/auth-rejected` | Authentication Rejected |
 | 400 | `.../authentication/auth-expired` | Authentication Expired |
 | 400 | `.../authentication/challenge-mismatch` | Challenge Mismatch (the device signed, but the code entered on it did not match; attempt is terminal `INVALID`, start a new sign-in; replaces `invalid-signature`, #1465) |
-| 401 | `.../authentication/invalid-credentials` | Authentication failed (invalid/missing waiter secret, `challengeCode` in the request missing or not matching the attempt, or attempt already consumed) |
+| 401 | `.../authentication/invalid-credentials` | Authentication failed (invalid/missing waiter secret, `challengeCode` in the request not matching the attempt, or attempt already consumed) |
 | 408 | `.../authentication/auth-timeout` | Authentication Timeout |
 | 429 | `.../admin/rate-limit-exceeded` | Too many requests (rate-limit filter, `Retry-After` until refill; or concurrent wait cap, `Retry-After: 5`, #1603) |
 

@@ -268,137 +268,72 @@ public class AdminAuthController {
    * <p>This endpoint implements Ezkey's passwordless authentication for administrators using
    * device-based cryptographic signing. It follows RFC 9457 (Problem Details) for error responses.
    *
-   * <p><b>Authentication Flows:</b>
-   *
-   * <ul>
-   *   <li><b>Single-call (blocking):</b> Returns bearer token immediately after device approval
-   *       (HTTP 200) - suitable for interactive flows where device is available immediately
-   *   <li><b>Two-call (challenge-based):</b> Returns authAttemptId and challengeCode with status
-   *       "pending" (HTTP 200), requires separate /passwordless-wait call - suitable for showing
-   *       user a display code while waiting for device
-   * </ul>
+   * <p><b>Flow:</b> two calls, always with a challenge code (#1648). This call creates the attempt
+   * and returns status "pending" with {@code authAttemptId}, {@code challengeCode} and {@code
+   * waiterSecret}. The person types the code on the enrolled device; {@code /passwordless-wait}
+   * then waits for the device and returns the bearer token.
    *
    * <p><b>Security Features:</b>
    *
    * <ul>
    *   <li>Passwordless: No passwords stored, uses device-based cryptography only
    *   <li>Rate Limiting: IP-based rate limiting to prevent brute force (applied at controller)
-   *   <li>Challenge Security: Optional display code prevents enumeration attacks on authAttemptId
+   *   <li>Challenge code: required on every sign-in, whatever the request or the stored flags say
    *   <li>Audit Logging: All login attempts (success and failure) are logged
    * </ul>
    *
-   * <p><b>Error Codes (RFC 9457):</b>
-   *
-   * <ul>
-   *   <li><b>401 Unauthorized:</b>
-   *       <ul>
-   *         <li>{@code https://ezkey.io/problems/authentication/invalid-credentials} - A later
-   *             authentication state check failed (generic message). Unknown or ineligible
-   *             usernames receive an indistinguishable decoy pending response.
-   *       </ul>
-   *   <li><b>400 Bad Request:</b>
-   *       <ul>
-   *         <li>{@code https://ezkey.io/problems/authentication/auth-expired} - Authentication
-   *             attempt superseded or expired before device response
-   *         <li>{@code https://ezkey.io/problems/authentication/auth-rejected} - Device explicitly
-   *             rejected the authentication request
-   *         <li>{@code https://ezkey.io/problems/authentication/challenge-mismatch} - The code
-   *             entered on the device did not match (attempt ended INVALID)
-   *       </ul>
-   *   <li><b>408 Request Timeout:</b>
-   *       <ul>
-   *         <li>{@code https://ezkey.io/problems/authentication/auth-timeout} - No device response
-   *             within the wait window (aligned with auth attempt TTL, maximum 300 seconds)
-   *       </ul>
-   * </ul>
-   *
-   * <p><b>Example Success Response (HTTP 200):</b>
-   *
-   * <pre>{@code
-   * {
-   * "status": "approved",
-   * "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-   * "expiresAt": "2026-02-12T12:57:19-05:00",
-   * "success": true
-   * }
-   * }</pre>
+   * <p>Unknown or ineligible usernames receive an indistinguishable decoy pending response.
    *
    * <p><b>Example Pending Response (HTTP 200):</b>
    *
    * <pre>{@code
    * {
    * "status": "pending",
-   * "authAttemptId": "uuid-here",
-   * "challengeCode": "ABCD-1234",
+   * "authAttemptId": 123,
+   * "challengeCode": 42,
    * "success": false
    * }
    * }</pre>
    *
-   * @param request the login request containing username and optional flow configuration flags
+   * @param request the login request containing the username
    * @param httpRequest the HTTP servlet request for client IP extraction and audit logging
-   * @return ResponseEntity containing authentication response with bearer token or challenge info
-   *     (HTTP 200) on success, or error response (HTTP 400-408) on failure via
+   * @return ResponseEntity containing the pending response (HTTP 200), or an error response via
    *     GlobalExceptionHandler
-   * @throws AdminAuthenticationException (401) if a later authentication state check fails
-   * @throws AdminAuthenticationExpiredException (400) if auth attempt is superseded or expired
-   * @throws AdminAuthenticationRejectedException (400) if device rejects authentication
-   * @throws AdminChallengeMismatchException (400) if the code entered on the device did not match
-   * @throws AdminAuthenticationTimeoutException (408) if no device response within timeout
-   * @throws AdminWaitCapExceededException (429) if too many waits are in progress
    * @since 2025
    */
   @Operation(
       summary = "Authenticate administrator with passwordless Ezkey MFA",
       description =
           "Passwordless authentication for administrators using device-based cryptography. "
-              + "Supports single-call (blocking) or two-call (challenge) flows. "
-              + "Returns bearer token on success, or challenge info for two-step authentication. "
+              + "Creates a pending sign-in with a challenge code and returns at once; call "
+              + "/passwordless-wait to complete it. "
               + "Rate limiting applied per IP. Errors follow RFC 9457 Problem Details format.")
   @ApiResponses(
       value = {
         @ApiResponse(
             responseCode = "200",
             description =
-                "Authentication successful or pending. If status='approved', bearer token is"
-                    + " present. If status='pending', authAttemptId and waiter capability are"
-                    + " present for the two-call flow. Unknown/ineligible usernames receive"
-                    + " a non-working decoy with the same public shape."),
-        @ApiResponse(
-            responseCode = "400",
-            description =
-                "Bad Request - Authentication failed with temporal issues (expired, rejected,"
-                    + " challenge mismatch on device). Returns RFC 9457 ProblemDetail with specific"
-                    + " error type URI."),
+                "Sign-in pending: authAttemptId, challengeCode and waiter capability are present."
+                    + " Unknown/ineligible usernames receive a non-working decoy with the same"
+                    + " public shape."),
+        @ApiResponse(responseCode = "400", description = "Bad Request - Validation error"),
         @ApiResponse(
             responseCode = "401",
-            description =
-                "Unauthorized - A later authentication state check failed (generic message)."),
-        @ApiResponse(
-            responseCode = "408",
-            description =
-                "Request Timeout - No device response within the wait window (aligned with auth"
-                    + " attempt TTL, maximum 300 seconds). "
-                    + "Returns RFC 9457 ProblemDetail: type='...auth-timeout'"),
+            description = "Unauthorized - An authentication state check failed (generic message)."),
         @ApiResponse(
             responseCode = "429",
             description =
                 "Too Many Requests - Rate limit exceeded for this IP address (applies after 10"
-                    + " failed attempts in 15 minutes), or too many blocking waits in progress"
-                    + " (globally or for this IP). Both return RFC 9457 ProblemDetail:"
-                    + " type='...rate-limit-exceeded', and set Retry-After."),
+                    + " failed attempts in 15 minutes), or sign-in paused by the enrollment"
+                    + " cooldown. RFC 9457 ProblemDetail with Retry-After."),
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
       })
   @PostMapping("/login")
   public ResponseEntity<AdminLoginResponseDto> login(
-      @Valid @RequestBody AdminLoginRequestDto request,
-      HttpServletRequest httpRequest,
-      HttpServletResponse httpResponse) {
+      @Valid @RequestBody AdminLoginRequestDto request, HttpServletRequest httpRequest) {
     long start = loginResponseFloor.start();
-    // The wait cap is decided on the request shape and IP before any username lookup, so its
-    // refusal is the same for a decoy and a real account, and waits out the same floor (#1603)
-    try (AdminWaitLimiter.Permit waitSlot =
-        waitLimiter.acquireForLogin(request, ClientContext.from(httpRequest).clientIp())) {
-      return authenticateAndAudit(request, httpRequest, httpResponse);
+    try {
+      return authenticateAndAudit(request, httpRequest);
     } finally {
       // Real and decoy logins answer after the same floor, success and errors alike (#1586 R4)
       loginResponseFloor.pad(start);
@@ -406,9 +341,7 @@ public class AdminAuthController {
   }
 
   private ResponseEntity<AdminLoginResponseDto> authenticateAndAudit(
-      AdminLoginRequestDto request,
-      HttpServletRequest httpRequest,
-      HttpServletResponse httpResponse) {
+      AdminLoginRequestDto request, HttpServletRequest httpRequest) {
     logger.info(
         "🌐 Login request received for username: {}",
         LogSanitizer.sanitizeForLog(request.username()));
@@ -421,70 +354,33 @@ public class AdminAuthController {
 
     // Call service - will throw specific exceptions on error (caught by
     // GlobalExceptionHandler)
-    AdminLoginResponseDto response;
     AtomicBoolean decoy = new AtomicBoolean();
-    try {
-      response =
-          authService.authenticate(
-              request,
-              reason -> {
-                decoy.set(true);
-                auditLogService.log(
-                    AuditHelper.createAdminAudit(
-                            context,
-                            EventType.ADMIN_LOGIN,
-                            AdminAuditConstants.LOGIN_REFUSED_BEFORE_MFA,
-                            adminTenantId)
-                        .eventStatus(EventStatus.FAILURE)
-                        .adminId(resolveAdminId(request.username()))
-                        .errorMessage("Login refused before MFA: " + reason)
-                        .eventDetails("Username: " + request.username())
-                        .build());
-              });
-    } catch (AdminSessionIssuanceRefusedException e) {
-      auditLogService.log(
-          AuditHelper.createAdminAudit(
-                  context,
-                  EventType.ADMIN_LOGIN,
-                  AdminAuditConstants.LOGIN_SESSION_ISSUANCE_REFUSED,
-                  adminTenantId)
-              .eventStatus(EventStatus.FAILURE)
-              .adminId(resolveAdminId(request.username()))
-              .errorMessage(issuanceRefusedMessage(e))
-              .build());
-      throw e;
-    }
+    AdminLoginResponseDto response =
+        authService.authenticate(
+            request,
+            reason -> {
+              decoy.set(true);
+              auditLogService.log(
+                  AuditHelper.createAdminAudit(
+                          context,
+                          EventType.ADMIN_LOGIN,
+                          AdminAuditConstants.LOGIN_REFUSED_BEFORE_MFA,
+                          adminTenantId)
+                      .eventStatus(EventStatus.FAILURE)
+                      .adminId(resolveAdminId(request.username()))
+                      .errorMessage("Login refused before MFA: " + reason)
+                      .eventDetails("Username: " + request.username())
+                      .build());
+            });
 
-    // Check for successful login outcome
-    if (response.success()) {
-      logger.info(
-          "✅ Login successful for username: {} from IP: {}",
-          LogSanitizer.sanitizeForLog(request.username()),
-          LogSanitizer.sanitizeForLog(context.clientIp()));
+    logger.info(
+        "⏳ Login pending (challenge code) for username: {} from IP: {}",
+        LogSanitizer.sanitizeForLog(request.username()),
+        LogSanitizer.sanitizeForLog(context.clientIp()));
 
-      // Record successful attempt for rate limiting
-      rateLimitFilter.recordSuccessfulAttempt(context.clientIp());
+    rateLimitFilter.recordSuccessfulAttempt(context.clientIp());
 
-      auditLogService.log(
-          AuditHelper.createAdminAudit(
-                  context, EventType.ADMIN_LOGIN, AdminAuditConstants.LOGIN_SUCCESS, adminTenantId)
-              .eventStatus(EventStatus.SUCCESS)
-              .adminId(resolveAdminId(request.username()))
-              .eventDetails("Username: " + request.username())
-              .build());
-
-      return ResponseEntity.ok(wrapWithSessionCookie(response, httpResponse));
-    } else if ("pending".equals(response.status())) {
-      logger.info(
-          "⏳ Login pending (challenge required) for username: {} from IP: {}",
-          LogSanitizer.sanitizeForLog(request.username()),
-          LogSanitizer.sanitizeForLog(context.clientIp()));
-
-      rateLimitFilter.recordSuccessfulAttempt(context.clientIp());
-
-      if (decoy.get()) {
-        return ResponseEntity.ok(response);
-      }
+    if (!decoy.get()) {
       auditLogService.log(
           AuditHelper.createAdminAudit(
                   context,
@@ -496,26 +392,8 @@ public class AdminAuthController {
               .authAttemptId(response.authAttemptId())
               .eventDetails("Username: " + request.username() + ", MFA request created")
               .build());
-
-      return ResponseEntity.ok(response);
-    } else {
-      logger.error(
-          "❌ Unexpected login response status: {} for username: {}",
-          LogSanitizer.sanitizeForLog(response.status()),
-          LogSanitizer.sanitizeForLog(request.username()));
-
-      rateLimitFilter.recordFailedAttempt(context.clientIp());
-
-      auditLogService.log(
-          AuditHelper.createAdminAudit(
-                  context, EventType.ADMIN_LOGIN, AdminAuditConstants.LOGIN_FAILURE, adminTenantId)
-              .eventStatus(EventStatus.FAILURE)
-              .adminId(resolveAdminId(request.username()))
-              .errorMessage("Unexpected response status: " + response.status())
-              .build());
-
-      throw new IllegalStateException("Unexpected authentication response: " + response.status());
     }
+    return ResponseEntity.ok(response);
   }
 
   /**
@@ -612,25 +490,9 @@ public class AdminAuthController {
   /**
    * Wait for passwordless authentication completion.
    *
-   * <p>This endpoint handles the polling/waiting phase of two-call passwordless authentication
-   * flows. It is called after the client receives an authAttemptId from /login endpoint.
-   *
-   * <p><b>Supported Flows:</b>
-   *
-   * <ul>
-   *   <li><b>Challenge Flow:</b> When challengeRequested=true in /login call
-   *       <ul>
-   *         <li>Client receives authAttemptId and challengeCode from /login
-   *         <li>Client displays challengeCode to user (user approves on device)
-   *         <li>Client calls /passwordless-wait with both authAttemptId and challengeCode
-   *       </ul>
-   *   <li><b>Non-Blocking Flow:</b> When nonBlocking=true in /login call
-   *       <ul>
-   *         <li>Client receives authAttemptId from /login (no challenge code)
-   *         <li>Assumes device response already validated during /login
-   *         <li>Client calls /passwordless-wait with only authAttemptId (no challengeCode)
-   *       </ul>
-   * </ul>
+   * <p>The second call of a sign-in: the client received {@code authAttemptId}, {@code
+   * challengeCode} and {@code waiterSecret} from {@code /login}, shows the code to the person who
+   * types it on the device, and calls this endpoint with all three.
    *
    * <p><b>Polling Behavior:</b>
    *
@@ -644,21 +506,11 @@ public class AdminAuthController {
    *       408 may occur while the attempt row is still valid)
    * </ul>
    *
-   * <p><b>Security (Challenge Flow):</b>
-   *
-   * <ul>
-   *   <li>challengeCode is cryptographically verified against stored value
-   *   <li>Verification prevents enumeration attacks on authAttemptId values
-   *   <li>Only clients that received the original challenge can proceed
-   * </ul>
-   *
    * <p><b>Error Codes (RFC 9457):</b>
    *
    * <ul>
    *   <li><b>400 Bad Request:</b>
    *       <ul>
-   *         <li>{@code https://ezkey.io/problems/authentication/invalid-credentials} - Invalid
-   *             challenge code
    *         <li>{@code https://ezkey.io/problems/authentication/auth-expired} - Authentication
    *             attempt superseded or expired
    *         <li>{@code https://ezkey.io/problems/authentication/auth-rejected} - Device rejected
@@ -666,6 +518,9 @@ public class AdminAuthController {
    *         <li>{@code https://ezkey.io/problems/authentication/challenge-mismatch} - The code
    *             entered on the device did not match (attempt ended INVALID)
    *       </ul>
+   *   <li><b>401 Unauthorized:</b> {@code
+   *       https://ezkey.io/problems/authentication/invalid-credentials} - wrong waiter secret or
+   *       challenge code, or attempt already consumed
    *   <li><b>408 Request Timeout:</b>
    *       <ul>
    *         <li>{@code https://ezkey.io/problems/authentication/auth-timeout} - No device response
@@ -673,7 +528,7 @@ public class AdminAuthController {
    *       </ul>
    * </ul>
    *
-   * @param request the wait request containing authAttemptId and optional challengeCode
+   * @param request the wait request containing authAttemptId, challengeCode and waiterSecret
    * @param httpRequest the HTTP servlet request for audit logging (client IP, user agent)
    * @return ResponseEntity with bearer token on success (HTTP 200)
    * @throws AdminAuthenticationException (401) if challenge code is invalid
@@ -687,9 +542,9 @@ public class AdminAuthController {
   @Operation(
       summary = "Wait for passwordless authentication device response",
       description =
-          "Polls for passwordless authentication completion in two-call flows. "
+          "Second call of a passwordless sign-in. "
               + "Blocks for up to the wait window aligned with auth attempt TTL (capped at 300s). "
-              + "Supports both challenge-based (with display code) and non-blocking flows. "
+              + "Requires the challenge code returned by /login. "
               + "Errors follow RFC 9457 Problem Details format.")
   @ApiResponses(
       value = {
