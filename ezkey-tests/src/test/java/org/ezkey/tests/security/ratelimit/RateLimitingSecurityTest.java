@@ -78,7 +78,6 @@ public class RateLimitingSecurityTest extends AbstractSecurityTest {
       for (int i = 0; i < 10; i++) {
         Map<String, Object> request = new HashMap<>();
         request.put("enrollmentId", enrollmentId);
-        request.put("challengeRequested", false);
 
         Response response =
             given()
@@ -109,8 +108,7 @@ public class RateLimitingSecurityTest extends AbstractSecurityTest {
   }
 
   private Integer createVerifiedEnrollment(Integer integrationId, String adminToken) {
-    Integer enrollmentId =
-        testDataFactory.createEnrollment(integrationId, "RateLimit Test Device", false);
+    Integer enrollmentId = testDataFactory.createEnrollment(integrationId, "RateLimit Test Device");
 
     Response enrollmentResponse =
         given()

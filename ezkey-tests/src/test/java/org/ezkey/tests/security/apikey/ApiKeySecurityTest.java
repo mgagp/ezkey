@@ -156,7 +156,6 @@ public class ApiKeySecurityTest extends AbstractSecurityTest {
       // Create auth attempt with API key on Integration API (canonical M2M surface)
       Map<String, Object> request = new HashMap<>();
       request.put("enrollmentId", enrollmentId);
-      request.put("challengeRequested", false);
 
       configureForIntegrationApi(dockerStackConfig);
       Response response =
@@ -194,7 +193,6 @@ public class ApiKeySecurityTest extends AbstractSecurityTest {
 
       Map<String, Object> request = new HashMap<>();
       request.put("enrollmentId", enrollmentId);
-      request.put("challengeRequested", false);
 
       configureForAdminApi(dockerStackConfig);
       Response response =
@@ -292,9 +290,7 @@ public class ApiKeySecurityTest extends AbstractSecurityTest {
             .timeout(Duration.ofSeconds(30))
             .header("Authorization", authHeader)
             .header("Content-Type", "application/json")
-            .POST(
-                HttpRequest.BodyPublishers.ofString(
-                    "{\"enrollmentId\":" + enrollmentId + ",\"challengeRequested\":false}"))
+            .POST(HttpRequest.BodyPublishers.ofString("{\"enrollmentId\":" + enrollmentId + "}"))
             .build();
     HttpResponse<String> response = client.send(create, HttpResponse.BodyHandlers.ofString());
     assertThat(response.statusCode()).as("create auth attempt").isEqualTo(201);
@@ -311,8 +307,7 @@ public class ApiKeySecurityTest extends AbstractSecurityTest {
    * @return Enrollment ID of the verified enrollment
    */
   private Integer createVerifiedEnrollment(Integer integrationId, String adminToken) {
-    Integer enrollmentId =
-        testDataFactory.createEnrollment(integrationId, "API Key Test Device", false);
+    Integer enrollmentId = testDataFactory.createEnrollment(integrationId, "API Key Test Device");
 
     Response enrollmentResponse =
         given()

@@ -55,7 +55,7 @@ public class EnrollmentExpirationSecurityTest extends AbstractSecurityTest {
     int integrationId = testDataFactory.createIntegration();
     int enrollmentId =
         testDataFactory.createEnrollment(
-            integrationId, "ExpirationTest-" + System.currentTimeMillis(), false);
+            integrationId, "ExpirationTest-" + System.currentTimeMillis());
 
     Response enrollmentResponse =
         given()
@@ -116,7 +116,7 @@ public class EnrollmentExpirationSecurityTest extends AbstractSecurityTest {
     int integrationId = testDataFactory.createIntegration();
     int enrollmentId =
         testDataFactory.createEnrollment(
-            integrationId, "ExpirationVerifyTest-" + System.currentTimeMillis(), false);
+            integrationId, "ExpirationVerifyTest-" + System.currentTimeMillis());
 
     Response enrollmentResponse =
         given()

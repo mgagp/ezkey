@@ -397,7 +397,7 @@ public class AuditLogTenantVisibilityTest extends AbstractSecurityTest {
    */
   private Integer createVerifiedEnrollment(Integer integrationId, String bearerToken) {
     Integer enrollmentId =
-        testDataFactory.createEnrollment(integrationId, "AuditVis " + uniqueSuffix, false);
+        testDataFactory.createEnrollment(integrationId, "AuditVis " + uniqueSuffix);
 
     Response enrollmentResponse =
         given()
@@ -468,7 +468,6 @@ public class AuditLogTenantVisibilityTest extends AbstractSecurityTest {
   private Integer createAuthAttemptWithToken(Integer enrollmentId, String bearerToken) {
     Map<String, Object> request = new HashMap<>();
     request.put("enrollmentId", enrollmentId);
-    request.put("challengeRequested", false);
 
     Response response =
         given()

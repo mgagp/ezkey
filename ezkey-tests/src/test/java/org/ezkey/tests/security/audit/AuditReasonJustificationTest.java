@@ -215,7 +215,7 @@ public class AuditReasonJustificationTest extends AbstractSecurityTest {
 
     Integer integrationId = testDataFactory.createIntegration();
     Integer enrollmentId =
-        testDataFactory.createEnrollment(integrationId, "Reason guard test device", false);
+        testDataFactory.createEnrollment(integrationId, "Reason guard test device");
 
     Response response =
         given()

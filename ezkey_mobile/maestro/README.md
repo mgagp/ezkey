@@ -24,7 +24,7 @@ debug APK (`ezkey_mobile/scripts/build-install-debug-clean.sh`, F2a flags in `.e
 
 ```bash
 ./ezkey-tests/scripts/run-mobile-real-device.sh --bootstrap-f2a --auth-url http://localhost:8080 \
-  --scenarios approve,approve-challenge,deny,skip-consume --iterations 4 --seed 7
+  --scenarios approve,deny,skip-consume --iterations 4 --seed 7
 ```
 
 Maven profile: `-P mobile-real-device-tests` (excluded from default Surefire).
@@ -77,11 +77,7 @@ Each run **stops and relaunches** the app (`stopApp: true`) so Maestro always st
 
 ## Pending auth attempt
 
-Before running a flow, queue an auth attempt for that enrollment **without** a 2-digit challenge when using `flows/pilot_pending_respond.yaml`:
-
-- Admin API `POST /auth-attempts` with `challengeRequested: false`, or equivalent operator path.
-
-If the enrollment requires a challenge (`challengeRequested: true`), use `flows/pilot_pending_respond_with_challenge.yaml` and pass **`CHALLENGE_CODE`** (two digits, e.g. `export CHALLENGE_CODE=42`) to the runner script. The code must match what the Admin UI shows for that auth attempt. The flow uses **`tapOn` the `challengeDigits` control with `point: "50%,50%"`** so the gesture hits the full-area hidden `TextInput` overlay (React Native often does **not** expose a separate `EditText` `resource-id` in the hierarchy). After `inputText`, it waits, then **taps `attemptScroll` near the top** to blur the field before **Approve** (`point` + `retryTapIfNoChange`). The hook also calls **`Keyboard.dismiss()`** when respond starts. Reinstall the debug APK after changing `PinCodeInput` / Pending auth / `usePendingAuth`.
+Every auth attempt carries a challenge code. Queue one for that enrollment, then pass **`CHALLENGE_CODE`** (two digits, e.g. `export CHALLENGE_CODE=42`) to the runner script for `flows/pilot_pending_respond.yaml`. The code must match what the Admin UI shows for that auth attempt. The flow uses **`tapOn` the `challengeDigits` control with `point: "50%,50%"`** so the gesture hits the full-area hidden `TextInput` overlay (React Native often does **not** expose a separate `EditText` `resource-id` in the hierarchy). After `inputText`, it waits, then **taps `attemptScroll` near the top** to blur the field before **Approve** (`point` + `retryTapIfNoChange`). The hook also calls **`Keyboard.dismiss()`** when respond starts. Reinstall the debug APK after changing `PinCodeInput` / Pending auth / `usePendingAuth`.
 
 After a failed run, search the Maestro log or a UI dump for these ids: if **`ezkey.e2e.pendingAuth.globalErrorState`** appears, the app stayed on Pending auth with **`respond` or verification** failure; if **`ezkey.e2e.pendingAuth.respondInFlight`** stays visible for the whole timeout, the **`respond` HTTP** call may be hanging; if **`ezkey.e2e.enrollmentDetail.screen`** appears without **`checkPending`**, something else is wrong with layout.
 
@@ -164,9 +160,8 @@ If **Settings → Security** uses a protected mode in which the app requests bio
 
 | File | Purpose |
 | --- | --- |
-| `flows/pilot_pending_respond.yaml` | Home → detail → check pending → approve (no challenge input). |
-| `flows/pilot_pending_respond_with_challenge.yaml` | Same, plus 2-digit challenge entry. |
-| `flows/pilot_pending_deny.yaml` | Home → detail → check pending → deny (no challenge). |
+| `flows/pilot_pending_respond.yaml` | Home → detail → check pending → type the code → approve. |
+| `flows/pilot_pending_deny.yaml` | Home → detail → check pending → deny (no code needed). |
 | `flows/pilot_home_enrollment_visible.yaml` | Preflight: Home row for `ENROLLMENT_ID` is visible. |
 | `flows/pilot_enrollment_seed_bypass.yaml` | Home → wizard → controlled test seed (F2a) to reach verify stage without camera scan. |
 | `flows/pilot_enrollment_seed_bypass_visibility.yaml` | Home → wizard; asserts controlled bypass entry is visible (does **not** type a seed). |
@@ -238,7 +233,7 @@ export ENROLLMENT_ID=123   # required
 Optional:
 
 ```bash
-export CHALLENGE_CODE=42   # selects challenge flow when set
+export CHALLENGE_CODE=42   # required to approve
 export FLOW=/path/to/custom.yaml
 export REPORT_DIR=./maestro/reports
 export MAESTRO_VERBOSE=0   # disable maestro --verbose (quieter)
@@ -273,7 +268,7 @@ Interim PowerShell (`run-mobile-test-campaign.ps1`, `run-mobile-churn-no-recover
 
 ## `ezkey-tests` touchpoints
 
-- **`TestDataFactory#createAuthAttempt`** — programmatic queue via Admin API (`challengeRequested` flag).
+- **`TestDataFactory#createAuthAttempt`** — programmatic queue via Admin API.
 - **`OperationalChurnTest`** — full bind/verify/pending/respond churn pattern against the Docker stack (reference for steady-state semantics, not a substitute for Maestro UI driving the phone).
 
 Bootstrap admin tokens are typically cached under **`ezkey-tests/.ezkey-test/bootstrap-credentials.json`** after stack bootstrap (see `ezkey-tests/README.md`).

@@ -59,7 +59,7 @@ public class EnrollmentUniquenessIntegrationTest extends AbstractSecurityTest {
 
     // Setup: Create integration and verify an enrollment
     Integer integrationId = testDataFactory.createIntegration();
-    Integer enrollmentId1 = testDataFactory.createEnrollment(integrationId, "Test Device", false);
+    Integer enrollmentId1 = testDataFactory.createEnrollment(integrationId, "Test Device");
     // Verify the enrollment (simulate mobile device verification)
     // Note: In a real scenario, this would go through bind + verify flow
     // For this test, we'll directly update the database to VERIFIED status
@@ -110,7 +110,7 @@ public class EnrollmentUniquenessIntegrationTest extends AbstractSecurityTest {
 
     // Setup: Create integration and verify an enrollment, then deactivate it
     Integer integrationId = testDataFactory.createIntegration();
-    Integer enrollmentId1 = testDataFactory.createEnrollment(integrationId, "Test Device", false);
+    Integer enrollmentId1 = testDataFactory.createEnrollment(integrationId, "Test Device");
     databaseHelper.executeUpdate(
         "UPDATE ezkey_enrollment SET enrollment_status = 'VERIFIED', enrollment_active = false"
             + " WHERE enrollment_id = "
@@ -209,7 +209,7 @@ public class EnrollmentUniquenessIntegrationTest extends AbstractSecurityTest {
 
     // Setup: Create integration and verify an enrollment
     Integer integrationId = testDataFactory.createIntegration();
-    Integer enrollmentId1 = testDataFactory.createEnrollment(integrationId, "Test Device", false);
+    Integer enrollmentId1 = testDataFactory.createEnrollment(integrationId, "Test Device");
     databaseHelper.executeUpdate(
         "UPDATE ezkey_enrollment SET enrollment_status = 'VERIFIED', enrollment_active = true WHERE"
             + " enrollment_id = "
@@ -474,7 +474,7 @@ public class EnrollmentUniquenessIntegrationTest extends AbstractSecurityTest {
 
     // Setup: Create integration and verify an enrollment
     Integer integrationId = testDataFactory.createIntegration();
-    Integer enrollmentId1 = testDataFactory.createEnrollment(integrationId, "Test Device", false);
+    Integer enrollmentId1 = testDataFactory.createEnrollment(integrationId, "Test Device");
     databaseHelper.executeUpdate(
         "UPDATE ezkey_enrollment SET enrollment_status = 'VERIFIED', enrollment_active = true WHERE"
             + " enrollment_id = "
@@ -581,8 +581,8 @@ public class EnrollmentUniquenessIntegrationTest extends AbstractSecurityTest {
     // Setup: two invitations with the same name (allowed while both are CREATED), then the
     // first one is verified and deactivated
     Integer integrationId = testDataFactory.createIntegration();
-    Integer enrollmentId1 = testDataFactory.createEnrollment(integrationId, "Test Device", false);
-    Integer enrollmentId2 = testDataFactory.createEnrollment(integrationId, "Test Device", false);
+    Integer enrollmentId1 = testDataFactory.createEnrollment(integrationId, "Test Device");
+    Integer enrollmentId2 = testDataFactory.createEnrollment(integrationId, "Test Device");
     databaseHelper.executeUpdate(
         "UPDATE ezkey_enrollment SET enrollment_status = 'VERIFIED', enrollment_active = false"
             + " WHERE enrollment_id = "
@@ -643,7 +643,7 @@ public class EnrollmentUniquenessIntegrationTest extends AbstractSecurityTest {
 
     // Setup: Create integration and verify an enrollment
     Integer integrationId = testDataFactory.createIntegration();
-    Integer enrollmentId1 = testDataFactory.createEnrollment(integrationId, "Test Device", false);
+    Integer enrollmentId1 = testDataFactory.createEnrollment(integrationId, "Test Device");
     databaseHelper.executeUpdate(
         "UPDATE ezkey_enrollment SET enrollment_status = 'VERIFIED', enrollment_active = true WHERE"
             + " enrollment_id = "

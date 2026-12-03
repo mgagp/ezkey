@@ -40,7 +40,6 @@ abstract class AbstractQrDeliveryFunctionalTest extends AbstractSecurityTest {
     Map<String, Object> body = new HashMap<>();
     body.put("integrationId", integrationId);
     body.put("name", "delivery-" + shortId());
-    body.put("authAttemptChallengeRequired", false);
     if (contactEmail != null) {
       body.put("contactEmail", contactEmail);
     }

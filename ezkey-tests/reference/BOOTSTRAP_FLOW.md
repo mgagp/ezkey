@@ -235,8 +235,7 @@ never present in Admin API logs; they come from the volume credentials file.
 **Request Body**:
 ```json
 {
-  "username": "admin.docker",
-  "challengeRequested": true
+  "username": "admin.docker"
 }
 ```
 
@@ -330,8 +329,7 @@ never present in Admin API logs; they come from the volume credentials file.
 {
   "authAttemptId": 1,
   "authAttemptProofToken": "eyJhbGciOiJSUzI1NiJ9...",
-  "authAttemptProofTokenSignedByIntegration": "xyz789...",
-  "authAttemptChallengeRequired": true
+  "authAttemptProofTokenSignedByIntegration": "xyz789..."
 }
 ```
 
