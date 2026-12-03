@@ -37,6 +37,7 @@ Each decision is recorded with enough context to be understood years later: why 
 | [ADR-0018](#adr-0018--connector-spi-for-external-services) | Connector SPI for external services | accepted | 2026-11-05 |
 | [ADR-0019](#adr-0019--enrollment-invitation-is-the-proof-token) | Enrollment invitation is the proof token | accepted | 2026-11-08 |
 | [ADR-0020](#adr-0020--database-errors-reach-the-api-through-three-paths-not-a-code-table) | Database errors reach the API through three paths, not a code table | accepted | 2026-11-26 |
+| [ADR-0021](#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist) | The challenge code selects the attempt; attempts coexist | accepted | 2026-12-02 |
 
 ## ADR-0001 — Backend-first cryptographic protocol
 
@@ -1454,3 +1455,145 @@ code and to each case observed in the field, one at a time. Existing code is not
 - ADR-0003 (RFC 9457 error contract).
 - [Stabilization lesson 7](hygiene/stabilization-lessons/README.md#design) (a caught database error
   does not recover the transaction).
+
+## ADR-0021 — The challenge code selects the attempt; attempts coexist
+
+### Metadata
+
+- **ID:** ADR-0021.
+- **Date:** 2026-12-02.
+- **Status:** accepted by Marc in #1646.
+- **Scope:** global (Auth API pending and respond, attempt creation in core, Admin API sign-in,
+  Integration API create, mobile app, Demo Device, SDKs, connectors).
+- **Owners:** Platform architecture, Mobile, Auth API.
+- **Implementation status:** decided; phases 1 to 5 of #1646 pending (each phase PR updates this
+  line).
+
+### Context
+
+#1642 showed that a third party who knows a username can create an authentication attempt that
+silently replaces the live one. Under the `REPLACE` policy (the default, and the only policy of the
+system integration that carries admin sign-in), the newer attempt expires the older, and the phone
+serves the most recent attempt. The person who has just clicked "Sign in" approves, and the
+session goes to the attacker. The device signature is valid throughout: the gap is the binding
+between the person and the attempt. The `waiterSecret` binds an attempt to the browser that
+created it, which may be the attacker's.
+
+The challenge code (#960) blocked this only when requested, and it was optional. Making it
+mandatory still leaves a 1-in-90 chance per sign-in, and an attacker who watches the victim's
+screen can draw again until his code matches, because a new attempt replaces the old one at no
+cost (the probability model is in #1642). Every remedy explored in #1642 kept one premise: the
+server picks one attempt, and the code checks it afterwards.
+
+### Decision
+
+The code the person reads on the initiating screen **selects** the attempt.
+
+1. **Every attempt carries a code.** The flags that made it optional are removed:
+   `challengeRequested` (attempt create, admin sign-in), `authAttemptChallengeRequired`
+   (enrollment) and `challengeRequired` (admin).
+2. **Attempts coexist.** No attempt replaces another. An enrollment holds at most k live
+   (`PENDING` or `READ`) attempts, k = 3 by default; a create beyond the cap is refused with `409`
+   and `Retry-After`. A new attempt's code is drawn among the values no live attempt of the
+   enrollment holds, under the existing per-enrollment create lock. `PendingAttemptPolicy`
+   (`REPLACE` and `REFUSE`) is removed.
+3. **Code-selected pull.** The person types the code on the phone before the pull. `POST /pending`
+   carries it inside the device-signed data, and the server returns the live attempt that holds
+   it, or `204` when none does. Respond reuses the code. The entry is free-length (2 to 6 digits),
+   so the code length is not announced in any payload; `ezkey.core.auth-attempt.challenge-digits`
+   therefore gets a minimum of 2, validated at startup.
+4. **One direction for codes.** Codes travel from the initiating screen to the phone, never the
+   other way.
+5. **Interaction invariant.** The person who initiates is the person who approves, in the same
+   breath ([`design-principles.md`](design-principles.md) §18). Approval by a third party is outside
+   the model.
+6. **Contextual authentication is retired** (`contextTitle`, `contextMessage`): its only
+   non-redundant use is a third-party approver, which the invariant excludes.
+7. **Old clients fail closed** once the flip ships: a pull without a code is refused. There is no
+   adopter and no SLA, so the breaking change is accepted. ezkey.online is a community instance
+   holding test data only; the worst case is re-enrolment, and `admin.community` has a recovery
+   code. There is no per-phone gate, no migration ceremony, and the legacy code-less pull is not
+   kept for transition.
+
+### Alternatives Considered
+
+- **Mandatory code, replacement kept.** Rejected as the end state: 1 in 90 per sign-in, and
+  re-drawing defeats it when the screen is visible. Kept only as the interim mitigation
+  (phase 1).
+- **Per-enrollment create limit, or counting a replacement as a failure.** Rejected: an
+  anonymous caller could exhaust the quota or arm the victim's cooldown, the reason supersession
+  never counted (#992, #1311).
+- **Longer codes (4 to 6 digits).** Rejected: they divide the odds but keep the premise, and need a
+  mobile release per change.
+- **A QR code that binds the screen to the phone.** Rejected: it adds camera, accessibility and
+  fallback work (the fallback must match its entropy) and does not stop real-time proxy phishing
+  either; selection by code already removes substitution.
+- **Showing context (IP, browser, location) on the phone.** Rejected: nobody judges an IP in three
+  seconds, and it does not bind anything.
+- **`REFUSE` (one live attempt).** Rejected: one anonymous create blocks the person for the whole
+  TTL, and their own retry is refused too. Coexistence does not remove that denial (see
+  Consequences): it raises its price from one create to k per TTL and tolerates a retry.
+- **Push or WebSocket delivery.** Rejected: it reverses ADR-0002, brings back prompt fatigue, and
+  still needs a code.
+- **Any code travelling the other way** (the inverted mode of
+  `I-2026-10-21-inverted-challenge-code-mode`, the presence-code idea recorded in #1605).
+  Rejected: two directions confuse the person, and the code already does the binding.
+
+### Consequences
+
+- **Positive.**
+  - While the person's attempt is live, blind substitution is impossible rather than improbable:
+    only that attempt holds that code. Drawing again cannot obtain that live code.
+  - The early-expiry signal of #1642 goes away, because an attacker's attempt no longer expires
+    when the person signs in. The activity oracle does not go away, and targeted denial does not
+    go away: the presence signal at k−1 remains, and filling the cap still denies the sign-in
+    (see residual risks). Neither is a takeover.
+  - Two digits remain defensible for this threat.
+  - The protocol surface shrinks: no policy field, no code flags, no context fields, and no
+    single-call blocking admin login.
+- **Negative.**
+  - Every client changes:
+    - the device side signs a new pending request;
+    - the relying-party side must always display the code;
+    - an older mobile app stops working at the flip.
+  - Named residual risks, which land in `docs/SECURITY_POSTURE.md` when phase 5 ships:
+    - **A typo that lands on an attacker's live code:** about P(typo) × (k−1)/89 per sign-in. The
+      card echoes the typed code so the person checks the screen once more.
+    - **Filling the k slots (targeted denial):** with today's limits a single IP can hold a public
+      admin enrollment at the cap. k = 3, the attempt TTL is 120 s, and admin login allows 15
+      requests per minute per IP. A create that returns a pending attempt is not a failure, so the
+      failure block (10 failures, then 30 minutes) does not trip, and `EXPIRED` does not arm the
+      cooldown. The hold is indefinite denial of the person's sign-in, never a takeover. It is
+      accepted, with no new control in this program. An alert is still raised.
+    - **Presence signal at the cap (activity oracle):** an attacker who holds k−1 live attempts
+      for a username learns whether the person has a live attempt (`409`) or not (`201`). The
+      signal remains. It reveals timing, and it does not by itself take over the session.
+    - **A code typed after the person's own attempt expired**, while an attacker's attempt holds
+      the same code.
+    - **Real-time proxy phishing:** out of scope.
+- **Neutral.** The pull model (ADR-0002) is unchanged. The device's approve/deny signature is
+  unchanged. Wrong codes at respond still mark the attempt `INVALID` and arm the cooldown; a code
+  that matches nothing at pull touches no attempt.
+
+### Validation
+
+- **A two-actor test** (victim and attacker on the same username). It is red at phase 1, where
+  the substituted attempt fails as `INVALID` (1 in 90 per sign-in, and an attacker who watches the
+  screen and draws again can do better). At phase 5 it passes as "blind substitution of a
+  still-live attempt is impossible". That claim leaves three residuals: a typo onto a live
+  attacker code, the same code drawn again after expiry, and a real-time proxy that shows the
+  attacker's code.
+- **A PostgreSQL concurrency test:** concurrent creates on one enrollment leave exactly k live
+  attempts with distinct codes.
+- **Decoy parity at the cap** on admin sign-in.
+- **No second JDBC connection on the anonymous paths** (#1603 rules).
+- **The proof ladder** is in
+  [`TB-2026-12-02-code-selected-pull-and-coexistence`](backlog/TB-2026-12-02-code-selected-pull-and-coexistence.md).
+
+### Related Decisions
+
+- ADR-0002 (user-initiated mobile polling; unchanged).
+- ADR-0006 (device EC P-256 signatures; the pending request gains a canonical string).
+- `docs/SECURITY_POSTURE.md` § Challenge-code direction (Decision #960), amended by this ADR.
+- #1642 (finding), #1646 (program), #992 and #1311 (pending-attempt policy, removed), #834
+  (countdown on the initiating screen, an earlier application of the invariant).

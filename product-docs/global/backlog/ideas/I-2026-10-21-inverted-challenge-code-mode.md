@@ -3,16 +3,27 @@
 ## Metadata
 
 - **ID:** `I-2026-10-21-inverted-challenge-code-mode`
-- **Status:** `parked`
+- **Status:** `archived`
 - **Priority:** `P3`
 - **Created at:** `2026-10-21`
-- **Updated at:** `2026-10-21`
-- **Last reviewed at:** `2026-10-21`
+- **Updated at:** `2026-12-02`
+- **Last reviewed at:** `2026-12-02`
 - **Parked at:** `2026-10-21`
+- **Archived at:** `2026-12-02`
+- **Superseded by:** [ADR-0021](../../architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist) (#1646)
 - **Component tags:** `auth-api`, `mobile`, `integration-api`, `docs`, `security`
 - **Lane:** `A`
 - **Captured by:** Marc
 - **GitHub issue:** `#960`
+
+## Archived (2026-12-02)
+
+ADR-0021 makes the code the binding between the person and the attempt: the code read on the
+initiating screen and typed on the phone selects the attempt. Codes now travel in **one direction
+only**. An inverted mode would add the opposite direction, which confuses the person ("which code
+goes where?"), and it would remove the device-signed decision this note already flagged. The same
+reasoning rejected the presence-code idea for admin admission under flooding (#1605). The text
+below is kept as the historical record.
 
 ## Intent
 
