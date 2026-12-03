@@ -16,7 +16,7 @@ class LabAuthAttempt {
   final int authAttemptId;
   final String status;
 
-  /// Code the integrating application displays to the user (when a challenge is required).
+  /// Code the integrating application displays to the user (every attempt carries one).
   final int? authAttemptChallenge;
   final DateTime? expiresAt;
 
@@ -67,7 +67,6 @@ class IntegrationLabClient {
   Future<LabAuthAttempt> createAuthAttempt({
     int? enrollmentId,
     String? userIdentifier,
-    bool challengeRequested = false,
     String? contextTitle,
     String? contextMessage,
     int? ttlSeconds,
@@ -76,7 +75,6 @@ class IntegrationLabClient {
       await _http.post('/api/v1/auth-attempts', <String, Object?>{
         if (enrollmentId != null) 'enrollmentId': enrollmentId,
         if (userIdentifier != null) 'userIdentifier': userIdentifier,
-        'challengeRequested': challengeRequested,
         if (contextTitle != null) 'contextTitle': contextTitle,
         if (contextMessage != null) 'contextMessage': contextMessage,
         if (ttlSeconds != null) 'ttlSeconds': ttlSeconds,
