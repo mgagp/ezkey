@@ -66,6 +66,7 @@
     "distinctErrorSignatures": { "amber": 40, "red": 150 },
     "distinctWarnSignatures": { "amber": 200, "red": 800 },
     "totalErrorLines": { "amber": 200, "red": 1000 },
+    "postgresDeadlock": { "amber": 1, "red": 1 },
     "transientIo": {
       "Broken pipe": { "amber": 50, "red": 200 },
       "Connection reset by peer": { "amber": 50, "red": 200 },

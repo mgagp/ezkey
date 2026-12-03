@@ -46,8 +46,9 @@ yarn start                     # Metro, in its own terminal
 yarn ios                       # or open ios/EzkeyMobile.xcworkspace in Xcode (never the .xcodeproj)
 ```
 
-No physical iPhone / Apple Developer account yet: iOS work is simulator-only. The simulator has no
-camera, so QR capture needs a real device later. The iOS 27 simulator on Apple Silicon *does* expose a
+Apple Developer Program active since 2026-12-01 (team `YZZ2XK2NPR`); Release builds reach testers
+through TestFlight: [IOS_TESTFLIGHT.md](IOS_TESTFLIGHT.md). No physical iPhone on the Mac yet, so
+local work stays on the simulator. The simulator has no camera, so QR capture needs a real device. The iOS 27 simulator on Apple Silicon *does* expose a
 working Secure Enclave, but the app deliberately uses a software key there (see *Native crypto*).
 
 The Debug build installs as `org.ezkey.mobile.debug` ("Ezkey Dev", #1330) next to a Release build

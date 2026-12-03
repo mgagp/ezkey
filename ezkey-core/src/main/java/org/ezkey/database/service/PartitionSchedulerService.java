@@ -11,6 +11,7 @@
 package org.ezkey.database.service;
 
 import jakarta.persistence.EntityManager;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -30,6 +31,7 @@ import org.ezkey.alert.domain.AlertType;
 import org.ezkey.alert.service.AlertService;
 import org.ezkey.audit.integrity.ScheduledJobKey;
 import org.ezkey.audit.integrity.ScheduledJobLastRunService;
+import org.hibernate.JDBCException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -72,8 +74,13 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p><b>HA:</b> the daily run keeps {@code @SchedulerLock} name {@value #LOCK_NAME}. Startup takes
  * the same lock through {@link LockProvider}. If another instance holds it, startup skips and does
- * not record a failure. If the lock store itself errors, startup still creates partitions: the
- * function is idempotent, and skipping would recreate the outage the lock is meant to protect.
+ * not record a failure. If the lock store itself errors, startup still creates partitions.
+ * Idempotent does not mean concurrency-safe: the function itself takes {@code
+ * pg_advisory_xact_lock} and attaches a standalone table so a writer that holds a referenced table
+ * and inserts into {@code ezkey_audit_log} does not deadlock ({@code 40P01}, #1656). {@code
+ * lock_timeout} inside the function is 2s. This service retries SQLSTATE {@code 55P03} up to
+ * {@value #LOCK_NOT_AVAILABLE_ATTEMPTS} attempts per target. Skipping the pass on a lock-store
+ * error would recreate the outage the lock is meant to protect.
  *
  * <p><b>Configuration:</b>
  *
@@ -115,7 +122,27 @@ public class PartitionSchedulerService {
   /** Caps a bad configuration value so a typo cannot create a year of empty partitions. */
   static final int MAX_MONTHS_AHEAD = 12;
 
-  private static final Duration LOCK_AT_MOST = Duration.ofMinutes(10);
+  /**
+   * Attempts per target when PostgreSQL cancels the call with {@code lock_not_available} ({@value
+   * #LOCK_NOT_AVAILABLE_SQL_STATE}). The function's {@code lock_timeout} is 2s, so three attempts
+   * bound the wait. One timeout must not leave the month missing (#1656).
+   */
+  static final int LOCK_NOT_AVAILABLE_ATTEMPTS = 3;
+
+  /** PostgreSQL {@code lock_not_available}. Raised when {@code lock_timeout} fires. */
+  static final String LOCK_NOT_AVAILABLE_SQL_STATE = "55P03";
+
+  /**
+   * ShedLock ceiling on {@link #createNextMonthPartitions()} ({@code lockAtMostFor = "PT10M"}).
+   * Worst-case {@code 55P03} retries must stay under it.
+   */
+  static final Duration LOCK_AT_MOST = Duration.ofMinutes(10);
+
+  /**
+   * Same ceiling as {@code set_config('lock_timeout', '2s', true)} in V33. One cancelled attempt
+   * waits at most this long; there is no backoff between attempts.
+   */
+  static final int LOCK_TIMEOUT_SECONDS = 2;
 
   private static final DateTimeFormatter PARTITION_SUFFIX = DateTimeFormatter.ofPattern("yyyy_MM");
 
@@ -285,28 +312,41 @@ public class PartitionSchedulerService {
       LocalDate startDate,
       LocalDate endDate,
       List<String> errorNames) {
-    try {
-      Boolean created =
-          partitionTransaction.execute(
-              _ -> invokeCreateFunction(tableName, partitionName, startDate, endDate));
-      if (created == null) {
-        errorNames.add("IllegalStateException");
-        logger.error("Partition function returned no result for {}", partitionName);
+    for (int attempt = 1; attempt <= LOCK_NOT_AVAILABLE_ATTEMPTS; attempt++) {
+      try {
+        Boolean created =
+            partitionTransaction.execute(
+                _ -> invokeCreateFunction(tableName, partitionName, startDate, endDate));
+        if (created == null) {
+          errorNames.add("IllegalStateException");
+          logger.error("Partition function returned no result for {}", partitionName);
+          return 1;
+        }
+        if (created) {
+          logger.info("Created partition: {} for table: {}", partitionName, tableName);
+        } else {
+          logger.debug("Partition {} already exists for table: {}", partitionName, tableName);
+        }
+        return 1;
+      } catch (Exception ex) { // CHECKSTYLE IGNORE IllegalCatch
+        if (isLockNotAvailable(ex) && attempt < LOCK_NOT_AVAILABLE_ATTEMPTS) {
+          logger.warn(
+              "Partition {} lock timeout ({}); retry {} of {}",
+              partitionName,
+              LOCK_NOT_AVAILABLE_SQL_STATE,
+              attempt,
+              LOCK_NOT_AVAILABLE_ATTEMPTS - 1);
+          continue;
+        }
+        errorNames.add(safeErrorName(ex));
+        logger.error(
+            "Error creating partition {} for table {}: {}",
+            partitionName,
+            tableName,
+            safeErrorName(ex),
+            ex);
         return 1;
       }
-      if (created) {
-        logger.info("Created partition: {} for table: {}", partitionName, tableName);
-      } else {
-        logger.debug("Partition {} already exists for table: {}", partitionName, tableName);
-      }
-    } catch (Exception ex) { // CHECKSTYLE IGNORE IllegalCatch
-      errorNames.add(safeErrorName(ex));
-      logger.error(
-          "Error creating partition {} for table {}: {}",
-          partitionName,
-          tableName,
-          safeErrorName(ex),
-          ex);
     }
     return 1;
   }
@@ -390,8 +430,8 @@ public class PartitionSchedulerService {
       return provider.lock(configuration);
     } catch (Exception ex) { // CHECKSTYLE IGNORE IllegalCatch
       logger.error(
-          "Could not acquire {} at startup; creating partitions without the lock because the"
-              + " function is idempotent",
+          "Could not acquire {} at startup; creating partitions without the ShedLock because the"
+              + " function takes its own advisory lock (#1656)",
           LOCK_NAME,
           ex);
       return null;
@@ -406,6 +446,37 @@ public class PartitionSchedulerService {
       return MAX_MONTHS_AHEAD;
     }
     return configured;
+  }
+
+  /**
+   * True when PostgreSQL cancelled the statement because {@code lock_timeout} expired.
+   *
+   * <p>Walks the cause chain and Hibernate's {@link JDBCException#getSQLException()}, which is not
+   * always the same object as {@link Throwable#getCause()}.
+   *
+   * @param error failure from the partition call
+   * @return {@code true} when SQLSTATE is {@value #LOCK_NOT_AVAILABLE_SQL_STATE}
+   */
+  static boolean isLockNotAvailable(Throwable error) {
+    Throwable current = error;
+    while (current != null) {
+      if (current instanceof SQLException sql
+          && LOCK_NOT_AVAILABLE_SQL_STATE.equals(sql.getSQLState())) {
+        return true;
+      }
+      if (current instanceof JDBCException jdbc) {
+        SQLException sql = jdbc.getSQLException();
+        if (sql != null && LOCK_NOT_AVAILABLE_SQL_STATE.equals(sql.getSQLState())) {
+          return true;
+        }
+      }
+      Throwable next = current.getCause();
+      if (next == null || next == current) {
+        return false;
+      }
+      current = next;
+    }
+    return false;
   }
 
   /**
