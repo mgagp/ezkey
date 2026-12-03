@@ -104,13 +104,34 @@ meant to be linked from trust-facing material without inflating the top-level pi
   display). Same principle as CISA number matching
   ([Implementing Number Matching in MFA Applications](https://www.cisa.gov/sites/default/files/publications/fact-sheet-implement-number-matching-in-mfa-applications-508c.pdf),
   Oct 2022) — approving requires access to the login screen, so prompt spam (MFA fatigue) does not
-  work; no vendor implementation equivalence is implied. Honest entropy: two digits are a 1-in-100
-  blind guess; the code counters reflex approval, nothing more. The approve/deny decision is signed
+  work; no vendor implementation equivalence is implied. Honest entropy: a two-digit code takes one
+  of 90 values (10 to 99, `SignatureService.generateSecureChallenge`), so a blind guess is 1 in 90;
+  the code counters reflex approval, nothing more. The approve/deny decision is signed
   by the device key within the signed protocol (explicit deny remains an audit/alert signal). This
   does **not** resist real-time proxy phishing and is **not** WebAuthn/FIDO2/passkey-equivalent.
-  An inverted mode (mobile shows the code; integration enters it) stays parked as additive-only —
-  see
-  [`I-2026-10-21-inverted-challenge-code-mode`](../product-docs/global/backlog/ideas/I-2026-10-21-inverted-challenge-code-mode.md).
+  The inverted mode (mobile shows the code; integration enters it) is archived: codes travel in
+  one direction only
+  ([`I-2026-10-21-inverted-challenge-code-mode`](../product-docs/global/backlog/ideas/I-2026-10-21-inverted-challenge-code-mode.md),
+  [ADR-0021](../product-docs/global/architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist)).
+- **Amended by ADR-0021 (#1646, 2026-12-02):** the code becomes mandatory on every attempt and
+  selects the attempt on the phone; attempts no longer replace one another. This section is
+  rewritten when phase 2 of #1646 ships.
+- **Interaction invariant (#1646):** the person who initiates a sign-in is the person who approves
+  it, in the same breath. Ezkey does not support approval by a third party who is not looking at
+  the initiating screen
+  ([`design-principles.md`](../product-docs/global/design-principles.md) §18).
+- **Known limitation until #1646 phase 5 ships: attempt substitution (#1642).** Under the
+  `REPLACE` policy (the default, and the only policy of the system integration that carries admin
+  sign-in), anyone who knows a username can create an attempt that replaces the live one. The
+  phone then serves the newest attempt, so the person who just started a sign-in may approve
+  someone else's session. The device signature stays valid: the gap is the binding between the
+  person and the attempt. Mitigation until then: a challenge code on every admin sign-in (enforced
+  on ezkey.online by `challengeRequired=true` on each admin since 2026-12-02, and server-side by
+  phase 1). With the code, the person types the code from their own screen, so a substituted
+  attempt fails as `INVALID` (raising an alert) unless the attacker's code happens to match: 1 in
+  90 per sign-in. An attacker who can watch the screen and draw again can do better; the probability
+  model is in #1642. The structural fix (the code selects the attempt, attempts coexist with unique
+  codes) is ADR-0021.
 
 - **Audit log integrity (tamper-evident).** Every audit entry is signed with **HMAC-SHA256** using a
   key held in a **file separate from the database** (and separate from the encryption master key).

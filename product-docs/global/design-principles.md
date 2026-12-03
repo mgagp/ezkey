@@ -157,6 +157,26 @@ This principle pairs with **#4** (explicit trust boundaries), **#12** (security 
 [`backlog/ideas/I-2026-07-18-audit-log-fail-open-exception-swallow.md`](backlog/ideas/I-2026-07-18-audit-log-fail-open-exception-swallow.md).
 Honesty surface: [`../../docs/SECURITY_POSTURE.md`](../../docs/SECURITY_POSTURE.md).
 
+### 18. The person who initiates approves, in the same breath
+
+Ezkey's interaction rests on one invariant: the person who starts a sign-in on a screen is the
+person who approves it on the phone, a few seconds later. They clicked, they turn to the phone, they
+come back. Design every surface for that person in that moment:
+
+- Information lives where their attention already is. The countdown stays on the initiating
+  screen, not on the phone (#834).
+- What they carry from one surface to the other is the binding. The code read on the screen and
+  typed on the phone selects the attempt, so an attempt someone else started cannot be approved by
+  mistake ([ADR-0021](architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist)).
+  Codes travel in one direction only.
+- Approval by someone who did not initiate (a manager approving a colleague's request) is outside
+  the model. It would need its own interaction design and threat model, not a flag on a sign-in
+  ([`I-2026-12-02-third-party-approval`](backlog/ideas/I-2026-12-02-third-party-approval.md)).
+
+When a gap appears, ask what that person sees, holds and does at that moment, and what an attacker
+can do at the same moment on the same surfaces. This principle pairs with **#12** (security as a
+posture) and **#15** (simple cases stay simple).
+
 ## How Principles Apply
 
 When designing or reviewing a change:
