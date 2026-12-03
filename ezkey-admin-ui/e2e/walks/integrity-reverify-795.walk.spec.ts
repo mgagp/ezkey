@@ -94,7 +94,7 @@ for (const locale of ['en', 'fr'] as const) {
     const preset = page.getByTestId('integrity-mode-panel-verify').locator('select').first();
     await preset.selectOption('yesterday');
 
-    await check(1, 'rolling 24 h verdict + filter on Yesterday: Re-verify runs the 24 h ending now', async () => {
+    await check(1, 'rolling 24 h verdict + filter on Yesterday: Re-verify runs the latest 24 h on the grid', async () => {
       const before = Date.now();
       await reverify.click();
       await expect.poll(() => starts.length).toBe(1);
@@ -112,15 +112,17 @@ for (const locale of ['en', 'fr'] as const) {
     await expect(strip).toHaveAttribute('data-tone', 'intact');
     await shot('01-rolling');
 
-    await check(2, 'Re-verify again after a manual re-verify: still rolls to now', async () => {
+    await check(2, 'Re-verify again after a manual re-verify: still rolls to the latest grid point', async () => {
       const before = Date.now();
       await expect(reverify).toBeEnabled();
       await reverify.click();
       await expect.poll(() => starts.length).toBe(2);
+      const after = Date.now();
       const to = Date.parse(starts[1].to);
       expect.soft(to - Date.parse(starts[1].from), 'window length').toBe(24 * HOUR);
       expect.soft(to % GRID, 'window ends on the grid').toBe(0);
       expect.soft(to, 'window ends at the latest grid point').toBeGreaterThanOrEqual(lastGridPoint(before));
+      expect.soft(to, 'window ends at the latest grid point').toBeLessThanOrEqual(after);
     });
 
     await check(3, '"Verify chain" on Yesterday, then Re-verify: same calendar day, exactly', async () => {

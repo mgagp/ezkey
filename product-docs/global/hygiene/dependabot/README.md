@@ -56,7 +56,7 @@ Dependabot alone cannot prove current:
 | GitHub Actions | `github-actions` at `/` (weekly); group `codeql-action` (`github/codeql-action/*`) so init/analyze bump together (#1061/#1063 failed alone; fixed by #1072) | — |
 | Python CLI | `pip` at `/ezkey-cli-python` (weekly) | — |
 | Compose service images | `docker-compose` at `/docker`, `/experimental-hybrid/lightsail` (weekly); local `ezkey-*` images ignored by name, because looking up a versioned local tag failed the whole job (#1670) | — |
-| Admin UI Playwright | `@playwright/test` (npm group `admin-ui-playwright`) and the `playwright` test image (solo docker PR) move separately; `scripts/check-playwright-image.sh` fails CI until both match | Complete either PR with the other half |
+| Admin UI Playwright | `@playwright/test` (npm group `admin-ui-playwright`) and the `playwright` test image (solo docker PR) move separately; `scripts/check-playwright-image.sh` fails CI until both match | Complete either PR with the other half; image tag and digest change together |
 | Delivery connectors | Reactor modules since #1278, so `maven` at `/` covers them; their Dockerfiles in the `docker` entry | Same **Java BOM pulse** as the core; licences in root `THIRD-PARTY.txt` |
 | Jenkins lab plugin image | `docker` at `/ezkey-jenkins/docker` (weekly), separate from the shared docker entry. `maven` major, minor, and patch are ignored so the JDK 21 tag stays (#1664). Digest-only refresh is checked in Dependabot logs after merge. | — |
 

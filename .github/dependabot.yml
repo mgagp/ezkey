@@ -119,6 +119,10 @@ updates:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
     groups:
+      # Solo: a compiler bump can change the committed dist/, which CI compares with a rebuild.
+      sdk-js-typescript:
+        patterns:
+          - "typescript"
       sdk-js-minor-patch:
         applies-to: version-updates
         patterns:

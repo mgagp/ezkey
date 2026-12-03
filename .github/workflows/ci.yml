@@ -336,10 +336,21 @@ jobs:
           java-version: '25'
           distribution: 'temurin'
 
+      - name: Install SDK dependencies
+        working-directory: ezkey-sdk/javascript
+        run: npm ci
+
+      # The generator JAR comes from Maven Central, which sometimes answers runners with 429.
+      # Restored after `npm ci`, which empties node_modules.
+      - name: Cache the OpenAPI generator JAR
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ezkey-sdk/javascript/node_modules/@openapitools/openapi-generator-cli/versions
+          key: openapi-generator-${{ hashFiles('ezkey-sdk/javascript/openapitools.json') }}
+
       - name: TypeScript SDK matches the specs
         working-directory: ezkey-sdk/javascript
         run: |
-          npm ci
           npm run build
           if [ -n "$(git status --porcelain -- .)" ]; then
             git status --short -- .
