@@ -46,14 +46,19 @@
     ],
     "topSqlMeanMs": { "amber": 20, "red": 100, "minHits": 2 },
     "topSqlMaxMs": { "amber": 100, "red": 1000, "minHits": 2 },
+    "topSqlSingleHitMs": {
+      "amber": 500,
+      "red": 2000,
+      "justification": "Statements below minHits are not on sqlMean/sqlMax. They are scored here so a one-off lock wait stays visible: the 2026-12-02 cold enrollment insert was 1 hit at 937 ms (AMBER). RED at 2000 ms, above the sqlMax red of 1000 ms, because one hit is not a repeated query. Partition and leading DDL stay excluded (#1645 follow-up)."
+    },
     "sqlStatementExclusions": [
       {
         "pattern": "create_monthly_partition",
-        "justification": "Startup partition creation is SELECT create_monthly_partition(...). On the 2026-12-03 gate it was 16 hits, mean 74.56 ms, max 1010 ms, and it alone RED sqlMax. Excluded from sqlMean/sqlMax. The HA 40P01 deadlock on partition DDL stays with Engineering review (#1644)."
+        "justification": "Startup partition creation is SELECT create_monthly_partition(...). On the 2026-12-03 gate it was 16 hits, mean 74.56 ms, max 1010 ms, and it alone RED sqlMax. Excluded from sqlMean/sqlMax and from sqlSingleHit so the same DDL is not scored twice. The HA 40P01 deadlock on partition DDL stays with Engineering review (#1644, #1645 follow-up)."
       },
       {
         "pattern": "^\\s*(create|alter|drop|truncate|reindex|vacuum)\\b",
-        "justification": "Leading DDL is schema work at startup, not request SQL. Excluded from sqlMean/sqlMax (#1644)."
+        "justification": "Leading DDL is schema work at startup, not request SQL. Excluded from sqlMean/sqlMax and from sqlSingleHit (#1644, #1645 follow-up)."
       }
     ],
     "systemErrorHits": { "amber": 100, "red": 400 },
@@ -67,6 +72,11 @@
     "distinctWarnSignatures": { "amber": 200, "red": 800 },
     "totalErrorLines": { "amber": 200, "red": 1000 },
     "postgresDeadlock": { "amber": 1, "red": 1 },
+    "postgresLockWait": {
+      "amber": 1,
+      "red": 1,
+      "justification": "One PostgreSQL log line matching lock timeout, SQLSTATE 55P03, or 'still waiting for ... Lock' (log_lock_waits) is RED, same shape as postgresDeadlock. Independent of 40P01. The gate overlay turns log_lock_waits on; a wait shorter than deadlock_timeout (default 1s) is not logged and stays on sqlSingleHit (#1645 follow-up)."
+    },
     "transientIo": {
       "Broken pipe": { "amber": 50, "red": 200 },
       "Connection reset by peer": { "amber": 50, "red": 200 },

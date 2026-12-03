@@ -71,6 +71,9 @@ const DOCKER_LOGS_UNTIL =
 const CONTAINER_LOG_DIR = args.containerLogDir || '';
 const POSTGRES_SERVICE_RE = /postgres/i;
 const POSTGRES_DEADLOCK_RE = /deadlock detected|\b40P01\b/i;
+// A completed wait is not a deadlock. `still waiting for ShareLock` is the
+// log_lock_waits line; `lock timeout` / 55P03 is a cancelled statement (#1645 follow-up).
+const POSTGRES_LOCK_WAIT_RE = /lock timeout|\b55P03\b|still waiting for \S*Lock/i;
 
 function main() {
   mkdirSync(OUTPUT_DIR, { recursive: true });
@@ -208,6 +211,7 @@ function scanContainers(allowlist, phaseWindows) {
 
     let logs = '';
     let deadlockLines = 0;
+    let lockWaitLines = 0;
     if (fixtureLogs.has(name)) {
       logs = fixtureLogs.get(name);
     } else try {
@@ -255,6 +259,11 @@ function scanContainers(allowlist, phaseWindows) {
         // ERROR-signature tally: one deadlock must fail the gate by itself (#1656).
         deadlockLines += 1;
       }
+      if (POSTGRES_SERVICE_RE.test(name) && POSTGRES_LOCK_WAIT_RE.test(body)) {
+        // Independent of 40P01. A plain lock wait or lock_timeout is its own signal
+        // (#1645 follow-up). Allowlisting the ERROR line does not clear this count.
+        lockWaitLines += 1;
+      }
       if (ERROR_HINT.test(body)) {
         errTotal += 1;
         const sig = signature(body);
@@ -288,6 +297,7 @@ function scanContainers(allowlist, phaseWindows) {
       errorCount: errTotal,
       warnCount: warnTotal,
       deadlockLines,
+      lockWaitLines,
       // Keep all signatures for transientIo scoring; report still shows top N.
       errorSignatures: [...errC.entries()]
         .sort((a, b) => b[1].count - a[1].count)
@@ -396,10 +406,14 @@ function scoreJavaMelody(jm, thr, checks) {
     const http = rankedHttp.filter((row) => !routeBandFor(row, routeBands)).slice(0, 5);
     const banded = rankedHttp.filter((row) => routeBandFor(row, routeBands));
     const sqlRanked = ranked[app]?.sql || [];
-    // One cold insert or startup partition DDL must not fail post-clean sqlMean/sqlMax.
-    // A statement counts only after sqlMinHits, and partition/DDL text never counts (#1644).
+    // Repeated statements feed sqlMean/sqlMax. A single hit is a separate band:
+    // the 937 ms cold insert was a lock wait, not noise (#1645 follow-up).
+    // Partition/DDL text is on neither band, so it is not counted twice.
     const sqlScored = sqlRanked.filter((row) =>
       sqlCountsTowardBands(row, sqlMinHits, sqlExclusions),
+    );
+    const sqlSingleHit = sqlRanked.filter((row) =>
+      sqlCountsAsSingleHit(row, sqlMinHits, sqlExclusions),
     );
     const sql = sqlRanked.slice(0, 5);
     const appMeta = jm.perApp?.[app] || {};
@@ -425,6 +439,7 @@ function scoreJavaMelody(jm, thr, checks) {
       Number(topHttpErrRow.hits || 0) >= minHits ? Number(topHttpErrRow.errorRatePct || 0) : 0;
     const topSqlMean = maxOf(sqlScored, 'mean');
     const topSqlMax = maxOf(sqlScored, 'maximum');
+    const topSqlSingleHit = worstSqlMs(sqlSingleHit);
 
     pushCheck(checks, `jm.${app}.httpMean`, topHttpMean, thr.topHttpMeanMs, `Top HTTP mean ${topHttpMean} ms on ${app}`);
     pushCheck(checks, `jm.${app}.httpMax`, topHttpMax, thr.topHttpMaxMs, `Top HTTP max ${topHttpMax} ms on ${app}`);
@@ -471,6 +486,13 @@ function scoreJavaMelody(jm, thr, checks) {
       thr.topSqlMaxMs,
       `Top SQL max ${topSqlMax} ms on ${app} (minHits=${sqlMinHits}; DDL/partition excluded)`,
     );
+    pushCheck(
+      checks,
+      `jm.${app}.sqlSingleHit`,
+      topSqlSingleHit,
+      thr.topSqlSingleHitMs || { amber: 500, red: 2000 },
+      `Single-hit SQL ${topSqlSingleHit} ms on ${app} (hits < ${sqlMinHits}; DDL/partition excluded)`,
+    );
     pushCheck(checks, `jm.${app}.systemErrors`, errorHits, thr.systemErrorHits, `System error hits ${errorHits} on ${app}`);
     if (lastValue.waitingConnections != null) {
       pushCheck(
@@ -496,6 +518,7 @@ function scoreJavaMelody(jm, thr, checks) {
         mean: r.mean,
         maximum: r.maximum,
         scored: sqlCountsTowardBands(r, sqlMinHits, sqlExclusions),
+        singleHit: sqlCountsAsSingleHit(r, sqlMinHits, sqlExclusions),
       })),
       errorHits,
       lastValue: {
@@ -545,11 +568,32 @@ function compileSqlStatementExclusions(raw) {
   });
 }
 
+function sqlExcluded(row, exclusionPatterns) {
+  const name = String(row?.name || '');
+  return exclusionPatterns.some((re) => re.test(name));
+}
+
 function sqlCountsTowardBands(row, minHits, exclusionPatterns) {
   const hits = Number(row?.hits || 0);
   if (!(hits >= minHits)) return false;
-  const name = String(row?.name || '');
-  return !exclusionPatterns.some((re) => re.test(name));
+  return !sqlExcluded(row, exclusionPatterns);
+}
+
+function sqlCountsAsSingleHit(row, minHits, exclusionPatterns) {
+  const hits = Number(row?.hits || 0);
+  if (!(hits >= 1 && hits < minHits)) return false;
+  return !sqlExcluded(row, exclusionPatterns);
+}
+
+function worstSqlMs(rows) {
+  let worst = 0;
+  for (const row of rows) {
+    const mean = Number(row.mean || 0);
+    const maximum = Number(row.maximum || 0);
+    const v = Math.max(mean, maximum);
+    if (v > worst) worst = v;
+  }
+  return worst;
 }
 
 function compileHttpRouteBands(raw) {
@@ -750,6 +794,16 @@ function scoreContainers(logScan, thr, allowlistEntries, checks) {
     thr.postgresDeadlock || { amber: 1, red: 1 },
     `PostgreSQL log deadlock detected / 40P01 lines ${deadlockLines}`,
   );
+  const lockWaitLines = services
+    .filter((svc) => POSTGRES_SERVICE_RE.test(svc.name || ''))
+    .reduce((sum, svc) => sum + (svc.lockWaitLines || 0), 0);
+  pushCheck(
+    checks,
+    'containers.postgresLockWait',
+    lockWaitLines,
+    thr.postgresLockWait || { amber: 1, red: 1 },
+    `PostgreSQL log lock timeout / 55P03 / still-waiting lines ${lockWaitLines}`,
+  );
 
   return {
     serviceCount: services.length,
@@ -937,7 +991,8 @@ function renderMarkdown(health) {
     lines.push('SQL:');
     for (const row of block.topSql || []) {
       const name = String(row.name || '').replace(/\s+/g, ' ').slice(0, 120);
-      const scoredNote = row.scored === false ? ' (not scored)' : '';
+      const scoredNote =
+        row.scored === false ? (row.singleHit ? ' (single-hit band)' : ' (not scored)') : '';
       lines.push(
         `- ${name} — hits ${row.hits}, mean ${row.mean} ms, max ${row.maximum} ms${scoredNote}`,
       );
