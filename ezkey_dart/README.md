@@ -452,13 +452,12 @@ passwordless login with the imported Demo Device key. It then provisions a throw
 - Oracle parity: 7 canonical payload types vs the server's crypto-api `/payload-helper`, with NFD input,
   plus ECDSA / Ed25519 signature interop.
 - Admin passwordless login via the SDK.
-- Enrollment: plain, challenge-required, `TENANT_ADMIN` onboarding (system integration), wrong
+- Enrollment: plain, `TENANT_ADMIN` onboarding (system integration), wrong
   challenge (invitation burnt), rebind refused.
 - Instance-info, empty pending, device proof token single-use after a claim.
 - Approve with NFC context (integration sees ACCEPTED), deny (REJECTED), second decision
   (refused locally by the decision lock; a copy of the attempt gets the server's conflict).
-- Challenge: local refusal without a code, wrong code (FAILED / INVALID), right code (ACCEPTED),
-  per-attempt `challengeRequested`.
+- Challenge: local refusal without a code, wrong code (FAILED / INVALID), right code (ACCEPTED).
 - Cancel after claim (conflict), cancel before claim (nothing delivered), supersede.
 - Expiry (TTL 15 s, ~17 s wait).
 - CLI subprocess: `ezkey_dart enroll` + `check --wait --decide approve`, then empty `check`
