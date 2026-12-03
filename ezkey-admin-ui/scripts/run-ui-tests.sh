@@ -5,6 +5,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
+UI_URL_EXPLICIT=0
+if [ -n "${EZKEY_ADMIN_UI_URL:-}" ]; then
+  UI_URL_EXPLICIT=1
+fi
 ADMIN_UI_URL="${EZKEY_ADMIN_UI_URL:-http://127.0.0.1:4173}"
 DEMO_DEVICE_URL="${EZKEY_DEMO_DEVICE_URL:-http://127.0.0.1:8083}"
 RESULTS_DIR="${EZKEY_BROWSER_TEST_RESULTS_DIR:-$ROOT_DIR/test-results/browser}"
@@ -27,6 +31,7 @@ while [ $# -gt 0 ]; do
       ;;
     --ui-url)
       ADMIN_UI_URL="$2"
+      UI_URL_EXPLICIT=1
       shift 2
       ;;
     --demo-device-url)
@@ -47,6 +52,41 @@ while [ $# -gt 0 ]; do
       ;;
   esac
 done
+
+# True when url is a Vite dev server (index.html references /@vite/client).
+vite_dev_serves() {
+  node -e '
+    const url = process.argv[1];
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 2000);
+    fetch(url, { signal: ac.signal })
+      .then(async (response) => {
+        const body = await response.text();
+        clearTimeout(timer);
+        process.exit(body.includes("/@vite/client") ? 0 : 1);
+      })
+      .catch(() => {
+        clearTimeout(timer);
+        process.exit(1);
+      });
+  ' "$1" >/dev/null 2>&1
+}
+
+# Vite 8.4 refuses a second dev process for the same project even on another
+# port. The quality-gate webServer uses :4173; an ambient `npm run dev` on
+# :5173 aborted Playwright with 0 tests (#1644). Point the suite at that
+# server and let reuseExistingServer skip starting another. Leave it running.
+if [ "$UI_URL_EXPLICIT" -eq 0 ] && [ "$SKIP_WEBSERVER" != "1" ]; then
+  if ! vite_dev_serves "http://127.0.0.1:4173/" && ! vite_dev_serves "http://localhost:4173/"; then
+    for ambient in "http://127.0.0.1:5173/" "http://localhost:5173/"; do
+      if vite_dev_serves "$ambient"; then
+        ADMIN_UI_URL="${ambient%/}"
+        echo "Reusing ambient Vite at ${ADMIN_UI_URL} (Vite 8.4 project lock; leaving the dev server running)."
+        break
+      fi
+    done
+  fi
+fi
 
 mkdir -p "$RESULTS_DIR"
 

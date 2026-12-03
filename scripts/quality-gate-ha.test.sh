@@ -1366,5 +1366,92 @@ assert_eq "$(read_check_verdict "$JM_ROUTE_RED/health.json" jm.admin-api.httpErr
 assert_eq "$(read_check_verdict "$JM_ROUTE_RED/health.json" jm.admin-api.route.cancel.httpMean)" "RED" \
   "route bands: a 1100 ms passwordless-cancel mean is RED on the cancel band"
 
+# 16) Post-clean SQL bands (#1644): one cold enrollment insert and startup partition DDL
+# do not fail sqlMean/sqlMax. A repeated slow query still does. Values match the
+# 2026-12-03 gate (insert 1x937 ms, create_monthly_partition max 1010 ms).
+read_check_value() {
+  node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const c=(j.checks||[]).find((x)=>x.id===process.argv[2]); console.log(c?String(c.value):"MISSING");' "$1" "$2"
+}
+
+read_sql_scored() {
+  node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const rows=j.javamelody?.perApp?.["admin-api"]?.topSql||[]; const row=rows.find((r)=>String(r.name||"").includes(process.argv[2])); console.log(row?(row.scored?"scored":"excluded"):"MISSING");' "$1" "$2"
+}
+
+mk_sql_band_fixture() {
+  local repeated="$1"
+  local repeated_row=""
+  if [[ "$repeated" == "yes" ]]; then
+    repeated_row='{ "name": "select a0_.api_key_id from ezkey_api_key a0_ where a0_.key_hash=?", "hits": 2, "mean": 250, "maximum": 1500 },'
+  fi
+  cat >"$JM_FIXTURE/javamelody.curated.json" <<EOF
+{
+  "ranked": {
+    "admin-api": {
+      "http": [],
+      "sql": [
+        { "name": "insert into ezkey_enrollment (enrollment_id, integration_id, enrollment_status) values (?, ?, ?)", "hits": 1, "mean": 937, "maximum": 937 },
+        { "name": "SELECT create_monthly_partition(?, ?, ?, ?)", "hits": 16, "mean": 74.56, "maximum": 1010 },
+        { "name": "CREATE TABLE ezkey_audit_log_2027_03 PARTITION OF ezkey_audit_log FOR VALUES FROM (?) TO (?)", "hits": 4, "mean": 800, "maximum": 2000 },
+        ${repeated_row}
+        { "name": "select ezkey_admin0_.admin_id from ezkey_admin ezkey_admin0_ where ezkey_admin0_.admin_id=?", "hits": 30, "mean": 0.4, "maximum": 9 }
+      ]
+    },
+    "auth-api": { "http": [], "sql": [] },
+    "integration-api": { "http": [], "sql": [] }
+  },
+  "perApp": {
+    "admin-api": { "errorHits": 0, "lastValue": { "waitingConnections": 0 } },
+    "auth-api": { "errorHits": 0, "lastValue": { "waitingConnections": 0 } },
+    "integration-api": { "errorHits": 0, "lastValue": { "waitingConnections": 0 } }
+  }
+}
+EOF
+}
+
+run_sql_band_fixture() {
+  set +e
+  node "$ROOT/scripts/stack-health-check.mjs" \
+    --output-dir "$1" \
+    --jm-dir "$JM_FIXTURE" \
+    --jm-ok 1 \
+    --thresholds "$ROOT/config/quality-gate/thresholds.json" \
+    --allowlist "$ROOT/config/quality-gate/log-allowlist.txt" \
+    >"$1.log" 2>&1
+  set -e
+}
+
+JM_SQL_COLD="$TMP/jm-sql-cold"
+mk_sql_band_fixture no
+run_sql_band_fixture "$JM_SQL_COLD"
+assert_eq "$(read_check_verdict "$JM_SQL_COLD/health.json" jm.admin-api.sqlMean)" "GREEN" \
+  "sql bands: one cold enrollment insert (1x937 ms) does not RED sqlMean"
+assert_eq "$(read_check_value "$JM_SQL_COLD/health.json" jm.admin-api.sqlMean)" "0.4" \
+  "sql bands: sqlMean is the repeated fast select (0.4), not the 937 ms insert"
+assert_eq "$(read_check_verdict "$JM_SQL_COLD/health.json" jm.admin-api.sqlMax)" "GREEN" \
+  "sql bands: create_monthly_partition max 1010 ms does not RED sqlMax"
+assert_eq "$(read_check_value "$JM_SQL_COLD/health.json" jm.admin-api.sqlMax)" "9" \
+  "sql bands: sqlMax is the repeated fast select (9), not the 1010 ms partition create"
+assert_eq "$(read_sql_scored "$JM_SQL_COLD/health.json" "insert into ezkey_enrollment")" "excluded" \
+  "sql bands: the 1-hit enrollment insert is excluded from the band"
+assert_eq "$(read_sql_scored "$JM_SQL_COLD/health.json" "create_monthly_partition")" "excluded" \
+  "sql bands: create_monthly_partition is excluded from the band"
+assert_eq "$(read_sql_scored "$JM_SQL_COLD/health.json" "CREATE TABLE ezkey_audit_log")" "excluded" \
+  "sql bands: leading DDL is excluded from the band"
+grep -q 'not scored' "$JM_SQL_COLD/HEALTH.md" \
+  && echo "ok - sql bands: HEALTH.md marks excluded SQL as not scored" && pass=$((pass+1)) \
+  || { echo "not ok - sql bands: HEALTH.md marks excluded SQL as not scored"; fail=$((fail+1)); }
+
+JM_SQL_REPEATED="$TMP/jm-sql-repeated"
+mk_sql_band_fixture yes
+run_sql_band_fixture "$JM_SQL_REPEATED"
+assert_eq "$(read_check_verdict "$JM_SQL_REPEATED/health.json" jm.admin-api.sqlMean)" "RED" \
+  "sql bands: a repeated slow query (2 hits, mean 250 ms) still RED sqlMean"
+assert_eq "$(read_check_value "$JM_SQL_REPEATED/health.json" jm.admin-api.sqlMean)" "250" \
+  "sql bands: repeated slow query drives sqlMean"
+assert_eq "$(read_check_verdict "$JM_SQL_REPEATED/health.json" jm.admin-api.sqlMax)" "RED" \
+  "sql bands: a repeated slow query (2 hits, max 1500 ms) still RED sqlMax"
+assert_eq "$(read_sql_scored "$JM_SQL_REPEATED/health.json" "ezkey_api_key")" "scored" \
+  "sql bands: the repeated slow query is scored"
+
 echo "passes=$pass fails=$fail"
 [[ "$fail" -eq 0 ]]

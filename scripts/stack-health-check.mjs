@@ -360,6 +360,8 @@ function scoreJavaMelody(jm, thr, checks) {
   }
   const expectedErrorCaps = compileExpectedHttpErrorCaps(thr.httpErrorPctExpectedErrors);
   const routeBands = compileHttpRouteBands(thr.httpRouteBands);
+  const sqlExclusions = compileSqlStatementExclusions(thr.sqlStatementExclusions);
+  const sqlMinHits = readSqlMinHits(thr);
   const minHits = thr.httpErrorPct?.minHits ?? 20;
 
   for (const app of APPS) {
@@ -368,7 +370,13 @@ function scoreJavaMelody(jm, thr, checks) {
     // only; the global latency bands look at the top 5 of the others (#1603).
     const http = rankedHttp.filter((row) => !routeBandFor(row, routeBands)).slice(0, 5);
     const banded = rankedHttp.filter((row) => routeBandFor(row, routeBands));
-    const sql = (ranked[app]?.sql || []).slice(0, 5);
+    const sqlRanked = ranked[app]?.sql || [];
+    // One cold insert or startup partition DDL must not fail post-clean sqlMean/sqlMax.
+    // A statement counts only after sqlMinHits, and partition/DDL text never counts (#1644).
+    const sqlScored = sqlRanked.filter((row) =>
+      sqlCountsTowardBands(row, sqlMinHits, sqlExclusions),
+    );
+    const sql = sqlRanked.slice(0, 5);
     const appMeta = jm.perApp?.[app] || {};
     const lastValue = appMeta.lastValue || {};
     const errorHits = appMeta.errorHits || 0;
@@ -390,8 +398,8 @@ function scoreJavaMelody(jm, thr, checks) {
     );
     const topHttpErr =
       Number(topHttpErrRow.hits || 0) >= minHits ? Number(topHttpErrRow.errorRatePct || 0) : 0;
-    const topSqlMean = maxOf(sql, 'mean');
-    const topSqlMax = maxOf(sql, 'maximum');
+    const topSqlMean = maxOf(sqlScored, 'mean');
+    const topSqlMax = maxOf(sqlScored, 'maximum');
 
     pushCheck(checks, `jm.${app}.httpMean`, topHttpMean, thr.topHttpMeanMs, `Top HTTP mean ${topHttpMean} ms on ${app}`);
     pushCheck(checks, `jm.${app}.httpMax`, topHttpMax, thr.topHttpMaxMs, `Top HTTP max ${topHttpMax} ms on ${app}`);
@@ -424,8 +432,20 @@ function scoreJavaMelody(jm, thr, checks) {
       thr.httpErrorPct,
       `Top HTTP error% ${topHttpErr} on ${app} (minHits=${minHits})`,
     );
-    pushCheck(checks, `jm.${app}.sqlMean`, topSqlMean, thr.topSqlMeanMs, `Top SQL mean ${topSqlMean} ms on ${app}`);
-    pushCheck(checks, `jm.${app}.sqlMax`, topSqlMax, thr.topSqlMaxMs, `Top SQL max ${topSqlMax} ms on ${app}`);
+    pushCheck(
+      checks,
+      `jm.${app}.sqlMean`,
+      topSqlMean,
+      thr.topSqlMeanMs,
+      `Top SQL mean ${topSqlMean} ms on ${app} (minHits=${sqlMinHits}; DDL/partition excluded)`,
+    );
+    pushCheck(
+      checks,
+      `jm.${app}.sqlMax`,
+      topSqlMax,
+      thr.topSqlMaxMs,
+      `Top SQL max ${topSqlMax} ms on ${app} (minHits=${sqlMinHits}; DDL/partition excluded)`,
+    );
     pushCheck(checks, `jm.${app}.systemErrors`, errorHits, thr.systemErrorHits, `System error hits ${errorHits} on ${app}`);
     if (lastValue.waitingConnections != null) {
       pushCheck(
@@ -450,6 +470,7 @@ function scoreJavaMelody(jm, thr, checks) {
         hits: r.hits,
         mean: r.mean,
         maximum: r.maximum,
+        scored: sqlCountsTowardBands(r, sqlMinHits, sqlExclusions),
       })),
       errorHits,
       lastValue: {
@@ -461,6 +482,49 @@ function scoreJavaMelody(jm, thr, checks) {
     };
   }
   return { perApp, note: 'crypto-api is not in the JavaMelody collector application list' };
+}
+
+function readSqlMinHits(thr) {
+  const mean = thr.topSqlMeanMs?.minHits;
+  const max = thr.topSqlMaxMs?.minHits;
+  if (mean != null && max != null && Number(mean) !== Number(max)) {
+    throw new Error(
+      'Invalid thresholds: topSqlMeanMs.minHits and topSqlMaxMs.minHits must match',
+    );
+  }
+  const raw = mean != null ? mean : max;
+  if (raw == null) return 2;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 1) {
+    throw new Error('Invalid topSql minHits in thresholds: must be >= 1');
+  }
+  return n;
+}
+
+function compileSqlStatementExclusions(raw) {
+  if (!raw) return [];
+  if (!Array.isArray(raw)) {
+    throw new Error('Invalid sqlStatementExclusions in thresholds: must be an array');
+  }
+  return raw.map((entry, idx) => {
+    const where = `sqlStatementExclusions[${idx}]`;
+    const pattern = String(entry?.pattern || '').trim();
+    if (!pattern) {
+      throw new Error(`Invalid ${where}.pattern in thresholds: must be non-empty`);
+    }
+    try {
+      return new RegExp(pattern, 'i');
+    } catch (e) {
+      throw new Error(`Invalid ${where}.pattern in thresholds: ${e.message}`);
+    }
+  });
+}
+
+function sqlCountsTowardBands(row, minHits, exclusionPatterns) {
+  const hits = Number(row?.hits || 0);
+  if (!(hits >= minHits)) return false;
+  const name = String(row?.name || '');
+  return !exclusionPatterns.some((re) => re.test(name));
 }
 
 function compileHttpRouteBands(raw) {
@@ -838,7 +902,10 @@ function renderMarkdown(health) {
     lines.push('SQL:');
     for (const row of block.topSql || []) {
       const name = String(row.name || '').replace(/\s+/g, ' ').slice(0, 120);
-      lines.push(`- ${name} — hits ${row.hits}, mean ${row.mean} ms, max ${row.maximum} ms`);
+      const scoredNote = row.scored === false ? ' (not scored)' : '';
+      lines.push(
+        `- ${name} — hits ${row.hits}, mean ${row.mean} ms, max ${row.maximum} ms${scoredNote}`,
+      );
     }
     lines.push('');
   }
