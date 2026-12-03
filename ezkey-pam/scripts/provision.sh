@@ -120,7 +120,7 @@ echo "== Creating enrollment userIdentifier=${SSH_USER} =="
 ENROLL_CREATE="$(curl -fsS -X POST "${ADMIN_API_URL}/api/v1/enrollments" \
   -H "Content-Type: application/json" \
   -H "$(auth_header)" \
-  -d "{\"integrationId\":${INTEGRATION_ID},\"name\":\"SSH ${SSH_USER} (PAM demo)\",\"authAttemptChallengeRequired\":false,\"userIdentifier\":\"${SSH_USER}\"}")"
+  -d "{\"integrationId\":${INTEGRATION_ID},\"name\":\"SSH ${SSH_USER} (PAM demo)\",\"userIdentifier\":\"${SSH_USER}\"}")"
 ENROLLMENT_ID="$(json_get "${ENROLL_CREATE}" enrollmentId)"
 ENROLLMENT_CHALLENGE="$(json_get "${ENROLL_CREATE}" enrollmentChallenge)"
 

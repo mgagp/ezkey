@@ -55,7 +55,8 @@ Non-goals until dogfood is boring:
 
 ### What it is
 
-Version **2.2.20** (#1054 cycle 3: conf `O_NONBLOCK`, probe-4 harness FIFO
+Version **2.2.21** (#1649: every attempt carries a code; `challenge_requested`
+removed). Previous: **2.2.20** (#1054 cycle 3: conf `O_NONBLOCK`, probe-4 harness FIFO
 fix, TLS runtime guard, check-source statement form). Prior **2.2.19**
 (#1016 cycle 2b: decision harness, TLS pin, conf unknown-key warn, `#` in
 values, mutation re-kill). Prior **2.2.18** (#1016 cycle 2). Prior **2.2.17**
