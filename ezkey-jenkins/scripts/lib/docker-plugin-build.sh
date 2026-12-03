@@ -23,6 +23,9 @@ ezkey_jenkins_pinned_maven_image() {
     echo "Pinned Maven FROM (maven:tag@sha256) not found in ${dockerfile}" >&2
     return 1
   fi
+  if [[ -n "${EZKEY_JENKINS_MAVEN_IMAGE:-}" ]]; then
+    echo "Note: EZKEY_JENKINS_MAVEN_IMAGE is ignored. The image is the pinned FROM in ${dockerfile}." >&2
+  fi
   printf '%s\n' "${image}"
 }
 
