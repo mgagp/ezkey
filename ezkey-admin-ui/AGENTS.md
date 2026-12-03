@@ -204,8 +204,8 @@ After a mutation that changes the current entity on a **detail** page (e.g. deac
 
 ### Auth flow (login page)
 
-1. `POST /api/v1/admin/auth/login` — always `nonBlocking: true`
-   - Returns `authAttemptId`, `expiresAt`, optional `challengeCode` (2-digit integer)
+1. `POST /api/v1/admin/auth/login` — username only
+   - Returns `authAttemptId`, `expiresAt`, `challengeCode` and `waiterSecret`
 2. Countdown driven by `expiresAt` via `setInterval`
 3. Challenge displayed zero-padded: `formatChallengeCode(code)` → `"07"`
 4. One long-running `POST /api/v1/admin/auth/passwordless-wait` — resolves when device responds
@@ -559,7 +559,7 @@ Agents using the embedded browser tools should mirror the **same sequencing as P
 - Strict TypeScript — no `any`, no non-null assertions (`!`) in app code
 - No axios — always `api.*` from `@/lib/api-client`
 - Token in `sessionStorage` only (never `localStorage`). Optional **remember username** on the login page may store the username string in `localStorage` (`ezkey_admin_username_pref`); see `docs/admin-ui-security.md`.
-- `nonBlocking: true` always on login requests
+- Every sign-in shows a challenge code; there is no option to skip it (#1648)
 - Challenge codes always zero-padded to 2 digits via `formatChallengeCode()`
 - Phone fields: normalize with `@/lib/phone-number` (`normalizePhoneNumberInput`). Displayed phone
   is contact metadata, not a verified possession factor.

@@ -3819,8 +3819,18 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict - Sign-in paused by the enrollment cooldown (auth-attempt-creation-cooldown). RFC 9457 ProblemDetail with Retry-After.",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLoginResponseDto"
+                }
+              }
+            }
+          },
           "429": {
-            "description": "Too Many Requests - Rate limit exceeded for this IP address (applies after 10 failed attempts in 15 minutes), or sign-in paused by the enrollment cooldown. RFC 9457 ProblemDetail with Retry-After.",
+            "description": "Too Many Requests - Rate limit exceeded for this IP address (applies after 10 failed attempts in 15 minutes). RFC 9457 ProblemDetail with Retry-After.",
             "headers": {
               "Retry-After": {
                 "description": "Seconds until retry is allowed",
@@ -9592,7 +9602,8 @@
           },
           "challengeRequired": {
             "type": "boolean",
-            "description": "Whether challenge verification is required during passwordless login",
+            "deprecated": true,
+            "description": "Ignored: every admin sign-in carries a challenge code. Accepted until the field is removed.",
             "example": false
           }
         }

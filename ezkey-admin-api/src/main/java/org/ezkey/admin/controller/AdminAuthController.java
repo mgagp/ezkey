@@ -321,11 +321,16 @@ public class AdminAuthController {
             responseCode = "401",
             description = "Unauthorized - An authentication state check failed (generic message)."),
         @ApiResponse(
+            responseCode = "409",
+            description =
+                "Conflict - Sign-in paused by the enrollment cooldown"
+                    + " (auth-attempt-creation-cooldown). RFC 9457 ProblemDetail with"
+                    + " Retry-After."),
+        @ApiResponse(
             responseCode = "429",
             description =
                 "Too Many Requests - Rate limit exceeded for this IP address (applies after 10"
-                    + " failed attempts in 15 minutes), or sign-in paused by the enrollment"
-                    + " cooldown. RFC 9457 ProblemDetail with Retry-After."),
+                    + " failed attempts in 15 minutes). RFC 9457 ProblemDetail with Retry-After."),
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
       })
   @PostMapping("/login")

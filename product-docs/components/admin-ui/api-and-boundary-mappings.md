@@ -41,8 +41,6 @@ Translate UI login state (username, challenge toggle, countdown) into Admin API 
 | UI field | Admin API field | Transformation | Required | Notes |
 |----------|-----------------|----------------|----------|-------|
 | `usernameInput` | `username` | trim | yes | — |
-| `challengeToggle` | `challengeRequested` | boolean | yes | Controls two-call vs single-call mode. |
-| Always `true` | header `X-Non-Blocking` | constant | yes | Enforced by `api-client` when `nonBlocking: true`. |
 
 #### Login response
 

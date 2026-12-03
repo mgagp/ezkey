@@ -62,6 +62,7 @@ docs {
   **Failure Responses:** RFC 9457 Problem Details (`application/problem+json`)
   - 400: validation
   - 401: authentication state check failed (generic message)
-  - 429: Rate limit (per IP and per-instance backstop) or enrollment cooldown — `type` `.../admin/rate-limit-exceeded`, `Retry-After` in seconds
+  - 409: Enrollment cooldown — `type` `.../domain/auth-attempt-creation-cooldown`, `Retry-After` in seconds
+  - 429: Rate limit (per IP and per-instance backstop) — `type` `.../admin/rate-limit-exceeded`, `Retry-After` in seconds
   - 500: Problem Details
 }

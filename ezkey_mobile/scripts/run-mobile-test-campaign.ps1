@@ -208,7 +208,6 @@ function Get-AdminTokenFromDemoDevice {
   $loginUrl = Join-ApiUrl -BaseUrl $AdminApiBaseUrl -Path '/api/v1/admin/auth/login'
   $loginBody = @{
     username = $TargetUsername
-    challengeRequested = $true
   }
   $loginResponse = Invoke-Api -Method 'POST' -Url $loginUrl -Body $loginBody
 
@@ -252,6 +251,7 @@ function Get-AdminTokenFromDemoDevice {
   $waitBody = @{
     authAttemptId = $authAttemptId
     challengeCode = $challengeCode
+    waiterSecret = [string]$loginResponse.waiterSecret
   }
   $waitResponse = Invoke-Api -Method 'POST' -Url $waitUrl -Body $waitBody
 
