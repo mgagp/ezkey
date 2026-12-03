@@ -106,20 +106,35 @@ This document provides a comprehensive inventory of all third-party dependencies
 
 ### Docker Base Images
 
-1. **eclipse-temurin:21-jre-alpine**
+1. **eclipse-temurin:25-jre-alpine**
    - License: GPLv2 + Classpath Exception
-   - Purpose: Runtime JRE for Java applications
+   - Purpose: Runtime JRE for the Java services
    - Distribution: Included in Docker images
 
-2. **maven:3.9-eclipse-temurin-21**
+2. **eclipse-temurin:21-jre-alpine**
+   - License: GPLv2 + Classpath Exception
+   - Purpose: Runtime JRE for the JavaMelody collector
+   - Distribution: Included in Docker images
+
+3. **node:24-alpine**
+   - License: MIT (Node.js)
+   - Purpose: Admin UI build; demo-login build and runtime
+   - Distribution: Included in the demo-login image
+
+4. **caddy:2-alpine**
+   - License: Apache 2.0
+   - Purpose: Admin UI web server
+   - Distribution: Included in Docker images
+
+5. **alpine:3.24**
+   - License: MIT and others per package
+   - Purpose: Bootstrap init container; base of the `-alpine` images
+   - Distribution: Included in Docker images
+
+6. **maven:3.10.0-eclipse-temurin-25** and **maven:3.9-eclipse-temurin-21** (Jenkins lab)
    - License: Apache 2.0 (Maven) + GPLv2 + CP Exception (Temurin)
    - Purpose: Build environment
    - Distribution: Build-time only, not distributed
-
-3. **alpine** (base for temurin images)
-   - License: Apache 2.0
-   - Purpose: Minimal Linux distribution
-   - Distribution: Included in Docker images
 
 ### Buildpacks
 

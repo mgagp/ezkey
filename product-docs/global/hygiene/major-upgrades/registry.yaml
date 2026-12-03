@@ -173,7 +173,7 @@
   sources:
     - { file: pom.xml, expect: "<java.version>25</java.version>" }
     - { file: docker/Dockerfile, expect: "eclipse-temurin:25-jre-alpine" }
-    - { file: docker/Dockerfile, expect: "maven:3.9-eclipse-temurin-25" }
+    - { file: docker/Dockerfile, expect: "-eclipse-temurin-25@" }
     - { file: .github/workflows/ci.yml, expect: "java-version: '25'" }
   eol: 2031-09-30
   target: "25" # never 27 (not LTS)
@@ -319,18 +319,18 @@
   component: Maven (build image)
   owner: fred
   eol_slug: maven
-  current: "3.9"
+  current: "3.10"
   sources:
-    - { file: docker/Dockerfile, expect: "maven:3.9-" }
-  eol: null # 3.9 still supported (eol:false); 3.10 released 2026-09-27
-  target: "3.10" # eligible now under lab posture (README § Target rule)
-  decision: plan
+    - { file: docker/Dockerfile, expect: "maven:3.10." }
+  eol: null # 3.10 supported; released 2026-09-27
+  target: "3.10"
+  decision: keep
   security: false
   issue: null
-  last_review: 2026-10-19
+  last_review: 2026-12-03
   notes: >
-    Now on endoflife.date as product maven. 3.10 is eligible now under lab posture
-    (Marc 2026-11-23); light path (Docker image tag) in its own PR. Paired with Temurin 25 in maven:3.9-eclipse-temurin-25.
+    On endoflife.date as product maven. 3.10 reached the build image with #1632
+    (Dependabot, Temurin 25). scripts/build-docker.sh reads the same FROM line.
 
 - id: react
   component: React

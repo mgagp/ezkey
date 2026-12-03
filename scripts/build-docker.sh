@@ -17,7 +17,12 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-MAVEN_IMAGE="${MAVEN_IMAGE:-maven:3.9-eclipse-temurin-25}"
+# Same Maven image as the validation build: the pinned FROM in docker/Dockerfile.
+MAVEN_IMAGE="${MAVEN_IMAGE:-$(awk '/^FROM .* AS build$/ { print $2; exit }' "$REPO_ROOT/docker/Dockerfile")}"
+if [ -z "$MAVEN_IMAGE" ]; then
+  echo "Error: could not find the 'AS build' stage in docker/Dockerfile." >&2
+  exit 1
+fi
 # Named volume for host bind-mounted spotless:apply (separate from BuildKit's id=maven-cache cache).
 SPOTLESS_VOLUME="${EZKEY_SPOTLESS_MAVEN_VOLUME:-ezkey-maven-spotless-cache}"
 DOCKERFILE_REL="docker/Dockerfile"

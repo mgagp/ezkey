@@ -55,6 +55,7 @@ Dependabot alone cannot prove current:
 | Bruno CLI | `npm` at `/bruno` (weekly + cooldown) | Smoke with `./scripts/bruno-health.sh --suite g0` |
 | GitHub Actions | `github-actions` at `/` (weekly); group `codeql-action` (`github/codeql-action/*`) so init/analyze bump together (#1061/#1063 failed alone; fixed by #1072) | — |
 | Python CLI | `pip` at `/ezkey-cli-python` (weekly) | — |
+| Compose service images | `docker-compose` at `/docker`, `/experimental-hybrid/lightsail` (weekly); local `ezkey-*` images ignored by name, because looking up a versioned local tag failed the whole job (#1670) | — |
 | Delivery connectors | Reactor modules since #1278, so `maven` at `/` covers them; their Dockerfiles in the `docker` entry | Same **Java BOM pulse** as the core; licences in root `THIRD-PARTY.txt` |
 | Jenkins lab plugin image | `docker` at `/ezkey-jenkins/docker` (weekly), separate from the shared docker entry. `maven` major, minor, and patch are ignored so the JDK 21 tag stays (#1664). Digest-only refresh is checked in Dependabot logs after merge. | — |
 
@@ -343,7 +344,7 @@ codec. Provenance: Monday pulse [`2026-10-26-pass-1.md`](2026-10-26-pass-1.md).
 Do **not** add Docker image tags to this pulse unless the operator asks. Tink / ShedLock /
 ipaddress now follow parent properties (see
 [`handoff-centralize-core-pins.md`](handoff-centralize-core-pins.md)).
-When Docker image PRs are in scope: **keep** `maven:3.9-eclipse-temurin-25` (project JDK =
+When Docker image PRs are in scope: **keep** the Maven image on `-eclipse-temurin-25` (project JDK =
 25 LTS; Marc 2026-10-12). Dependabot docker `ignore.versions` for `maven` used (#764) Bundler
 ranges `">= 3.9.26, < 3.9.29"` / `3.10.*` / `4.0.*` (JDK 26–28 on those Maven lines). Tag
 `3.9-eclipse-temurin-N` maps to comparable `3.9.N` via dependabot-core

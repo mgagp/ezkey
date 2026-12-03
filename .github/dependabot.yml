@@ -382,7 +382,7 @@ updates:
       # own interval. Keep the list short: one exhaustive list of 1,163
       # ranges (#1626) failed Dependabot's config validation.
       # Covered: major-only 3, floating 3.9-3.12, patches 3.10.0-3.10.9 and
-      # 3.11.0-3.11.9. Patches on 3.9 sort below the current 3.9.25 and are
+      # 3.11.0-3.11.9. Anything on 3.9 sorts below the current 3.10.0.25 and is
       # never proposed; Maven 4 is a semver-major, already ignored above.
       # Extend one line per new Maven minor or patch line. Fallback: the
       # curated pass closes a stray PR with `@dependabot ignore this version`.
@@ -469,6 +469,10 @@ updates:
     labels:
       - "dependencies"
     ignore:
+      # Locally built images are on no registry: looking up a versioned tag
+      # (ezkey-javamelody-collector:2.9.0) failed the whole job. Name only, with no
+      # versions or update-types, so they are dropped before any registry lookup (#1670).
+      - dependency-name: "ezkey-*"
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     groups:

@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# No `# syntax=` line on purpose: it would pull a frontend image by floating tag.
 # External bases use tag@sha256 of the multi-arch index (not a single-platform
 # manifest) so Dependabot can keep bumping the tag and the digest together.
 # Stage 1: Build the React/Vite SPA

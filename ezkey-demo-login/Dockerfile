@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# No `# syntax=` line on purpose: it would pull a frontend image by floating tag.
 # Demo Login — one image for the clean start and the community instance.
 # Build context: the repository root (the app uses the TypeScript SDK from ezkey-sdk/javascript).
 #   docker build -f ezkey-demo-login/Dockerfile -t ezkey-demo-login .
