@@ -108,14 +108,14 @@ Environment override (optional): set **`EZKEY_ADMIN_LOGIN_USERNAME=tuteur`** whe
 
 - **`integration_id`** the operator’s admin can use (tenant scope).
 - **Admin bearer token** (use `EZKEY_ADMIN_TOKEN` or bootstrap above; never commit).
-- Whether the scenario should be **accept** vs **reject** (`scenario.respond_accepted`) and whether **auth challenge** is required (`scenario.auth_challenge_requested` / enrollment flag).
+- Whether the scenario should be **accept** vs **reject** (`scenario.respond_accepted`).
 - **Output naming** (`<slug>`, locale, thin vs full) if the operator cares for filing or handoff.
 
 ### Minimal briefing the operator should give (copy-paste checklist)
 
 1. **Slug** for the instance (kebab-case), e.g. `cleanstart-demo-accept-2026-05-09`.
 2. **`integration_id`** (integer).
-3. **Branch / variant**: accept | reject | (optional) challenge path.
+3. **Branch / variant**: accept | reject.
 4. **Template slug**: `access-login-full` | `contextual-approval-full` | `trace-index`.
 5. **URLs** only if non-default (`base_urls.*`); else assume clean-start localhost ports from [`README.md`](README.md).
 6. **Token delivery**: env var on the machine running the agent, or explicit “use existing `run.yaml`” if already present.
@@ -125,7 +125,6 @@ Environment override (optional): set **`EZKEY_ADMIN_LOGIN_USERNAME=tuteur`** whe
 
 - Which **integration** should enrollments attach to (id)?
 - **Approve or deny** respond for this article instance?
-- **2-digit auth challenge** path needed, or keep `challengeRequested: false`?
 - Desired **output path** for generated Markdown (under `artifacts/` recommended).
 - Should **`admin.auth_attempt_wait`** run (default on) or `--skip-admin-wait` for speed?
 
