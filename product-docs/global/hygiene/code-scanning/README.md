@@ -37,6 +37,7 @@ stay out unless methodology explicitly merges lanes. Dependabot campaign notes s
   change → Marc's go; **no deploy**. (**2026-10-19**, Marc.)
 - **2026-11-13, proposed, not adopted:** extend this slot to Scorecard SARIF and Dependabot
   alerts, one grouped issue per rule. Monday 10:15 stays CodeQL.
+- **2026-12-03:** lab Dockerfiles pin external bases as `tag@sha256` of the multi-arch index (`ezkey-auth-api/Dockerfile.debug` busybox `1.38.0`, `ezkey-jenkins/docker/Dockerfile.plugin-build` Maven JDK 21). Security review follow-up, #1347 convention.
 - **Weekday light:** new high/critical alerts (do not wait for Monday).
 - **2026-10-19:** Monday slot moved from 09:17 ET to avoid Dependabot curated collision — see
   [`../README.md`](../README.md) § *Cadence & automation* and

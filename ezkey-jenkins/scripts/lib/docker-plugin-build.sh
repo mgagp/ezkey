@@ -26,11 +26,13 @@ ezkey_jenkins_docker_build_plugin() {
 
   # BuildKit path only when buildx AND --ignorefile are available (no root .dockerignore).
   if _ezkey_jenkins_buildx_ok && _ezkey_jenkins_ignorefile_ok && [[ -f "${dockerfile}" ]]; then
-    echo "Building ${module}.hpi with ${image} (BuildKit cache id=ezkey-jenkins-m2) ..."
+    echo "Building ${module}.hpi from the pinned Dockerfile (BuildKit cache id=ezkey-jenkins-m2) ..."
+    if [[ -n "${EZKEY_JENKINS_MAVEN_IMAGE:-}" ]]; then
+      echo "Note: EZKEY_JENKINS_MAVEN_IMAGE applies only to the docker-run fallback. The BuildKit Dockerfile pins the Maven image by digest." >&2
+    fi
     DOCKER_BUILDKIT=1 docker build \
       -f "${dockerfile}" \
       --ignorefile "${ignorefile}" \
-      --build-arg "MAVEN_IMAGE=${image}" \
       --build-arg "PLUGIN_MODULE=${module}" \
       --target export \
       -o "type=local,dest=${out_dir}" \

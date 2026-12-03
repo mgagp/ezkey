@@ -1,16 +1,18 @@
 # Debug Dockerfile for Native Auth API
 # Adds shell and basic tools to native image for memory inspection
-# 
-# Usage:
-#   docker build -f ezkey-auth-api/Dockerfile.debug -t ezkey-auth-api-native-debug .
+#
+# The native image is a prior local build, not a registry base, so it has no
+# index digest. Pass it as a named context (repo root remains the build context):
+#   docker build -f ezkey-auth-api/Dockerfile.debug \
+#     --build-context base=docker-image://ezkey-auth-api-native:latest \
+#     -t ezkey-auth-api-native-debug .
 #   docker run -it --rm --entrypoint /bin/sh ezkey-auth-api-native-debug
 
-FROM ezkey-auth-api-native:latest AS base
+# Base is tag@sha256 of the multi-arch index so Dependabot can bump tag and digest.
+# 1.38.0 is the current stable release (same index as the previous latest tag).
+FROM busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
 
-# Use a minimal base with shell (busybox-based)
-FROM busybox:latest
-
-# Copy the native binary and runtime from the original image
+# Copy the native binary and runtime from the named context.
 COPY --from=base /workspace /workspace
 COPY --from=base /cnb /cnb
 
