@@ -44,7 +44,6 @@ echo "==> Seeding BuildKit cache id=maven-cache from ${REPO_DIR} ($(du -sh "${RE
 docker buildx build --progress=plain --load --tag "${SEED_TAG}" \
   --build-arg "BASE_IMAGE=${BASE_IMAGE}" --build-arg "SEED_NONCE=$(date +%s)-$$" \
   -f - "${REPO_DIR}" <<'EOF'
-# syntax=docker/dockerfile:1
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
 ARG SEED_NONCE

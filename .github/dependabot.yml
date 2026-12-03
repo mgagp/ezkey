@@ -469,6 +469,10 @@ updates:
     labels:
       - "dependencies"
     ignore:
+      # Locally built images are on no registry: looking up a versioned tag
+      # (ezkey-javamelody-collector:2.9.0) failed the whole job. Name only, with no
+      # versions or update-types, so they are dropped before any registry lookup.
+      - dependency-name: "ezkey-*"
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     groups:
