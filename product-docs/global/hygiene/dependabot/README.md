@@ -56,6 +56,7 @@ Dependabot alone cannot prove current:
 | GitHub Actions | `github-actions` at `/` (weekly); group `codeql-action` (`github/codeql-action/*`) so init/analyze bump together (#1061/#1063 failed alone; fixed by #1072) | — |
 | Python CLI | `pip` at `/ezkey-cli-python` (weekly) | — |
 | Delivery connectors | Reactor modules since #1278, so `maven` at `/` covers them; their Dockerfiles in the `docker` entry | Same **Java BOM pulse** as the core; licences in root `THIRD-PARTY.txt` |
+| Jenkins lab plugin image | `docker` at `/ezkey-jenkins/docker` (weekly), separate from the shared docker entry. `maven` major, minor, and patch are ignored so the JDK 21 tag stays (#1664). Digest-only refresh is checked in Dependabot logs after merge. | — |
 
 The Gradle wrapper (ignored by Dependabot in the `/ezkey_mobile/android` entry, with its `distributionSha256Sum`) and the PyYAML pin in `scripts/requirements-endoflife.txt` (no pip entry for `/scripts`) are updated by hand, with their checksums. Forgetting either fails the build loudly, never silently. The CLI CI lock `ezkey-cli-python/requirements-ci.txt` is hash-pinned the same way (`pip install --require-hashes`) for Scorecard alerts 214–216, and the existing `pip` ecosystem at `/ezkey-cli-python` recompiles it; published floors stay ranged in `setup.py` and `requirements.txt`.
 

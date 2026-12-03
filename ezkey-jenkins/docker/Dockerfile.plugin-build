@@ -13,14 +13,16 @@
 #     -o type=local,dest=ezkey-jenkins/ezkey-lab-auth/target \
 #     .
 
-# Base is tag@sha256 of the multi-arch index so Dependabot can bump tag and digest.
-# JDK 21 tag kept: Jenkins LTS plugin target.
+# One source for the lab Maven image: this tag@sha256 of the multi-arch index.
+# CI and the docker-run fallback read this line. JDK 21 stays (Jenkins LTS plugin target).
 FROM maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320 AS build
 
 ARG PLUGIN_MODULE=ezkey-lab-auth
 WORKDIR /src
 
-# Full checkout context (ignore via docker/plugin-build.dockerignore + --ignorefile, or docker run).
+# Full checkout context. Docker loads docker/Dockerfile.plugin-build.dockerignore
+# beside this file (docker build has no --ignorefile). The docker-run fallback
+# bind-mounts the repo and does not use that ignore file.
 COPY . .
 
 RUN --mount=type=cache,target=/root/.m2,id=ezkey-jenkins-m2,sharing=shared \

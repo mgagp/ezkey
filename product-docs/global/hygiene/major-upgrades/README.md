@@ -37,8 +37,8 @@ Maven (for example `js-sha256`, Boot-managed Spring Security, `nimbus-jose-jwt`)
 ecosystem ignore set (#712) — today **Conscrypt** and **AndroidX Biometric** — stay in this
 register so the line is not forgotten.
 
-Also out of scope here: Playwright test images, lab debug bases (the auth-api debug
-busybox pin is a digest, not a platform line), and product decisions such as Android `minSdk`.
+Also out of scope here: Playwright test images, the Jenkins lab Maven image (JDK 21
+tag frozen in Dependabot, #1664; not a platform line), and product decisions such as Android `minSdk`.
 
 ## Two paths by risk
 

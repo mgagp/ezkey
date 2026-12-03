@@ -1,4 +1,5 @@
-# Context = repository root. Keep sources/POMs; drop heavy build outputs only.
+# Loaded automatically as Dockerfile.plugin-build.dockerignore (docker build has no --ignorefile).
+# Patterns are relative to the repository-root build context.
 .git
 **/.git
 **/target
