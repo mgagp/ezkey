@@ -209,9 +209,13 @@ License metadata included in Docker images:
 
 ### Docker Base Images
 
-- **eclipse-temurin:21-jre-alpine**: GPLv2 + Classpath Exception (compatible)
-- **maven:3.9-eclipse-temurin-21**: Apache 2.0 + GPLv2 + CP Exception (build-time only)
-- **alpine**: Apache 2.0
+- **eclipse-temurin:25-jre-alpine**: GPLv2 + Classpath Exception (compatible; Java services)
+- **eclipse-temurin:21-jre-alpine**: GPLv2 + Classpath Exception (JavaMelody collector)
+- **node:24-alpine**: MIT (Node.js; Admin UI build, demo-login build and runtime)
+- **caddy:2-alpine**: Apache 2.0 (Admin UI runtime)
+- **alpine:3.24**: MIT and others per package (bootstrap-init)
+- **maven:3.10.0-eclipse-temurin-25**: Apache 2.0 + GPLv2 + CP Exception (build-time only)
+- **maven:3.9-eclipse-temurin-21**: same licenses (build-time only; experimental Jenkins lab)
 
 ### Build Tools
 
