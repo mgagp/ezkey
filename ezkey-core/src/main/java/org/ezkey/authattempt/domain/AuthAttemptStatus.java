@@ -23,7 +23,8 @@ package org.ezkey.authattempt.domain;
  * <ul>
  *   <li><b>PENDING:</b> Authentication attempt created, waiting for device to claim it
  *   <li><b>READ:</b> Device has claimed the authentication attempt
- *   <li><b>INVALID:</b> Cryptographic validation failed (invalid signature)
+ *   <li><b>INVALID:</b> The device signed, but the challenge code did not match (a bad signature
+ *       never changes the status, #912)
  *   <li><b>REJECTED:</b> User explicitly denied the authentication request
  *   <li><b>ACCEPTED:</b> User approved the authentication request
  *   <li><b>EXPIRED:</b> Attempt expired due to timeout or supersession by newer attempt

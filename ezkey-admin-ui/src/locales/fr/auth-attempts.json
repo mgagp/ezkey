@@ -56,6 +56,6 @@
     "helpAccepted": "L'utilisateur a approuvé la demande d'authentification.",
     "helpRejected": "L'utilisateur a refusé la demande d'authentification.",
     "helpExpired": "Aucune réponse dans le délai imparti.",
-    "helpInvalid": "Échec de la validation cryptographique."
+    "helpInvalid": "Le code défi saisi sur l'appareil ne correspondait pas."
   }
 }
