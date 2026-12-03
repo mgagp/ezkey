@@ -463,9 +463,8 @@ Content-Type: application/json
 }
 ```
 
-`challengeRequested` is still accepted and ignored (deprecated, to be removed): the server requests
-a code whatever the request or the admin's `challengeRequired` setting says. The former
-`nonBlocking` field and the blocking single-call shape are gone.
+Every sign-in carries a challenge code. A `challengeRequested` field sent by an older client is
+ignored (#1649). The former `nonBlocking` field and the blocking single-call shape are gone.
 
 **Pending Response (200 OK):**
 ```json
@@ -499,14 +498,13 @@ puts `csrfToken` in `X-CSRF-TOKEN` on `POST`, `PUT`, `PATCH` and `DELETE`. A non
 in this mode. See [admin-ui-security.md](admin-ui-security.md) and
 [`ezkey-admin-api/CONFIGURATION.md`](../ezkey-admin-api/CONFIGURATION.md) §12 (#1477).
 
-**Request (Two-Call Mode with Challenge):**
+**Request (two-call mode):**
 ```http
 POST /api/v1/admin/auth/login
 Content-Type: application/json
 
 {
-  "username": "admin",
-  "challengeRequested": true
+  "username": "admin"
 }
 ```
 
@@ -516,7 +514,7 @@ Content-Type: application/json
   "success": false,
   "status": "pending",
   "authAttemptId": 123,
-  "challengeCode": 654321,
+  "challengeCode": 42,
   "username": "admin",
   "adminType": "GLOBAL_ADMIN",
   "expiresAt": "2025-10-04T10:05:00Z",
@@ -653,7 +651,7 @@ Content-Type: application/json
 
 {
   "authAttemptId": 123,
-  "challengeCode": 654321,
+  "challengeCode": 42,
   "waiterSecret": "xK8_j9L2mNp..."
 }
 ```
@@ -1695,7 +1693,6 @@ Creates a pending enrollment (`CREATED`) for an integration. Returns identifiers
 | ----- | -------- | ----- |
 | `integrationId` | yes | Target integration |
 | `name` | yes | Enrollment display name, 1 to 64 characters after trimming (#1457) |
-| `authAttemptChallengeRequired` | no | Default false |
 | `contactEmail`, `contactPhoneNumber`, `userIdentifier` | no | Optional metadata; `userIdentifier` at most 255 characters (#1457) |
 | `expiresAt` | no | ISO-8601 UTC instant; invitation expires after this time during the **pending** bind/verify phase only. Must be strictly in the future when provided. When omitted, the server sets expiry using `ezkey.enrollment.pending-expiration-days` (**default 7**). Use instance property `0` to disable default pending expiry (explicit `expiresAt` still honored). |
 
@@ -1709,7 +1706,6 @@ Content-Type: application/json
 {
   "integrationId": 1,
   "name": "John's iPhone",
-  "authAttemptChallengeRequired": false,
   "expiresAt": "2026-12-31T23:59:59Z"
 }
 ```
@@ -1814,7 +1810,7 @@ Says whether the send action can be offered. Reads the connector's health with a
 
 #### **PATCH /api/v1/enrollments/{id}** (Partial Update of Enrollment Metadata)
 
-Partially updates enrollment metadata. Only non-null fields in the request body are applied. Supports `enrollmentName`, `contactEmail`, `expiresAt`, `authAttemptChallengeRequired`, `userIdentifier`, `clearContactEmail`, and `clearExpiresAt`. Only active, non-revoked VERIFIED enrollments can be updated. Include `version` from the GET response for optimistic locking.
+Partially updates enrollment metadata. Only non-null fields in the request body are applied. Supports `enrollmentName`, `contactEmail`, `expiresAt`, `userIdentifier`, `clearContactEmail`, and `clearExpiresAt`. Only active, non-revoked VERIFIED enrollments can be updated. Include `version` from the GET response for optimistic locking.
 
 **Which enrollments:** an active `VERIFIED` enrollment accepts every field. A `CREATED` enrollment, which stays inactive until verify, accepts **`contactEmail` or `clearContactEmail` only**, so an invitation can get an address before a send (#1206 step 5). Any other field at `CREATED` returns **400**, and every other status returns **400**. If an invitation already went to a wrong address, revoke the enrollment and create a new one.
 
@@ -1839,7 +1835,6 @@ Content-Type: application/json
   "clearContactEmail": false,
   "expiresAt": "2026-12-31T23:59:59Z",
   "clearExpiresAt": false,
-  "authAttemptChallengeRequired": false,
   "userIdentifier": "app-user-12345"
 }
 ```
@@ -2171,7 +2166,6 @@ Content-Type: application/json
 
 {
   "enrollmentId": 456,
-  "challengeRequested": false,
   "ttlSeconds": 75
 }
 ```
@@ -2199,8 +2193,9 @@ suspension). This set is the same for every integration. `EXPIRED` (supersession
 timeout) does not arm the cooldown. Those defaults are `ezkey.core.auth-attempt.cooldown-*`. **429** stays the per-API-key
 bucket; its limit and window come from `ezkey.api-key.rate-limit`, and `Retry-After` is that window.
 
-**`challengeRequested` (required, unchanged):** `@NotNull` / OpenAPI required since before #895 —
-omission fails `@Valid` with the same generic 400. Not a contract break from this PR (Patrick M3).
+**Challenge code (#1649):** every attempt carries one. The response returns it as
+`authAttemptChallenge`; the initiating application shows it and the person types it on the device.
+The former `challengeRequested` request field is gone; a client that still sends it is ignored.
 
 **Ownership on wait/cancel:** Integration API `@PreAuthorize` requires the auth attempt’s enrollment
 to belong to the API key’s integration (`AccessControlService.canAccessAuthAttempt`). Foreign
@@ -2254,8 +2249,7 @@ Authorization: Bearer ezkey_admin_token...
 Content-Type: application/json
 
 {
-  "enrollmentId": 456,
-  "challengeRequested": false
+  "enrollmentId": 456
 }
 ```
 
@@ -2267,7 +2261,6 @@ Content-Type: application/json
 
 {
   "enrollmentId": 456,
-  "challengeRequested": false,
   "contextTitle": "Payment Authorization",
   "contextMessage": "Authorize payment of $5,000 to Suppliers Ltd. for invoice INV-2025-042."
 }
@@ -2277,7 +2270,6 @@ Content-Type: application/json
 - `enrollmentId`: Enrollment to authenticate (use this OR `userIdentifier`)
 - `userIdentifier`: User identifier for lookup within integration scope (use this OR `enrollmentId`)
 - `integrationId`: Required when `userIdentifier` is used on Admin API; Integration API ignores it (scope is the API key's integration)
-- `challengeRequested` (**required**, `@NotNull` since before #895): Whether a challenge code is requested; omission → same generic 400 as other `@Valid` failures (Patrick M3 — no contract break)
 - `contextTitle` (optional): Short heading displayed as card header on mobile, max 200 chars
 - `contextMessage` (optional): Descriptive body explaining what the approver is authorizing, max 2 000 chars
 - `ttlSeconds` (optional, **Integration API only**, #895): Per-request TTL; JSON integer only; min 15; `effective = min(request|default, 120)`; see Integration create example above

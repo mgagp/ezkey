@@ -94,44 +94,35 @@ meant to be linked from trust-facing material without inflating the top-level pi
   sequential ids do not reveal expiry or READ state before the caller is verified.
 ### Challenge-code direction (Decision #960)
 
-- **Decision (#960, Christophe):** When a challenge is required for an auth attempt, challenge-code
-  direction is intentional: the integrating app shows a two-digit code; the user enters it in the
-  mobile app, then approves or denies. **When it applies:** Integration API create requires
-  `challengeRequested` (boolean, per attempt); a code is generated when that flag is `true`
-  **and/or** the enrollment has `authAttemptChallengeRequired`. Without either, approve/deny alone
-  still applies. PAM host conf `challenge_requested` defaults to **true** (#995 — safer SSH
-  default); operators may set `false` for approve/deny-only SSH (enrollment-forced codes still
-  display). Same principle as CISA number matching
+- **Decision (#960, extended by #1649):** every authentication attempt carries a challenge code. The
+  initiating screen shows a two-digit code; the person enters it in the mobile app to approve.
+  Approving without a code no longer exists: no enrollment setting, create request, admin setting or
+  connector option turns the code off. Refusing needs no code. An attempt created before the upgrade
+  without one can still be answered until it expires. Same principle as CISA number matching
   ([Implementing Number Matching in MFA Applications](https://www.cisa.gov/sites/default/files/publications/fact-sheet-implement-number-matching-in-mfa-applications-508c.pdf),
-  Oct 2022) — approving requires access to the login screen, so prompt spam (MFA fatigue) does not
+  Oct 2022): approving requires access to the login screen, so prompt spam (MFA fatigue) does not
   work; no vendor implementation equivalence is implied. Honest entropy: a two-digit code takes one
   of 90 values (10 to 99, `SignatureService.generateSecureChallenge`), so a blind guess is 1 in 90;
-  the code counters reflex approval, nothing more. The approve/deny decision is signed
-  by the device key within the signed protocol (explicit deny remains an audit/alert signal). This
-  does **not** resist real-time proxy phishing and is **not** WebAuthn/FIDO2/passkey-equivalent.
-  The inverted mode (mobile shows the code; integration enters it) is archived: codes travel in
-  one direction only
+  the code counters reflex approval, nothing more. The approve/deny decision is signed by the device
+  key within the signed protocol (explicit deny remains an audit/alert signal). This does **not**
+  resist real-time proxy phishing and is **not** WebAuthn/FIDO2/passkey-equivalent. The inverted mode
+  (mobile shows the code; integration enters it) is archived: codes travel in one direction only
   ([`I-2026-10-21-inverted-challenge-code-mode`](../product-docs/global/backlog/ideas/I-2026-10-21-inverted-challenge-code-mode.md),
   [ADR-0021](../product-docs/global/architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist)).
-- **Amended by ADR-0021 (#1646, 2026-12-02):** the code becomes mandatory on every attempt and
-  selects the attempt on the phone; attempts no longer replace one another. This section is
-  rewritten when phase 2 of #1646 ships.
+- **Integrating applications must show the code.** An application that ignores
+  `authAttemptChallenge` cannot get an approval any more.
 - **Interaction invariant (#1646):** the person who initiates a sign-in is the person who approves
   it, in the same breath. Ezkey does not support approval by a third party who is not looking at
   the initiating screen
   ([`design-principles.md`](../product-docs/global/design-principles.md) §18).
-- **Admin sign-in carries a code since #1646 phase 1 (#1648).** The server requests it on every
-  sign-in, whatever the login request or the admin's `challengeRequired` setting says, and the
-  blocking single-call login is gone, so no per-account flag is needed any more.
 - **Known limitation until #1646 phase 5 ships: attempt substitution (#1642).** Under the
   `REPLACE` policy (the default, and the only policy of the system integration that carries admin
   sign-in), anyone who knows a username can create an attempt that replaces the live one. The
-  phone then serves the newest attempt. On admin sign-in the person types the code from their own
-  screen, so a substituted attempt fails as `INVALID` (raising an alert) unless the attacker's code
-  happens to match: 1 in 90 per sign-in. An attacker who can watch the screen and draw again can do
-  better; the probability model is in #1642. The attacker can still make a sign-in fail. Integrating
-  applications that request no code keep the full gap until phase 2. The structural fix (the code
-  selects the attempt, attempts coexist with unique codes) is ADR-0021.
+  phone then serves the newest attempt. The person types the code from their own screen, so a
+  substituted attempt fails as `INVALID` (raising an alert) unless the attacker's code happens to
+  match: 1 in 90 per sign-in. An attacker who can watch the screen and draw again can do better; the
+  probability model is in #1642. The attacker can still make a sign-in fail. The structural fix (the
+  code selects the attempt, attempts coexist with unique codes) is ADR-0021.
 
 - **Audit log integrity (tamper-evident).** Every audit entry is signed with **HMAC-SHA256** using a
   key held in a **file separate from the database** (and separate from the encryption master key).

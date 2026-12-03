@@ -175,8 +175,7 @@ POST /api/v1/auth-attempts
 Authorization: Bearer API_KEY_FOR_INTEGRATION_2
 Content-Type: application/json
 {
-  "enrollmentId": 100,
-  "challengeRequested": false
+  "enrollmentId": 100
 }
 ```
 

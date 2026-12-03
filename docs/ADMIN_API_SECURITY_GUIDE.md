@@ -308,12 +308,12 @@ resist real-time proxy phishing. Direction, entropy and limits:
 [SECURITY_POSTURE.md](SECURITY_POSTURE.md) § Challenge-code direction.
 
 - **Format:** two digits (10 to 99) by default (`ezkey.core.auth-attempt.challenge-digits`). Keep
-  the default: the mobile app accepts exactly two digits until #1651, and every admin sign-in now
-  carries a code
+  the default: the mobile app accepts exactly two digits until #1651, and every attempt carries
+  a code
 - **Lifetime:** the auth attempt's (`ezkey.core.auth-attempt.ttl-seconds`)
 - **Validation:** server-side, when the device responds; a wrong code ends the attempt as `INVALID`
-- **No per-account switch:** the admin `challengeRequired` setting and the login
-  `challengeRequested` field no longer change anything and are to be removed
+- **No switch:** every sign-in carries a code; the former admin `challengeRequired` setting and
+  login `challengeRequested` field are gone (#1649)
 
 ---
 

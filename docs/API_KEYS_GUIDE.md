@@ -167,7 +167,7 @@ public class EzkeyClient {
             .header("Authorization", getAuthHeader())
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(
-                "{\"enrollmentId\":" + enrollmentId + ",\"challengeRequested\":false}"
+                "{\"enrollmentId\":" + enrollmentId + "}"
             ))
             .build();
             
@@ -195,8 +195,7 @@ class EzkeyClient:
             f"{self.base_url}/auth-attempts",
             auth=HTTPBasicAuth(self.integration_key, self.secret_key),
             json={
-                "enrollmentId": enrollment_id,
-                "challengeRequested": False
+                "enrollmentId": enrollment_id
             }
         )
         return response.json()
@@ -221,8 +220,7 @@ class EzkeyClient {
         const response = await axios.post(
             `${this.baseUrl}/auth-attempts`,
             {
-                enrollmentId: enrollmentId,
-                challengeRequested: false
+                enrollmentId: enrollmentId
             },
             {
                 headers: {
@@ -886,7 +884,7 @@ echo "export EZKEY_SKEY=$SKEY" >> ~/.bashrc
 curl -X POST http://localhost:7080/api/v1/auth-attempts \
   -u "$EZKEY_IKEY:$EZKEY_SKEY" \
   -H "Content-Type: application/json" \
-  -d '{"enrollmentId":456,"challengeRequested":false}'
+  -d '{"enrollmentId":456}'
 ```
 
 ### Common Commands
