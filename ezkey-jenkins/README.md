@@ -26,7 +26,7 @@ Tracking: [GitHub #972](https://github.com/mgagp/ezkey/issues/972) (phase 1), [G
 
 ## Prerequisites
 
-- Docker Engine + Compose v2 (**only** — plugin builds use `maven:3.9-eclipse-temurin-21`)
+- Docker Engine + Compose v2 (**only** — plugin builds and CI read the pinned Maven image from `docker/Dockerfile.plugin-build`)
 - Host ports (defaults): `28080` (UI), `50000` (agent)
 - For a live passwordless sign-in: Ezkey stack with Integration API + Demo Device
 

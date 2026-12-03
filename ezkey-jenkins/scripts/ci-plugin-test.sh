@@ -5,7 +5,9 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_ROOT="$(cd "${ROOT}/.." && pwd)"
-IMAGE="${EZKEY_JENKINS_MAVEN_IMAGE:-maven:3.9-eclipse-temurin-21}"
+# shellcheck source=lib/docker-plugin-build.sh
+source "${ROOT}/scripts/lib/docker-plugin-build.sh"
+IMAGE="$(ezkey_jenkins_pinned_maven_image "${ROOT}/docker/Dockerfile.plugin-build")"
 VOLUME="${EZKEY_JENKINS_M2_VOLUME:-ezkey-jenkins-m2}"
 
 if ! command -v docker >/dev/null 2>&1; then

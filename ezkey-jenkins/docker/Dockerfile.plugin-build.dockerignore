@@ -1,0 +1,22 @@
+# Loaded automatically as Dockerfile.plugin-build.dockerignore (docker build has no --ignorefile).
+# Patterns are relative to the repository-root build context.
+# Allow-list: only what the plugin build reads enters the context, so local secrets
+# (.env files, lab folders, agent worktrees) never reach the Docker build cache (#1664).
+*
+!pom.xml
+!**/pom.xml
+!checkstyle-config
+!ezkey-sdk/java
+!ezkey-jenkins
+
+# Re-excluded inside the allowed paths.
+.claude
+**/target
+**/node_modules
+**/.env
+**/.env.*
+**/.ezkey
+**/.idea
+**/.vscode
+**/.settings
+**/*.log

@@ -341,8 +341,9 @@ updates:
 
   # Dockerfile base images with parseable registry tags (alpine, node,
   # eclipse-temurin, playwright, …). Version bumps only — not CVE alerts.
-  # Omitted: /ezkey-pam (FROM ${ROCKY_IMAGE} — ARG not parsed) and
-  # /ezkey-auth-api (local ezkey-auth-api-native + busybox:latest floating tag).
+  # Omitted: /ezkey-pam (FROM ${ROCKY_IMAGE} — ARG not parsed).
+  # /ezkey-auth-api has no Dockerfile (debug image removed, #1664).
+  # /ezkey-jenkins/docker is a separate docker entry below (JDK 21 tag frozen).
   # Majors are a manual choice (Java/Node LTS, Postgres data, HAProxy LTS):
   # single-number tags (25-jre-alpine, 22-alpine, <pg-major>-alpine) only receive majors
   # (temurin→27 non-LTS, node→26 vs .nvmrc 24, a Postgres major cannot start on an
@@ -426,6 +427,27 @@ updates:
         update-types:
           - "minor"
           - "patch"
+
+  # Jenkins lab plugin builder (#1664). Separate from the shared docker entry so
+  # the JDK 21 tag is not a minor/patch bump: maven major, minor, and patch are
+  # ignored. Digest-only refresh is confirmed from Dependabot logs after merge.
+  # scratch is not a registry image and is not a dependency.
+  - package-ecosystem: "docker"
+    directory: "/ezkey-jenkins/docker"
+    schedule:
+      interval: "weekly"
+    # docker supports default-days only (no semver-*-days in Dependabot).
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+    ignore:
+      - dependency-name: "maven"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+          - "version-update:semver-patch"
 
   # Compose service images with registry tags (postgres, caddy, haproxy, …).
   # Version bumps only — not CVE alerts. Dependabot's pattern already covers

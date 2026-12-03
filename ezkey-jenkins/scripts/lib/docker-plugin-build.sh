@@ -2,8 +2,34 @@
 # Shared Docker builder for lab .hpi plugins (JDK 21 image).
 # Prefers BuildKit cache mount (id=ezkey-jenkins-m2); falls back to a named volume
 # when buildx is unavailable — host still needs only Docker (no local JDK).
-# Never writes a root-of-repo .dockerignore (use --ignorefile or docker run).
+# Never writes a root-of-repo .dockerignore. BuildKit context filtering is
+# Dockerfile.plugin-build.dockerignore beside the Dockerfile (docker build has
+# no --ignorefile flag).
+# The Maven image is the pinned FROM in docker/Dockerfile.plugin-build. CI and
+# this fallback both read that line; there is no second tag.
+# EZKEY_JENKINS_M2_VOLUME applies to the docker-run paths only; BuildKit uses its
+# own cache (id=ezkey-jenkins-m2).
 # shellcheck shell=bash
+
+# Prints maven:tag@sha256 from the first Maven FROM. Fails when the pin is absent.
+ezkey_jenkins_pinned_maven_image() {
+  local dockerfile="$1"
+  local line image
+  if [[ ! -f "${dockerfile}" ]]; then
+    echo "Missing Dockerfile: ${dockerfile}" >&2
+    return 1
+  fi
+  line="$(grep -E '^FROM[[:space:]]+maven:' "${dockerfile}" | head -n 1 || true)"
+  image="$(printf '%s\n' "${line}" | sed -E 's/^FROM[[:space:]]+//; s/[[:space:]]+[Aa][Ss][[:space:]].*$//; s/[[:space:]]+$//')"
+  if [[ ! "${image}" =~ ^maven:[^[:space:]]+@sha256:[0-9a-f]{64}$ ]]; then
+    echo "Pinned Maven FROM (maven:tag@sha256) not found in ${dockerfile}" >&2
+    return 1
+  fi
+  if [[ -n "${EZKEY_JENKINS_MAVEN_IMAGE:-}" ]]; then
+    echo "Note: EZKEY_JENKINS_MAVEN_IMAGE is ignored. The image is the pinned FROM in ${dockerfile}." >&2
+  fi
+  printf '%s\n' "${image}"
+}
 
 ezkey_jenkins_docker_build_plugin() {
   local root="$1"
@@ -11,9 +37,10 @@ ezkey_jenkins_docker_build_plugin() {
   local repo_root
   repo_root="$(cd "${root}/.." && pwd)"
   local dockerfile="${root}/docker/Dockerfile.plugin-build"
-  local ignorefile="${root}/docker/plugin-build.dockerignore"
+  local dockerignore="${dockerfile}.dockerignore"
   local out_dir="${root}/${module}/target"
-  local image="${EZKEY_JENKINS_MAVEN_IMAGE:-maven:3.9-eclipse-temurin-21}"
+  local image
+  image="$(ezkey_jenkins_pinned_maven_image "${dockerfile}")"
   local volume="${EZKEY_JENKINS_M2_VOLUME:-ezkey-jenkins-m2}"
 
   if ! command -v docker >/dev/null 2>&1; then
@@ -24,18 +51,20 @@ ezkey_jenkins_docker_build_plugin() {
   mkdir -p "${out_dir}"
   rm -f "${out_dir}/${module}.hpi"
 
-  # BuildKit path only when buildx AND --ignorefile are available (no root .dockerignore).
-  if _ezkey_jenkins_buildx_ok && _ezkey_jenkins_ignorefile_ok && [[ -f "${dockerfile}" ]]; then
-    echo "Building ${module}.hpi with ${image} (BuildKit cache id=ezkey-jenkins-m2) ..."
+  # BuildKit path when buildx is present. The CLI applies ${dockerfile}.dockerignore
+  # by name; do not pass --ignorefile (docker build does not have that flag).
+  if _ezkey_jenkins_buildx_ok && [[ -f "${dockerignore}" ]]; then
+    echo "Building ${module}.hpi from the pinned Dockerfile (BuildKit cache id=ezkey-jenkins-m2) ..."
     DOCKER_BUILDKIT=1 docker build \
       -f "${dockerfile}" \
-      --ignorefile "${ignorefile}" \
-      --build-arg "MAVEN_IMAGE=${image}" \
       --build-arg "PLUGIN_MODULE=${module}" \
       --target export \
       -o "type=local,dest=${out_dir}" \
       "${repo_root}"
   else
+    if [[ ! -f "${dockerignore}" ]]; then
+      echo "Note: ${dockerignore} is missing; using docker run so the context is not sent unfiltered." >&2
+    fi
     echo "Building ${module}.hpi with ${image} (docker run + volume ${volume}) ..."
     docker volume create "${volume}" >/dev/null
     # Same Git Bash guard as ci-plugin-test.sh: do not let MSYS rewrite /src.
@@ -88,8 +117,4 @@ _ezkey_jenkins_buildx_ok() {
     return 1
   fi
   return 0
-}
-
-_ezkey_jenkins_ignorefile_ok() {
-  docker build --help 2>&1 | grep -q -- '--ignorefile'
 }
