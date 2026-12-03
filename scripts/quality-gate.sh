@@ -437,6 +437,10 @@ run_phase_playwright() {
   start="$(now_ms)"
   {
     echo "=== Playwright ==="
+    # Clear a leftover listener on the Playwright port only. Do not stop an
+    # ambient Vite on :5173 (cloud env terminal or a developer session): Vite
+    # 8.4's project lock rejects the webServer's second dev process, and
+    # run-ui-tests.sh reuses that server instead (#1644).
     if command -v lsof >/dev/null 2>&1; then
       local pids; pids="$(lsof -t -i:4173 2>/dev/null || true)"
       [[ -n "$pids" ]] && kill $pids 2>/dev/null || true

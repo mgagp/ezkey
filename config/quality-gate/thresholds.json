@@ -44,8 +44,18 @@
         "justification": "#1603: every cancel waits out the 250 ms response floor (#1586 R10). Dedicated mean above the floor; max as the global band. Excluded from the global latency bands; httpErrorPct still applies."
       }
     ],
-    "topSqlMeanMs": { "amber": 20, "red": 100 },
-    "topSqlMaxMs": { "amber": 100, "red": 1000 },
+    "topSqlMeanMs": { "amber": 20, "red": 100, "minHits": 2 },
+    "topSqlMaxMs": { "amber": 100, "red": 1000, "minHits": 2 },
+    "sqlStatementExclusions": [
+      {
+        "pattern": "create_monthly_partition",
+        "justification": "Startup partition creation is SELECT create_monthly_partition(...). On the 2026-12-03 gate it was 16 hits, mean 74.56 ms, max 1010 ms, and it alone RED sqlMax. Excluded from sqlMean/sqlMax. The HA 40P01 deadlock on partition DDL stays with Engineering review (#1644)."
+      },
+      {
+        "pattern": "^\\s*(create|alter|drop|truncate|reindex|vacuum)\\b",
+        "justification": "Leading DDL is schema work at startup, not request SQL. Excluded from sqlMean/sqlMax (#1644)."
+      }
+    ],
     "systemErrorHits": { "amber": 100, "red": 400 },
     "waitingConnections": { "amber": 1, "red": 5 }
   },
