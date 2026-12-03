@@ -158,8 +158,7 @@ class AdminWaitConnectionHoldingPostgresTest {
   private List<AdminLoginResponseDto> pendingLogins(List<String> usernames) {
     List<AdminLoginResponseDto> pending = new ArrayList<>();
     for (String username : usernames) {
-      AdminLoginResponseDto response =
-          authService.authenticate(new AdminLoginRequestDto(username, false));
+      AdminLoginResponseDto response = authService.authenticate(new AdminLoginRequestDto(username));
       assertThat(response.status()).isEqualTo("pending");
       pending.add(response);
     }
@@ -281,7 +280,6 @@ class AdminWaitConnectionHoldingPostgresTest {
         enrollment.setIntegrationPrivateKey("integration-private");
         enrollment.setIntegrationPublicKey("integration-public");
         enrollment.setDevicePublicKey("device-public");
-        enrollment.setAuthAttemptChallengeRequired(false);
         enrollment.setCreatedAt(now);
         enrollment.setVerifiedAt(now);
         enrollment = enrollmentRepository.saveAndFlush(enrollment);

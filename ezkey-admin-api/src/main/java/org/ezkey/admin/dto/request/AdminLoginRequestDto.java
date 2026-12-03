@@ -26,8 +26,6 @@ import jakarta.validation.constraints.Size;
  * <p><b>License:</b> MIT
  *
  * @param username Administrator username for passwordless authentication
- * @param challengeRequested Ignored: every admin sign-in carries a challenge code (#1648); removed
- *     in a later change
  * @author Ezkey contributors
  * @since 2025
  */
@@ -39,12 +37,4 @@ public record AdminLoginRequestDto(
             requiredMode = RequiredMode.REQUIRED)
         @NotBlank(message = "Username is required")
         @Size(min = 3, max = 50, message = "Username must be between 3 and 50 characters")
-        String username,
-    @Schema(
-            description =
-                "Ignored: every admin sign-in carries a challenge code. Accepted for"
-                    + " compatibility until the field is removed.",
-            example = "true",
-            requiredMode = RequiredMode.NOT_REQUIRED,
-            deprecated = true)
-        Boolean challengeRequested) {}
+        String username) {}

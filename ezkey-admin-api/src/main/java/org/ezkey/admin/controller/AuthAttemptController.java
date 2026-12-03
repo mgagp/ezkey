@@ -395,7 +395,6 @@ public class AuthAttemptController {
     try {
       AuthAttemptCreateRequest createRequest = new AuthAttemptCreateRequest();
       createRequest.setEnrollmentId(effectiveEnrollmentId);
-      createRequest.setChallengeRequested(request.challengeRequested());
       createRequest.setContextTitle(request.contextTitle());
       createRequest.setContextMessage(request.contextMessage());
 

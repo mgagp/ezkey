@@ -345,7 +345,6 @@ class AuthAttemptRespondServiceTest {
     AuthAttempt attempt = readAttempt();
     attempt.setAuthAttemptChallenge(42);
     Enrollment enrollment = enrollmentWithKeys();
-    enrollment.setAuthAttemptChallengeRequired(true);
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
@@ -453,7 +452,6 @@ class AuthAttemptRespondServiceTest {
     AuthAttempt attempt = readAttempt();
     attempt.setAuthAttemptChallenge(42);
     Enrollment enrollment = enrollmentWithKeys();
-    enrollment.setAuthAttemptChallengeRequired(true);
     enrollment.setIntegrationPrivateKey("   ");
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
@@ -579,7 +577,6 @@ class AuthAttemptRespondServiceTest {
     attempt.setExpiresAt(OffsetDateTime.now().minusSeconds(1));
     attempt.setAuthAttemptChallenge(42);
     Enrollment enrollment = enrollmentWithKeys();
-    enrollment.setAuthAttemptChallengeRequired(true);
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));

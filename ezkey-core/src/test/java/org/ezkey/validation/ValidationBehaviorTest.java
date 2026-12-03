@@ -78,7 +78,6 @@ class ValidationBehaviorTest {
       // Given
       AuthAttemptCreateRequest request = new AuthAttemptCreateRequest();
       request.setEnrollmentId(null);
-      request.setChallengeRequested(true);
 
       // When
       Set<ConstraintViolation<AuthAttemptCreateRequest>> violations = validator.validate(request);
@@ -93,7 +92,6 @@ class ValidationBehaviorTest {
       // Given
       AuthAttemptCreateRequest request = new AuthAttemptCreateRequest();
       request.setEnrollmentId(-1);
-      request.setChallengeRequested(true);
 
       // When
       Set<ConstraintViolation<AuthAttemptCreateRequest>> violations = validator.validate(request);
@@ -108,22 +106,6 @@ class ValidationBehaviorTest {
       // Given
       AuthAttemptCreateRequest request = new AuthAttemptCreateRequest();
       request.setEnrollmentId(0);
-      request.setChallengeRequested(true);
-
-      // When
-      Set<ConstraintViolation<AuthAttemptCreateRequest>> violations = validator.validate(request);
-
-      // Then
-      assertThat(violations).isEmpty();
-    }
-
-    @Test
-    @DisplayName("Should accept null challengeRequested - no validation currently")
-    void shouldAcceptNullChallengeRequested() {
-      // Given
-      AuthAttemptCreateRequest request = new AuthAttemptCreateRequest();
-      request.setEnrollmentId(1);
-      request.setChallengeRequested(null);
 
       // When
       Set<ConstraintViolation<AuthAttemptCreateRequest>> violations = validator.validate(request);
@@ -323,22 +305,6 @@ class ValidationBehaviorTest {
       EnrollmentCreateRequest request = new EnrollmentCreateRequest();
       request.setIntegrationId(1);
       request.setName("   ");
-
-      // When
-      Set<ConstraintViolation<EnrollmentCreateRequest>> violations = validator.validate(request);
-
-      // Then
-      assertThat(violations).isEmpty();
-    }
-
-    @Test
-    @DisplayName("Should accept null authAttemptChallengeRequired - no validation currently")
-    void shouldAcceptNullAuthAttemptChallengeRequired() {
-      // Given
-      EnrollmentCreateRequest request = new EnrollmentCreateRequest();
-      request.setIntegrationId(1);
-      request.setName("Test Enrollment");
-      request.setAuthAttemptChallengeRequired(null);
 
       // When
       Set<ConstraintViolation<EnrollmentCreateRequest>> violations = validator.validate(request);

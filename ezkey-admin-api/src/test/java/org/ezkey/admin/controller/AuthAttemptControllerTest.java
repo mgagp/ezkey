@@ -385,8 +385,7 @@ class AuthAttemptControllerTest {
   @DisplayName("create() - Should rethrow create validation exception from request resolution")
   void create_ShouldRethrowCreateValidationException_WhenResolutionFails() {
     HttpServletRequest request = new MockHttpServletRequest();
-    AuthAttemptCreateRequestDto dto =
-        new AuthAttemptCreateRequestDto(null, null, null, false, null, null);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(null, null, null, null, null);
 
     AuthAttemptCreateValidationException exception =
         assertThrows(
@@ -402,8 +401,7 @@ class AuthAttemptControllerTest {
   @DisplayName("create() - Should rethrow create validation exception from service layer")
   void create_ShouldRethrowCreateValidationException_WhenServiceRejectsRequest() {
     HttpServletRequest request = new MockHttpServletRequest();
-    AuthAttemptCreateRequestDto dto =
-        new AuthAttemptCreateRequestDto(123, null, null, false, null, null);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null, null, null);
 
     Enrollment enrollment = new Enrollment();
     enrollment.setEnrollmentId(123);
@@ -430,8 +428,7 @@ class AuthAttemptControllerTest {
   @DisplayName("create() - Should audit enrollment inactive as failure before rethrowing")
   void create_ShouldAuditFailure_WhenEnrollmentIsInactive() {
     HttpServletRequest request = new MockHttpServletRequest();
-    AuthAttemptCreateRequestDto dto =
-        new AuthAttemptCreateRequestDto(123, null, null, false, null, null);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null, null, null);
 
     Enrollment enrollment = new Enrollment();
     enrollment.setEnrollmentId(123);

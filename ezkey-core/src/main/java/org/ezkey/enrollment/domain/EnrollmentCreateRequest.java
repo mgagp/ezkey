@@ -67,16 +67,6 @@ public class EnrollmentCreateRequest {
   private String name;
 
   /**
-   * Flag indicating if authentication attempts require additional challenges.
-   *
-   * <p>When true, authentication attempts using this enrollment will require additional challenge
-   * responses beyond the standard cryptographic proof. This may include biometric verification, PIN
-   * entry, or other multi-factor authentication requirements as determined by the integration's
-   * security policy and risk assessment.
-   */
-  private Boolean authAttemptChallengeRequired;
-
-  /**
    * Optional contact email for the end-user (device owner). Used for incident response, revocation
    * notices, support. Provided by the integrating application at creation.
    */
@@ -139,24 +129,6 @@ public class EnrollmentCreateRequest {
    */
   public void setName(String name) {
     this.name = name;
-  }
-
-  /**
-   * Gets the authentication challenge requirement flag.
-   *
-   * @return true if additional challenges are required for authentication attempts
-   */
-  public Boolean getAuthAttemptChallengeRequired() {
-    return authAttemptChallengeRequired;
-  }
-
-  /**
-   * Sets the authentication challenge requirement flag.
-   *
-   * @param authAttemptChallengeRequired true if additional challenges should be required
-   */
-  public void setAuthAttemptChallengeRequired(Boolean authAttemptChallengeRequired) {
-    this.authAttemptChallengeRequired = authAttemptChallengeRequired;
   }
 
   /**

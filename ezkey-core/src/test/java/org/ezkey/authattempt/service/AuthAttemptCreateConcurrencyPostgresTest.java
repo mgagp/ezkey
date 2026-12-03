@@ -96,7 +96,6 @@ class AuthAttemptCreateConcurrencyPostgresTest {
       enrollment.setIntegrationId(3);
       enrollment.setActive(true);
       enrollment.setStatus(EnrollmentStatus.VERIFIED);
-      enrollment.setAuthAttemptChallengeRequired(false);
       EnrollmentRepository enrollmentRepository = mock(EnrollmentRepository.class);
       when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
 
@@ -173,7 +172,6 @@ class AuthAttemptCreateConcurrencyPostgresTest {
   private static AuthAttemptCreateRequest request() {
     AuthAttemptCreateRequest request = new AuthAttemptCreateRequest();
     request.setEnrollmentId(7);
-    request.setChallengeRequested(false);
     return request;
   }
 }

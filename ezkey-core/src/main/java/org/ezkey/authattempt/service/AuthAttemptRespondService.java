@@ -525,12 +525,9 @@ public class AuthAttemptRespondService {
       return false;
     }
 
-    // Validate challenge if this auth attempt has a challenge code
-    // Challenge can be required at enrollment level OR per-request (authAttemptChallenge != null)
-    boolean challengeRequired =
-        Boolean.TRUE.equals(enrollment.getAuthAttemptChallengeRequired())
-            || authAttempt.getAuthAttemptChallenge() != null;
-    if (!challengeRequired) {
+    // Validate the challenge code. Only attempts created before the code became mandatory (#1646)
+    // have none.
+    if (authAttempt.getAuthAttemptChallenge() == null) {
       return false;
     }
     if (request.getAuthAttemptChallengeResponse() != null
