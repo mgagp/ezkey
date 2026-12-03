@@ -60,8 +60,9 @@ There is no vision note; the locks are the owner's decisions in #1646 and ADR-00
   [10^(d−1), 10^d − 1], with `d` = `ezkey.core.auth-attempt.challenge-digits` (default 2, so 90
   values) and no leading zero. It is stored as plain `INT` (`auth_attempt_challenge`), with no
   index.
-- **Supersession reads:** `AuthAttemptWaitService` L142-155 and `AuthAttemptRespondService`
-  L248-260 call `findNewerAttemptByEnrollmentId`, which has no status filter.
+- **Supersession reads:** `AuthAttemptWaitService.poll` and
+  `AuthAttemptRespondService.validateAndGetAttempt` call `findNewerAttemptByEnrollmentId`, which has
+  no status filter (line numbers drift, so search for the method name).
 - **Cooldown:** 3 `REJECTED`/`INVALID` in 600 s suspend creation for 300 s. `EXPIRED` never counts.
 - **Admin decoy:** `AdminLoginDecoy` keeps an HMAC-keyed username map (10,000 names) and supersedes
   the previous decoy (`supersede` L228-244). The decoy key is shared across replicas, but the map
@@ -141,11 +142,15 @@ There is no vision note; the locks are the owner's decisions in #1646 and ADR-00
 - For a request that carried the code, the integration signs:
 
   ```text
-  ezkey-pending-v2|<authAttemptProofToken>|<authAttemptId>
+  ezkey-pending-v2|<authAttemptProofToken>|<authAttemptId>|<code>
   ```
 
 - The version tag keeps v1 and v2 strings apart. The id binds the attempt the device will answer
-  to the proof token it will sign. There is no context and no `challengeRequired` (always true).
+  to the proof token it will sign. The code (decimal, as sent) lets the device check that the server
+  selected by *its* code: the card's echo is then confirmed by the integration, not only repeated
+  from input. There is no context and no `challengeRequired` (always true). Echoing the code the
+  device sent does not break "one direction for codes": the phone never shows a code it did not
+  receive from the person.
 - v1 (`proofToken|challengeRequired||`) stays for code-less requests until phase 5.
 - **Open for the critical review:** whether v2 should also carry `createdAt`.
 
@@ -154,9 +159,14 @@ There is no vision note; the locks are the owner's decisions in #1646 and ADR-00
   keeps validating it.
 - A mismatch (only possible through a client bug or tampering) still marks the attempt `INVALID`.
 
+### Code length
+
+- `ezkey.core.auth-attempt.challenge-digits` gets `@Min(2)` (it accepts 1 today), so every code can
+  be typed into the free-length entry, which starts at 2 digits. A value below 2 fails startup.
+
 ### Mobile
 
-- **New "Enter code" step.** "Check pending" on Enrollment Detail opens it.
+- **New "Enter code" step. "Check pending" on Enrollment Detail opens it.
   - Free-length numeric entry, Continue enabled from 2 digits, at most 6.
   - Copy: "Enter the code shown on the sign-in screen".
 - **The pull carries the code.**
@@ -204,6 +214,13 @@ Under the existing `AuthAttemptCreateLock`:
 
 The new property is `ezkey.core.auth-attempt.max-live-per-enrollment`: default 3, `@Min(1)`,
 documented in `ezkey-core/CONFIGURATION.md`.
+
+Named residuals of the cap, which land in `SECURITY_POSTURE` with this phase:
+- **Filling:** k anonymous creates per TTL deny the person's sign-in. `EXPIRED` never arms the
+  cooldown, so the attacker pays nothing extra. This fails closed to denial and is bounded only by
+  per-IP limits and network restriction (#1605).
+- **Presence signal:** an attacker who holds k−1 live attempts learns from `409` or `201` whether
+  the person has a live attempt. It reveals timing only, which no longer enables a takeover.
 
 ### Removals
 

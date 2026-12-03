@@ -1500,7 +1500,8 @@ The code the person reads on the initiating screen **selects** the attempt.
 3. **Code-selected pull.** The person types the code on the phone before the pull. `POST /pending`
    carries it inside the device-signed data, and the server returns the live attempt that holds
    it, or `204` when none does. Respond reuses the code. The entry is free-length (2 to 6 digits),
-   so the code length is not announced in any payload.
+   so the code length is not announced in any payload; `ezkey.core.auth-attempt.challenge-digits`
+   therefore gets a minimum of 2, validated at startup.
 4. **One direction for codes.** Codes travel from the initiating screen to the phone, never the
    other way.
 5. **Interaction invariant.** The person who initiates is the person who approves, in the same
@@ -1526,8 +1527,9 @@ The code the person reads on the initiating screen **selects** the attempt.
   either; selection by code already removes substitution.
 - **Showing context (IP, browser, location) on the phone.** Rejected: nobody judges an IP in three
   seconds, and it does not bind anything.
-- **`REFUSE` (one live attempt).** Rejected: an attacker who goes first blocks the victim for the
-  whole TTL, and coexistence gives the same integrity without that denial.
+- **`REFUSE` (one live attempt).** Rejected: one anonymous create blocks the person for the whole
+  TTL, and their own retry is refused too. Coexistence does not remove that denial (see
+  Consequences): it raises its price from one create to k per TTL and tolerates a retry.
 - **Push or WebSocket delivery.** Rejected: it reverses ADR-0002, brings back prompt fatigue, and
   still needs a code.
 - **Any code travelling the other way** (the inverted mode of
@@ -1540,8 +1542,9 @@ The code the person reads on the initiating screen **selects** the attempt.
   - While the person's attempt is live, substitution is impossible rather than improbable: only
     that attempt holds that code.
   - Drawing again is pointless, because the server never hands out a live code.
-  - The activity oracle disappears (an attacker's attempt no longer expires early when the person
-    signs in), and so does the targeted denial by repeated replacement.
+  - Knowing when the person signs in no longer helps an attacker take over. The early-expiry oracle
+    of #1642 disappears, since an attacker's attempt no longer expires when the person signs in. A
+    weaker presence signal remains (see residual risks).
   - Two digits remain defensible for this threat.
   - The protocol surface shrinks: no policy field, no code flags, no context fields, and no
     single-call blocking admin login.
@@ -1550,11 +1553,17 @@ The code the person reads on the initiating screen **selects** the attempt.
     - the device side signs a new pending request;
     - the relying-party side must always display the code;
     - an older mobile app stops working at the flip.
-  - Named residual risks, recorded in `docs/SECURITY_POSTURE.md`:
+  - Named residual risks, which land in `docs/SECURITY_POSTURE.md` when phase 5 ships:
     - **A typo that lands on an attacker's live code:** about P(typo) × (k−1)/89 per sign-in. The
       card echoes the typed code so the person checks the screen once more.
-    - **Filling the k slots:** denies the person's create (fail-closed to denial, never to
-      takeover), alertable.
+    - **Filling the k slots:** k anonymous creates per TTL deny the person's sign-in, at no cost
+      in cooldown since `EXPIRED` never counts. This fails closed to denial, never to takeover, and
+      raises an alert. It is accepted under the availability posture (the backend stays up). Only
+      the per-IP limits and network restriction of the Admin API (edge, VPN, CIDR; #1605) bound
+      it.
+    - **Presence signal at the cap:** an attacker who holds k−1 live attempts for a username learns
+      whether the person has a live attempt (`409`) or not (`201`). It reveals timing only, which
+      no longer enables a takeover.
     - **A code typed after the person's own attempt expired**, while an attacker's attempt holds
       the same code.
     - **Real-time proxy phishing:** out of scope.

@@ -125,9 +125,10 @@ meant to be linked from trust-facing material without inflating the top-level pi
   sign-in), anyone who knows a username can create an attempt that replaces the live one. The
   phone then serves the newest attempt, so the person who just started a sign-in may approve
   someone else's session. The device signature stays valid: the gap is the binding between the
-  person and the attempt. Mitigation until then: a challenge code on every admin sign-in (enforced
-  on ezkey.online by `challengeRequired=true` on each admin since 2026-12-02, and server-side by
-  phase 1). With the code, the person types the code from their own screen, so a substituted
+  person and the attempt. Mitigation until then: a challenge code on every admin sign-in. It is
+  enforced on ezkey.online by `challengeRequired=true` on each admin since 2026-12-02, and will be
+  enforced server-side once phase 1 of #1646 ships. Until then, a self-hosted operator must set
+  `challengeRequired=true` on each admin (`PATCH /api/v1/admin/admins/{id}`). With the code, the person types the code from their own screen, so a substituted
   attempt fails as `INVALID` (raising an alert) unless the attacker's code happens to match: 1 in
   90 per sign-in. An attacker who can watch the screen and draw again can do better; the probability
   model is in #1642. The structural fix (the code selects the attempt, attempts coexist with unique
