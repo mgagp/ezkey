@@ -28,8 +28,12 @@ import static org.mockito.Mockito.when;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -289,6 +293,41 @@ class PartitionSchedulerServiceTest {
 
     verify(jobLastRunService).recordSuccess(ScheduledJobKey.PARTITION_CREATION, SUCCESS_SCOPE);
     verify(held).unlock();
+  }
+
+  @Test
+  @DisplayName("worst-case 55P03 retries stay inside ShedLock lockAtMostFor")
+  void worstCaseLockTimeoutStaysInsideShedLock() throws Exception {
+    int maxTargets = (PartitionSchedulerService.MAX_MONTHS_AHEAD + 1) * 2;
+    Duration worst =
+        Duration.ofSeconds(PartitionSchedulerService.LOCK_TIMEOUT_SECONDS)
+            .multipliedBy(PartitionSchedulerService.LOCK_NOT_AVAILABLE_ATTEMPTS)
+            .multipliedBy(maxTargets);
+    SchedulerLock lock =
+        PartitionSchedulerService.class
+            .getMethod("createNextMonthPartitions")
+            .getAnnotation(SchedulerLock.class);
+    assertNotNull(lock);
+    Duration atMost = Duration.parse(lock.lockAtMostFor());
+    assertEquals(PartitionSchedulerService.LOCK_AT_MOST, atMost);
+    assertTrue(worst.compareTo(atMost) < 0, () -> worst + " is not under " + atMost);
+
+    String sql = migration("db/migration/V33__partition_attach_without_writer_deadlock.sql");
+    assertTrue(
+        sql.contains(
+            "set_config('lock_timeout', '"
+                + PartitionSchedulerService.LOCK_TIMEOUT_SECONDS
+                + "s', true)"));
+  }
+
+  private static String migration(String resource) throws IOException {
+    try (InputStream in =
+        PartitionSchedulerServiceTest.class.getClassLoader().getResourceAsStream(resource)) {
+      if (in == null) {
+        throw new IllegalStateException("missing " + resource);
+      }
+      return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+    }
   }
 
   @Test

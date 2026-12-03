@@ -17,8 +17,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -28,13 +26,11 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
@@ -60,7 +56,21 @@ class CreateMonthlyPartitionMigrationPostgresTest {
 
   private static final int BARRIER_ITERATIONS = 3;
 
-  private static final List<String> WRITER_WAIT_LINES = new CopyOnWriteArrayList<>();
+  /** How long the writer waits to see the DDL blocked on {@code ezkey_tenant}. */
+  private static final long DDL_WAIT_TIMEOUT_SECONDS = 15;
+
+  /**
+   * Ungranted relation lock on {@code ezkey_tenant} held by the session that called {@code
+   * create_monthly_partition}. The writer must not insert before this is true: an earlier insert
+   * races the DDL and passes for both {@code PARTITION OF} and {@code ATTACH}.
+   */
+  private static final String DDL_WAITING_ON_TENANT =
+      "SELECT 1 FROM pg_locks l"
+          + " JOIN pg_class c ON c.oid = l.relation"
+          + " JOIN pg_stat_activity a ON a.pid = l.pid"
+          + " WHERE l.locktype = 'relation' AND NOT l.granted"
+          + " AND c.relname = 'ezkey_tenant'"
+          + " AND a.query LIKE '%create_monthly_partition%'";
 
   @Container
   static PostgreSQLContainer postgres =
@@ -75,17 +85,6 @@ class CreateMonthlyPartitionMigrationPostgresTest {
     createDatabase(UPGRADE_DB);
     migrate(CLEAN_DB, null);
     migrate(UPGRADE_DB, "32");
-  }
-
-  @AfterAll
-  static void writeWriterWait() throws IOException {
-    Path dir = Path.of("/opt/cursor/artifacts");
-    Files.createDirectories(dir);
-    String body =
-        WRITER_WAIT_LINES.isEmpty()
-            ? "no R3 iterations recorded\n"
-            : String.join("\n", WRITER_WAIT_LINES) + "\n";
-    Files.writeString(dir.resolve("partition-1656-r3.txt"), body);
   }
 
   @Test
@@ -151,6 +150,12 @@ class CreateMonthlyPartitionMigrationPostgresTest {
                   if (!startTogether.await(20, TimeUnit.SECONDS)) {
                     throw new IllegalStateException("DDL did not start");
                   }
+                  if (!awaitDdlWaitingOnTenant(statement)) {
+                    throw new IllegalStateException(
+                        "DDL never waited on ezkey_tenant within "
+                            + DDL_WAIT_TIMEOUT_SECONDS
+                            + "s");
+                  }
                   long started = System.nanoTime();
                   statement.execute(
                       "INSERT INTO ezkey_audit_log"
@@ -205,17 +210,38 @@ class CreateMonthlyPartitionMigrationPostgresTest {
 
     long insertMs = writerInsertMs.get() == null ? -1 : writerInsertMs.get();
     long createMs = ddlMs.get() == null ? -1 : ddlMs.get();
-    String line =
-        "iteration="
+    System.out.println(
+        "PARTITION-1656 iteration="
             + month
             + " writerInsertMs="
             + insertMs
             + " ddlMs="
             + createMs
             + " partition="
-            + partition;
-    WRITER_WAIT_LINES.add(line);
-    System.out.println("PARTITION-1656 " + line);
+            + partition);
+  }
+
+  /**
+   * Polls until the DDL session is blocked on {@code ezkey_tenant}, or the bound expires. Returning
+   * false fails the test: a body that never queues on the tenant lock is not the scenario under
+   * test.
+   */
+  private static boolean awaitDdlWaitingOnTenant(Statement statement) throws SQLException {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(DDL_WAIT_TIMEOUT_SECONDS);
+    while (System.nanoTime() < deadline) {
+      try (ResultSet rs = statement.executeQuery(DDL_WAITING_ON_TENANT)) {
+        if (rs.next()) {
+          return true;
+        }
+      }
+      try {
+        Thread.sleep(20);
+      } catch (InterruptedException ex) {
+        Thread.currentThread().interrupt();
+        return false;
+      }
+    }
+    return false;
   }
 
   private static void assertMigratedFunction(String database) throws SQLException {

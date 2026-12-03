@@ -11,9 +11,12 @@
 --              each other; it does not stop this cycle with ordinary writers.
 --
 --              Idempotent does not mean concurrency-safe. This body takes
---              pg_advisory_xact_lock before the exists-check, sets
---              lock_timeout to 2s (SQLSTATE 55P03; the scheduler retries),
---              creates the table standalone, and runs ATTACH PARTITION.
+--              pg_advisory_xact_lock before the exists-check. The lock key is
+--              hashtext('ezkey.create_monthly_partition')::bigint: one key
+--              for every month and both tables, shared by every caller on
+--              the cluster. It sets lock_timeout to 2s (SQLSTATE 55P03; the
+--              scheduler retries), creates the table standalone, and runs
+--              ATTACH PARTITION.
 --              ATTACH takes SHARE UPDATE EXCLUSIVE on the parent, which does
 --              not conflict with an insert's row lock. LIKE omits
 --              INCLUDING IDENTITY: PostgreSQL refuses to ATTACH a table that

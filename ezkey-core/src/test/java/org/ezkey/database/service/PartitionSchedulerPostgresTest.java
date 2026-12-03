@@ -342,6 +342,51 @@ class PartitionSchedulerPostgresTest {
   }
 
   @Test
+  @DisplayName("55P03 on all three attempts leaves a persisted FAILED record and no partition")
+  void lockTimeout55P03_exhaustedAttempts_recordsFailure() throws Exception {
+    applyMigratedFunction();
+
+    CountDownLatch locked = new CountDownLatch(1);
+    AtomicReference<Throwable> holderFailure = new AtomicReference<>();
+    Thread holder =
+        new Thread(
+            () -> {
+              try (Connection connection =
+                  DriverManager.getConnection(
+                      postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
+                connection.setAutoCommit(false);
+                try (Statement statement = connection.createStatement()) {
+                  statement.execute("LOCK TABLE ezkey_audit_log IN SHARE UPDATE EXCLUSIVE MODE");
+                }
+                locked.countDown();
+                // Three attempts, each cancelled after the function's 2s lock_timeout.
+                Thread.sleep(15000);
+                connection.commit();
+              } catch (Exception ex) {
+                holderFailure.set(ex);
+                locked.countDown();
+              }
+            },
+            "audit-log-lock-holder-exhaust");
+    holder.start();
+    assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+    assertThat(holderFailure.get()).isNull();
+
+    scheduler.createNextMonthPartitions();
+    holder.join(20000);
+
+    assertThat(holderFailure.get()).isNull();
+    assertThat(partitionExists("ezkey_audit_log_2026_12")).isFalse();
+    JobRow job = jobRow();
+    assertThat(job.status()).isEqualTo("FAILED");
+    assertThat(job.errorSummary()).isEqualTo("PSQLException");
+    assertThat(job.errorSummary()).doesNotContain(" ");
+    assertThat(job.scope()).contains("failed=");
+    assertThat(postgres.getLogs()).contains("canceling statement due to lock timeout");
+    assertThat(postgres.getLogs()).doesNotContain("deadlock detected");
+  }
+
+  @Test
   @DisplayName("one partition in the middle fails and the other seven still commit")
   void midHorizonFailure_commitsTheOtherTargetsThenResolves() {
     jdbc.execute("ALTER FUNCTION " + FUNCTION + " RENAME TO create_monthly_partition_real");

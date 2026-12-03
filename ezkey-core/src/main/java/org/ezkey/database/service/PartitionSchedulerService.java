@@ -132,7 +132,17 @@ public class PartitionSchedulerService {
   /** PostgreSQL {@code lock_not_available}. Raised when {@code lock_timeout} fires. */
   static final String LOCK_NOT_AVAILABLE_SQL_STATE = "55P03";
 
-  private static final Duration LOCK_AT_MOST = Duration.ofMinutes(10);
+  /**
+   * ShedLock ceiling on {@link #createNextMonthPartitions()} ({@code lockAtMostFor = "PT10M"}).
+   * Worst-case {@code 55P03} retries must stay under it.
+   */
+  static final Duration LOCK_AT_MOST = Duration.ofMinutes(10);
+
+  /**
+   * Same ceiling as {@code set_config('lock_timeout', '2s', true)} in V33. One cancelled attempt
+   * waits at most this long; there is no backoff between attempts.
+   */
+  static final int LOCK_TIMEOUT_SECONDS = 2;
 
   private static final DateTimeFormatter PARTITION_SUFFIX = DateTimeFormatter.ofPattern("yyyy_MM");
 
@@ -439,13 +449,6 @@ public class PartitionSchedulerService {
   }
 
   /**
-   * Root exception class name. Driver messages can contain SQL text and must not land in the
-   * registry or the alert payload.
-   *
-   * @param error failure from the partition call or the registry
-   * @return simple class name of the root cause
-   */
-  /**
    * True when PostgreSQL cancelled the statement because {@code lock_timeout} expired.
    *
    * <p>Walks the cause chain and Hibernate's {@link JDBCException#getSQLException()}, which is not
@@ -476,6 +479,13 @@ public class PartitionSchedulerService {
     return false;
   }
 
+  /**
+   * Root exception class name. Driver messages can contain SQL text and must not land in the
+   * registry or the alert payload.
+   *
+   * @param error failure from the partition call or the registry
+   * @return simple class name of the root cause
+   */
   static String safeErrorName(Throwable error) {
     Throwable root = error;
     while (root.getCause() != null && root.getCause() != root) {
