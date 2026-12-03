@@ -278,7 +278,7 @@ class EncryptionKeysApi extends runtime.BaseAPI {
         return await response.value();
     }
     /**
-     * Resumes processing of a failed or paused re-encryption batch. Global Admin only.
+     * Resumes processing of a FAILED, PENDING or PAUSED re-encryption batch (the retry budget is not checked: this is an explicit operator action). Global Admin only.
      * Resume re-encryption batch
      */
     async resumeBatchRaw(requestParameters, initOverrides) {
@@ -303,7 +303,7 @@ class EncryptionKeysApi extends runtime.BaseAPI {
         return new runtime.JSONApiResponse(response);
     }
     /**
-     * Resumes processing of a failed or paused re-encryption batch. Global Admin only.
+     * Resumes processing of a FAILED, PENDING or PAUSED re-encryption batch (the retry budget is not checked: this is an explicit operator action). Global Admin only.
      * Resume re-encryption batch
      */
     async resumeBatch(requestParameters, initOverrides) {

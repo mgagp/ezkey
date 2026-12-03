@@ -1,0 +1,10 @@
+# Used by docker/Dockerfile and docker/ui-browser-tests.Dockerfile (context: this folder).
+# Local env files must not shape an image or sit in the build cache. The committed
+# .env.development, .env.production, .env.test and .env.cloudflare stay in.
+.env
+.env.local
+.env.*.local
+node_modules
+dist
+test-results
+playwright-report

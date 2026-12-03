@@ -10,7 +10,7 @@
  * Do not edit the class manually.
  */
 import * as runtime from '../runtime';
-import type { AlertResponseDto, PagedModelAlertResponseDto } from '../models/index';
+import type { AlertResolveRequestDto, AlertResponseDto, PagedModelAlertResponseDto } from '../models/index';
 export interface GetAlertRequest {
     alertId: number;
 }
@@ -24,6 +24,10 @@ export interface ListAlertsRequest {
     page?: number;
     size?: number;
     sort?: Array<string>;
+}
+export interface ResolveAlertRequest {
+    alertId: number;
+    alertResolveRequestDto?: AlertResolveRequestDto;
 }
 /**
  *
@@ -49,6 +53,16 @@ export declare class AlertsApi extends runtime.BaseAPI {
      * List alerts
      */
     listAlerts(requestParameters?: ListAlertsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PagedModelAlertResponseDto>;
+    /**
+     * Resolves an OPEN alert when its type supports manual resolution. Returns 409 for automatic-resolution types or already-resolved alerts. Tenant Admins can resolve only alerts visible in their tenant scope.
+     * Manually resolve alert
+     */
+    resolveAlertRaw(requestParameters: ResolveAlertRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<AlertResponseDto>>;
+    /**
+     * Resolves an OPEN alert when its type supports manual resolution. Returns 409 for automatic-resolution types or already-resolved alerts. Tenant Admins can resolve only alerts visible in their tenant scope.
+     * Manually resolve alert
+     */
+    resolveAlert(requestParameters: ResolveAlertRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<AlertResponseDto>;
 }
 /**
  * @export

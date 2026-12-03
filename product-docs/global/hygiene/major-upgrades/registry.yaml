@@ -175,12 +175,12 @@
     - { file: docker/Dockerfile, expect: "eclipse-temurin:25-jre-alpine" }
     - { file: docker/Dockerfile, expect: "-eclipse-temurin-25@" }
     - { file: .github/workflows/ci.yml, expect: "java-version: '25'" }
-  eol: 2031-09-30
+  eol: 2033-09-30
   target: "25" # never 27 (not LTS)
   decision: keep
   security: true
   issue: null
-  last_review: 2026-10-19
+  last_review: 2026-12-03
   notes: "Marc lock 2026-10-19 quarterly: stay on JDK 25 LTS. eol_slug corrected openjdk→temurin."
 
 - id: jdk-javamelody
@@ -190,12 +190,12 @@
   current: "21"
   sources:
     - { file: docker/javamelody/Dockerfile, expect: "eclipse-temurin:21-jre-alpine" }
-  eol: 2029-12-31
+  eol: 2031-09-30
   target: "25" # optional
   decision: keep
   security: false
   issue: null
-  last_review: 2026-10-19
+  last_review: 2026-12-03
   notes: "eol_slug corrected openjdk→temurin."
 
 - id: jdk-android-ci
@@ -205,12 +205,12 @@
   current: "17"
   sources:
     - { file: .github/workflows/ezkey-mobile-unit-tests.yml, expect: "java-version: '17'" }
-  eol: 2027-10-31
+  eol: 2029-01-31
   target: follow:react-native
   decision: follow:react-native
   security: false
   issue: null
-  last_review: 2026-10-19
+  last_review: 2026-12-03
   notes: "Outside 6-month warn window; move with RN toolchain. eol_slug→temurin."
 
 - id: spring-boot
@@ -445,16 +445,16 @@
   component: Conscrypt (Android)
   owner: fred
   eol_slug: null
-  current: "2.9"
+  current: "2.10"
   sources:
-    - { file: ezkey_mobile/android/app/build.gradle, expect: "org.conscrypt:conscrypt-android:2.9." }
+    - { file: ezkey_mobile/android/app/build.gradle, expect: "org.conscrypt:conscrypt-android:2.10." }
   eol: null
-  target: "2.9"
+  target: "2.10"
   decision: keep
   security: true
   issue: null
-  last_review: 2026-11-12
-  notes: "In register because Gradle majors ignored per #712. 2.8.0+ keeps the 16 KB GNU_RELRO alignment that 2.5.3 failed (#659); CI gate passed on #1062 (2.8.0). Bumped to 2.9.0 via Dependabot #1288 (16 KB CI gate + Pixel 7 Pro smoke). Local cold AAB rechecks at the end of the mobile train."
+  last_review: 2026-12-03
+  notes: "In register because Gradle majors ignored per #712. 2.8.0+ keeps the 16 KB GNU_RELRO alignment that 2.5.3 failed (#659); CI gate passed on #1062 (2.8.0). Bumped to 2.9.0 via Dependabot #1288 (16 KB CI gate + Pixel 7 Pro smoke). Bumped to 2.10.0 via Dependabot #1544. Local cold AAB rechecks at the end of the mobile train."
 
 - id: androidx-biometric
   component: AndroidX Biometric

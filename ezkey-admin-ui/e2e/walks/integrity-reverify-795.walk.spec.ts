@@ -6,11 +6,14 @@ import { injectSession, mockAdminApi, type WalkLocale } from '../support/mock-ad
 /**
  * Interface gate for #795 n2 (mini-gate in the PR description, no separate WALK record):
  * "Re-verify" on the Integrity strip re-runs the window of the verdict it shows, never the
- * Verify tab's filter. A rolling 24 h verdict re-runs the 24 h ending now; a fixed period
- * re-runs exactly. Step names carry the gate row number; captures land next to the test output.
+ * Verify tab's filter. A rolling 24 h verdict re-runs the latest 24 h, ending on the
+ * 5-minute checkpoint grid (#1617); a fixed period re-runs exactly. Step names carry the gate row number; captures land next to the test output.
  */
 
 const HOUR = 3_600_000;
+/** Mirrors INTEGRITY_CHECKPOINT_GRID_MS: a rolling window ends on the last grid point (#1617). */
+const GRID = 5 * 60 * 1000;
+const lastGridPoint = (ms: number) => Math.floor(ms / GRID) * GRID;
 const JOBS = '/audit-logs/integrity/jobs';
 
 interface StartBody {
@@ -102,8 +105,9 @@ for (const locale of ['en', 'fr'] as const) {
       expect.soft(start.type).toBe('VERIFY_CHAIN_RANGE');
       expect.soft(start.trigger).toBe('MANUAL');
       expect.soft(to - from, 'window length').toBe(24 * HOUR);
-      expect.soft(to, 'window ends now').toBeGreaterThanOrEqual(before - 1000);
-      expect.soft(to, 'window ends now').toBeLessThanOrEqual(after + 1000);
+      expect.soft(to % GRID, 'window ends on the grid').toBe(0);
+      expect.soft(to, 'window ends at the latest grid point').toBeGreaterThanOrEqual(lastGridPoint(before));
+      expect.soft(to, 'window ends at the latest grid point').toBeLessThanOrEqual(after);
     });
     await expect(strip).toHaveAttribute('data-tone', 'intact');
     await shot('01-rolling');
@@ -115,7 +119,8 @@ for (const locale of ['en', 'fr'] as const) {
       await expect.poll(() => starts.length).toBe(2);
       const to = Date.parse(starts[1].to);
       expect.soft(to - Date.parse(starts[1].from), 'window length').toBe(24 * HOUR);
-      expect.soft(to, 'window ends now').toBeGreaterThanOrEqual(before - 1000);
+      expect.soft(to % GRID, 'window ends on the grid').toBe(0);
+      expect.soft(to, 'window ends at the latest grid point').toBeGreaterThanOrEqual(lastGridPoint(before));
     });
 
     await check(3, '"Verify chain" on Yesterday, then Re-verify: same calendar day, exactly', async () => {

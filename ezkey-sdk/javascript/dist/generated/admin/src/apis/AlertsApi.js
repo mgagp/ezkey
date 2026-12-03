@@ -142,6 +142,41 @@ class AlertsApi extends runtime.BaseAPI {
         const response = await this.listAlertsRaw(requestParameters, initOverrides);
         return await response.value();
     }
+    /**
+     * Resolves an OPEN alert when its type supports manual resolution. Returns 409 for automatic-resolution types or already-resolved alerts. Tenant Admins can resolve only alerts visible in their tenant scope.
+     * Manually resolve alert
+     */
+    async resolveAlertRaw(requestParameters, initOverrides) {
+        if (requestParameters['alertId'] == null) {
+            throw new runtime.RequiredError('alertId', 'Required parameter "alertId" was null or undefined when calling resolveAlert().');
+        }
+        const queryParameters = {};
+        const headerParameters = {};
+        headerParameters['Content-Type'] = 'application/json';
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("bearerAuth", []);
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/v1/alerts/{alertId}/resolve`.replace(`{${"alertId"}}`, encodeURIComponent(String(requestParameters['alertId']))),
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: requestParameters['alertResolveRequestDto'],
+        }, initOverrides);
+        return new runtime.JSONApiResponse(response);
+    }
+    /**
+     * Resolves an OPEN alert when its type supports manual resolution. Returns 409 for automatic-resolution types or already-resolved alerts. Tenant Admins can resolve only alerts visible in their tenant scope.
+     * Manually resolve alert
+     */
+    async resolveAlert(requestParameters, initOverrides) {
+        const response = await this.resolveAlertRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
 }
 exports.AlertsApi = AlertsApi;
 /**

@@ -84,6 +84,8 @@ jobs:
             demo-login:
               - 'ezkey-demo-login/**'
               - 'ezkey-sdk/javascript/**'
+              - 'specs/admin-api/**'
+              - 'specs/auth-api/**'
             backend:
               - 'pom.xml'
               - 'checkstyle-config/**'
@@ -327,6 +329,25 @@ jobs:
         working-directory: ezkey-sdk/javascript
         run: node --test test/*.test.mjs
 
+      # generated/ and dist/ are committed; they must be what the specs produce today.
+      - name: Set up JDK 25 (OpenAPI generator)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+
+      - name: TypeScript SDK matches the specs
+        working-directory: ezkey-sdk/javascript
+        run: |
+          npm ci
+          npm run build
+          if [ -n "$(git status --porcelain -- .)" ]; then
+            git status --short -- .
+            echo "::error::ezkey-sdk/javascript is behind specs/. Run 'npm ci && npm run build' there and commit." >&2
+            exit 1
+          fi
+          node --test test/*.test.mjs
+
       - name: Install dependencies
         working-directory: ezkey-demo-login
         run: npm ci
@@ -450,6 +471,9 @@ jobs:
 
       - name: Version-alignment helper unit tests
         run: bash scripts/check-version-alignment.test.sh
+
+      - name: Playwright test image matches the locked @playwright/test
+        run: bash scripts/check-playwright-image.sh
 
   # Drift gate for committed root THIRD-PARTY.txt. Generation is profile-only
   # (`mvn -Plicenses generate-resources`); never part of the default build.
