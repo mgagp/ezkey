@@ -3,24 +3,30 @@
 ## Metadata
 
 - **ID:** `TB-2026-12-02-code-selected-pull-and-coexistence`
-- **Status:** `draft` (critical review by a different model family required before phase 4)
+- **Status:** `under-review` (critical review closed 2026-12-03; findings folded. TB statuses are
+  `draft`, `under-review`, `promoted` and `archived`.)
 - **Related idea:** none. Program [#1646](https://github.com/mgagp/ezkey/issues/1646), decision
   [ADR-0021](../architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist).
 - **Lane:** `D`
 - **GitHub issues:** `#1651` (phase 4, additive), `#1652` (phase 5, flip)
 - **Created at:** `2026-12-02`
-- **Updated at:** `2026-12-02`
+- **Updated at:** `2026-12-03`
 - **Captured by:** Marc (decisions), Claude Code (brief)
 
 ## Objective
 
-Make an approval benefit only the session its approver started, by construction:
+Blind substitution of a still-live attempt is impossible:
 
 1. The code the person reads on the initiating screen selects the attempt on the phone.
 2. Live attempts of an enrollment coexist with unique codes.
 
+Three residuals stay possible: a typo onto a live attacker code, the same code drawn again after
+the person's attempt has expired, and a real-time proxy that shows the attacker's code. Until
+phase 5, the interim is 1 in 90 per sign-in, and an attacker who watches the screen and draws
+again can do better.
+
 Phase 4 adds the code-selected pull without removing anything. Phase 5 removes replacement and the
-code-less pull.
+code-less pull, and makes old apps fail closed. Re-enrolment and recovery codes are the safety net.
 
 Preconditions, from earlier phases of #1646:
 - every attempt carries a code (phases 1 and 2);
@@ -101,7 +107,8 @@ There is no vision note; the locks are the owner's decisions in #1646 and ADR-00
 ## Out of scope
 
 - The Python CLI (lab issue #1655).
-- The admin wait cap and the flood study (#1605, to be re-based after this program).
+- The admin wait cap. Re-basing the flood study (#1605) waits until after this program. This
+  program adds no control against filling the cap.
 - Any change to the approve/deny device signature (`proofToken|accepted`) or to the respond result
   payload.
 
@@ -135,8 +142,10 @@ There is no vision note; the locks are the owner's decisions in #1646 and ADR-00
   `idx_auth_attempt_enrollment_created` already narrows to the enrollment.
 - **Between phase 4 and phase 5,** `REPLACE` still runs. A blind substitution then makes the
   victim's code-carrying pull answer `204`: their attempt was replaced, and the attacker's attempt
-  holds another code. The phone never serves the attacker's attempt. Only an attacker who watches
-  the screen and draws again until the codes match still wins, which phase 5 removes.
+  holds another code. The phone never serves the attacker's attempt. An attacker who watches the
+  screen and draws again until the codes match still wins against a live attempt. Phase 5 removes
+  that redraw for a still-live attempt, because live codes stay unique. A real-time proxy that
+  shows the attacker's code remains.
 
 **Pending response, v2 signature.**
 - For a request that carried the code, the integration signs:
@@ -152,7 +161,9 @@ There is no vision note; the locks are the owner's decisions in #1646 and ADR-00
   device sent does not break "one direction for codes": the phone never shows a code it did not
   receive from the person.
 - v1 (`proofToken|challengeRequired||`) stays for code-less requests until phase 5.
-- **Open for the critical review:** whether v2 should also carry `createdAt`.
+- **No `createdAt` on v2** (decided 2026-12-03). The countdown stays on the initiating screen
+  ([design principle §18](../design-principles.md), #834). Expiry is a server check at respond.
+  #834 and the mobile state machine keep created time and expiry out of the pending payload.
 
 **Respond.**
 - Unchanged. The client sends the same code in `authAttemptChallengeResponse`, and the server
@@ -181,9 +192,9 @@ There is no vision note; the locks are the owner's decisions in #1646 and ADR-00
     its rendered html is regenerated.
   - i18n loses "2-digit".
   - Unit tests and Maestro flows follow.
-- **Old code path.** The app keeps the legacy code-less path only if needed during phase 4. The
-  recommendation is no: every attempt already carries a code after phase 2, so the new app always
-  sends one.
+- **No legacy code-less path.** The new app does not keep the code-less pull for transition.
+  Every attempt already carries a code after phase 2, so the new app always sends one.
+  Already-released apps still work on the phase 4 server, which accepts both shapes, until phase 5.
 
 ### Other device-side clients
 
@@ -215,12 +226,15 @@ Under the existing `AuthAttemptCreateLock`:
 The new property is `ezkey.core.auth-attempt.max-live-per-enrollment`: default 3, `@Min(1)`,
 documented in `ezkey-core/CONFIGURATION.md`.
 
-Named residuals of the cap, which land in `SECURITY_POSTURE` with this phase:
-- **Filling:** k anonymous creates per TTL deny the person's sign-in. `EXPIRED` never arms the
-  cooldown, so the attacker pays nothing extra. This fails closed to denial and is bounded only by
-  per-IP limits and network restriction (#1605).
-- **Presence signal:** an attacker who holds k−1 live attempts learns from `409` or `201` whether
-  the person has a live attempt. It reveals timing only, which no longer enables a takeover.
+Named residuals of the cap, which land in `SECURITY_POSTURE` with this phase. Neither goes away:
+- **Filling (targeted denial):** with today's limits a single IP can hold a public admin enrollment
+  at the cap. k = 3, the attempt TTL is 120 s, and admin login allows 15 requests per minute per
+  IP. A create that returns a pending attempt is not a failure, so the failure block does not trip,
+  and `EXPIRED` does not arm the cooldown. The hold is indefinite denial of the person's sign-in,
+  never a takeover. It is accepted, with no new control in this program.
+- **Presence signal (activity oracle):** an attacker who holds k−1 live attempts learns from `409`
+  or `201` whether the person has a live attempt. The signal remains. It reveals timing, and it
+  does not by itself take over the session.
 
 ### Removals
 
@@ -241,6 +255,11 @@ Named residuals of the cap, which land in `SECURITY_POSTURE` with this phase:
 
 ### Code-less pull
 
+Phase 5 makes old apps fail closed. Re-enrolment and recovery codes are the safety net.
+ezkey.online is a community instance holding test data only; the worst case is re-enrolment, and
+`admin.community` has a recovery code. There is no per-phone gate, no migration ceremony, and the
+legacy code-less pull is not kept for transition.
+
 - A pending request without `authAttemptChallengeResponse` gets `400` with the problem type
   `.../pending-challenge-required` (Auth API problem catalog).
 - It is a shape check, made before any proof or database read. It reveals nothing about the
@@ -251,11 +270,10 @@ Named residuals of the cap, which land in `SECURITY_POSTURE` with this phase:
 - `AdminLoginDecoy` keeps, per HMAC'd username, the live decoy ids with their expiry. It no longer
   supersedes. At k live decoys, a login gets the same `409`, body and floor as a real account at
   the cap.
-- **Named residual (HA):** the decoy map is per replica, while the real cap is global through the
-  database. On two replicas, a decoy username can hold up to 2k live decoys where a real one is
-  refused at k. That is an enumeration signal that needs repeated logins across replicas. It is
-  the same class as #1586 R11. Options for the security review: accept and document it, or keep
-  the decoy count in the database.
+- **Accepted residual (HA), 2026-12-03:** the decoy map is per replica, while the real cap is
+  global through the database. Per-replica in-memory decoy counts can reach 2k while real accounts
+  cap at k. The community host is a single machine. There is no database counter. The same class
+  as #1586 R11: an enumeration signal that needs repeated logins across replicas.
 
 ### Alert at the cap
 
@@ -272,7 +290,8 @@ Named residuals of the cap, which land in `SECURITY_POSTURE` with this phase:
 - **Phase 4:** an admin sign-in on the clean-start stack through the Demo Device. The code is read
   on the Admin UI, typed first, and the attempt is selected and approved. Bruno's device flow with
   the code passes. The legacy pull still works.
-- **Phase 5:** the two-actor test passes as "the swap is impossible", on PostgreSQL.
+- **Phase 5:** the two-actor test passes as "blind substitution of a still-live attempt is
+  impossible", on PostgreSQL. The three residuals named in the objective stay outside that claim.
 
 ## Rollback or fallback posture
 
@@ -289,16 +308,20 @@ Named residuals of the cap, which land in `SECURITY_POSTURE` with this phase:
 - **Nominal:** the person starts a sign-in, the screen shows code 42, they type 42 on the phone,
   the pull returns their attempt, the card shows "Code 42", they approve, and the session goes to
   their browser.
-- **Substitution attempt:** an attacker creates attempts for the same username. Their codes differ
-  from 42 by construction. The person's pull with 42 returns the person's attempt. The attacker's
-  attempts stay `PENDING` and expire.
+- **Substitution attempt:** an attacker creates attempts for the same username while 42 is still
+  live. Their codes differ, because live codes are unique. The person's pull with 42 returns the
+  person's attempt. The attacker's attempts stay `PENDING` and expire.
 - **Typo:** the person types 24. If no live attempt holds 24, the pull answers `204` and the person
   retries. If an attacker holds 24, the card shows "Code 24", which differs from the screen. This
   is the named residual.
+- **Same code after expiry:** the person's attempt has expired, and a live attempt (theirs or an
+  attacker's) holds that code again. The pull selects the live one. Named residual.
+- **Real-time proxy:** the person is shown the attacker's code and types it. Named residual, out of
+  scope for this program.
 - **Cap full:** the person's create gets `409` with `Retry-After`. The Admin UI and demo-login show
   a clear message. An alert is raised.
 - **Old app after the flip:** its pull gets `400 pending-challenge-required`, and the app shows a
-  generic error. Accepted.
+  generic error. The person re-enrols; `admin.community` uses its recovery code. Accepted.
 
 ## Evidence plan
 
@@ -340,10 +363,12 @@ Documentation updates are listed in #1651 and #1652.
 
 ## Quality gates
 
-- **Analysis gate:** this brief, plus a critical review by a different model family (Cursor,
-  `critical-review` skill). Findings are folded in before phase 4 starts.
-- **Design gate:** the owner accepts the canonical strings, the v2 payload and the HA decoy
-  residual option.
+- **Analysis gate:** critical review by a different model family, closed 2026-12-03 (Grok; author
+  Claude; head `aa746a6d`; GO with amendments). Note:
+  [`2026-12-03-pr1657-code-selects-the-attempt`](../hygiene/critical-review/2026-12-03-pr1657-code-selects-the-attempt.md).
+  Findings are folded in here, before phase 4 starts.
+- **Design gate:** the owner accepted, on 2026-12-03, the canonical strings, the v2 payload with no
+  `createdAt`, and the HA decoy residual (per-replica in-memory counts, no database counter).
 - **Implementation gate:**
   - `/code-review` on each PR;
   - a security review with the mandate in #1646;
@@ -352,11 +377,13 @@ Documentation updates are listed in #1651 and #1652.
 
 ## Exit criteria
 
-- The two-actor test proves on PostgreSQL that an attacker's attempt can never be selected with
-  the victim's code while the victim's attempt is live.
+- The two-actor test proves on PostgreSQL that blind substitution of a still-live attempt is
+  impossible: an attacker's attempt is not selected with the victim's code while the victim's
+  attempt is live. The three residuals named in the objective stay outside that proof.
 - The cap and unique codes hold under concurrency.
-- The decoy and real accounts are indistinguishable at the cap on one replica; the HA residual is
-  decided.
+- The decoy and real accounts are indistinguishable at the cap on one replica. The HA residual is
+  accepted: per-replica in-memory decoy counts can reach 2k while real accounts cap at k, and there
+  is no database counter.
 - Mobile and Demo Device sign in end to end with the code typed first, and the released app works
   against the flipped ezkey.online.
 - `SECURITY_POSTURE`, ENDPOINT, the signature-payload doc, the mobile state machine and ADR-0021's

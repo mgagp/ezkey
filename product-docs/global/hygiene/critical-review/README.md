@@ -83,6 +83,8 @@ Never ask bare “No-Go.” Never invent `I-*` / `TB-*` per finding.
 - [`2026-11-05-pr1209-connector-spi.md`](2026-11-05-pr1209-connector-spi.md) — CR3
 - [`2026-11-16-issue1313-admin-onboarding.md`](2026-11-16-issue1313-admin-onboarding.md) — CR4
   (interactive session, not the canonical different-family cloud setup)
+- [`2026-12-03-pr1657-code-selects-the-attempt.md`](2026-12-03-pr1657-code-selects-the-attempt.md) —
+  CR5 (Grok reviewing Claude; GO with amendments, 5/5)
 
 ## How to invoke (operator cheat sheet)
 

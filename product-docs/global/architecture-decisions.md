@@ -1510,7 +1510,10 @@ The code the person reads on the initiating screen **selects** the attempt.
 6. **Contextual authentication is retired** (`contextTitle`, `contextMessage`): its only
    non-redundant use is a third-party approver, which the invariant excludes.
 7. **Old clients fail closed** once the flip ships: a pull without a code is refused. There is no
-   adopter and no SLA, so the breaking change is accepted.
+   adopter and no SLA, so the breaking change is accepted. ezkey.online is a community instance
+   holding test data only; the worst case is re-enrolment, and `admin.community` has a recovery
+   code. There is no per-phone gate, no migration ceremony, and the legacy code-less pull is not
+   kept for transition.
 
 ### Alternatives Considered
 
@@ -1539,12 +1542,12 @@ The code the person reads on the initiating screen **selects** the attempt.
 ### Consequences
 
 - **Positive.**
-  - While the person's attempt is live, substitution is impossible rather than improbable: only
-    that attempt holds that code.
-  - Drawing again is pointless, because the server never hands out a live code.
-  - Knowing when the person signs in no longer helps an attacker take over. The early-expiry oracle
-    of #1642 disappears, since an attacker's attempt no longer expires when the person signs in. A
-    weaker presence signal remains (see residual risks).
+  - While the person's attempt is live, blind substitution is impossible rather than improbable:
+    only that attempt holds that code. Drawing again cannot obtain that live code.
+  - The early-expiry signal of #1642 goes away, because an attacker's attempt no longer expires
+    when the person signs in. The activity oracle does not go away, and targeted denial does not
+    go away: the presence signal at k−1 remains, and filling the cap still denies the sign-in
+    (see residual risks). Neither is a takeover.
   - Two digits remain defensible for this threat.
   - The protocol surface shrinks: no policy field, no code flags, no context fields, and no
     single-call blocking admin login.
@@ -1556,14 +1559,15 @@ The code the person reads on the initiating screen **selects** the attempt.
   - Named residual risks, which land in `docs/SECURITY_POSTURE.md` when phase 5 ships:
     - **A typo that lands on an attacker's live code:** about P(typo) × (k−1)/89 per sign-in. The
       card echoes the typed code so the person checks the screen once more.
-    - **Filling the k slots:** k anonymous creates per TTL deny the person's sign-in, at no cost
-      in cooldown since `EXPIRED` never counts. This fails closed to denial, never to takeover, and
-      raises an alert. It is accepted under the availability posture (the backend stays up). Only
-      the per-IP limits and network restriction of the Admin API (edge, VPN, CIDR; #1605) bound
-      it.
-    - **Presence signal at the cap:** an attacker who holds k−1 live attempts for a username learns
-      whether the person has a live attempt (`409`) or not (`201`). It reveals timing only, which
-      no longer enables a takeover.
+    - **Filling the k slots (targeted denial):** with today's limits a single IP can hold a public
+      admin enrollment at the cap. k = 3, the attempt TTL is 120 s, and admin login allows 15
+      requests per minute per IP. A create that returns a pending attempt is not a failure, so the
+      failure block (10 failures, then 30 minutes) does not trip, and `EXPIRED` does not arm the
+      cooldown. The hold is indefinite denial of the person's sign-in, never a takeover. It is
+      accepted, with no new control in this program. An alert is still raised.
+    - **Presence signal at the cap (activity oracle):** an attacker who holds k−1 live attempts
+      for a username learns whether the person has a live attempt (`409`) or not (`201`). The
+      signal remains. It reveals timing, and it does not by itself take over the session.
     - **A code typed after the person's own attempt expired**, while an attacker's attempt holds
       the same code.
     - **Real-time proxy phishing:** out of scope.
@@ -1574,7 +1578,11 @@ The code the person reads on the initiating screen **selects** the attempt.
 ### Validation
 
 - **A two-actor test** (victim and attacker on the same username). It is red at phase 1, where
-  the substituted attempt fails as `INVALID`, and becomes "the swap is impossible" at phase 5.
+  the substituted attempt fails as `INVALID` (1 in 90 per sign-in, and an attacker who watches the
+  screen and draws again can do better). At phase 5 it passes as "blind substitution of a
+  still-live attempt is impossible". That claim leaves three residuals: a typo onto a live
+  attacker code, the same code drawn again after expiry, and a real-time proxy that shows the
+  attacker's code.
 - **A PostgreSQL concurrency test:** concurrent creates on one enrollment leave exactly k live
   attempts with distinct codes.
 - **Decoy parity at the cap** on admin sign-in.

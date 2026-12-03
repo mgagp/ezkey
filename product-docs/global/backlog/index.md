@@ -107,7 +107,7 @@ remains orthogonal to the closed September operability program. Wave B closeout:
 
 | ID | Title | Status | Related idea |
 |----|-------|--------|--------------|
-| `TB-2026-12-02-code-selected-pull-and-coexistence` | Code-selected pull and coexistence (#1646 phases 4 and 5) | `draft` | — (program [#1646](https://github.com/mgagp/ezkey/issues/1646), ADR-0021) |
+| `TB-2026-12-02-code-selected-pull-and-coexistence` | Code-selected pull and coexistence (#1646 phases 4 and 5) | `under-review` | — (program [#1646](https://github.com/mgagp/ezkey/issues/1646), ADR-0021) |
 | `TB-2026-11-24-sms-challenge-connector` | Send the enrollment challenge by SMS (parked 2026-11-25) | `archived` | `I-2026-0024` |
 | `TB-2026-11-06-connector-delivery-contract-v0` | Connector delivery contract v0 and directory sketch (`#1206` step 2) | `promoted` | `V-2026-11-04-connector-spi` |
 | `TB-2026-08-29-admin-api-remove-m2m-hatch` | Remove Admin API API-key M2M hatch | `done` | `I-2026-08-29-admin-api-remove-m2m-hatch` |
