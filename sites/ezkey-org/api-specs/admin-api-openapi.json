@@ -4040,7 +4040,7 @@
           "Enrollments"
         ],
         "summary": "Partially update enrollment metadata",
-        "description": "Updates enrollment metadata (name, contactEmail, expiresAt, authAttemptChallengeRequired, userIdentifier). Only active VERIFIED enrollments, or contactEmail alone while CREATED. Include version from GET for optimistic locking.",
+        "description": "Updates enrollment metadata (name, contactEmail, expiresAt, userIdentifier). Only active VERIFIED enrollments, or contactEmail alone while CREATED. Include version from GET for optimistic locking.",
         "operationId": "update",
         "parameters": [
           {
@@ -4394,7 +4394,7 @@
           "Administrator Provisioning"
         ],
         "summary": "Update administrator profile",
-        "description": "Partial update of administrator profile (firstName, lastName, email, challengeRequired). GlobalAdmin can update any admin. TenantAdmin can update admins in their tenant. Admins can update their own profile. Include version for optimistic locking.",
+        "description": "Partial update of administrator profile (firstName, lastName, email, phoneNumber). GlobalAdmin can update any admin. TenantAdmin can update admins in their tenant. Admins can update their own profile. Include version for optimistic locking.",
         "operationId": "updateAdmin",
         "parameters": [
           {
@@ -7699,11 +7699,6 @@
             "maxLength": 64,
             "minLength": 1
           },
-          "authAttemptChallengeRequired": {
-            "type": "boolean",
-            "description": "Whether authentication attempts require challenge validation",
-            "example": true
-          },
           "contactEmail": {
             "type": "string",
             "description": "Optional contact email for the end-user"
@@ -7887,11 +7882,6 @@
             "description": "Integration ID. Required when userIdentifier is used with admin token. Ignored when API key (derived from credentials).",
             "example": 1
           },
-          "challengeRequested": {
-            "type": "boolean",
-            "description": "Whether a challenge code is requested for this attempt",
-            "example": false
-          },
           "contextTitle": {
             "type": "string",
             "description": "Optional short title for the approval request, displayed as the mobile card header. Max 200 characters. Example: \"Payment Approval\"",
@@ -7906,10 +7896,7 @@
             "maxLength": 2000,
             "minLength": 0
           }
-        },
-        "required": [
-          "challengeRequested"
-        ]
+        }
       },
       "AuthAttemptDto": {
         "type": "object",
@@ -9107,12 +9094,6 @@
             "example": "admin",
             "maxLength": 50,
             "minLength": 3
-          },
-          "challengeRequested": {
-            "type": "boolean",
-            "deprecated": true,
-            "description": "Ignored: every admin sign-in carries a challenge code. Accepted for compatibility until the field is removed.",
-            "example": true
           }
         },
         "required": [
@@ -9222,11 +9203,6 @@
             "format": "date-time",
             "description": "Optional expiration timestamp (must be in future). Null = no expiration."
           },
-          "authAttemptChallengeRequired": {
-            "type": "boolean",
-            "description": "Whether authentication attempts require challenge",
-            "example": false
-          },
           "userIdentifier": {
             "type": "string",
             "description": "Optional user identifier from the integrating application",
@@ -9297,11 +9273,6 @@
           "enrollmentProofToken": {
             "type": "string",
             "description": "Enrollment bind secret for the QR / manual channel; returned only while the enrollment is CREATED, null otherwise"
-          },
-          "authAttemptChallengeRequired": {
-            "type": "boolean",
-            "description": "Flag indicating if authentication attempts require challenge",
-            "example": false
           },
           "devicePrivateKeyStorageTier": {
             "type": "string",
@@ -9599,12 +9570,6 @@
             "example": "+1 514 555 1234",
             "maxLength": 50,
             "minLength": 0
-          },
-          "challengeRequired": {
-            "type": "boolean",
-            "deprecated": true,
-            "description": "Ignored: every admin sign-in carries a challenge code. Accepted until the field is removed.",
-            "example": false
           }
         }
       },

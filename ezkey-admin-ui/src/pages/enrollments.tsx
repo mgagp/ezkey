@@ -86,7 +86,6 @@ function EnrollmentCreateDialog({
             t('validation.nameRequired'),
             t('validation.nameMax', { n: ENROLLMENT_NAME_MAX_LENGTH }),
           ),
-          authAttemptChallengeRequired: z.boolean(),
           contactEmail: z.string().email(t('validation.invalidEmail')).optional().or(z.literal('')),
           contactPhoneNumber: z
             .string()
@@ -140,7 +139,6 @@ function EnrollmentCreateDialog({
       contactEmail: '',
       contactPhoneNumber: '',
       userIdentifier: '',
-      authAttemptChallengeRequired: false,
       useCustomInvitationExpiry: false,
       invitationExpiresLocal: '',
     }),
@@ -197,7 +195,6 @@ function EnrollmentCreateDialog({
     const payload: EnrollmentCreateRequestDto = {
       integrationId: parseInt(values.integrationId, 10),
       name: values.name,
-      authAttemptChallengeRequired: values.authAttemptChallengeRequired,
       contactEmail: values.contactEmail || undefined,
       contactPhoneNumber: normalizePhoneNumberInput(values.contactPhoneNumber),
       userIdentifier: enrollmentUserIdForCreate(values.userIdentifier),
@@ -327,29 +324,6 @@ function EnrollmentCreateDialog({
                 />
               </div>
             )}
-          </div>
-
-          {/* Challenge required */}
-          <div className="flex items-start gap-2.5">
-            <input
-              id="enr-challenge"
-              type="checkbox"
-              className="mt-0.5 size-4 border-2 border-fg accent-accent"
-              aria-describedby="enr-challenge-help"
-              {...register('authAttemptChallengeRequired')}
-            />
-            <div>
-              <Label htmlFor="enr-challenge" className="cursor-pointer">
-                {t('create.challengeRequired')}
-              </Label>
-              <p
-                id="enr-challenge-help"
-                data-testid="enrollment-challenge-help"
-                className="text-xs text-fg-muted mt-0.5 leading-relaxed"
-              >
-                {t('create.challengeRequiredHelp')}
-              </p>
-            </div>
           </div>
 
           {/* API error */}

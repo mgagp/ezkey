@@ -193,7 +193,6 @@ export interface EnrollmentDemoPreset {
     contactEmail: string;
       contactPhoneNumber: string;
     userIdentifier: string;
-    authAttemptChallengeRequired: boolean;
   };
 }
 
@@ -207,7 +206,6 @@ export const enrollmentDemoPresets: EnrollmentDemoPreset[] = isDemoMode
       contactEmail: 'user@garageducoin.ca',
       contactPhoneNumber: '+15145552001',
       userIdentifier: 'marie.dupont',
-      authAttemptChallengeRequired: false,
     },
   },
   {
@@ -218,7 +216,6 @@ export const enrollmentDemoPresets: EnrollmentDemoPreset[] = isDemoMode
       contactEmail: 'jean.martin@garageducoin.ca',
       contactPhoneNumber: '+15145552002',
       userIdentifier: 'jean.martin',
-      authAttemptChallengeRequired: true,
     },
   },
   {
@@ -229,7 +226,6 @@ export const enrollmentDemoPresets: EnrollmentDemoPreset[] = isDemoMode
       contactEmail: 'oscar@garageducoin.ca',
       contactPhoneNumber: '+15145552003',
       userIdentifier: 'oscar.boulon',
-      authAttemptChallengeRequired: false,
     },
   },
   {
@@ -240,7 +236,6 @@ export const enrollmentDemoPresets: EnrollmentDemoPreset[] = isDemoMode
       contactEmail: 'big.bird@garageducoin.ca',
       contactPhoneNumber: '+15145552004',
       userIdentifier: 'big.bird',
-      authAttemptChallengeRequired: false,
     },
   },
   {
@@ -251,7 +246,6 @@ export const enrollmentDemoPresets: EnrollmentDemoPreset[] = isDemoMode
       contactEmail: 'elodie.martin@fermedeslicornes.example.com',
       contactPhoneNumber: '+15145552005',
       userIdentifier: 'elodie.martin',
-      authAttemptChallengeRequired: false,
     },
   },
   {
@@ -262,7 +256,6 @@ export const enrollmentDemoPresets: EnrollmentDemoPreset[] = isDemoMode
       contactEmail: 'lucas.tremblay@fermedeslicornes.example.com',
       contactPhoneNumber: '+15145552006',
       userIdentifier: 'lucas.tremblay',
-      authAttemptChallengeRequired: true,
     },
   },
 ]

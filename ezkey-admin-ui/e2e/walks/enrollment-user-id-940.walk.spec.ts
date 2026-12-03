@@ -21,7 +21,6 @@ const base = {
   tenantName: 'Garage du coin',
   createdAt: '2026-11-20T14:00:00Z',
   lastUsedAt: '2026-11-22T14:00:00Z',
-  authAttemptChallengeRequired: false,
 };
 const enrollments: Record<string, object> = {
   10: { ...base, enrollmentId: 10, enrollmentName: 'iPhone 15 de Marie', userIdentifier: null, integrationId: 1, integrationName: 'Portail RH', isSystemIntegration: false },

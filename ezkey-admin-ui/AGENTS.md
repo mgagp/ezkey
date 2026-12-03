@@ -261,7 +261,7 @@ const isGlobalAdmin = session?.adminType === 'GLOBAL_ADMIN';
 ### Test Authentication (enrollment-detail pattern)
 
 Trigger a live auth attempt for a VERIFIED enrollment to confirm device binding:
-1. `POST /api/v1/auth-attempts` — `{ enrollmentId, challengeRequested }`
+1. `POST /api/v1/auth-attempts` — `{ enrollmentId }` (the response always carries a challenge code)
 2. Poll `GET /api/v1/auth-attempts/{id}` every 3s with `refetchInterval`
 3. Polling stops on final status: `ACCEPTED | REJECTED | EXPIRED | INVALID`
 4. Cancel via `POST /api/v1/auth-attempts/{id}/cancel`

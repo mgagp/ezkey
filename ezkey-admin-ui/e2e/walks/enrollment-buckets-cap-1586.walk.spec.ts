@@ -31,7 +31,6 @@ function enrollment(status: string, n: number) {
     tenantName: 'Garage du coin',
     createdAt: new Date(Date.UTC(2026, 10, 1) + n * 60_000).toISOString(),
     lastUsedAt: null,
-    authAttemptChallengeRequired: false,
   };
 }
 
