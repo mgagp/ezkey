@@ -76,6 +76,7 @@ An `npm audit` count is not a second queue. Reduce it with the skill § *npm aud
 The Monday **Admin UI advisory pulse** is the standing run of that reduction.
 Mobile refresh recipe: `yarn up -R <alert packages> --mode=update-lockfile`, then compare the
 release bundles line by line (Android and iOS). `package.json` must not move.
+2026-12-03: lockfile-only `ws` 7.5.13→7.5.14 (Dependabot alert 308, GHSA-37g9-w4hg-h9qr; parents already allow `^7` / `^7.5.10`; imported by Metro and the React Native dev middleware, absent from the Android and iOS release bundles). `tar` 7.5.22 stays (Dependabot alerts 310, 314–332): `cacache` and `node-gyp` require `^7.4.3`, the patched releases are 8.0.0 / 8.0.2, and `tar` is build-time only (not shipped).
 
 ### Check upstream before dismissing a vulnerability
 
