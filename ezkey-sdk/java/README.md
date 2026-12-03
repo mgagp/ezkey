@@ -54,7 +54,8 @@ EzkeyClient client = EzkeyClient.fromEnvironment();
 
 ```java
 try {
-  var created = client.createAuthAttempt(enrollmentId, false);
+  var created = client.createAuthAttempt(enrollmentId);
+  // show created.authAttemptChallenge() to the user; they enter it on their device
   var waited = client.waitForAuthAttempt(created.authAttemptId(), 30, 2);
   client.cancelAuthAttempt(created.authAttemptId());
 } catch (EzkeyException e) {
