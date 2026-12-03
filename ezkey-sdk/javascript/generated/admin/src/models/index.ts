@@ -140,18 +140,6 @@ export interface AdminLoginRequestDto {
      * @memberof AdminLoginRequestDto
      */
     username: string;
-    /**
-     * Request challenge verification on device (6-digit code). When true, returns authAttemptId and challengeCode for two-step flow
-     * @type {boolean}
-     * @memberof AdminLoginRequestDto
-     */
-    challengeRequested?: boolean;
-    /**
-     * Request immediate response with authAttemptId and expiresAt instead of blocking until device responds. Allows client to display countdown timer and poll /passwordless-wait endpoint. When false (default), blocking wait is used when no challenge is required (backward compatible). This flag has no effect when challenge is required (challenge flow is always non-blocking).
-     * @type {boolean}
-     * @memberof AdminLoginRequestDto
-     */
-    nonBlocking?: boolean;
 }
 /**
  * Response DTO for passwordless administrator login
@@ -208,7 +196,7 @@ export interface AdminLoginResponseDto {
      */
     authAttemptId?: number;
     /**
-     * 6-digit challenge code for device verification
+     * Challenge code the person types on the enrolled device; present when status is pending
      * @type {number}
      * @memberof AdminLoginResponseDto
      */
@@ -302,7 +290,7 @@ export interface AdminPasswordlessWaitRequestDto {
      * @type {number}
      * @memberof AdminPasswordlessWaitRequestDto
      */
-    challengeCode?: number;
+    challengeCode: number;
     /**
      * 
      * @type {string}
@@ -637,12 +625,6 @@ export interface AdminUpdateRequestDto {
      * @memberof AdminUpdateRequestDto
      */
     phoneNumber?: string;
-    /**
-     * Whether challenge verification is required during passwordless login
-     * @type {boolean}
-     * @memberof AdminUpdateRequestDto
-     */
-    challengeRequired?: boolean;
 }
 /**
  * 
@@ -1732,12 +1714,6 @@ export interface AuthAttemptCreateRequestDto {
      */
     integrationId?: number;
     /**
-     * Whether a challenge code is requested for this attempt
-     * @type {boolean}
-     * @memberof AuthAttemptCreateRequestDto
-     */
-    challengeRequested: boolean;
-    /**
      * Optional short title for the approval request, displayed as the mobile card header. Max 200 characters. Example: "Payment Approval"
      * @type {string}
      * @memberof AuthAttemptCreateRequestDto
@@ -2760,12 +2736,6 @@ export interface EnrollmentCreateRequestDto {
      */
     name: string;
     /**
-     * Whether authentication attempts require challenge validation
-     * @type {boolean}
-     * @memberof EnrollmentCreateRequestDto
-     */
-    authAttemptChallengeRequired?: boolean;
-    /**
      * Optional contact email for the end-user
      * @type {string}
      * @memberof EnrollmentCreateRequestDto
@@ -2937,12 +2907,6 @@ export interface EnrollmentResponseDto {
      * @memberof EnrollmentResponseDto
      */
     enrollmentProofToken?: string;
-    /**
-     * Flag indicating if authentication attempts require challenge
-     * @type {boolean}
-     * @memberof EnrollmentResponseDto
-     */
-    authAttemptChallengeRequired?: boolean;
     /**
      * Client-reported device private key storage tier at verify (NONE, STANDARD, STRONG); null if unknown or legacy
      * @type {string}
@@ -3143,12 +3107,6 @@ export interface EnrollmentUpdateRequestDto {
      * @memberof EnrollmentUpdateRequestDto
      */
     expiresAt?: string;
-    /**
-     * Whether authentication attempts require challenge
-     * @type {boolean}
-     * @memberof EnrollmentUpdateRequestDto
-     */
-    authAttemptChallengeRequired?: boolean;
     /**
      * Optional user identifier from the integrating application
      * @type {string}

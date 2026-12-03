@@ -11,10 +11,8 @@ export interface EzkeyIntegrationConfig {
     /** Optional fetch implementation (defaults to the global `fetch`). */
     fetch?: typeof fetch;
 }
-/** Options shared by both ways of creating an authentication attempt. */
+/** Optional settings shared by both ways of creating an authentication attempt. */
 export interface AuthAttemptCreateOptions {
-    /** Ask Ezkey for a two-digit challenge code that the user picks on the device. */
-    challengeRequested: boolean;
     /** Lifetime of the attempt in seconds (minimum 15; the server caps it, typically at 120). */
     ttlSeconds?: number;
     /** Optional short title shown on the device (max 200 characters). */
@@ -25,7 +23,7 @@ export interface AuthAttemptCreateOptions {
 /** Result of creating an authentication attempt. */
 export interface AuthAttemptCreated {
     authAttemptId: number;
-    /** Two-digit challenge code to show the user, or null when none was requested. */
+    /** Challenge code to show the user, who enters it on their device. Every attempt carries one. */
     authAttemptChallenge: number | null;
     timeoutSeconds: number;
     expiresAt: string;
@@ -63,7 +61,7 @@ export declare class EzkeyIntegrationError extends Error {
  *
  * ```ts
  * const ezkey = new EzkeyIntegrationClient({ baseUrl, integrationKey, secretKey });
- * const attempt = await ezkey.createAuthAttemptByUserIdentifier('alice', { challengeRequested: true });
+ * const attempt = await ezkey.createAuthAttemptByUserIdentifier('alice');
  * const result = await ezkey.waitForAuthAttempt(attempt.authAttemptId, { timeoutSeconds: 25 });
  * ```
  */
@@ -78,9 +76,9 @@ export declare class EzkeyIntegrationClient {
      * Ezkey resolves it to the active, verified enrollment of that user within the integration of
      * the API key.
      */
-    createAuthAttemptByUserIdentifier(userIdentifier: string, options: AuthAttemptCreateOptions): Promise<AuthAttemptCreated>;
+    createAuthAttemptByUserIdentifier(userIdentifier: string, options?: AuthAttemptCreateOptions): Promise<AuthAttemptCreated>;
     /** Creates an authentication attempt for a known enrollment id. */
-    createAuthAttempt(enrollmentId: number, options: AuthAttemptCreateOptions): Promise<AuthAttemptCreated>;
+    createAuthAttempt(enrollmentId: number, options?: AuthAttemptCreateOptions): Promise<AuthAttemptCreated>;
     /**
      * Long-polls until the attempt completes or `timeoutSeconds` (1–300, default 30) elapses.
      * Call it again while `completed` is false and the attempt has not expired.

@@ -20,7 +20,6 @@ function formatCountdown(seconds: number): string {
 export function LoginPage({ t, configured, onSignedIn }: { t: Strings; configured: boolean; onSignedIn: () => void }) {
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [username, setUsername] = useState('');
-  const [challengeRequested, setChallengeRequested] = useState(true);
   const [now, setNow] = useState(() => Date.now());
   const abortRef = useRef<AbortController | null>(null);
 
@@ -70,7 +69,7 @@ export function LoginPage({ t, configured, onSignedIn }: { t: Strings; configure
     }
     setState({ kind: 'submitting' });
     try {
-      const login = await api.startLogin(username.trim(), challengeRequested);
+      const login = await api.startLogin(username.trim());
       setNow(Date.now());
       setState({ kind: 'waiting', login, read: false });
     } catch (err) {
@@ -179,16 +178,6 @@ export function LoginPage({ t, configured, onSignedIn }: { t: Strings; configure
           className="w-full border-3 border-ink bg-surface px-3 py-2 font-mono focus:outline-none focus:shadow-brutal-accent"
         />
       </div>
-      <label className="flex items-center gap-2.5 text-sm cursor-pointer select-none">
-        <input
-          type="checkbox"
-          data-testid="login-challenge-toggle"
-          checked={challengeRequested}
-          onChange={(e) => setChallengeRequested(e.target.checked)}
-          className="size-4 accent-ink"
-        />
-        {t.requireChallenge}
-      </label>
       <button
         type="submit"
         data-testid="login-submit"

@@ -32,12 +32,12 @@ class FakeEzkey implements IntegrationClient {
   createExpiresAt: string | null = null;
   waitResults: AuthAttemptWaitResult[] = [];
 
-  async createAuthAttemptByUserIdentifier(userIdentifier: string, options: { challengeRequested: boolean }) {
-    this.calls.push(`create:${userIdentifier}:${options.challengeRequested}`);
+  async createAuthAttemptByUserIdentifier(userIdentifier: string) {
+    this.calls.push(`create:${userIdentifier}`);
     if (this.createError) throw this.createError;
     return {
       authAttemptId: 41,
-      authAttemptChallenge: options.challengeRequested ? 7 : null,
+      authAttemptChallenge: 7,
       timeoutSeconds: 60,
       expiresAt: this.createExpiresAt ?? new Date(Date.now() + 60_000).toISOString(),
     };
@@ -79,10 +79,10 @@ async function post(path: string, body: unknown = {}, headers: Record<string, st
 }
 
 test('approved: maps the app user to its Ezkey id, opens a session, /api/me works, logout ends it', async () => {
-  const start = await post('/api/login', { username: ' Alice ', challengeRequested: true });
+  const start = await post('/api/login', { username: ' Alice ' });
   assert.equal(start.status, 200);
   assert.equal(start.body.challengeCode, 7);
-  assert.deepEqual(ezkey.calls, ['create:alice@ezkey:true']);
+  assert.deepEqual(ezkey.calls, ['create:alice@ezkey']);
 
   ezkey.waitResults.push({ status: 'ACCEPTED', completed: true, timeoutReached: false });
   const done = await post(`/api/login/${start.body.loginId}/wait`);
@@ -136,7 +136,7 @@ test('pending reports whether the device opened the request', async () => {
 test('cancel withdraws the attempt in Ezkey', async () => {
   const start = await post('/api/login', { username: 'alice' });
   assert.equal((await post(`/api/login/${start.body.loginId}/cancel`)).body.state, 'cancelled');
-  assert.deepEqual(ezkey.calls, ['create:alice@ezkey:true', 'cancel:41']);
+  assert.deepEqual(ezkey.calls, ['create:alice@ezkey', 'cancel:41']);
 });
 
 test('user disabled while approving: the application still refuses', async () => {
@@ -205,7 +205,7 @@ test('a still-pending Ezkey result expires once the app clock is past the attemp
 
 test('not configured: refused before any call', async () => {
   const flow = new LoginFlow(db, null, 60);
-  await assert.rejects(flow.start('alice', true), /not-configured/);
+  await assert.rejects(flow.start('alice'), /not-configured/);
 });
 
 test('unsafe requests must be same-origin JSON', async () => {

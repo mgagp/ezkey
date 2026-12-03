@@ -78,7 +78,7 @@ export class LoginFlow {
     return this.ezkey != null;
   }
 
-  async start(rawUsername: unknown, challengeRequested: boolean): Promise<LoginStarted> {
+  async start(rawUsername: unknown): Promise<LoginStarted> {
     const username = typeof rawUsername === 'string' ? rawUsername.trim() : '';
     if (!username || username.length > USERNAME_MAX) throw new LoginError('invalid-request', 400);
 
@@ -99,7 +99,6 @@ export class LoginFlow {
     let created;
     try {
       created = await this.ezkey.createAuthAttemptByUserIdentifier(user.ezkeyUserIdentifier, {
-        challengeRequested,
         ttlSeconds: this.ttlSeconds,
       });
     } catch (err) {

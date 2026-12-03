@@ -41,8 +41,7 @@ The three ezkey.org guided-tour images come from `e2e/tour-screens.spec.ts`, run
 
 | # | Case | What the user sees | Reference shown | Screenshots |
 |---|------|--------------------|-----------------|-------------|
-| 01 | Approved, with a challenge code | Code to pick, countdown, then the signed-in page. Reload keeps the session; sign out ends it. | — | [form](screenshots/01a-login-form.png) · [waiting](screenshots/01b-waiting-with-code.png) · [device](screenshots/01c-device-approve.png) · [device result](screenshots/01d-device-result.png) · [signed in](screenshots/01e-signed-in.png) |
-| 02 | Approved, no challenge code | Waiting without a code, then signed in | — | [waiting](screenshots/02a-waiting-no-code.png) · [device](screenshots/02b-device-approve.png) |
+| 01 | Approved, with a challenge code | Code to enter on the device, countdown, then the signed-in page. Reload keeps the session; sign out ends it. | — | [form](screenshots/01a-login-form.png) · [waiting](screenshots/01b-waiting-with-code.png) · [device](screenshots/01c-device-approve.png) · [device result](screenshots/01d-device-result.png) · [signed in](screenshots/01e-signed-in.png) |
 | 03 | Denied on the device | "Sign-in refused" | — | [device](screenshots/03a-device-deny.png) · [app](screenshots/03b-refused.png) |
 | 04 | Wrong code picked on the device | "Sign-in refused — the device answer did not match" (Ezkey status `INVALID`) | — | [device](screenshots/04a-device-wrong-code.png) · [device result](screenshots/04b-device-result.png) · [app](screenshots/04c-app-result.png) |
 | 05 | Nobody answers | Countdown, then "Request expired" | — | [countdown](screenshots/05a-waiting-countdown.png) · [expired](screenshots/05b-expired.png) |

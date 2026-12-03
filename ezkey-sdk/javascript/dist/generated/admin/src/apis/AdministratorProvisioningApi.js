@@ -433,7 +433,7 @@ class AdministratorProvisioningApi extends runtime.BaseAPI {
         return await response.value();
     }
     /**
-     * Partial update of administrator profile (firstName, lastName, email, challengeRequired). GlobalAdmin can update any admin. TenantAdmin can update admins in their tenant. Admins can update their own profile. Include version for optimistic locking.
+     * Partial update of administrator profile (firstName, lastName, email, phoneNumber). GlobalAdmin can update any admin. TenantAdmin can update admins in their tenant. Admins can update their own profile. Include version for optimistic locking.
      * Update administrator profile
      */
     async updateAdminRaw(requestParameters, initOverrides) {
@@ -463,7 +463,7 @@ class AdministratorProvisioningApi extends runtime.BaseAPI {
         return new runtime.JSONApiResponse(response);
     }
     /**
-     * Partial update of administrator profile (firstName, lastName, email, challengeRequired). GlobalAdmin can update any admin. TenantAdmin can update admins in their tenant. Admins can update their own profile. Include version for optimistic locking.
+     * Partial update of administrator profile (firstName, lastName, email, phoneNumber). GlobalAdmin can update any admin. TenantAdmin can update admins in their tenant. Admins can update their own profile. Include version for optimistic locking.
      * Update administrator profile
      */
     async updateAdmin(requestParameters, initOverrides) {
