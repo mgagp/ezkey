@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# No `# syntax=` line on purpose: it would pull a frontend image by floating tag (#1664).
 # Build Jenkins lab plugins with JDK 21 (matches Jenkins LTS plugin target).
 # Host needs only Docker — no local JDK 21 / Maven.
 #
@@ -20,9 +20,9 @@ FROM maven:3.9-eclipse-temurin-21@sha256:99e61abcff91a9b1333463bd8451fb18495d6eb
 ARG PLUGIN_MODULE=ezkey-lab-auth
 WORKDIR /src
 
-# Full checkout context. Docker loads docker/Dockerfile.plugin-build.dockerignore
-# beside this file (docker build has no --ignorefile). The docker-run fallback
-# bind-mounts the repo and does not use that ignore file.
+# Docker loads docker/Dockerfile.plugin-build.dockerignore beside this file, an
+# allow-list of what the build reads. The docker-run fallback bind-mounts the repo,
+# copies nothing into an image and does not use that file.
 COPY . .
 
 RUN --mount=type=cache,target=/root/.m2,id=ezkey-jenkins-m2,sharing=shared \

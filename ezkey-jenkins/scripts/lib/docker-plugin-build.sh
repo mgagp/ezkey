@@ -7,6 +7,8 @@
 # no --ignorefile flag).
 # The Maven image is the pinned FROM in docker/Dockerfile.plugin-build. CI and
 # this fallback both read that line; there is no second tag.
+# EZKEY_JENKINS_M2_VOLUME applies to the docker-run paths only; BuildKit uses its
+# own cache (id=ezkey-jenkins-m2).
 # shellcheck shell=bash
 
 # Prints maven:tag@sha256 from the first Maven FROM. Fails when the pin is absent.
