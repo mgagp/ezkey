@@ -54,11 +54,17 @@ export interface AdminActivationResponseDto {
      */
     enrollmentChallenge?: number;
     /**
-     * Recovery codes are intentionally omitted from this unauthenticated activation response and must be revealed later through an authenticated recovery-code management flow
+     * Always null: no recovery codes exist at activation. The administrator issues the initial set after the first sign-in (POST /api/v1/admins/{id}/recovery-codes/issue-initial) (#1477)
      * @type {Array<string>}
      * @memberof AdminActivationResponseDto
      */
-    recoveryCodes?: Array<string>;
+    recoveryCodes?: Array<string> | null;
+    /**
+     * Enrollment code: the exact JSON the enrollment QR code holds ({enrollmentProofToken, authUrl}), for an authenticator that cannot scan. Present only with the proof token and when ezkey.qr.auth-base-url is configured; never contains the challenge code (#1494)
+     * @type {string}
+     * @memberof AdminActivationResponseDto
+     */
+    enrollmentCode?: string | null;
 }
 /**
  * Request DTO for creating an administrator
@@ -173,13 +179,13 @@ export interface AdminLoginResponseDto {
      */
     token?: string;
     /**
-     * Type of administrator
+     * Type of administrator; omitted from pending pre-authentication responses
      * @type {string}
      * @memberof AdminLoginResponseDto
      */
     adminType?: AdminLoginResponseDtoAdminTypeEnum;
     /**
-     * Administrator username
+     * Administrator username; omitted from pending pre-authentication responses
      * @type {string}
      * @memberof AdminLoginResponseDto
      */
@@ -620,6 +626,19 @@ export interface AdminUpdateRequestDto {
      * @memberof AdminUpdateRequestDto
      */
     challengeRequired?: boolean;
+}
+/**
+ *
+ * @export
+ * @interface AlertResolveRequestDto
+ */
+export interface AlertResolveRequestDto {
+    /**
+     *
+     * @type {string}
+     * @memberof AlertResolveRequestDto
+     */
+    note?: string;
 }
 /**
  * Operator-facing alert (read model).
@@ -2803,6 +2822,12 @@ export interface EnrollmentResetResponseDto {
      * @memberof EnrollmentResetResponseDto
      */
     message?: string;
+    /**
+     * Enrollment code: the exact JSON the enrollment QR code holds ({enrollmentProofToken, authUrl}), for an authenticator that cannot scan. Present only with the proof token and when ezkey.qr.auth-base-url is configured; never contains the challenge code (#1494)
+     * @type {string}
+     * @memberof EnrollmentResetResponseDto
+     */
+    enrollmentCode?: string | null;
 }
 /**
  * Response DTO containing complete enrollment information for administrative purposes
@@ -2996,6 +3021,12 @@ export interface EnrollmentResponseDto {
      * @memberof EnrollmentResponseDto
      */
     ownerAdminId?: number | null;
+    /**
+     * Enrollment code: the exact JSON the enrollment QR code holds ({enrollmentProofToken, authUrl}), for an authenticator that cannot scan. Set only on detail responses (GET and PATCH by ID), while the proof token is returned and ezkey.qr.auth-base-url is configured; null otherwise. It never contains the challenge code (#1494)
+     * @type {string}
+     * @memberof EnrollmentResponseDto
+     */
+    enrollmentCode?: string | null;
 }
 /**
  * @export
@@ -4321,6 +4352,18 @@ export interface PublicInstanceInfoResponseDto {
      * @memberof PublicInstanceInfoResponseDto
      */
     aboutUrl?: string | null;
+    /**
+     * Product SemVer of the backend build that answered (Maven build-info); null when build-info is absent
+     * @type {string}
+     * @memberof PublicInstanceInfoResponseDto
+     */
+    productVersion?: string | null;
+    /**
+     * Short git SHA (7 hex characters) of the deployed tree, from the image build revision; null when the image was not stamped
+     * @type {string}
+     * @memberof PublicInstanceInfoResponseDto
+     */
+    gitShortSha?: string | null;
 }
 /**
  *

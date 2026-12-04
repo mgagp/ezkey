@@ -444,5 +444,17 @@ export interface PublicInstanceInfoResponseDto {
      * @memberof PublicInstanceInfoResponseDto
      */
     aboutUrl?: string | null;
+    /**
+     * Product SemVer of the backend build that answered (Maven build-info); null when build-info is absent
+     * @type {string}
+     * @memberof PublicInstanceInfoResponseDto
+     */
+    productVersion?: string | null;
+    /**
+     * Short git SHA (7 hex characters) of the deployed tree, from the image build revision; null when the image was not stamped
+     * @type {string}
+     * @memberof PublicInstanceInfoResponseDto
+     */
+    gitShortSha?: string | null;
 }
 //# sourceMappingURL=index.d.ts.map

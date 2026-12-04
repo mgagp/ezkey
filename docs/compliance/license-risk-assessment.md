@@ -191,14 +191,6 @@ All Python dependencies use permissive licenses:
 - **Rationale**: Permissive license
 - **Mitigation**: Standard attribution
 
-#### Buildpacks
-
-**paketobuildpacks/builder-jammy-tiny**
-- **License**: Apache 2.0
-- **Risk Level**: LOW
-- **Rationale**: Build-time only, permissive license
-- **Mitigation**: Not distributed, build tool only
-
 ### Mobile Platform Dependencies
 
 #### Android Build Tools

@@ -82,6 +82,13 @@ updates:
           - "vite"
           - "vitest"
           - "@vitejs/*"
+      # Playwright stays solo: its Docker test image must move with it
+      # (scripts/check-playwright-image.sh), without holding back the other bumps.
+      admin-ui-playwright:
+        patterns:
+          - "@playwright/*"
+          - "playwright"
+          - "playwright-core"
       # Catch-all minor+patch (Marc 2026-10-30); majors stay solo.
       admin-ui-minor-patch:
         applies-to: version-updates
@@ -112,6 +119,10 @@ updates:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
     groups:
+      # Solo: a compiler bump can change the committed dist/, which CI compares with a rebuild.
+      sdk-js-typescript:
+        patterns:
+          - "typescript"
       sdk-js-minor-patch:
         applies-to: version-updates
         patterns:
@@ -424,6 +435,9 @@ updates:
         applies-to: version-updates
         patterns:
           - "*"
+        # Solo PR: it must match @playwright/test (scripts/check-playwright-image.sh).
+        exclude-patterns:
+          - "playwright"
         update-types:
           - "minor"
           - "patch"

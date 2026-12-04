@@ -136,13 +136,6 @@ This document provides a comprehensive inventory of all third-party dependencies
    - Purpose: Build environment
    - Distribution: Build-time only, not distributed
 
-### Buildpacks
-
-- **paketobuildpacks/builder-jammy-tiny**
-  - License: Apache 2.0 (Cloud Native Buildpacks)
-  - Purpose: Native image builds
-  - Distribution: Build-time only
-
 ## Mobile Platform Dependencies
 
 ### Android Build Tools (Gradle)
