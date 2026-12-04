@@ -339,3 +339,13 @@ Weekday light pass (Hygiene pass), 09:23 ET. Queue at start: 4 Dependabot PRs; D
   - #1559 ShedLock 7.12.0 (maven-minor-patch, T3): `licenses-drift` red (`THIRD-PARTY.txt` needs `mvn -Plicenses generate-resources`); `generate` red on `spring-boot-dependencies:pom:4.2.0` not resolvable. Needs a companion commit; Monday full.
   - #1544 `conscrypt-android` 2.10.0 (android-gradle-minor-patch): crypto/TLS provider with a security fix (GHSA-h3wp-2gww-26c4) → hard escalator, HITL with Security review; also `android-jvm-unit-tests` red on a stale `licenses/android-libraries.json`.
 - Validation: PR CI only. No `./scripts/build.sh` closeout in this pass (T2 Admin UI tooling only on the Java side: N/A); no phone smoke for #1541 (tracked, not blocking, #627 pattern).
+
+## 2026-12-04
+
+Weekday light pass (Hygiene pass), 09:20 ET. Queue: 2 Dependabot PRs open. Concurrency check: last merge on `main` before the pass was #1670 at 13:25 ET the day before; no agent on these PRs. GitHub write: connector as mgagp.
+
+- Merged (squash):
+  - #1671 `marked` 18.4.0 (product-docs-site-minor-patch, T2 docs-site tooling) `3becabaf`. CI green on `b12e36d7` (mergeable_state clean).
+- Held:
+  - #1672 `react-native-svg` 15.16.2 (mobile-minor-patch, T1): `mobile-ios / ios-xctest` red, bump-related: "ios/Podfile.lock is stale: run (cd ios && bundle exec pod install), then yarn license:app-data, and commit both" (RNSVG is a native pod; `dependabot-mobile-licenses.yml` refreshed thirdPartyLicenses.json but not Podfile.lock). Needs a macOS companion commit; auto-merge stays armed. `ezkey-jenkins` also red on a Maven Central HTTP 429 resolving `spring-boot-dependencies:pom:4.2.0`, unrelated to the bump.
+- Validation: PR CI only. Docs-site tooling, no `./scripts/build.sh` closeout needed; no phone smoke (tracked, not blocking, #627 pattern).
