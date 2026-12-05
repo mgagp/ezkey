@@ -7,7 +7,6 @@
     "usernamePlaceholder": "your.username",
     "rememberUsernameTooltipOn": "Remember username on this device — On",
     "rememberUsernameTooltipOff": "Remember username on this device — Off",
-    "requireChallengeCode": "Require challenge code",
     "submit": "Login with EZKey"
   },
   "chooser": {
@@ -21,10 +20,9 @@
   },
   "waiting": {
     "enterCodeOnDevice": "Enter code on device",
-    "awaitingApproval": "Awaiting approval",
     "checkMobileApp": "Check your EZKey mobile app",
     "challengeCode": "Challenge Code",
-    "enterCodeOnDeviceHint": "Enter this 2-digit code on your device",
+    "enterCodeOnDeviceHint": "Enter this code on your device",
     "timeRemaining": "Time remaining"
   },
   "states": {
@@ -42,6 +40,7 @@
       "authFailed": "Authentication failed. Please try again.",
       "connectionLost": "Connection lost. Please check your network and try again.",
       "loginFailed": "Login failed. Check your username.",
+      "signInIncomplete": "Sign-in could not be completed. Start again.",
       "serverUnreachable": "Could not reach the server. Is the Admin API running?",
       "rateLimitTitle": "Too many sign-in requests",
       "rateLimit": "Too many sign-in requests right now. Wait a few seconds, then select Try Again.",

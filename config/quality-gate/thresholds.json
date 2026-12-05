@@ -33,8 +33,8 @@
         "id": "login",
         "pattern": "^POST /api/v[^/]+/admin/auth/login$",
         "meanMs": { "amber": 400, "red": 1000 },
-        "maxMs": { "amber": 130000, "red": 140000 },
-        "justification": "#1603: every login waits out the 250 ms response floor (#1586 R4) and a blocking login waits for the device up to the TTL. Dedicated mean above the floor; max as a long poll. Excluded from the global latency bands; httpErrorPct still applies."
+        "maxMs": { "amber": 5000, "red": 30000 },
+        "justification": "#1603: every login waits out the 250 ms response floor (#1586 R4) and never waits for the device (#1648). Dedicated mean above the floor; max as the global band. Excluded from the global latency bands; httpErrorPct still applies."
       },
       {
         "id": "cancel",

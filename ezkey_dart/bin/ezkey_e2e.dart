@@ -437,10 +437,7 @@ class _Suite {
       attempt!.authAttemptId == challenge.authAttemptId,
       'claimed another attempt',
     );
-    _expect(
-      attempt.challengeRequired == (challenge.challengeCode != null),
-      'challenge flag mismatch',
-    );
+    _expect(attempt.challengeRequired, 'challenge flag mismatch');
     final outcome = await _authenticator.approve(
       adminEnrollment,
       attempt,

@@ -112,8 +112,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
   /** Ways a client can get the challenge code wrong on {@code passwordless-wait}. */
   enum ChallengeMistake {
     WRONG,
-    MISSING,
-    UNEXPECTED
+    MISSING
   }
 
   private static final String SHARED_DECOY_SECRET =
@@ -160,7 +159,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
 
     AdminLoginResponseDto response =
-        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, true));
+        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false));
 
     assertFalse(response.success());
     assertEquals("pending", response.status());
@@ -180,7 +179,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
         .thenReturn(Optional.of(admin));
 
     AdminLoginResponseDto response =
-        adminAuthService.authenticate(new AdminLoginRequestDto("inactive.admin", false, true));
+        adminAuthService.authenticate(new AdminLoginRequestDto("inactive.admin", false));
 
     assertFalse(response.success());
     assertEquals("pending", response.status());
@@ -200,7 +199,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
         .thenReturn(Optional.of(admin));
 
     AdminLoginResponseDto response =
-        adminAuthService.authenticate(new AdminLoginRequestDto("tenant.blocked", false, true));
+        adminAuthService.authenticate(new AdminLoginRequestDto("tenant.blocked", false));
 
     assertFalse(response.success());
     assertEquals("pending", response.status());
@@ -216,7 +215,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     when(adminRepository.findByUsernameWithEnrollment("no.device")).thenReturn(Optional.of(admin));
 
     AdminLoginResponseDto response =
-        adminAuthService.authenticate(new AdminLoginRequestDto("no.device", false, true));
+        adminAuthService.authenticate(new AdminLoginRequestDto("no.device", false));
 
     assertFalse(response.success());
     assertEquals("pending", response.status());
@@ -235,7 +234,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
         .thenReturn(Optional.of(admin));
 
     AdminLoginResponseDto response =
-        adminAuthService.authenticate(new AdminLoginRequestDto("unbound.device", false, true));
+        adminAuthService.authenticate(new AdminLoginRequestDto("unbound.device", false));
 
     assertFalse(response.success());
     assertEquals("pending", response.status());
@@ -249,7 +248,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
     List<String> reasons = new ArrayList<>();
 
-    adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, true), reasons::add);
+    adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false), reasons::add);
 
     assertEquals(List.of("unknown username"), reasons);
   }
@@ -263,9 +262,9 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
 
     AdminLoginResponseDto real =
-        adminAuthService.authenticate(new AdminLoginRequestDto("real.admin", true, true));
+        adminAuthService.authenticate(new AdminLoginRequestDto("real.admin", true));
     AdminLoginResponseDto decoy =
-        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", true, true));
+        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", true));
 
     assertEquals(template(real), template(decoy));
     assertEquals(real.success(), decoy.success());
@@ -287,7 +286,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
 
     for (int i = 0; i < 25; i++) {
       AdminLoginResponseDto decoy =
-          adminAuthService.authenticate(new AdminLoginRequestDto("ghost", true, true));
+          adminAuthService.authenticate(new AdminLoginRequestDto("ghost", true));
       assertEquals(digits, String.valueOf(decoy.challengeCode()).length());
     }
   }
@@ -300,19 +299,21 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     AdminAuthenticationExpiredException realFailure =
         assertThrows(
             AdminAuthenticationExpiredException.class,
-            () -> adminAuthService.waitForPasswordlessAuth(REAL_ATTEMPT_ID, null, REAL_SECRET));
+            () ->
+                adminAuthService.waitForPasswordlessAuth(
+                    REAL_ATTEMPT_ID, REAL_CHALLENGE, REAL_SECRET));
     long realElapsed = clock.millis() - realStart;
 
     when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
     AdminLoginResponseDto decoy =
-        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, true));
+        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false));
     long decoyStart = clock.millis();
     AdminAuthenticationExpiredException decoyFailure =
         assertThrows(
             AdminAuthenticationExpiredException.class,
             () ->
                 adminAuthService.waitForPasswordlessAuth(
-                    decoy.authAttemptId(), null, decoy.waiterSecret()));
+                    decoy.authAttemptId(), decoy.challengeCode(), decoy.waiterSecret()));
     long decoyElapsed = clock.millis() - decoyStart;
 
     assertEquals(realFailure.getMessage(), decoyFailure.getMessage());
@@ -326,7 +327,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
   @DisplayName(
       "R9: a full wait ends at the expiry on both paths, even when each real poll costs time")
   void fullWaitEndsAtExpiryOnBothPathsWhenRealPollsCostTime() {
-    AuthAttempt attempt = stubPendingRealAttempt(null);
+    AuthAttempt attempt = stubPendingRealAttempt(REAL_CHALLENGE);
     lenient()
         .when(authAttemptRepository.findById(REAL_ATTEMPT_ID))
         .thenAnswer(invocation -> {
@@ -335,18 +336,19 @@ class AdminAuthServiceLoginAntiEnumerationTest {
         });
     assertThrows(
         AdminAuthenticationExpiredException.class,
-        () -> adminAuthService.waitForPasswordlessAuth(REAL_ATTEMPT_ID, null, REAL_SECRET));
+        () ->
+            adminAuthService.waitForPasswordlessAuth(REAL_ATTEMPT_ID, REAL_CHALLENGE, REAL_SECRET));
     long realPastExpiry = clock.millis() - attempt.getExpiresAt().toInstant().toEpochMilli();
 
     when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
     AdminLoginResponseDto decoy =
-        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, true));
+        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false));
     assertNotNull(decoy.expiresAt());
     assertThrows(
         AdminAuthenticationExpiredException.class,
         () ->
             adminAuthService.waitForPasswordlessAuth(
-                decoy.authAttemptId(), null, decoy.waiterSecret()));
+                decoy.authAttemptId(), decoy.challengeCode(), decoy.waiterSecret()));
     long decoyPastExpiry = clock.millis() - decoy.expiresAt().toInstant().toEpochMilli();
 
     long oneFinalPoll = 2 * QUERY_COST_MS;
@@ -359,41 +361,11 @@ class AdminAuthServiceLoginAntiEnumerationTest {
   }
 
   @Test
-  @DisplayName("blocking decoy waits and fails like a real unanswered attempt (#1586 A5)")
-  void blockingDecoyEndsWithSameTimeoutAsRealAttempt() {
-    EzkeyAdmin admin = realGlobalAdmin("real.admin");
-    when(adminRepository.findByUsernameWithEnrollment("real.admin")).thenReturn(Optional.of(admin));
-    when(authAttemptTxHelper.createAuthAttempt(any())).thenReturn(createResponse(null));
-    stubPendingRealAttempt();
-    long realStart = clock.millis();
-    AdminAuthenticationExpiredException realFailure =
-        assertThrows(
-            AdminAuthenticationExpiredException.class,
-            () ->
-                adminAuthService.authenticate(
-                    new AdminLoginRequestDto("real.admin", false, false)));
-    long realElapsed = clock.millis() - realStart;
-
-    when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
-    long decoyStart = clock.millis();
-    AdminAuthenticationExpiredException decoyFailure =
-        assertThrows(
-            AdminAuthenticationExpiredException.class,
-            () -> adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, false)));
-    long decoyElapsed = clock.millis() - decoyStart;
-
-    assertEquals(realFailure.getMessage(), decoyFailure.getMessage());
-    assertTrue(
-        Math.abs(realElapsed - decoyElapsed) <= ONE_SECOND_MS,
-        "real " + realElapsed + " ms vs decoy " + decoyElapsed + " ms");
-  }
-
-  @Test
   @DisplayName("decoy wait with a wrong secret, id or code fails at once like an unknown attempt")
   void decoyWaitWithWrongSecretOrCodeFailsImmediately() {
     when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
     AdminLoginResponseDto decoy =
-        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", true, true));
+        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", true));
     Integer id = decoy.authAttemptId();
     Integer code = decoy.challengeCode();
     String secret = decoy.waiterSecret();
@@ -422,7 +394,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     AdminAuthService replicaB = replica(decoyKey(SHARED_DECOY_SECRET));
     when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
     AdminLoginResponseDto decoy =
-        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", true, true));
+        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", true));
 
     long start = clock.millis();
     AdminAuthenticationExpiredException failure =
@@ -435,7 +407,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     assertEquals(AdminAuthService.EXPIRED_MESSAGE, failure.getMessage());
     assertTrue(clock.millis() - start >= 120 * ONE_SECOND_MS, "decoy ended before its expiry");
     AdminLoginResponseDto second =
-        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, true));
+        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false));
     replicaB.cancelPasswordlessAuth(second.authAttemptId(), second.waiterSecret());
   }
 
@@ -447,12 +419,14 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     AdminAuthService replicaB = replica(decoyKey(Base64.getEncoder().encodeToString(otherSecret)));
     when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
     AdminLoginResponseDto decoy =
-        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, true));
+        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false));
     long start = clock.millis();
 
     assertThrows(
         AdminAuthenticationException.class,
-        () -> replicaB.waitForPasswordlessAuth(decoy.authAttemptId(), null, decoy.waiterSecret()));
+        () ->
+            replicaB.waitForPasswordlessAuth(
+                decoy.authAttemptId(), decoy.challengeCode(), decoy.waiterSecret()));
     assertThrows(
         AdminAuthenticationException.class,
         () -> replicaB.cancelPasswordlessAuth(decoy.authAttemptId(), decoy.waiterSecret()));
@@ -464,7 +438,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
   void cancelledDecoyEndsExpiredLikeCancelledRealAttempt() {
     when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
     AdminLoginResponseDto decoy =
-        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, true));
+        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false));
 
     adminAuthService.cancelPasswordlessAuth(decoy.authAttemptId(), decoy.waiterSecret());
     long start = clock.millis();
@@ -473,7 +447,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
             AdminAuthenticationExpiredException.class,
             () ->
                 adminAuthService.waitForPasswordlessAuth(
-                    decoy.authAttemptId(), null, decoy.waiterSecret()));
+                    decoy.authAttemptId(), decoy.challengeCode(), decoy.waiterSecret()));
 
     assertEquals(AdminAuthService.EXPIRED_MESSAGE, failure.getMessage());
     assertEquals(0L, clock.millis() - start);
@@ -482,18 +456,12 @@ class AdminAuthServiceLoginAntiEnumerationTest {
         () -> adminAuthService.cancelPasswordlessAuth(decoy.authAttemptId(), REAL_SECRET));
   }
 
-  @ParameterizedTest(name = "blocking login = {0}")
-  @ValueSource(booleans = {true, false})
+  @Test
   @DisplayName(
       "a new login for the same name ends a waiting decoy like a superseded real attempt (#1586"
           + " R3)")
-  void supersededDecoyEndsLikeSupersededRealAttempt(boolean blocking) {
+  void supersededDecoyEndsLikeSupersededRealAttempt() {
     stubPendingRealAttempt();
-    if (blocking) {
-      when(adminRepository.findByUsernameWithEnrollment("real.admin"))
-          .thenReturn(Optional.of(realGlobalAdmin("real.admin")));
-      when(authAttemptTxHelper.createAuthAttempt(any())).thenReturn(createResponse(null));
-    }
     when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
     long realStart = clock.millis();
     AuthAttempt newer = new AuthAttempt();
@@ -507,34 +475,23 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     AdminAuthenticationExpiredException realFailure =
         assertThrows(
             AdminAuthenticationExpiredException.class,
-            () -> {
-              if (blocking) {
-                adminAuthService.authenticate(new AdminLoginRequestDto("real.admin", false, false));
-              } else {
-                adminAuthService.waitForPasswordlessAuth(REAL_ATTEMPT_ID, null, REAL_SECRET);
-              }
-            });
+            () ->
+                adminAuthService.waitForPasswordlessAuth(
+                    REAL_ATTEMPT_ID, REAL_CHALLENGE, REAL_SECRET));
     long realElapsed = clock.millis() - realStart;
 
     AdminLoginResponseDto decoy =
-        blocking
-            ? null
-            : adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, true));
+        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false));
     long decoyStart = clock.millis();
     clock.schedule(
         SUPERSEDE_AFTER_MS,
-        () -> adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, true)));
+        () -> adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false)));
     AdminAuthenticationExpiredException decoyFailure =
         assertThrows(
             AdminAuthenticationExpiredException.class,
-            () -> {
-              if (blocking) {
-                adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false, false));
-              } else {
+            () ->
                 adminAuthService.waitForPasswordlessAuth(
-                    decoy.authAttemptId(), null, decoy.waiterSecret());
-              }
-            });
+                    decoy.authAttemptId(), decoy.challengeCode(), decoy.waiterSecret()));
     long decoyElapsed = clock.millis() - decoyStart;
 
     assertEquals(
@@ -552,23 +509,19 @@ class AdminAuthServiceLoginAntiEnumerationTest {
 
   @ParameterizedTest(name = "{0} challenge code")
   @EnumSource(ChallengeMistake.class)
-  @DisplayName(
-      "a wrong, missing or unexpected challenge code gets the same 401 body on a decoy (#1586 R1)")
+  @DisplayName("a wrong or missing challenge code gets the same 401 body on a decoy (#1586 R1)")
   void challengeMistakeGetsSameBodyOnDecoyAndRealAttempt(ChallengeMistake mistake) {
-    boolean challenge = mistake != ChallengeMistake.UNEXPECTED;
-    stubPendingRealAttempt(challenge ? REAL_CHALLENGE : null);
+    stubPendingRealAttempt(REAL_CHALLENGE);
     when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
     AdminLoginResponseDto decoy =
-        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", challenge, true));
+        adminAuthService.authenticate(new AdminLoginRequestDto("ghost", false));
 
     AdminAuthenticationException realFailure =
         assertThrows(
             AdminAuthenticationException.class,
             () ->
                 adminAuthService.waitForPasswordlessAuth(
-                    REAL_ATTEMPT_ID,
-                    mistaken(mistake, challenge ? REAL_CHALLENGE : null),
-                    REAL_SECRET));
+                    REAL_ATTEMPT_ID, mistaken(mistake, REAL_CHALLENGE), REAL_SECRET));
     AdminAuthenticationException decoyFailure =
         assertThrows(
             AdminAuthenticationException.class,
@@ -589,7 +542,6 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     return switch (mistake) {
       case WRONG -> issuedCode + 1;
       case MISSING -> null;
-      case UNEXPECTED -> REAL_CHALLENGE;
     };
   }
 
@@ -624,7 +576,7 @@ class AdminAuthServiceLoginAntiEnumerationTest {
   }
 
   private void stubPendingRealAttempt() {
-    stubPendingRealAttempt(null);
+    stubPendingRealAttempt(REAL_CHALLENGE);
   }
 
   private AuthAttempt stubPendingRealAttempt(Integer challenge) {

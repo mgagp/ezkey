@@ -48,7 +48,7 @@ never touch `ObjectMapper` directly.
 - GlobalAdmin can VIEW all resources but cannot CREATE for specific tenants
 
 ## Core Workflows
-- Passwordless auth (TenantAdmin): use two-step mode (`challengeRequested=true`), status code is 200 with `authAttemptId` + `challengeCode`; then `/auth-attempts/pending`, `/auth-attempts/respond`, `/admin/auth/passwordless-wait`.
+- Passwordless auth (TenantAdmin): sign-in is always two-step (#1648), status code is 200 with `authAttemptId` + `challengeCode`; then `/auth-attempts/pending`, `/auth-attempts/respond`, `/admin/auth/passwordless-wait`.
 - Integrations creation for tenant isolation: create integrations with **TenantAdmin tokens**, not GlobalAdmin, otherwise they land in System Tenant (ID 1) regardless of `tenantId` in request.
 - Integration listings: `IntegrationResponseDto` currently omits `tenantId`; isolation is verified by presence/absence of expected integration IDs (not by tenantId field).
 

@@ -37,8 +37,8 @@ flowchart LR
 - **Route.** `/login`.
 - **Primary actor.** Anonymous operator.
 - **Purpose.** Authenticate via Ezkey passwordless flow.
-- **Primary actions.** Submit username, optionally request challenge, optionally pin username.
-- **Displayed data.** Countdown driven by `expiresAt`; challenge code when challenge is requested.
+- **Primary actions.** Submit username, optionally pin username.
+- **Displayed data.** Challenge code (every sign-in, #1648) and countdown driven by `expiresAt`.
 - **Visibility.** Public (only page available before login).
 - **Related workflow.** [`functional-flows.md#w-ui-login-passwordless`](functional-flows.md#w-ui-login-passwordless).
 

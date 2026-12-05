@@ -15,7 +15,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.ezkey.admin.config.AdminSecurityProperties;
-import org.ezkey.admin.dto.request.AdminLoginRequestDto;
 import org.ezkey.admin.exception.AdminWaitCapExceededException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -76,22 +75,5 @@ class AdminWaitLimiterTest {
       limiter.acquire("203.0.113.3");
     }
     assertThat(limiter.inFlight()).isEqualTo(50);
-  }
-
-  @Test
-  @DisplayName("only the blocking login shape takes a slot, whatever the username")
-  void onlyBlockingLoginTakesASlot() {
-    AdminWaitLimiter limiter = limiter(1, 1);
-
-    limiter.acquireForLogin(new AdminLoginRequestDto("someone", true, null), "203.0.113.4");
-    limiter.acquireForLogin(new AdminLoginRequestDto("someone", false, true), "203.0.113.4");
-    assertThat(limiter.inFlight()).isZero();
-
-    limiter.acquireForLogin(new AdminLoginRequestDto("someone", null, null), "203.0.113.4");
-    assertThat(limiter.inFlight()).isEqualTo(1);
-    assertThatThrownBy(() ->
-            limiter.acquireForLogin(
-                new AdminLoginRequestDto("other", false, false), "198.51.100.4"))
-        .isInstanceOf(AdminWaitCapExceededException.class);
   }
 }

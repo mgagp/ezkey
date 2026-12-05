@@ -127,8 +127,7 @@ class AdminPasswordlessCancelThenRetryMockMvcTest {
   @Test
   @DisplayName("Cancel then immediate login retry is not rate-limited (separate buckets)")
   void cancelThenRetryLogin_notRateLimited() throws Exception {
-    String loginBody =
-        "{\"username\":\"admin.community\",\"challengeRequested\":true,\"nonBlocking\":true}";
+    String loginBody = "{\"username\":\"admin.community\"}";
 
     mockMvc
         .perform(

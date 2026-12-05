@@ -20,7 +20,6 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Optional;
@@ -51,7 +50,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.slf4j.LoggerFactory;
-import org.springframework.mock.web.MockHttpServletResponse;
 
 /**
  * Output-capture tests: caller-controlled username and client IP in AdminAuthController logs go
@@ -124,25 +122,17 @@ class AdminAuthControllerLoggingTest {
   }
 
   @Test
-  @DisplayName("login success INFO does not echo CR/LF from username or client IP (LogSanitizer)")
-  void loginSuccessSanitizesUsernameAndClientIp() {
+  @DisplayName("login pending INFO does not echo CR/LF from username or client IP (LogSanitizer)")
+  void loginPendingSanitizesUsernameAndClientIp() {
     when(authService.authenticate(any(), any()))
         .thenReturn(
-            AdminLoginResponseDto.success(
-                "tok",
-                "GLOBAL_ADMIN",
-                INJECTED_USERNAME,
-                OffsetDateTime.now().plusHours(1),
-                1,
-                null,
-                null));
+            AdminLoginResponseDto.pendingPasswordless(
+                1, 42, null, null, "pending", OffsetDateTime.now().plusMinutes(2), "secret"));
 
-    HttpServletResponse httpResponse = new MockHttpServletResponse();
-    controller.login(
-        new AdminLoginRequestDto(INJECTED_USERNAME, false, false), httpRequest, httpResponse);
+    controller.login(new AdminLoginRequestDto(INJECTED_USERNAME, false), httpRequest);
 
     String joined = joinedMessages();
-    assertThat(joined).contains("Login successful");
+    assertThat(joined).contains("Login pending");
     assertThat(joined).doesNotContain("\r");
     assertThat(joined).doesNotContain("\ninjected");
     assertThat(joined).contains("admin__injected");

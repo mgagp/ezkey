@@ -36,9 +36,8 @@ The Ezkey Admin API implements **passwordless-only authentication** and eliminat
 
 ### Authentication Modes
 
-1. **Single-call (no challenge):** Blocking wait for device approval (convenient)
-2. **Two-call (with challenge):** Challenge code verification (secure)
-3. **Recovery mode:** Emergency access via single-use codes (rare)
+1. **Passwordless sign-in:** two calls, always with a challenge code (#1648)
+2. **Recovery mode:** Emergency access via single-use codes (rare)
 
 ---
 
@@ -232,33 +231,8 @@ FROM ezkey_enrollment WHERE enrollment_id = 1;
 
 ### Step 4: Test Passwordless Login
 
-**Postman/cURL:**
-```http
-POST http://localhost:9080/api/v1/admin/auth/login
-Content-Type: application/json
-
-{
-  "username": "admin",
-  "challengeRequested": false
-}
-```
-
-**Expected Behavior:**
-1. ⏳ Request blocks (waiting for device)
-2. On device: Check "Pending Authentications" → See login request → Approve
-3. ✅ Postman receives bearer token
-
-**Success Response:**
-```json
-{
-  "success": true,
-  "token": "ezkey_abc123def456...",
-  "adminType": "GLOBAL_ADMIN",
-  "username": "admin",
-  "expiresAt": "2025-10-14T10:00:00Z",
-  "message": "Authentication successful"
-}
-```
+Follow [Daily Authentication Workflow](#daily-authentication-workflow) below: start the sign-in,
+type the returned code on the device, approve, then call `/passwordless-wait` for the token.
 
 **Setup Complete!** ✅
 
@@ -266,100 +240,54 @@ Content-Type: application/json
 
 ## Daily Authentication Workflow
 
-### Scenario 1: Quick Login (No Challenge)
+Every sign-in has two calls and a challenge code (#1648). There is no code-less or single-call
+variant.
 
-**Use Case:** Daily admin tasks, low-risk operations
-
-**Flow:**
 ```
-Admin → POST /login → (blocks) → Device Approval → Bearer Token
+Admin → POST /login → code on screen → typed on the device → POST /passwordless-wait → Bearer Token
 ```
 
-**Request:**
+**Step 1 - Start the sign-in:**
 ```http
 POST /api/v1/admin/auth/login
 Content-Type: application/json
 
 {
-  "username": "admin",
-  "challengeRequested": false
+  "username": "admin"
 }
 ```
 
-**Timeline:**
-- `0s`: Request sent (blocks)
-- `5s`: Admin opens device, checks pending
-- `7s`: Admin approves
-- `7s`: Response received with bearer token
-
-**Advantages:**
-- ✅ Single API call
-- ✅ Automatic wait (no polling logic needed)
-- ✅ Simple integration
-
-**Disadvantages:**
-- ⏳ Blocking (up to 5 minutes)
-- ❌ No challenge verification (slightly less secure)
-
----
-
-### Scenario 2: Secure Login (With Challenge)
-
-**Use Case:** High-security operations, sensitive data access, production systems
-
-**Flow:**
-```
-Admin → POST /login → Challenge Code → Device Entry → POST /passwordless-wait → Bearer Token
-```
-
-**Step 1 - Initiate Login:**
-```http
-POST /api/v1/admin/auth/login
-Content-Type: application/json
-
-{
-  "username": "admin",
-  "challengeRequested": true
-}
-```
-
-**Step 1 Response (Immediate):**
+**Step 1 response (immediate):**
 ```json
 {
   "success": false,
   "status": "pending",
   "authAttemptId": 123,
-  "challengeCode": 654321,
+  "challengeCode": 42,
+  "waiterSecret": "xK8_j9L2mNp...",
   "username": "admin",
   "adminType": "GLOBAL_ADMIN",
   "expiresAt": "2025-10-04T10:05:00Z",
-  "message": "Challenge verification required. Enter code 654321 on your device, then call /passwordless-wait."
+  "message": "Challenge verification required. Enter code 42 on your device, then call /passwordless-wait."
 }
 ```
 
-**Step 2 - Display Challenge:**
-```
-UI displays: "Enter code 654321 on your Ezkey device"
-```
+**Step 2 - On the device:** open the pending request, type the code shown on the sign-in screen,
+approve. Approve only a sign-in you started yourself.
 
-**Step 3 - Admin Actions on Device:**
-1. Check "Pending Authentications"
-2. See login request with challenge input field
-3. Enter code: `654321`
-4. Approve
-
-**Step 4 - Wait for Completion:**
+**Step 3 - Complete the sign-in:**
 ```http
 POST /api/v1/admin/auth/passwordless-wait
 Content-Type: application/json
 
 {
   "authAttemptId": 123,
-  "challengeCode": 654321
+  "challengeCode": 42,
+  "waiterSecret": "xK8_j9L2mNp..."
 }
 ```
 
-**Step 4 Response (After Approval):**
+**Step 3 response (after approval):**
 ```json
 {
   "success": true,
@@ -371,68 +299,21 @@ Content-Type: application/json
 }
 ```
 
-**Timeline:**
-- `0s`: Login with challenge (immediate response)
-- `0s-30s`: User sees challenge code, opens device
-- `30s`: User enters 654321 on device
-- `35s`: User approves on device
-- `35s`: `/passwordless-wait` returns bearer token
-
-**Advantages:**
-- ✅ Non-blocking initial request
-- ✅ Challenge verification adds security layer
-- ✅ Protection against device theft
-- ✅ Anti-enumeration protection (challengeCode proves legitimacy)
-
-**Security Enhancement:**
-The `challengeCode` serves two purposes:
-1. **User verification:** User must have seen the challenge code (proves legitimate login)
-2. **Anti-enumeration:** Prevents attackers from guessing authAttemptId values
-
 ---
 
-## Challenge-Based Authentication
+## Challenge Code
 
-### Why Use Challenges?
+The code counters reflex approval: approving requires seeing the initiating screen. It does not
+resist real-time proxy phishing. Direction, entropy and limits:
+[SECURITY_POSTURE.md](SECURITY_POSTURE.md) § Challenge-code direction.
 
-**Without Challenge (Convenience):**
-```
-Risk: If device is stolen, thief can approve any login attempt
-```
-
-**With Challenge (Security):**
-```
-Protection: Even with stolen device, thief doesn't know the challenge code
-            displayed on the admin's screen
-```
-
-### Configuration
-
-**Per-Admin Default:**
-```sql
--- Set challenge required for specific admin
-UPDATE ezkey_admin 
-SET challenge_required = true 
-WHERE username = 'admin';
-```
-
-**Per-Request Override:**
-```json
-// Override admin's default (convenience for trusted network)
-{
-  "username": "admin",
-  "challengeRequested": false
-}
-```
-
-### Challenge Code Properties
-
-- **Format:** 6-digit integer (000000-999999)
-- **Entropy:** ~20 bits (1 million combinations)
-- **Lifetime:** 5 minutes
-- **Display:** Admin screen shows code, user enters on device
-- **Validation:** Device-side validation before signature
-- **Audit:** Invalid challenges logged as INVALID status
+- **Format:** two digits (10 to 99) by default (`ezkey.core.auth-attempt.challenge-digits`). Keep
+  the default: the mobile app accepts exactly two digits until #1651, and every admin sign-in now
+  carries a code
+- **Lifetime:** the auth attempt's (`ezkey.core.auth-attempt.ttl-seconds`)
+- **Validation:** server-side, when the device responds; a wrong code ends the attempt as `INVALID`
+- **No per-account switch:** the admin `challengeRequired` setting and the login
+  `challengeRequested` field no longer change anything and are to be removed
 
 ---
 
@@ -809,14 +690,14 @@ Retry-After: 300
 ✅ No password reuse (device-bound credentials)
 ✅ Cannot be forgotten (device has key, recovery codes as backup)
 ✅ Strong by default (EC P-256 cryptography)
-✅ Phishing resistant (cryptographic challenge-response)
+✅ No shared secret to phish (a real-time proxy can still relay an approval)
 ```
 
 **Threat Model Comparison:**
 
 | Attack Vector | Password+MFA | Passwordless | Protection |
 |---------------|--------------|--------------|------------|
-| **Phishing** | ⚠️ Vulnerable | ✅ Immune | No secrets to steal |
+| **Phishing** | ⚠️ Vulnerable | ⚠️ Partial | No secret to steal; real-time relay not resisted |
 | **Brute Force** | ⚠️ Possible | ✅ Impossible | No password to guess |
 | **Database Breach** | ❌ Game over | ✅ No impact | No passwords stored |
 | **Device Theft** | ⚠️ SMS intercept | ⚠️ Biometric | Recovery codes needed |
@@ -832,7 +713,7 @@ Retry-After: 300
 | Endpoint | Method | Purpose | Auth Required |
 |----------|--------|---------|---------------|
 | `/admin/auth/login` | POST | Passwordless login | No |
-| `/admin/auth/passwordless-wait` | POST | Wait for challenge approval | No |
+| `/admin/auth/passwordless-wait` | POST | Wait for device approval | No |
 | `/admin/auth/recover` | POST | Emergency recovery code auth | No |
 | `/admin/enrollments/reset` | POST | Unbind lost device | Recovery token |
 | `/admin/auth/logout` | POST | Invalidate bearer token | Bearer token |

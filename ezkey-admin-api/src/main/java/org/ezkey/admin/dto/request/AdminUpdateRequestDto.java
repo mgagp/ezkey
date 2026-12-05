@@ -43,7 +43,8 @@ import jakarta.validation.constraints.Size;
  * @param lastName new last name
  * @param email new email address (must be unique)
  * @param phoneNumber new contact phone number
- * @param challengeRequired whether challenge verification is required during passwordless login
+ * @param challengeRequired ignored: every admin sign-in carries a challenge code (#1648); removed
+ *     in a later change
  * @author Ezkey contributors
  * @since 2025
  */
@@ -84,7 +85,10 @@ public record AdminUpdateRequestDto(
         @Size(max = 50, message = "Phone number must not exceed 50 characters")
         String phoneNumber,
     @Schema(
-            description = "Whether challenge verification is required during passwordless login",
+            description =
+                "Ignored: every admin sign-in carries a challenge code. Accepted until the field is"
+                    + " removed.",
             example = "false",
-            requiredMode = RequiredMode.NOT_REQUIRED)
+            requiredMode = RequiredMode.NOT_REQUIRED,
+            deprecated = true)
         Boolean challengeRequired) {}

@@ -18,7 +18,7 @@
     "login": {
       "title": "Connexion",
       "summary": "La console admin EZKey utilise une approbation sans mot de passe sur l’appareil inscrit.",
-      "body": "Saisissez votre nom d’utilisateur administrateur et validez. Approuvez la demande dans l’application mobile EZKey lorsque c’est demandé. Si le « code défi » est activé, un code à deux chiffres peut s’afficher ici et sur l’appareil — ils doivent correspondre.\n\nLa session utilise un jeton porteur stocké uniquement pour cet onglet du navigateur.\n\nLes écrans d’activation et de récupération peuvent afficher le QR d’enrôlement et le défi de liaison à l’écran (livraison intégrée) : Ezkey fonctionne sans adaptateur courriel ni SMS. Vous pouvez tout de même séparer ces éléments sur vos propres canaux pour une assurance plus forte. Une livraison assistée par SMTP pourra être configurée plus tard lorsque le canal courriel sera disponible.",
+      "body": "Saisissez votre nom d’utilisateur administrateur et validez. Cet écran affiche alors un code. Dans l’application mobile EZKey, ouvrez la demande en attente, saisissez ce code et approuvez. N’approuvez qu’une connexion que vous avez lancée vous-même.\n\nLa session utilise un jeton porteur stocké uniquement pour cet onglet du navigateur.\n\nLes écrans d’activation et de récupération peuvent afficher le QR d’enrôlement et le défi de liaison à l’écran (livraison intégrée) : Ezkey fonctionne sans adaptateur courriel ni SMS. Vous pouvez tout de même séparer ces éléments sur vos propres canaux pour une assurance plus forte. Une livraison assistée par SMTP pourra être configurée plus tard lorsque le canal courriel sera disponible.",
       "demoExtra": ""
     },
     "dashboard": {

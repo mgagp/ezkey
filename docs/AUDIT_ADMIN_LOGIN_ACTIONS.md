@@ -6,8 +6,8 @@ Ezkey records **Admin API** authentication steps in the audit log (`event_type` 
 
 | `event_action` | Typical `event_status` | When |
 |----------------|------------------------|------|
-| `login_success` | SUCCESS | Single-call `/login` completed with a bearer token (blocking path without separate `/passwordless-wait`). |
-| `login_mfa_requested` | SUCCESS | Two-call flow: `/login` returned `status: pending` and created an MFA attempt (not a full session yet). |
+| `login_success` | SUCCESS | Historical rows only: the single-call blocking `/login` was removed (#1648). |
+| `login_mfa_requested` | SUCCESS | `/login` returned `status: pending` and created an MFA attempt (not a full session yet). |
 | `login_mfa_session_issued` | SUCCESS | `/passwordless-wait` completed and issued a bearer session. |
 | `login_mfa_expired` | FAILURE | `/passwordless-wait` ended: attempt expired or was superseded. |
 | `login_mfa_rejected` | FAILURE | Device rejected the request. |
@@ -31,7 +31,7 @@ rows (`login_mfa_session_issued` and every `login_mfa_*` failure or error) take 
 `event_details` reads `Unresolved authAttemptId: <id>`, so an unauthenticated caller cannot tie an
 admin-login row to an unrelated attempt. A SIEM joins them to the `AUTH_ATTEMPT_PENDING` and
 `AUTH_ATTEMPT_RESPOND` rows of the same attempt on that field instead of on time. Rows written
-before this change have it null. `login_success` (single-call) and `login_failure` do not carry it.
+before this change have it null. Historical `login_success` rows and `login_failure` do not carry it.
 
 ## Semantics: SUCCESS vs FAILURE vs ERROR
 
