@@ -2,7 +2,9 @@
 
 What Demo Login does in each case, proven on a clean-start stack: Playwright drives Demo Login in one
 browser and the Demo Device (the phone) in another. Screenshots below are produced by the run
-(`screenshots/`). Last run: 2026-11-22, 21/21 passed (#1433 fix; case 06 cancels with no pause, also 10/10 with `--repeat-each 10`).
+(`screenshots/`). Last run: 2026-12-05, 20/20 passed (#1649: every attempt carries a code, the former case
+02 "approved without a code" is gone). On Windows, run `npx playwright test` from Git Bash with
+`EZKEY_ADMIN_TOKEN` exported: `npm run e2e` uses POSIX shell syntax.
 
 ## How to run it
 

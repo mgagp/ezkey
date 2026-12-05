@@ -208,10 +208,11 @@ test.describe('application configuration and service errors', () => {
 
 test.describe('session', () => {
   async function signIn(page: Page) {
-    await startLogin(page, 'alice', false);
+    await startLogin(page, 'alice');
     await expect(page.getByTestId('login-waiting')).toBeVisible();
+    const code = (await page.getByTestId('login-challenge').locator('p').nth(1).innerText()).trim();
     await openOnDevice(device, e.alice.enrollmentId);
-    await answerOnDevice(device, true);
+    await answerOnDevice(device, true, code);
     await expect(page.getByTestId('home')).toBeVisible();
   }
 
