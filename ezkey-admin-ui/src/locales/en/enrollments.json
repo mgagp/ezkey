@@ -269,7 +269,7 @@
     "doneAccepted": "Authentication accepted! The user confirmed the request on their device. The enrollment is working correctly.",
     "doneRejected": "Authentication rejected. The user declined the request on their device.",
     "doneExpired": "Timed out. No response was received before the attempt expired.",
-    "doneInvalid": "Invalid attempt. The request was marked invalid — this may indicate a device binding issue.",
+    "doneInvalid": "Incorrect challenge code. This attempt is closed; run another test and enter the code shown here on the device.",
     "doneCancelled": "Cancelled. The test authentication was cancelled.",
     "runAnotherTest": "Run Another Test",
     "close": "Close"
