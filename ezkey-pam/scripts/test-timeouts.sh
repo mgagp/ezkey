@@ -1228,6 +1228,9 @@ DELAY_B1=20
 echo "B1: pre-create ok after ${DELAY_B1}s → expect sent ttlSeconds ≤70" | tee -a "${PROOF}"
 sleep "${DELAY_B1}"
 printf 'ok\n' >"${SSH_CTRL_B1}" 2>/dev/null || true
+# Every attempt carries a code (#1649): answer the code prompt too.
+wait_chal_visible "${SSH_LOG_B1}" || true
+printf 'enter\n' >"${SSH_CTRL_B1}" 2>/dev/null || true
 set +e
 wait "${SSH_BG}"
 set -e
