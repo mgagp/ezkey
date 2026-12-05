@@ -19,7 +19,8 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Patrick B2 on #898: strict {@code ttlSeconds} JSON. A removed field in a request is ignored (#1649).
+ * Patrick B2 on #898: strict {@code ttlSeconds} JSON. A removed field in a request is ignored
+ * (#1649).
  *
  * @author Ezkey contributors
  * @since 2026
