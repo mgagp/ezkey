@@ -376,10 +376,7 @@ class FakeEzkeyServer {
         authAttemptProofToken: attempt.proofToken,
         authAttemptChallengeRequired: attempt.challengeRequired,
         authAttemptProofTokenSignedByIntegration: await _sign(
-          buildPendingPayload(
-            attempt.proofToken,
-            attempt.challengeRequired,
-          ),
+          buildPendingPayload(attempt.proofToken, attempt.challengeRequired),
         ),
       ).toJson(),
     );
