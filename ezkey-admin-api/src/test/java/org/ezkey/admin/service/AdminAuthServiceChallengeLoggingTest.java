@@ -95,7 +95,7 @@ class AdminAuthServiceChallengeLoggingTest {
     attemptResponse.setExpiresAt(OffsetDateTime.now().plusMinutes(2));
     when(authAttemptTxHelper.createAuthAttempt(any())).thenReturn(attemptResponse);
 
-    adminAuthService.authenticate(new AdminLoginRequestDto("admin.docker", true, false));
+    adminAuthService.authenticate(new AdminLoginRequestDto("admin.docker"));
 
     String joined =
         logAppender.list.stream()
@@ -110,7 +110,6 @@ class AdminAuthServiceChallengeLoggingTest {
   private static EzkeyAdmin boundAdmin(String username) {
     EzkeyAdmin admin = new EzkeyAdmin(username, AdminType.GLOBAL_ADMIN);
     admin.setActive(true);
-    admin.setChallengeRequired(false);
     Enrollment enrollment = new Enrollment();
     enrollment.setEnrollmentId(5);
     enrollment.setDevicePublicKey("device-public-key");

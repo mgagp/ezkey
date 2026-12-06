@@ -88,7 +88,7 @@ class AdminAuthenticationApi extends runtime.BaseAPI {
         return await response.value();
     }
     /**
-     * Passwordless authentication for administrators using device-based cryptography. Supports single-call (blocking) or two-call (challenge) flows. Returns bearer token on success, or challenge info for two-step authentication. Rate limiting applied per IP. Errors follow RFC 9457 Problem Details format.
+     * Passwordless authentication for administrators using device-based cryptography. Creates a pending sign-in with a challenge code and returns at once; call /passwordless-wait to complete it. Rate limiting applied per IP. Errors follow RFC 9457 Problem Details format.
      * Authenticate administrator with passwordless Ezkey MFA
      */
     async loginRaw(requestParameters, initOverrides) {
@@ -115,7 +115,7 @@ class AdminAuthenticationApi extends runtime.BaseAPI {
         return new runtime.JSONApiResponse(response);
     }
     /**
-     * Passwordless authentication for administrators using device-based cryptography. Supports single-call (blocking) or two-call (challenge) flows. Returns bearer token on success, or challenge info for two-step authentication. Rate limiting applied per IP. Errors follow RFC 9457 Problem Details format.
+     * Passwordless authentication for administrators using device-based cryptography. Creates a pending sign-in with a challenge code and returns at once; call /passwordless-wait to complete it. Rate limiting applied per IP. Errors follow RFC 9457 Problem Details format.
      * Authenticate administrator with passwordless Ezkey MFA
      */
     async login(requestParameters, initOverrides) {
@@ -215,7 +215,7 @@ class AdminAuthenticationApi extends runtime.BaseAPI {
         await this.passwordlessCancelRaw(requestParameters, initOverrides);
     }
     /**
-     * Polls for passwordless authentication completion in two-call flows. Blocks for up to the wait window aligned with auth attempt TTL (capped at 300s). Supports both challenge-based (with display code) and non-blocking flows. Errors follow RFC 9457 Problem Details format.
+     * Second call of a passwordless sign-in. Blocks for up to the wait window aligned with auth attempt TTL (capped at 300s). Requires the challenge code returned by /login. Errors follow RFC 9457 Problem Details format.
      * Wait for passwordless authentication device response
      */
     async passwordlessWaitRaw(requestParameters, initOverrides) {
@@ -242,7 +242,7 @@ class AdminAuthenticationApi extends runtime.BaseAPI {
         return new runtime.JSONApiResponse(response);
     }
     /**
-     * Polls for passwordless authentication completion in two-call flows. Blocks for up to the wait window aligned with auth attempt TTL (capped at 300s). Supports both challenge-based (with display code) and non-blocking flows. Errors follow RFC 9457 Problem Details format.
+     * Second call of a passwordless sign-in. Blocks for up to the wait window aligned with auth attempt TTL (capped at 300s). Requires the challenge code returned by /login. Errors follow RFC 9457 Problem Details format.
      * Wait for passwordless authentication device response
      */
     async passwordlessWait(requestParameters, initOverrides) {

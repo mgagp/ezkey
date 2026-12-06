@@ -63,7 +63,7 @@ public class MobileRealDeviceCreateEnrollmentTest extends AbstractSecurityTest {
     }
 
     Integer enrollmentId =
-        testDataFactory.createEnrollment(integrationId, enrollmentName, false, adminToken);
+        testDataFactory.createEnrollment(integrationId, enrollmentName, adminToken);
 
     configureForAdminApi(dockerStackConfig);
     Response enrollmentResponse =

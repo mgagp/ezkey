@@ -46,9 +46,7 @@ Templates substitute `<<<ARTIFACT step_id request|response>>>` and `<<<SUMMARY_T
 | `integration_id` | Numeric integration FK for enrollment create |
 | `admin_bearer_token` | Bearer string without the `Bearer` prefix; prefer env override |
 | `enrollment.name` | Display name for the new enrollment |
-| `enrollment.auth_attempt_challenge_required` | Stored on enrollment; keep `false` for simple demo |
 | `scenario.respond_accepted` | `true` = approve MFA; `false` = deny |
-| `scenario.auth_challenge_requested` | `challengeRequested` on auth attempt create (use `false` unless testing 2-digit challenge) |
 | `scenario.auth_context_title` | Optional contextual title echoed by Admin API create and signed in Auth API pending |
 | `scenario.auth_context_message` | Optional contextual message echoed by Admin API create and signed in Auth API pending |
 | `wait.timeout_seconds` / `wait.poll_seconds` | Admin `wait` query params |

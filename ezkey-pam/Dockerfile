@@ -13,7 +13,7 @@ ARG ROCKY_IMAGE=rockylinux/rockylinux:10
 FROM ${ROCKY_IMAGE} AS builder
 
 LABEL org.ezkey.component="pam-builder"
-LABEL org.ezkey.version="2.2.20"
+LABEL org.ezkey.version="2.2.21"
 
 ENV LANG=C.UTF-8
 ENV LC_ALL=C.UTF-8
@@ -38,7 +38,7 @@ WORKDIR /src
 COPY src/ /src/src/
 COPY Makefile /src/Makefile
 COPY test/ /src/test/
-# Sample conf for check-source (#995 challenge_requested=true guard).
+# Sample conf for check-source guards.
 COPY config/ /src/config/
 # Shared MaxAuthTries helper + awk + unit test (Patrick #908 / #934).
 COPY install.sh /src/install.sh
@@ -58,7 +58,7 @@ RUN make clean && make all test \
 FROM ${ROCKY_IMAGE} AS runtime
 
 LABEL org.ezkey.component="pam-ssh-demo"
-LABEL org.ezkey.version="2.2.20"
+LABEL org.ezkey.version="2.2.21"
 LABEL description="Rocky Linux SSH demo VM authenticated by Ezkey PAM"
 
 ENV LANG=C.UTF-8

@@ -174,7 +174,6 @@ apply_mutant_conf() {
      sed -i 's/^lab_http=.*/lab_http=false/' '${CONF_PATH}'
      sed -i 's|^integration_api_url=.*|integration_api_url=https://127.0.0.1:${TLS_PORT}|' \
        '${CONF_PATH}'
-     sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF_PATH}'
      chown root:root '${CONF_PATH}'; chmod 600 '${CONF_PATH}'
      : >'${TLS_REQ_LOG}'"
   CONF_SWAPPED=1

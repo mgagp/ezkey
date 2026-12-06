@@ -34,7 +34,6 @@ import java.time.OffsetDateTime;
  * <ul>
  *   <li><b>integrationId:</b> The integration this enrollment belongs to
  *   <li><b>name:</b> Human-readable name for the enrollment (e.g., "John's iPhone")
- *   <li><b>authAttemptChallengeRequired:</b> Whether challenges are required for auth attempts
  * </ul>
  *
  * <p><b>Project:</b> Ezkey - Open Source Cryptographic MFA Platform
@@ -44,7 +43,6 @@ import java.time.OffsetDateTime;
  * @param integrationId The integration ID to which this enrollment belongs (required)
  * @param name Human-readable name for the enrollment (e.g., "John's iPhone"); 1 to 64 characters,
  *     the {@code enrollment_name} column width
- * @param authAttemptChallengeRequired Whether authentication attempts require challenge validation
  * @param contactEmail Optional contact email for the end-user
  * @param contactPhoneNumber Optional contact phone number for the end-user
  * @param userIdentifier Optional user identifier from the integrating application; at most 255
@@ -81,14 +79,6 @@ public record EnrollmentCreateRequestDto(
         @NotBlank(message = "Enrollment name cannot be blank")
         @Size(min = 1, max = 64, message = "Enrollment name must be 1 to 64 characters")
         String name,
-    /**
-     * Indicates whether authentication attempts require challenge validation. When true, auth
-     * attempts will include additional challenge data for verification.
-     */
-    @Schema(
-            description = "Whether authentication attempts require challenge validation",
-            example = "true")
-        Boolean authAttemptChallengeRequired,
     /**
      * Optional contact email for the end-user (device owner). Used for incident response,
      * revocation notices, support.

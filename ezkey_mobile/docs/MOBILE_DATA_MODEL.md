@@ -264,7 +264,7 @@ integration signature on the canonical pending payload.
 | `authAttemptId` | Attempt identifier used for respond | `pending` response | No | Pending screen respond submission |
 | `authAttemptProofToken` | One-time proof token for respond | `pending` response | No | Pending screen signing logic |
 | `authAttemptProofTokenSignedByIntegration` | Integration signature over pending payload | `pending` response | No | Pending screen trust check |
-| `challengeRequired` | Whether a 2-digit challenge must be collected | `pending` response | No | Pending screen form logic |
+| `challengeRequired` | Whether a 2-digit challenge must be collected (`true` for every attempt since #1649) | `pending` response | No | Pending screen form logic |
 | `integrationName` | Integration label shown in pending UI | Persisted enrollment record | No | Pending screen display |
 | `tenantName` | Tenant label for fallback identity display | Persisted enrollment record | Yes | Pending screen display |
 | `createdAt` | Local timestamp when the attempt was materialized in UI | Pending screen local state | No | Pending screen result display |

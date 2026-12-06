@@ -60,20 +60,12 @@ class ScenarioConfig:
     return {
       "integrationId": self.integration_id,
       "name": enr.get("name", "Protocol lab enrollment"),
-      "authAttemptChallengeRequired": bool(
-        enr.get("auth_attempt_challenge_required", False)
-      ),
     }
 
   @property
   def respond_accepted(self) -> bool:
     sc = self.raw.get("scenario") or {}
     return bool(sc.get("respond_accepted", True))
-
-  @property
-  def auth_challenge_requested(self) -> bool:
-    sc = self.raw.get("scenario") or {}
-    return bool(sc.get("auth_challenge_requested", False))
 
   @property
   def auth_context_title(self) -> str | None:

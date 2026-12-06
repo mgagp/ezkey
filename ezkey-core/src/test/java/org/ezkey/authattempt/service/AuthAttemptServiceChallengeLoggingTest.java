@@ -106,7 +106,6 @@ class AuthAttemptServiceChallengeLoggingTest {
     enrollment.setEnrollmentId(ENROLLMENT_ID);
     enrollment.setStatus(EnrollmentStatus.VERIFIED);
     enrollment.setActive(true);
-    enrollment.setAuthAttemptChallengeRequired(true);
 
     when(enrollmentRepository.findById(ENROLLMENT_ID)).thenReturn(Optional.of(enrollment));
     when(authAttemptRepository.findByEnrollmentIdAndStatusIn(anyInt(), anyList()))
@@ -121,7 +120,6 @@ class AuthAttemptServiceChallengeLoggingTest {
 
     AuthAttemptCreateRequest request = new AuthAttemptCreateRequest();
     request.setEnrollmentId(ENROLLMENT_ID);
-    request.setChallengeRequested(true);
     authAttemptService.create(request);
 
     String joined =

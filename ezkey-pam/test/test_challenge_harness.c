@@ -45,35 +45,6 @@ int main(void) {
     expect_eq("in_range(100)", ezkey_challenge_in_range(100), 0);
     expect_eq("in_range(1000)", ezkey_challenge_in_range(1000), 0);
 
-    /* #995: connector compiled-in default is challenge requested. */
-    expect_eq("connector default challenge_requested is true (#995)",
-              EZKEY_DEFAULT_CHALLENGE_REQUESTED, 1);
-
-    /*
-     * #975 / #995 precedence: enrollment-forced code in the create response
-     * always shows (server wins). Connector true asks and fail-closes when
-     * missing; connector false only means "not requested" (skip post-create
-     * prompt when no code).
-     */
-    expect_eq("prewait enrollment chal + conf false → show code (server wins)",
-              ezkey_prewait_prompt_mode(0, 42), 1);
-    expect_eq("prewait default true + chal → show code",
-              ezkey_prewait_prompt_mode(EZKEY_DEFAULT_CHALLENGE_REQUESTED, 7),
-              1);
-    expect_eq("prewait requested + chal → show code",
-              ezkey_prewait_prompt_mode(1, 7), 1);
-    expect_eq("prewait no chal + conf false → skip (not requested)",
-              ezkey_prewait_prompt_mode(0, -1), 0);
-    expect_eq("prewait default true + missing → fail-closed",
-              ezkey_prewait_prompt_mode(EZKEY_DEFAULT_CHALLENGE_REQUESTED, -1),
-              -1);
-    expect_eq("prewait requested + missing → fail-closed",
-              ezkey_prewait_prompt_mode(1, -1), -1);
-    expect_eq("prewait requested + out of range → fail-closed",
-              ezkey_prewait_prompt_mode(1, 100), -1);
-    expect_eq("prewait conf false + out of range → skip post-create prompt",
-              ezkey_prewait_prompt_mode(0, 100), 0);
-
     /* #975 D4: empty/EOF is not confirmation; require trimmed "ok". */
     expect_eq("confirm NULL → reject", ezkey_prewait_response_confirmed(NULL),
               0);

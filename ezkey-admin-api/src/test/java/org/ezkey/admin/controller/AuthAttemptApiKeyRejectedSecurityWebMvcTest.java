@@ -50,7 +50,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class AuthAttemptApiKeyRejectedSecurityWebMvcTest {
 
   private static final String CREATE_PATH = "/api/v1/auth-attempts";
-  private static final String CREATE_BODY = "{\"enrollmentId\":1,\"challengeRequested\":false}";
+  private static final String CREATE_BODY = "{\"enrollmentId\":1}";
 
   @Autowired private MockMvc mockMvc;
 

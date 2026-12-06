@@ -13,10 +13,8 @@ admin_bearer_token: ""
 
 enrollment:
   name: "Bob Okonkwo"
-  auth_attempt_challenge_required: false
 
 scenario:
-  auth_challenge_requested: false
   respond_accepted: false
   auth_context_title: "Sign-in Request"
   auth_context_message: "Approve access to Orbit Console for Bob Okonkwo."

@@ -273,7 +273,6 @@ class AdminBootstrapServiceLoggingTest {
 
     EzkeyAdmin admin = new EzkeyAdmin(USERNAME, AdminType.GLOBAL_ADMIN);
     admin.setEnrollment(existing);
-    admin.setChallengeRequired(false);
     when(adminRepository.findByUsername(USERNAME)).thenReturn(Optional.of(admin));
     when(enrollmentRepository.findById(42)).thenReturn(Optional.of(existing));
 
@@ -295,7 +294,6 @@ class AdminBootstrapServiceLoggingTest {
 
     EzkeyAdmin admin = new EzkeyAdmin(USERNAME, AdminType.GLOBAL_ADMIN);
     admin.setEnrollment(existing);
-    admin.setChallengeRequired(false);
     when(adminRepository.findByUsername(USERNAME)).thenReturn(Optional.of(admin));
     when(enrollmentRepository.findById(42)).thenReturn(Optional.of(existing));
 

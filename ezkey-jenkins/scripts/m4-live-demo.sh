@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Drive Jenkins /ezkey-login/ send → optional challenge → Demo Device approve|deny.
 # Usage: ./scripts/m4-live-demo.sh approve|deny
-# Env: EZKEY_JENKINS_EXPECT_CHALLENGE=true|false (default true) — assert challenge presence.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -18,7 +17,6 @@ MODE="${1:?usage: $0 approve|deny}"
 BASE="${EZKEY_JENKINS_URL:-http://127.0.0.1:28080}"
 USER="${EZKEY_JENKINS_MFA_USER:-labuser}"
 ENROLLMENT_ID="${EZKEY_JENKINS_ENROLLMENT_ID:-1}"
-EXPECT_CHALLENGE="${EZKEY_JENKINS_EXPECT_CHALLENGE:-true}"
 JAR="$(ezkey_lab_mktemp)"
 INDEX_HTML="$(ezkey_lab_mktemp)"
 CONFIRM_HTML="$(ezkey_lab_mktemp)"
@@ -53,19 +51,8 @@ m=re.search(r'data-testid=\"ezkey-lab-challenge\"[\\s\\S]*?<strong[^>]*>\\s*(\\d
 print(m.group(1) if m else '')
 ")"
 
-case "$(printf '%s' "${EXPECT_CHALLENGE}" | tr '[:upper:]' '[:lower:]')" in
-  1|true|yes|on)
-    test -n "${CHAL}" || { echo "expected challenge code on wait page" >&2; exit 1; }
-    echo "challenge_displayed=${CHAL}"
-    ;;
-  *)
-    if [[ -n "${CHAL}" ]]; then
-      echo "challenge_displayed=${CHAL} (unexpected but continuing)"
-    else
-      echo "challenge_displayed=none (matrix A)"
-    fi
-    ;;
-esac
+test -n "${CHAL}" || { echo "expected challenge code on wait page" >&2; exit 1; }
+echo "challenge_displayed=${CHAL}"
 
 if [[ "${MODE}" == approve ]]; then
   demo_device_respond "${ENROLLMENT_ID}" true "${CHAL}"

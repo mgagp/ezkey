@@ -548,7 +548,7 @@ public class AdminProvisioningController {
    * <p>Only non-null fields are applied. GlobalAdmin can update any admin. TenantAdmin can update
    * admins in their own tenant. Admins can update their own profile (firstName, lastName, email).
    *
-   * <p><b>Updatable Fields:</b> firstName, lastName, email, challengeRequired
+   * <p><b>Updatable Fields:</b> firstName, lastName, email, phoneNumber
    *
    * <p><b>Optimistic Locking:</b> Include version from GET response. Stale version returns 409.
    *
@@ -563,7 +563,7 @@ public class AdminProvisioningController {
   @Operation(
       summary = "Update administrator profile",
       description =
-          "Partial update of administrator profile (firstName, lastName, email, challengeRequired)."
+          "Partial update of administrator profile (firstName, lastName, email, phoneNumber)."
               + " GlobalAdmin can update any admin. TenantAdmin can update admins in their tenant."
               + " Admins can update their own profile. Include version for optimistic locking.")
   @ApiResponses({
@@ -592,7 +592,6 @@ public class AdminProvisioningController {
       String previousLastName = existingAdmin.getLastName();
       String previousEmail = existingAdmin.getEmail();
       String previousPhoneNumber = existingAdmin.getPhoneNumber();
-      Boolean previousChallengeRequired = existingAdmin.getChallengeRequired();
 
       EzkeyAdmin admin = provisioningService.updateAdmin(id, request, principal);
       AdminResponseDto response =
@@ -615,7 +614,6 @@ public class AdminProvisioningController {
                       previousLastName,
                       previousEmail,
                       previousPhoneNumber,
-                      previousChallengeRequired,
                       admin))
               .build());
 
@@ -669,7 +667,6 @@ public class AdminProvisioningController {
       String previousLastName,
       String previousEmail,
       String previousPhoneNumber,
-      Boolean previousChallengeRequired,
       EzkeyAdmin updated) {
     org.ezkey.audit.util.AuditDetailsBuilder builder =
         org.ezkey.audit.util.AuditDetailsBuilder.builder();
@@ -690,12 +687,6 @@ public class AdminProvisioningController {
       changes.add(
           AuditHelper.maskedPhoneChangeEntry(
               "phoneNumber", previousPhoneNumber, updated.getPhoneNumber()));
-    }
-    if (request.challengeRequired() != null
-        && !Objects.equals(previousChallengeRequired, updated.getChallengeRequired())) {
-      changes.add(
-          AuditHelper.changeEntry(
-              "challengeRequired", previousChallengeRequired, updated.getChallengeRequired()));
     }
 
     builder.custom("changes", changes);

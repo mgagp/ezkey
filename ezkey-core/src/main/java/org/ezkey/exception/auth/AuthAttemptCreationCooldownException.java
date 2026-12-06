@@ -5,7 +5,7 @@
  * Licensed under the MIT License. See LICENSE file in the project root for full license information.
  *
  * Exception: AuthAttemptCreationCooldownException
- * Description: Create suspended after repeated rejected or expired attempts.
+ * Description: Create suspended after repeated rejected or invalid attempts.
  */
 
 package org.ezkey.exception.auth;

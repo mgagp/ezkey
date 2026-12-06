@@ -284,7 +284,6 @@
               <reuseForks>false</reuseForks>
               <systemPropertyVariables>
                 <mobile.enrollmentId>${mobile.enrollmentId}</mobile.enrollmentId>
-                <mobile.challengeRequested>${mobile.challengeRequested}</mobile.challengeRequested>
                 <mobile.outputFile>${mobile.outputFile}</mobile.outputFile>
                 <mobile.authUrl>${mobile.authUrl}</mobile.authUrl>
                 <mobile.integrationId>${mobile.integrationId}</mobile.integrationId>

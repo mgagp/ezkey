@@ -568,7 +568,7 @@ public class IntegrationManagementSecurityTest extends AbstractSecurityTest {
       configureForAdminApi(dockerStackConfig);
 
       Integer integrationId = testDataFactory.createIntegration();
-      testDataFactory.createEnrollment(integrationId, "Delete Constraint Test Device", false);
+      testDataFactory.createEnrollment(integrationId, "Delete Constraint Test Device");
 
       Response retireResponse =
           given()

@@ -47,13 +47,6 @@ public class EzkeySecurityRealm extends AbstractPasswordBasedSecurityRealm {
     private final String breakGlassUsername;
     private final Secret breakGlassPassword;
 
-    /**
-     * When true (the default), every send requests a challenge and login fails closed if none
-     * returns. Number matching is the passwordless posture; turning this off is an explicit
-     * weakening.
-     */
-    private boolean forceChallenge = true;
-
     private List<EzkeyAccount> enabledUsers = new ArrayList<>();
 
     private final Map<String, Long> lastSendMillis = new ConcurrentHashMap<>();
@@ -111,25 +104,6 @@ public class EzkeySecurityRealm extends AbstractPasswordBasedSecurityRealm {
 
     public Secret getBreakGlassPassword() {
         return breakGlassPassword;
-    }
-
-    /**
-     * Whether this realm forces a challenge code on every Integration create.
-     *
-     * @return true when number matching is required (the default)
-     */
-    public boolean isForceChallenge() {
-        return forceChallenge;
-    }
-
-    /**
-     * Opt out of mandatory number matching. Default is {@code true}.
-     *
-     * @param forceChallenge false only when an admin explicitly accepts approve/deny without a code
-     */
-    @DataBoundSetter
-    public void setForceChallenge(boolean forceChallenge) {
-        this.forceChallenge = forceChallenge;
     }
 
     /**

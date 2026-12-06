@@ -177,11 +177,6 @@ Standard clean-start, then `./scripts/provision.sh` and `./scripts/up.sh`.
 The demo user is `testuser` on port 2222 (keyboard-interactive only, not this
 two-factor fixture).
 
-Runbook: `authAttemptChallengeRequired=false` on the enrollment does not
-disable a challenge the PAM connector requested (`challenge_requested=true`).
-The server ORs the two flags. `provision.sh` leaves the enrollment flag false;
-the demo conf still requests the code.
-
 `./scripts/demo-ssh.sh` reads `Ezkey challenge code:` from the SSH prompt and
 calls `./scripts/respond-pending.sh approve` with those digits. That is the
 path that opens a session. `approve-pending.sh` without the digits posts an

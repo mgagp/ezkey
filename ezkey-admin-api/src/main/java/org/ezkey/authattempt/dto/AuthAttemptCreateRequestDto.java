@@ -13,7 +13,6 @@ package org.ezkey.authattempt.dto;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -44,7 +43,6 @@ import jakarta.validation.constraints.Size;
  *     enrollmentId provided)
  * @param integrationId Required when userIdentifier is used with admin token; ignored when API key
  *     (derived from key)
- * @param challengeRequested Whether a challenge is requested for this attempt
  * @param contextTitle Optional short title displayed as the card header on the mobile device (max
  *     200 chars). Example: "Payment Approval", "Deploy Confirmation".
  * @param contextMessage Optional descriptive message for the approver (max 2 000 chars). Example:
@@ -81,13 +79,6 @@ public record AuthAttemptCreateRequestDto(
             example = "1")
         @JsonProperty("integrationId")
         Integer integrationId,
-    @Schema(
-            description = "Whether a challenge code is requested for this attempt",
-            example = "false",
-            requiredMode = RequiredMode.REQUIRED)
-        @NotNull(message = "Challenge requested flag is required")
-        @JsonProperty("challengeRequested")
-        Boolean challengeRequested,
     /**
      * Optional short title displayed as the card header on the mobile device (max 200 characters).
      * When present, replaces the generic "PENDING" label in the mobile UI.

@@ -16,20 +16,9 @@ import jakarta.validation.constraints.NotNull;
 /**
  * Request DTO for waiting for passwordless authentication completion.
  *
- * <p>Supports two authentication flows:
- *
- * <ul>
- *   <li><b>Challenge Flow:</b> Used when challengeRequested=true in login. Client receives
- *       authAttemptId, challengeCode, and waiterSecret from /login endpoint, displays the challenge
- *       to the user, then calls this endpoint with all three values to wait for device approval.
- *   <li><b>Non-Blocking Flow:</b> Used when nonBlocking=true in login. Client receives
- *       authAttemptId and waiterSecret from /login endpoint and calls this endpoint with
- *       authAttemptId and waiterSecret (no challengeCode) to poll for device response.
- * </ul>
- *
- * <p><b>Security (Waiter Secret &amp; Challenge Flow):</b> The waiterSecret acts as a one-time
- * capability token proving that the caller is the exact client that initiated this login attempt.
- * When challenge flow is requested, the challengeCode provides additional verification.
+ * <p>The client received {@code authAttemptId}, {@code challengeCode} and {@code waiterSecret} from
+ * {@code /login}. The waiterSecret is a one-time capability proving that the caller is the client
+ * that initiated this sign-in; the challengeCode is the one the person types on the device.
  *
  * <p><b>Project:</b> Ezkey - Open Source Cryptographic MFA Platform
  *
@@ -38,13 +27,12 @@ import jakarta.validation.constraints.NotNull;
  * @author Ezkey contributors
  * @since 2025
  * @param authAttemptId Authentication attempt ID from the login response (required)
- * @param challengeCode Challenge code from the login response (optional - required only for
- *     challenge flow, null for non-blocking flow)
+ * @param challengeCode Challenge code from the login response (required)
  * @param waiterSecret One-time waiter secret capability received from /login (required)
  */
 public record AdminPasswordlessWaitRequestDto(
     @NotNull(message = "Auth attempt ID is required") Integer authAttemptId,
-    Integer challengeCode,
+    @NotNull(message = "Challenge code is required") Integer challengeCode,
     @NotBlank(message = "Waiter secret is required") String waiterSecret) {
 
   /**

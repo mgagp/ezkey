@@ -909,12 +909,10 @@ public class AdminBootstrapService {
   private AdminLoginResult loginAdmin(Integer enrollmentId, String enrollmentProofToken) {
     log.info("   Calling: POST /api/v1/admin/auth/login");
     log.info("   Username: {}", ADMIN_USERNAME);
-    log.info("   Challenge Requested: true");
     RestAssuredTestConfig.configureForAdminApi(dockerStackConfig);
 
     Map<String, Object> loginRequest = new HashMap<>();
     loginRequest.put("username", ADMIN_USERNAME);
-    loginRequest.put("challengeRequested", true); // Use two-call mode
 
     Response response =
         given()

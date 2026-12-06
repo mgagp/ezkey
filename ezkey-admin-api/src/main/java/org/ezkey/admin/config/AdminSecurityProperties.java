@@ -105,8 +105,8 @@ public class AdminSecurityProperties {
   private String loginDecoyKey;
 
   /**
-   * Maximum number of admin login waits (blocking {@code POST /login} and {@code POST
-   * /passwordless-wait}) running at once in this process.
+   * Maximum number of admin login waits ({@code POST /passwordless-wait}) running at once in this
+   * process.
    *
    * <p>Default: 100, a third of the Admin API's {@code server.tomcat.threads.max=300}, so waits
    * never take the threads every other route needs. Each wait keeps a request thread for up to the

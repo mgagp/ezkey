@@ -73,7 +73,7 @@ flowchart LR
 
 The UI uses Ezkey passwordless authentication. Bearer tokens or session cookies are managed by `AuthProvider`; plain tokens are stored in `sessionStorage` only. A 401 on a session-authenticated request automatically clears the session and redirects to login.
 
-The login flow uses `nonBlocking: true` on the initial call and a long-running `passwordless-wait` call resolved on device approval. Challenge codes are always zero-padded via `formatChallengeCode`.
+The login flow is two calls: the first returns the challenge code, then a long-running `passwordless-wait` call resolved on device approval. Challenge codes are always zero-padded via `formatChallengeCode`.
 
 ### Data loading and caching
 

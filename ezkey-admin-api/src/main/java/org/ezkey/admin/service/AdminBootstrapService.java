@@ -357,11 +357,6 @@ public class AdminBootstrapService {
       logger.info("✅ Global admin already has enrollment (ID: {})", enrollmentId);
 
       // Set default challenge requirement if needed
-      if (globalAdmin.getChallengeRequired() == null) {
-        globalAdmin.setChallengeRequired(false);
-        adminRepository.save(globalAdmin);
-        logger.info("✅ Passwordless defaults configured for global admin");
-      }
 
       // Re-export bind material only while enrollment is still CREATED (pending bind).
       // After BOUND/VERIFIED the decrypted proof token must not be rewritten if the file
@@ -430,7 +425,6 @@ public class AdminBootstrapService {
     globalAdminEnrollment.setActive(true);
     globalAdminEnrollment.setEnrollmentProofToken(enrollmentProofToken);
     globalAdminEnrollment.setEnrollmentChallenge(enrollmentChallenge);
-    globalAdminEnrollment.setAuthAttemptChallengeRequired(false);
     globalAdminEnrollment.setIntegrationPublicKey(keyPair.base64UrlPublicKey());
     globalAdminEnrollment.setIntegrationPrivateKey(keyPair.base64PrivateKey());
     globalAdminEnrollment.setCreatedAt(OffsetDateTime.now());
@@ -450,7 +444,6 @@ public class AdminBootstrapService {
     // Configure passwordless authentication defaults
     // Passwordless is the ONLY mode - no flag needed (implicit)
     // Challenge is optional - default to false for convenience
-    globalAdmin.setChallengeRequired(false);
 
     // Generate recovery codes, persist plaintext to disk (fail-closed), then hash into DB.
     // Export throws IllegalStateException when codes cannot be written — aborts bootstrap

@@ -56,6 +56,6 @@
     "helpAccepted": "User approved the authentication request.",
     "helpRejected": "User denied the authentication request.",
     "helpExpired": "No response within the allowed time window.",
-    "helpInvalid": "Cryptographic validation failed."
+    "helpInvalid": "The challenge code entered on the device did not match."
   }
 }

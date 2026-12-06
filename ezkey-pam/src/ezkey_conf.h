@@ -30,7 +30,6 @@ typedef struct {
   int wait_timeout;
   int wait_polling;
   int api_timeout;
-  int challenge_requested;
   /* When 0 (default), only https:// Integration API URLs are accepted. */
   int lab_http;
   char context_title[EZKEY_CONF_TITLE_MAX + 1];
@@ -40,8 +39,8 @@ typedef struct {
 } EzkeyConfig;
 
 /**
- * Zero the struct and apply compiled-in defaults (including
- * EZKEY_DEFAULT_CHALLENGE_REQUESTED). {@code lab_http} defaults to 0.
+ * Zero the struct and apply compiled-in
+ * defaults. {@code lab_http} defaults to 0.
  *
  * @param cfg destination (must not be NULL)
  */
@@ -68,7 +67,7 @@ int ezkey_parse_bool(const char *value, int fallback, int *unrecognized);
 
 /**
  * Apply one conf key=value. Unrecognized bools keep the prior field value and
- * may emit an authpriv warning (challenge_requested typos).
+ * may emit an authpriv warning.
  *
  * @param cfg config to update
  * @param key conf key

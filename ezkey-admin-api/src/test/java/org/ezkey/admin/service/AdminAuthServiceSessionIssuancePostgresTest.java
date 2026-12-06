@@ -84,8 +84,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Real PostgreSQL proof that a blocking admin login re-reads its administrator, enrollment and
- * tenant before it issues a session.
+ * Real PostgreSQL proof that an admin sign-in re-reads its administrator, enrollment and tenant
+ * before it issues a session.
  *
  * <p>The login runs the production {@link AdminAuthService}, {@link AuthAttemptService} and {@link
  * AuthAttemptWaitService} against real repositories. The test commits a lifecycle change while the
@@ -291,14 +291,14 @@ class AdminAuthServiceSessionIssuancePostgresTest {
             + " ezkey_integration, ezkey_tenant RESTART IDENTITY CASCADE");
   }
 
-  @ParameterizedTest(name = "{0} during a blocking wait gives 401 and no session")
+  @ParameterizedTest(name = "{0} during a wait gives 401 and no session")
   @EnumSource(Revocation.class)
   @DisplayName("C1 (a)(b)(c): revocation committed during the wait refuses issuance with 401")
-  void revocationDuringBlockingWaitRefusesIssuance(Revocation revocation) throws Exception {
+  void revocationDuringWaitRefusesIssuance(Revocation revocation) throws Exception {
     Seeded seeded = seed(EzkeyAdmin.AdminType.TENANT_ADMIN);
     ExecutorService pool = Executors.newSingleThreadExecutor();
     try {
-      Future<AdminLoginResponseDto> login = pool.submit(() -> blockingLogin(seeded));
+      Future<AdminLoginResponseDto> login = pool.submit(() -> signIn(seeded));
       Integer attemptId = awaitPendingAttempt(seeded.enrollmentId());
 
       jdbc.update(revocation.sql, revocation.target(seeded));
@@ -323,7 +323,7 @@ class AdminAuthServiceSessionIssuancePostgresTest {
     Seeded seeded = seed(adminType);
     ExecutorService pool = Executors.newSingleThreadExecutor();
     try {
-      Future<AdminLoginResponseDto> login = pool.submit(() -> blockingLogin(seeded));
+      Future<AdminLoginResponseDto> login = pool.submit(() -> signIn(seeded));
       Integer attemptId = awaitPendingAttempt(seeded.enrollmentId());
 
       accept(attemptId);
@@ -356,7 +356,7 @@ class AdminAuthServiceSessionIssuancePostgresTest {
     try (Connection blocker = dataSource.getConnection()) {
       List<Future<AdminLoginResponseDto>> logins = new ArrayList<>();
       for (Seeded seeded : tenants) {
-        logins.add(pool.submit(() -> blockingLogin(seeded)));
+        logins.add(pool.submit(() -> signIn(seeded)));
       }
       List<Integer> attemptIds = new ArrayList<>();
       for (Seeded seeded : tenants) {
@@ -448,7 +448,7 @@ class AdminAuthServiceSessionIssuancePostgresTest {
     try (Connection blocker = dataSource.getConnection()) {
       List<Future<AdminLoginResponseDto>> logins = new ArrayList<>();
       for (Seeded seeded : targets) {
-        logins.add(pool.submit(() -> blockingLogin(seeded)));
+        logins.add(pool.submit(() -> signIn(seeded)));
       }
       List<Integer> attemptIds = new ArrayList<>();
       for (Seeded seeded : targets) {
@@ -530,10 +530,9 @@ class AdminAuthServiceSessionIssuancePostgresTest {
   void secondCancelOfRealLoginSucceedsLikeDecoy() {
     Seeded seeded = seed(EzkeyAdmin.AdminType.TENANT_ADMIN);
     AdminLoginResponseDto real =
-        authService.authenticate(new AdminLoginRequestDto(seeded.username(), false, true));
+        authService.authenticate(new AdminLoginRequestDto(seeded.username()));
     AdminLoginResponseDto decoy =
-        authService.authenticate(
-            new AdminLoginRequestDto("ghost-" + sequence.incrementAndGet(), false, true));
+        authService.authenticate(new AdminLoginRequestDto("ghost-" + sequence.incrementAndGet()));
 
     authService.cancelPasswordlessAuth(real.authAttemptId(), real.waiterSecret());
     authService.cancelPasswordlessAuth(real.authAttemptId(), real.waiterSecret());
@@ -569,8 +568,11 @@ class AdminAuthServiceSessionIssuancePostgresTest {
     return pool.submit(() -> tenantService.deactivateTenant(seeded.tenantId(), principal));
   }
 
-  private AdminLoginResponseDto blockingLogin(Seeded seeded) {
-    return authService.authenticate(new AdminLoginRequestDto(seeded.username(), false, false));
+  private AdminLoginResponseDto signIn(Seeded seeded) {
+    AdminLoginResponseDto pending =
+        authService.authenticate(new AdminLoginRequestDto(seeded.username()));
+    return authService.waitForPasswordlessAuth(
+        pending.authAttemptId(), pending.challengeCode(), pending.waiterSecret());
   }
 
   private Seeded seed(EzkeyAdmin.AdminType adminType) {
@@ -632,7 +634,6 @@ class AdminAuthServiceSessionIssuancePostgresTest {
     enrollment.setIntegrationPrivateKey("integration-private-" + n);
     enrollment.setIntegrationPublicKey("integration-public-" + n);
     enrollment.setDevicePublicKey("device-public-" + n);
-    enrollment.setAuthAttemptChallengeRequired(false);
     enrollment.setCreatedAt(now);
     enrollment.setVerifiedAt(now);
     return enrollmentRepository.saveAndFlush(enrollment);

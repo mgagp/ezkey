@@ -7,7 +7,7 @@ export interface Me {
 
 export interface LoginStarted {
   loginId: string;
-  challengeCode: number | null;
+  challengeCode: number;
   expiresAt: string;
   timeoutSeconds: number;
 }
@@ -49,8 +49,8 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, sig
 export const api = {
   info: () => call<{ configured: boolean; ttlSeconds: number }>('GET', '/api/info'),
   me: () => call<Me>('GET', '/api/me'),
-  startLogin: (username: string, challengeRequested: boolean) =>
-    call<LoginStarted>('POST', '/api/login', { username, challengeRequested }),
+  startLogin: (username: string) =>
+    call<LoginStarted>('POST', '/api/login', { username }),
   wait: (loginId: string, signal: AbortSignal) => call<WaitOutcome>('POST', `/api/login/${loginId}/wait`, {}, signal),
   cancel: (loginId: string) => call<{ state: string }>('POST', `/api/login/${loginId}/cancel`, {}),
   logout: () => call<{ state: string }>('POST', '/api/logout', {}),

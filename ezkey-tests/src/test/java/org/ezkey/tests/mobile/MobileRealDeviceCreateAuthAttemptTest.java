@@ -27,10 +27,9 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Building block: create one Admin API auth attempt and emit ids plus optional 2-digit challenge.
+ * Building block: create one Admin API auth attempt and emit ids plus its challenge code.
  *
- * <p>System properties: {@code mobile.enrollmentId}, {@code mobile.outputFile}, optional {@code
- * mobile.challengeRequested} (default {@code false}).
+ * <p>System properties: {@code mobile.enrollmentId}, {@code mobile.outputFile}.
  *
  * @since 2026
  */
@@ -43,11 +42,9 @@ public class MobileRealDeviceCreateAuthAttemptTest extends AbstractSecurityTest 
   void createAuthAttemptAndWriteOutput() throws IOException {
     int enrollmentId = Integer.parseInt(MobileRealDeviceIo.requiredProperty("mobile.enrollmentId"));
     Path outputFile = Path.of(MobileRealDeviceIo.requiredProperty("mobile.outputFile"));
-    String challengeRequestedRaw = MobileRealDeviceIo.optionalProperty("mobile.challengeRequested");
-    boolean challengeRequested = Boolean.parseBoolean(challengeRequestedRaw);
 
     Instant startedAt = Instant.now();
-    Integer authAttemptId = testDataFactory.createAuthAttempt(enrollmentId, challengeRequested);
+    Integer authAttemptId = testDataFactory.createAuthAttempt(enrollmentId);
 
     configureForAdminApi(dockerStackConfig);
     Response statusResponse =
@@ -79,7 +76,6 @@ public class MobileRealDeviceCreateAuthAttemptTest extends AbstractSecurityTest 
     node.put("startedAt", startedAt.toString());
     node.put("endedAt", Instant.now().toString());
     node.put("enrollmentId", enrollmentId);
-    node.put("challengeRequested", challengeRequested);
     node.put("authAttemptId", authAttemptId);
     node.put("authAttemptStatus", authAttemptStatus);
     if (challengeTwo == null) {

@@ -166,12 +166,9 @@ class _Suite {
         stdout.writeln('Aborting: no Admin API session or provisioning.');
         return _report();
       }
+      await _case('enroll: bind + verify (first enrollment)', _enrollPlain);
       await _case(
-        'enroll: bind + verify (no challenge enrollment)',
-        _enrollPlain,
-      );
-      await _case(
-        'enroll: bind + verify (challenge-required enrollment)',
+        'enroll: bind + verify (second enrollment)',
         _enrollChallenge,
       );
       await _case(
@@ -204,10 +201,6 @@ class _Suite {
       await _case(
         'challenge (enrollment): local refusal, wrong code FAILED, right code',
         _enrollmentChallenge,
-      );
-      await _case(
-        'challenge (per attempt): integration-requested code',
-        _attemptChallenge,
       );
       await _case(
         'cancel: after claim, respond is a state conflict',
@@ -437,10 +430,7 @@ class _Suite {
       attempt!.authAttemptId == challenge.authAttemptId,
       'claimed another attempt',
     );
-    _expect(
-      attempt.challengeRequired == (challenge.challengeCode != null),
-      'challenge flag mismatch',
-    );
+    _expect(attempt.challengeRequired, 'challenge flag mismatch');
     final outcome = await _authenticator.approve(
       adminEnrollment,
       attempt,
@@ -475,7 +465,6 @@ class _Suite {
     _challengeInvite = await _admin.createEnrollment(
       integrationId: _integrationId,
       name: 'Marie challenge',
-      authAttemptChallengeRequired: true,
     );
     _wrongChallengeInvite = await _admin.createEnrollment(
       integrationId: _integrationId,
@@ -688,14 +677,18 @@ class _Suite {
       'integration create returned no expiresAt',
     );
     final attempt = await _claim(_plain!, created.authAttemptId);
-    _expect(!attempt.challengeRequired, 'no challenge expected');
+    _expect(attempt.challengeRequired, 'every attempt requires the code');
     _expect(
       attempt.contextTitle != null &&
           normalizeNfc(attempt.contextTitle!) == normalizeNfc(title),
       'contextTitle',
     );
     _expect(attempt.contextMessage == message, 'contextMessage');
-    final outcome = await _authenticator.approve(_plain!, attempt);
+    final outcome = await _authenticator.approve(
+      _plain!,
+      attempt,
+      challengeResponse: created.authAttemptChallenge,
+    );
     _expect(
       outcome.result == AuthAttemptResult.approved,
       'result ${outcome.result}',
@@ -721,7 +714,11 @@ class _Suite {
       enrollmentId: _plain!.enrollmentId,
     );
     final attempt = await _claim(_plain!, created.authAttemptId);
-    await _authenticator.approve(_plain!, attempt);
+    await _authenticator.approve(
+      _plain!,
+      attempt,
+      challengeResponse: created.authAttemptChallenge,
+    );
     _expect(
       attempt.decisionState == AuthAttemptDecisionState.locked,
       'attempt not locked after respond: ${attempt.decisionState.name}',
@@ -741,7 +738,11 @@ class _Suite {
       receivedAt: attempt.receivedAt,
     );
     await _expectApiError(
-      () => _authenticator.approve(_plain!, copy),
+      () => _authenticator.approve(
+        _plain!,
+        copy,
+        challengeResponse: created.authAttemptChallenge,
+      ),
       EzkeyProblemKind.authAttemptStateConflict,
       'second respond',
     );
@@ -792,24 +793,6 @@ class _Suite {
     await _expectIntegrationStatus(second.authAttemptId, 'ACCEPTED');
   }
 
-  Future<void> _attemptChallenge() async {
-    final created = await _integration.createAuthAttempt(
-      enrollmentId: _plain!.enrollmentId,
-      challengeRequested: true,
-    );
-    final attempt = await _claim(_plain!, created.authAttemptId);
-    _expect(attempt.challengeRequired, 'challengeRequired must be true');
-    final outcome = await _authenticator.approve(
-      _plain!,
-      attempt,
-      challengeResponse: created.authAttemptChallenge,
-    );
-    _expect(
-      outcome.result == AuthAttemptResult.approved,
-      'result ${outcome.result}',
-    );
-  }
-
   Future<void> _cancelAfterClaim() async {
     final created = await _integration.createAuthAttempt(
       enrollmentId: _plain!.enrollmentId,
@@ -817,7 +800,11 @@ class _Suite {
     final attempt = await _claim(_plain!, created.authAttemptId);
     await _integration.cancelAuthAttempt(created.authAttemptId);
     await _expectApiError(
-      () => _authenticator.approve(_plain!, attempt),
+      () => _authenticator.approve(
+        _plain!,
+        attempt,
+        challengeResponse: created.authAttemptChallenge,
+      ),
       EzkeyProblemKind.authAttemptStateConflict,
       'approve after cancel',
     );
@@ -854,11 +841,13 @@ class _Suite {
   }
 
   Future<void> _expiry() async {
+    // The second enrollment: the refusals above would put the first one in the creation cooldown.
+    final enrollment = _challenge!;
     final created = await _integration.createAuthAttempt(
-      enrollmentId: _plain!.enrollmentId,
+      enrollmentId: enrollment.enrollmentId,
       ttlSeconds: 15,
     );
-    final attempt = await _claim(_plain!, created.authAttemptId);
+    final attempt = await _claim(enrollment, created.authAttemptId);
     _expect(
       attempt.latestPossibleExpiry.isAfter(
         created.expiresAt!.subtract(const Duration(seconds: 5)),
@@ -867,7 +856,11 @@ class _Suite {
     );
     await Future<void>.delayed(const Duration(seconds: 17));
     await _expectApiError(
-      () => _authenticator.approve(_plain!, attempt),
+      () => _authenticator.approve(
+        enrollment,
+        attempt,
+        challengeResponse: created.authAttemptChallenge,
+      ),
       EzkeyProblemKind.authAttemptExpired,
       'approve after TTL',
     );
@@ -918,6 +911,8 @@ class _Suite {
       '10',
       '--decide',
       'approve',
+      '--challenge',
+      '${created.authAttemptChallenge}',
     ]);
     _expect(
       check.exitCode == 0,

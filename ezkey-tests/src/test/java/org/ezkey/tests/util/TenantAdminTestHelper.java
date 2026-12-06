@@ -384,7 +384,6 @@ public class TenantAdminTestHelper {
 
     Map<String, Object> loginRequest = new HashMap<>();
     loginRequest.put("username", username);
-    loginRequest.put("challengeRequested", true); // <-- CHANGED: Need TWO-CALL mode!
 
     log.info("📤 Sending login request: {}", loginRequest);
     Response loginResponse =

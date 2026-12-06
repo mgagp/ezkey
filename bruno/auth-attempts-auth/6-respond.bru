@@ -52,7 +52,7 @@ docs {
   Submits the mobile device's response when the auth attempt was created **without** context (standard Create or Create with API Key / User Identifier). Use after Pending and steps 4–5. The device signature (step 5) must be over the canonical payload proofToken|accepted; see docs/AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md.
   
   **Request Body:**
-  - `authAttemptId` (required), `authAttemptAccepted` (required), `authAttemptProofTokenSignedByDevice` (required), `authAttemptChallengeResponse` (0 or challenge code)
+  - `authAttemptId` (required), `authAttemptAccepted` (required), `authAttemptProofTokenSignedByDevice` (required), `authAttemptChallengeResponse` (the attempt's code, saved by the create requests)
   
   **Response (200):** `authAttemptId`, `authAttemptResult`, `authAttemptMessage`, `authAttemptProofTokenResultSignedByIntegration` (integration signature over proofToken|authAttemptId|result|message).
   

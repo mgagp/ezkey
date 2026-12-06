@@ -198,7 +198,6 @@ public interface EnrollmentAdminMapper {
         base.enrollmentActive(),
         bindMaterialServed ? base.enrollmentChallenge() : null,
         bindMaterialServed ? base.enrollmentProofToken() : null,
-        base.authAttemptChallengeRequired(),
         base.devicePrivateKeyStorageTier(),
         base.verifiedAt(),
         base.expiresAt(),

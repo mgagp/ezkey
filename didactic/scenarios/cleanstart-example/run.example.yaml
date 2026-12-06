@@ -15,10 +15,8 @@ admin_bearer_token: ""
 enrollment:
   # Person-like didactic name (see didactic/AGENTS.md — Alice/Bob roster)
   name: "Alice Chen"
-  auth_attempt_challenge_required: false
 
 scenario:
-  auth_challenge_requested: false
   respond_accepted: true
 
 wait:

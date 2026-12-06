@@ -117,7 +117,6 @@ class AuthAttemptAlertAfterCommitPostgresTest {
       enrollment.setIntegrationId(3);
       enrollment.setActive(true);
       enrollment.setStatus(EnrollmentStatus.VERIFIED);
-      enrollment.setAuthAttemptChallengeRequired(false);
       enrollment.setDevicePublicKey("device-key");
       enrollment.setIntegrationPrivateKey("integration-key");
       EnrollmentRepository repository = mock(EnrollmentRepository.class);
@@ -263,7 +262,6 @@ class AuthAttemptAlertAfterCommitPostgresTest {
   private static AuthAttemptCreateRequest createRequest() {
     AuthAttemptCreateRequest request = new AuthAttemptCreateRequest();
     request.setEnrollmentId(7);
-    request.setChallengeRequested(false);
     return request;
   }
 }

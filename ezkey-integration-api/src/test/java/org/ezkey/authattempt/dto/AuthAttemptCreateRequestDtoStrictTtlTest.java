@@ -10,10 +10,8 @@ package org.ezkey.authattempt.dto;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
-import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.core.JacksonException;
@@ -21,12 +19,13 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Patrick B2/M3 on #898: strict {@code ttlSeconds} JSON and required {@code challengeRequested}.
+ * Patrick B2 on #898: strict {@code ttlSeconds} JSON. A removed field in a request is ignored
+ * (#1649).
  *
  * @author Ezkey contributors
  * @since 2026
  */
-@DisplayName("AuthAttemptCreateRequestDto strict ttlSeconds + challengeRequested (#895)")
+@DisplayName("AuthAttemptCreateRequestDto strict ttlSeconds (#895)")
 class AuthAttemptCreateRequestDtoStrictTtlTest {
 
   private final ObjectMapper mapper = JsonMapper.builder().build();
@@ -38,7 +37,7 @@ class AuthAttemptCreateRequestDtoStrictTtlTest {
     assertThatThrownBy(() ->
             mapper.readValue(
                 """
-                {"enrollmentId":1,"challengeRequested":false,"ttlSeconds":20.5}
+                {"enrollmentId":1,"ttlSeconds":20.5}
                 """,
                 AuthAttemptCreateRequestDto.class))
         .isInstanceOf(JacksonException.class);
@@ -50,7 +49,7 @@ class AuthAttemptCreateRequestDtoStrictTtlTest {
     assertThatThrownBy(() ->
             mapper.readValue(
                 """
-                {"enrollmentId":1,"challengeRequested":false,"ttlSeconds":"20"}
+                {"enrollmentId":1,"ttlSeconds":"20"}
                 """,
                 AuthAttemptCreateRequestDto.class))
         .isInstanceOf(JacksonException.class);
@@ -62,7 +61,7 @@ class AuthAttemptCreateRequestDtoStrictTtlTest {
     assertThatThrownBy(() ->
             mapper.readValue(
                 """
-                {"enrollmentId":1,"challengeRequested":false,"ttlSeconds":true}
+                {"enrollmentId":1,"ttlSeconds":true}
                 """,
                 AuthAttemptCreateRequestDto.class))
         .isInstanceOf(JacksonException.class);
@@ -74,7 +73,7 @@ class AuthAttemptCreateRequestDtoStrictTtlTest {
     assertThatThrownBy(() ->
             mapper.readValue(
                 """
-                {"enrollmentId":1,"challengeRequested":false,"ttlSeconds":null}
+                {"enrollmentId":1,"ttlSeconds":null}
                 """,
                 AuthAttemptCreateRequestDto.class))
         .isInstanceOf(JacksonException.class);
@@ -86,11 +85,10 @@ class AuthAttemptCreateRequestDtoStrictTtlTest {
     AuthAttemptCreateRequestDto dto =
         mapper.readValue(
             """
-            {"enrollmentId":1,"challengeRequested":false}
+            {"enrollmentId":1}
             """,
             AuthAttemptCreateRequestDto.class);
     assertThat(dto.ttlSeconds()).isNull();
-    assertThat(dto.challengeRequested()).isFalse();
     assertThat(validator.validate(dto)).isEmpty();
   }
 
@@ -100,7 +98,7 @@ class AuthAttemptCreateRequestDtoStrictTtlTest {
     AuthAttemptCreateRequestDto dto =
         mapper.readValue(
             """
-            {"enrollmentId":1,"challengeRequested":true,"ttlSeconds":75}
+            {"enrollmentId":1,"ttlSeconds":75}
             """,
             AuthAttemptCreateRequestDto.class);
     assertThat(dto.ttlSeconds()).isEqualTo(75);
@@ -108,17 +106,15 @@ class AuthAttemptCreateRequestDtoStrictTtlTest {
   }
 
   @Test
-  @DisplayName("challengeRequested omitted → @NotNull violation (M3, pre-#895 contract)")
-  void challengeRequested_absent_failsBeanValidation() throws Exception {
+  @DisplayName("The removed challengeRequested field is ignored, not rejected (#1649)")
+  void removedChallengeRequestedField_isIgnored() throws Exception {
     AuthAttemptCreateRequestDto dto =
         mapper.readValue(
             """
-            {"enrollmentId":1,"ttlSeconds":30}
+            {"enrollmentId":1,"challengeRequested":false,"ttlSeconds":30}
             """,
             AuthAttemptCreateRequestDto.class);
-    assertThat(dto.challengeRequested()).isNull();
-    Set<ConstraintViolation<AuthAttemptCreateRequestDto>> violations = validator.validate(dto);
-    assertThat(violations)
-        .anyMatch(v -> v.getPropertyPath().toString().equals("challengeRequested"));
+    assertThat(dto.ttlSeconds()).isEqualTo(30);
+    assertThat(validator.validate(dto)).isEmpty();
   }
 }

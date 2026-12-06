@@ -15,7 +15,7 @@
     "test": "node --test test/*.test.mjs",
     "license:check": "license-checker --summary",
     "license:generate": "license-checker --csv > THIRD-PARTY-LICENSES.txt",
-    "align-generated-versions": "node -e \"const fs=require('fs');const v=require('./package.json').version;for(const n of ['admin','auth']){const f='generated/'+n+'/package.json';const j=JSON.parse(fs.readFileSync(f,'utf8'));j.version=v;fs.writeFileSync(f,JSON.stringify(j,null,2)+'\\\\n');}\""
+    "align-generated-versions": "node -e \"const fs=require('fs');const v=require('./package.json').version;for(const n of ['admin','auth']){const f='generated/'+n+'/package.json';const j=JSON.parse(fs.readFileSync(f,'utf8'));j.version=v;fs.writeFileSync(f,JSON.stringify(j,null,2)+String.fromCharCode(10));}\""
   },
   "keywords": [
     "ezkey",

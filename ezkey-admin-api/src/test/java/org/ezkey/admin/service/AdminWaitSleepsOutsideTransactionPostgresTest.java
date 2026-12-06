@@ -132,22 +132,19 @@ class AdminWaitSleepsOutsideTransactionPostgresTest {
   void everyWaitPauseRunsOutsideAnyTransaction() {
     String username = seedAdmin();
 
-    untilWaitEnds(
-        () -> authService.authenticate(new AdminLoginRequestDto("ghost-block", false, false)));
-    AdminLoginResponseDto ghost =
-        authService.authenticate(new AdminLoginRequestDto("ghost-wait", false, true));
+    AdminLoginResponseDto ghost = authService.authenticate(new AdminLoginRequestDto("ghost-wait"));
     untilWaitEnds(() ->
-        authService.waitForPasswordlessAuth(ghost.authAttemptId(), null, ghost.waiterSecret()));
-    AdminLoginResponseDto real =
-        authService.authenticate(new AdminLoginRequestDto(username, false, true));
-    untilWaitEnds(
-        () -> authService.waitForPasswordlessAuth(real.authAttemptId(), null, real.waiterSecret()));
+        authService.waitForPasswordlessAuth(
+            ghost.authAttemptId(), ghost.challengeCode(), ghost.waiterSecret()));
+    AdminLoginResponseDto real = authService.authenticate(new AdminLoginRequestDto(username));
+    untilWaitEnds(() ->
+        authService.waitForPasswordlessAuth(
+            real.authAttemptId(), real.challengeCode(), real.waiterSecret()));
     AdminLoginResponseDto forCoreWait =
-        authService.authenticate(new AdminLoginRequestDto(username, false, true));
+        authService.authenticate(new AdminLoginRequestDto(username));
     untilWaitEnds(() ->
         authAttemptService.waitForResponse(
             forCoreWait.authAttemptId(), new AuthAttemptWaitRequest(2, 1)));
-    untilWaitEnds(() -> authService.authenticate(new AdminLoginRequestDto(username, false, false)));
 
     System.out.printf(
         "WAIT-SPY pauses=%d violations=%d %s%n",
@@ -189,7 +186,6 @@ class AdminWaitSleepsOutsideTransactionPostgresTest {
       enrollment.setIntegrationPrivateKey("integration-private");
       enrollment.setIntegrationPublicKey("integration-public");
       enrollment.setDevicePublicKey("device-public");
-      enrollment.setAuthAttemptChallengeRequired(false);
       enrollment.setCreatedAt(now);
       enrollment.setVerifiedAt(now);
       enrollment = enrollmentRepository.saveAndFlush(enrollment);

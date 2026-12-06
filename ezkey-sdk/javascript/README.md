@@ -20,8 +20,8 @@ const ezkey = new EzkeyIntegrationClient({
 });
 
 // 1. Your app knows the user; Ezkey resolves the enrollment by its User ID within the key's integration.
-const attempt = await ezkey.createAuthAttemptByUserIdentifier('alice', { challengeRequested: true });
-// Show attempt.authAttemptChallenge (two digits) to the user; they pick it on their device.
+const attempt = await ezkey.createAuthAttemptByUserIdentifier('alice');
+// Show attempt.authAttemptChallenge to the user; they enter it on their device.
 
 // 2. Long-poll until the user answers (call again while not completed and not expired).
 const result = await ezkey.waitForAuthAttempt(attempt.authAttemptId, { timeoutSeconds: 25 });
@@ -38,6 +38,11 @@ Errors are `EzkeyIntegrationError` with `status` (0 when the server could not be
 `REJECTED`, `INVALID` (wrong code or signature), `EXPIRED` (also after a cancel), `PENDING`, `READ`.
 
 Tests: `npm test` (after `npm run build`).
+
+`generated/` and `dist/` are committed: after a change under `specs/admin-api` or `specs/auth-api`,
+run `npm ci && npm run build` here and commit the result. The `demo-login` CI job rebuilds them and
+fails on any difference (they had silently fallen behind the specs). A TypeScript bump from
+Dependabot may need the same rebuild committed on its PR.
 
 ## Admin and Auth API clients
 
@@ -161,13 +166,13 @@ const integration = await adminAPI.getIntegration(integrationId);
 await adminAPI.deleteIntegration(integrationId);
 
 // Enrollment management
-const enrollment = await adminAPI.createEnrollment(integrationId, name, challengeRequired);
+const enrollment = await adminAPI.createEnrollment(integrationId, name);
 const enrollments = await adminAPI.getAllEnrollments();
 const enrollment = await adminAPI.getEnrollment(enrollmentId);
 await adminAPI.deleteEnrollment(enrollmentId);
 
 // Auth attempt management
-const authAttempt = await adminAPI.createAuthAttempt(enrollmentId, challengeRequested);
+const authAttempt = await adminAPI.createAuthAttempt(enrollmentId);
 const authAttempts = await adminAPI.getAllAuthAttempts();
 const authAttempt = await adminAPI.getAuthAttempt(authAttemptId);
 

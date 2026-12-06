@@ -127,7 +127,6 @@ class AuthAttemptPendingOwnershipRateLimitTest {
   @DisplayName("Proven pending uses the validated enrollment id and can still claim the prompt")
   void provenPending_debitsValidatedEnrollmentAndReturnsPrompt() {
     Enrollment enrollment = enrollment();
-    when(enrollment.getAuthAttemptChallengeRequired()).thenReturn(false);
     when(enrollment.getIntegrationPrivateKey()).thenReturn("int-priv");
     when(enrollment.getIntegrationPublicKey()).thenReturn("int-pub");
     AuthPendingOwnershipRateLimiter limiter = mock(AuthPendingOwnershipRateLimiter.class);

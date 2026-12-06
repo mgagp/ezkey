@@ -217,10 +217,6 @@ License metadata included in Docker images:
 - **maven:3.10.0-eclipse-temurin-25**: Apache 2.0 + GPLv2 + CP Exception (build-time only)
 - **maven:3.9-eclipse-temurin-21**: same licenses (build-time only; experimental Jenkins lab)
 
-### Build Tools
-
-- **Buildpacks**: Apache 2.0 (build-time only)
-
 ### Mobile Platform Tools
 
 - **Gradle Plugins**: Apache 2.0 / MIT (build-time only)

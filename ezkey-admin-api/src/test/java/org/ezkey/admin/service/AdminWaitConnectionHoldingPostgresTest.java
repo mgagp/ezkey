@@ -112,20 +112,6 @@ class AdminWaitConnectionHoldingPostgresTest {
   }
 
   @Test
-  @DisplayName("Blocking decoy logins beyond the pool size hold no connection while they wait")
-  void decoyBlockingLoginsHoldNoConnection() throws Exception {
-    PoolReading reading =
-        runConcurrently(
-            POOL + 1,
-            i ->
-                () ->
-                    authService.authenticate(
-                        new AdminLoginRequestDto("nobody-" + i, false, false)));
-
-    assertNoConnectionHeld("decoy blocking login", reading);
-  }
-
-  @Test
   @DisplayName("Decoy passwordless waits beyond the pool size hold no connection while they wait")
   void decoyPasswordlessWaitsHoldNoConnection() throws Exception {
     List<AdminLoginResponseDto> ghosts = pendingLogins(ghostNames("ghost", POOL + 1));
@@ -146,39 +132,33 @@ class AdminWaitConnectionHoldingPostgresTest {
   }
 
   @Test
-  @DisplayName("Three times the pool in mixed decoy and real waits leaves the pool usable")
-  void mixedWaitsThreeTimesThePoolHoldNoConnection() throws Exception {
+  @DisplayName("Twice the pool in mixed decoy and real waits leaves the pool usable")
+  void mixedWaitsTwiceThePoolHoldNoConnection() throws Exception {
     List<AdminLoginResponseDto> real = pendingLogins(seedAdmins(POOL));
     List<AdminLoginResponseDto> ghosts = pendingLogins(ghostNames("mixed-ghost", POOL));
 
     PoolReading reading =
         runConcurrently(
-            3 * POOL,
+            2 * POOL,
             i -> {
-              int k = i / 3;
-              return switch (i % 3) {
-                case 0 ->
-                    () ->
-                        authService.authenticate(
-                            new AdminLoginRequestDto("mixed-block-" + k, false, false));
-                case 1 -> () -> passwordlessWait(ghosts.get(k));
-                default -> () -> passwordlessWait(real.get(k));
-              };
+              int k = i / 2;
+              return i % 2 == 0
+                  ? () -> passwordlessWait(ghosts.get(k))
+                  : () -> passwordlessWait(real.get(k));
             });
 
-    assertNoConnectionHeld("mixed 3x pool", reading);
+    assertNoConnectionHeld("mixed 2x pool", reading);
   }
 
   private AdminLoginResponseDto passwordlessWait(AdminLoginResponseDto pending) {
     return authService.waitForPasswordlessAuth(
-        pending.authAttemptId(), null, pending.waiterSecret());
+        pending.authAttemptId(), pending.challengeCode(), pending.waiterSecret());
   }
 
   private List<AdminLoginResponseDto> pendingLogins(List<String> usernames) {
     List<AdminLoginResponseDto> pending = new ArrayList<>();
     for (String username : usernames) {
-      AdminLoginResponseDto response =
-          authService.authenticate(new AdminLoginRequestDto(username, false, true));
+      AdminLoginResponseDto response = authService.authenticate(new AdminLoginRequestDto(username));
       assertThat(response.status()).isEqualTo("pending");
       pending.add(response);
     }
@@ -300,7 +280,6 @@ class AdminWaitConnectionHoldingPostgresTest {
         enrollment.setIntegrationPrivateKey("integration-private");
         enrollment.setIntegrationPublicKey("integration-public");
         enrollment.setDevicePublicKey("device-public");
-        enrollment.setAuthAttemptChallengeRequired(false);
         enrollment.setCreatedAt(now);
         enrollment.setVerifiedAt(now);
         enrollment = enrollmentRepository.saveAndFlush(enrollment);

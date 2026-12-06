@@ -80,7 +80,7 @@ class AuthAttemptServiceChallengeTest {
   void testDefaultTwoDigitChallenge() {
     // Arrange
     ezkeyCoreProperties.getAuthAttempt().setChallengeDigits(2);
-    setupBasicMocks(true);
+    setupBasicMocks();
     when(signatureService.generateSecureChallenge(2)).thenReturn(42);
 
     // Act
@@ -103,7 +103,7 @@ class AuthAttemptServiceChallengeTest {
   void testOneDigitChallenge() {
     // Arrange
     ezkeyCoreProperties.getAuthAttempt().setChallengeDigits(1);
-    setupBasicMocks(true);
+    setupBasicMocks();
     when(signatureService.generateSecureChallenge(1)).thenReturn(5);
 
     // Act
@@ -123,7 +123,7 @@ class AuthAttemptServiceChallengeTest {
   void testSixDigitChallenge() {
     // Arrange
     ezkeyCoreProperties.getAuthAttempt().setChallengeDigits(6);
-    setupBasicMocks(true);
+    setupBasicMocks();
     when(signatureService.generateSecureChallenge(6)).thenReturn(123456);
 
     // Act
@@ -143,7 +143,7 @@ class AuthAttemptServiceChallengeTest {
   void testTruncationToSixDigits() {
     // Arrange
     ezkeyCoreProperties.getAuthAttempt().setChallengeDigits(8);
-    setupBasicMocks(true);
+    setupBasicMocks();
     when(signatureService.generateSecureChallenge(6))
         .thenReturn(123456); // Should be truncated to 6
 
@@ -161,26 +161,24 @@ class AuthAttemptServiceChallengeTest {
   }
 
   @Test
-  @DisplayName("Should not generate challenge when not required")
-  void testNoChallengeGeneration() {
-    // Arrange
-    ezkeyCoreProperties.getAuthAttempt().setChallengeDigits(2);
-    setupBasicMocks(false);
+  @DisplayName("Every attempt gets a code: nothing in the request or enrollment can skip it")
+  void testEveryAttemptGetsACode() {
+    setupBasicMocks();
+    when(signatureService.generateSecureChallenge(2)).thenReturn(42);
 
-    // Act
-    AuthAttemptCreateResponse response = authAttemptService.create(createNoChallengeRequest());
+    authAttemptService.create(createChallengeRequest());
 
-    // Assert
     verify(authAttemptRepository)
-        .save(argThat(authAttempt -> authAttempt.getAuthAttemptChallenge() == null));
+        .save(
+            argThat(
+                authAttempt -> Integer.valueOf(42).equals(authAttempt.getAuthAttemptChallenge())));
   }
 
-  private void setupBasicMocks(boolean challengeRequired) {
+  private void setupBasicMocks() {
     Enrollment enrollment = new Enrollment();
     enrollment.setEnrollmentId(1);
     enrollment.setStatus(EnrollmentStatus.VERIFIED);
     enrollment.setActive(true);
-    enrollment.setAuthAttemptChallengeRequired(challengeRequired);
 
     when(enrollmentRepository.findById(1)).thenReturn(Optional.of(enrollment));
     when(signatureService.generateProofToken()).thenReturn("test-proof-token");
@@ -193,14 +191,6 @@ class AuthAttemptServiceChallengeTest {
   private AuthAttemptCreateRequest createChallengeRequest() {
     AuthAttemptCreateRequest request = new AuthAttemptCreateRequest();
     request.setEnrollmentId(1);
-    request.setChallengeRequested(false); // Rely on enrollment setting
-    return request;
-  }
-
-  private AuthAttemptCreateRequest createNoChallengeRequest() {
-    AuthAttemptCreateRequest request = new AuthAttemptCreateRequest();
-    request.setEnrollmentId(1);
-    request.setChallengeRequested(false);
     return request;
   }
 }

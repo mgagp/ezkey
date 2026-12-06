@@ -116,7 +116,7 @@ test('@smoke @device-backed Integrity cut 3 micro-dashboard is the glance strip'
   await demoPage.close();
 });
 
-test('@elective @device-backed denying on Demo Device surfaces the retry path', async ({
+test('@elective @device-backed denying needs no code (#1466) and surfaces the retry path', async ({
   page,
   context,
 }) => {
@@ -124,17 +124,6 @@ test('@elective @device-backed denying on Demo Device surfaces the retry path', 
 
   await expect(page.getByTestId('login-rejected-state')).toBeVisible();
   await expect(page.getByRole('button').filter({ hasText: /try again/i })).toBeVisible();
-
-  await demoPage.close();
-});
-
-test('@elective @device-backed denying a challenge-code request needs no code (#1466)', async ({
-  page,
-  context,
-}) => {
-  const demoPage = await loginViaDemoDevice(page, context, 'deny', { requireChallenge: true });
-
-  await expect(page.getByTestId('login-rejected-state')).toBeVisible();
 
   await demoPage.close();
 });

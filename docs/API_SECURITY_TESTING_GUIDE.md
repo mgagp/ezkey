@@ -79,7 +79,7 @@ curl -X POST http://localhost:8080/api/v1/api-keys \
 curl -X POST http://localhost:8080/api/v1/auth-attempts \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer YOUR_API_KEY" \
-  -d '{"enrollmentId": 1, "challengeRequired": false}'
+  -d '{"enrollmentId": 1}'
 
 # Should succeed - API key can list auth attempts
 curl -X GET http://localhost:8080/api/v1/auth-attempts \

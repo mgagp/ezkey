@@ -66,9 +66,6 @@ run_mut N7 "VERIFYHOST 0" src/ezkey_http.c check-source \
 run_mut N8 "NETRC optional" src/ezkey_http.c check-source \
   's/CURL_NETRC_IGNORED/CURL_NETRC_OPTIONAL/'
 
-run_mut N9 "challenge default 0" src/ezkey_config.h test-conf \
-  's/EZKEY_DEFAULT_CHALLENGE_REQUESTED 1/EZKEY_DEFAULT_CHALLENGE_REQUESTED 0/'
-
 run_mut N10 "BODY_MAX 1MiB" src/ezkey_http.h test-http \
   's/(64 \* 1024)/(1024 * 1024)/'
 

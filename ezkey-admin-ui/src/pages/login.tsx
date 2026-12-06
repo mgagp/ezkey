@@ -36,7 +36,7 @@ type LoginState = 'idle' | 'submitting' | 'waiting' | 'rejected' | 'expired' | '
 
 interface WaitingData {
   authAttemptId: number;
-  challengeCode: number | null;
+  challengeCode: number;
   expiresAt: string;
   waiterSecret: string;
 }
@@ -69,7 +69,6 @@ export default function LoginPage() {
       z.object({
         username: z.string().min(3, t('login:validation.minLength')).max(50),
         rememberUsername: z.boolean(),
-        challengeRequested: z.boolean(),
       }),
     [t],
   );
@@ -91,7 +90,6 @@ export default function LoginPage() {
     return {
       username: pref?.username ?? '',
       rememberUsername: pref?.rememberUsername ?? false,
-      challengeRequested: false,
     };
   }, []);
 
@@ -99,7 +97,6 @@ export default function LoginPage() {
     resolver: zodResolver(loginSchema),
     defaultValues: loginDefaults,
   });
-  const challengeRequested = watch('challengeRequested');
 
   /** Passwordless vs public fallback funnels. */
   const [authFlow, setAuthFlow] = useState<'passwordless' | 'recovery' | 'activation'>(
@@ -154,7 +151,7 @@ export default function LoginPage() {
         const response = await passwordlessWait(
           {
             authAttemptId: waitingData.authAttemptId,
-            ...(waitingData.challengeCode != null && { challengeCode: waitingData.challengeCode }),
+            challengeCode: waitingData.challengeCode,
             waiterSecret: waitingData.waiterSecret,
           },
           waitOptions,
@@ -219,6 +216,12 @@ export default function LoginPage() {
             setLoginState('expired');
             setErrorMessage(null);
             break;
+          case 'incomplete':
+            finalStatusRef.current = 'ERROR';
+            setLoginState('error');
+            setErrorMessage(t('login:states.error.signInIncomplete'));
+            cancelPendingAttempt(waitingData);
+            break;
           case 'error':
             finalStatusRef.current = 'ERROR';
             setRateLimitPaused(rateLimited);
@@ -249,18 +252,19 @@ export default function LoginPage() {
     try {
       const loginRequestOptions: FetchOptions = { requireAuth: false };
       const result = await loginApi(
-        {
-          username: formData.username.trim(),
-          challengeRequested: formData.challengeRequested,
-          nonBlocking: true,
-        },
+        { username: formData.username.trim() },
         loginRequestOptions,
       ) as unknown as AdminLoginResponseDto;
-      if (result.authAttemptId && result.expiresAt && result.waiterSecret) {
+      if (
+        result.authAttemptId &&
+        result.expiresAt &&
+        result.waiterSecret &&
+        result.challengeCode != null
+      ) {
         persistUsernamePref(formData.username, formData.rememberUsername);
         setWaitingData({
           authAttemptId: result.authAttemptId,
-          challengeCode: result.challengeCode ?? null,
+          challengeCode: result.challengeCode,
           expiresAt: result.expiresAt,
           waiterSecret: result.waiterSecret,
         });
@@ -462,23 +466,6 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5">
-                <input
-                  id="challengeRequested"
-                  type="checkbox"
-                  data-testid="login-challenge-toggle"
-                  className="size-4 border-2 border-sidebar-bg accent-sidebar-bg cursor-pointer"
-                  aria-checked={challengeRequested}
-                  {...register('challengeRequested')}
-                />
-                <label
-                  htmlFor="challengeRequested"
-                  className="text-sm font-medium cursor-pointer select-none text-fg"
-                >
-                  {t('login:form.requireChallengeCode')}
-                </label>
-              </div>
-
               <Button
                 type="submit"
                 size="lg"
@@ -513,14 +500,12 @@ export default function LoginPage() {
             </form>
           )}
 
-          {/* ── Waiting ── Countdown + challenge */}
+          {/* ── Waiting ── Challenge code + countdown */}
           {authFlow === 'passwordless' && loginState === 'waiting' && waitingData && (
             <div data-testid="login-waiting-state" className="text-center space-y-5">
               <div className="space-y-2">
                 <p className="text-xs font-black uppercase tracking-widest text-fg-muted">
-                  {waitingData.challengeCode != null
-                    ? t('login:waiting.enterCodeOnDevice')
-                    : t('login:waiting.awaitingApproval')}
+                  {t('login:waiting.enterCodeOnDevice')}
                 </p>
                 <div className="flex items-center justify-center gap-2">
                   <span className="size-4 border-2 border-fg border-t-transparent rounded-full animate-spin" />
@@ -528,18 +513,19 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              {/* Challenge code — displayed only when challengeRequested */}
-              {waitingData.challengeCode != null && (
-                <div data-testid="login-challenge-panel" className="border-2 border-sidebar-bg bg-bg p-5">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-fg-muted mb-2">
-                    {t('login:waiting.challengeCode')}
-                  </p>
-                  <p className="font-mono text-6xl font-black text-fg tracking-[0.2em] tabular-nums">
-                    {formatChallengeCode(waitingData.challengeCode)}
-                  </p>
-                  <p className="text-xs text-fg-muted mt-2">{t('login:waiting.enterCodeOnDeviceHint')}</p>
-                </div>
-              )}
+              {/* Challenge code — every sign-in has one (#1648) */}
+              <div data-testid="login-challenge-panel" className="border-2 border-sidebar-bg bg-bg p-5">
+                <p className="text-[10px] font-black uppercase tracking-widest text-fg-muted mb-2">
+                  {t('login:waiting.challengeCode')}
+                </p>
+                <p
+                  data-testid="login-challenge-code"
+                  className="font-mono text-6xl font-black text-fg tracking-[0.2em] tabular-nums"
+                >
+                  {formatChallengeCode(waitingData.challengeCode)}
+                </p>
+                <p className="text-xs text-fg-muted mt-2">{t('login:waiting.enterCodeOnDeviceHint')}</p>
+              </div>
 
               {/* Countdown */}
               <div>

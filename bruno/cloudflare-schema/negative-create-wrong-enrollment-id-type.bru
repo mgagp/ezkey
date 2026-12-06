@@ -21,8 +21,7 @@ headers {
 
 body:json {
   {
-      "enrollmentId": "not-an-integer",
-      "challengeRequested": false
+      "enrollmentId": "not-an-integer"
   }
 }
 
@@ -40,7 +39,7 @@ settings {
 docs {
   Deliberately invalid Integration create body: `enrollmentId` is a string, but the OpenAPI
   schema requires `integer` (`int32`). A well-formed SDK or Demo App client cannot produce this
-  request. `challengeRequested` stays a valid boolean so the type mismatch is the probe.
+  request. The type mismatch is the probe.
 
   Cloudflare validates request shape only (method, path, JSON body). It does not check API-key
   validity, IP whitelist, or enrollment ownership. Dummy Basic credentials are enough for the

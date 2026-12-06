@@ -58,8 +58,7 @@ class EzkeyDemo {
       console.log('Step 2: Creating enrollment...');
       const enrollment = await this.client.admin().createEnrollment(
         integration.id!,
-        'Demo Device',
-        true // Challenge required
+        'Demo Device'
       );
       console.log(`✓ Created enrollment with ID: ${enrollment.enrollmentId}`);
       console.log(`✓ Enrollment challenge: ${enrollment.enrollmentChallenge}\n`);
@@ -97,8 +96,7 @@ class EzkeyDemo {
       // Step 4: Create Authorization Attempt
       console.log('Step 4: Creating authorization attempt...');
       const authAttempt = await this.client.admin().createAuthAttempt(
-        enrollment.enrollmentId!,
-        true // Challenge requested
+        enrollment.enrollmentId!
       );
       console.log(`✓ Created auth attempt with ID: ${authAttempt.authAttemptId}\n`);
 
@@ -133,7 +131,7 @@ class EzkeyDemo {
           pendingAuth.authAttemptId!,
           authProofTokenSigned,
           shouldAccept,
-          shouldAccept ? 123456 : undefined // Challenge response if accepting
+          shouldAccept ? authAttempt.authAttemptChallenge : undefined // Code the user reads on screen
         );
 
         console.log(`✓ Auth response sent: ${respondResponse.authAttemptResult}`);

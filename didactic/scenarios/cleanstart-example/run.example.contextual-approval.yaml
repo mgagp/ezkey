@@ -13,10 +13,8 @@ admin_bearer_token: ""
 
 enrollment:
   name: "Alice Chen"
-  auth_attempt_challenge_required: false
 
 scenario:
-  auth_challenge_requested: false
   respond_accepted: true
   auth_context_title: "Payment Authorization"
   auth_context_message: "Authorize payment batch INV-2026-0042 for Europa station suppliers."

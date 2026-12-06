@@ -15,7 +15,7 @@ import org.ezkey.sdk.EzkeyException;
  * Thin Integration-API adapter for the Jenkins lab login conversation (#972 M4/M5).
  *
  * <p>Never logs integration secrets or challenge codes. Challenge is returned only for UI display.
- * Challenge request follows realm {@code forceChallenge} (matrix A/B/D in {@code DESIGN.md}).
+ * Every attempt carries a code; a create response without one is refused (fail closed).
  *
  * @since 2026
  */
@@ -41,7 +41,7 @@ public final class EzkeyLabLoginSupport {
     /** Wait-page JS delay after a transport error before retry (ms), until deadline. */
     public static final int WAIT_PAGE_POLL_ERROR_INTERVAL_MS = 2000;
 
-    /** Outcome of send → create (fail-closed when forceChallenge and challenge missing). */
+    /** Outcome of send → create (fail-closed when the challenge is missing). */
     public record CreateOutcome(
             int authAttemptId,
             @CheckForNull Integer challenge,
@@ -87,19 +87,17 @@ public final class EzkeyLabLoginSupport {
     /**
      * Creates an auth attempt after the operator clicked Send.
      *
-     * <p>Passes {@code forceChallenge} as Integration {@code challengeRequested}. When the response
-     * includes a challenge, it is returned for display. When forceChallenge is true and no
-     * challenge is returned, cancels the attempt (best effort) and fails closed.
+     * <p>Ezkey issues a challenge code with every attempt; it is returned for display. When none is
+     * returned, cancels the attempt (best effort) and fails closed.
      *
      * @param client Integration SDK client
      * @param userIdentifier Jenkins username / Integration userIdentifier
-     * @param forceChallenge realm setting — request a challenge and require one when true
-     * @return create outcome including optional challenge for display
+     * @return create outcome including the challenge to display
      * @throws EzkeyException on Integration API errors
-     * @throws ChallengeMissingException when forceChallenge and challenge missing
+     * @throws ChallengeMissingException when the response has no challenge
      */
     public static CreateOutcome createAfterConfirm(
-            @NonNull EzkeyClient client, @NonNull String userIdentifier, boolean forceChallenge)
+            @NonNull EzkeyClient client, @NonNull String userIdentifier)
             throws EzkeyException, ChallengeMissingException {
         Objects.requireNonNull(client, "client");
         Objects.requireNonNull(userIdentifier, "userIdentifier");
@@ -108,16 +106,14 @@ public final class EzkeyLabLoginSupport {
             throw new IllegalArgumentException("userIdentifier required");
         }
 
-        AuthAttemptCreateResponse created = client.createAuthAttemptByUserIdentifier(user, forceChallenge);
+        AuthAttemptCreateResponse created = client.createAuthAttemptByUserIdentifier(user);
         LOGGER.log(
                 Level.INFO,
-                "ezkey-lab Integration create ok authAttemptId={0} user={1} forceChallenge={2}",
-                new Object[] {
-                    created.authAttemptId(), EzkeySecurityRealm.sanitizeForLog(user), forceChallenge
-                });
+                "ezkey-lab Integration create ok authAttemptId={0} user={1}",
+                new Object[] {created.authAttemptId(), EzkeySecurityRealm.sanitizeForLog(user)});
 
         try {
-            return outcomeFromCreate(created, forceChallenge);
+            return outcomeFromCreate(created);
         } catch (ChallengeMissingException e) {
             bestEffortCancel(client, created.authAttemptId());
             throw e;
@@ -125,29 +121,18 @@ public final class EzkeyLabLoginSupport {
     }
 
     /**
-     * Challenge display / fail-closed policy after Integration create (matrix A/B/D).
-     *
-     * <ul>
-     *   <li>A — forceChallenge false, no challenge → OK, no code to display
-     *   <li>B — challenge non-null → display (regardless of forceChallenge)
-     *   <li>D — forceChallenge true, challenge null → fail closed
-     * </ul>
+     * Challenge display / fail-closed policy after Integration create.
      *
      * @param created Integration create response
-     * @param forceChallenge realm forceChallenge
      * @return outcome for the wait page
-     * @throws ChallengeMissingException when forceChallenge and challenge missing
+     * @throws ChallengeMissingException when the response has no challenge
      */
-    public static CreateOutcome outcomeFromCreate(
-            @NonNull AuthAttemptCreateResponse created, boolean forceChallenge)
+    public static CreateOutcome outcomeFromCreate(@NonNull AuthAttemptCreateResponse created)
             throws ChallengeMissingException {
         Objects.requireNonNull(created, "created");
         Integer challenge = created.authAttemptChallenge();
-        // Read the id on every path. The accessor is named authAttemptId, so CodeQL treats
-        // it as an authentication method. Calling it only inside the if below would look
-        // like the sign-in checkbox can skip that method.
         int attemptId = created.authAttemptId();
-        if (challenge == null && forceChallenge) {
+        if (challenge == null) {
             throw new ChallengeMissingException(attemptId);
         }
         return new CreateOutcome(attemptId, challenge, created.timeoutSeconds(), created.expiresAt());
@@ -187,7 +172,7 @@ public final class EzkeyLabLoginSupport {
     }
 
     /**
-     * Thrown when forceChallenge was set but create returned no challenge (fail closed).
+     * Thrown when create returned no challenge (fail closed).
      *
      * @since 2026
      */
@@ -199,7 +184,7 @@ public final class EzkeyLabLoginSupport {
          * @param authAttemptId attempt that was cancelled after missing challenge
          */
         public ChallengeMissingException(int authAttemptId) {
-            super("Integration API returned no challenge while forceChallenge=true; login denied");
+            super("Integration API returned no challenge; login denied");
             this.authAttemptId = authAttemptId;
         }
 

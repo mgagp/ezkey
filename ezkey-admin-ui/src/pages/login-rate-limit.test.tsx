@@ -59,7 +59,7 @@ function pendingLogin() {
     authAttemptId: 42,
     expiresAt: new Date(Date.now() + 180_000).toISOString(),
     waiterSecret: 'waiter-secret',
-    challengeCode: null,
+    challengeCode: 42,
     success: false,
     status: 'pending',
   };

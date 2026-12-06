@@ -44,7 +44,7 @@ Map the Admin UI or CLI passwordless auth DTOs (login, passwordless-wait, recove
 | DTO field | Domain concept | Transformation | Required | Notes |
 |-----------|----------------|----------------|----------|-------|
 | `username` | `Admin.username` lookup key | trim, lowercase comparison as configured | yes | — |
-| `challengeRequested` | Auth attempt challenge policy | boolean | yes | Controls single-call vs two-call mode. |
+| `challengeRequested` | — | ignored | no | Removed (#1649): every sign-in carries a code; an older client that sends it is ignored. |
 
 Login response (non-error):
 

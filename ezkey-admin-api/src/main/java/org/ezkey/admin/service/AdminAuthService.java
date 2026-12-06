@@ -67,24 +67,22 @@ import org.springframework.transaction.support.TransactionTemplate;
  * authentication system ("eating our own dogfood"). It eliminates passwords entirely, providing
  * superior security through device-bound credentials.
  *
- * <p><b>Authentication Modes:</b>
- *
- * <ul>
- *   <li><b>Single-call (no challenge):</b> Blocking wait for device approval
- *   <li><b>Two-call (with challenge):</b> Return challenge code, wait separately
- * </ul>
+ * <p><b>Two calls, always with a challenge code:</b> a login returns the code of the attempt it
+ * created, and {@code passwordless-wait} waits for the device. The person types the code on the
+ * device, which binds the approval to the screen that started the sign-in (#1648, ADR-0021).
  *
  * <p><b>Token Rotation:</b> When token rotation on login is enabled, this service deactivates all
  * existing active tokens for an administrator when they log in, ensuring only one active token
  * exists at any time.
  *
- * <p><b>Transactions:</b> no class-level {@code @Transactional}. A login or a {@code
- * passwordless-wait} runs its checks in one short transaction, waits for the device (or runs out
- * the decoy timer) outside any transaction, and issues the session in a second short transaction
- * that revalidates the administrator under {@code PESSIMISTIC_WRITE}. No JDBC connection is held
- * while a request waits, and no request holds one connection while it asks for a second: the
- * refusal audit, the decoy id and the new auth attempt are written after the lookup transaction has
- * committed (#1603; table in {@code docs/SECURITY_POSTURE.md} § Waits and database connections).
+ * <p><b>Transactions:</b> no class-level {@code @Transactional}. A login runs its checks in one
+ * short transaction. A {@code passwordless-wait} runs its checks in one short transaction, waits
+ * for the device (or runs out the decoy timer) outside any transaction, and issues the session in a
+ * second short transaction that revalidates the administrator under {@code PESSIMISTIC_WRITE}. No
+ * JDBC connection is held while a request waits, and no request holds one connection while it asks
+ * for a second: the refusal audit, the decoy id and the new auth attempt are written after the
+ * lookup transaction has committed (#1603; table in {@code docs/SECURITY_POSTURE.md} § Waits and
+ * database connections).
  *
  * <p><b>Project:</b> Ezkey - Open Source Cryptographic MFA Platform
  *
@@ -102,9 +100,6 @@ public class AdminAuthService {
 
   static final String EXPIRED_MESSAGE = "Authentication attempt expired - please try again";
   static final String TIMEOUT_MESSAGE = "No device response within timeout period";
-  static final String NON_BLOCKING_PENDING_MESSAGE =
-      "Waiting for device response. Poll /passwordless-wait with authAttemptId"
-          + " to complete authentication.";
 
   private final EzkeyAdminRepository adminRepository;
   private final AdminTokenRepository tokenRepository;
@@ -163,16 +158,11 @@ public class AdminAuthService {
    * <p>Exceptions thrown during authentication are handled by GlobalExceptionHandler and converted
    * to RFC 9457 ProblemDetail responses.
    *
-   * @param request the login request containing username and optional challenge flag
-   * @return AdminLoginResponseDto with authentication result (success only)
+   * @param request the login request containing the username
+   * @return the pending response, with the challenge code and the waiter secret
    * @throws AdminAuthenticationException if a later authentication state check fails (HTTP 401;
    *     generic message). Initial unknown/ineligible usernames receive an indistinguishable decoy
    *     pending response to prevent account enumeration (SEC-006).
-   * @throws AdminAuthenticationExpiredException if auth attempt expired (HTTP 400)
-   * @throws AdminAuthenticationRejectedException if device rejected (HTTP 400)
-   * @throws AdminChallengeMismatchException if the code entered on the device did not match (HTTP
-   *     400)
-   * @throws AdminAuthenticationTimeoutException if no device response (HTTP 408)
    */
   public AdminLoginResponseDto authenticate(AdminLoginRequestDto request) {
     return authenticate(request, _ -> {});
@@ -185,9 +175,9 @@ public class AdminAuthService {
    * decoyListener} receives the internal refusal reason first, so the caller can write an honest
    * audit entry instead of an MFA request (#1586 A10).
    *
-   * @param request the login request containing username and optional challenge flag
+   * @param request the login request containing the username
    * @param decoyListener receives the internal reason when the login gets the decoy
-   * @return AdminLoginResponseDto with authentication result
+   * @return the pending response, with the challenge code and the waiter secret
    */
   public AdminLoginResponseDto authenticate(
       AdminLoginRequestDto request, Consumer<String> decoyListener) {
@@ -203,42 +193,29 @@ public class AdminAuthService {
    *
    * <ol>
    *   <li>Validate username and passwordless eligibility
-   *   <li>Create auth attempt internally
-   *   <li>Branch based on challenge requirement and nonBlocking flag:
-   *       <ul>
-   *         <li><b>Challenge required (any mode):</b> Return immediately with challenge code
-   *             (non-blocking)
-   *         <li><b>No challenge + nonBlocking=true:</b> Return immediately with authAttemptId for
-   *             client polling (enables countdown timer in TUI)
-   *         <li><b>No challenge + nonBlocking=false/null:</b> Block and wait for device response
-   *       </ul>
-   *   <li>Issue bearer token on approval
+   *   <li>Create an auth attempt with a challenge code
+   *   <li>Return the code, the attempt id and the waiter secret at once; the client then calls
+   *       {@code passwordless-wait}, which issues the bearer token on approval
    * </ol>
    *
-   * <p><b>Security:</b> This provides superior security compared to passwords:
+   * <p><b>Security:</b>
    *
    * <ul>
    *   <li>No password to steal or guess
-   *   <li>Phishing resistant (cryptographic signatures)
    *   <li>Device-bound credentials
+   *   <li>The code typed on the device ties the approval to the screen that started the sign-in; it
+   *       is not origin binding, so a real-time phishing proxy stays possible (ADR-0021)
    *   <li>Optional local device confirmation in the enrolled app; not server-attested
    * </ul>
    *
    * <p>Runs inside the caller's short transaction, which only reads, and returns the rest of the
    * login, which the caller runs after that transaction has ended: the refusal audit and the decoy,
-   * or the new auth attempt, each in its own short transaction, then the pending response or the
-   * blocking wait. No connection is held while it waits, and none while another is requested.
+   * or the new auth attempt, each in its own short transaction. No connection is held while another
+   * is requested.
    *
-   * @param request the login request with username, optional challenge flag, and optional
-   *     nonBlocking flag
-   * @return the rest of the login: a pending response, or the blocking wait
-   * @throws AdminAuthenticationException if a later authentication state check fails (HTTP 401).
-   *     Unknown, inactive, and otherwise ineligible usernames receive a decoy pending response.
-   * @throws AdminAuthenticationExpiredException if auth expired (HTTP 400)
-   * @throws AdminAuthenticationRejectedException if device rejected (HTTP 400)
-   * @throws AdminChallengeMismatchException if the code entered on the device did not match (HTTP
-   *     400)
-   * @throws AdminAuthenticationTimeoutException if timeout (HTTP 408)
+   * @param request the login request with the username
+   * @param decoyListener receives the internal reason when the login gets the decoy
+   * @return the rest of the login: the pending response
    * @since 2025
    */
   private Supplier<AdminLoginResponseDto> authenticatePasswordless(
@@ -278,99 +255,51 @@ public class AdminAuthService {
     }
 
     // 2. The attempt is created after this transaction has committed, so the login never holds a
-    // connection while it asks for another (#1603 N3). Apply OR logic: challenge required if the
-    // database demands it OR the client requests it, so admin.getChallengeRequired() wins.
-    boolean challengeRequested =
-        admin.getChallengeRequired() || Boolean.TRUE.equals(request.challengeRequested());
+    // connection while it asks for another (#1603 N3).
     Integer enrollmentId = admin.getEnrollment().getEnrollmentId();
-    return () -> startRealAttempt(admin, enrollmentId, challengeRequested, request);
+    return () -> startRealAttempt(enrollmentId);
   }
 
   /**
    * Creates the auth attempt of an eligible administrator, outside any transaction of the caller,
-   * and returns the pending response or runs the blocking wait.
+   * and returns the pending response.
    *
-   * @param admin the administrator resolved by the lookup (detached)
+   * <p>Every sign-in carries a code, whatever the request or the stored administrator and
+   * enrollment flags say, and the code returned is the one of the attempt just created (#1648).
+   *
    * @param enrollmentId the administrator's bound enrollment
-   * @param challengeRequested whether the attempt carries a challenge code
-   * @param request the login request
-   * @return the pending response, or the session after a blocking wait
+   * @return the pending response
    */
-  private AdminLoginResponseDto startRealAttempt(
-      EzkeyAdmin admin,
-      Integer enrollmentId,
-      boolean challengeRequested,
-      AdminLoginRequestDto request) {
+  private AdminLoginResponseDto startRealAttempt(Integer enrollmentId) {
+    String waiterSecret = generateWaiterSecret();
+
     AuthAttemptCreateRequest attemptReq = new AuthAttemptCreateRequest();
     attemptReq.setEnrollmentId(enrollmentId);
-    attemptReq.setChallengeRequested(challengeRequested);
-
-    String waiterSecret = null;
-    if (challengeRequested || Boolean.TRUE.equals(request.nonBlocking())) {
-      waiterSecret = generateWaiterSecret();
-      String waiterSecretHash = SensitiveDataHasher.sha256Hex(waiterSecret);
-      attemptReq.setWaiterSecretHash(waiterSecretHash);
-    }
+    attemptReq.setWaiterSecretHash(SensitiveDataHasher.sha256Hex(waiterSecret));
 
     AuthAttemptCreateResponse attemptResponse = authAttemptTxHelper.createAuthAttempt(attemptReq);
+    Integer challengeCode = attemptResponse.getAuthAttemptChallenge();
+    if (challengeCode == null) {
+      logger.error(
+          "❌ Challenge not generated for authAttemptId: {}", attemptResponse.getAuthAttemptId());
+      throw new IllegalStateException("Challenge code not generated");
+    }
 
     logger.info(
-        "🔐 Passwordless auth attempt created (ID: {}, challenge: {})",
+        "🔐 Passwordless auth attempt created (ID: {})", attemptResponse.getAuthAttemptId());
+
+    return pendingResponse(
         attemptResponse.getAuthAttemptId(),
-        challengeRequested);
-
-    // 3. Branch based on challenge requirement and nonBlocking flag
-    // Challenge mode is always non-blocking (immediate return with challenge code)
-    // Non-challenge mode can be:
-    // - blocking (wait for response) or
-    // - non-blocking (return with authAttemptId) if nonBlocking=true
-    if (challengeRequested) {
-      // CHALLENGE MODE: Return immediately with challenge info (non-blocking)
-      Integer challengeCode = attemptResponse.getAuthAttemptChallenge();
-
-      if (challengeCode == null) {
-        logger.error(
-            "❌ Challenge requested but not generated for authAttemptId: {}",
-            attemptResponse.getAuthAttemptId());
-        throw new IllegalStateException("Challenge code not generated");
-      }
-
-      logger.info(
-          "📋 Passwordless with challenge: returning auth attempt info (ID: {})",
-          attemptResponse.getAuthAttemptId());
-
-      return pendingResponse(
-          attemptResponse.getAuthAttemptId(),
-          challengeCode,
-          attemptResponse.getExpiresAt(),
-          waiterSecret);
-    } else if (Boolean.TRUE.equals(request.nonBlocking())) {
-      // NO CHALLENGE + NON-BLOCKING MODE: Return immediately with authAttemptId
-      // Client will poll /passwordless-wait and display countdown based on expiresAt
-      logger.info(
-          "📋 Passwordless (no challenge, non-blocking): returning auth attempt info"
-              + " for polling");
-
-      return pendingResponse(
-          attemptResponse.getAuthAttemptId(), null, attemptResponse.getExpiresAt(), waiterSecret);
-    } else {
-      // NO CHALLENGE + BLOCKING MODE: Block and wait (original behavior, backward
-      // compatible)
-      logger.info("⏳ Passwordless (no challenge): waiting for device response...");
-
-      AuthAttemptWaitRequest waitReq =
-          AdminAuthAttemptWaitRequestFactory.forNewAttempt(attemptResponse.getTimeoutSeconds());
-      return awaitDevice(
-          admin, attemptResponse.getAuthAttemptId(), waitReq, "blocking", null, null);
-    }
+        challengeCode,
+        attemptResponse.getExpiresAt(),
+        waiterSecret);
   }
 
   /**
-   * Waits for passwordless authentication completion (two-step flow).
+   * Waits for passwordless authentication completion (second call).
    *
-   * <p>Supports challenge mode (validates {@code challengeCode} against the stored challenge to
-   * prevent enumeration) and non-blocking mode ({@code challengeCode} null). Requires a valid
-   * {@code waiterSecret} issued exclusively to the client that initiated login, and enforces
+   * <p>Validates {@code challengeCode} against the stored challenge, requires a valid {@code
+   * waiterSecret} issued exclusively to the client that initiated login, and enforces
    * single-issuance atomic CAS on {@code sessionIssuedAt}. Uses a wait window aligned with the
    * persisted attempt expiry (see {@link AdminAuthAttemptWaitRequestFactory}).
    *
@@ -378,19 +307,20 @@ public class AdminAuthService {
    * the session issuance in a second short transaction.
    *
    * @param authAttemptId the authentication attempt ID
-   * @param challengeCode the challenge code from the login response when challenge mode; null for
-   *     non-blocking flow
+   * @param challengeCode the challenge code from the login response
    * @param waiterSecret the one-time waiter secret capability received at login
    * @return authentication response with token on success
    * @throws AdminAuthenticationException if auth attempt is not found, already consumed, waiter
    *     secret is missing or invalid, or challenge code does not match
+   * @throws AdminAuthenticationExpiredException if the attempt was superseded or expired (HTTP 400)
+   * @throws AdminAuthenticationRejectedException if the device rejected (HTTP 400)
+   * @throws AdminChallengeMismatchException if the code entered on the device did not match (HTTP
+   *     400)
+   * @throws AdminAuthenticationTimeoutException if no device response within the window (HTTP 408)
    */
   public AdminLoginResponseDto waitForPasswordlessAuth(
       Integer authAttemptId, Integer challengeCode, String waiterSecret) {
-    logger.info(
-        "⏳ Waiting for passwordless auth completion (authAttemptId: {}, hasChallenge: {})",
-        authAttemptId,
-        challengeCode != null);
+    logger.info("⏳ Waiting for passwordless auth completion (authAttemptId: {})", authAttemptId);
     return inTransaction(() -> prepareWait(authAttemptId, challengeCode, waiterSecret)).get();
   }
 
@@ -398,7 +328,7 @@ public class AdminAuthService {
    * Checks a {@code passwordless-wait} request inside the caller's short transaction.
    *
    * @param authAttemptId the authentication attempt ID
-   * @param challengeCode the challenge code from the login response, or null
+   * @param challengeCode the challenge code from the login response
    * @param waiterSecret the one-time waiter secret capability received at login
    * @return the wait to run after that transaction has ended (real or decoy)
    * @throws AdminAuthenticationException if the waiter secret or the challenge code is invalid, or
@@ -420,32 +350,15 @@ public class AdminAuthService {
       throw new AdminAuthenticationException("Authentication failed");
     }
 
-    // 4. SECURITY: Enforce challenge requirement from persisted auth attempt state.
-    // If an attempt has a stored challenge, clients must provide a matching challengeCode.
+    // 4. SECURITY: the code of the persisted attempt is required. Every admin sign-in attempt has
+    // one, so an attempt without a code is refused too (fail-closed).
     Integer persistedChallenge = authAttempt.getAuthAttemptChallenge();
-    if (persistedChallenge != null) {
-      if (challengeCode == null) {
-        logger.warn(
-            "❌ Missing challenge code for challenge-backed authAttemptId: {}"
-                + " (enumeration attack detected)",
-            authAttemptId);
-        throw invalidChallengeCode();
-      }
-      if (!challengeCode.equals(persistedChallenge)) {
-        logger.warn(
-            "❌ Invalid challenge code for authAttemptId: {} (enumeration attack detected)",
-            authAttemptId);
-        throw invalidChallengeCode();
-      }
-      logger.debug("✅ Challenge code verified for authAttemptId: {}", authAttemptId);
-    } else if (challengeCode != null) {
+    if (challengeCode == null || !challengeCode.equals(persistedChallenge)) {
       logger.warn(
-          "❌ Unexpected challenge code for non-challenge authAttemptId: {}"
-              + " (enumeration attack detected)",
+          "❌ Missing or invalid challenge code for authAttemptId: {} (enumeration attack"
+              + " detected)",
           authAttemptId);
       throw invalidChallengeCode();
-    } else {
-      logger.debug("ℹ️ No challenge code (non-blocking flow) for authAttemptId: {}", authAttemptId);
     }
 
     // 5. Get admin from enrollment
@@ -475,10 +388,9 @@ public class AdminAuthService {
     // 6. Wait for device response (timeout aligned with persisted expiresAt, capped at 300s)
     AuthAttemptWaitRequest waitReq =
         AdminAuthAttemptWaitRequestFactory.forLoadedAttempt(authAttempt);
-    String flowType = challengeCode != null ? "challenge" : "non-blocking";
     Integer tenantId = scopedTenantId;
     String tenantName = scopedTenantName;
-    return () -> awaitDevice(admin, authAttemptId, waitReq, flowType, tenantId, tenantName);
+    return () -> awaitDevice(admin, authAttemptId, waitReq, tenantId, tenantName);
   }
 
   /**
@@ -512,7 +424,6 @@ public class AdminAuthService {
    * @param admin the administrator resolved before the wait (detached)
    * @param authAttemptId the attempt to wait on
    * @param waitReq the wait window
-   * @param flowType "blocking", "challenge" or "non-blocking", for the logs
    * @param scopedTenantId tenant id resolved before the wait, or null
    * @param scopedTenantName tenant display name resolved before the wait, or null
    * @return the login response with the bearer token
@@ -526,7 +437,6 @@ public class AdminAuthService {
       EzkeyAdmin admin,
       Integer authAttemptId,
       AuthAttemptWaitRequest waitReq,
-      String flowType,
       Integer scopedTenantId,
       String scopedTenantName) {
     AuthAttemptWaitResponse waitResp = authAttemptService.waitForResponse(authAttemptId, waitReq);
@@ -535,12 +445,7 @@ public class AdminAuthService {
     if ("ACCEPTED".equals(status)) {
       return inTransaction(() ->
           issueSession(
-              admin,
-              authAttemptId,
-              flowType,
-              waitResp.getWaitDuration(),
-              scopedTenantId,
-              scopedTenantName));
+              admin, authAttemptId, waitResp.getWaitDuration(), scopedTenantId, scopedTenantName));
     } else if ("REJECTED".equals(status)) {
       logger.warn("❌ Passwordless auth rejected by device for admin: {}", admin.getUsername());
       throw new AdminAuthenticationRejectedException("Device rejected the authentication request");
@@ -577,7 +482,6 @@ public class AdminAuthService {
    *
    * @param admin the administrator resolved before the wait (detached)
    * @param authAttemptId the accepted attempt
-   * @param flowType "blocking", "challenge" or "non-blocking", for the logs
    * @param waitDuration seconds waited, for the logs
    * @param scopedTenantId tenant id resolved before the wait, or null
    * @param scopedTenantName tenant display name resolved before the wait, or null
@@ -588,7 +492,6 @@ public class AdminAuthService {
   private AdminLoginResponseDto issueSession(
       EzkeyAdmin admin,
       Integer authAttemptId,
-      String flowType,
       Integer waitDuration,
       Integer scopedTenantId,
       String scopedTenantName) {
@@ -604,8 +507,7 @@ public class AdminAuthService {
     updateLastLogin(current);
 
     logger.info(
-        "✅ Passwordless auth ({} flow) successful for admin: {} after {}s",
-        flowType,
+        "✅ Passwordless auth successful for admin: {} after {}s",
         current.getUsername(),
         waitDuration);
 
@@ -955,29 +857,21 @@ public class AdminAuthService {
   }
 
   /**
-   * Answers a login refused before MFA with the decoy (SEC-006, #1586 A).
-   *
-   * <p>Challenge and non-blocking logins get a pending response built by {@link #pendingResponse}
-   * like a real one. A blocking login waits like an attempt nobody answers and ends with the same
-   * exception as a real one.
+   * Answers a login refused before MFA with the decoy (SEC-006, #1586 A): a pending response built
+   * by {@link #pendingResponse} like a real one, with a code like every real one (#1648).
    *
    * @param request the login request
    * @param decoyListener receives the internal reason before the client is answered
    * @param reason internal refusal reason, for the audit log only
    * @return the rest of the login, which the caller runs after its transaction has ended, like the
    *     real one: the listener (the refusal audit writes in its own transaction), the decoy id
-   *     reserved in a short transaction, then the pending decoy response or the decoy wait
+   *     reserved in a short transaction, then the pending decoy response
    */
   private Supplier<AdminLoginResponseDto> decoy(
       AdminLoginRequestDto request, Consumer<String> decoyListener, String reason) {
     return () -> {
       decoyListener.accept(reason);
-      boolean challengeRequested = Boolean.TRUE.equals(request.challengeRequested());
-      AdminLoginDecoy.Issued issued =
-          inTransaction(() -> loginDecoy.issue(request.username(), challengeRequested));
-      if (!challengeRequested && !Boolean.TRUE.equals(request.nonBlocking())) {
-        throw decoyOutcomeException(loginDecoy.awaitUnanswered(issued));
-      }
+      AdminLoginDecoy.Issued issued = inTransaction(() -> loginDecoy.issue(request.username()));
       return pendingResponse(
           issued.authAttemptId(),
           issued.challengeCode(),
@@ -1006,11 +900,9 @@ public class AdminAuthService {
   private static AdminLoginResponseDto pendingResponse(
       Integer authAttemptId, Integer challengeCode, OffsetDateTime expiresAt, String waiterSecret) {
     String message =
-        challengeCode != null
-            ? "Challenge verification required. Enter code "
-                + challengeCode
-                + " on your device, then call /passwordless-wait."
-            : NON_BLOCKING_PENDING_MESSAGE;
+        "Challenge verification required. Enter code "
+            + challengeCode
+            + " on your device, then call /passwordless-wait.";
     return AdminLoginResponseDto.pendingPasswordless(
         authAttemptId, challengeCode, null, null, message, expiresAt, waiterSecret);
   }

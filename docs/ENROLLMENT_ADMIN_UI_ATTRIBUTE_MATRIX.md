@@ -14,7 +14,6 @@ This document maps fields persisted on `ezkey_enrollment` to how they are expose
 | `enrollment_challenge`                       | Yes       | Yes                   | No                 | Binding challenge; not arbitrary editable          |
 | `enrollment_proof_token` (encrypted)         | Yes       | Yes (masked UI)       | No                 | Sensitive; recovery/admin reset regenerates        |
 | `enrollment_proof_token_hash`                | Yes       | No                    | No                 | Internal                                           |
-| `auth_attempt_challenge_required`            | Yes       | Yes                   | Yes                | Policy per enrollment                              |
 | `integration_private_key` (encrypted)        | Yes       | No                    | No                 | Never exposed                                      |
 | `integration_public_key`                     | Yes       | Yes                   | No                 | Cryptographic binding                              |
 | `device_public_key`                          | Yes       | Yes                   | No                 | Change implies rebind; revoke + create new enrollment |

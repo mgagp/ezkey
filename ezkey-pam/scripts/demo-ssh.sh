@@ -41,7 +41,7 @@ done
 
 if [ -z "${digits}" ]; then
   echo "SSH prompt did not show challenge digits. Approval needs them." >&2
-  echo "The demo conf requests a challenge (challenge_requested=true, #995)." >&2
+  echo "Every attempt carries a challenge code; check the Integration API." >&2
   kill "${SSH_PID}" 2>/dev/null || true
   wait "${SSH_PID}" 2>/dev/null || true
   exit 1

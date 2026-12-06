@@ -43,7 +43,7 @@ import java.time.OffsetDateTime;
  * @param username Administrator username
  * @param expiresAt Expiration timestamp (UTC)
  * @param authAttemptId Authentication attempt ID for two-step flow
- * @param challengeCode 6-digit challenge code for device verification
+ * @param challengeCode Challenge code the person types on the device (pending responses)
  * @param adminId Administrator ID for the authenticated session
  * @param tenantId Tenant scope ID when administrator is tenant- or integration-scoped
  * @param tenantName Tenant display name when scoped; null for global administrators
@@ -92,7 +92,11 @@ public record AdminLoginResponseDto(
         OffsetDateTime expiresAt,
     @Schema(description = "Authentication attempt ID for two-step flow", example = "123")
         Integer authAttemptId,
-    @Schema(description = "6-digit challenge code for device verification", example = "654321")
+    @Schema(
+            description =
+                "Challenge code the person types on the enrolled device; present when status is"
+                    + " pending",
+            example = "42")
         Integer challengeCode,
     @Schema(description = "Administrator ID for the authenticated session", example = "2")
         Integer adminId,
@@ -171,7 +175,7 @@ public record AdminLoginResponseDto(
    * Factory method for passwordless pending response (two-step flow).
    *
    * @param authAttemptId the authentication attempt ID
-   * @param challengeCode the 6-digit challenge code
+   * @param challengeCode the challenge code
    * @param username the administrator username
    * @param adminType the administrator type
    * @param message the instruction message

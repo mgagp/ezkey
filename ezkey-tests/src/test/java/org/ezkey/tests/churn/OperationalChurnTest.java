@@ -210,7 +210,7 @@ public class OperationalChurnTest extends AbstractSecurityTest {
       Integer integrationId, String tenantAdminToken) {
     configureForAdminApi(dockerStackConfig);
     Integer enrollmentId =
-        testDataFactory.createEnrollment(integrationId, "Test Device", false, tenantAdminToken);
+        testDataFactory.createEnrollment(integrationId, "Test Device", tenantAdminToken);
 
     Response enrollmentResponse =
         given()
@@ -272,8 +272,10 @@ public class OperationalChurnTest extends AbstractSecurityTest {
 
   private void runFullAuthAttempt(EnrollmentDeviceContext ctx, String tenantAdminToken) {
     configureForAdminApi(dockerStackConfig);
-    Integer authAttemptId =
-        testDataFactory.createAuthAttempt(ctx.enrollmentId(), false, tenantAdminToken);
+    Integer authAttemptId = testDataFactory.createAuthAttempt(ctx.enrollmentId(), tenantAdminToken);
+
+    Integer challengeCode =
+        testDataFactory.readAuthAttemptChallenge(authAttemptId, tenantAdminToken);
 
     String deviceProofToken = cryptoApiClient.generateProofToken();
     String deviceProofTokenSigned =
@@ -312,6 +314,7 @@ public class OperationalChurnTest extends AbstractSecurityTest {
     respondRequest.put("authAttemptId", authAttemptId);
     respondRequest.put("authAttemptAccepted", true);
     respondRequest.put("authAttemptProofTokenSignedByDevice", authSignature);
+    respondRequest.put("authAttemptChallengeResponse", challengeCode);
 
     Response respondResponse =
         given()

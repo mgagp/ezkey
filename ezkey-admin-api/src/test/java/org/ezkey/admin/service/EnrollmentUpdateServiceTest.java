@@ -72,7 +72,6 @@ class EnrollmentUpdateServiceTest {
     enrollment.setActive(true);
     enrollment.setVersion(0L);
     enrollment.setContactEmail("original@example.com");
-    enrollment.setAuthAttemptChallengeRequired(false);
     enrollment.setRevokedAt(null);
   }
 
@@ -96,20 +95,19 @@ class EnrollmentUpdateServiceTest {
 
     EnrollmentUpdateRequestDto request =
         new EnrollmentUpdateRequestDto(
-            0L, "New Name", "new@example.com", null, null, true, null, null, null);
+            0L, "New Name", "new@example.com", null, null, null, null, null);
 
     EnrollmentUpdateOutcome outcome = enrollmentUpdateService.updateEnrollment(1, request);
 
     assertThat(outcome.enrollment().getEnrollmentName()).isEqualTo("New Name");
     assertThat(outcome.enrollment().getContactEmail()).isEqualTo("new@example.com");
-    assertThat(outcome.enrollment().getAuthAttemptChallengeRequired()).isTrue();
 
     JsonNode root = objectMapper.readTree(outcome.auditEventDetailsJson());
     assertThat(root.get("enrollment_id").asInt()).isEqualTo(1);
     assertThat(root.get("integration_id").asInt()).isEqualTo(10);
     JsonNode changes = root.get("changes");
     assertThat(changes.isArray()).isTrue();
-    assertThat(changes.size()).isEqualTo(3);
+    assertThat(changes.size()).isEqualTo(2);
     assertThat(changeForField(changes, "enrollmentName").path("previous").asString())
         .isEqualTo("Original Name");
     assertThat(changeForField(changes, "enrollmentName").path("new").asString())
@@ -118,10 +116,6 @@ class EnrollmentUpdateServiceTest {
         .isEqualTo("original@example.com");
     assertThat(changeForField(changes, "contactEmail").path("new").asString())
         .isEqualTo("new@example.com");
-    assertThat(changeForField(changes, "authAttemptChallengeRequired").get("previous").asBoolean())
-        .isFalse();
-    assertThat(changeForField(changes, "authAttemptChallengeRequired").get("new").asBoolean())
-        .isTrue();
     verify(enrollmentRepository).save(enrollment);
   }
 
@@ -132,7 +126,7 @@ class EnrollmentUpdateServiceTest {
     when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(i -> i.getArgument(0));
 
     EnrollmentUpdateRequestDto request =
-        new EnrollmentUpdateRequestDto(0L, null, null, null, null, null, "app-user-99", null, null);
+        new EnrollmentUpdateRequestDto(0L, null, null, null, null, "app-user-99", null, null);
 
     EnrollmentUpdateOutcome outcome = enrollmentUpdateService.updateEnrollment(1, request);
 
@@ -154,7 +148,7 @@ class EnrollmentUpdateServiceTest {
     when(enrollmentRepository.findById(1)).thenReturn(Optional.of(enrollment));
 
     EnrollmentUpdateRequestDto request =
-        new EnrollmentUpdateRequestDto(99L, "New Name", null, null, null, null, null, null, null);
+        new EnrollmentUpdateRequestDto(99L, "New Name", null, null, null, null, null, null);
 
     assertThatThrownBy(() -> enrollmentUpdateService.updateEnrollment(1, request))
         .isInstanceOf(ObjectOptimisticLockingFailureException.class);
@@ -167,7 +161,7 @@ class EnrollmentUpdateServiceTest {
     when(enrollmentRepository.findById(999)).thenReturn(Optional.empty());
 
     EnrollmentUpdateRequestDto request =
-        new EnrollmentUpdateRequestDto(null, "New Name", null, null, null, null, null, null, null);
+        new EnrollmentUpdateRequestDto(null, "New Name", null, null, null, null, null, null);
 
     assertThatThrownBy(() -> enrollmentUpdateService.updateEnrollment(999, request))
         .isInstanceOf(ResourceNotFoundException.class)
@@ -182,7 +176,7 @@ class EnrollmentUpdateServiceTest {
     when(enrollmentRepository.findById(1)).thenReturn(Optional.of(enrollment));
 
     EnrollmentUpdateRequestDto request =
-        new EnrollmentUpdateRequestDto(0L, "New Name", null, null, null, null, null, null, null);
+        new EnrollmentUpdateRequestDto(0L, "New Name", null, null, null, null, null, null);
 
     assertThatThrownBy(() -> enrollmentUpdateService.updateEnrollment(1, request))
         .isInstanceOf(IllegalArgumentException.class)
@@ -196,7 +190,7 @@ class EnrollmentUpdateServiceTest {
     when(enrollmentRepository.findById(1)).thenReturn(Optional.of(enrollment));
 
     EnrollmentUpdateRequestDto request =
-        new EnrollmentUpdateRequestDto(0L, "New Name", null, null, null, null, null, null, null);
+        new EnrollmentUpdateRequestDto(0L, "New Name", null, null, null, null, null, null);
 
     assertThatThrownBy(() -> enrollmentUpdateService.updateEnrollment(1, request))
         .isInstanceOf(IllegalArgumentException.class)
@@ -214,8 +208,7 @@ class EnrollmentUpdateServiceTest {
         .thenReturn(List.of(other));
 
     EnrollmentUpdateRequestDto request =
-        new EnrollmentUpdateRequestDto(
-            0L, "Existing Name", null, null, null, null, null, null, null);
+        new EnrollmentUpdateRequestDto(0L, "Existing Name", null, null, null, null, null, null);
 
     assertThatThrownBy(() -> enrollmentUpdateService.updateEnrollment(1, request))
         .isInstanceOf(IllegalArgumentException.class)
@@ -229,7 +222,7 @@ class EnrollmentUpdateServiceTest {
     OffsetDateTime past = OffsetDateTime.now().minusDays(1);
 
     EnrollmentUpdateRequestDto request =
-        new EnrollmentUpdateRequestDto(0L, null, null, null, past, null, null, null, null);
+        new EnrollmentUpdateRequestDto(0L, null, null, null, past, null, null, null);
 
     assertThatThrownBy(() -> enrollmentUpdateService.updateEnrollment(1, request))
         .isInstanceOf(IllegalArgumentException.class)
@@ -243,7 +236,7 @@ class EnrollmentUpdateServiceTest {
     when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(i -> i.getArgument(0));
 
     EnrollmentUpdateRequestDto request =
-        new EnrollmentUpdateRequestDto(0L, null, null, null, null, null, null, true, null);
+        new EnrollmentUpdateRequestDto(0L, null, null, null, null, null, true, null);
 
     EnrollmentUpdateOutcome outcome = enrollmentUpdateService.updateEnrollment(1, request);
 
@@ -264,7 +257,7 @@ class EnrollmentUpdateServiceTest {
     when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(i -> i.getArgument(0));
 
     EnrollmentUpdateRequestDto request =
-        new EnrollmentUpdateRequestDto(0L, null, null, null, null, null, null, null, true);
+        new EnrollmentUpdateRequestDto(0L, null, null, null, null, null, null, true);
 
     EnrollmentUpdateOutcome outcome = enrollmentUpdateService.updateEnrollment(1, request);
 
@@ -282,8 +275,7 @@ class EnrollmentUpdateServiceTest {
     when(enrollmentRepository.findById(1)).thenReturn(Optional.of(enrollment));
 
     EnrollmentUpdateRequestDto request =
-        new EnrollmentUpdateRequestDto(
-            0L, null, "not-an-email", null, null, null, null, null, null);
+        new EnrollmentUpdateRequestDto(0L, null, "not-an-email", null, null, null, null, null);
 
     assertThatThrownBy(() -> enrollmentUpdateService.updateEnrollment(1, request))
         .isInstanceOf(IllegalArgumentException.class)
@@ -303,7 +295,7 @@ class EnrollmentUpdateServiceTest {
 
     EnrollmentUpdateRequestDto request =
         new EnrollmentUpdateRequestDto(
-            0L, null, " alice@example.com ", null, null, null, null, null, null);
+            0L, null, " alice@example.com ", null, null, null, null, null);
 
     EnrollmentUpdateOutcome outcome = enrollmentUpdateService.updateEnrollment(1, request);
 
@@ -326,8 +318,7 @@ class EnrollmentUpdateServiceTest {
     when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(i -> i.getArgument(0));
 
     EnrollmentUpdateRequestDto request =
-        new EnrollmentUpdateRequestDto(
-            0L, null, "alice@example.com", null, null, null, null, null, null);
+        new EnrollmentUpdateRequestDto(0L, null, "alice@example.com", null, null, null, null, null);
 
     assertThat(enrollmentUpdateService.updateEnrollment(1, request).enrollment().getContactEmail())
         .isEqualTo("alice@example.com");
@@ -341,8 +332,7 @@ class EnrollmentUpdateServiceTest {
     when(enrollmentRepository.findById(1)).thenReturn(Optional.of(enrollment));
 
     EnrollmentUpdateRequestDto request =
-        new EnrollmentUpdateRequestDto(
-            0L, null, "alice@example.com", null, null, null, null, null, null);
+        new EnrollmentUpdateRequestDto(0L, null, "alice@example.com", null, null, null, null, null);
 
     assertThatThrownBy(() -> enrollmentUpdateService.updateEnrollment(1, request))
         .isInstanceOf(IllegalArgumentException.class)
@@ -358,7 +348,7 @@ class EnrollmentUpdateServiceTest {
     when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(i -> i.getArgument(0));
 
     EnrollmentUpdateRequestDto request =
-        new EnrollmentUpdateRequestDto(0L, null, null, null, null, null, null, true, null);
+        new EnrollmentUpdateRequestDto(0L, null, null, null, null, null, true, null);
 
     assertThat(enrollmentUpdateService.updateEnrollment(1, request).enrollment().getContactEmail())
         .isNull();
@@ -373,14 +363,12 @@ class EnrollmentUpdateServiceTest {
     List<EnrollmentUpdateRequestDto> requests =
         List.of(
             new EnrollmentUpdateRequestDto(
-                0L, "New", "a@example.com", null, null, null, null, null, null),
+                0L, "New", "a@example.com", null, null, null, null, null),
+            new EnrollmentUpdateRequestDto(0L, null, null, "+15145551234", null, null, null, null),
             new EnrollmentUpdateRequestDto(
-                0L, null, null, "+15145551234", null, null, null, null, null),
-            new EnrollmentUpdateRequestDto(
-                0L, null, null, null, OffsetDateTime.now().plusDays(1), null, null, null, null),
-            new EnrollmentUpdateRequestDto(0L, null, null, null, null, true, null, null, null),
-            new EnrollmentUpdateRequestDto(0L, null, null, null, null, null, "user-1", null, null),
-            new EnrollmentUpdateRequestDto(0L, null, null, null, null, null, null, null, true));
+                0L, null, null, null, OffsetDateTime.now().plusDays(1), null, null, null),
+            new EnrollmentUpdateRequestDto(0L, null, null, null, null, "user-1", null, null),
+            new EnrollmentUpdateRequestDto(0L, null, null, null, null, null, null, true));
 
     for (EnrollmentUpdateRequestDto request : requests) {
       assertThatThrownBy(() -> enrollmentUpdateService.updateEnrollment(1, request))
@@ -398,8 +386,7 @@ class EnrollmentUpdateServiceTest {
     when(enrollmentRepository.findById(1)).thenReturn(Optional.of(enrollment));
 
     EnrollmentUpdateRequestDto request =
-        new EnrollmentUpdateRequestDto(
-            0L, null, "not-an-email", null, null, null, null, null, null);
+        new EnrollmentUpdateRequestDto(0L, null, "not-an-email", null, null, null, null, null);
 
     assertThatThrownBy(() -> enrollmentUpdateService.updateEnrollment(1, request))
         .isInstanceOf(IllegalArgumentException.class)
@@ -418,8 +405,7 @@ class EnrollmentUpdateServiceTest {
     when(enrollmentRepository.findById(1)).thenReturn(Optional.of(enrollment));
 
     EnrollmentUpdateRequestDto request =
-        new EnrollmentUpdateRequestDto(
-            0L, null, "a@example.com", null, null, null, null, null, null);
+        new EnrollmentUpdateRequestDto(0L, null, "a@example.com", null, null, null, null, null);
 
     assertThatThrownBy(() -> enrollmentUpdateService.updateEnrollment(1, request))
         .isInstanceOf(IllegalArgumentException.class);
@@ -445,7 +431,7 @@ class EnrollmentUpdateServiceTest {
     onSystemIntegration();
     EnrollmentUpdateRequestDto request =
         new EnrollmentUpdateRequestDto(
-            0L, null, "someone@example.com", null, null, null, null, null, null);
+            0L, null, "someone@example.com", null, null, null, null, null);
 
     assertThatThrownBy(() -> enrollmentUpdateService.updateEnrollment(1, request))
         .isInstanceOf(AdminEnrollmentOperationException.class);
@@ -460,7 +446,7 @@ class EnrollmentUpdateServiceTest {
     when(enrollmentRepository.findById(1)).thenReturn(Optional.of(enrollment));
     onSystemIntegration();
     EnrollmentUpdateRequestDto request =
-        new EnrollmentUpdateRequestDto(0L, null, null, null, null, null, null, true, null);
+        new EnrollmentUpdateRequestDto(0L, null, null, null, null, null, true, null);
 
     assertThatThrownBy(() -> enrollmentUpdateService.updateEnrollment(1, request))
         .isInstanceOf(AdminEnrollmentOperationException.class);
@@ -474,7 +460,7 @@ class EnrollmentUpdateServiceTest {
     onSystemIntegration();
     EnrollmentUpdateRequestDto request =
         new EnrollmentUpdateRequestDto(
-            0L, "Renamed", "someone@example.com", null, null, null, null, null, null);
+            0L, "Renamed", "someone@example.com", null, null, null, null, null);
 
     assertThatThrownBy(() -> enrollmentUpdateService.updateEnrollment(1, request))
         .isInstanceOf(AdminEnrollmentOperationException.class);
@@ -491,7 +477,7 @@ class EnrollmentUpdateServiceTest {
         .thenReturn(Collections.emptyList());
     when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(inv -> inv.getArgument(0));
     EnrollmentUpdateRequestDto request =
-        new EnrollmentUpdateRequestDto(0L, "Renamed", null, null, null, null, null, null, null);
+        new EnrollmentUpdateRequestDto(0L, "Renamed", null, null, null, null, null, null);
 
     EnrollmentUpdateOutcome outcome = enrollmentUpdateService.updateEnrollment(1, request);
 

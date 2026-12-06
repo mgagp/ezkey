@@ -45,7 +45,7 @@ POST /api/v1/auth-attempts/pending
   "authAttemptId": 456,
   "authAttemptProofToken": "attempt-specific-token",
   "authAttemptProofTokenSignedByIntegration": "integration-signature",
-  "authAttemptChallengeRequired": false
+  "authAttemptChallengeRequired": true
 }
 ```
 
