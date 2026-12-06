@@ -141,7 +141,6 @@ class EnrollmentServiceTest {
     createRequest = new EnrollmentCreateRequest();
     createRequest.setIntegrationId(123);
     createRequest.setName("Test Enrollment");
-    createRequest.setAuthAttemptChallengeRequired(true);
 
     // Setup bind request
     bindRequest = new EnrollmentBindRequest();

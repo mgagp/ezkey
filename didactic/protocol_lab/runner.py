@@ -286,7 +286,6 @@ def run_scenario(
 
   aa_body = {
     "enrollmentId": enrollment_id,
-    "challengeRequested": cfg.auth_challenge_requested,
   }
   if cfg.auth_context_title is not None:
     aa_body["contextTitle"] = cfg.auth_context_title
@@ -370,11 +369,8 @@ def run_scenario(
   _require_ok(rs_hr.status_code, "crypto.respond_device_sign")
   respond_dev_sig = rs["signature"]
 
-  challenge_response = 0
-  if cfg.auth_challenge_requested:
-    ach = aa.response_body.get("authAttemptChallenge")
-    if ach is not None:
-      challenge_response = int(ach)
+  # Every attempt carries a code: the create response holds it, the device sends it back.
+  challenge_response = int(aa.response_body["authAttemptChallenge"])
 
   respond_req = {
     "authAttemptId": auth_attempt_id,

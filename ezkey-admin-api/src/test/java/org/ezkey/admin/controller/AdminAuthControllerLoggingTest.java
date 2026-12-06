@@ -129,7 +129,7 @@ class AdminAuthControllerLoggingTest {
             AdminLoginResponseDto.pendingPasswordless(
                 1, 42, null, null, "pending", OffsetDateTime.now().plusMinutes(2), "secret"));
 
-    controller.login(new AdminLoginRequestDto(INJECTED_USERNAME, false), httpRequest);
+    controller.login(new AdminLoginRequestDto(INJECTED_USERNAME), httpRequest);
 
     String joined = joinedMessages();
     assertThat(joined).contains("Login pending");

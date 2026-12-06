@@ -91,7 +91,7 @@ test_api_key_own_auth_attempts() {
     print_test_result "API Key GET /auth-attempts" "200" "$status" "API key should access auth attempts list"
     
     # Test POST auth attempt creation
-    local auth_data='{"enrollmentId": 1, "challengeRequired": false}'
+    local auth_data='{"enrollmentId": 1}'
     local status=$(make_request "POST" "$BASE_URL/api/v1/auth-attempts" "$auth_header" "$auth_data")
     print_test_result "API Key POST /auth-attempts" "201" "$status" "API key should create auth attempts"
 }

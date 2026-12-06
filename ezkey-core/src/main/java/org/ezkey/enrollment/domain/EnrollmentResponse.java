@@ -113,15 +113,6 @@ public class EnrollmentResponse {
   private String enrollmentProofToken;
 
   /**
-   * Flag indicating if authentication attempts require additional challenges.
-   *
-   * <p>Configuration setting that determines whether authentication attempts using this enrollment
-   * will require additional challenge responses beyond standard cryptographic proof. Enables
-   * flexible security policies based on risk assessment and integration requirements.
-   */
-  private Boolean authAttemptChallengeRequired;
-
-  /**
    * Public key for integration communication.
    *
    * <p>Cryptographic public key of the integration used for verifying signatures and validating
@@ -278,25 +269,6 @@ public class EnrollmentResponse {
    */
   public void setEnrollmentProofToken(String enrollmentProofToken) {
     this.enrollmentProofToken = enrollmentProofToken;
-  }
-
-  /**
-   * Gets the authentication challenge requirement flag.
-   *
-   * @return true if authentication attempts require additional challenges, false otherwise
-   */
-  public Boolean getAuthAttemptChallengeRequired() {
-    return authAttemptChallengeRequired;
-  }
-
-  /**
-   * Sets the authentication challenge requirement flag.
-   *
-   * @param authAttemptChallengeRequired true if authentication attempts should require additional
-   *     challenges
-   */
-  public void setAuthAttemptChallengeRequired(Boolean authAttemptChallengeRequired) {
-    this.authAttemptChallengeRequired = authAttemptChallengeRequired;
   }
 
   /**

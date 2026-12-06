@@ -95,7 +95,6 @@ void ezkey_config_init(EzkeyConfig *cfg) {
   cfg->wait_timeout = EZKEY_DEFAULT_WAIT_TIMEOUT;
   cfg->wait_polling = EZKEY_DEFAULT_WAIT_POLLING;
   cfg->api_timeout = EZKEY_DEFAULT_API_TIMEOUT;
-  cfg->challenge_requested = EZKEY_DEFAULT_CHALLENGE_REQUESTED;
   /* #1016 P4: lab_http default must stay 0 (http:// fail-closed). */
   cfg->lab_http = 0;
   cfg->debug = 0;
@@ -165,16 +164,6 @@ void ezkey_conf_apply_key(EzkeyConfig *cfg, const char *key,
     if (cfg->api_timeout > EZKEY_MAX_API_TIMEOUT) {
       cfg->api_timeout = EZKEY_MAX_API_TIMEOUT;
     }
-  } else if (strcmp(key, "challenge_requested") == 0) {
-    parsed = ezkey_parse_bool(value, cfg->challenge_requested, &unrecognized);
-    if (unrecognized) {
-      /* #1054: never log the boolean key's value (may be hostile). */
-      syslog(LOG_AUTHPRIV | LOG_WARNING,
-             "pam_ezkey: challenge_requested value unrecognized; "
-             "keeping %s",
-             cfg->challenge_requested ? "true" : "false");
-    }
-    cfg->challenge_requested = parsed;
   } else if (strcmp(key, "lab_http") == 0) {
     parsed = ezkey_parse_bool(value, cfg->lab_http, &unrecognized);
     if (unrecognized) {

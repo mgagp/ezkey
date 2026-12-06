@@ -336,7 +336,6 @@ public class AdminProvisioningService {
     admin.setCreatedByAdmin(creator);
     admin.setCreatedAt(OffsetDateTime.now());
     admin.setActive(true);
-    admin.setChallengeRequired(false);
 
     AdminOnboardingMode effectiveOnboardingMode = normalizeOnboardingMode(onboardingMode);
     if (effectiveOnboardingMode == AdminOnboardingMode.ACTIVATION_CODE) {
@@ -476,7 +475,6 @@ public class AdminProvisioningService {
     admin.setCreatedByAdmin(creator);
     admin.setCreatedAt(OffsetDateTime.now());
     admin.setActive(true);
-    admin.setChallengeRequired(false);
 
     AdminOnboardingMode effectiveOnboardingMode = normalizeOnboardingMode(onboardingMode);
     if (effectiveOnboardingMode == AdminOnboardingMode.ACTIVATION_CODE) {
@@ -611,7 +609,6 @@ public class AdminProvisioningService {
     enrollment.setActive(true);
     enrollment.setEnrollmentProofToken(enrollmentProofToken);
     enrollment.setEnrollmentChallenge(enrollmentChallenge);
-    enrollment.setAuthAttemptChallengeRequired(false);
     enrollment.setIntegrationPublicKey(keyPair.base64UrlPublicKey());
     enrollment.setIntegrationPrivateKey(keyPair.base64PrivateKey());
     enrollment.setCreatedAt(OffsetDateTime.now());
@@ -866,7 +863,7 @@ public class AdminProvisioningService {
    *
    * <p>Only non-null fields are applied. GlobalAdmin can update any admin. TenantAdmin can update
    * admins in their own tenant. Admins can update their own profile (firstName, lastName, email,
-   * challengeRequired).
+   * phoneNumber).
    *
    * <p><b>Authorization:</b>
    *
@@ -931,9 +928,6 @@ public class AdminProvisioningService {
     }
     if (request.phoneNumber() != null) {
       admin.setPhoneNumber(PhoneNumberUtils.normalizeToE164OrNull(request.phoneNumber()));
-    }
-    if (request.challengeRequired() != null) {
-      admin.setChallengeRequired(request.challengeRequired());
     }
 
     admin = adminRepository.save(admin);

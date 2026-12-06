@@ -18,11 +18,9 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `${SHOTS}/${name}.png` });
 }
 
-async function startLogin(page: Page, username: string, challenge = true) {
+async function startLogin(page: Page, username: string) {
   await page.goto('/');
   await page.getByTestId('login-username').fill(username);
-  const toggle = page.getByTestId('login-challenge-toggle');
-  if ((await toggle.isChecked()) !== challenge) await toggle.click();
   await page.getByTestId('login-submit').click();
 }
 
@@ -68,17 +66,6 @@ test.describe('outcomes on the device', () => {
     await expect(page.getByTestId('login-form')).toBeVisible();
   });
 
-  test('02 approved without a challenge code', async ({ page }) => {
-    await startLogin(page, 'alice', false);
-    await expect(page.getByTestId('login-waiting')).toBeVisible();
-    await expect(page.getByTestId('login-challenge')).toHaveCount(0);
-    await shot(page, '02a-waiting-no-code');
-    await openOnDevice(device, e.alice.enrollmentId);
-    await answerOnDevice(device, true, undefined, '02b-device-approve');
-    await expect(page.getByTestId('home')).toBeVisible();
-    await page.getByTestId('home-logout').click();
-  });
-
   test('03 refused on the device', async ({ page }) => {
     await startLogin(page, 'alice');
     await expect(page.getByTestId('login-waiting')).toBeVisible();
@@ -88,7 +75,7 @@ test.describe('outcomes on the device', () => {
     await shot(page, '03b-refused');
   });
 
-  test('04 wrong challenge code picked on the device', async ({ page }) => {
+  test('04 wrong challenge code entered on the device', async ({ page }) => {
     await startLogin(page, 'alice');
     await expect(page.getByTestId('login-waiting')).toBeVisible();
     const code = Number((await page.getByTestId('login-challenge').locator('p').nth(1).innerText()).trim());
@@ -221,10 +208,11 @@ test.describe('application configuration and service errors', () => {
 
 test.describe('session', () => {
   async function signIn(page: Page) {
-    await startLogin(page, 'alice', false);
+    await startLogin(page, 'alice');
     await expect(page.getByTestId('login-waiting')).toBeVisible();
+    const code = (await page.getByTestId('login-challenge').locator('p').nth(1).innerText()).trim();
     await openOnDevice(device, e.alice.enrollmentId);
-    await answerOnDevice(device, true);
+    await answerOnDevice(device, true, code);
     await expect(page.getByTestId('home')).toBeVisible();
   }
 

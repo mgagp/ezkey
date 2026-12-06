@@ -132,18 +132,16 @@ class AdminWaitSleepsOutsideTransactionPostgresTest {
   void everyWaitPauseRunsOutsideAnyTransaction() {
     String username = seedAdmin();
 
-    AdminLoginResponseDto ghost =
-        authService.authenticate(new AdminLoginRequestDto("ghost-wait", false));
+    AdminLoginResponseDto ghost = authService.authenticate(new AdminLoginRequestDto("ghost-wait"));
     untilWaitEnds(() ->
         authService.waitForPasswordlessAuth(
             ghost.authAttemptId(), ghost.challengeCode(), ghost.waiterSecret()));
-    AdminLoginResponseDto real =
-        authService.authenticate(new AdminLoginRequestDto(username, false));
+    AdminLoginResponseDto real = authService.authenticate(new AdminLoginRequestDto(username));
     untilWaitEnds(() ->
         authService.waitForPasswordlessAuth(
             real.authAttemptId(), real.challengeCode(), real.waiterSecret()));
     AdminLoginResponseDto forCoreWait =
-        authService.authenticate(new AdminLoginRequestDto(username, false));
+        authService.authenticate(new AdminLoginRequestDto(username));
     untilWaitEnds(() ->
         authAttemptService.waitForResponse(
             forCoreWait.authAttemptId(), new AuthAttemptWaitRequest(2, 1)));
@@ -188,7 +186,6 @@ class AdminWaitSleepsOutsideTransactionPostgresTest {
       enrollment.setIntegrationPrivateKey("integration-private");
       enrollment.setIntegrationPublicKey("integration-public");
       enrollment.setDevicePublicKey("device-public");
-      enrollment.setAuthAttemptChallengeRequired(false);
       enrollment.setCreatedAt(now);
       enrollment.setVerifiedAt(now);
       enrollment = enrollmentRepository.saveAndFlush(enrollment);

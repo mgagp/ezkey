@@ -21,8 +21,7 @@ body:json {
       "firstName": "Updated",
       "lastName": "Administrator",
       "email": "updated.admin@example.com",
-      "phoneNumber": "+1 514 555 1003",
-      "challengeRequired": false
+      "phoneNumber": "+1 514 555 1003"
   }
 }
 
@@ -60,7 +59,7 @@ docs {
   
   **Request Body (all fields optional):**
   - `version`: from GET response
-  - `firstName`, `lastName`, `email`, `phoneNumber`, `challengeRequired`
+  - `firstName`, `lastName`, `email`, `phoneNumber`
   
   `phoneNumber` is contact metadata only and is normalized to canonical E.164 format on write.
 }

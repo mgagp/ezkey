@@ -126,7 +126,7 @@ class AdminAuthControllerPasswordlessAuditTest {
   @Test
   @DisplayName("login pending emits login_mfa_requested audit with the authAttemptId (#1477)")
   void loginPending_emitsMfaRequestedAuditWithAuthAttemptId() {
-    AdminLoginRequestDto request = new AdminLoginRequestDto("admin1", false);
+    AdminLoginRequestDto request = new AdminLoginRequestDto("admin1");
     when(authService.authenticate(eq(request), any()))
         .thenReturn(
             AdminLoginResponseDto.pendingPasswordless(
@@ -151,7 +151,7 @@ class AdminAuthControllerPasswordlessAuditTest {
   @Test
   @DisplayName("decoy login audits login_refused_before_mfa FAILURE, not an MFA request (#1586)")
   void decoyLogin_auditsRefusedBeforeMfaInsteadOfMfaRequested() {
-    AdminLoginRequestDto request = new AdminLoginRequestDto("ghost", false);
+    AdminLoginRequestDto request = new AdminLoginRequestDto("ghost");
     AdminLoginResponseDto decoyResponse =
         AdminLoginResponseDto.pendingPasswordless(
             11,
@@ -185,8 +185,8 @@ class AdminAuthControllerPasswordlessAuditTest {
   @Test
   @DisplayName("real and decoy pending logins both wait out the response floor (#1586 R4)")
   void realAndDecoyPendingLoginsWaitOutTheSameFloor() {
-    AdminLoginRequestDto realRequest = new AdminLoginRequestDto("admin1", true);
-    AdminLoginRequestDto decoyRequest = new AdminLoginRequestDto("ghost", true);
+    AdminLoginRequestDto realRequest = new AdminLoginRequestDto("admin1");
+    AdminLoginRequestDto decoyRequest = new AdminLoginRequestDto("ghost");
     when(authService.authenticate(eq(realRequest), any()))
         .thenReturn(
             AdminLoginResponseDto.pendingPasswordless(

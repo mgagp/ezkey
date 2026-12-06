@@ -275,7 +275,6 @@ public class AdminAuthService {
 
     AuthAttemptCreateRequest attemptReq = new AuthAttemptCreateRequest();
     attemptReq.setEnrollmentId(enrollmentId);
-    attemptReq.setChallengeRequested(true);
     attemptReq.setWaiterSecretHash(SensitiveDataHasher.sha256Hex(waiterSecret));
 
     AuthAttemptCreateResponse attemptResponse = authAttemptTxHelper.createAuthAttempt(attemptReq);

@@ -90,7 +90,6 @@ class AuthAttemptServiceSupersededTest {
     enrollment.setEnrollmentId(1);
     enrollment.setDevicePublicKey("test-public-key");
     enrollment.setIntegrationPrivateKey("test-private-key");
-    enrollment.setAuthAttemptChallengeRequired(false);
 
     // Configure mocks for specialized services
     setupSpecializedServiceMocks();

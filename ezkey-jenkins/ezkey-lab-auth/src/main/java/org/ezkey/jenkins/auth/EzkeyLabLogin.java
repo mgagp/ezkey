@@ -88,14 +88,10 @@ public class EzkeyLabLogin implements UnprotectedRootAction {
      *
      * @param req stapler request
      * @param username Jenkins username
-     * @param requireChallenge {@code true} to request a code when the realm does not already force one
      * @return redirect or error
      */
     @RequirePOST
-    public HttpResponse doSend(
-            StaplerRequest2 req,
-            @QueryParameter String username,
-            @QueryParameter String requireChallenge) {
+    public HttpResponse doSend(StaplerRequest2 req, @QueryParameter String username) {
         String user = trim(username);
         if (user.isEmpty()) {
             return withError(req, "Username required.");
@@ -131,8 +127,6 @@ public class EzkeyLabLogin implements UnprotectedRootAction {
             return HttpResponses.redirectTo("wait");
         }
 
-        // Checkbox can only harden. It is ignored when the realm already forces a challenge.
-        boolean effectiveChallenge = realm.isForceChallenge() || "true".equals(requireChallenge);
         bestEffortCancelPending(session, realm);
         clearPending(session);
         String integrationUser = realm.integrationUserIdentifier(user);
@@ -140,7 +134,7 @@ public class EzkeyLabLogin implements UnprotectedRootAction {
         try {
             EzkeyClient client = EzkeyLabLoginSupport.newClient(realm);
             EzkeyLabLoginSupport.CreateOutcome created =
-                    EzkeyLabLoginSupport.createAfterConfirm(client, integrationUser, effectiveChallenge);
+                    EzkeyLabLoginSupport.createAfterConfirm(client, integrationUser);
             session.setAttribute(SESSION_ATTEMPT_ID, created.authAttemptId());
             session.setAttribute(SESSION_USERNAME, user);
             // Challenge held for wait.jelly display only when present — never written to logs.
@@ -155,7 +149,7 @@ public class EzkeyLabLogin implements UnprotectedRootAction {
         } catch (EzkeyLabLoginSupport.ChallengeMissingException e) {
             LOGGER.log(
                     Level.WARNING,
-                    "ezkey-lab fail-closed: missing challenge authAttemptId={0} forceChallenge=true",
+                    "ezkey-lab fail-closed: missing challenge authAttemptId={0}",
                     e.getAuthAttemptId());
             return withError(req, "Ezkey did not return a challenge code. Login denied.");
         } catch (IllegalStateException e) {
@@ -180,7 +174,7 @@ public class EzkeyLabLogin implements UnprotectedRootAction {
      */
     @RequirePOST
     public HttpResponse doConfirm(StaplerRequest2 req, @QueryParameter String username) {
-        return doSend(req, username, null);
+        return doSend(req, username);
     }
 
     /** Wait page: shows challenge; client polls {@code poll}. */
@@ -485,12 +479,6 @@ public class EzkeyLabLogin implements UnprotectedRootAction {
         session.setAttribute(SESSION_CHALLENGE, ThreadLocalRandom.current().nextInt(100));
         session.setAttribute(SESSION_TIMEOUT, DECOY_TIMEOUT_SECONDS);
         session.setAttribute(SESSION_DEADLINE_MS, realm.now() + DECOY_TIMEOUT_SECONDS * 1000L);
-    }
-
-    /** True when the realm requires a challenge, so the sign-in checkbox stays hidden. */
-    public boolean isForceChallenge() {
-        EzkeySecurityRealm realm = requireRealm();
-        return realm != null && realm.isForceChallenge();
     }
 
     private static void bestEffortCancelPending(

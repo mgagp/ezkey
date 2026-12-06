@@ -49,14 +49,14 @@ class EzkeyPasswordlessHttpTest {
             j.jenkins.setCrumbIssuer(new DefaultCrumbIssuer(false));
             j.jenkins.setSecurityRealm(realm);
             JenkinsRule.WebClient enabled = client(j);
-            HtmlPage enabledWait = submit(j, enabled, "labuser", false);
+            HtmlPage enabledWait = submit(j, enabled, "labuser");
             assertTrue(enabledWait.getUrl().getPath().contains("wait"), enabledWait.getUrl().toString());
             assertTrue(enabledWait.asXml().contains("data-testid=\"ezkey-lab-challenge\""));
             assertTrue(enabledWait.asXml().contains(">17<") || enabledWait.asNormalizedText().contains("17"));
             assertEquals(1, creates.get());
 
             JenkinsRule.WebClient unknown = client(j);
-            HtmlPage unknownWait = submit(j, unknown, "nobody", false);
+            HtmlPage unknownWait = submit(j, unknown, "nobody");
             assertTrue(unknownWait.getUrl().getPath().contains("wait"), unknownWait.getUrl().toString());
             assertTrue(unknownWait.asXml().contains("data-ezkey-lab-state=\"waiting\""));
             assertTrue(unknownWait.asXml().contains("data-testid=\"ezkey-lab-challenge\""));
@@ -75,9 +75,9 @@ class EzkeyPasswordlessHttpTest {
             j.jenkins.setCrumbIssuer(new DefaultCrumbIssuer(false));
             j.jenkins.setSecurityRealm(realm(base(server)));
             JenkinsRule.WebClient first = client(j);
-            submit(j, first, "labuser", false);
+            submit(j, first, "labuser");
             JenkinsRule.WebClient second = client(j);
-            HtmlPage decoy = submit(j, second, "labuser", false);
+            HtmlPage decoy = submit(j, second, "labuser");
             assertTrue(decoy.asXml().contains("data-ezkey-lab-state=\"waiting\""));
             assertEquals(1, creates.get(), "second browser inside the cooldown must not push again");
         } finally {
@@ -95,9 +95,9 @@ class EzkeyPasswordlessHttpTest {
             j.jenkins.setCrumbIssuer(new DefaultCrumbIssuer(false));
             j.jenkins.setSecurityRealm(realm(base(server)));
             JenkinsRule.WebClient wc = client(j);
-            submit(j, wc, "labuser", false);
+            submit(j, wc, "labuser");
             wc.goTo("ezkey-login/");
-            submit(j, wc, "labuser", false);
+            submit(j, wc, "labuser");
             assertEquals(1, creates.get());
             assertTrue(cancelled.isEmpty(), "cooldown must not cancel the attempt the user is still waiting on");
         } finally {
@@ -115,7 +115,7 @@ class EzkeyPasswordlessHttpTest {
             j.jenkins.setCrumbIssuer(new DefaultCrumbIssuer(false));
             j.jenkins.setSecurityRealm(realm(base(server)));
             JenkinsRule.WebClient wc = client(j);
-            HtmlPage page = submit(j, wc, "labuser", false);
+            HtmlPage page = submit(j, wc, "labuser");
             assertTrue(
                     page.asNormalizedText().contains("did not return a challenge"),
                     page.asNormalizedText());
@@ -128,21 +128,20 @@ class EzkeyPasswordlessHttpTest {
     }
 
     @Test
-    void requireChallengeCheckboxCanOnlyHarden(JenkinsRule j) throws Exception {
+    void sendCarriesOnlyTheUserIdentifier(JenkinsRule j) throws Exception {
         List<String> bodies = new CopyOnWriteArrayList<>();
         HttpServer server = bodyCapturingServer(bodies, 15);
         server.start();
         try {
             EzkeySecurityRealm realm = realm(base(server));
-            realm.setForceChallenge(false);
             realm.setEnabledUsers(List.of(new EzkeySecurityRealm.EzkeyAccount("labuser", "lab-id")));
             j.jenkins.setCrumbIssuer(new DefaultCrumbIssuer(false));
             j.jenkins.setSecurityRealm(realm);
             JenkinsRule.WebClient wc = client(j);
-            submit(j, wc, "labuser", true);
+            submit(j, wc, "labuser");
             assertEquals(1, bodies.size());
             assertTrue(bodies.get(0).contains("\"userIdentifier\":\"lab-id\""), bodies.get(0));
-            assertTrue(bodies.get(0).contains("\"challengeRequested\":true"), bodies.get(0));
+            assertFalse(bodies.get(0).contains("challengeRequested"), bodies.get(0));
         } finally {
             server.stop(0);
         }
@@ -156,7 +155,7 @@ class EzkeyPasswordlessHttpTest {
             j.jenkins.setCrumbIssuer(new DefaultCrumbIssuer(false));
             j.jenkins.setSecurityRealm(realm(base(server)));
             JenkinsRule.WebClient wc = client(j);
-            submit(j, wc, "labuser", false);
+            submit(j, wc, "labuser");
             String poll =
                     wc.getPage(new WebRequest(new URL(j.getURL(), "ezkey-login/poll")))
                             .getWebResponse()
@@ -181,7 +180,7 @@ class EzkeyPasswordlessHttpTest {
             j.jenkins.setCrumbIssuer(new DefaultCrumbIssuer(false));
             j.jenkins.setSecurityRealm(realm(base(server)));
             JenkinsRule.WebClient wc = client(j);
-            submit(j, wc, "labuser", false);
+            submit(j, wc, "labuser");
             String poll =
                     wc.getPage(new WebRequest(new URL(j.getURL(), "ezkey-login/poll")))
                             .getWebResponse()
@@ -249,7 +248,7 @@ class EzkeyPasswordlessHttpTest {
             try {
                 j.jenkins.setCrumbIssuer(new DefaultCrumbIssuer(false));
                 j.jenkins.setSecurityRealm(realm(base(server)));
-                submit(j, client(j), "labuser", false);
+                submit(j, client(j), "labuser");
                 ((EzkeySecurityRealm) j.jenkins.getSecurityRealm())
                         .authenticateByPassword("admin", "ezkey-lab-admin");
             } finally {
@@ -276,7 +275,6 @@ class EzkeyPasswordlessHttpTest {
         EzkeySecurityRealm after = (EzkeySecurityRealm) j.jenkins.getSecurityRealm();
         assertEquals("lab-id", after.integrationUserIdentifier("labuser"));
         assertEquals(SECRET, Secret.toString(after.getEzkeySecret()));
-        assertTrue(after.isForceChallenge());
         assertEquals("ezkey-login", after.getLoginUrl());
     }
 
@@ -292,7 +290,6 @@ class EzkeyPasswordlessHttpTest {
                       ezkeySecret: "%s"
                       breakGlassUsername: "admin"
                       breakGlassPassword: "ezkey-lab-admin"
-                      forceChallenge: true
                       enabledUsers:
                         - username: "labuser"
                           userIdentifier: "lab-id"
@@ -308,7 +305,6 @@ class EzkeyPasswordlessHttpTest {
         EzkeySecurityRealm realm = (EzkeySecurityRealm) j.jenkins.getSecurityRealm();
         assertEquals("lab-id", realm.integrationUserIdentifier("labuser"));
         assertEquals(SECRET, Secret.toString(realm.getEzkeySecret()));
-        assertTrue(realm.isForceChallenge());
         assertEquals("admin", realm.authenticateByPassword("admin", "ezkey-lab-admin").getUsername());
     }
 
@@ -319,14 +315,11 @@ class EzkeyPasswordlessHttpTest {
         return wc;
     }
 
-    private static HtmlPage submit(JenkinsRule j, JenkinsRule.WebClient wc, String username, boolean requireChallenge)
+    private static HtmlPage submit(JenkinsRule j, JenkinsRule.WebClient wc, String username)
             throws Exception {
         HtmlPage index = wc.goTo("ezkey-login/");
         HtmlForm form = index.getForms().get(0);
         form.getInputByName("username").setValueAttribute(username);
-        if (requireChallenge) {
-            form.getInputByName("requireChallenge").setChecked(true);
-        }
         return j.submit(form);
     }
 

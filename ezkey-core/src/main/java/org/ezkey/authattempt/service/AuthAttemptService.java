@@ -509,17 +509,9 @@ public class AuthAttemptService {
     authAttempt.setEnrollmentId(enrollment.getEnrollmentId());
     authAttempt.setAuthAttemptStatus(AuthAttemptStatus.PENDING);
 
-    // Generate challenge if required
-    boolean shouldGenerateChallenge =
-        Boolean.TRUE.equals(enrollment.getAuthAttemptChallengeRequired())
-            || Boolean.TRUE.equals(authRequest.getChallengeRequested());
-    if (shouldGenerateChallenge) {
-      authAttempt.setAuthAttemptChallenge(generateChallenge());
-      logger.debug("Generated challenge code for enrollment {}", authRequest.getEnrollmentId());
-    } else {
-      authAttempt.setAuthAttemptChallenge(null);
-      logger.debug("No challenge code generated for auth attempt");
-    }
+    // Every attempt carries a code (#1646, ADR-0021)
+    authAttempt.setAuthAttemptChallenge(generateChallenge());
+    logger.debug("Generated challenge code for enrollment {}", authRequest.getEnrollmentId());
     authAttempt.setAuthAttemptProofToken(signatureService.generateProofToken());
 
     // Propagate optional contextual authentication fields

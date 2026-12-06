@@ -456,7 +456,6 @@ class AdminLoginBurstPostgresTest {
         enrollment.setIntegrationPrivateKey("integration-private");
         enrollment.setIntegrationPublicKey("integration-public");
         enrollment.setDevicePublicKey("device-public");
-        enrollment.setAuthAttemptChallengeRequired(false);
         enrollment.setCreatedAt(now);
         enrollment.setVerifiedAt(now);
         enrollment = enrollmentRepository.saveAndFlush(enrollment);

@@ -157,14 +157,12 @@ class AuthAttemptServiceEnrollmentGateTest {
     e.setEnrollmentId(1);
     e.setStatus(EnrollmentStatus.VERIFIED);
     e.setActive(true);
-    e.setAuthAttemptChallengeRequired(false);
     return e;
   }
 
   private AuthAttemptCreateRequest createRequest() {
     AuthAttemptCreateRequest request = new AuthAttemptCreateRequest();
     request.setEnrollmentId(1);
-    request.setChallengeRequested(false);
     return request;
   }
 }

@@ -83,7 +83,7 @@ class CreateMonthlyPartitionMigrationPostgresTest {
   static void migrateCleanAndLeaveUpgradeAtV32() throws SQLException {
     createDatabase(CLEAN_DB);
     createDatabase(UPGRADE_DB);
-    migrate(CLEAN_DB, null);
+    migrate(CLEAN_DB, "33");
     migrate(UPGRADE_DB, "32");
   }
 
@@ -104,7 +104,7 @@ class CreateMonthlyPartitionMigrationPostgresTest {
     assertThat(before).doesNotContain("pg_advisory_xact_lock");
     assertThat(before).doesNotContain("ATTACH PARTITION");
 
-    migrate(UPGRADE_DB, null);
+    migrate(UPGRADE_DB, "33");
 
     assertThat(latestVersion(UPGRADE_DB)).isEqualTo("33");
     assertMigratedFunction(UPGRADE_DB);

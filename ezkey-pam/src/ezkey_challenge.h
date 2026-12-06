@@ -18,24 +18,6 @@
 int ezkey_challenge_in_range(long challenge);
 
 /**
- * Pre-wait prompt decision after create (#975 / #941 / #982 / #995).
- *
- * Precedence (connector vs enrollment):
- * - When the create response carries a valid challenge (0..99), show it —
- *   enrollment `authAttemptChallengeRequired` wins on the server even if the
- *   connector sent `challengeRequested=false`.
- * - Host/connector `challenge_requested=true` (compiled-in and sample conf
- *   default since #995) only *asks* for a code; missing/out-of-range → fail
- *   closed. `false` means "not requested by the connector", not "forbid a
- *   code".
- *
- * @param challenge_requested host conf challenge_requested (0/1)
- * @param challenge create response authAttemptChallenge, or -1 if absent
- * @return 1 show challenge code, 0 skip post-create prompt, -1 fail-closed
- */
-int ezkey_prewait_prompt_mode(int challenge_requested, long challenge);
-
-/**
  * True when pam_prompt successfully displayed a confirm or challenge prompt.
  * There is no pam_info fallback — OpenSSH buffers bare TEXT_INFO until the
  * next prompt or the end of the round (#941 F1 / #982 ECHO_ON).

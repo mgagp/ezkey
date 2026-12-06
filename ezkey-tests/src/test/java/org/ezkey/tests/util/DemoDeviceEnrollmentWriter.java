@@ -198,8 +198,6 @@ public class DemoDeviceEnrollmentWriter {
       }
 
       String enrollmentName = enrollmentResponse.jsonPath().getString("enrollmentName");
-      Boolean authAttemptChallengeRequired =
-          enrollmentResponse.jsonPath().getBoolean("authAttemptChallengeRequired");
       Integer integrationId = enrollmentResponse.jsonPath().getInt("integrationId");
       // The Admin API does not return this key (#1180). A blank key would make the Demo Device
       // reject
@@ -218,7 +216,6 @@ public class DemoDeviceEnrollmentWriter {
 
       log.info("   Enrollment Name: {}", enrollmentName);
       log.info("   Integration ID: {}", integrationId);
-      log.info("   Challenge Required: {}", authAttemptChallengeRequired);
 
       // Step 2: Get integration details if integrationId is present
       String integrationName = null;
@@ -257,9 +254,7 @@ public class DemoDeviceEnrollmentWriter {
       enrollmentJson.put("enrollmentProofToken", enrollmentProofToken);
       enrollmentJson.put("devicePublicKey", devicePublicKey);
       enrollmentJson.put("devicePrivateKey", devicePrivateKey);
-      enrollmentJson.put(
-          "authAttemptChallengeRequired",
-          authAttemptChallengeRequired != null ? authAttemptChallengeRequired : true);
+      enrollmentJson.put("authAttemptChallengeRequired", true);
       enrollmentJson.put("deviceLabel", "Device");
       enrollmentJson.put("createdAt", Instant.now().toString());
       enrollmentJson.putNull("integrationName");

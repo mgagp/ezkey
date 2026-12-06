@@ -195,12 +195,27 @@ ssh_run() {
   local out="$1"
   local cmd="$2"
   local rc=0
-  # #941: no-challenge waiting prompt needs Enter; capture includes PAM markers.
+  # #941: prompts need an answer; capture includes PAM markers.
   set +e
   ezkey_ssh_kbdint_autoenter "${out}" "${cmd}" 10
   rc=$?
   set -e
   echo "${rc}" >"${out}.rc"
+}
+
+# Every attempt carries a code (#1649): read it from the SSH prompt, then answer on Demo Device.
+respond_with_prompt_code() {
+  local action="$1"
+  local log="$2"
+  local digits=""
+  local _
+  for _ in $(seq 1 90); do
+    digits="$(tr -cd '	
+ -~' <"${log}" 2>/dev/null       | grep -oE 'Ezkey challenge code: [0-9]{2}' | tail -1 | awk '{print $NF}')" || true
+    [ -n "${digits}" ] && break
+    sleep 1
+  done
+  "${SCRIPT_DIR}/respond-pending.sh" "${action}" "" "${digits}"
 }
 
 echo "=== M1 observability (/var/log/secure on ${CONTAINER}) ==="
@@ -224,7 +239,8 @@ fi
 # --- success ---
 BEFORE="$(attempt_count)"
 LOG="${RUNTIME_DIR}/obs-success.log"
-"${SCRIPT_DIR}/respond-pending.sh" approve >"${RUNTIME_DIR}/obs-approve.log" 2>&1 &
+: >"${LOG}"
+respond_with_prompt_code approve "${LOG}" >"${RUNTIME_DIR}/obs-approve.log" 2>&1 &
 APID=$!
 ssh_run "${LOG}" 'echo PAM_SSH_OK; exit 0'
 wait "${APID}" 2>/dev/null || true
@@ -239,7 +255,8 @@ assert_one_clean_line "${BEFORE}" "SUCCESS" "-" "success"
 # --- reject ---
 BEFORE="$(attempt_count)"
 LOG="${RUNTIME_DIR}/obs-reject.log"
-"${SCRIPT_DIR}/respond-pending.sh" reject >"${RUNTIME_DIR}/obs-reject-resp.log" 2>&1 &
+: >"${LOG}"
+respond_with_prompt_code reject "${LOG}" >"${RUNTIME_DIR}/obs-reject-resp.log" 2>&1 &
 APID=$!
 ssh_run "${LOG}" 'echo SHOULD_NOT'
 wait "${APID}" 2>/dev/null || true

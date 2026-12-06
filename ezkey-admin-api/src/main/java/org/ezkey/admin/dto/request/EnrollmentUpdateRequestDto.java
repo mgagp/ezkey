@@ -29,7 +29,6 @@ import java.time.OffsetDateTime;
  *   <li>contactEmail: Contact info correction
  *   <li>contactPhoneNumber: Contact phone correction
  *   <li>expiresAt: Pending invitation window only (bind/verify); must be in future if provided
- *   <li>authAttemptChallengeRequired: Security preference toggle per enrollment
  *   <li>userIdentifier: Optional app user reference (correlation); unique per integration where
  *       enforced by policy
  * </ul>
@@ -50,7 +49,6 @@ import java.time.OffsetDateTime;
  * @param contactEmail new contact email for the end-user
  * @param contactPhoneNumber new contact phone number for the end-user
  * @param expiresAt new expiration timestamp (must be in future; null = no expiration)
- * @param authAttemptChallengeRequired whether auth attempts require challenge
  * @param userIdentifier optional integrating-app user reference
  * @param clearContactEmail when true, clears {@code contactEmail}; takes precedence over {@code
  *     contactEmail}
@@ -96,11 +94,6 @@ public record EnrollmentUpdateRequestDto(
                 "Optional expiration timestamp (must be in future). Null = no expiration.",
             requiredMode = RequiredMode.NOT_REQUIRED)
         OffsetDateTime expiresAt,
-    @Schema(
-            description = "Whether authentication attempts require challenge",
-            example = "false",
-            requiredMode = RequiredMode.NOT_REQUIRED)
-        Boolean authAttemptChallengeRequired,
     @Schema(
             description = "Optional user identifier from the integrating application",
             maxLength = 255,

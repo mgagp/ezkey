@@ -70,7 +70,7 @@ class AdminAuthServicePendingActivationTest {
                 77, 42, OffsetDateTime.now().plusSeconds(120), "decoy-secret"));
 
     AdminLoginResponseDto response =
-        adminAuthService.authenticate(new AdminLoginRequestDto("pending.admin", false));
+        adminAuthService.authenticate(new AdminLoginRequestDto("pending.admin"));
 
     assertFalse(response.success());
     assertEquals("pending", response.status());

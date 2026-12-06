@@ -395,7 +395,6 @@ class AuthAttemptRespondBurstPostgresTest {
       enrollment.setIntegrationPrivateKey("integration-private");
       enrollment.setIntegrationPublicKey("integration-public");
       enrollment.setDevicePublicKey("device-public");
-      enrollment.setAuthAttemptChallengeRequired(challenge);
       enrollment.setCreatedAt(now);
       enrollment = enrollmentRepository.saveAndFlush(enrollment);
 

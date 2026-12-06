@@ -27,7 +27,7 @@ Ezkey uses Flyway for database schema versioning and migration management. Migra
 
 **Note:** V3 consolidates what was originally V3-V9 in the planning phase:
 - Removes password infrastructure (`password_hash`, `mfa_enabled`, `mfa_required`, `password_change_required`)
-- Adds passwordless infrastructure (`challenge_required`, `recovery_codes`)
+- Adds passwordless infrastructure (`challenge_required`, dropped later by V34; `recovery_codes`)
 - Drops `ezkey_admin_temp_tokens` table
 - Creates system tenant "Ezkey System"
 - Creates initial global admin with placeholder username (bootstrap service updates with configured credentials)
@@ -88,7 +88,7 @@ Ezkey uses Flyway for database schema versioning and migration management. Migra
 
 **Schema Transformations:**
 - **REMOVED:** `password_hash`, `mfa_enabled`, `mfa_required`, `password_change_required`, `last_password_change`
-- **ADDED:** `challenge_required` (6-digit challenge support), `recovery_codes` (emergency access)
+- **ADDED:** `challenge_required` (dropped later by V34), `recovery_codes` (emergency access)
 - **DROPPED:** `ezkey_admin_temp_tokens` table (no longer needed)
 
 **Data Created:**
@@ -326,7 +326,6 @@ version | description                              | success
 ```sql
 SELECT admin_id, username, email, admin_type, 
        tenant_id IS NOT NULL as has_tenant,
-       challenge_required,
        enrollment_id IS NULL as needs_bootstrap
 FROM ezkey_admin
 WHERE admin_type = 'GLOBAL_ADMIN';
@@ -337,7 +336,6 @@ WHERE admin_type = 'GLOBAL_ADMIN';
 - email: configured email (e.g., 'john.doe@example.com')
 - admin_type: 'GLOBAL_ADMIN'
 - has_tenant: true (linked to system tenant)
-- challenge_required: false
 - needs_bootstrap: true (before MFA bootstrap runs)
 
 ---

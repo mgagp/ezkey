@@ -84,7 +84,7 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
 
     int enrollmentId =
         testDataFactory.createEnrollment(
-            integrationId, enrollmentName != null ? enrollmentName : "Test Device", false);
+            integrationId, enrollmentName != null ? enrollmentName : "Test Device");
 
     Response enrollmentResponse =
         given()
@@ -153,7 +153,7 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
 
     int enrollmentId =
         testDataFactory.createEnrollment(
-            integrationId, enrollmentName != null ? enrollmentName : "Created Test Device", false);
+            integrationId, enrollmentName != null ? enrollmentName : "Created Test Device");
 
     Response enrollmentResponse =
         given()
@@ -176,7 +176,7 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
 
     int enrollmentId =
         testDataFactory.createEnrollment(
-            integrationId, enrollmentName != null ? enrollmentName : "Bound Test Device", false);
+            integrationId, enrollmentName != null ? enrollmentName : "Bound Test Device");
 
     Response enrollmentResponse =
         given()
@@ -237,7 +237,6 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
 
       Map<String, Object> authRequest = new HashMap<>();
       authRequest.put("enrollmentId", enrollmentId);
-      authRequest.put("challengeRequested", false);
 
       Response authResponse =
           given()
@@ -279,7 +278,6 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
 
       Map<String, Object> authRequest = new HashMap<>();
       authRequest.put("enrollmentId", enrollmentId);
-      authRequest.put("challengeRequested", false);
 
       Response authAfterDeactivate =
           given()
@@ -347,7 +345,6 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
       assertThat(bulkRevokeResponse.jsonPath().getBoolean("noOp")).isFalse();
 
       Map<String, Object> authRequest = new HashMap<>();
-      authRequest.put("challengeRequested", false);
 
       for (int enrollmentId : new int[] {enrollment1, enrollment2}) {
         authRequest.put("enrollmentId", enrollmentId);
@@ -428,7 +425,6 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
       assertThat(bulkDeactivateResponse.jsonPath().getBoolean("noOp")).isFalse();
 
       Map<String, Object> authRequest = new HashMap<>();
-      authRequest.put("challengeRequested", false);
 
       for (int enrollmentId : new int[] {enrollment1, enrollment2}) {
         authRequest.put("enrollmentId", enrollmentId);
@@ -520,7 +516,6 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
       assertThat(bulkRevokeResponse.jsonPath().getBoolean("noOp")).isFalse();
 
       Map<String, Object> authRequest = new HashMap<>();
-      authRequest.put("challengeRequested", false);
 
       for (int enrollmentId : new int[] {enrollment1, enrollment2}) {
         authRequest.put("enrollmentId", enrollmentId);

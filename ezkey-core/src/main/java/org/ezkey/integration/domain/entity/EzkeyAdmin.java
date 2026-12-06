@@ -224,15 +224,6 @@ public class EzkeyAdmin {
   private Enrollment enrollment;
 
   /**
-   * Flag indicating whether challenge verification is required during passwordless auth.
-   *
-   * <p>When true, authentication attempts must include a 6-digit challenge code verification during
-   * device approval for enhanced security.
-   */
-  @Column(name = "challenge_required", nullable = false)
-  private Boolean challengeRequired = false;
-
-  /**
    * Array of BCrypt hashed recovery codes for emergency access.
    *
    * <p>Recovery codes are single-use codes that allow an administrator to regain access when their
@@ -325,7 +316,6 @@ public class EzkeyAdmin {
     this.adminType = adminType;
     this.createdAt = OffsetDateTime.now();
     this.active = true;
-    this.challengeRequired = false;
   }
 
   /**
@@ -509,24 +499,6 @@ public class EzkeyAdmin {
   }
 
   /**
-   * Gets the challenge required status.
-   *
-   * @return true if challenge verification is required during passwordless auth
-   */
-  public Boolean getChallengeRequired() {
-    return challengeRequired;
-  }
-
-  /**
-   * Sets the challenge required status.
-   *
-   * @param challengeRequired the challenge required status
-   */
-  public void setChallengeRequired(Boolean challengeRequired) {
-    this.challengeRequired = challengeRequired;
-  }
-
-  /**
    * Gets the recovery codes array.
    *
    * @return array of BCrypt hashed recovery codes
@@ -688,8 +660,6 @@ public class EzkeyAdmin {
         + '\''
         + ", adminType="
         + adminType
-        + ", challengeRequired="
-        + challengeRequired
         + ", active="
         + active
         + '}';

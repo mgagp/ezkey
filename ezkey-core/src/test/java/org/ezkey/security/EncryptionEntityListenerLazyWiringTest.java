@@ -101,7 +101,6 @@ class EncryptionEntityListenerLazyWiringTest {
     enrollment.setEnrollmentChallenge(111);
     enrollment.setIntegrationPrivateKey(PRIVATE_KEY);
     enrollment.setIntegrationPublicKey("integration-public");
-    enrollment.setAuthAttemptChallengeRequired(false);
     enrollment.setCreatedAt(OffsetDateTime.now());
     enrollment.setExpiresAt(OffsetDateTime.now().plusHours(1));
     return enrollment;

@@ -27,7 +27,6 @@ import jakarta.validation.constraints.Size;
  *   <li>firstName, lastName: Typo correction, legal name change
  *   <li>email: Contact info correction (must be unique)
  *   <li>phoneNumber: Contact phone correction (normalized to E.164 on write)
- *   <li>challengeRequired: Security preference toggle for login challenge
  * </ul>
  *
  * <p><b>Optimistic Locking:</b> Include {@code version} from the GET response to prevent concurrent
@@ -43,8 +42,6 @@ import jakarta.validation.constraints.Size;
  * @param lastName new last name
  * @param email new email address (must be unique)
  * @param phoneNumber new contact phone number
- * @param challengeRequired ignored: every admin sign-in carries a challenge code (#1648); removed
- *     in a later change
  * @author Ezkey contributors
  * @since 2025
  */
@@ -83,12 +80,4 @@ public record AdminUpdateRequestDto(
             example = "+1 514 555 1234",
             requiredMode = RequiredMode.NOT_REQUIRED)
         @Size(max = 50, message = "Phone number must not exceed 50 characters")
-        String phoneNumber,
-    @Schema(
-            description =
-                "Ignored: every admin sign-in carries a challenge code. Accepted until the field is"
-                    + " removed.",
-            example = "false",
-            requiredMode = RequiredMode.NOT_REQUIRED,
-            deprecated = true)
-        Boolean challengeRequired) {}
+        String phoneNumber) {}

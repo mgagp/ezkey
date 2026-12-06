@@ -146,14 +146,12 @@ class AdminLabClient {
   Future<LabEnrollmentInvitation> createEnrollment({
     required int integrationId,
     required String name,
-    bool authAttemptChallengeRequired = false,
     String? userIdentifier,
   }) async {
     final json = asJsonObject(
       await _http.post('/api/v1/enrollments', <String, Object?>{
         'integrationId': integrationId,
         'name': name,
-        'authAttemptChallengeRequired': authAttemptChallengeRequired,
         if (userIdentifier != null) 'userIdentifier': userIdentifier,
       }, headers: _auth),
       'create enrollment',

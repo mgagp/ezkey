@@ -446,7 +446,6 @@ public class TenantIsolation{Resource}Test extends AbstractSecurityTest {
     String[] apiKeyParts = apiKeyA1Credentials.split(":");
     Map<String, Object> request = new HashMap<>();
     request.put("enrollmentId", enrollmentB1Id);
-    request.put("challengeRequested", false);
     
     Response response =
         given()
@@ -1191,7 +1190,6 @@ void authAttempt_create_apiKey_crossTenant_denied() {
     String[] apiKeyParts = apiKeyA1Credentials.split(":");
     Map<String, Object> request = new HashMap<>();
     request.put("enrollmentId", enrollmentB1Id);
-    request.put("challengeRequested", false);
     
     // Act: Attempt to create auth attempt
     Response response =

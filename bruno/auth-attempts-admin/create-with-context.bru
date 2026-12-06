@@ -13,7 +13,6 @@ post {
 body:json {
   {
       "enrollmentId": {{enrollmentId}},
-      "challengeRequested": false,
       "contextTitle": "Document Signature Request",
       "contextMessage": "Please approve the signing of the NDA with partner Acme Corp."
   }
@@ -27,6 +26,7 @@ script:post-response {
   if (res.getStatus() === 201) {
       var jsonData = res.getBody();
       bru.setEnvVar("authAttemptId", jsonData.authAttemptId);
+      bru.setEnvVar("authAttemptChallengeResponse", jsonData.authAttemptChallenge);
   
       test("Response contains authAttemptId", function () {
           expect(jsonData).to.have.property('authAttemptId');

@@ -130,7 +130,6 @@ mvn spring-boot:run
 - `ezkey_admin` table with passwordless-only schema (no password columns)
 - System tenant "Ezkey System" created
 - Initial global admin created (bootstrap will complete with enrollment + recovery codes)
-- `challenge_required` per-admin flag
 - `recovery_codes` array column (BCrypt hashed, populated by bootstrap)
 - `email` column for identifiable Global Admin identity
 
@@ -308,12 +307,12 @@ resist real-time proxy phishing. Direction, entropy and limits:
 [SECURITY_POSTURE.md](SECURITY_POSTURE.md) § Challenge-code direction.
 
 - **Format:** two digits (10 to 99) by default (`ezkey.core.auth-attempt.challenge-digits`). Keep
-  the default: the mobile app accepts exactly two digits until #1651, and every admin sign-in now
-  carries a code
+  the default: the mobile app accepts exactly two digits until #1651, and every attempt carries
+  a code
 - **Lifetime:** the auth attempt's (`ezkey.core.auth-attempt.ttl-seconds`)
 - **Validation:** server-side, when the device responds; a wrong code ends the attempt as `INVALID`
-- **No per-account switch:** the admin `challengeRequired` setting and the login
-  `challengeRequested` field no longer change anything and are to be removed
+- **No switch:** every sign-in carries a code; the former admin `challengeRequired` setting and
+  login `challengeRequested` field are gone (#1649)
 
 ---
 
@@ -520,25 +519,10 @@ If successful: You have 9 codes left
 If failed: Contact support immediately
 ```
 
-### 3. Challenge Mode Decision
+### 3. Challenge code
 
-**Use challenge=false (convenience) when:**
-- Trusted network (office VPN)
-- Low-risk operations (read-only queries)
-- Device always with you
-
-**Use challenge=true (security) when:**
-- Public networks (coffee shop, airport)
-- High-risk operations (user deletion, key changes)
-- Production systems
-
-**Per-Admin Configuration:**
-```sql
--- Set default for high-security admin
-UPDATE ezkey_admin 
-SET challenge_required = true 
-WHERE admin_type = 'GLOBAL_ADMIN';
-```
+Every sign-in carries a challenge code; there is no mode to choose and no per-admin setting
+(#1649). See [`SECURITY_POSTURE.md`](SECURITY_POSTURE.md) (challenge-code direction).
 
 ### 4. Rate Limiting Configuration
 

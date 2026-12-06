@@ -44,14 +44,6 @@ public class AuthAttemptCreateRequest {
   private Integer enrollmentId;
 
   /**
-   * Flag indicating whether additional challenge validation is requested.
-   *
-   * <p>When true, the authentication flow will require the user to provide additional verification
-   * (such as a numeric code) beyond the standard cryptographic signature.
-   */
-  private Boolean challengeRequested;
-
-  /**
    * Optional short title displayed as the card header on the mobile device (max 200 characters).
    * Example: "Payment Approval", "Deploy Confirmation".
    */
@@ -93,24 +85,6 @@ public class AuthAttemptCreateRequest {
    */
   public void setEnrollmentId(Integer enrollmentId) {
     this.enrollmentId = enrollmentId;
-  }
-
-  /**
-   * Gets whether additional challenge validation is requested.
-   *
-   * @return true if challenge is requested, false otherwise
-   */
-  public Boolean getChallengeRequested() {
-    return challengeRequested;
-  }
-
-  /**
-   * Sets whether additional challenge validation is requested.
-   *
-   * @param challengeRequested true to request challenge validation, false otherwise
-   */
-  public void setChallengeRequested(Boolean challengeRequested) {
-    this.challengeRequested = challengeRequested;
   }
 
   /**

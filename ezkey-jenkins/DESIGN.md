@@ -48,8 +48,8 @@ A local admin path that does **not** depend on Ezkey / Integration API being up.
 
 | Need for Jenkins login (Integration API) | SDK surface | Verdict |
 |------------------------------------------|-------------|---------|
-| Create attempt by Jenkins username | `createAuthAttemptByUserIdentifier(user, challengeRequested[, context])` | Covered |
-| Optional challenge on create | `AuthAttemptCreateResponse.authAttemptChallenge()` | Covered |
+| Create attempt by Jenkins username | `createAuthAttemptByUserIdentifier(user[, context])` | Covered |
+| Challenge code on create | `AuthAttemptCreateResponse.authAttemptChallenge()` | Covered |
 | Wait for approve/deny | `waitForAuthAttempt(id, …)` + `isReadTimeout()` | Covered |
 | Cancel on abandon / fail-closed | `cancelAuthAttempt(id)` | Covered |
 | HTTP Basic integration key + secret | `EzkeyClient.builder().integrationKey().secretKey().baseUrl()` | Covered |
@@ -67,50 +67,26 @@ Implemented: `EzkeyLabLogin` (`/ezkey-login/`) + `EzkeyLabLoginSupport` + `Ezkey
    1. Form: username + POST **Send Ezkey sign-in request** (Jenkins CSRF crumb; `@RequirePOST`).
    2. Unknown user, or a user not on the realm's enabled list: same wait page, with a decoy code, and **no** Integration call.
    3. Enabled user inside the 30 s send cooldown: no new push. The same browser keeps its current attempt; a new browser sees the decoy page.
-   4. Otherwise `createAuthAttemptByUserIdentifier(integrationUserIdentifier, effectiveChallenge)`.
+   4. Otherwise `createAuthAttemptByUserIdentifier(integrationUserIdentifier)`.
    5. If create returns `authAttemptChallenge` → **display** on the wait page (never log it).
-   6. If a code was requested and none came back → **fail closed** + best-effort `cancelAuthAttempt`.
+   6. If no code came back → **fail closed** + best-effort `cancelAuthAttempt`.
    7. Poll `waitForAuthAttempt`; Cancel button → cancel; ACCEPTED → Jenkins session (id rotated); REJECTED / EXPIRED / INVALID → no session.
 3. Jenkins compose joins `ezkey_ezkey-network` as an **external** network only (DNS to
    `integration-api:7080`). No shared volumes; still a separate compose project. Fallback:
    `host.docker.internal:7080` when the external network is unavailable.
 
-## Challenge matrix (A / B / C / D)
+## Challenge code
 
-Server generates a code when `enrollment.authAttemptChallengeRequired || request.challengeRequested`.
-Realm field `forceChallenge` (default **true**, `@DataBoundSetter`) maps to Integration
-`challengeRequested`. Configure via UI, JCasC (`securityRealm.ezkey`), or
-`EZKEY_JENKINS_FORCE_CHALLENGE` in `configure-mock-auth.sh`.
-
-| Case | Enrollment requires code | Realm `forceChallenge` | Result |
-|------|--------------------------|------------------------|--------|
-| **A** | no | false | No code; wait page has no challenge block |
-| **B** | yes | false | Code returned → **display** |
-| **C** | no | false, and the user checks the box | Code requested for that sign-in only |
-| **D** | no (or ignored) | true | Code requested; missing code → **fail closed** |
-
-Display rule: show the code whenever `authAttemptChallenge != null`. Reject only when
-the effective request asked for a code and none came back (fail closed + cancel).
-The effective request is `forceChallenge` OR the sign-in checkbox. The checkbox is
-hidden while `forceChallenge` is true, and it cannot clear a forced code.
-
-Lab tests cover **A / B / C / D**.
+Every Ezkey authentication attempt carries a challenge code (#1649, ADR-0021): the create response
+returns it, the wait page shows it, and the user types it on the device. The plugin has no setting
+for it. A create response without a code is refused (**fail closed** + best-effort
+`cancelAuthAttempt`).
 
 **Wait / poll thresholds** (single source in `EzkeyLabLoginSupport`): wait clamp 1..30 s,
 Integration poll interval 2 s, per-poll wait 8 s, wait-page JS 1500 ms (2000 ms on
 transport error). Session `timeoutSeconds` sets `SESSION_DEADLINE_MS`; past that deadline
 `doPoll` cancels the attempt and returns **410 EXPIRED** (terminal non-2xx). Other
 `!res.ok` poll statuses (401 / 5xx) stop the wait-page loop at result `error`.
-
-**Default seed (matrix B):** `m5-provision-lab-integration.sh` creates `labuser` with
-`authAttemptChallengeRequired=true`. For matrix A at provision time:
-
-```bash
-EZKEY_JENKINS_ENROLLMENT_CHALLENGE_REQUIRED=false ./scripts/m5-provision-lab-integration.sh
-```
-
-(Re-runs PATCH an existing VERIFIED lab enrollment to match.) Alternate live A without
-re-provision: `./scripts/m5-live-no-challenge.sh`.
 
 ## M5 — dedicated lab seed + login UI states
 
@@ -119,7 +95,7 @@ re-provision: `./scripts/m5-live-no-challenge.sh`.
 | Piece | Lab default | Notes |
 |-------|-------------|--------|
 | Integration | code `jenkins-lab` | Created via Admin API; reused on re-run |
-| Enrollment | name `Jenkins Lab labuser` | `userIdentifier=labuser`, challenge required |
+| Enrollment | name `Jenkins Lab labuser` | `userIdentifier=labuser` |
 | Demo Device bind/verify | `scripts/lib/demo-device-enroll.sh` | Uses create challenge + proof token; never logs them |
 | API key | description `jenkins-lab-m5` | Written to gitignored `.ezkey/m5-integration.env` |
 | Admin token bootstrap | system enrollment `#1` / `admin.docker` | Token only — Jenkins MFA does **not** patch enrollment `#1` |
@@ -148,7 +124,7 @@ Ezkey stays the only factor. Phase 2 makes that believable for a Jenkins admin.
 | Cooldown | 30 s per Jenkins username, in memory, after a successful create | Stops a tight resend loop. Same-session resend inside the window keeps the current attempt (does not cancel it). After the window, resend cancels the previous attempt. Server-side approval-fatigue policy stays in #992. |
 | Fail-closed | Integration down or missing challenge → no session | Break-glass is the only fail-open path, logged at WARNING. |
 | Config | Jenkins form + `@Symbol("ezkey")` for JCasC | `configRoundtrip` and a JCasC YAML load are both tested. |
-| #998 | Checkbox kept, harden-only | Still useful when an admin turns `forceChallenge` off. |
+| #998 | Sign-in checkbox removed (#1649) | The code is no longer optional, so there is nothing to harden. |
 
 **Not built:** a second-factor overlay for LDAP, AD or SSO. That is a phase 3 candidate. It would sit on top of another realm; this lab replaces the realm.
 

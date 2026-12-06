@@ -62,8 +62,6 @@ import org.ezkey.signature.SignatureService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
@@ -86,10 +84,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /**
  * The code binds the person to the attempt (#1648).
  *
- * <p>Whatever the stored flags say, sign-in returns the code of the attempt it created and succeeds
- * with it. Two actors, one administrator: the victim starts a sign-in, an attacker who knows the
- * username starts another one, and the victim approves on the phone with the code their own screen
- * shows.
+ * <p>Sign-in returns the code of the attempt it created and succeeds with it. Two actors, one
+ * administrator: the victim starts a sign-in, an attacker who knows the username starts another
+ * one, and the victim approves on the phone with the code their own screen shows.
  *
  * <p>The production sign-in, create, pending, respond and wait services run against PostgreSQL;
  * only the signature primitives are stubbed, because the property under test is the binding between
@@ -107,6 +104,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @Testcontainers(disabledWithoutDocker = true)
 class AdminLoginChallengePostgresTest {
+
+  /** Reset before each test, so the first sign-in of a test always draws the victim's code. */
+  private static final AtomicInteger CODES = new AtomicInteger();
 
   private static final int VICTIM_CODE = 42;
   private static final int ATTACKER_CODE = 77;
@@ -162,13 +162,12 @@ class AdminLoginChallengePostgresTest {
     @Bean
     SignatureService signatureService() {
       AtomicInteger tokens = new AtomicInteger();
-      AtomicInteger codes = new AtomicInteger();
       SignatureService signatureService = mock(SignatureService.class);
       when(signatureService.generateProofToken())
           .thenAnswer(_ -> "proof-" + tokens.incrementAndGet() + "-" + UUID.randomUUID());
       // The victim signs in first, the attacker second: two different codes.
       when(signatureService.generateSecureChallenge(anyInt()))
-          .thenAnswer(_ -> codes.getAndIncrement() % 2 == 0 ? VICTIM_CODE : ATTACKER_CODE);
+          .thenAnswer(_ -> CODES.getAndIncrement() % 2 == 0 ? VICTIM_CODE : ATTACKER_CODE);
       when(signatureService.validateSignature(anyString(), anyString(), anyString()))
           .thenReturn(true);
       when(signatureService.signIntegrationPayload(anyString(), anyString()))
@@ -260,6 +259,7 @@ class AdminLoginChallengePostgresTest {
   @BeforeEach
   void reset() {
     EncryptionOperationsHolder.clear();
+    CODES.set(0);
     jdbc.execute(
         "TRUNCATE TABLE ezkey_admin_tokens, ezkey_auth_attempt, ezkey_admin, ezkey_enrollment,"
             + " ezkey_integration, ezkey_tenant RESTART IDENTITY CASCADE");
@@ -292,15 +292,10 @@ class AdminLoginChallengePostgresTest {
     assertThat(tokenRepository.count()).as("no session for anyone").isZero();
   }
 
-  @ParameterizedTest(name = "enrollment requires a code: {0}, admin requires a code: {1}")
-  @CsvSource({"false,false", "true,false", "false,true", "true,true"})
+  @Test
   @DisplayName("sign-in returns the created attempt's code and succeeds with it")
-  void signInSucceedsWithTheReturnedCodeWhateverTheStoredFlags(
-      boolean enrollmentRequires, boolean adminRequires) {
+  void signInSucceedsWithTheReturnedCode() {
     Victim victim = seedAdmin();
-    jdbc.update(
-        "UPDATE ezkey_enrollment SET auth_attempt_challenge_required = ?", enrollmentRequires);
-    jdbc.update("UPDATE ezkey_admin SET challenge_required = ?", adminRequires);
 
     AdminLoginResponseDto login = signIn(victim);
     assertThat(login.challengeCode())
@@ -323,7 +318,7 @@ class AdminLoginChallengePostgresTest {
   }
 
   private AdminLoginResponseDto signIn(Victim victim) {
-    return authService.authenticate(new AdminLoginRequestDto(victim.username(), null));
+    return authService.authenticate(new AdminLoginRequestDto(victim.username()));
   }
 
   private AuthAttemptPendingRequest pull(Victim victim) {
@@ -379,7 +374,6 @@ class AdminLoginChallengePostgresTest {
       enrollment.setIntegrationPrivateKey("integration-private");
       enrollment.setIntegrationPublicKey("integration-public");
       enrollment.setDevicePublicKey("device-public");
-      enrollment.setAuthAttemptChallengeRequired(false);
       enrollment.setCreatedAt(now);
       enrollment.setVerifiedAt(now);
       enrollment = enrollmentRepository.saveAndFlush(enrollment);

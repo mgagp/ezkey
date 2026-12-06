@@ -56,7 +56,7 @@ Options:
                           http://localhost:8080 works on emulator and phone: the runner applies
                           adb reverse for localhost / 127.0.0.1 URLs
   --iterations N          Loop count (default 1)
-  --scenarios LIST        Comma list: approve,approve-challenge,deny,skip-consume
+  --scenarios LIST        Comma list: approve,deny,skip-consume
   --seed N                Deterministic shuffle of --scenarios before cycling
   --session-dir PATH      Session root (default: logs/mobile-churn/<utc>)
   --no-logcat             Skip per-iteration logcat capture
@@ -241,7 +241,7 @@ pick_scenario() {
 
 expected_status_for() {
   case "$1" in
-    approve | approve-challenge) echo "ACCEPTED" ;;
+    approve) echo "ACCEPTED" ;;
     deny) echo "REJECTED" ;;
     skip-consume) echo "PENDING" ;;
     *)
@@ -428,16 +428,11 @@ for ((i = 1; i <= ITERATIONS; i++)); do
   SCENARIO="$(pick_scenario "$i")"
   EXPECTED="$(expected_status_for "$SCENARIO")"
   ITER_STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  CHALLENGE_REQUESTED=false
   FLOW=""
   RUN_MAESTRO=true
   case "$SCENARIO" in
     approve)
       FLOW="${MOBILE_ROOT}/maestro/flows/pilot_pending_respond.yaml"
-      ;;
-    approve-challenge)
-      CHALLENGE_REQUESTED=true
-      FLOW="${MOBILE_ROOT}/maestro/flows/pilot_pending_respond_with_challenge.yaml"
       ;;
     deny)
       FLOW="${MOBILE_ROOT}/maestro/flows/pilot_pending_deny.yaml"
@@ -457,7 +452,6 @@ for ((i = 1; i <= ITERATIONS; i++)); do
   set +e
   run_mvn_test org.ezkey.tests.mobile.MobileRealDeviceCreateAuthAttemptTest \
     -Dmobile.enrollmentId="${ENROLLMENT_ID}" \
-    -Dmobile.challengeRequested="${CHALLENGE_REQUESTED}" \
     -Dmobile.outputFile="${ATTEMPT_JSON}" >"${JUNIT_CREATE_LOG}" 2>&1
   JUNIT_CREATE_EXIT=$?
   set -e
@@ -526,7 +520,6 @@ for ((i = 1; i <= ITERATIONS; i++)); do
 - enrollment_id: ${ENROLLMENT_ID}
 - auth_attempt_id: ${AUTH_ATTEMPT_ID}
 - scenario: ${SCENARIO}
-- challenge_requested: ${CHALLENGE_REQUESTED}
 - maestro_exit_code: ${MAESTRO_EXIT}
 - outcome: ${OUTCOME}
 EOF

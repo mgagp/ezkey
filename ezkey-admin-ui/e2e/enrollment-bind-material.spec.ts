@@ -33,7 +33,6 @@ test('@elective @device-backed enrollment detail shows bind material only while 
     data: {
       integrationId: (await integration.json()).id,
       name: 'Alice Chen',
-      authAttemptChallengeRequired: false,
       userIdentifier: `alice-${suffix}`,
     },
   });

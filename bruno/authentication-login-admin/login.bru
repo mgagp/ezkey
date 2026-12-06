@@ -26,6 +26,7 @@ script:post-response {
 
       bru.setEnvVar("authAttemptId", jsonData.authAttemptId);
       bru.setEnvVar("challengeCode", jsonData.challengeCode);
+      bru.setEnvVar("authAttemptChallengeResponse", jsonData.challengeCode);
       bru.setEnvVar("waiterSecret", jsonData.waiterSecret);
 
       test("Sign-in is pending with a challenge code", function () {

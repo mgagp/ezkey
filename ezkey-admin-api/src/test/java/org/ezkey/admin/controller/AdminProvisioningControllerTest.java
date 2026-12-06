@@ -494,7 +494,7 @@ class AdminProvisioningControllerTest {
       updated.setActive(true);
 
       AdminUpdateRequestDto request =
-          new AdminUpdateRequestDto(0L, "Updated", "Name", "updated@example.com", null, null);
+          new AdminUpdateRequestDto(0L, "Updated", "Name", "updated@example.com", null);
 
       when(provisioningService.getAdminById(eq(2), any())).thenReturn(existing);
       when(provisioningService.updateAdmin(eq(2), any(AdminUpdateRequestDto.class), any()))
@@ -525,7 +525,7 @@ class AdminProvisioningControllerTest {
       existing.setFirstName("Old");
       existing.setLastName("Name");
 
-      AdminUpdateRequestDto request = new AdminUpdateRequestDto(3L, "New", null, null, null, null);
+      AdminUpdateRequestDto request = new AdminUpdateRequestDto(3L, "New", null, null, null);
 
       when(provisioningService.getAdminById(eq(2), any())).thenReturn(existing);
       when(provisioningService.updateAdmin(eq(2), any(AdminUpdateRequestDto.class), any()))
@@ -549,8 +549,7 @@ class AdminProvisioningControllerTest {
       existing.setFirstName("Old");
       existing.setLastName("Name");
 
-      AdminUpdateRequestDto request =
-          new AdminUpdateRequestDto(null, "New", null, null, null, null);
+      AdminUpdateRequestDto request = new AdminUpdateRequestDto(null, "New", null, null, null);
 
       when(provisioningService.getAdminById(eq(999), any())).thenReturn(existing);
       when(provisioningService.updateAdmin(eq(999), any(AdminUpdateRequestDto.class), any()))

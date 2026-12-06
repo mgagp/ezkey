@@ -331,7 +331,6 @@ function New-CampaignEnrollment {
   $createBody = @{
     integrationId = $IntegrationId
     name = 'Mobile Campaign Device ' + [DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss')
-    authAttemptChallengeRequired = $true
   }
 
   $response = Invoke-Api -Method 'POST' -Url $createUrl -Headers $headers -Body $createBody
@@ -362,7 +361,6 @@ function New-CampaignEnrollment {
     enrollmentId = $enrollmentId
     enrollmentProofToken = [string]$details.enrollmentProofToken
     enrollmentChallenge = $challenge
-    authAttemptChallengeRequired = $true
     createdAtUtc = [DateTime]::UtcNow.ToString('o')
   }
 }
@@ -467,10 +465,8 @@ function Invoke-ChurnIteration {
   $headers = @{ Authorization = "Bearer $AdminToken" }
   $createUrl = Join-ApiUrl -BaseUrl $AdminApiBaseUrl -Path '/api/v1/auth-attempts'
 
-  $challengeRequested = ($Scenario -eq 'approve_with_challenge')
   $createBody = @{
     enrollmentId = $EnrollmentId
-    challengeRequested = $challengeRequested
     contextTitle = 'Mobile campaign churn'
     contextMessage = "Iteration $Iteration / $Scenario"
   }
@@ -479,12 +475,7 @@ function Invoke-ChurnIteration {
   $authAttemptId = [int]$createResp.authAttemptId
 
   $maestroExit = 0
-  if ($Scenario -eq 'approve_no_challenge') {
-    $cmd = "cd /c/w/e/ezkey_mobile && ENROLLMENT_ID=$EnrollmentId ./scripts/run-real-device-pilot-maestro.sh"
-    & "C:\Program Files\Git\bin\bash.exe" -lc $cmd
-    $maestroExit = $LASTEXITCODE
-  }
-  elseif ($Scenario -eq 'approve_with_challenge') {
+  if ($Scenario -eq 'approve') {
     $challengeCode = [int]$createResp.authAttemptChallenge
     $cmd = "cd /c/w/e/ezkey_mobile && ENROLLMENT_ID=$EnrollmentId CHALLENGE_CODE=$challengeCode ./scripts/run-real-device-pilot-maestro.sh"
     & "C:\Program Files\Git\bin\bash.exe" -lc $cmd
@@ -586,7 +577,7 @@ if ($Phase -in @('all', 'phase3')) {
   Ensure-DirectoryForFile -FilePath $SummaryPath
   'iteration,scenario,authAttemptId,maestroExitCode,finalStatus,createdChallenge' | Set-Content -Path $SummaryPath -Encoding UTF8
 
-  $scenarios = @('approve_no_challenge', 'approve_with_challenge', 'timeout_no_action')
+  $scenarios = @('approve', 'timeout_no_action')
 
   Write-Host "[phase3] starting churn for enrollmentId=$enrollmentId, iterations=$Iterations"
 
@@ -603,7 +594,7 @@ if ($Phase -in @('all', 'phase3')) {
       throw "Phase3 failed on iteration $i (scenario=$scenario, maestroExit=$($result.maestroExitCode))"
     }
 
-    if ($scenario -like 'approve_*' -and $result.finalStatus -ne 'ACCEPTED') {
+    if ($scenario -eq 'approve' -and $result.finalStatus -ne 'ACCEPTED') {
       throw "Phase3 iteration $i expected ACCEPTED but got $($result.finalStatus)"
     }
 

@@ -18,7 +18,6 @@ auth:basic {
 body:json {
   {
       "enrollmentId": {{enrollmentId}},
-      "challengeRequested": false,
       "ttlSeconds": 75
   }
 }
@@ -31,6 +30,7 @@ script:post-response {
   if (res.getStatus() === 201) {
       var jsonData = res.getBody();
       bru.setEnvVar("authAttemptId", jsonData.authAttemptId);
+      bru.setEnvVar("authAttemptChallengeResponse", jsonData.authAttemptChallenge);
   
       test("Applied TTL is 75", function () {
           expect(jsonData.timeoutSeconds).to.equal(75);

@@ -530,10 +530,9 @@ class AdminAuthServiceSessionIssuancePostgresTest {
   void secondCancelOfRealLoginSucceedsLikeDecoy() {
     Seeded seeded = seed(EzkeyAdmin.AdminType.TENANT_ADMIN);
     AdminLoginResponseDto real =
-        authService.authenticate(new AdminLoginRequestDto(seeded.username(), false));
+        authService.authenticate(new AdminLoginRequestDto(seeded.username()));
     AdminLoginResponseDto decoy =
-        authService.authenticate(
-            new AdminLoginRequestDto("ghost-" + sequence.incrementAndGet(), false));
+        authService.authenticate(new AdminLoginRequestDto("ghost-" + sequence.incrementAndGet()));
 
     authService.cancelPasswordlessAuth(real.authAttemptId(), real.waiterSecret());
     authService.cancelPasswordlessAuth(real.authAttemptId(), real.waiterSecret());
@@ -571,7 +570,7 @@ class AdminAuthServiceSessionIssuancePostgresTest {
 
   private AdminLoginResponseDto signIn(Seeded seeded) {
     AdminLoginResponseDto pending =
-        authService.authenticate(new AdminLoginRequestDto(seeded.username(), false));
+        authService.authenticate(new AdminLoginRequestDto(seeded.username()));
     return authService.waitForPasswordlessAuth(
         pending.authAttemptId(), pending.challengeCode(), pending.waiterSecret());
   }
@@ -635,7 +634,6 @@ class AdminAuthServiceSessionIssuancePostgresTest {
     enrollment.setIntegrationPrivateKey("integration-private-" + n);
     enrollment.setIntegrationPublicKey("integration-public-" + n);
     enrollment.setDevicePublicKey("device-public-" + n);
-    enrollment.setAuthAttemptChallengeRequired(false);
     enrollment.setCreatedAt(now);
     enrollment.setVerifiedAt(now);
     return enrollmentRepository.saveAndFlush(enrollment);

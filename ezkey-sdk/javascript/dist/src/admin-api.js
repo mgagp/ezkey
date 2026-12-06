@@ -93,12 +93,11 @@ class EzkeyAdminAPI {
     /**
      * Creates a new enrollment.
      */
-    async createEnrollment(integrationId, name, challengeRequired) {
+    async createEnrollment(integrationId, name) {
         try {
             const request = {
                 integrationId,
-                name,
-                authAttemptChallengeRequired: challengeRequired
+                name
             };
             return await this.enrollmentsApi.create1({ enrollmentCreateRequestDto: request });
         }
@@ -148,11 +147,10 @@ class EzkeyAdminAPI {
     /**
      * Creates a new authentication attempt.
      */
-    async createAuthAttempt(enrollmentId, challengeRequested) {
+    async createAuthAttempt(enrollmentId) {
         try {
             const request = {
-                enrollmentId,
-                challengeRequested
+                enrollmentId
             };
             // Generator 7.9.0 types the create response as object; runtime payload is AuthAttemptDto.
             return await this.authAttemptsApi.create2({ authAttemptCreateRequestDto: request });

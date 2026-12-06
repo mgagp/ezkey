@@ -54,7 +54,6 @@ Content-Type: application/json
 
 {
   "enrollmentId": 456,
-  "challengeRequested": false,
   "contextTitle": "Payment Authorization",
   "contextMessage": "Authorize payment of $5,000 to Suppliers Ltd. for invoice INV-2025-042."
 }
@@ -64,7 +63,7 @@ Content-Type: application/json
 ```json
 {
   "authAttemptId": 123,
-  "authAttemptChallenge": null,
+  "authAttemptChallenge": 42,
   "timeoutSeconds": 120,
   "expiresAt": "2026-03-01T15:34:00.123456Z",
   "contextTitle": "Payment Authorization",
@@ -83,7 +82,6 @@ Content-Type: application/json
 
 {
   "userIdentifier": "jane",
-  "challengeRequested": false,
   "contextTitle": "Batch Payment Authorization",
   "contextMessage": "Release batch payment run B-2025-18 — $18,400 across 6 pending suppliers."
 }
@@ -99,7 +97,7 @@ context fields:
   "authAttemptId": 123,
   "authAttemptProofToken": "abc123-def456-ghi789",
   "authAttemptProofTokenSignedByIntegration": "AAAA...=",
-  "authAttemptChallengeRequired": false,
+  "authAttemptChallengeRequired": true,
   "contextTitle": "Payment Authorization",
   "contextMessage": "Authorize payment of $5,000 to Suppliers Ltd. for invoice INV-2025-042."
 }

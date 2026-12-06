@@ -604,8 +604,6 @@ static char *build_create_body(const EzkeyConfig *cfg, const char *username,
     return NULL;
   }
   cJSON_AddStringToObject(root, "userIdentifier", username);
-  cJSON_AddBoolToObject(root, "challengeRequested",
-                        cfg->challenge_requested ? 1 : 0);
   /* Optional for older servers that ignore unknown fields (#895 PR-B). */
   if (ttl_seconds >= EZKEY_MIN_TTL_SECONDS) {
     cJSON_AddNumberToObject(root, "ttlSeconds", ttl_seconds);
@@ -1053,50 +1051,43 @@ static int ezkey_authenticate_user_api(pam_handle_t *pamh, EzkeyConfig *cfg,
   log_pam_info(pamh, cfg, msg);
 
   /*
-   * Post-create challenge prompt (#975 / #982 tier 1): if create returned a
-   * valid code, show digits in PAM_PROMPT_ECHO_ON (never syslog — #750).
+   * Post-create challenge prompt (#975 / #982 tier 1): every attempt carries a
+   * code (#1649); show the digits in PAM_PROMPT_ECHO_ON (never syslog — #750).
    * Enter continues to /wait — no second "Type ok". Operator may approve on
    * the phone before or after Enter; the module polls until ACCEPTED /
-   * REJECTED / TTL. challenge_requested but missing/out-of-range → UNAVAIL
-   * + cancel. No-challenge path: skip; pre-create confirm already ran.
+   * REJECTED / TTL. Missing or out-of-range code → UNAVAIL + cancel.
    */
   {
-    int prewait_mode;
     int conf_rc;
 
-    prewait_mode =
-        ezkey_prewait_prompt_mode(cfg->challenge_requested, challenge);
-    if (prewait_mode < 0) {
+    if (!ezkey_challenge_in_range(challenge)) {
       ezkey_diag.stage = "challenge";
       ezkey_diag.reason = "challenge_missing";
       log_pam_error_debug(pamh, cfg,
-                          "challenge_requested but authAttemptChallenge "
-                          "missing or outside 0..99");
+                          "authAttemptChallenge missing or outside 0..99");
       pam_rc = PAM_AUTHINFO_UNAVAIL;
       summary = "UNAVAIL";
       goto cleanup;
     }
-    if (prewait_mode > 0) {
-      if (ezkey_format_challenge_prompt(msg, sizeof(msg), challenge) != 0) {
-        ezkey_diag.stage = "challenge";
-        ezkey_diag.reason = "prompt_fmt";
-        log_pam_error_debug(pamh, cfg, "failed to format challenge prompt");
-        pam_rc = PAM_AUTHINFO_UNAVAIL;
-        summary = "UNAVAIL";
-        goto cleanup;
-      }
-      conf_rc = prompt_echo_on(
-          pamh, cfg, auth_started, msg, sizeof(msg), 0 /* Enter only */,
-          "challenge", "PAM conversation could not display the challenge code",
-          "challenge prompt exceeded max duration",
-          "auth budget exhausted before challenge prompt",
-          "auth budget exhausted after challenge prompt",
-          "no PAM conversation to display the challenge code", &interrupted);
-      if (conf_rc != 0) {
-        pam_rc = PAM_AUTHINFO_UNAVAIL;
-        summary = "UNAVAIL";
-        goto cleanup;
-      }
+    if (ezkey_format_challenge_prompt(msg, sizeof(msg), challenge) != 0) {
+      ezkey_diag.stage = "challenge";
+      ezkey_diag.reason = "prompt_fmt";
+      log_pam_error_debug(pamh, cfg, "failed to format challenge prompt");
+      pam_rc = PAM_AUTHINFO_UNAVAIL;
+      summary = "UNAVAIL";
+      goto cleanup;
+    }
+    conf_rc = prompt_echo_on(
+        pamh, cfg, auth_started, msg, sizeof(msg), 0 /* Enter only */,
+        "challenge", "PAM conversation could not display the challenge code",
+        "challenge prompt exceeded max duration",
+        "auth budget exhausted before challenge prompt",
+        "auth budget exhausted after challenge prompt",
+        "no PAM conversation to display the challenge code", &interrupted);
+    if (conf_rc != 0) {
+      pam_rc = PAM_AUTHINFO_UNAVAIL;
+      summary = "UNAVAIL";
+      goto cleanup;
     }
   }
 

@@ -440,10 +440,6 @@ public class EnrollmentService {
     enrollment.setEnrollmentProofToken(signatureService.generateProofToken());
     enrollment.setStatus(EnrollmentStatus.CREATED);
     enrollment.setActive(false);
-    enrollment.setAuthAttemptChallengeRequired(
-        request.getAuthAttemptChallengeRequired() != null
-            ? request.getAuthAttemptChallengeRequired()
-            : false);
     OffsetDateTime createdAt = OffsetDateTime.now();
     enrollment.setCreatedAt(createdAt);
 

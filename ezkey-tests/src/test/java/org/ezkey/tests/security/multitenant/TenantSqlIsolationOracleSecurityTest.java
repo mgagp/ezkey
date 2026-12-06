@@ -90,10 +90,9 @@ public class TenantSqlIsolationOracleSecurityTest extends AbstractSecurityTest {
           testDataFactory.createIntegrationForTenant(
               "SQLISO Integration B " + suffix, tenantBId, tenantAdminBToken);
 
-      testDataFactory.createEnrollment(integrationAId, "SQLISO Device A", false, tenantAdminAToken);
+      testDataFactory.createEnrollment(integrationAId, "SQLISO Device A", tenantAdminAToken);
       enrollmentBId =
-          testDataFactory.createEnrollment(
-              integrationBId, "SQLISO Device B", false, tenantAdminBToken);
+          testDataFactory.createEnrollment(integrationBId, "SQLISO Device B", tenantAdminBToken);
 
       apiKeyACredentials =
           testDataFactory.createApiKeyForIntegration(integrationAId, tenantAdminAToken);
@@ -208,7 +207,6 @@ public class TenantSqlIsolationOracleSecurityTest extends AbstractSecurityTest {
     String[] parts = apiKeyACredentials.split(":", 2);
     Map<String, Object> body = new HashMap<>();
     body.put("enrollmentId", enrollmentId);
-    body.put("challengeRequested", false);
 
     configureForIntegrationApi(dockerStackConfig);
     return given()

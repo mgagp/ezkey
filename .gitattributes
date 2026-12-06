@@ -22,7 +22,7 @@
 .gitattributes text eol=lf
 .editorconfig text eol=lf
 
-# ezkey-pam: CRLF checkout breaks make check-source (^challenge_requested=true$).
+# ezkey-pam: CRLF checkout breaks make check-source (line-anchored greps).
 # Linux CI is the reference platform for ezkey-pam (GNU sed -i; see ezkey-pam/README.md).
 *.conf text eol=lf
 Makefile text eol=lf

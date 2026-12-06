@@ -47,12 +47,11 @@ class EnrollmentIdentityLengthValidationTest {
   }
 
   private static EnrollmentCreateRequestDto create(String name, String userIdentifier) {
-    return new EnrollmentCreateRequestDto(1, name, false, null, null, userIdentifier, null);
+    return new EnrollmentCreateRequestDto(1, name, null, null, userIdentifier, null);
   }
 
   private static EnrollmentUpdateRequestDto update(String name, String userIdentifier) {
-    return new EnrollmentUpdateRequestDto(
-        null, name, null, null, null, null, userIdentifier, null, null);
+    return new EnrollmentUpdateRequestDto(null, name, null, null, null, userIdentifier, null, null);
   }
 
   private static <T> Set<String> invalidFields(T dto) {

@@ -127,13 +127,6 @@ public class Enrollment implements Reencryptable {
   @Transient private String enrollmentProofToken;
 
   /**
-   * Flag indicating if authentication attempts require challenge. Used to configure authentication
-   * behavior.
-   */
-  @Column(name = "auth_attempt_challenge_required", nullable = false)
-  private Boolean authAttemptChallengeRequired;
-
-  /**
    * Encrypted EC P-256 private key for integration communication (persisted in database).
    *
    * <p>This field stores the encrypted EC P-256 private key (PKCS#8 format, Base64 encoded) in the
@@ -289,7 +282,6 @@ public class Enrollment implements Reencryptable {
     // Initialize to match database NOT NULL DEFAULT constraints
     this.status = EnrollmentStatus.CREATED;
     this.active = false;
-    this.authAttemptChallengeRequired = false;
   }
 
   // Constructor with required fields
@@ -300,7 +292,6 @@ public class Enrollment implements Reencryptable {
     this.createdAt = OffsetDateTime.now();
     this.status = EnrollmentStatus.CREATED;
     this.active = false;
-    // Don't set authAttemptChallengeRequired here - let it be set explicitly by the caller
   }
 
   // Getters and Setters
@@ -383,14 +374,6 @@ public class Enrollment implements Reencryptable {
     this.enrollmentProofToken = enrollmentProofToken;
     this.enrollmentProofTokenHash = SensitiveDataHasher.sha256Hex(enrollmentProofToken);
     this.encryptedEnrollmentProofToken = enrollmentProofToken;
-  }
-
-  public Boolean getAuthAttemptChallengeRequired() {
-    return authAttemptChallengeRequired;
-  }
-
-  public void setAuthAttemptChallengeRequired(Boolean authAttemptChallengeRequired) {
-    this.authAttemptChallengeRequired = authAttemptChallengeRequired;
   }
 
   /**

@@ -319,11 +319,6 @@
             "description": "User identifier for enrollment lookup (optional if enrollmentId is provided)",
             "example": "john.doe@example.com"
           },
-          "challengeRequested": {
-            "type": "boolean",
-            "description": "Whether to generate a numeric challenge for additional verification. Required (unchanged pre-#895).",
-            "example": true
-          },
           "contextTitle": {
             "type": "string",
             "description": "Optional short title for the approval request, displayed as the mobile card header. Max 200 characters.",
@@ -345,10 +340,7 @@
             "example": 75,
             "minimum": 15
           }
-        },
-        "required": [
-          "challengeRequested"
-        ]
+        }
       },
       "AuthAttemptDto": {
         "type": "object",

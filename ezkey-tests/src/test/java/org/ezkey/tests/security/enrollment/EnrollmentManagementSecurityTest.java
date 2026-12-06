@@ -190,7 +190,6 @@ public class EnrollmentManagementSecurityTest extends AbstractSecurityTest {
       Map<String, Object> request = new HashMap<>();
       request.put("integrationId", integrationId);
       request.put("name", "Test Enrollment");
-      request.put("authAttemptChallengeRequired", false);
 
       Response response =
           given()

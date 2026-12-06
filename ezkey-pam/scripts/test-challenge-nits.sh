@@ -43,8 +43,7 @@ docker exec "${CONTAINER}" test -f /etc/pam.d/ezkey-chal-noconv \
 
 docker exec "${CONTAINER}" cp -a "${CONF}" "${BACKUP}"
 docker exec "${CONTAINER}" sh -c \
-  "sed -i 's/^challenge_requested=.*/challenge_requested=true/' '${CONF}'; \
-   sed -i 's/^wait_timeout=.*/wait_timeout=30/' '${CONF}'; \
+  "sed -i 's/^wait_timeout=.*/wait_timeout=30/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 
 before="$(docker exec "${CONTAINER}" sh -c \

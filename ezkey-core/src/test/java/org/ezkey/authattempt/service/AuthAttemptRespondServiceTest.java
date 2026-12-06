@@ -345,7 +345,6 @@ class AuthAttemptRespondServiceTest {
     AuthAttempt attempt = readAttempt();
     attempt.setAuthAttemptChallenge(42);
     Enrollment enrollment = enrollmentWithKeys();
-    enrollment.setAuthAttemptChallengeRequired(true);
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
@@ -364,6 +363,30 @@ class AuthAttemptRespondServiceTest {
     assertThat(response.getAuthAttemptProofTokenResultSignedByIntegration())
         .isEqualTo("signed-failed-challenge-b64");
     verify(authAttemptTxHelper).markAsInvalid(42);
+  }
+
+  @Test
+  @DisplayName("Approval without the challenge code is refused and marks the attempt INVALID")
+  void respond_missingChallengeOnApproval_returnsSignedFailedResult() {
+    AuthAttempt attempt = readAttempt();
+    Enrollment enrollment = enrollmentWithKeys();
+
+    when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
+    when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
+    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
+        .thenReturn(Optional.empty());
+    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
+    when(signatureService.signIntegrationPayload(any(), eq(INTEGRATION_PRIVATE_KEY)))
+        .thenReturn("signed-failed-challenge-b64");
+
+    AuthAttemptRespondRequest request = approveRequest();
+    request.setAuthAttemptChallengeResponse(null);
+
+    AuthAttemptRespondResponse response = respondService.respond(request, null);
+
+    assertThat(response.getResult()).isEqualTo(AuthenticationResult.FAILED);
+    verify(authAttemptTxHelper).markAsInvalid(42);
+    verify(authAttemptRepository, never()).updateStatusIfCurrent(any(), any(), any(), any());
   }
 
   @ParameterizedTest
@@ -453,7 +476,6 @@ class AuthAttemptRespondServiceTest {
     AuthAttempt attempt = readAttempt();
     attempt.setAuthAttemptChallenge(42);
     Enrollment enrollment = enrollmentWithKeys();
-    enrollment.setAuthAttemptChallengeRequired(true);
     enrollment.setIntegrationPrivateKey("   ");
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
@@ -579,7 +601,6 @@ class AuthAttemptRespondServiceTest {
     attempt.setExpiresAt(OffsetDateTime.now().minusSeconds(1));
     attempt.setAuthAttemptChallenge(42);
     Enrollment enrollment = enrollmentWithKeys();
-    enrollment.setAuthAttemptChallengeRequired(true);
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
@@ -691,6 +712,7 @@ class AuthAttemptRespondServiceTest {
     attempt.setEnrollmentId(7);
     attempt.setAuthAttemptStatus(AuthAttemptStatus.READ);
     attempt.setAuthAttemptProofToken("proof-token-xyz");
+    attempt.setAuthAttemptChallenge(42);
     attempt.setExpiresAt(OffsetDateTime.now().plusHours(1));
     attempt.setCreatedAt(OffsetDateTime.parse("2025-01-01T12:00:00Z"));
     return attempt;
@@ -722,6 +744,7 @@ class AuthAttemptRespondServiceTest {
     request.setAuthAttemptId(42);
     request.setAuthAttemptAccepted(true);
     request.setAuthAttemptProofTokenSignedByDevice("device-sig");
+    request.setAuthAttemptChallengeResponse(42);
     return request;
   }
 

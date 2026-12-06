@@ -124,13 +124,11 @@ capture_at_challenge_prompt() {
 
 point_conf() {
   local wait_to="${1:-30}"
-  local chal="${2:-true}"
   docker exec "${CONTAINER}" sh -c \
     "sed -i 's/^lab_http=.*/lab_http=true/' '${CONF}'; \
      sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
      sed -i 's/^wait_timeout=.*/wait_timeout=${wait_to}/' '${CONF}'; \
      sed -i 's/^api_timeout=.*/api_timeout=10/' '${CONF}'; \
-     sed -i 's/^challenge_requested=.*/challenge_requested=${chal}/' '${CONF}'; \
      sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
      chown root:root '${CONF}'; chmod 600 '${CONF}'"
 }
@@ -265,7 +263,7 @@ probe_kill_at_ok() {
   echo "" | tee -a "${PROOF}"
   echo "--- Probe 1: client kill at ok prompt ---" | tee -a "${PROOF}"
   start_stub ok
-  point_conf 30 true
+  point_conf 30
   local before_n
   before_n="$(count_attempt_matches 'pam_ezkey: attempt ')"
   before_n="${before_n:-0}"
@@ -345,7 +343,7 @@ probe_kill_at_challenge() {
   echo "--- Probe 2: client kill at challenge prompt ---" | tee -a "${PROOF}"
   # hold: park GET /wait until RELEASE_PATH; release only after kill + pam-gone.
   start_stub hold
-  point_conf 45 true
+  point_conf 45
   local before_n
   before_n="$(count_attempt_matches 'pam_ezkey: attempt ')"
   before_n="${before_n:-0}"
@@ -465,7 +463,7 @@ probe_term_during_create() {
   echo "" | tee -a "${PROOF}"
   echo "--- Probe 3: SIGTERM during POST create ---" | tee -a "${PROOF}"
   start_stub slow_create 12
-  point_conf 30 false
+  point_conf 30
   local before_n
   before_n="$(count_attempt_matches 'pam_ezkey: attempt ')"
   before_n="${before_n:-0}"
@@ -559,7 +557,7 @@ probe_term_during_wait() {
   echo "" | tee -a "${PROOF}"
   echo "--- Probe 4: SIGTERM during /wait ---" | tee -a "${PROOF}"
   start_stub pending
-  point_conf 30 false
+  point_conf 30
   local before_n
   before_n="$(count_attempt_matches 'pam_ezkey: attempt ')"
   before_n="${before_n:-0}"
@@ -584,6 +582,13 @@ probe_term_during_wait() {
   for i in $(seq 1 80); do
     if ezkey_ssh_capture_has_prewait_prompt "${log}"; then
       ezkey_ctrl_write "${ctrl}" "ok"
+      break
+    fi
+    sleep 0.1
+  done
+  for i in $(seq 1 80); do
+    if capture_at_challenge_prompt "${log}"; then
+      ezkey_ctrl_write "${ctrl}" "enter"
       break
     fi
     sleep 0.1
