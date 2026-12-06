@@ -2,7 +2,7 @@
 
 ## Context
 
-- **Change**: Cryptographic binding of context (contextTitle, contextMessage) and respond value (authAttemptAccepted) per [AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md](../../docs/AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md). Admin UI + demo device work; mobile shows "Unable to load request" with `OpenSSLX509CertificateFactory$ParsingException`.
+- **Change**: Cryptographic binding of the respond value (authAttemptAccepted) per [AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md](../../docs/AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md). Admin UI + demo device work; mobile shows "Unable to load request" with `OpenSSLX509CertificateFactory$ParsingException`.
 - **Scope**: Base app `ezkey_mobile` only. Enrollment works; failure happens when checking pending auth.
 
 ## Hypotheses (to confirm or reject via logs)
@@ -72,5 +72,5 @@ After each pending signature, **Auth API** runs **JCA self-verification** with t
 ## Reading the debug box (your screenshot)
 
 - **Last step `after_verify`** means native `verify()` ran and returned **false** (cryptographic mismatch), not a thrown error before verify.
-- **pendingPayload** `...|false||` matches a pending auth with no per-attempt challenge and no context — consistent with a minimal test.
+- **pendingPayload** `...|false||` matches a pending auth with no per-attempt challenge — consistent with a minimal test.
 - **integrationPublicKey length 448** is longer than a bare P-256 SPKI Base64 (~124 chars); the verifier still accepts **certificate** or double-encoded forms if parsing succeeds. If JCA self-verify passes on the server, the key material is consistent for signing on the JVM.

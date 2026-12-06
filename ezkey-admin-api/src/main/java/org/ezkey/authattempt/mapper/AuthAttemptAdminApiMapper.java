@@ -127,8 +127,6 @@ public interface AuthAttemptAdminApiMapper {
         base.authAttemptChallenge(),
         base.createdAt(),
         base.expiresAt(),
-        base.contextTitle(),
-        base.contextMessage(),
         integrationId,
         integrationName,
         enrollmentName,

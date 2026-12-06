@@ -23,23 +23,15 @@ class AuthAttemptSignaturePayloadTest {
   class BuildPendingPayload {
 
     @Test
-    void formats_with_all_fields() {
-      String payload =
-          AuthAttemptSignaturePayload.buildPendingPayload("token123", true, "Title", "Message");
-      assertThat(payload).isEqualTo("token123|true|Title|Message");
+    void challenge_required_true_keeps_two_reserved_empty_slots() {
+      String payload = AuthAttemptSignaturePayload.buildPendingPayload("token123", true);
+      assertThat(payload).isEqualTo("token123|true||");
     }
 
     @Test
-    void null_title_and_message_become_empty() {
-      String payload = AuthAttemptSignaturePayload.buildPendingPayload("t", false, null, null);
+    void challenge_required_false_keeps_two_reserved_empty_slots() {
+      String payload = AuthAttemptSignaturePayload.buildPendingPayload("t", false);
       assertThat(payload).isEqualTo("t|false||");
-    }
-
-    @Test
-    void preserves_accented_text_in_payload() {
-      String payload =
-          AuthAttemptSignaturePayload.buildPendingPayload("t", true, "Virement", "Payé");
-      assertThat(payload).isEqualTo("t|true|Virement|Payé");
     }
   }
 

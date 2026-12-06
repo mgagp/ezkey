@@ -67,16 +67,12 @@ class IntegrationLabClient {
   Future<LabAuthAttempt> createAuthAttempt({
     int? enrollmentId,
     String? userIdentifier,
-    String? contextTitle,
-    String? contextMessage,
     int? ttlSeconds,
   }) async {
     final json = asJsonObject(
       await _http.post('/api/v1/auth-attempts', <String, Object?>{
         if (enrollmentId != null) 'enrollmentId': enrollmentId,
         if (userIdentifier != null) 'userIdentifier': userIdentifier,
-        if (contextTitle != null) 'contextTitle': contextTitle,
-        if (contextMessage != null) 'contextMessage': contextMessage,
         if (ttlSeconds != null) 'ttlSeconds': ttlSeconds,
       }),
       'create auth attempt',

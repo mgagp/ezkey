@@ -287,10 +287,6 @@ def run_scenario(
   aa_body = {
     "enrollmentId": enrollment_id,
   }
-  if cfg.auth_context_title is not None:
-    aa_body["contextTitle"] = cfg.auth_context_title
-  if cfg.auth_context_message is not None:
-    aa_body["contextMessage"] = cfg.auth_context_message
   aa = admin_client.request("POST", "/api/v1/auth-attempts", json_body=aa_body)
   ledger.emit(_http_step("admin.auth_attempt_create", "admin", aa))
   _require_ok(aa.status_code, "admin.auth_attempt_create", allowed=[201])
@@ -333,8 +329,6 @@ def run_scenario(
   auth_proof = pr.response_body["authAttemptProofToken"]
   pending_signed = pr.response_body["authAttemptProofTokenSignedByIntegration"]
   ch_req = bool(pr.response_body["authAttemptChallengeRequired"])
-  ctx_title = pr.response_body.get("contextTitle") or ""
-  ctx_msg = pr.response_body.get("contextMessage") or ""
 
   ledger.state["auth_attempt_id"] = auth_attempt_id
   ledger.state["auth_attempt_proof_token"] = auth_proof
@@ -343,8 +337,6 @@ def run_scenario(
     "type": "pending",
     "proofToken": auth_proof,
     "challengeRequired": ch_req,
-    "contextTitle": ctx_title,
-    "contextMessage": ctx_msg,
   }
   pp, pp_hr = crypto.post_json("/api/v1/crypto/payload-helper", pending_ph)
   ledger.emit(_crypto_http_step("crypto.pending_payload", pp_hr))

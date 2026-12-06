@@ -78,7 +78,7 @@ Field-to-screen mapping lives in [MOBILE_API_MAPPINGS.md](MOBILE_API_MAPPINGS.md
 | --- | --- | --- |
 | **Installation** | Ezkey instance / trust zone (for example Unicorn Farm). Zone chrome only. | Home group header; Detail/Pending only when it is distinct from the hero. |
 | **Purpose** | What this enrollment signs in to. Regular: integration name (Ride Booking). Admin MFA: localized **Administration**. Never repeat the installation name. | Home card title; Wizard card title; Detail/Pending secondary when distinct from the zone. |
-| **Account** | `enrollmentName` — person for admin MFA; operator-chosen name for a regular enrollment. Never call this Device. | Hero on Detail; Wizard Account row; Home subtitle; Pending when there is no request `contextTitle`. |
+| **Account** | `enrollmentName` — person for admin MFA; operator-chosen name for a regular enrollment. Never call this Device. | Hero on Detail; Wizard Account row; Home subtitle; Pending card. |
 | **Role** | Localized Global Admin or Tenant Admin. French UI keeps the English loanword **tenant** (`Admin tenant`), not *locataire* — same convention as Admin UI (`TB-2026-07-26`). Never in the hero. Never stuffed into `enrollmentName`. | Every system-integration (admin MFA) enrollment, on Home, Wizard, Detail, Pending, and Danger Zone. Hidden for regular integrations. |
 | **Device** | This phone. | Destructive copy and Security settings only. |
 
@@ -92,7 +92,7 @@ Design density for **one hat per person**, which is the real-life default. A tes
 
 - Wizard: purpose = integration name; account = enrollment name; hide tenant if it equals the installation; show tenant **description** under the tenant name when both are present and distinct; no Device row; challenge copy is QR-adjacent, not “admin console”.
 - Home: installation shell stays the Ezkey instance (Unicorn Farm). Cards stay Purpose + Account. The **business tenant** is a section inside that shell — eyebrow `Tenant`, name, and description — only when the tenant name differs from the installation **and** the group is not admin-MFA-only.
-- Detail / pending: hero account (or pending `contextTitle`); secondary = purpose if distinct from the zone; tenant name + description when they add information the installation does not already say.
+- Detail / pending: hero account; secondary = purpose if distinct from the zone; tenant name + description when they add information the installation does not already say.
 
 **Global Admin MFA**
 

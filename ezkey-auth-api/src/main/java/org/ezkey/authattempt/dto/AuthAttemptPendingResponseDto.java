@@ -79,31 +79,7 @@ public record AuthAttemptPendingResponseDto(
             description = "Whether additional challenge validation is required",
             example = "true",
             requiredMode = RequiredMode.REQUIRED)
-        Boolean authAttemptChallengeRequired,
-
-    /**
-     * Optional short title for the approval request, displayed as the card header on the mobile
-     * device. Null when no context was attached to this authentication attempt.
-     */
-    @Schema(
-            description =
-                "Optional short title for the approval request (null if no context provided)."
-                    + " Example: \"Payment Approval\"",
-            example = "Payment Approval",
-            requiredMode = RequiredMode.NOT_REQUIRED)
-        String contextTitle,
-
-    /**
-     * Optional descriptive message providing the approver with full business context. Null when no
-     * context was attached to this authentication attempt.
-     */
-    @Schema(
-            description =
-                "Optional descriptive message for the approver (null if no context provided)."
-                    + " Example: \"Authorize payment batch #1497 to Acme Corp for $1,400\"",
-            example = "Authorize payment batch #1497 to Acme Corp for $1,400",
-            requiredMode = RequiredMode.NOT_REQUIRED)
-        String contextMessage) {
+        Boolean authAttemptChallengeRequired) {
 
   /**
    * Returns a string representation with proof tokens and signatures masked.
@@ -121,11 +97,7 @@ public record AuthAttemptPendingResponseDto(
         + (authAttemptProofTokenSignedByIntegration != null ? "[PROTECTED]" : "null")
         + ", authAttemptChallengeRequired="
         + authAttemptChallengeRequired
-        + ", contextTitle='"
-        + contextTitle
         + '\''
-        + ", contextMessage='"
-        + contextMessage
         + '\''
         + '}';
   }

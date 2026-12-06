@@ -12,8 +12,6 @@ API_URL="${EZKEY_INTEGRATION_API_URL:-${EZKEY_M2M_API_URL:-http://integration-ap
 WAIT_TIMEOUT="${EZKEY_WAIT_TIMEOUT:-90}"
 WAIT_POLLING="${EZKEY_WAIT_POLLING:-2}"
 API_TIMEOUT="${EZKEY_API_TIMEOUT:-10}"
-TITLE="${EZKEY_CONTEXT_TITLE:-SSH login}"
-MESSAGE="${EZKEY_CONTEXT_MESSAGE:-}"
 SSH_USER="${EZKEY_SSH_USER:-testuser}"
 # Demo containers default debug on so /var/log/ezkey-pam transcripts help
 # lab debugging. Host-oriented sample conf defaults to false (see config/).
@@ -37,8 +35,6 @@ reject_bad_value API_URL "${API_URL}"
 reject_bad_value WAIT_TIMEOUT "${WAIT_TIMEOUT}"
 reject_bad_value WAIT_POLLING "${WAIT_POLLING}"
 reject_bad_value API_TIMEOUT "${API_TIMEOUT}"
-reject_bad_value TITLE "${TITLE}"
-reject_bad_value MESSAGE "${MESSAGE}"
 reject_bad_value DEBUG "${DEBUG}"
 reject_bad_value EZKEY_INTEGRATION_KEY "${IKEY}"
 reject_bad_value EZKEY_SECRET_KEY "${SKEY}"
@@ -67,8 +63,6 @@ wait_timeout=${WAIT_TIMEOUT}
 wait_polling=${WAIT_POLLING}
 api_timeout=${API_TIMEOUT}
 lab_http=true
-context_title=${TITLE}
-context_message=${MESSAGE}
 debug=${DEBUG}
 EOF
 # Atomic install keeps root:root 0600 semantics (temp already in CONF_DIR).

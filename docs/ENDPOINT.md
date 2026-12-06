@@ -252,15 +252,9 @@ Content-Type: application/json
   "authAttemptId": 123,
   "authAttemptProofToken": "abc123-def456-ghi789",
   "authAttemptProofTokenSignedByIntegration": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-  "authAttemptChallengeRequired": true,
-  "contextTitle": "Payment Authorization",
-  "contextMessage": "Authorize payment of $5,000 to Suppliers Ltd. for invoice INV-2025-042."
+  "authAttemptChallengeRequired": true
 }
 ```
-
-**Response Fields (context — all nullable):**
-- `contextTitle`: Short heading displayed as the card header on the mobile device. Null when no context was attached.
-- `contextMessage`: Descriptive body explaining what the approver is authorizing. Null when no context was attached.
 
 **Mobile pending expiry (decided, #834 Questions 1 and 14):** The pending **200** body above does
 **not** include `expiresAt`, `expiresInSeconds`, or `serverNow`, and it stays that way. Do not add
@@ -2240,9 +2234,7 @@ attempts → **403**. Cancel marks the row `EXPIRED` (no separate `CANCELLED` st
 
 Creates a new authentication attempt for MFA validation. This endpoint is used by integrating applications to initiate authentication requests.
 
-Optional context fields (`contextTitle`, `contextMessage`) allow attaching business context to the attempt, which is forwarded to the mobile device and displayed to the approver. This transforms a generic "Approve login?" prompt into a meaningful approval request (e.g. "Authorize payment of $5,000 to Suppliers Ltd.").
-
-**Request (minimal — backward-compatible):**
+**Request:**
 ```http
 POST /api/v1/auth-attempts
 Authorization: Bearer ezkey_admin_token...
@@ -2253,25 +2245,10 @@ Content-Type: application/json
 }
 ```
 
-**Request (with contextual authentication):**
-```http
-POST /api/v1/auth-attempts
-Authorization: Basic base64(ezkey_ikey_xxx:ezkey_skey_xxx)
-Content-Type: application/json
-
-{
-  "enrollmentId": 456,
-  "contextTitle": "Payment Authorization",
-  "contextMessage": "Authorize payment of $5,000 to Suppliers Ltd. for invoice INV-2025-042."
-}
-```
-
 **Request Fields:**
 - `enrollmentId`: Enrollment to authenticate (use this OR `userIdentifier`)
 - `userIdentifier`: User identifier for lookup within integration scope (use this OR `enrollmentId`)
 - `integrationId`: Required when `userIdentifier` is used on Admin API; Integration API ignores it (scope is the API key's integration)
-- `contextTitle` (optional): Short heading displayed as card header on mobile, max 200 chars
-- `contextMessage` (optional): Descriptive body explaining what the approver is authorizing, max 2 000 chars
 - `ttlSeconds` (optional, **Integration API only**, #895): Per-request TTL; JSON integer only; min 15; `effective = min(request|default, 120)`; see Integration create example above
 
 **Response (201 Created):**
@@ -2280,9 +2257,7 @@ Content-Type: application/json
   "authAttemptId": 123,
   "authAttemptChallenge": 42,
   "timeoutSeconds": 120,
-  "expiresAt": "2025-01-20T15:34:00.123456Z",
-  "contextTitle": "Payment Authorization",
-  "contextMessage": "Authorize payment of $5,000 to Suppliers Ltd. for invoice INV-2025-042."
+  "expiresAt": "2025-01-20T15:34:00.123456Z"
 }
 ```
 
@@ -2291,7 +2266,6 @@ Content-Type: application/json
 - `authAttemptChallenge`: Optional challenge code (2 digits) if challenge was requested. Null if no challenge was requested.
 - `timeoutSeconds`: Applied attempt lifetime in seconds (per-request floor 15, hard ceiling 120; when omitted, the clamped configured default — typically **120**)
 - `expiresAt`: Absolute expiration timestamp when the authentication attempt will expire (UTC format)
-- `contextTitle`, `contextMessage`: Context fields echoed back for confirmation (null if not provided)
 
 **Status Codes:**
 - 201: Authentication attempt created successfully

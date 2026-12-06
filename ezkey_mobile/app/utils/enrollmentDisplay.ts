@@ -349,7 +349,6 @@ export function findAmbiguousEnrollmentIds(
 }
 
 export type PendingRequestTitleFields = {
-  contextTitle?: string | null;
   enrollmentName?: string | null;
   purposeLabel?: string | null;
   integrationName?: string | null;
@@ -359,9 +358,8 @@ export type PendingRequestTitleFields = {
 /**
  * Titles for the pending approve/deny card.
  *
- * Primary is the request context, else the Account, else Purpose. Secondary is
- * the person when context is the title; otherwise Purpose only when it differs
- * from the installation.
+ * Primary is the Account, else Purpose. Secondary is Purpose only when it
+ * differs from the primary title and the installation.
  *
  * @param input Pending attempt plus local enrollment labels.
  * @return Primary and optional secondary titles.
@@ -370,25 +368,15 @@ export type PendingRequestTitleFields = {
 export function buildPendingRequestTitles(
   input: PendingRequestTitleFields,
 ): {primaryTitle?: string; secondaryTitle?: string} {
-  const contextTitle = normalizeDisplayLabel(input.contextTitle);
   const enrollmentName = normalizeDisplayLabel(input.enrollmentName);
   const purposeLabel =
     normalizeDisplayLabel(input.purposeLabel) ??
     normalizeDisplayLabel(input.integrationName);
   const installationName = normalizeDisplayLabel(input.installationName);
-  const primaryTitle = contextTitle ?? enrollmentName ?? purposeLabel;
+  const primaryTitle = enrollmentName ?? purposeLabel;
 
   if (!primaryTitle) {
     return {};
-  }
-
-  if (contextTitle) {
-    return {
-      primaryTitle,
-      secondaryTitle:
-        enrollmentName ??
-        distinctDisplayLabel(purposeLabel, contextTitle, installationName),
-    };
   }
 
   return {

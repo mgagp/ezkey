@@ -318,8 +318,6 @@ class EzkeyAuthenticator {
     final payload = buildPendingPayload(
       response.authAttemptProofToken,
       response.authAttemptChallengeRequired,
-      response.contextTitle,
-      response.contextMessage,
     );
     if (!await verifyEd25519(
       payload,
@@ -336,8 +334,6 @@ class EzkeyAuthenticator {
       authAttemptId: response.authAttemptId,
       authAttemptProofToken: response.authAttemptProofToken,
       challengeRequired: response.authAttemptChallengeRequired,
-      contextTitle: response.contextTitle,
-      contextMessage: response.contextMessage,
       receivedAt: _clock().toUtc(),
     );
   }

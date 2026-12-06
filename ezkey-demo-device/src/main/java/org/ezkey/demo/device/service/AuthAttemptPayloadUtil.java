@@ -27,14 +27,12 @@ public final class AuthAttemptPayloadUtil {
 
   /**
    * Builds the payload that the integration signed for the Pending response. Used to verify the
-   * integration signature. Format: proofToken|challengeRequired|contextTitle|contextMessage.
+   * integration signature. Format: proofToken|challengeRequired|| (the last two segments are
+   * reserved and always empty).
    */
-  public static String buildPendingPayload(
-      String proofToken, boolean challengeRequired, String contextTitle, String contextMessage) {
+  public static String buildPendingPayload(String proofToken, boolean challengeRequired) {
     String challengeStr = challengeRequired ? TRUE : FALSE;
-    String title = nfcOrEmpty(contextTitle);
-    String message = nfcOrEmpty(contextMessage);
-    return proofToken + SEP + challengeStr + SEP + title + SEP + message;
+    return proofToken + SEP + challengeStr + SEP + SEP;
   }
 
   /**

@@ -78,8 +78,6 @@ for ($i = 1; $i -le $Iterations; $i++) {
 
   $body = @{
     enrollmentId = $EnrollmentId
-    contextTitle = "Mobile churn"
-    contextMessage = "Iteration $i"
   } | ConvertTo-Json -Depth 5
 
   $attempt = Invoke-RestMethod -Method Post -Uri $createAttemptUrl -Headers $headers -Body $body

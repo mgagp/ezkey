@@ -58,7 +58,7 @@ class AuthAttemptCreateRequestDtoTest {
   void shouldCreateRecordWithEnrollmentId() {
     // Act
     AuthAttemptCreateRequestDto dto =
-        new AuthAttemptCreateRequestDto(TEST_ENROLLMENT_ID, null, null, null, null);
+        new AuthAttemptCreateRequestDto(TEST_ENROLLMENT_ID, null, null);
 
     // Assert
     assertThat(dto.enrollmentId()).isEqualTo(TEST_ENROLLMENT_ID);
@@ -71,8 +71,7 @@ class AuthAttemptCreateRequestDtoTest {
   void shouldCreateRecordWithUserIdentifier() {
     // Act
     AuthAttemptCreateRequestDto dto =
-        new AuthAttemptCreateRequestDto(
-            null, TEST_USER_IDENTIFIER, TEST_INTEGRATION_ID, null, null);
+        new AuthAttemptCreateRequestDto(null, TEST_USER_IDENTIFIER, TEST_INTEGRATION_ID);
 
     // Assert
     assertThat(dto.enrollmentId()).isNull();
@@ -85,7 +84,7 @@ class AuthAttemptCreateRequestDtoTest {
   void shouldPassValidationWithEnrollmentId() {
     // Arrange
     AuthAttemptCreateRequestDto dto =
-        new AuthAttemptCreateRequestDto(TEST_ENROLLMENT_ID, null, null, null, null);
+        new AuthAttemptCreateRequestDto(TEST_ENROLLMENT_ID, null, null);
 
     // Act
     Set<ConstraintViolation<AuthAttemptCreateRequestDto>> violations = validator.validate(dto);
@@ -99,8 +98,7 @@ class AuthAttemptCreateRequestDtoTest {
   void shouldPassValidationWithUserIdentifier() {
     // Arrange
     AuthAttemptCreateRequestDto dto =
-        new AuthAttemptCreateRequestDto(
-            null, TEST_USER_IDENTIFIER, TEST_INTEGRATION_ID, null, null);
+        new AuthAttemptCreateRequestDto(null, TEST_USER_IDENTIFIER, TEST_INTEGRATION_ID);
 
     // Act
     Set<ConstraintViolation<AuthAttemptCreateRequestDto>> violations = validator.validate(dto);
@@ -114,7 +112,7 @@ class AuthAttemptCreateRequestDtoTest {
   void shouldFailValidationWhenBothIdentifiersNull() {
     // Controller validates at least one identifier - DTO allows both null, nothing else is
     // required at DTO level
-    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(null, null, null, null, null);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(null, null, null);
 
     Set<ConstraintViolation<AuthAttemptCreateRequestDto>> violations = validator.validate(dto);
     assertThat(violations).isEmpty(); // DTO validation passes; controller rejects
@@ -125,10 +123,10 @@ class AuthAttemptCreateRequestDtoTest {
   void shouldImplementEqualsCorrectly() {
     // Arrange
     AuthAttemptCreateRequestDto dto1 =
-        new AuthAttemptCreateRequestDto(TEST_ENROLLMENT_ID, null, null, null, null);
+        new AuthAttemptCreateRequestDto(TEST_ENROLLMENT_ID, null, null);
     AuthAttemptCreateRequestDto dto2 =
-        new AuthAttemptCreateRequestDto(TEST_ENROLLMENT_ID, null, null, null, null);
-    AuthAttemptCreateRequestDto dto3 = new AuthAttemptCreateRequestDto(999, null, null, null, null);
+        new AuthAttemptCreateRequestDto(TEST_ENROLLMENT_ID, null, null);
+    AuthAttemptCreateRequestDto dto3 = new AuthAttemptCreateRequestDto(999, null, null);
 
     // Assert
     assertThat(dto1).isEqualTo(dto2);
@@ -141,9 +139,9 @@ class AuthAttemptCreateRequestDtoTest {
   void shouldImplementHashCodeCorrectly() {
     // Arrange
     AuthAttemptCreateRequestDto dto1 =
-        new AuthAttemptCreateRequestDto(TEST_ENROLLMENT_ID, null, null, null, null);
+        new AuthAttemptCreateRequestDto(TEST_ENROLLMENT_ID, null, null);
     AuthAttemptCreateRequestDto dto2 =
-        new AuthAttemptCreateRequestDto(TEST_ENROLLMENT_ID, null, null, null, null);
+        new AuthAttemptCreateRequestDto(TEST_ENROLLMENT_ID, null, null);
 
     // Assert
     assertThat(dto1.hashCode()).isEqualTo(dto2.hashCode());
@@ -154,7 +152,7 @@ class AuthAttemptCreateRequestDtoTest {
   void shouldHaveConsistentToStringRepresentation() {
     // Arrange
     AuthAttemptCreateRequestDto dto =
-        new AuthAttemptCreateRequestDto(TEST_ENROLLMENT_ID, null, null, null, null);
+        new AuthAttemptCreateRequestDto(TEST_ENROLLMENT_ID, null, null);
 
     // Act
     String toString = dto.toString();
@@ -173,8 +171,7 @@ class AuthAttemptCreateRequestDtoTest {
 
     for (Integer enrollmentId : enrollmentIds) {
       // Act
-      AuthAttemptCreateRequestDto dto =
-          new AuthAttemptCreateRequestDto(enrollmentId, null, null, null, null);
+      AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(enrollmentId, null, null);
 
       // Assert
       assertThat(dto.enrollmentId()).isEqualTo(enrollmentId);
@@ -189,7 +186,7 @@ class AuthAttemptCreateRequestDtoTest {
   void shouldBeImmutable() {
     // Arrange
     AuthAttemptCreateRequestDto dto =
-        new AuthAttemptCreateRequestDto(TEST_ENROLLMENT_ID, null, null, null, null);
+        new AuthAttemptCreateRequestDto(TEST_ENROLLMENT_ID, null, null);
 
     // Assert - Records are immutable by design
     assertThat(dto.enrollmentId()).isEqualTo(TEST_ENROLLMENT_ID);

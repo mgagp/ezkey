@@ -4,7 +4,7 @@ This file records **intentional follow-up work** that is **out of scope** for th
 
 ## Current template (implemented)
 
-**“Admin-authorized integration enrollment + MFA trace”** — an operator uses **Admin API** credentials (Bearer from passwordless admin login in the lab) to create **enrollments** on an **integration**, then the transcript walks **bind → verify → auth attempt** on **Auth API** with **Crypto API** as oracle. The default narrative in [`templates/access-login/article-full.md`](templates/access-login/article-full.md) frames the auth request as a user sign-in / access approval; [`templates/contextual-approval/article-full.md`](templates/contextual-approval/article-full.md) keeps the richer context-copy variant.
+**“Admin-authorized integration enrollment + MFA trace”** — an operator uses **Admin API** credentials (Bearer from passwordless admin login in the lab) to create **enrollments** on an **integration**, then the transcript walks **bind → verify → auth attempt** on **Auth API** with **Crypto API** as oracle. The default narrative in [`templates/access-login/article-full.md`](templates/access-login/article-full.md) frames the auth request as a user sign-in / access approval.
 
 ## Future template (planned)
 

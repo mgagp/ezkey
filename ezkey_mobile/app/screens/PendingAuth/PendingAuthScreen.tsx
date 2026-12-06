@@ -254,12 +254,6 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
               ) : null}
               {roleLabel ? <Text style={styles.cardSubtitle}>{roleLabel}</Text> : null}
 
-              {attempt.contextMessage ? (
-                <View style={[styles.contextMessageBox, styles.borderInfo]}>
-                  <Text style={styles.contextMessageText}>{attempt.contextMessage}</Text>
-                </View>
-              ) : null}
-
               {attempt.challengeRequired ? (
                 <View style={styles.challengeSection}>
                   <Text style={styles.challengeHeading}>{t('pendingAuth.challengeHeading')}</Text>
@@ -512,23 +506,6 @@ const useStyles = createThemedStyles(colors => ({
   secondaryLabel: {
     fontSize: 14,
     color: colors.textMuted,
-  },
-  /* Context message box */
-  contextMessageBox: {
-    borderLeftWidth: 3,
-    paddingLeft: 12,
-    paddingVertical: 8,
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: 8,
-  },
-  contextMessageText: {
-    fontSize: 14,
-    color: colors.textBody,
-    lineHeight: 20,
-  },
-  /* Context level border accents */
-  borderInfo: {
-    borderLeftColor: colors.success,
   },
   errorState: {
     flex: 1,

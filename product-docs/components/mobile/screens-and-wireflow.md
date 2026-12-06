@@ -48,7 +48,7 @@ flowchart LR
 - **Primary actor.** End user.
 - **Purpose.** Display a pending authentication attempt and allow the user to approve or deny it.
 - **Primary actions.** Approve, Deny, enter challenge if required.
-- **Displayed data.** Integration-signed `contextTitle` and `contextMessage` (nullable), countdown to expiry.
+- **Displayed data.** The enrollment account and purpose, the challenge-code field, countdown to expiry.
 - **Related workflow.** [`functional-flows.md#w-mob-respond`](functional-flows.md#w-mob-respond).
 
 ### Respond Result

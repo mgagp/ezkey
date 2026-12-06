@@ -153,8 +153,6 @@ export async function claimPendingAttempt(
   const pendingPayload = buildPendingPayload(
     response.authAttemptProofToken,
     response.authAttemptChallengeRequired ?? false,
-    response.contextTitle,
-    response.contextMessage,
   );
   const signature = response.authAttemptProofTokenSignedByIntegration ?? '';
   const diagnostics: ClaimPendingDiagnostics = {
@@ -199,8 +197,6 @@ export async function claimPendingAttempt(
       integrationName: enrollment.integrationName,
       tenantName: enrollment.tenantName,
       createdAt: checkedAt,
-      contextTitle: response.contextTitle,
-      contextMessage: response.contextMessage,
     },
   };
 }

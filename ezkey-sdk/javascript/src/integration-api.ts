@@ -28,10 +28,6 @@ export interface EzkeyIntegrationConfig {
 export interface AuthAttemptCreateOptions {
   /** Lifetime of the attempt in seconds (minimum 15; the server caps it, typically at 120). */
   ttlSeconds?: number;
-  /** Optional short title shown on the device (max 200 characters). */
-  contextTitle?: string;
-  /** Optional message shown on the device (max 2 000 characters). */
-  contextMessage?: string;
 }
 
 /** Result of creating an authentication attempt. */
@@ -245,8 +241,6 @@ export class EzkeyIntegrationClient {
 function createBody(options: AuthAttemptCreateOptions): Record<string, unknown> {
   const body: Record<string, unknown> = {};
   if (options.ttlSeconds != null) body.ttlSeconds = options.ttlSeconds;
-  if (options.contextTitle != null) body.contextTitle = options.contextTitle;
-  if (options.contextMessage != null) body.contextMessage = options.contextMessage;
   return body;
 }
 

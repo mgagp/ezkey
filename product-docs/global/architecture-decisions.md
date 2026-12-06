@@ -1467,8 +1467,10 @@ code and to each case observed in the field, one at a time. Existing code is not
   Integration API create, mobile app, Demo Device, SDKs, connectors).
 - **Owners:** Platform architecture, Mobile, Auth API.
 - **Implementation status:** phase 1 (#1648, mandatory code on admin sign-in, blocking login
-  removed) and phase 2 (#1649, every attempt carries a code, optional flags removed) implemented;
-  phases 3 to 5 of #1646 pending (each phase PR updates this line).
+  removed), phase 2 (#1649, every attempt carries a code, optional flags removed) and phase 3
+  (#1650, contextual authentication retired: fields, columns, DTOs, SDKs and documents; the v1
+  pending payload keeps two empty slots) implemented; phases 4 and 5 of #1646 pending (each phase
+  PR updates this line).
 
 ### Context
 

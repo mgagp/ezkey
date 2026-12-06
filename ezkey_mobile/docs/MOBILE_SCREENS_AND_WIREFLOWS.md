@@ -171,8 +171,8 @@ for request context and respond submission, then returns control to Enrollment D
 
 | Content block | What it shows/collects | Data source |
 | --- | --- | --- |
-| Enrollment identity box | Account / Purpose / Role from `enrollmentDisplay`; pending card uses `contextTitle` then Account | Persisted enrollment + trusted pending response |
-| Request context block | `contextTitle`, `contextMessage`, challenge requirement | Trusted pending response |
+| Enrollment identity box | Account / Purpose / Role from `enrollmentDisplay`; pending card uses Account | Persisted enrollment + trusted pending response |
+| Request block | Challenge requirement | Trusted pending response |
 | Two-digit challenge input | Challenge entry when required | User input |
 | Action buttons | Approve, deny, and a permanent line that leaving this screen declines the request. They sit directly under the challenge boxes, above the number pad. When a challenge is required, Approve is disabled (outlined, not filled) until both digits are entered. One press acts while the pad is open (#1082). | Screen state |
 | Debug panel | Optional diagnostics when `pendingAuthDebugPanel` is enabled | Screen debug snapshot |
@@ -223,7 +223,6 @@ for request context and respond submission, then returns control to Enrollment D
 | `installation.authUrl` | Hidden | Optional server line during draft stage | Shown when custom server exists | Used for routing, not display | No |
 | `enrollmentProofToken` | Hidden | Hidden | Hidden | Hidden | Hidden |
 | `integrationPublicKey` | Hidden | Hidden | Hidden | Hidden | Hidden |
-| `contextTitle` / `contextMessage` | No | No | No | Shown only after pending signature verification | No |
 
 ## Wireflow Diagrams
 

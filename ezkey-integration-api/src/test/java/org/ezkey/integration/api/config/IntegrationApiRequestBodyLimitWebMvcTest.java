@@ -91,9 +91,9 @@ class IntegrationApiRequestBodyLimitWebMvcTest {
     verifyNoInteractions(authAttemptService, rateLimitService);
   }
 
-  /** A body of {@code totalBytes} whose only fault is a contextTitle over its size limit. */
+  /** A body of {@code totalBytes} whose only fault is a ttlSeconds under its minimum. */
   private static String paddedInvalidObject(int totalBytes) {
-    String head = "{\"contextTitle\":\"" + "x".repeat(201) + "\"";
+    String head = "{\"ttlSeconds\":1";
     return head + " ".repeat(totalBytes - head.length() - 1) + "}";
   }
 

@@ -15,10 +15,6 @@ export interface EzkeyIntegrationConfig {
 export interface AuthAttemptCreateOptions {
     /** Lifetime of the attempt in seconds (minimum 15; the server caps it, typically at 120). */
     ttlSeconds?: number;
-    /** Optional short title shown on the device (max 200 characters). */
-    contextTitle?: string;
-    /** Optional message shown on the device (max 2 000 characters). */
-    contextMessage?: string;
 }
 /** Result of creating an authentication attempt. */
 export interface AuthAttemptCreated {

@@ -284,21 +284,7 @@ describe('shouldShowHomeTenantSection', () => {
 });
 
 describe('buildPendingRequestTitles', () => {
-  it('prefers context, then names the enrollment as secondary', () => {
-    expect(
-      buildPendingRequestTitles({
-        contextTitle: 'Login Request',
-        enrollmentName: 'Marie Dupont',
-        purposeLabel: 'Administration',
-        installationName: 'Unicorn Farm',
-      }),
-    ).toEqual({
-      primaryTitle: 'Login Request',
-      secondaryTitle: 'Marie Dupont',
-    });
-  });
-
-  it('uses enrollment as primary when there is no context title', () => {
+  it('uses the enrollment as primary and hides a purpose equal to the installation', () => {
     expect(
       buildPendingRequestTitles({
         enrollmentName: 'Marie Dupont',

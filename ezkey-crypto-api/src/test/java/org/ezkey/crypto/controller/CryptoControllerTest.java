@@ -148,7 +148,7 @@ class CryptoControllerTest {
     String requestBody =
         """
         {
-          "data": "tok|true|Title|Msg",
+          "data": "tok|true||",
           "privateKey": "test-private-key"
         }
         """;
@@ -161,7 +161,7 @@ class CryptoControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().contentType(MediaType.APPLICATION_JSON))
         .andExpect(jsonPath("$.signature").value("test-ed25519-signature"))
-        .andExpect(jsonPath("$.originalData").value("tok|true|Title|Msg"))
+        .andExpect(jsonPath("$.originalData").value("tok|true||"))
         .andExpect(jsonPath("$.algorithm").value("ED25519"));
   }
 
@@ -173,7 +173,7 @@ class CryptoControllerTest {
     String requestBody =
         """
         {
-          "data": "tok|true|Title|Msg",
+          "data": "tok|true||",
           "privateKey": "bad-private-key"
         }
         """;
@@ -222,7 +222,7 @@ class CryptoControllerTest {
     String requestBody =
         """
         {
-          "data": "tok|true|Title|Msg",
+          "data": "tok|true||",
           "signature": "test-signature",
           "publicKey": "test-public-key"
         }
@@ -248,7 +248,7 @@ class CryptoControllerTest {
     String requestBody =
         """
         {
-          "data": "tok|true|Title|Msg",
+          "data": "tok|true||",
           "signature": "invalid-signature",
           "publicKey": "test-public-key"
         }
@@ -273,9 +273,7 @@ class CryptoControllerTest {
         {
           "type": "pending",
           "proofToken": "tok",
-          "challengeRequired": true,
-          "contextTitle": "Title",
-          "contextMessage": "Msg"
+          "challengeRequired": true
         }
         """;
 
@@ -287,7 +285,7 @@ class CryptoControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().contentType(MediaType.APPLICATION_JSON))
         .andExpect(jsonPath("$.type").value("pending"))
-        .andExpect(jsonPath("$.payload").value("tok|true|Title|Msg"))
+        .andExpect(jsonPath("$.payload").value("tok|true||"))
         .andExpect(jsonPath("$.encoding").value("UTF-8 + NFC where applicable"));
   }
 

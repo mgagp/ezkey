@@ -235,12 +235,6 @@
   "testAuth": {
     "title": "Test Authentication",
     "intro": "Trigger a live authentication request for enrollment {{name}}. The end-user will see a pending request on their EZKey mobile app.",
-    "contextOptional": "Context (optional)",
-    "contextTitle": "Context title",
-    "contextMessage": "Context message",
-    "contextTitlePlaceholder": "e.g. Payment Approval",
-    "contextMessagePlaceholder": "e.g. Authorize payment of $500 CAD to a supplier (Montreal).",
-    "contextFillDemo": "Fill demo:",
     "cancel": "Cancel",
     "launchTest": "Launch Test",
     "errorCreateAttempt": "Failed to create auth attempt.",

@@ -42,8 +42,6 @@ class FakeAttempt {
     required this.challengeRequired,
     required this.challenge,
     required this.expiresAt,
-    this.title,
-    this.message,
   });
 
   final int id;
@@ -54,8 +52,6 @@ class FakeAttempt {
   /// What the integrating application displays.
   final int challenge;
   final DateTime expiresAt;
-  final String? title;
-  final String? message;
 
   /// PENDING, READ, ACCEPTED, REJECTED, INVALID (wrong code / superseded), CANCELLED.
   String state = 'PENDING';
@@ -139,8 +135,6 @@ class FakeEzkeyServer {
   FakeAttempt createAttempt(
     int enrollmentId, {
     bool challengeRequested = false,
-    String? title,
-    String? message,
     Duration ttl = const Duration(seconds: 120),
   }) {
     for (final open in attempts.values.where(
@@ -160,8 +154,6 @@ class FakeEzkeyServer {
           enrollments[enrollmentId]!.authAttemptChallengeRequired,
       challenge: 200000 + id,
       expiresAt: now.add(ttl),
-      title: title,
-      message: message,
     );
     attempts[id] = attempt;
     return attempt;
@@ -383,14 +375,10 @@ class FakeEzkeyServer {
         authAttemptId: attempt.id,
         authAttemptProofToken: attempt.proofToken,
         authAttemptChallengeRequired: attempt.challengeRequired,
-        contextTitle: attempt.title,
-        contextMessage: attempt.message,
         authAttemptProofTokenSignedByIntegration: await _sign(
           buildPendingPayload(
             attempt.proofToken,
             attempt.challengeRequired,
-            attempt.title,
-            attempt.message,
           ),
         ),
       ).toJson(),

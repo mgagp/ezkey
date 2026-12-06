@@ -73,8 +73,6 @@
 
 #define EZKEY_URL_MAX EZKEY_CONF_URL_MAX
 #define EZKEY_KEY_MAX EZKEY_CONF_KEY_MAX
-#define EZKEY_TITLE_MAX EZKEY_CONF_TITLE_MAX
-#define EZKEY_MESSAGE_MAX EZKEY_CONF_MESSAGE_MAX
 
 #define EZKEY_PAM_DATA_FINAL "ezkey_session_final"
 
@@ -129,7 +127,7 @@ static long elapsed_ms(const struct timespec *start);
 static long remaining_budget_secs(const struct timespec *auth_started);
 static int compute_planned_wait(const EzkeyConfig *cfg,
                                 const struct timespec *auth_started);
-static char *build_create_body(const EzkeyConfig *cfg, const char *username,
+static char *build_create_body(const char *username,
                                int ttl_seconds);
 /**
  * Show msg via PAM_PROMPT_ECHO_ON.
@@ -594,11 +592,10 @@ static void strip_trailing_slash(char *url) {
   }
 }
 
-static char *build_create_body(const EzkeyConfig *cfg, const char *username,
+static char *build_create_body(const char *username,
                                int ttl_seconds) {
   cJSON *root = cJSON_CreateObject();
   char *printed;
-  char message[EZKEY_MESSAGE_MAX + 64];
 
   if (root == NULL) {
     return NULL;
@@ -607,16 +604,6 @@ static char *build_create_body(const EzkeyConfig *cfg, const char *username,
   /* Optional for older servers that ignore unknown fields (#895 PR-B). */
   if (ttl_seconds >= EZKEY_MIN_TTL_SECONDS) {
     cJSON_AddNumberToObject(root, "ttlSeconds", ttl_seconds);
-  }
-  if (cfg->context_title[0] != '\0') {
-    cJSON_AddStringToObject(root, "contextTitle", cfg->context_title);
-  }
-  if (cfg->context_message[0] != '\0') {
-    cJSON_AddStringToObject(root, "contextMessage", cfg->context_message);
-  } else {
-    snprintf(message, sizeof(message),
-             "Linux user '%s' is requesting SSH access.", username);
-    cJSON_AddStringToObject(root, "contextMessage", message);
   }
   printed = cJSON_PrintUnformatted(root);
   cJSON_Delete(root);
@@ -900,7 +887,7 @@ static int ezkey_authenticate_user_api(pam_handle_t *pamh, EzkeyConfig *cfg,
   ezkey_diag.stage = "create";
   /* Snapshot before POST: SIGTERM during create must not be absorbed (B2). */
   ezkey_diag_refresh_signal_snapshot("create");
-  post_body = build_create_body(cfg, username, planned_wait);
+  post_body = build_create_body(username, planned_wait);
   if (post_body == NULL) {
     ezkey_diag.reason = "oom";
     log_pam_error_debug(pamh, cfg, "Failed to build auth-attempt JSON body");

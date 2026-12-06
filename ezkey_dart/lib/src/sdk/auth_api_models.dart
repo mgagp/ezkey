@@ -247,16 +247,12 @@ class PendingAuthResponse {
     required this.authAttemptProofToken,
     required this.authAttemptProofTokenSignedByIntegration,
     required this.authAttemptChallengeRequired,
-    this.contextTitle,
-    this.contextMessage,
   });
 
   final int authAttemptId;
   final String authAttemptProofToken;
   final String authAttemptProofTokenSignedByIntegration;
   final bool authAttemptChallengeRequired;
-  final String? contextTitle;
-  final String? contextMessage;
 
   factory PendingAuthResponse.fromJson(Map<String, dynamic> json) {
     return PendingAuthResponse(
@@ -270,8 +266,6 @@ class PendingAuthResponse {
         json,
         'authAttemptChallengeRequired',
       ),
-      contextTitle: _rawOptionalString(json, 'contextTitle'),
-      contextMessage: _rawOptionalString(json, 'contextMessage'),
     );
   }
 
@@ -281,8 +275,6 @@ class PendingAuthResponse {
     'authAttemptProofTokenSignedByIntegration':
         authAttemptProofTokenSignedByIntegration,
     'authAttemptChallengeRequired': authAttemptChallengeRequired,
-    'contextTitle': contextTitle,
-    'contextMessage': contextMessage,
   };
 }
 

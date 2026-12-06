@@ -109,8 +109,6 @@ describe('claimPendingAttempt', () => {
       authAttemptProofToken: 'attempt-token',
       authAttemptProofTokenSignedByIntegration: 'attempt-sig',
       authAttemptChallengeRequired: true,
-      contextTitle: 'Login Request',
-      contextMessage: 'Please approve this login.',
     });
 
     const result = await claimPendingAttempt(sampleEnrollment, {
@@ -129,8 +127,6 @@ describe('claimPendingAttempt', () => {
     expect(mockBuildPendingPayload).toHaveBeenCalledWith(
       'attempt-token',
       true,
-      'Login Request',
-      'Please approve this login.',
     );
     expect(mockCryptoService.verify).toHaveBeenCalledWith(
       'pending-payload',
@@ -147,8 +143,6 @@ describe('claimPendingAttempt', () => {
         integrationName: 'Acme',
         tenantName: 'ACME Corp',
         createdAt: '2026-07-19T12:00:00.000Z',
-        contextTitle: 'Login Request',
-        contextMessage: 'Please approve this login.',
       },
     });
   });
@@ -159,8 +153,6 @@ describe('claimPendingAttempt', () => {
       authAttemptProofToken: 'attempt-token',
       authAttemptProofTokenSignedByIntegration: 'attempt-sig',
       authAttemptChallengeRequired: false,
-      contextTitle: undefined,
-      contextMessage: undefined,
     });
 
     const result = await claimPendingAttempt({
@@ -181,8 +173,6 @@ describe('claimPendingAttempt', () => {
       authAttemptProofToken: 'attempt-token',
       authAttemptProofTokenSignedByIntegration: 'bad-sig',
       authAttemptChallengeRequired: false,
-      contextTitle: undefined,
-      contextMessage: undefined,
     });
     mockCryptoService.verify.mockResolvedValue(false);
 
@@ -202,8 +192,6 @@ describe('claimPendingAttempt', () => {
       authAttemptProofToken: 'attempt-token',
       authAttemptProofTokenSignedByIntegration: 'attempt-sig',
       authAttemptChallengeRequired: false,
-      contextTitle: undefined,
-      contextMessage: undefined,
     });
     const onStep = jest.fn();
 

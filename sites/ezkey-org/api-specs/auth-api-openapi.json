@@ -803,16 +803,6 @@
             "type": "boolean",
             "description": "Whether additional challenge validation is required",
             "example": true
-          },
-          "contextTitle": {
-            "type": "string",
-            "description": "Optional short title for the approval request (null if no context provided). Example: \"Payment Approval\"",
-            "example": "Payment Approval"
-          },
-          "contextMessage": {
-            "type": "string",
-            "description": "Optional descriptive message for the approver (null if no context provided). Example: \"Authorize payment batch #1497 to Acme Corp for $1,400\"",
-            "example": "Authorize payment batch #1497 to Acme Corp for $1,400"
           }
         },
         "required": [

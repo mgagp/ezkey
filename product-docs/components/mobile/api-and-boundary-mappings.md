@@ -122,9 +122,8 @@ Translate pending and respond DTOs between the Auth API and the mobile UI, produ
 | Response field | UI state | Notes |
 |----------------|----------|-------|
 | `authAttemptId`, `authAttemptProofToken` | pending state | Verified via integration signature before displaying. |
-| `authAttemptProofTokenSignedByIntegration` | verification input | If verification fails, UI refuses to display context. |
+| `authAttemptProofTokenSignedByIntegration` | verification input | If verification fails, UI refuses to display the request. |
 | `authAttemptChallengeRequired` | UI toggle | Shows challenge input when `true` (every attempt since #1649). |
-| `contextTitle`, `contextMessage` | card header and body | Nullable. |
 | HTTP 204 | "no pending" UI | Same signed `deviceProofToken` may be reused until a pending claim happens. |
 
 ### Field Mapping — Respond Request

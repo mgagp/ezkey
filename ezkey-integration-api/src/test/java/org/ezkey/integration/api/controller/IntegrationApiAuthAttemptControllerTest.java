@@ -95,7 +95,7 @@ class IntegrationApiAuthAttemptControllerTest {
     when(rateLimitService.canCreateAuthAttempt(any())).thenReturn(true);
 
     HttpServletRequest request = new MockHttpServletRequest();
-    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(null, null, null, null, null);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(null, null, null);
 
     AuthAttemptCreateValidationException exception =
         assertThrows(
@@ -126,7 +126,7 @@ class IntegrationApiAuthAttemptControllerTest {
                 "No verified enrollment found for userIdentifier 'alice'."));
 
     HttpServletRequest request = new MockHttpServletRequest();
-    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null, null, null);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null);
 
     AuthAttemptCreateValidationException exception =
         assertThrows(
@@ -143,7 +143,7 @@ class IntegrationApiAuthAttemptControllerTest {
     when(rateLimitService.canCreateAuthAttempt(any())).thenReturn(true);
 
     HttpServletRequest request = new MockHttpServletRequest();
-    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null, null, 14);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, 14);
 
     AuthAttemptRequestInvalidException exception =
         assertThrows(
@@ -162,7 +162,7 @@ class IntegrationApiAuthAttemptControllerTest {
 
     HttpServletRequest request = new MockHttpServletRequest();
     AuthAttemptCreateRequestDto dto =
-        new AuthAttemptCreateRequestDto(null, "nobody@example.com", null, null, 14);
+        new AuthAttemptCreateRequestDto(null, "nobody@example.com", 14);
 
     AuthAttemptRequestInvalidException exception =
         assertThrows(
@@ -190,7 +190,7 @@ class IntegrationApiAuthAttemptControllerTest {
     when(enrollmentRepository.findById(123)).thenReturn(Optional.of(enrollment));
     when(integrationRepository.findById(77)).thenReturn(Optional.of(integration));
     HttpServletRequest request = new MockHttpServletRequest();
-    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null, null, null);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null);
 
     EnrollmentInactiveException exception =
         assertThrows(EnrollmentInactiveException.class, () -> controller.create(dto, request));
@@ -225,7 +225,7 @@ class IntegrationApiAuthAttemptControllerTest {
     when(authAttemptService.create(any(AuthAttemptCreateRequest.class)))
         .thenThrow(new AuthAttemptPendingExistsException(15));
     HttpServletRequest request = new MockHttpServletRequest();
-    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null, null, null);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null);
 
     AuthAttemptPendingExistsException ex =
         assertThrows(
@@ -255,7 +255,7 @@ class IntegrationApiAuthAttemptControllerTest {
     when(rateLimitService.canCreateAuthAttempt(any())).thenReturn(false);
     when(rateLimitService.canWaitAuthAttempt(any())).thenReturn(false);
     HttpServletRequest request = new MockHttpServletRequest();
-    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null, null, null);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null);
 
     RateLimitExceededException createLimit =
         assertThrows(RateLimitExceededException.class, () -> configured.create(dto, request));

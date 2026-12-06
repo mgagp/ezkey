@@ -6,8 +6,6 @@ export type PendingAttempt = {
   tenantName?: string;
   createdAt: string;
   challengeRequired: boolean;
-  contextTitle?: string;
-  contextMessage?: string;
 };
 
 export type RecentAuthResult = {

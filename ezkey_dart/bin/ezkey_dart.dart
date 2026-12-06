@@ -231,8 +231,7 @@ class _CheckCommand extends _BaseCommand {
       return 3;
     }
     stdout.writeln(
-      'Auth attempt ${attempt.authAttemptId}: ${attempt.contextTitle ?? '(no title)'}'
-      '${attempt.contextMessage == null ? '' : ' - ${attempt.contextMessage}'}'
+      'Auth attempt ${attempt.authAttemptId}'
       '${attempt.challengeRequired ? ' [challenge code required]' : ''}',
     );
 

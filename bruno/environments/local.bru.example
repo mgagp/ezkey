@@ -122,8 +122,6 @@ vars {
   enrollmentVerifyResultPayload: 
   instanceInfoPayloadSignedByIntegration: 
   instanceName: 
-  contextTitle: 
-  contextMessage: 
   pendingPayload: 
   respondPayload: 
   respondResultAuthAttemptResult: 

@@ -182,9 +182,7 @@ class IntegrationKeyVerifierTest {
       val (publicKeyBase64, privateKey) = generateEd25519KeyPair()
       val proofToken = "abc123token"
       val challengeRequired = true
-      val contextTitle = "Virement"
-      val contextMessage = "Virement de 50€"
-      val payload = "$proofToken|${challengeRequired}|$contextTitle|$contextMessage"
+      val payload = "$proofToken|${challengeRequired}||"
       val signatureBase64 = signPayload(payload, privateKey)
       val valid = IntegrationKeyVerifier.verify(payload, signatureBase64, publicKeyBase64)
       assertTrue(valid)

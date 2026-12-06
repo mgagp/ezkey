@@ -1713,18 +1713,6 @@ export interface AuthAttemptCreateRequestDto {
      * @memberof AuthAttemptCreateRequestDto
      */
     integrationId?: number;
-    /**
-     * Optional short title for the approval request, displayed as the mobile card header. Max 200 characters. Example: "Payment Approval"
-     * @type {string}
-     * @memberof AuthAttemptCreateRequestDto
-     */
-    contextTitle?: string;
-    /**
-     * Optional descriptive message explaining what the approver is authorizing. Max 2000 characters.
-     * @type {string}
-     * @memberof AuthAttemptCreateRequestDto
-     */
-    contextMessage?: string;
 }
 /**
  * Authentication attempt details
@@ -1768,18 +1756,6 @@ export interface AuthAttemptDto {
      * @memberof AuthAttemptDto
      */
     expiresAt: string;
-    /**
-     * Short title for the approval request (null if no context provided)
-     * @type {string}
-     * @memberof AuthAttemptDto
-     */
-    contextTitle?: string;
-    /**
-     * Descriptive approval message (null if no context provided)
-     * @type {string}
-     * @memberof AuthAttemptDto
-     */
-    contextMessage?: string;
     /**
      * Integration ID resolved via enrollment (admin enrichment)
      * @type {number}

@@ -7,21 +7,20 @@ Enrollment bind and verify use a separate spec: [ENROLLMENT_SIGNATURE_PAYLOAD.md
 ## Encoding
 
 - **Character encoding**: UTF-8. The payload string is encoded as UTF-8 bytes for hashing/signing.
-- **Text normalization**: Unicode NFC (Canonical Composition), per Unicode Standard Annex #15 (UAX #15). Applied to user-facing text fields that can contain accents: `contextTitle`, `contextMessage`, and the Respond **result** `message` (`authAttemptMessage`). The proof token and the literals `"true"`/`"false"` are ASCII and are not normalized.
+- **Text normalization**: Unicode NFC (Canonical Composition), per Unicode Standard Annex #15 (UAX #15). Applied to user-facing text fields that can contain accents: the Respond **result** `message` (`authAttemptMessage`). The proof token and the literals `"true"`/`"false"` are ASCII and are not normalized.
 
 ## Pending (integration signs)
 
-**Payload to sign:** `{proofToken}|{challengeRequired}|{contextTitle}|{contextMessage}`
+**Payload to sign:** `{proofToken}|{challengeRequired}||`
 
 - **Separator**: Single character `|` (U+007C). No spaces.
 - **proofToken**: The auth attempt proof token value (unchanged).
 - **challengeRequired**: Literal string `"true"` or `"false"` (lowercase), matching the JSON field `authAttemptChallengeRequired`.
-- **contextTitle**: Value of the context title, or empty string if null. Must be NFC-normalized before concatenation.
-- **contextMessage**: Value of the context message, or empty string if null. Must be NFC-normalized before concatenation.
+- **Two reserved segments**: always empty (the string ends with `||`). The v1 wire format keeps them so that released apps still verify; v1 is removed with the flip (#1652).
 
-**Example:** `abc123token|true|Virement|Virement de 50€` (NFC-normalized French text).
+**Example:** `abc123token|true||`.
 
-Clients must build this exact string (with NFC for title/message), then verify the integration signature over it. If verification fails, reject the pending response.
+Clients must build this exact string, then verify the integration signature over it. If verification fails, reject the pending response.
 
 ### Ed25519 signature encoding (integration → clients)
 

@@ -236,8 +236,6 @@ response is discarded and the last good branding is kept).
 | `authAttemptProofToken` | One-time proof token for respond | Pending Authentication | No | No | Must be signed later for `respond`. |
 | `authAttemptProofTokenSignedByIntegration` | Integration signature on pending payload | Pending Authentication | No | No | Must verify before displaying request context. |
 | `authAttemptChallengeRequired` | Whether a 2-digit challenge is required (`true` for every attempt since #1649) | Pending Authentication | No | Yes | Controls challenge input visibility and validation. |
-| `contextTitle` | Context title | Pending Authentication | No | Yes | Primary request header when present. |
-| `contextMessage` | Context message | Pending Authentication | No | Yes | User-visible request explanation when present. |
 
 ### Pending Local Mapping Narrative
 
@@ -254,8 +252,6 @@ record. The current app does not ask the enrollment private key to decrypt or un
 | `PendingAttempt.authAttemptId` | `authAttemptId` | Respond flow | Stored only in component state. |
 | `PendingAttempt.authAttemptProofToken` | `authAttemptProofToken` | Respond signature creation | Never displayed. |
 | `PendingAttempt.challengeRequired` | `authAttemptChallengeRequired` | Pending screen UI | Controls challenge input requirement. |
-| `PendingAttempt.contextTitle` | `contextTitle` | Pending screen UI | Optional primary content. |
-| `PendingAttempt.contextMessage` | `contextMessage` | Pending screen UI | Optional request explanation. |
 
 ### Pending Trigger and Ownership
 
@@ -352,8 +348,6 @@ response updates a volatile latest-response summary for the enrollment and retur
 | `authAttemptId` | no | no | response | request + response | hidden | hidden | hidden | hidden | not persisted |
 | `authAttemptProofToken` | no | no | response | signed input | hidden | hidden | hidden | hidden | not persisted |
 | `authAttemptChallengeRequired` | no | no | response | request precondition | hidden | hidden | hidden | shown | not persisted |
-| `contextTitle` | no | no | response | response context | hidden | hidden | hidden | shown | not persisted |
-| `contextMessage` | no | no | response | response context | hidden | hidden | hidden | shown | not persisted |
 | `authUrl` | QR-derived precondition | request routing | request routing | request routing | hidden | optional server info | shown when custom | hidden | `authUrl` |
 
 ## Error and Outcome Mapping Summary

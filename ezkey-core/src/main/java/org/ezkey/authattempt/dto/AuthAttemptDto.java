@@ -34,8 +34,6 @@ import org.ezkey.authattempt.domain.AuthAttemptStatus;
  *     requested)
  * @param createdAt timestamp when the authentication attempt was created
  * @param expiresAt timestamp when the authentication attempt expires
- * @param contextTitle optional short title describing the action requiring approval
- * @param contextMessage optional descriptive message explaining the approval request
  * @param integrationId integration ID resolved via enrollment (list/detail enrichment; null when
  *     not enriched)
  * @param integrationName integration display name from batch join (admin list enrichment)
@@ -84,24 +82,6 @@ public record AuthAttemptDto(
             example = "2025-01-27T10:05:00+01:00",
             requiredMode = RequiredMode.REQUIRED)
         OffsetDateTime expiresAt,
-    /**
-     * Optional short title describing the action requiring approval. Null if no context was
-     * attached (e.g. "Payment Approval", "Deploy Confirmation").
-     */
-    @Schema(
-            description = "Short title for the approval request (null if no context provided)",
-            example = "Payment Approval",
-            requiredMode = RequiredMode.NOT_REQUIRED)
-        String contextTitle,
-    /**
-     * Optional descriptive message explaining what the approver is authorizing. Null if no context
-     * was attached.
-     */
-    @Schema(
-            description = "Descriptive approval message (null if no context provided)",
-            example = "Authorize payment batch #1497 to Acme Corp for $1,400",
-            requiredMode = RequiredMode.NOT_REQUIRED)
-        String contextMessage,
     /** Integration ID for the enrollment (admin list enrichment). */
     @Schema(
             description = "Integration ID resolved via enrollment (admin enrichment)",
@@ -153,10 +133,6 @@ public record AuthAttemptDto(
         + createdAt
         + ", expiresAt="
         + expiresAt
-        + ", contextTitle="
-        + contextTitle
-        + ", contextMessage="
-        + contextMessage
         + ", integrationId="
         + integrationId
         + ", integrationName="

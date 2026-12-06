@@ -100,11 +100,9 @@ class AuthAttemptControllerOwnershipTest {
     when(authAttemptService.create(any(AuthAttemptCreateRequest.class))).thenReturn(mockResponse);
     when(authAttemptMapper.toAuthAttemptCreateResponseDto(mockResponse))
         .thenReturn(
-            new AuthAttemptCreateResponseDto(
-                1, null, 120, OffsetDateTime.now().plusSeconds(120), null, null));
+            new AuthAttemptCreateResponseDto(1, null, 120, OffsetDateTime.now().plusSeconds(120)));
 
-    AuthAttemptCreateRequestDto request =
-        new AuthAttemptCreateRequestDto(enrollmentId, null, null, null, null);
+    AuthAttemptCreateRequestDto request = new AuthAttemptCreateRequestDto(enrollmentId, null, null);
 
     ResponseEntity<?> response = controller.create(request, null);
 

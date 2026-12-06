@@ -16,8 +16,6 @@
 
 #define EZKEY_CONF_URL_MAX 512
 #define EZKEY_CONF_KEY_MAX 256
-#define EZKEY_CONF_TITLE_MAX 200
-#define EZKEY_CONF_MESSAGE_MAX 512
 #define EZKEY_CONF_LINE_MAX 1024
 
 /**
@@ -32,8 +30,6 @@ typedef struct {
   int api_timeout;
   /* When 0 (default), only https:// Integration API URLs are accepted. */
   int lab_http;
-  char context_title[EZKEY_CONF_TITLE_MAX + 1];
-  char context_message[EZKEY_CONF_MESSAGE_MAX + 1];
   int debug;
   char config_file[EZKEY_CONF_URL_MAX];
 } EzkeyConfig;

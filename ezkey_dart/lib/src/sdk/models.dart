@@ -286,8 +286,6 @@ class PendingAuthAttempt {
     required this.authAttemptProofToken,
     required this.challengeRequired,
     required this.receivedAt,
-    this.contextTitle,
-    this.contextMessage,
   });
 
   final String enrollmentLocalId;
@@ -299,11 +297,6 @@ class PendingAuthAttempt {
   /// When `true`, the integrating application is displaying a numeric code to the user, and the
   /// user must type it into the authenticator before approving.
   final bool challengeRequired;
-
-  /// Optional integration-provided context (authenticated by the pending signature). Show these
-  /// so the user knows what they approve ("Payment approval", "Wire 50 € to ACME").
-  final String? contextTitle;
-  final String? contextMessage;
 
   /// Local clock time when the attempt was claimed.
   final DateTime receivedAt;
@@ -326,8 +319,7 @@ class PendingAuthAttempt {
 
   @override
   String toString() =>
-      'PendingAuthAttempt(authAttemptId: $authAttemptId, challengeRequired: $challengeRequired, '
-      'contextTitle: $contextTitle)';
+      'PendingAuthAttempt(authAttemptId: $authAttemptId, challengeRequired: $challengeRequired)';
 }
 
 /// Server outcome of a respond call (as signed by the integration).

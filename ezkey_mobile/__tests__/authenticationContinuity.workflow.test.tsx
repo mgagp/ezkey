@@ -133,8 +133,6 @@ const pendingAttempt = {
   integrationName: 'Acme',
   tenantName: 'ACME Corp',
   createdAt: '2026-08-18T12:00:00.000Z',
-  contextTitle: 'Login Request',
-  contextMessage: 'Please approve this login.',
 };
 
 describe('authentication continuity (pending linked to respond)', () => {

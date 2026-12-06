@@ -67,7 +67,7 @@ all of them. You never assemble these strings yourself.
 | Verify result | `enrollmentProofToken\|enrollmentId\|VERIFIED\|enrollmentVerifyMessage` | integration |
 | Instance info | `enrollmentProofToken\|enrollmentId\|INSTANCE_INFO\|authApiPublicBaseUrl\|instanceName\|instanceDescription\|aboutUrl` | integration |
 | Pending (device) | the raw `deviceProofToken` string | device |
-| Pending (server) | `authAttemptProofToken\|challengeRequired\|contextTitle\|contextMessage` | integration |
+| Pending (server) | `authAttemptProofToken\|challengeRequired\|\|` (two reserved empty segments) | integration |
 | Respond (device) | `authAttemptProofToken\|accepted` | device |
 | Respond result | `authAttemptProofToken\|authAttemptId\|result\|authAttemptMessage` | integration |
 
@@ -200,8 +200,8 @@ final authenticator = EzkeyAuthenticator(
 - `EzkeyEnrollment` is the persisted record: `toJson()` / `EzkeyEnrollment.fromJson(...)`,
   `localId` (`"<authApiBaseUrl>#<enrollmentId>"`), `deviceKeyAlias`, display metadata. It contains
   the enrollment proof token, so **store it as a secret**.
-- `PendingAuthAttempt` holds `authAttemptId`, `challengeRequired`, `contextTitle`,
-  `contextMessage` (all authenticated), `receivedAt`, `latestPossibleExpiry`,
+- `PendingAuthAttempt` holds `authAttemptId`, `challengeRequired`, `receivedAt`,
+  `latestPossibleExpiry`,
   `isCertainlyExpired(now)`, and the **decision lock** (client behaviour contract §2):
   `decisionState` (`AuthAttemptDecisionState.open` / `sending` / `locked`) and `canDecide`.
   `approve` / `deny` move it to `sending` before their first `await`, then to `locked` once
@@ -317,8 +317,7 @@ EncryptedSharedPreferences), keyed by `localId`. Never put records in plain
    the foreground, or with `pollPending` / `watchPending` while an approvals screen is visible.
    Do not poll forever in the background (battery, rate limits); the protocol has no push channel
    yet.
-5. **Prompt.** Show `contextTitle` / `contextMessage` (authenticated by the server signature)
-   and the integration name. If `challengeRequired`, show a numeric field: "Type the code
+5. **Prompt.** Show the integration name. If `challengeRequired`, show a numeric field: "Type the code
    shown on your screen". Hide the prompt once `isCertainlyExpired(DateTime.now())`.
 6. **Decide.** Call `approve(...)` or `deny(...)`.
    - `approved`: "Approved".
