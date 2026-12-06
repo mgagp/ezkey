@@ -1933,7 +1933,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RNGestureHandler (3.5.0):
+  - RNGestureHandler (3.5.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2029,7 +2029,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RNSVG (15.16.1):
+  - RNSVG (15.16.2):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2051,9 +2051,9 @@ PODS:
     - ReactCodegen
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
-    - RNSVG/common (= 15.16.1)
+    - RNSVG/common (= 15.16.2)
     - Yoga
-  - RNSVG/common (15.16.1):
+  - RNSVG/common (15.16.2):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2602,10 +2602,10 @@ SPEC CHECKSUMS:
   ReactCommon: b63ce798b898ed77c6cfdeb80b18080161f52ed5
   ReactNativeDependencies: a5164c3ebbe90d992022b5d9cbabbf770a6d7d05
   RNCMaskedView: 89bb912716973f9715102cfe932f3ca6793b21f9
-  RNGestureHandler: 3eb406a87932ac20e2909d36728129821fafbcdb
+  RNGestureHandler: 6ec9cfd9ba92f4938fdfb617b1e40fe341badf79
   RNKeychain: 8dcecf6c80b6f6d949e87ce0fa09a7e507bf8582
   RNScreens: f15a5bda1ddeff8575b8ce41d83885b67129f84b
-  RNSVG: 0851af4352d2e692b44aada9dd7a1d361c18fcfc
+  RNSVG: d7004dcd21be898e95fd7330f7dee305b2440906
   RNWorklets: 663695ae0dae2677f11c213a80dc75c6e47d2f74
   SocketRocket: 37aec555668fb852ec12e3c0de59a86ca58f0871
   VisionCamera: e68e6275f5e854b2b1e9ae722ab864fe1af0ec25
