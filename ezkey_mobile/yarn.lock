@@ -2369,6 +2369,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@jridgewell/sourcemap-codec@npm:^1.5.5":
+  version: 1.6.0
+  resolution: "@jridgewell/sourcemap-codec@npm:1.6.0"
+  checksum: 10c0/b5be700e45a775f218589c3466c4ffea630582b4988657652da464e5ab8a7d18bf928ee4fd2363fb346ede4bea9c6ff0bae05a538358c4565ece6199531b5f72
+  languageName: node
+  linkType: hard
+
 "@jridgewell/trace-mapping@npm:^0.3.12, @jridgewell/trace-mapping@npm:^0.3.18, @jridgewell/trace-mapping@npm:^0.3.23, @jridgewell/trace-mapping@npm:^0.3.24, @jridgewell/trace-mapping@npm:^0.3.25, @jridgewell/trace-mapping@npm:^0.3.28, @jridgewell/trace-mapping@npm:^0.3.31":
   version: 0.3.31
   resolution: "@jridgewell/trace-mapping@npm:0.3.31"
@@ -6796,7 +6803,7 @@ __metadata:
     react-native-vision-camera: "npm:5.2.5"
     react-native-vision-camera-barcode-scanner: "npm:5.2.5"
     react-native-vision-camera-worklets: "npm:5.2.5"
-    react-native-worklets: "npm:0.14.0"
+    react-native-worklets: "npm:0.14.1"
     react-test-renderer: "npm:19.3.1"
     typescript: "npm:6.0.3"
     zustand: "npm:5.1.0"
@@ -10561,9 +10568,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-worklets@npm:0.14.0":
-  version: 0.14.0
-  resolution: "react-native-worklets@npm:0.14.0"
+"react-native-worklets@npm:0.14.1":
+  version: 0.14.1
+  resolution: "react-native-worklets@npm:0.14.1"
   dependencies:
     "@babel/generator": "npm:^7.27.1"
     "@babel/plugin-transform-arrow-functions": "npm:^7.27.1"
@@ -10578,6 +10585,8 @@ __metadata:
     "@babel/traverse": "npm:^7.27.1"
     "@babel/types": "npm:^7.27.1"
     "@jridgewell/remapping": "npm:^2.3.5"
+    "@jridgewell/sourcemap-codec": "npm:^1.5.5"
+    "@jridgewell/trace-mapping": "npm:^0.3.31"
     convert-source-map: "npm:^2.0.0"
     semver: "npm:^7.7.4"
     whatwg-fetch: "npm:^3.6.20"
@@ -10586,7 +10595,7 @@ __metadata:
     "@react-native/metro-config": "*"
     react: "*"
     react-native: 0.87 - 0.89
-  checksum: 10c0/63cf8252c52b0948c536909aa24626d4526c3df32d4359beca2ed1b35ecf3f786fa98491bf68176210e39ba1007403d639cf3c56ceb56eda52755b51fd589b02
+  checksum: 10c0/0806202e746bfc4561df82b48242fcbc1f3bfafd93b2a2c482e90a44275a249a8d0eddad134574f0bb20c6157e6427734a2cfd099921f4e7cf3f926e0402d899
   languageName: node
   linkType: hard
 
