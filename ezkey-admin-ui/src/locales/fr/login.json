@@ -7,7 +7,6 @@
     "usernamePlaceholder": "votre nom d'utilisateur",
     "rememberUsernameTooltipOn": "Mémoriser le nom d'utilisateur sur cet appareil — Activé",
     "rememberUsernameTooltipOff": "Mémoriser le nom d'utilisateur sur cet appareil — Désactivé",
-    "requireChallengeCode": "Exiger un code défi",
     "submit": "Connexion avec EZKey"
   },
   "chooser": {
@@ -21,10 +20,9 @@
   },
   "waiting": {
     "enterCodeOnDevice": "Saisir le code sur l'appareil",
-    "awaitingApproval": "En attente d'approbation",
     "checkMobileApp": "Ouvrez l'application mobile EZKey",
     "challengeCode": "Code défi",
-    "enterCodeOnDeviceHint": "Saisissez ce code à 2 chiffres sur votre appareil",
+    "enterCodeOnDeviceHint": "Saisissez ce code sur votre appareil",
     "timeRemaining": "Temps restant"
   },
   "states": {
@@ -42,6 +40,7 @@
       "authFailed": "Échec de l'authentification. Veuillez réessayer.",
       "connectionLost": "Connexion perdue. Vérifiez votre réseau et réessayez.",
       "loginFailed": "Échec de la connexion. Vérifiez votre nom d'utilisateur.",
+      "signInIncomplete": "La connexion n'a pas abouti. Recommencez.",
       "serverUnreachable": "Impossible de joindre le serveur. L'API Admin est-elle démarrée ?",
       "rateLimitTitle": "Trop de demandes de connexion",
       "rateLimit": "Trop de demandes de connexion en ce moment. Patientez quelques secondes, puis sélectionnez Réessayer.",

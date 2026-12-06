@@ -126,7 +126,7 @@ class AdminAuthControllerPasswordlessAuditTest {
   @Test
   @DisplayName("login pending emits login_mfa_requested audit with the authAttemptId (#1477)")
   void loginPending_emitsMfaRequestedAuditWithAuthAttemptId() {
-    AdminLoginRequestDto request = new AdminLoginRequestDto("admin1", false, false);
+    AdminLoginRequestDto request = new AdminLoginRequestDto("admin1", false);
     when(authService.authenticate(eq(request), any()))
         .thenReturn(
             AdminLoginResponseDto.pendingPasswordless(
@@ -138,8 +138,7 @@ class AdminAuthControllerPasswordlessAuditTest {
                 java.time.OffsetDateTime.now().plusMinutes(2),
                 "secret123"));
 
-    ResponseEntity<AdminLoginResponseDto> response =
-        controller.login(request, httpRequest, httpResponse);
+    ResponseEntity<AdminLoginResponseDto> response = controller.login(request, httpRequest);
 
     assertEquals(HttpStatus.OK, response.getStatusCode());
     verify(auditLogService).log(auditCaptor.capture());
@@ -152,7 +151,7 @@ class AdminAuthControllerPasswordlessAuditTest {
   @Test
   @DisplayName("decoy login audits login_refused_before_mfa FAILURE, not an MFA request (#1586)")
   void decoyLogin_auditsRefusedBeforeMfaInsteadOfMfaRequested() {
-    AdminLoginRequestDto request = new AdminLoginRequestDto("ghost", false, true);
+    AdminLoginRequestDto request = new AdminLoginRequestDto("ghost", false);
     AdminLoginResponseDto decoyResponse =
         AdminLoginResponseDto.pendingPasswordless(
             11,
@@ -169,8 +168,7 @@ class AdminAuthControllerPasswordlessAuditTest {
           return decoyResponse;
         });
 
-    ResponseEntity<AdminLoginResponseDto> response =
-        controller.login(request, httpRequest, httpResponse);
+    ResponseEntity<AdminLoginResponseDto> response = controller.login(request, httpRequest);
 
     assertEquals(HttpStatus.OK, response.getStatusCode());
     assertEquals(decoyResponse, response.getBody());
@@ -187,8 +185,8 @@ class AdminAuthControllerPasswordlessAuditTest {
   @Test
   @DisplayName("real and decoy pending logins both wait out the response floor (#1586 R4)")
   void realAndDecoyPendingLoginsWaitOutTheSameFloor() {
-    AdminLoginRequestDto realRequest = new AdminLoginRequestDto("admin1", true, true);
-    AdminLoginRequestDto decoyRequest = new AdminLoginRequestDto("ghost", true, true);
+    AdminLoginRequestDto realRequest = new AdminLoginRequestDto("admin1", true);
+    AdminLoginRequestDto decoyRequest = new AdminLoginRequestDto("ghost", true);
     when(authService.authenticate(eq(realRequest), any()))
         .thenReturn(
             AdminLoginResponseDto.pendingPasswordless(
@@ -213,8 +211,8 @@ class AdminAuthControllerPasswordlessAuditTest {
               "secret456");
         });
 
-    controller.login(realRequest, httpRequest, httpResponse);
-    controller.login(decoyRequest, httpRequest, httpResponse);
+    controller.login(realRequest, httpRequest);
+    controller.login(decoyRequest, httpRequest);
 
     long floor = new AdminSecurityProperties().getLoginResponseFloorMs();
     assertEquals(List.of(floor, floor), floorPauses);
@@ -313,26 +311,6 @@ class AdminAuthControllerPasswordlessAuditTest {
     assertEquals(EventStatus.FAILURE, log.getEventStatus());
     assertEquals(Integer.valueOf(42), log.getAdminId());
     assertEquals("Login refused at issuance: TENANT_NOT_OPERATIONAL", log.getErrorMessage());
-  }
-
-  @Test
-  @DisplayName("blocking login refused at issuance audits login_session_issuance_refused")
-  void blockingLoginIssuanceRefused_emitsRefusedAudit() {
-    AdminLoginRequestDto request = new AdminLoginRequestDto("admin1", false, false);
-    when(authService.authenticate(eq(request), any()))
-        .thenThrow(
-            new AdminSessionIssuanceRefusedException(
-                AdminSessionIssuanceRefusedException.Reason.ENROLLMENT_NOT_OPERATIONAL));
-
-    assertThrows(
-        AdminSessionIssuanceRefusedException.class,
-        () -> controller.login(request, httpRequest, httpResponse));
-
-    verify(auditLogService).log(auditCaptor.capture());
-    AuditLog log = auditCaptor.getValue();
-    assertEquals(AdminAuditConstants.LOGIN_SESSION_ISSUANCE_REFUSED, log.getEventAction());
-    assertEquals(EventStatus.FAILURE, log.getEventStatus());
-    assertEquals("Login refused at issuance: ENROLLMENT_NOT_OPERATIONAL", log.getErrorMessage());
   }
 
   @Test

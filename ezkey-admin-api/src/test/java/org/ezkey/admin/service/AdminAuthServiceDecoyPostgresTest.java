@@ -86,11 +86,11 @@ class AdminAuthServiceDecoyPostgresTest {
     String username = seedGlobalAdmin();
 
     AdminLoginResponseDto real =
-        authService.authenticate(new AdminLoginRequestDto(username, false, true));
+        authService.authenticate(new AdminLoginRequestDto(username, false));
     AdminLoginResponseDto decoy =
-        authService.authenticate(new AdminLoginRequestDto("no-such-admin", false, true));
+        authService.authenticate(new AdminLoginRequestDto("no-such-admin", false));
     AdminLoginResponseDto nextReal =
-        authService.authenticate(new AdminLoginRequestDto(username, false, true));
+        authService.authenticate(new AdminLoginRequestDto(username, false));
 
     assertThat(decoy.authAttemptId()).isEqualTo(real.authAttemptId() + 1);
     assertThat(nextReal.authAttemptId()).isEqualTo(decoy.authAttemptId() + 1);

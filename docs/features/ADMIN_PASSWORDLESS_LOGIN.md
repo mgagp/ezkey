@@ -19,6 +19,11 @@
 **Date:** October 2025  
 **Principle:** Eat Your Own Dogfood
 
+> **Superseded for the sign-in flow and the challenge code (#1648):** every sign-in is now two calls
+> with a mandatory challenge code. The single-call flow and the optional-challenge sections below are
+> history. Current contract: [ENDPOINT.md](../ENDPOINT.md) and
+> [SECURITY_POSTURE.md](../SECURITY_POSTURE.md) § Challenge-code direction.
+
 ---
 
 ## Implementation Summary
@@ -276,7 +281,7 @@ ezkey.admin.auth.passwordless.mode=opt-in  # or enforced
 
 | Attack Vector | Password-Based | Passwordless Ezkey |
 |---------------|----------------|-------------------|
-| **Phishing** | ❌ Vulnerable | ✅ Resistant (no password to steal) |
+| **Phishing** | ❌ Vulnerable | ⚠️ No password to steal; real-time relay not resisted |
 | **Credential Stuffing** | ❌ Vulnerable | ✅ Immune (no passwords) |
 | **Brute Force** | ⚠️ Limited by rate limiting | ✅ Impossible (no password guessing) |
 | **Password Reuse** | ❌ High risk | ✅ Not applicable |
@@ -325,7 +330,7 @@ ezkey.admin.auth.passwordless.mode=opt-in  # or enforced
 **Key Compliance Points:**
 - ✅ Verifier impersonation resistance (cryptographic signatures)
 - ✅ Replay resistance (unique proof tokens per attempt)
-- ✅ Phishing resistance (no shared secrets)
+- ⚠️ No shared secrets; phishing resistance in the NIST sense (verifier name binding) is not claimed
 - ✅ Authenticator binding (device public key)
 
 ### 4.4 Contrast with FIDO2 / WebAuthn

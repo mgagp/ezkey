@@ -247,67 +247,6 @@ public class AuthTokenManager {
   }
 
   /**
-   * Attempts to login and obtain admin token via passwordless flow.
-   *
-   * <p>Note: This requires device approval in the Docker stack, so it may not be suitable for all
-   * test scenarios. Consider using environment variable instead.
-   *
-   * @param username Admin username
-   * @param challengeRequested Whether challenge is requested
-   * @return Admin bearer token if login succeeds
-   * @throws IllegalStateException if login fails
-   */
-  public String loginAdmin(String username, Boolean challengeRequested) {
-    log.info("Attempting admin login for user: {}", username);
-
-    RestAssuredTestConfig.configureForAdminApi(dockerStackConfig);
-
-    Map<String, Object> request = new HashMap<>();
-    request.put("username", username);
-    if (challengeRequested != null) {
-      request.put("challengeRequested", challengeRequested);
-    }
-
-    Response response =
-        given()
-            .contentType(ContentType.JSON)
-            .body(request)
-            .when()
-            .post("/admin/auth/login")
-            .then()
-            .extract()
-            .response();
-
-    if (response.getStatusCode() == 200) {
-      String token = response.jsonPath().getString("token");
-      if (token != null && !token.isEmpty()) {
-        this.adminToken = token;
-        log.info("Admin login successful");
-        return token;
-      }
-    }
-
-    // If challenge mode, need to wait separately
-    if (response.getStatusCode() == 202) {
-      Integer authAttemptId = response.jsonPath().getInt("authAttemptId");
-      String challengeCode = response.jsonPath().getString("challengeCode");
-      log.info(
-          "Login requires challenge. Auth attempt ID: {}, Challenge code: {}",
-          authAttemptId,
-          challengeCode);
-      throw new IllegalStateException(
-          "Login requires challenge approval. Use passwordless-wait endpoint or set"
-              + " EZKEY_ADMIN_TOKEN environment variable.");
-    }
-
-    throw new IllegalStateException(
-        "Admin login failed. Status: "
-            + response.getStatusCode()
-            + ", Response: "
-            + response.asString());
-  }
-
-  /**
    * Stores an API key for a given integration.
    *
    * @param integrationId Integration ID

@@ -39,21 +39,20 @@ import org.springframework.stereotype.Component;
  * Pending decoy returned to an admin login refused before MFA (unknown, inactive, pending
  * activation, tenant deactivated, no bound device).
  *
- * <p>The decoy takes its id from the auth-attempt sequence, its challenge code from the real
- * generator and its expiry from the real TTL rule. No row is written: the waiter secret seals the
- * expiry and the challenge code under an HMAC key that every replica shares ({@link
- * AdminLoginDecoyKey}, #1586 R8), so {@code passwordless-wait} and {@code passwordless-cancel}
- * recognise the decoy and end it like an attempt nobody answers: same wait window, same final
- * status, same checks on the waiter secret and the challenge code. A new login for the same
- * username supersedes the live decoy, as a new attempt replaces the live one of a real
+ * <p>The decoy takes its id from the auth-attempt sequence, a challenge code (every sign-in has
+ * one, #1648) from the real generator and its expiry from the real TTL rule. No row is written: the
+ * waiter secret seals the expiry and the challenge code under an HMAC key that every replica shares
+ * ({@link AdminLoginDecoyKey}, #1586 R8), so {@code passwordless-wait} and {@code
+ * passwordless-cancel} recognise the decoy and end it like an attempt nobody answers: same wait
+ * window, same final status, same checks on the waiter secret and the challenge code. A new login
+ * for the same username supersedes the live decoy, as a new attempt replaces the live one of a real
  * administrator: the waiting client sees it expire at its next poll (#1586 R3).
  *
  * <p><b>Known limits</b> (recorded in {@code docs/SECURITY_POSTURE.md}): without a shared key the
  * key lives in one process, so a decoy issued by one replica answers 401 on another one and a
- * restart invalidates outstanding decoys; the decoy follows only the client's challenge flag, not a
- * stored per-admin challenge policy; a cancelled or live decoy is remembered in the memory of the
- * replica that saw the cancel or the login, until it expires, and past 10,000 usernames with a live
- * decoy a new name is not tracked, so it cannot be superseded. — Coordination
+ * restart invalidates outstanding decoys; a cancelled or live decoy is remembered in the memory of
+ * the replica that saw the cancel or the login, until it expires, and past 10,000 usernames with a
+ * live decoy a new name is not tracked, so it cannot be superseded. — Coordination
  *
  * @since 2026
  */
@@ -119,17 +118,12 @@ public class AdminLoginDecoy {
    * A decoy as handed to the login client.
    *
    * @param authAttemptId id reserved from the auth-attempt sequence
-   * @param challengeCode code from the real generator, or null without challenge
+   * @param challengeCode code from the real generator
    * @param expiresAt expiry on the real TTL rule
-   * @param ttlSeconds applied TTL, for the blocking wait window
    * @param waiterSecret sealed waiter secret, same encoding as a real one
    */
   public record Issued(
-      Integer authAttemptId,
-      Integer challengeCode,
-      OffsetDateTime expiresAt,
-      int ttlSeconds,
-      String waiterSecret) {
+      Integer authAttemptId, Integer challengeCode, OffsetDateTime expiresAt, String waiterSecret) {
 
     @Override
     public String toString() {
@@ -155,30 +149,16 @@ public class AdminLoginDecoy {
    * Issues a decoy for a login refused before MFA, superseding the live decoy of the same username.
    *
    * @param username username from the login request
-   * @param challengeRequested whether the client asked for a challenge code
    * @return the decoy to return to the client
    */
-  public Issued issue(String username, boolean challengeRequested) {
+  public Issued issue(String username) {
     int authAttemptId = Math.toIntExact(authAttemptRepository.reserveNextAuthAttemptId());
-    Integer challengeCode = challengeRequested ? authAttemptService.generateChallenge() : null;
+    Integer challengeCode = authAttemptService.generateChallenge();
     int ttlSeconds = authAttemptService.resolveAppliedTtlSeconds(null);
     OffsetDateTime expiresAt = OffsetDateTime.now(clock).plusSeconds(ttlSeconds);
     String waiterSecret = seal(authAttemptId, expiresAt, challengeCode);
     supersede(username, new Live(authAttemptId, expiresAt));
-    return new Issued(authAttemptId, challengeCode, expiresAt, ttlSeconds, waiterSecret);
-  }
-
-  /**
-   * Blocking login without challenge: waits like a new attempt that nobody answers.
-   *
-   * @param issued the decoy issued for this login
-   * @return how the wait ended
-   */
-  public Outcome awaitUnanswered(Issued issued) {
-    return awaitLikeAttempt(
-        issued.authAttemptId(),
-        issued.expiresAt(),
-        AdminAuthAttemptWaitRequestFactory.forNewAttempt(issued.ttlSeconds()));
+    return new Issued(authAttemptId, challengeCode, expiresAt, waiterSecret);
   }
 
   /**

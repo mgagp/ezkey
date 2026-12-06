@@ -18,7 +18,7 @@
     "login": {
       "title": "Signing in",
       "summary": "EZKey Admin uses passwordless approval on your enrolled device.",
-      "body": "Enter your admin username and submit. Approve the request in the EZKey mobile app when prompted. If you enabled “challenge code”, a two-digit code may appear here and on the device — they must match.\n\nSessions use a bearer token stored for this browser tab only.\n\nActivation and recovery screens may show enrollment QR and binding challenge on screen (integrated delivery): Ezkey works without email or SMS adapters. You may still split those materials across your own channels for stronger assurance. Optional SMTP-assisted delivery can be configured later when the email channel is available.",
+      "body": "Enter your admin username and submit. This screen then shows a code. In the EZKey mobile app, open the pending request, type that code and approve. Approve only a sign-in you started yourself.\n\nSessions use a bearer token stored for this browser tab only.\n\nActivation and recovery screens may show enrollment QR and binding challenge on screen (integrated delivery): Ezkey works without email or SMS adapters. You may still split those materials across your own channels for stronger assurance. Optional SMTP-assisted delivery can be configured later when the email channel is available.",
       "demoExtra": ""
     },
     "dashboard": {

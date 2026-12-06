@@ -15,7 +15,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.ezkey.admin.config.AdminSecurityProperties;
-import org.ezkey.admin.dto.request.AdminLoginRequestDto;
 import org.ezkey.admin.exception.AdminWaitCapExceededException;
 import org.ezkey.util.LogSanitizer;
 import org.slf4j.Logger;
@@ -26,10 +25,10 @@ import org.springframework.stereotype.Component;
  * Caps the admin login waits running at once, globally and per client IP, without touching the
  * database.
  *
- * <p>A blocking {@code POST /login} and a {@code POST /passwordless-wait} each keep a request
- * thread for up to the attempt TTL (at most 300 s), for a real account and for the decoy of an
- * unknown one alike. The rate limits count requests per window, not requests in flight, so a burst
- * within budget could still park most of Tomcat's threads. This counter bounds that.
+ * <p>A {@code POST /passwordless-wait} keeps a request thread for up to the attempt TTL (at most
+ * 300 s), for a real account and for the decoy of an unknown one alike. The rate limits count
+ * requests per window, not requests in flight, so a burst within budget could still park most of
+ * Tomcat's threads. This counter bounds that.
  *
  * <p>The decision uses only the request shape and the client IP, before any username or attempt
  * lookup, so a refusal looks the same for a decoy and a real account. Callers release the permit in
@@ -48,9 +47,6 @@ public class AdminWaitLimiter {
   static final String REFUSED_METRIC = "rate_limit.wait_cap_refused.total";
 
   private static final Logger logger = LoggerFactory.getLogger(AdminWaitLimiter.class);
-
-  /** Permit for a request that does not wait: nothing to release. */
-  private static final Permit NO_WAIT = () -> {};
 
   private final int maxConcurrentWaits;
   private final int maxConcurrentWaitsPerIp;
@@ -78,24 +74,6 @@ public class AdminWaitLimiter {
     this.maxConcurrentWaits = securityProperties.getMaxConcurrentWaits();
     this.maxConcurrentWaitsPerIp = securityProperties.getMaxConcurrentWaitsPerIp();
     this.meterRegistry = meterRegistry;
-  }
-
-  /**
-   * Takes a slot when the login request asks for the blocking shape, which waits for the device.
-   *
-   * <p>Only the request flags count, never the account: a blocking request for a real account whose
-   * enrollment requires a challenge ends pending, but still holds its slot until then.
-   *
-   * @param request the login request
-   * @param clientIp resolved client IP
-   * @return the permit to close when the request ends
-   * @throws AdminWaitCapExceededException when a limit is reached
-   */
-  public Permit acquireForLogin(AdminLoginRequestDto request, String clientIp) {
-    boolean blocking =
-        !Boolean.TRUE.equals(request.challengeRequested())
-            && !Boolean.TRUE.equals(request.nonBlocking());
-    return blocking ? acquire(clientIp) : NO_WAIT;
   }
 
   /**

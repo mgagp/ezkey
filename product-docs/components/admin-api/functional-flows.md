@@ -10,7 +10,7 @@ Phase 1 seeds three representative flows. Additional flows are added as entries 
 
 | ID | Workflow | Status | Related feature |
 |----|----------|--------|-----------------|
-| `W-api-admin-login-passwordless` | Admin passwordless login (single-call and two-call) | `implemented` | [`F-admin-lifecycle`](../../global/features-and-phases.md#f-admin-lifecycle), [`F-admin-api-core`](../../global/features-and-phases.md#f-admin-api-core) |
+| `W-api-admin-login-passwordless` | Admin passwordless login (two calls, with a challenge code) | `implemented` | [`F-admin-lifecycle`](../../global/features-and-phases.md#f-admin-lifecycle), [`F-admin-api-core`](../../global/features-and-phases.md#f-admin-api-core) |
 | `W-api-integration-create` | Create an integration under a tenant | `implemented` | [`F-admin-api-core`](../../global/features-and-phases.md#f-admin-api-core), [`F-tenant-lifecycle`](../../global/features-and-phases.md#f-tenant-lifecycle) |
 | `W-api-encryption-key-rotation` | Rotate encryption key and run re-encryption batches | `in-progress` | [`F-encryption-key-rotation`](../../global/features-and-phases.md#f-encryption-key-rotation) |
 
@@ -20,10 +20,9 @@ Phase 1 seeds three representative flows. Additional flows are added as entries 
 
 ### Intent
 
-Authenticate an administrator using Ezkey passwordless authentication and issue a session token. Two modes coexist:
-
-- **Single-call mode.** `/login` blocks until the device approves.
-- **Two-call mode.** `/login` returns a challenge code immediately; the client then calls `/passwordless-wait`.
+Authenticate an administrator using Ezkey passwordless authentication and issue a session token.
+One flow, two calls: `/login` returns a challenge code at once; `/passwordless-wait` waits for the
+device and returns the session (#1648).
 
 ### Actors
 
@@ -46,10 +45,10 @@ Authenticate an administrator using Ezkey passwordless authentication and issue 
 
 ### Nominal Flow
 
-1. Client calls `POST /login` with `username` and `challengeRequested`.
-2. Admin API creates an auth attempt against the admin's enrollment.
-3. In **single-call mode**, the API blocks waiting for device approval and returns the session token.
-4. In **two-call mode**, the API returns `authAttemptId`, `challengeCode`, and `expiresAt`; the client then calls `POST /passwordless-wait` which blocks until the device responds or the attempt expires.
+1. Client calls `POST /login` with `username`.
+2. Admin API creates an auth attempt with a challenge code against the admin's enrollment.
+3. The API returns `authAttemptId`, `challengeCode`, `waiterSecret` and `expiresAt`.
+4. The client shows the code and calls `POST /passwordless-wait`, which blocks until the device responds or the attempt expires.
 5. Admin API writes the appropriate `ADMIN_LOGIN` audit row.
 
 ```mermaid
@@ -59,15 +58,11 @@ sequenceDiagram
     participant core as Core / Auth state
     participant device as Device
     client->>api: POST /admin/auth/login
-    api->>core: Create auth attempt
-    alt Single-call mode
-        api->>core: Block wait
-    else Two-call mode
-        api-->>client: authAttemptId + challengeCode + expiresAt
-        client->>api: POST /admin/auth/passwordless-wait
-        api->>core: Block wait
-    end
-    device->>core: Approve / Reject
+    api->>core: Create auth attempt with code
+    api-->>client: authAttemptId + challengeCode + expiresAt
+    client->>api: POST /admin/auth/passwordless-wait
+    api->>core: Block wait
+    device->>core: Code + Approve / Reject
     core-->>api: Outcome
     api-->>client: Session token or RFC 9457 error
 ```
@@ -76,7 +71,6 @@ sequenceDiagram
 
 | Decision | Condition | Branch |
 |----------|-----------|--------|
-| `challengeRequested` | `true` | Two-call mode with challenge display. |
 | Device approval or rejection | Outcome on device | Map to success token or RFC 9457 `authentication.*` problem type. |
 | Attempt expires | `expiresAt` passes before approval | Return `auth-timeout` problem type; audit `login_mfa_expired`. |
 

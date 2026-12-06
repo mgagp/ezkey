@@ -132,22 +132,21 @@ class AdminWaitSleepsOutsideTransactionPostgresTest {
   void everyWaitPauseRunsOutsideAnyTransaction() {
     String username = seedAdmin();
 
-    untilWaitEnds(
-        () -> authService.authenticate(new AdminLoginRequestDto("ghost-block", false, false)));
     AdminLoginResponseDto ghost =
-        authService.authenticate(new AdminLoginRequestDto("ghost-wait", false, true));
+        authService.authenticate(new AdminLoginRequestDto("ghost-wait", false));
     untilWaitEnds(() ->
-        authService.waitForPasswordlessAuth(ghost.authAttemptId(), null, ghost.waiterSecret()));
+        authService.waitForPasswordlessAuth(
+            ghost.authAttemptId(), ghost.challengeCode(), ghost.waiterSecret()));
     AdminLoginResponseDto real =
-        authService.authenticate(new AdminLoginRequestDto(username, false, true));
-    untilWaitEnds(
-        () -> authService.waitForPasswordlessAuth(real.authAttemptId(), null, real.waiterSecret()));
+        authService.authenticate(new AdminLoginRequestDto(username, false));
+    untilWaitEnds(() ->
+        authService.waitForPasswordlessAuth(
+            real.authAttemptId(), real.challengeCode(), real.waiterSecret()));
     AdminLoginResponseDto forCoreWait =
-        authService.authenticate(new AdminLoginRequestDto(username, false, true));
+        authService.authenticate(new AdminLoginRequestDto(username, false));
     untilWaitEnds(() ->
         authAttemptService.waitForResponse(
             forCoreWait.authAttemptId(), new AuthAttemptWaitRequest(2, 1)));
-    untilWaitEnds(() -> authService.authenticate(new AdminLoginRequestDto(username, false, false)));
 
     System.out.printf(
         "WAIT-SPY pauses=%d violations=%d %s%n",
