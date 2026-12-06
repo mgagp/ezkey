@@ -423,8 +423,6 @@ ssh -p 2223 \
 | `wait_polling` | `2` | Wait poll interval |
 | `api_timeout` | `10` | Timeout for create/cancel calls (max 10) |
 | `lab_http` | `false` | Allow `http://` Integration API URL (Docker entrypoint sets `true`) |
-| `context_title` | `SSH login` | Title shown on the device |
-| `context_message` | *(generated)* | Message shown on the device |
 | `debug` | `false` | Extra filelog `/var/log/ezkey-pam/debug.{out,err}` (Docker lab entrypoint sets `true`). Lab/temporary only — not for production; delete debug logs afterwards. Prefer authpriv `stage`/`reason` first (#1011) |
 
 **Default `wait_timeout` is 90 s** (`EZKEY_DEFAULT_WAIT_TIMEOUT` in `ezkey_config.h`). Override it via:

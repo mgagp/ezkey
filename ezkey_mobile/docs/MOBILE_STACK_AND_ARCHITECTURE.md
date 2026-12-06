@@ -130,7 +130,7 @@ flowchart LR
 
 | Component | Responsibility | Sensitive data/material | Failure impact |
 | --- | --- | --- | --- |
-| Screen layer | Collect user intent and display trusted state only | User-entered challenges, contextual request text | Misleading UI if trust checks are bypassed or presentation overstates certainty. |
+| Screen layer | Collect user intent and display trusted state only | User-entered challenges | Misleading UI if trust checks are bypassed or presentation overstates certainty. |
 | API facades | Serialize mobile wrapper inputs into Auth API DTOs | Enrollment IDs, proof tokens, signed payloads | Contract drift or wrong field coercion can break protocol correctness. |
 | Storage layer | Persist local enrollment metadata and sealed-secret state | `enrollmentProofToken`, `integrationPublicKey`, local timestamps, routing URL | Data loss or stale local model can break later auth flows. |
 | Native crypto service | Generate key pairs, retrieve public keys, sign payloads, verify integration signatures, seal and unseal Android secrets | Device private key path, app-level seal key, signatures, proof token generation | Trust chain breaks if signing, verification, or sealed-secret rehydration is incorrect |

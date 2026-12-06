@@ -80,7 +80,7 @@ is by exception type/cause only — never by message text (wait URLs may contain
 but an unreachable host or slow TCP connect is a normal network error for integrators, not a soft
 wait timeout. Those surface as a normal `EzkeyException` with `isReadTimeout() == false`.
 
-`createAuthAttemptByUserIdentifier` and optional `AuthAttemptContext` are also on `EzkeyClient`.
+`createAuthAttemptByUserIdentifier` is also on `EzkeyClient`.
 
 ## Maven
 

@@ -689,13 +689,11 @@ public class EzkeyAppController {
             pendingResponse.getAuthAttemptId(),
             enrollmentId);
 
-        // Build canonical payload (proofToken|challengeRequired|contextTitle|contextMessage, NFC)
+        // Build canonical payload (proofToken|challengeRequired||)
         String pendingPayload =
             AuthAttemptPayloadUtil.buildPendingPayload(
                 pendingResponse.getAuthAttemptProofToken(),
-                Boolean.TRUE.equals(pendingResponse.getAuthAttemptChallengeRequired()),
-                pendingResponse.getContextTitle(),
-                pendingResponse.getContextMessage());
+                Boolean.TRUE.equals(pendingResponse.getAuthAttemptChallengeRequired()));
         // Validate the integration signature over the full payload
         boolean signatureValid =
             cryptoService.validateSignature(
@@ -719,8 +717,6 @@ public class EzkeyAppController {
                 pendingResponse.getAuthAttemptId(),
                 pendingResponse.getAuthAttemptProofToken(),
                 Boolean.TRUE.equals(pendingResponse.getAuthAttemptChallengeRequired()),
-                pendingResponse.getContextTitle(),
-                pendingResponse.getContextMessage(),
                 claimedAt,
                 claimExpiresAt);
         PendingAuthClaimSession.store(session, claim);
@@ -1031,8 +1027,6 @@ public class EzkeyAppController {
     model.addAttribute("authAttemptId", claim.authAttemptId());
     model.addAttribute("authAttemptProofToken", claim.authAttemptProofToken());
     model.addAttribute("challengeRequired", claim.challengeRequired());
-    model.addAttribute("contextTitle", claim.contextTitle());
-    model.addAttribute("contextMessage", claim.contextMessage());
     model.addAttribute("leaveHint", MSG_LEAVE_DECLINES_HINT);
     model.addAttribute("hasPendingAuth", true);
   }

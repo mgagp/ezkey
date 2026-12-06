@@ -180,27 +180,7 @@ public final class EzkeyClient {
    * @throws EzkeyException if the request fails (network error, HTTP error, or invalid response)
    */
   public AuthAttemptCreateResponse createAuthAttempt(int enrollmentId) throws EzkeyException {
-    return createAuthAttemptInternal(Map.of("enrollmentId", enrollmentId), null);
-  }
-
-  /**
-   * Creates a new authentication attempt for the given enrollment with optional business context.
-   *
-   * <p>Contextual authentication surfaces rich business context on the mobile device so the user
-   * understands exactly what they are approving. All context fields are optional — passing {@code
-   * null} is equivalent to calling {@link #createAuthAttempt(int)}.
-   *
-   * <p>Sends a {@code POST /api/v1/auth-attempts} request to the Integration API.
-   *
-   * @param enrollmentId the enrollment ID to authenticate
-   * @param context optional business context to display on the mobile device, or {@code null}
-   * @return the created auth attempt details including ID, the challenge code to show the user,
-   *     timeout, and echoed context fields
-   * @throws EzkeyException if the request fails (network error, HTTP error, or invalid response)
-   */
-  public AuthAttemptCreateResponse createAuthAttempt(int enrollmentId, AuthAttemptContext context)
-      throws EzkeyException {
-    return createAuthAttemptInternal(Map.of("enrollmentId", enrollmentId), context);
+    return createAuthAttemptInternal(Map.of("enrollmentId", enrollmentId));
   }
 
   /**
@@ -226,55 +206,18 @@ public final class EzkeyClient {
     if (userIdentifier.isBlank()) {
       throw new IllegalArgumentException("userIdentifier must not be blank");
     }
-    return createAuthAttemptInternal(Map.of("userIdentifier", userIdentifier.trim()), null);
+    return createAuthAttemptInternal(Map.of("userIdentifier", userIdentifier.trim()));
   }
 
   /**
-   * Creates a new authentication attempt using user identifier with optional business context.
-   *
-   * <p>Contextual authentication surfaces rich business context on the mobile device so the user
-   * understands exactly what they are approving. All context fields are optional — passing {@code
-   * null} is equivalent to calling {@link #createAuthAttemptByUserIdentifier(String)}.
-   *
-   * <p>Sends a {@code POST /api/v1/auth-attempts} request to the Integration API with {@code
-   * userIdentifier} in the body. Requires API key auth (integration key + secret); integration is
-   * derived from the key.
-   *
-   * @param userIdentifier the user identifier (username, user_id) to resolve to an enrollment
-   * @param context optional business context to display on the mobile device, or {@code null}
-   * @return the created auth attempt details including ID, the challenge code to show the user,
-   *     timeout, and echoed context fields
-   * @throws EzkeyException if the request fails, user has no verified enrollment, or user has
-   *     multiple enrollments (specify enrollmentId in that case)
-   */
-  public AuthAttemptCreateResponse createAuthAttemptByUserIdentifier(
-      String userIdentifier, AuthAttemptContext context) throws EzkeyException {
-    Objects.requireNonNull(userIdentifier, "userIdentifier must not be null");
-    if (userIdentifier.isBlank()) {
-      throw new IllegalArgumentException("userIdentifier must not be blank");
-    }
-    return createAuthAttemptInternal(Map.of("userIdentifier", userIdentifier.trim()), context);
-  }
-
-  /**
-   * Internal helper to create auth attempt with a given request body and optional context.
+   * Internal helper to create auth attempt with a given request body.
    *
    * @param bodyFields the JSON body fields (enrollmentId or userIdentifier)
-   * @param context optional business context to include in the request, or {@code null}
    * @return the created auth attempt response
    */
-  private AuthAttemptCreateResponse createAuthAttemptInternal(
-      Map<String, Object> bodyFields, AuthAttemptContext context) throws EzkeyException {
+  private AuthAttemptCreateResponse createAuthAttemptInternal(Map<String, Object> bodyFields)
+      throws EzkeyException {
     Map<String, Object> body = new LinkedHashMap<>(bodyFields);
-
-    if (context != null) {
-      if (context.contextTitle() != null) {
-        body.put("contextTitle", context.contextTitle());
-      }
-      if (context.contextMessage() != null) {
-        body.put("contextMessage", context.contextMessage());
-      }
-    }
 
     String jsonBody = JsonHelper.toJson(body);
 
@@ -288,9 +231,7 @@ public final class EzkeyClient {
             JsonHelper.getInt(fields, "authAttemptId", 0),
             JsonHelper.getInteger(fields, "authAttemptChallenge"),
             JsonHelper.getInt(fields, "timeoutSeconds", 120),
-            JsonHelper.getString(fields, "expiresAt"),
-            JsonHelper.getString(fields, "contextTitle"),
-            JsonHelper.getString(fields, "contextMessage"));
+            JsonHelper.getString(fields, "expiresAt"));
 
     // Never log challenge codes (or other secrets). authAttemptId alone is enough for ops.
     LOG.log(

@@ -167,7 +167,7 @@ After **POST** creating an MFA attempt the stack enforces **`timeoutSeconds`** w
 
 <<<SUMMARY_TTL>>>
 
-Opening an MFA **authentication attempt** for a verified enrollment yields attempt identifiers plus metadata echoed in transcripts. In this template the example remains intentionally plain: the handset is asked to approve access to the integration, not to authorize a richer business transaction. If **`contextTitle`** or **`contextMessage`** are present, they are still covered by the signed **pending** payload, but they should read as simple sign-in or access copy.
+Opening an MFA **authentication attempt** for a verified enrollment yields attempt identifiers plus metadata echoed in transcripts. In this template the example remains intentionally plain: the handset is asked to approve access to the integration, not to authorize a business transaction.
 
 <<<ARTIFACT admin.auth_attempt_create request>>>
 

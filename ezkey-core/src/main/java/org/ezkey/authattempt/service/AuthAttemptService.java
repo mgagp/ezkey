@@ -514,9 +514,6 @@ public class AuthAttemptService {
     logger.debug("Generated challenge code for enrollment {}", authRequest.getEnrollmentId());
     authAttempt.setAuthAttemptProofToken(signatureService.generateProofToken());
 
-    // Propagate optional contextual authentication fields
-    authAttempt.setContextTitle(authRequest.getContextTitle());
-    authAttempt.setContextMessage(authRequest.getContextMessage());
     authAttempt.setWaiterSecretHash(authRequest.getWaiterSecretHash());
 
     int ttlSeconds = resolveAppliedTtlSeconds(authRequest.getTtlSeconds());
@@ -526,7 +523,7 @@ public class AuthAttemptService {
     // Save the authorization attempt
     AuthAttempt savedAuthAttempt = authAttemptRepository.save(authAttempt);
 
-    // Create response — echo context back for confirmation
+    // Create response — build the response
     AuthAttemptCreateResponse response = new AuthAttemptCreateResponse();
     response.setAuthAttemptId(savedAuthAttempt.getAuthAttemptId());
     response.setAuthAttemptChallenge(
@@ -534,8 +531,6 @@ public class AuthAttemptService {
     response.setCreatedAt(savedAuthAttempt.getCreatedAt()); // Required for FK to partitioned table
     response.setTimeoutSeconds(ttlSeconds); // Applied TTL (request clamp or server default)
     response.setExpiresAt(savedAuthAttempt.getExpiresAt()); // Absolute expiration timestamp
-    response.setContextTitle(savedAuthAttempt.getContextTitle());
-    response.setContextMessage(savedAuthAttempt.getContextMessage());
 
     return response;
   }

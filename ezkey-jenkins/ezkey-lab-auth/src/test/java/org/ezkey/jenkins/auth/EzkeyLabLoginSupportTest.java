@@ -37,7 +37,7 @@ class EzkeyLabLoginSupportTest {
 
     @Test
     void outcomeFromCreate_returnsTheCodeToDisplay() throws Exception {
-        AuthAttemptCreateResponse created = new AuthAttemptCreateResponse(11, 25, 60, "t", null, null);
+        AuthAttemptCreateResponse created = new AuthAttemptCreateResponse(11, 25, 60, "t");
         EzkeyLabLoginSupport.CreateOutcome out = EzkeyLabLoginSupport.outcomeFromCreate(created);
         assertEquals(11, out.authAttemptId());
         assertEquals(25, out.challenge());
@@ -45,7 +45,7 @@ class EzkeyLabLoginSupportTest {
 
     @Test
     void outcomeFromCreate_failsClosedWithoutACode() {
-        AuthAttemptCreateResponse created = new AuthAttemptCreateResponse(13, null, 60, "t", null, null);
+        AuthAttemptCreateResponse created = new AuthAttemptCreateResponse(13, null, 60, "t");
         EzkeyLabLoginSupport.ChallengeMissingException ex =
                 assertThrows(
                         EzkeyLabLoginSupport.ChallengeMissingException.class,
@@ -58,7 +58,7 @@ class EzkeyLabLoginSupportTest {
     void createAfterConfirm_withoutACode_callsCancel() throws Exception {
         EzkeyClient client = mock(EzkeyClient.class);
         when(client.createAuthAttemptByUserIdentifier(eq("labuser")))
-                .thenReturn(new AuthAttemptCreateResponse(99, null, 60, "t", null, null));
+                .thenReturn(new AuthAttemptCreateResponse(99, null, 60, "t"));
         assertThrows(
                 EzkeyLabLoginSupport.ChallengeMissingException.class,
                 () -> EzkeyLabLoginSupport.createAfterConfirm(client, "labuser"));

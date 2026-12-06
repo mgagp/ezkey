@@ -47,8 +47,6 @@ Templates substitute `<<<ARTIFACT step_id request|response>>>` and `<<<SUMMARY_T
 | `admin_bearer_token` | Bearer string without the `Bearer` prefix; prefer env override |
 | `enrollment.name` | Display name for the new enrollment |
 | `scenario.respond_accepted` | `true` = approve MFA; `false` = deny |
-| `scenario.auth_context_title` | Optional contextual title echoed by Admin API create and signed in Auth API pending |
-| `scenario.auth_context_message` | Optional contextual message echoed by Admin API create and signed in Auth API pending |
 | `wait.timeout_seconds` / `wait.poll_seconds` | Admin `wait` query params |
 
 ## Outputs (under `--artifacts-dir`)

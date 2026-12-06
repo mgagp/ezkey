@@ -189,10 +189,7 @@ class _Suite {
         'pending: device proof token is single-use once it claimed an attempt',
         _replayedDeviceProof,
       );
-      await _case(
-        'approve: NFC context verified, integration sees ACCEPTED',
-        _approve,
-      );
+      await _case('approve: integration sees ACCEPTED', _approve);
       await _case('deny: integration sees REJECTED', _deny);
       await _case(
         'respond: second decision refused locally; server copy is a state conflict',
@@ -271,13 +268,8 @@ class _Suite {
     final token = generateProofToken();
     final cases = <String, (Map<String, Object?>, String)>{
       'pending': (
-        <String, Object?>{
-          'proofToken': token,
-          'challengeRequired': true,
-          'contextTitle': decomposed,
-          'contextMessage': null,
-        },
-        buildPendingPayload(token, true, decomposed, null),
+        <String, Object?>{'proofToken': token, 'challengeRequired': true},
+        buildPendingPayload(token, true),
       ),
       'respond': (
         <String, Object?>{'proofToken': token, 'accepted': false},
@@ -665,12 +657,8 @@ class _Suite {
   }
 
   Future<void> _approve() async {
-    const title = 'Paiement approuve\u0301';
-    const message = 'Virement de 50 \u20ac | ACME';
     final created = await _integration.createAuthAttempt(
       enrollmentId: _plain!.enrollmentId,
-      contextTitle: title,
-      contextMessage: message,
     );
     _expect(
       created.expiresAt != null,
@@ -678,12 +666,6 @@ class _Suite {
     );
     final attempt = await _claim(_plain!, created.authAttemptId);
     _expect(attempt.challengeRequired, 'every attempt requires the code');
-    _expect(
-      attempt.contextTitle != null &&
-          normalizeNfc(attempt.contextTitle!) == normalizeNfc(title),
-      'contextTitle',
-    );
-    _expect(attempt.contextMessage == message, 'contextMessage');
     final outcome = await _authenticator.approve(
       _plain!,
       attempt,
@@ -901,7 +883,6 @@ class _Suite {
     );
     final created = await _integration.createAuthAttempt(
       enrollmentId: _cliInvite.enrollmentId,
-      contextTitle: 'CLI login',
     );
     final check = await cli(<String>[
       'check',

@@ -47,7 +47,7 @@ When uncertain whether the protocol forces a behaviour, this contract uses **SHO
    verified integration signature moves the attempt to `READ` and will not be delivered again.
    **Basis: server** (`AuthAttemptPendingService` claim path). State machine: claim sub-machine.
    Protocol: [`ENDPOINT.md`](ENDPOINT.md) § pending.
-2. **MUST NOT** show pending context (`contextTitle` / `contextMessage` / challenge flag) until the
+2. **MUST NOT** show pending data (the challenge flag) until the
    pending integration signature verifies. On fail-closed, **MUST NOT** send a refusal for that
    claim. **Basis: client invariant**. State machine: Detail `fail_closed`. **Q4**.
 3. **MUST NOT** use a device-local countdown or an invented `expiresAt` as a security control. The

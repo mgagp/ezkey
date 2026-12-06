@@ -514,10 +514,7 @@ public class CryptoController {
       throw new IllegalArgumentException("challengeRequired is required for pending payloads");
     }
     return AuthAttemptSignaturePayload.buildPendingPayload(
-        request.getProofToken(),
-        request.getChallengeRequired(),
-        request.getContextTitle(),
-        request.getContextMessage());
+        request.getProofToken(), request.getChallengeRequired());
   }
 
   private static String buildRespondPayload(PayloadHelperRequestDto request) {

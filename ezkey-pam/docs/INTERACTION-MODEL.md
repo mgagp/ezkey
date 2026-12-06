@@ -164,7 +164,7 @@ console / askpass, OpenSSH answers with an **empty string** (Isabelle D4
 | PAM stack: `auth required pam_ezkey.so` | Failure ends auth. | Demo: `ezkey-pam/sshd:4`. | [code] |
 | PAM `sufficient`, `optional` or `[default=ignore]` | UNAVAIL/ERR is ignored and the next modules decide. | **Fail-open** if a later module succeeds (e.g. `pam_permit`, or the password module in `password-auth`). Documented (README:242-243, STATUS:91-93). | [code] doc |
 | Module position "top of /etc/pam.d/sshd" (`install.sh:32`) | Runs before `password-auth`. | With kbd-int on a RHEL host, `pam_unix` will **also** prompt for a password after Ezkey. That gives 2 factors, but it is undocumented UX (§3 U7). | [inf] |
-| Module args | `debug`, `conf=` (`ezkey-pam/sshd:4`). Settings come from the conf file (`config/*`): `wait_timeout`, `api_timeout`, `lab_http`, `context_*`. `wait_polling` is legacy (chunked wait). | — | [code] |
+| Module args | `debug`, `conf=` (`ezkey-pam/sshd:4`). Settings come from the conf file (`config/*`): `wait_timeout`, `api_timeout`, `lab_http`. `wait_polling` is legacy (chunked wait). | — | [code] |
 
 ## 2. Outcome matrix
 

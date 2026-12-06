@@ -6,19 +6,9 @@ import 'package:test/test.dart';
 /// compares every builder with the JVM `payload-helper` oracle.
 void main() {
   group('auth attempt payloads', () {
-    test('pending: null text becomes empty, booleans lowercase', () {
-      expect(buildPendingPayload('tok', false, null, null), 'tok|false||');
-    });
-
-    test('pending: title and message are NFC-normalized', () {
-      expect(
-        buildPendingPayload('tok', true, 'Cafe\u0301', 'Resume\u0301'),
-        'tok|true|Caf\u00e9|Resum\u00e9',
-      );
-    });
-
-    test('pending: pipes inside text are kept verbatim', () {
-      expect(buildPendingPayload('t', true, 'a|b', ''), 't|true|a|b|');
+    test('pending: two reserved empty segments, booleans lowercase', () {
+      expect(buildPendingPayload('tok', false), 'tok|false||');
+      expect(buildPendingPayload('tok', true), 'tok|true||');
     });
 
     test('respond: token and lowercase decision', () {

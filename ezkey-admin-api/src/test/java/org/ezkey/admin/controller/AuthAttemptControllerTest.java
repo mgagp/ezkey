@@ -123,9 +123,7 @@ class AuthAttemptControllerTest {
             status, // status
             123456, // challenge
             now, // createdAt
-            now.plusMinutes(5), // expiresAt
-            null,
-            null,
+            now.plusMinutes(5),
             null,
             null,
             null,
@@ -191,8 +189,6 @@ class AuthAttemptControllerTest {
             null,
             null,
             null,
-            null,
-            null,
             null);
 
     when(authAttemptService.findByFilters(
@@ -245,9 +241,7 @@ class AuthAttemptControllerTest {
             AuthAttemptStatus.PENDING, // status
             123456, // challenge
             OffsetDateTime.now(), // createdAt
-            OffsetDateTime.now().plusMinutes(5), // expiresAt
-            null,
-            null,
+            OffsetDateTime.now().plusMinutes(5),
             null,
             null,
             null,
@@ -301,9 +295,7 @@ class AuthAttemptControllerTest {
             AuthAttemptStatus.PENDING, // status
             123456, // challenge
             OffsetDateTime.now(), // createdAt
-            OffsetDateTime.now().plusMinutes(5), // expiresAt
-            null,
-            null,
+            OffsetDateTime.now().plusMinutes(5),
             null,
             null,
             null,
@@ -385,7 +377,7 @@ class AuthAttemptControllerTest {
   @DisplayName("create() - Should rethrow create validation exception from request resolution")
   void create_ShouldRethrowCreateValidationException_WhenResolutionFails() {
     HttpServletRequest request = new MockHttpServletRequest();
-    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(null, null, null, null, null);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(null, null, null);
 
     AuthAttemptCreateValidationException exception =
         assertThrows(
@@ -401,7 +393,7 @@ class AuthAttemptControllerTest {
   @DisplayName("create() - Should rethrow create validation exception from service layer")
   void create_ShouldRethrowCreateValidationException_WhenServiceRejectsRequest() {
     HttpServletRequest request = new MockHttpServletRequest();
-    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null, null, null);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null);
 
     Enrollment enrollment = new Enrollment();
     enrollment.setEnrollmentId(123);
@@ -428,7 +420,7 @@ class AuthAttemptControllerTest {
   @DisplayName("create() - Should audit enrollment inactive as failure before rethrowing")
   void create_ShouldAuditFailure_WhenEnrollmentIsInactive() {
     HttpServletRequest request = new MockHttpServletRequest();
-    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null, null, null);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null);
 
     Enrollment enrollment = new Enrollment();
     enrollment.setEnrollmentId(123);

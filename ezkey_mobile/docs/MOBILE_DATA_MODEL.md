@@ -268,8 +268,6 @@ integration signature on the canonical pending payload.
 | `integrationName` | Integration label shown in pending UI | Persisted enrollment record | No | Pending screen display |
 | `tenantName` | Tenant label for fallback identity display | Persisted enrollment record | Yes | Pending screen display |
 | `createdAt` | Local timestamp when the attempt was materialized in UI | Pending screen local state | No | Pending screen result display |
-| `contextTitle` | Primary title of the auth request | `pending` response | Yes | Pending screen display |
-| `contextMessage` | Descriptive request body | `pending` response | Yes | Pending screen display |
 
 No pending attempt is persisted today. If `pending` returns empty, the screen renders an empty state rather than a
 durable local record.

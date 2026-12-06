@@ -388,15 +388,10 @@ void main() {
       },
     );
 
-    test('claim is one-shot and carries verified context (NFC)', () async {
-      final created = server.createAttempt(
-        invitation.id,
-        title: 'Paiement approuve\u0301',
-        message: 'Virement de 50 \u20ac',
-      );
+    test('claim is one-shot', () async {
+      final created = server.createAttempt(invitation.id);
       final attempt = await auth.checkPending(enrollment);
       expect(attempt!.authAttemptId, created.id);
-      expect(attempt.contextTitle, 'Paiement approuve\u0301');
       expect(attempt.challengeRequired, isFalse);
       expect(attempt.receivedAt, server.now);
       expect(await auth.checkPending(enrollment), isNull);
@@ -419,16 +414,6 @@ void main() {
       );
       expect(second.result, AuthAttemptResult.denied);
       expect(created.state, 'REJECTED');
-    });
-
-    test('pending: tampered context fails the signature', () async {
-      server.createAttempt(invitation.id, title: 'Login');
-      server.mutateResponse =
-          (path, body) => body..['contextTitle'] = 'Wire 10 000 EUR';
-      await expectLater(
-        auth.checkPending(enrollment),
-        _integrity(EzkeyIntegrityCheck.pendingSignature),
-      );
     });
 
     test('pending: tampered challenge flag fails the signature', () async {
@@ -990,7 +975,7 @@ void main() {
     });
 
     test('nothing secret leaks through toString', () async {
-      final created = server.createAttempt(invitation.id, title: 'Login');
+      final created = server.createAttempt(invitation.id);
       final attempt = (await auth.checkPending(enrollment))!;
       final rendered = <String>[
         '$enrollment',

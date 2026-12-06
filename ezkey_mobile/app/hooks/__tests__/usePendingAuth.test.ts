@@ -125,8 +125,6 @@ const sampleAttempt: PendingAttempt = {
   integrationName: 'Acme',
   tenantName: 'ACME Corp',
   createdAt: '2026-05-08T10:00:00.000Z',
-  contextTitle: 'Login Request',
-  contextMessage: 'Please approve this login.',
 };
 
 const defaultNav = {
@@ -299,8 +297,6 @@ describe('loadPendingAttempt', () => {
       authAttemptProofToken: 'attempt-token',
       authAttemptProofTokenSignedByIntegration: 'attempt-sig',
       authAttemptChallengeRequired: false,
-      contextTitle: 'Login Request',
-      contextMessage: 'Please approve this login.',
     });
     mockCryptoService.verify.mockResolvedValue(true);
 
@@ -320,8 +316,6 @@ describe('loadPendingAttempt', () => {
       authAttemptProofToken: 'attempt-token',
       authAttemptProofTokenSignedByIntegration: 'bad-sig',
       authAttemptChallengeRequired: false,
-      contextTitle: undefined,
-      contextMessage: undefined,
     });
     mockCryptoService.verify.mockResolvedValue(false);
 
@@ -345,8 +339,6 @@ describe('loadPendingAttempt', () => {
       authAttemptProofToken: 'attempt-token',
       authAttemptProofTokenSignedByIntegration: 'sig',
       authAttemptChallengeRequired: false,
-      contextTitle: undefined,
-      contextMessage: undefined,
     });
 
     const {result} = renderHook('enr-1', sampleAttempt);
@@ -680,8 +672,6 @@ describe('handleRespond', () => {
       authAttemptProofToken: 'attempt-token-2',
       authAttemptProofTokenSignedByIntegration: 'attempt-sig-2',
       authAttemptChallengeRequired: false,
-      contextTitle: 'Second Request',
-      contextMessage: 'Please approve this login.',
     });
     mockCryptoService.verify.mockResolvedValue(true);
 
@@ -792,32 +782,10 @@ describe('handleRespond', () => {
 // ---------------------------------------------------------------------------
 
 describe('derived state', () => {
-  it('uses contextTitle as primaryTitle and enrollmentName as secondary', () => {
+  it('uses enrollmentName as primaryTitle and the integration as secondary', () => {
     const {result} = renderHook('enr-1', sampleAttempt);
-
-    expect(result.current.primaryTitle).toBe('Login Request');
-    expect(result.current.secondaryTitle).toBe('Marie Dupont');
-  });
-
-  it('falls back to enrollmentName as primaryTitle when contextTitle is absent', () => {
-    const noTitleAttempt: PendingAttempt = {
-      ...sampleAttempt,
-      contextTitle: undefined,
-    };
-    const {result} = renderHook('enr-1', noTitleAttempt);
 
     expect(result.current.primaryTitle).toBe('Marie Dupont');
-    expect(result.current.secondaryTitle).toBe('Acme');
-  });
-
-  it('uses distinct integration as secondary when contextTitle is set and enrollmentName is absent', () => {
-    mockUseEnrollmentById.mockReturnValue({
-      data: {...sampleEnrollment, enrollmentName: undefined},
-      isLoading: false,
-    } as unknown as ReturnType<typeof useEnrollmentById>);
-    const {result} = renderHook('enr-1', sampleAttempt);
-
-    expect(result.current.primaryTitle).toBe('Login Request');
     expect(result.current.secondaryTitle).toBe('Acme');
   });
 
@@ -834,12 +802,11 @@ describe('derived state', () => {
       },
       isLoading: false,
     } as unknown as ReturnType<typeof useEnrollmentById>);
-    const noTitleAttempt: PendingAttempt = {
+    const duplicateIntegrationAttempt: PendingAttempt = {
       ...sampleAttempt,
-      contextTitle: undefined,
       integrationName: 'Acme EU',
     };
-    const {result} = renderHook('enr-1', noTitleAttempt);
+    const {result} = renderHook('enr-1', duplicateIntegrationAttempt);
 
     expect(result.current.primaryTitle).toBe('Acme EU');
     expect(result.current.secondaryTitle).toBeUndefined();

@@ -319,20 +319,6 @@
             "description": "User identifier for enrollment lookup (optional if enrollmentId is provided)",
             "example": "john.doe@example.com"
           },
-          "contextTitle": {
-            "type": "string",
-            "description": "Optional short title for the approval request, displayed as the mobile card header. Max 200 characters.",
-            "example": "Payment Approval",
-            "maxLength": 200,
-            "minLength": 0
-          },
-          "contextMessage": {
-            "type": "string",
-            "description": "Optional descriptive message explaining what the approver is authorizing. Max 2000 characters.",
-            "example": "Authorize payment batch #1497 to Acme Corp for $1,400",
-            "maxLength": 2000,
-            "minLength": 0
-          },
           "ttlSeconds": {
             "type": "integer",
             "format": "int32",
@@ -388,16 +374,6 @@
             "format": "date-time",
             "description": "Expiration timestamp with timezone",
             "example": "2025-01-27T10:05:00+01:00"
-          },
-          "contextTitle": {
-            "type": "string",
-            "description": "Short title for the approval request (null if no context provided)",
-            "example": "Payment Approval"
-          },
-          "contextMessage": {
-            "type": "string",
-            "description": "Descriptive approval message (null if no context provided)",
-            "example": "Authorize payment batch #1497 to Acme Corp for $1,400"
           },
           "integrationId": {
             "type": "integer",

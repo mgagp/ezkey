@@ -11,14 +11,9 @@ import {
  */
 describe('authAttemptPayload', () => {
   describe('buildPendingPayload', () => {
-    it('uses proofToken|challengeRequired|contextTitle|contextMessage with true/false and NFC on context', () => {
-      expect(
-        buildPendingPayload('apt', true, 'caf\u0301e', 'caf\u0301'),
-      ).toBe(`apt|true|${'caf\u0301e'.normalize('NFC')}|${'caf\u0301'.normalize('NFC')}`);
-    });
-
-    it('uses false when challenge not required and empty NFC segments for missing context', () => {
-      expect(buildPendingPayload('x', false, undefined, undefined)).toBe('x|false||');
+    it('uses proofToken|challengeRequired with two reserved empty segments', () => {
+      expect(buildPendingPayload('apt', true)).toBe('apt|true||');
+      expect(buildPendingPayload('x', false)).toBe('x|false||');
     });
   });
 

@@ -421,16 +421,8 @@ Table / support:
 Champs saillants:
 
 - `enrollment_id`: rattachement a une personne via son enrollment;
-- `context_title`;
-- `context_message`;
 - `created_at`, `expires_at`;
 - `auth_attempt_status`.
-
-Constat de travail:
-
-`context_title` et `context_message` ne sont pas personnellement identifiants par nature, mais
- ils doivent etre traites comme potentiellement personnels parce qu'ils proviennent du contexte
- applicatif de l'organisation integratrice.
 
 Questions de revision:
 
@@ -571,7 +563,6 @@ Supports:
 Champs saillants:
 
 - `userIdentifier` dans les DTOs et parcours d'auth attempt;
-- `contextTitle` / `contextMessage` dans les DTOs et surfaces de pending;
 - references croisees entre enrollment, auth attempt, admin et audit.
 
 Constat de travail:
@@ -611,7 +602,6 @@ Cette matrice est une base de travail initiale. Chaque ligne devra etre relue av
 | `ezkey_admin` | `tenant_id`, `integration_id`, `admin_type`, `challenge_required`, `active`, `lifecycle_status`, `enrollment_id` | Attributs d'habilitation et de rattachement | Moyenne | Non ou partiellement | Oui en acces | Partiellement, selon le champ | Non en general | Peu pertinent a court terme | Oui tant que le compte existe | Attributs metier et de securite utiles pour expliquer le dossier admin |
 | `ezkey_admin` | `created_at`, `last_login_at` | Historique de compte et d'usage | Moyenne | Non | Oui en acces | Non sauf correction exceptionnelle | Non en general | Potentiellement apres retention | Oui | Trace operationnelle necessaire pour l'accountability et la securite |
 | `ezkey_admin` | `recovery_codes` (hashes) | Secret de recuperation stocke hache | Tres elevee | Non, secret genere par le systeme | Non en clair; attestation seulement | Non | Non comme droit ordinaire | Non | Oui tant que la mecanique de recuperation et l'audit l'exigent | Le hash ne doit pas etre divulgue comme donnee utile a la personne; seule l'existence ou l'etat peut etre communique |
-| `ezkey_auth_attempt` | `context_title`, `context_message` | Contexte metier potentiellement personnel | Moyenne a tres elevee selon contenu | Potentiellement oui, via l'organisation integratrice | Oui en acces; portabilite probable si collecte ou contenu relatif a la personne | Non en general a posteriori | Non si l'attempt est conserve pour audit | Oui potentiellement a la retention | Souvent oui tant que l'historique est conserve | Ces champs peuvent contenir des renseignements personnels ou sensibles memes s'ils sont optionnels |
 | `ezkey_auth_attempt` | `created_at`, `expires_at`, `auth_attempt_status`, `auth_attempt_challenge` | Etat et chronologie d'evenement | Faible a moyenne | Non | Oui en acces | Non | Non en general | Potentiellement a terme | Oui si l'evenement est conserve | Donnees derivees servant a expliquer une tentative et son issue |
 | `ezkey_auth_attempt` | `auth_attempt_proof_token`, `device_proof_token` et hashes | Secrets ou preuves techniques | Tres elevee | Non | Non en clair; attestation seulement | Non | Non via workflow standard | Non | Oui ou strictement contrainte | Relevent de la securite du protocole, pas d'un export utilisateur normal |
 | `ezkey_audit_log` | `ip_address`, `user_agent` | Traces techniques identifiantes | Elevee | Non, derive de l'usage | Oui en acces contextuel, mais portabilite stricte discutable | Non | Non en general | Potentiellement apres retention, avec forte prudence | Oui, valeur d'audit forte | Donnees personnelles indirectes, necessaires a la forensic et aux incidents |
@@ -621,7 +611,7 @@ Cette matrice est une base de travail initiale. Chaque ligne devra etre relue av
 | `ezkey_admin_tokens` | `admin_id`, `tenant_id`, `integration_id` | Rattachement de session a une personne et a un scope | Moyenne a elevee | Non | Oui en acces contextuel | Non | Non en general hors purge reguliere | Potentiellement apres retention | Oui tant que la trace de session est utile | Donnees de session attribuables a une personne identifiee |
 | `ezkey_admin_tokens` | `ip_address`, `user_agent`, `created_at`, `expires_at`, `last_used_at`, `active` | Metadonnees de session et d'usage | Elevee pour IP/UA, moyenne pour le reste | Non | Oui en acces contextuel | Non | Non en general hors purge reguliere | Potentiellement apres retention | Oui, au moins a court et moyen terme | Traces utiles pour securite, enquete et preuve d'usage |
 | `ezkey_admin_tokens` | `bearer_token_hash` | Secret derive de session | Tres elevee | Non | Non en clair; attestation seulement | Non | Non via workflow standard | Non | Oui tant que la trace subsiste | Hash de jeton non utile a exporter a la personne et sensible pour la securite |
-| DTOs / erreurs / surfaces derivees | `userIdentifier`, `contextTitle`, `contextMessage`, messages d'erreur et details UI/export | Copies ou projections de donnees personnelles | Variable | Variable | Oui si la source sous-jacente est communicable | Dependent du champ source | Dependent de la source | Dependent de la source | Dependent de la source | La classification doit suivre la source primaire et non etre redecidee a chaque projection |
+| DTOs / erreurs / surfaces derivees | `userIdentifier`, messages d'erreur et details UI/export | Copies ou projections de donnees personnelles | Variable | Variable | Oui si la source sous-jacente est communicable | Dependent du champ source | Dependent de la source | Dependent de la source | Dependent de la source | La classification doit suivre la source primaire et non etre redecidee a chaque projection |
 
 #### 4.7.2 Working interpretation rules
 
@@ -769,8 +759,6 @@ Consequence: sans schema ou objet metier complementaire, la reponse operateur ri
 
 Les colonnes suivantes sont particulierement problematiques pour une future gouvernance Loi 25:
 
-- `ezkey_auth_attempt.context_title`
-- `ezkey_auth_attempt.context_message`
 - `ezkey_audit_log.event_details`
 - `ezkey_audit_log.error_message`
 - `ezkey_audit_log.reason`
@@ -1427,8 +1415,6 @@ Le chantier doit donc eviter deux ecueils:
 
 Les champs libres ou semi-structures sont le principal point de risque en termes de sur-divulgation:
 
-- `context_title`
-- `context_message`
 - `event_details`
 - `error_message`
 - `reason`

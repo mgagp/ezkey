@@ -14,13 +14,7 @@ package org.ezkey.authattempt.domain;
  * Domain request object for creating authentication attempts.
  *
  * <p>This domain object represents the request data used internally by the service layer to create
- * new authentication attempts. It contains the enrollment information, challenge requirements, and
- * optional contextual fields that transform a binary approve/deny MFA event into a rich
- * business-context request visible on the mobile device.
- *
- * <p><b>Contextual Authentication (Phase 1):</b> The optional context fields ({@code contextTitle},
- * {@code contextMessage}) allow integrating applications to attach human-readable context to an
- * auth attempt so the approver sees exactly what they are approving on their mobile device.
+ * new authentication attempts. It contains the enrollment information and the TTL request.
  *
  * <p><b>Project:</b> Ezkey - Open Source Cryptographic MFA Platform
  *
@@ -42,18 +36,6 @@ public class AuthAttemptCreateRequest {
    * correct mobile device.
    */
   private Integer enrollmentId;
-
-  /**
-   * Optional short title displayed as the card header on the mobile device (max 200 characters).
-   * Example: "Payment Approval", "Deploy Confirmation".
-   */
-  private String contextTitle;
-
-  /**
-   * Optional descriptive message providing the approver with full context (max 2 000 characters).
-   * Example: "Authorize payment batch #1497 to Acme Corp for $1,400".
-   */
-  private String contextMessage;
 
   /**
    * SHA-256 hex digest of the client waiter secret capability minted at login. NULL for Integration
@@ -85,42 +67,6 @@ public class AuthAttemptCreateRequest {
    */
   public void setEnrollmentId(Integer enrollmentId) {
     this.enrollmentId = enrollmentId;
-  }
-
-  /**
-   * Gets the optional short context title.
-   *
-   * @return the context title, or null if not provided
-   */
-  public String getContextTitle() {
-    return contextTitle;
-  }
-
-  /**
-   * Sets the optional short context title.
-   *
-   * @param contextTitle the context title to set
-   */
-  public void setContextTitle(String contextTitle) {
-    this.contextTitle = contextTitle;
-  }
-
-  /**
-   * Gets the optional descriptive context message.
-   *
-   * @return the context message, or null if not provided
-   */
-  public String getContextMessage() {
-    return contextMessage;
-  }
-
-  /**
-   * Sets the optional descriptive context message.
-   *
-   * @param contextMessage the context message to set
-   */
-  public void setContextMessage(String contextMessage) {
-    this.contextMessage = contextMessage;
   }
 
   /**

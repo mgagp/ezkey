@@ -16,9 +16,9 @@ import org.ezkey.authattempt.domain.AuthenticationResult;
 /**
  * Builds canonical signature payloads for auth attempt Pending and Respond flows.
  *
- * <p>Payloads use a pipe-separated format. Text fields ({@code contextTitle}, {@code
- * contextMessage}) are normalized to Unicode NFC so that backend and clients produce identical
- * bytes (UTF-8) for signature verification. See Unicode Standard Annex #15 (UAX #15).
+ * <p>Payloads use a pipe-separated format. Text fields are normalized to Unicode NFC so that
+ * backend and clients produce identical bytes (UTF-8) for signature verification. See Unicode
+ * Standard Annex #15 (UAX #15).
  */
 public final class AuthAttemptSignaturePayload {
 
@@ -31,21 +31,17 @@ public final class AuthAttemptSignaturePayload {
   /**
    * Builds the payload signed by the integration when returning the Pending response.
    *
-   * <p>Format: {@code proofToken|challengeRequired|contextTitle|contextMessage}. Null title/message
-   * become empty string. Challenge and text are canonical (NFC for text).
+   * <p>Format: {@code proofToken|challengeRequired||}. The last two segments are reserved and
+   * always empty: the v1 wire format keeps them so that released apps still verify (removed with
+   * v1).
    *
    * @param proofToken the auth attempt proof token (must not be null)
    * @param challengeRequired whether a challenge is required
-   * @param contextTitle optional context title (null → "")
-   * @param contextMessage optional context message (null → "")
    * @return the canonical payload string (UTF-8)
    */
-  public static String buildPendingPayload(
-      String proofToken, boolean challengeRequired, String contextTitle, String contextMessage) {
+  public static String buildPendingPayload(String proofToken, boolean challengeRequired) {
     String challengeStr = challengeRequired ? TRUE : FALSE;
-    String title = nfcOrEmpty(contextTitle);
-    String message = nfcOrEmpty(contextMessage);
-    return proofToken + SEP + challengeStr + SEP + title + SEP + message;
+    return proofToken + SEP + challengeStr + SEP + SEP;
   }
 
   /**
@@ -86,7 +82,7 @@ public final class AuthAttemptSignaturePayload {
   }
 
   /**
-   * Normalizes to NFC or returns empty string for null. Used for context fields only.
+   * Normalizes to NFC or returns empty string for null. Used for user-facing text segments.
    *
    * @param s input string (may be null)
    * @return NFC-normalized string, or "" if null

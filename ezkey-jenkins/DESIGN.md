@@ -48,7 +48,7 @@ A local admin path that does **not** depend on Ezkey / Integration API being up.
 
 | Need for Jenkins login (Integration API) | SDK surface | Verdict |
 |------------------------------------------|-------------|---------|
-| Create attempt by Jenkins username | `createAuthAttemptByUserIdentifier(user[, context])` | Covered |
+| Create attempt by Jenkins username | `createAuthAttemptByUserIdentifier(user)` | Covered |
 | Challenge code on create | `AuthAttemptCreateResponse.authAttemptChallenge()` | Covered |
 | Wait for approve/deny | `waitForAuthAttempt(id, …)` + `isReadTimeout()` | Covered |
 | Cancel on abandon / fail-closed | `cancelAuthAttempt(id)` | Covered |

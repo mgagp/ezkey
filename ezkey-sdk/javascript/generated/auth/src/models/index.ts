@@ -61,18 +61,6 @@ export interface AuthAttemptPendingResponseDto {
      * @memberof AuthAttemptPendingResponseDto
      */
     authAttemptChallengeRequired: boolean;
-    /**
-     * Optional short title for the approval request (null if no context provided). Example: "Payment Approval"
-     * @type {string}
-     * @memberof AuthAttemptPendingResponseDto
-     */
-    contextTitle?: string;
-    /**
-     * Optional descriptive message for the approver (null if no context provided). Example: "Authorize payment batch #1497 to Acme Corp for $1,400"
-     * @type {string}
-     * @memberof AuthAttemptPendingResponseDto
-     */
-    contextMessage?: string;
 }
 /**
  * Request DTO for submitting authentication attempt responses

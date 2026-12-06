@@ -381,8 +381,6 @@ wait_polling=2
 api_timeout=3
 lab_http=true
 lab_http = FALSE
-context_title=SSH login
-context_message=host-grade fixture
 debug=false
 EOF
 }

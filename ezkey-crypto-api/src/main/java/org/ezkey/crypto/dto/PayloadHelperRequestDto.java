@@ -37,16 +37,6 @@ public class PayloadHelperRequestDto {
   @Schema(description = "Whether a challenge is required for the pending payload", example = "true")
   private Boolean challengeRequired;
 
-  @Schema(
-      description = "Optional context title for the pending payload",
-      example = "Payment Approval")
-  private String contextTitle;
-
-  @Schema(
-      description = "Optional context message for the pending payload",
-      example = "Approve invoice INV-2026-0042")
-  private String contextMessage;
-
   @Schema(description = "Whether the device accepted the authentication request", example = "true")
   private Boolean accepted;
 
@@ -160,22 +150,6 @@ public class PayloadHelperRequestDto {
 
   public void setChallengeRequired(Boolean challengeRequired) {
     this.challengeRequired = challengeRequired;
-  }
-
-  public String getContextTitle() {
-    return contextTitle;
-  }
-
-  public void setContextTitle(String contextTitle) {
-    this.contextTitle = contextTitle;
-  }
-
-  public String getContextMessage() {
-    return contextMessage;
-  }
-
-  public void setContextMessage(String contextMessage) {
-    this.contextMessage = contextMessage;
   }
 
   public Boolean getAccepted() {

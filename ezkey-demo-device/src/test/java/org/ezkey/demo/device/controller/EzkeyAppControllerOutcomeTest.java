@@ -558,14 +558,7 @@ class EzkeyAppControllerOutcomeTest {
     PendingAuthClaimSession.store(
         session,
         new ClaimedPendingAuth(
-            ENROLLMENT_ID,
-            AUTH_ATTEMPT_ID,
-            PROOF_TOKEN,
-            true,
-            null,
-            null,
-            now,
-            now.plusSeconds(60)));
+            ENROLLMENT_ID, AUTH_ATTEMPT_ID, PROOF_TOKEN, true, now, now.plusSeconds(60)));
   }
 
   private Optional<ClaimedPendingAuth> openClaim() {

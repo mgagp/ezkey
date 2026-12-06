@@ -22,17 +22,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { ContextHelp } from '@/components/ui/context-help';
 import { Tooltip } from '@/components/ui/tooltip';
-import { useDemoModeSession } from '@/context/use-demo-mode-session';
 import { useToast } from '@/context/use-toast';
 import { useListDetailPageNavigation } from '@/hooks/use-list-detail-page-navigation';
 import { DetailPageNav } from '@/components/ui/detail-page-nav';
 import { useIntegrations } from '@/hooks/use-integrations';
 import { ApiError, fetchBlobUrl } from '@/lib/api-client';
 import { getTranslatedApiError } from '@/lib/api-error-i18n';
-import { authContextDemoPresets, isDemoMode } from '@/lib/demo-mode';
 import { isPhoneNumberInputValid, normalizePhoneNumberInput } from '@/lib/phone-number';
 import { formatChallengeCode, formatCountdown, formatDate } from '@/lib/utils';
 import { enrollmentEditScope, showsContactEmail } from '@/lib/enrollment-edit-scope';
@@ -129,10 +126,7 @@ function TestAuthDialog({
   type Step = 'configure' | 'live' | 'done';
   type DoneReason = 'accepted' | 'rejected' | 'expired' | 'invalid' | 'cancelled';
 
-  const { sessionDemoOn } = useDemoModeSession();
   const [step, setStep] = useState<Step>('configure');
-  const [contextTitle, setContextTitle] = useState('');
-  const [contextMessage, setContextMessage] = useState('');
   const [createdAttempt, setCreatedAttempt] = useState<AuthAttemptCreateResponse | null>(null);
   const [doneReason, setDoneReason] = useState<DoneReason | null>(null);
   const [countdown, setCountdown] = useState(0);
@@ -196,8 +190,6 @@ function TestAuthDialog({
 
   const resetState = () => {
     setStep('configure');
-    setContextTitle('');
-    setContextMessage('');
     setCreatedAttempt(null);
     setDoneReason(null);
     setCountdown(0);
@@ -217,59 +209,6 @@ function TestAuthDialog({
             {t('testAuth.intro', { name: enrollment.enrollmentName })}
           </p>
 
-          <div className="space-y-2 border-2 border-fg/20 p-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-fg-muted">
-              {t('testAuth.contextOptional')}
-            </p>
-            <div className="grid gap-2">
-              <Label htmlFor="testAuth-contextTitle" className="text-sm">
-                {t('testAuth.contextTitle')}
-              </Label>
-              <Input
-                id="testAuth-contextTitle"
-                value={contextTitle}
-                onChange={(e) => setContextTitle(e.target.value)}
-                placeholder={t('testAuth.contextTitlePlaceholder')}
-                maxLength={200}
-                className="border-2 border-fg/30"
-              />
-              <Label htmlFor="testAuth-contextMessage" className="text-sm">
-                {t('testAuth.contextMessage')}
-              </Label>
-              <Textarea
-                id="testAuth-contextMessage"
-                value={contextMessage}
-                onChange={(e) => setContextMessage(e.target.value)}
-                placeholder={t('testAuth.contextMessagePlaceholder')}
-                maxLength={2000}
-                rows={3}
-                className="border-fg/30"
-              />
-            </div>
-            {isDemoMode && sessionDemoOn && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-2">
-                <span className="text-xs font-bold text-fg-muted uppercase tracking-wider mr-1">
-                  {t('testAuth.contextFillDemo')}
-                </span>
-                {authContextDemoPresets.map((preset) => (
-                  <Button
-                    key={preset.id}
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="text-xs h-7"
-                    onClick={() => {
-                      setContextTitle(preset.contextTitle);
-                      setContextMessage(preset.contextMessage);
-                    }}
-                  >
-                    {preset.label}
-                  </Button>
-                ))}
-              </div>
-            )}
-          </div>
-
           {createMutation.isError && (
             <Alert variant="error">
               {getTranslatedApiError(createMutation.error, t, t('testAuth.errorCreateAttempt'))}
@@ -284,8 +223,6 @@ function TestAuthDialog({
                 const data: AuthAttemptCreateRequestDto = {
                   enrollmentId: enrollment.enrollmentId,
                 };
-                if (contextTitle.trim()) data.contextTitle = contextTitle.trim();
-                if (contextMessage.trim()) data.contextMessage = contextMessage.trim();
                 createMutation.mutate({ data });
               }}
               className="gap-1.5"

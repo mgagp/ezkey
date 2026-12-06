@@ -8,8 +8,6 @@ CREATE TABLE IF NOT EXISTS ezkey_auth_attempt (
     auth_attempt_proof_token_encryption_key_id BIGINT,
     auth_attempt_proof_token_hash            VARCHAR(128),
     device_proof_token_hash                  VARCHAR(128),
-    context_title                            VARCHAR(200),
-    context_message                          VARCHAR(2000),
     waiter_secret_hash                       VARCHAR(64),
     session_issued_at                        TIMESTAMPTZ,
     created_at                               TIMESTAMPTZ NOT NULL,

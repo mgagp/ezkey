@@ -107,7 +107,7 @@ classDiagram
 ### Auth Attempt
 
 - **Purpose.** Transient authentication event.
-- **Key attributes.** `authAttemptId`, `enrollmentId`, `authAttemptStatus` (`PENDING`, `READ`, `ACCEPTED`, `REJECTED`, `INVALID`, `EXPIRED`), `expiresAt`, `authAttemptProofToken`, context fields.
+- **Key attributes.** `authAttemptId`, `enrollmentId`, `authAttemptStatus` (`PENDING`, `READ`, `ACCEPTED`, `REJECTED`, `INVALID`, `EXPIRED`), `expiresAt`, `authAttemptProofToken`.
 - **Lifecycle.** Event-driven. Expiry is handled by a scheduled job and by explicit cancel.
 
 ### Encryption Key

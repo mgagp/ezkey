@@ -10,7 +10,7 @@ Usage:
   ./render-example.sh --config SCENARIO_RUN_YAML [options]
 
 Options:
-  --template-slug SLUG     access-login-full | contextual-approval-full | trace-index
+  --template-slug SLUG     access-login-full | trace-index
   --artifacts-dir DIR      Defaults to <scenario dir>/artifacts
   --output PATH            Defaults to <artifacts dir>/article.<slug>.generated.md
   --run                    Execute protocol_lab run before rendering
@@ -22,14 +22,13 @@ Options:
 
 Examples:
   ./render-example.sh --config scenarios/cleanstart-example/run.example.yaml --run
-  ./render-example.sh --config scenarios/foo/run.yaml --template-slug contextual-approval-full
+  ./render-example.sh --config scenarios/foo/run.yaml --template-slug trace-index
 EOF
 }
 
 resolve_template() {
   case "$1" in
     access-login-full) echo "$ROOT_DIR/templates/access-login/article-full.md" ;;
-    contextual-approval-full) echo "$ROOT_DIR/templates/contextual-approval/article-full.md" ;;
     trace-index) echo "$ROOT_DIR/templates/shared/trace-index.md" ;;
     *)
       echo "Unknown template slug: $1" >&2
@@ -41,7 +40,6 @@ resolve_template() {
 print_templates() {
   cat <<'EOF'
 access-login-full        templates/access-login/article-full.md
-contextual-approval-full templates/contextual-approval/article-full.md
 trace-index              templates/shared/trace-index.md
 EOF
 }

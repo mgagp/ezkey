@@ -20,7 +20,7 @@ These files are **optional**. When present, `IntegrationKeyVerifierTest` runs **
 
 | File | Contents |
 |------|----------|
-| `pending_payload_utf8.txt` | Exact canonical string: `proofToken|challengeRequired|contextTitle|contextMessage` with `true`/`false`, Unicode **NFC** on title and message (must match `buildPendingPayload` / server). |
+| `pending_payload_utf8.txt` | Exact canonical string: `proofToken|challengeRequired||` with `true`/`false` and two reserved empty segments (must match `buildPendingPayload` / server). |
 | `pending_signature_base64.txt` | Value of `authAttemptProofTokenSignedByIntegration` from the Pending **200** JSON (raw Ed25519, typically Base64URL). |
 
 **How to capture:** After a successful functional Pending call, copy the payload string your client builds (or from Auth API debug / Crypto API validate `data` field in Postman step 4) and the signature field from JSON. One line per file, no extra quotes.

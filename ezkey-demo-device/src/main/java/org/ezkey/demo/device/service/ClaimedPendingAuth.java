@@ -26,8 +26,6 @@ import java.time.Instant;
  * @param authAttemptId claimed auth attempt id
  * @param authAttemptProofToken proof token required for respond
  * @param challengeRequired whether a challenge code is required
- * @param contextTitle optional business context title
- * @param contextMessage optional business context message
  * @param claimedAt instant when the claim was stored in session
  * @param expiresAt session invalidation instant for this claim; {@code null} means use only the
  *     session TTL cap
@@ -38,8 +36,6 @@ public record ClaimedPendingAuth(
     Integer authAttemptId,
     String authAttemptProofToken,
     boolean challengeRequired,
-    String contextTitle,
-    String contextMessage,
     Instant claimedAt,
     Instant expiresAt) {
 
@@ -50,8 +46,6 @@ public record ClaimedPendingAuth(
    * @param authAttemptId claimed auth attempt id
    * @param authAttemptProofToken proof token required for respond
    * @param challengeRequired whether a challenge code is required
-   * @param contextTitle optional business context title
-   * @param contextMessage optional business context message
    * @param expiresAt session invalidation instant (may be {@code null})
    * @return claim with {@code claimedAt} set to {@link Instant#now()}
    */
@@ -60,16 +54,12 @@ public record ClaimedPendingAuth(
       Integer authAttemptId,
       String authAttemptProofToken,
       boolean challengeRequired,
-      String contextTitle,
-      String contextMessage,
       Instant expiresAt) {
     return new ClaimedPendingAuth(
         enrollmentId,
         authAttemptId,
         authAttemptProofToken,
         challengeRequired,
-        contextTitle,
-        contextMessage,
         Instant.now(),
         expiresAt);
   }

@@ -347,8 +347,8 @@ General rules:
 - Use UTF-8 for all payload bytes.
 - Use the separator `|` exactly, with no surrounding spaces.
 - Use lowercase literals `true` and `false`.
-- Apply Unicode NFC normalization only to user-facing text fields that can contain accents:
-  `contextTitle` and `contextMessage`.
+- Apply Unicode NFC normalization only to user-facing text fields that can contain accents (the
+  result `message`).
 - Do not normalize proof tokens.
 
 ## Enrollment Workflow
@@ -546,7 +546,7 @@ sequenceDiagram
     Mobile->>Auth: POST /api/v1/auth-attempts/pending\n(enrollmentProofToken, deviceProofToken, deviceProofTokenSigned)
     Auth-->>Mobile: 204 No Content OR pending response with integration signature
     Mobile->>Mobile: Verify integration signature over canonical pending payload
-    Mobile->>Mobile: Show contextual approval UI
+    Mobile->>Mobile: Show approval UI
     Mobile->>Mobile: Sign canonical respond payload with device private key
     Mobile->>Auth: POST /api/v1/auth-attempts/respond
     Auth-->>Mobile: result + integration signature
@@ -619,9 +619,7 @@ Example `200 OK` response:
   "authAttemptId": 123,
   "authAttemptProofToken": "abc123-def456-ghi789",
   "authAttemptProofTokenSignedByIntegration": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-  "authAttemptChallengeRequired": true,
-  "contextTitle": "Payment Authorization",
-  "contextMessage": "Authorize payment of $5,000 to Suppliers Ltd. for invoice INV-2025-042."
+  "authAttemptChallengeRequired": true
 }
 ```
 
@@ -633,27 +631,25 @@ Critical response fields:
 | `authAttemptProofToken` | One-time attempt token | Use later when building the respond payload |
 | `authAttemptProofTokenSignedByIntegration` | Integration signature over the pending payload | Verify before trusting the response |
 | `authAttemptChallengeRequired` | Whether the user must enter a challenge code. `true` for every attempt since #1649; the field stays in the signed payload. | Drive UI and respond payload |
-| `contextTitle` / `contextMessage` | Context shown to the user | Normalize only for signature building, not for display rewrite |
 
 ### Canonical Pending Payload
 
 The mobile app must verify this exact payload:
 
 ```text
-{proofToken}|{challengeRequired}|{contextTitle}|{contextMessage}
+{proofToken}|{challengeRequired}||
 ```
 
 Rules:
 
 - `challengeRequired` must be `true` or `false` in lowercase.
-- `contextTitle` becomes an empty string if null.
-- `contextMessage` becomes an empty string if null.
-- `contextTitle` and `contextMessage` must be NFC-normalized before concatenation.
+- The last two segments are reserved and always empty. The v1 wire format keeps them so that
+  released apps still verify; v1 is removed with the flip (#1652).
 
 Example:
 
 ```text
-abc123token|true|Payment Authorization|Authorize payment of $5,000 to Suppliers Ltd.
+abc123token|true||
 ```
 
 Pending verification flow:
@@ -661,32 +657,18 @@ Pending verification flow:
 ```mermaid
 flowchart TD
   response[Pending response received]
-  normalize[Normalize contextTitle and contextMessage to NFC]
   build[Build canonical pending payload]
   decode[Decode integration public key and signature]
   verify[Verify Ed25519 signature]
   trust[Display approval screen]
   reject[Reject pending response]
 
-    response --> normalize --> build --> decode --> verify
+    response --> build --> decode --> verify
     verify -->|valid| trust
     verify -->|invalid| reject
 ```
 
 If verification fails, reject the pending response. Do not show it as trustworthy approval content.
-
-### Contextual Authentication
-
-Ezkey supports plain-text business context on auth attempts.
-
-| Field | Type | Max Length | Meaning |
-|---|---|---|---|
-| `contextTitle` | string | 200 chars | Short card header |
-| `contextMessage` | string | 2000 chars | Detailed approval text |
-
-These fields are optional and nullable. They do not change the cryptographic model, but they are
-part of the canonical pending payload signed by the integration, so the mobile app must use their
-exact values when verifying.
 
 ### Step 2 - Respond
 
@@ -810,7 +792,7 @@ Use this checklist during implementation:
 - UTF-8 everywhere for signed payload bytes.
 - `|` as the only separator.
 - Lowercase `true` and `false`.
-- NFC normalization only for `contextTitle`, `contextMessage`, and result `message`.
+- NFC normalization only for the result `message`.
 - ECDSA signatures are DER + standard Base64.
 - Ed25519 signatures are raw 64-byte values + Base64URL without padding on the wire.
 - Integration public keys are raw 32-byte values + Base64URL without padding on the wire.
@@ -992,7 +974,6 @@ Use these repository files as the normative implementation references alongside 
 - `docs/CLIENT_BEHAVIOUR_CONTRACT.md` (MUST/SHOULD/MAY client behaviour)
 - `docs/CRYPTO.md`
 - `docs/AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`
-- `docs/CONTEXTUAL_AUTH.md`
 - `docs/ENDPOINT.md`
 - `ezkey_mobile/docs/MOBILE_APP_STATE_MACHINE.md` (reference-app FSM)
 - `ezkey_mobile/android/app/src/main/java/org/ezkey/mobile/crypto/EzkeyCryptoModule.kt`
@@ -1009,7 +990,7 @@ Avoid these mistakes:
 - Building UI around `integrationLogo` or other legacy logo fields. Integration branding in the
   current product is **name and description** only; logo-style fields are not part of the minimal
   protocol and should be ignored in new clients (see [`ezkey_mobile/AGENTS.md`](../ezkey_mobile/AGENTS.md)).
-- Forgetting NFC normalization on context fields before verifying pending signatures.
+- Forgetting NFC normalization on the respond-result message before verifying its signature.
 - Normalizing proof tokens. Do not normalize them.
 - Assuming `pending` should run as aggressive background polling.
 - Displaying the result of `respond` without verifying the returned integration signature.

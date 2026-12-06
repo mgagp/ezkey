@@ -98,7 +98,6 @@ void ezkey_config_init(EzkeyConfig *cfg) {
   /* #1016 P4: lab_http default must stay 0 (http:// fail-closed). */
   cfg->lab_http = 0;
   cfg->debug = 0;
-  strncpy(cfg->context_title, "SSH login", sizeof(cfg->context_title) - 1);
   strncpy(cfg->config_file, EZKEY_DEFAULT_CONFIG_FILE,
           sizeof(cfg->config_file) - 1);
 #if EZKEY_DEBUG
@@ -172,10 +171,6 @@ void ezkey_conf_apply_key(EzkeyConfig *cfg, const char *key,
              cfg->lab_http ? "true" : "false");
     }
     cfg->lab_http = parsed;
-  } else if (strcmp(key, "context_title") == 0) {
-    set_cfg_str(cfg->context_title, sizeof(cfg->context_title), value);
-  } else if (strcmp(key, "context_message") == 0) {
-    set_cfg_str(cfg->context_message, sizeof(cfg->context_message), value);
   } else if (strcmp(key, "debug") == 0) {
     parsed = ezkey_parse_bool(value, cfg->debug, &unrecognized);
     if (unrecognized) {

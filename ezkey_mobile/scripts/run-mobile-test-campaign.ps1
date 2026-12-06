@@ -467,8 +467,6 @@ function Invoke-ChurnIteration {
 
   $createBody = @{
     enrollmentId = $EnrollmentId
-    contextTitle = 'Mobile campaign churn'
-    contextMessage = "Iteration $Iteration / $Scenario"
   }
 
   $createResp = Invoke-Api -Method 'POST' -Url $createUrl -Headers $headers -Body $createBody

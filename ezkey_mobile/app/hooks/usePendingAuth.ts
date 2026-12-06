@@ -141,9 +141,9 @@ export type PendingAuthState = {
   debugInfo: PendingAuthDebugInfo | undefined;
   /** True when the screen should show the "no pending" empty state. */
   showEmptyState: boolean;
-  /** Primary card title: contextTitle, else enrollment name, else integration. */
+  /** Primary card title: enrollment name, else integration. */
   primaryTitle: string | undefined;
-  /** Secondary: enrollment name when context is the title; else distinct purpose. */
+  /** Secondary: distinct purpose. */
   secondaryTitle: string | undefined;
   /** Localized Role for admin MFA; hidden for regular enrollments. */
   roleLabel: string | undefined;
@@ -579,8 +579,8 @@ export function usePendingAuth(
         }
 
         const outcome = response.authAttemptResult;
-        const title = attempt.contextTitle ?? enrollment.integrationName;
-        const message = response.authAttemptMessage ?? attempt.contextMessage;
+        const title = enrollment.integrationName;
+        const message = response.authAttemptMessage;
         const status =
           outcome === 'APPROVED' ? 'approved' : outcome === 'DENIED' ? 'rejected' : 'failed';
 
@@ -680,7 +680,6 @@ export function usePendingAuth(
       )
     : undefined;
   const pendingTitles = buildPendingRequestTitles({
-    contextTitle: attempt?.contextTitle,
     enrollmentName: enrollment?.enrollmentName,
     purposeLabel:
       resolveEnrollmentPurpose(enrollment ?? {}, copy) ??

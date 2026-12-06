@@ -316,9 +316,9 @@ public class AuthAttemptPendingService {
   /**
    * Builds the pending response with signed proof token and challenge information.
    *
-   * <p>The integration signs the canonical payload {@code proofToken|challengeRequired|contextTitle
-   * |contextMessage} (NFC-normalized text, UTF-8) so that context and challenge cannot be tampered
-   * by a MITM. See {@link AuthAttemptSignaturePayload} and docs/AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md.
+   * <p>The integration signs the canonical payload {@code proofToken|challengeRequired||} (UTF-8)
+   * so that the challenge flag cannot be tampered by a MITM. See {@link
+   * AuthAttemptSignaturePayload} and docs/AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md.
    *
    * @param authAttempt the claimed authentication attempt
    * @param enrollment the enrollment containing integration private key
@@ -335,17 +335,10 @@ public class AuthAttemptPendingService {
     boolean challengeRequired = authAttempt.getAuthAttemptChallenge() != null;
     response.setAuthAttemptChallengeRequired(challengeRequired);
 
-    // Forward optional contextual authentication fields to the mobile device
-    response.setContextTitle(authAttempt.getContextTitle());
-    response.setContextMessage(authAttempt.getContextMessage());
-
-    // Sign canonical payload (proofToken|challengeRequired|contextTitle|contextMessage) with NFC
+    // Sign canonical payload (proofToken|challengeRequired||); the last two slots stay empty
     String payload =
         AuthAttemptSignaturePayload.buildPendingPayload(
-            authAttempt.getAuthAttemptProofToken(),
-            challengeRequired,
-            authAttempt.getContextTitle(),
-            authAttempt.getContextMessage());
+            authAttempt.getAuthAttemptProofToken(), challengeRequired);
     // Diagnostic: SHA-256 (hex) of UTF-8 bytes — must match mobile pendingPayload
     // (buildPendingPayload). DEBUG only: avoid noisy INFO on every poll (see
     // docs/PENDING_PAYLOAD_DIAGNOSTIC.md).

@@ -1,6 +1,6 @@
 /**
  * Canonical payload builders for Pending (verify integration signature) and Respond (device sign).
- * Matches backend format: docs/AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md. Uses Unicode NFC for context text.
+ * Matches backend format: docs/AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md. Uses Unicode NFC for user-facing text.
  */
 
 const SEP = '|';
@@ -14,18 +14,11 @@ function nfcOrEmpty(s: string | null | undefined): string {
 
 /**
  * Builds the payload that the integration signed for the Pending response.
- * Format: proofToken|challengeRequired|contextTitle|contextMessage.
+ * Format: proofToken|challengeRequired|| (the last two segments are reserved and always empty).
  */
-export function buildPendingPayload(
-  proofToken: string,
-  challengeRequired: boolean,
-  contextTitle: string | null | undefined,
-  contextMessage: string | null | undefined,
-): string {
+export function buildPendingPayload(proofToken: string, challengeRequired: boolean): string {
   const challengeStr = challengeRequired ? TRUE : FALSE;
-  const title = nfcOrEmpty(contextTitle);
-  const message = nfcOrEmpty(contextMessage);
-  return `${proofToken}${SEP}${challengeStr}${SEP}${title}${SEP}${message}`;
+  return `${proofToken}${SEP}${challengeStr}${SEP}${SEP}`;
 }
 
 /**

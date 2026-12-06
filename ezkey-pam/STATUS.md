@@ -132,7 +132,6 @@ owner `root:root` in the demo image. That path and style match Linux-PAM convent
 | `challenge_requested` | Two-digit number-matching challenge | **Default `true` (#995)**. Connector owns the default (safer for SSH). Operator types **`ok` before create** (confirm-before-create; anti-accident; 25 s Enter cap). Create asks for a challenge unless conf opts out with `false`; when the **enrollment** has `authAttemptChallengeRequired` the server still forces a code. Unknown/empty conf values keep the prior default + warning. Valid challenge in the response → **second** `pam_prompt` (#975; challenge Enter = rem-budget / #982). `true` + missing/out-of-range → UNAVAIL. See [`docs/INTERACTION-MODEL.md`](docs/INTERACTION-MODEL.md) |
 | `lab_http` | Allow `http://` URL | Docker entrypoint sets `true`; host sample default `false` |
 | `wait_timeout` | `/wait` client wait + create `ttlSeconds` (seconds) | Default **90**; clamped **15–90** (`EZKEY_MIN_TTL_SECONDS` / `EZKEY_MAX_WAIT_TIMEOUT`); aligned on applied TTL from create response (#895) |
-| `context_title` / `context_message` | Device copy | Yes |
 | `debug` | Extra filelog under `/var/log/ezkey-pam/` (`O_NOFOLLOW`, 0600) | Docker lab entrypoint sets `true`; sample conf default `false` (#818) |
 
 PAM args (root-owned `pam.d` only): `debug`, `conf=/path`, optional `wait_timeout=N` (overrides conf).
@@ -332,8 +331,8 @@ Resource hygiene (progressive, each is a small patch):
 Conversation: use English `PAM_PROMPT_ECHO_OFF` lines so keyboard-interactive starts **and**
 OpenSSH flushes the waiting / challenge text to the PTY before `/wait` (#941). Do not rely on
 bare `pam_info` / `PAM_TEXT_INFO` for client-visible waiting copy — OpenSSH buffers it until the
-next prompt or the end of the round. French (or any locale) belongs in `context_title` /
-`context_message` if an operator wants it on the phone — not in gettext inside the `.so`.
+next prompt or the end of the round. Locale-specific copy does not belong in gettext inside the
+`.so`.
 
 ### 2.5 Packaging and distribution (keep extraction, skip Release)
 

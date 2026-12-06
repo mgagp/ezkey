@@ -105,8 +105,6 @@ class EzkeyAppControllerLoggingTest {
     pending.authAttemptProofToken(PROOF_TOKEN);
     pending.authAttemptProofTokenSignedByIntegration(INTEGRATION_SIG);
     pending.authAttemptChallengeRequired(true);
-    pending.contextTitle("Pay");
-    pending.contextMessage("Approve $10");
 
     when(authApiService.pending(any(), anyString()))
         .thenReturn(Mono.just(new PendingAuthPull(pending, null)));

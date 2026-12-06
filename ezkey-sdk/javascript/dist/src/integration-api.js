@@ -157,10 +157,6 @@ function createBody(options) {
     const body = {};
     if (options.ttlSeconds != null)
         body.ttlSeconds = options.ttlSeconds;
-    if (options.contextTitle != null)
-        body.contextTitle = options.contextTitle;
-    if (options.contextMessage != null)
-        body.contextMessage = options.contextMessage;
     return body;
 }
 function toBase64(value) {

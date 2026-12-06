@@ -89,14 +89,10 @@ String buildEnrollmentInstanceInfoPayload({
 }
 
 /// Pending response payload (integration signs):
-/// `authAttemptProofToken|challengeRequired|contextTitle|contextMessage`.
-String buildPendingPayload(
-  String proofToken,
-  bool challengeRequired,
-  String? contextTitle,
-  String? contextMessage,
-) {
-  return '$proofToken|$challengeRequired|${_nfc(contextTitle)}|${_nfc(contextMessage)}';
+/// `authAttemptProofToken|challengeRequired||` (the last two segments are reserved and always
+/// empty).
+String buildPendingPayload(String proofToken, bool challengeRequired) {
+  return '$proofToken|$challengeRequired||';
 }
 
 /// Respond request payload (device signs): `authAttemptProofToken|accepted`.

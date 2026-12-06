@@ -14,7 +14,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.Size;
 import org.ezkey.authattempt.dto.jackson.StrictIntegerDeserializer;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
@@ -44,8 +43,6 @@ import tools.jackson.databind.annotation.JsonDeserialize;
  * @param enrollmentId direct enrollment ID (optional; required if userIdentifier not provided)
  * @param userIdentifier the user identifier to look up a verified enrollment (optional; required if
  *     enrollmentId not provided)
- * @param contextTitle optional short title for the approval request (max 200 chars)
- * @param contextMessage optional descriptive message for the approver (max 2 000 chars)
  * @param ttlSeconds optional per-request TTL in seconds (min 15; values above 120 are clamped;
  *     floats/strings/booleans/null rejected by {@link StrictIntegerDeserializer})
  * @author Ezkey contributors
@@ -53,9 +50,8 @@ import tools.jackson.databind.annotation.JsonDeserialize;
  */
 @Schema(
     description =
-        "Request body for creating a new authentication attempt. Optional context fields "
-            + "(contextTitle, contextMessage) attach business context visible to the approver "
-            + "on the mobile device. Every attempt carries a challenge code."
+        "Request body for creating a new authentication attempt. Every attempt carries a"
+            + " challenge code."
             + " Optional ttlSeconds overrides the server default TTL (clamped to a maximum of"
             + " 120 seconds; values below 15 are rejected; non-integer JSON rejected).")
 public record AuthAttemptCreateRequestDto(
@@ -78,32 +74,6 @@ public record AuthAttemptCreateRequestDto(
             example = "john.doe@example.com",
             requiredMode = RequiredMode.NOT_REQUIRED)
         String userIdentifier,
-    /**
-     * Optional short title displayed as the card header on the mobile device (max 200 characters).
-     * Example: "Payment Approval", "Deploy Confirmation".
-     */
-    @Schema(
-            description =
-                "Optional short title for the approval request, displayed as the mobile card"
-                    + " header. Max 200 characters.",
-            example = "Payment Approval",
-            requiredMode = RequiredMode.NOT_REQUIRED)
-        @Size(max = 200, message = "contextTitle must not exceed 200 characters")
-        @JsonProperty("contextTitle")
-        String contextTitle,
-    /**
-     * Optional descriptive message providing the approver with full business context (max 2 000
-     * characters).
-     */
-    @Schema(
-            description =
-                "Optional descriptive message explaining what the approver is authorizing."
-                    + " Max 2000 characters.",
-            example = "Authorize payment batch #1497 to Acme Corp for $1,400",
-            requiredMode = RequiredMode.NOT_REQUIRED)
-        @Size(max = 2000, message = "contextMessage must not exceed 2000 characters")
-        @JsonProperty("contextMessage")
-        String contextMessage,
     /**
      * Optional initiator-requested TTL in seconds. Absent uses {@code min(configured default,
      * 120)}. Values below 15 are rejected with 400 before enrollment lookup. Values above 120 are

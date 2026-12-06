@@ -257,8 +257,6 @@ public class IntegrationApiAuthAttemptController {
     try {
       AuthAttemptCreateRequest createRequest = new AuthAttemptCreateRequest();
       createRequest.setEnrollmentId(effectiveEnrollmentId);
-      createRequest.setContextTitle(request.contextTitle());
-      createRequest.setContextMessage(request.contextMessage());
       createRequest.setTtlSeconds(request.ttlSeconds());
 
       AuthAttemptCreateResponse response = authAttemptService.create(createRequest);
