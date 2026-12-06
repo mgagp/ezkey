@@ -492,25 +492,17 @@ public class AuthAttemptRespondService {
   }
 
   /**
-   * Validates the challenge response if required by the enrollment or auth attempt.
+   * Checks the challenge code of an approval.
    *
-   * <p>This method ensures the challenge response matches the expected value if challenge
-   * validation is required. Challenge can be required either at enrollment level (permanent) or at
-   * auth attempt level (per-request).
+   * <p>Every attempt carries a code (#1649): an approval whose response is missing or different is
+   * refused. A refusal needs no code, so it is recorded as REJECTED rather than INVALID.
    *
-   * <p><b>Security:</b> If an auth attempt has a challenge code (authAttemptChallenge != null), the
-   * challenge MUST be validated regardless of enrollment settings. This prevents bypassing
-   * challenge verification when it was explicitly requested.
-   *
-   * <p><b>Reject Handling:</b> Challenge validation is skipped if the user rejected the
-   * authentication request ({@code authAttemptAccepted = false}). Since the device signature is
-   * already validated, we can trust that a reject is legitimate and there's no security risk in
-   * skipping challenge validation for rejects. This ensures rejects are properly marked as REJECTED
-   * rather than INVALID.
+   * <p>Only an attempt created before the upgrade can have no code; it is answered without one
+   * until it expires, and that case is logged.
    *
    * @param request the authentication response request
    * @param authAttempt the authentication attempt
-   * @param enrollment the enrollment containing challenge requirements
+   * @param enrollment the enrollment of the attempt
    * @return {@code true} when the challenge does not match and the attempt must become {@code
    *     INVALID} after this transaction
    */
@@ -525,9 +517,11 @@ public class AuthAttemptRespondService {
       return false;
     }
 
-    // Validate the challenge code. Only attempts created before the code became mandatory (#1646)
-    // have none.
     if (authAttempt.getAuthAttemptChallenge() == null) {
+      logger.warn(
+          "Auth attempt {} has no challenge code (created before the upgrade): approved without"
+              + " one",
+          authAttempt.getAuthAttemptId());
       return false;
     }
     if (request.getAuthAttemptChallengeResponse() != null

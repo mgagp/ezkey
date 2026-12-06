@@ -30,6 +30,7 @@ class FakeEzkey implements IntegrationClient {
   cancelError: unknown = null;
   /** When set, the created attempt is already expired on the app clock. */
   createExpiresAt: string | null = null;
+  challenge: number | null = 7;
   waitResults: AuthAttemptWaitResult[] = [];
 
   async createAuthAttemptByUserIdentifier(userIdentifier: string) {
@@ -37,7 +38,7 @@ class FakeEzkey implements IntegrationClient {
     if (this.createError) throw this.createError;
     return {
       authAttemptId: 41,
-      authAttemptChallenge: 7,
+      authAttemptChallenge: this.challenge,
       timeoutSeconds: 60,
       expiresAt: this.createExpiresAt ?? new Date(Date.now() + 60_000).toISOString(),
     };
@@ -96,6 +97,13 @@ test('approved: maps the app user to its Ezkey id, opens a session, /api/me work
 
   await post('/api/logout', {}, { cookie });
   assert.equal((await fetch(base + '/api/me', { headers: { cookie } })).status, 401);
+});
+
+test('a created attempt without a code is withdrawn and the sign-in fails', async () => {
+  ezkey.challenge = null;
+  const start = await post('/api/login', { username: 'alice' });
+  assert.equal(start.status, 500);
+  assert.deepEqual(ezkey.calls, ['create:alice@ezkey', 'cancel:41']);
 });
 
 test('the session token is stored hashed, never in clear', async () => {

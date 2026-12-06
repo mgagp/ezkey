@@ -43,7 +43,7 @@ This is the current process contract for autonomous mobile campaign runs.
   - dedicated global admin exists (`mobile_tester` now, target `admin.mobile`);
   - Demo Device enrollment JSON exists for that admin.
 - Execution model (aligned with functional tests helpers):
-  - `POST /api/v1/admin/auth/login` (`challengeRequested=true`)
+  - `POST /api/v1/admin/auth/login`
   - `POST /api/v1/auth-attempts/pending`
   - `POST /api/v1/auth-attempts/respond`
   - `POST /api/v1/admin/auth/passwordless-wait`
@@ -145,7 +145,6 @@ All paths below are **conventions** for local developer runs (gitignored parent 
 
 Per iteration, pick from a **small closed set** of scenario dimensions (not open-ended prose):
 
-- `challenge_required` (boolean).
 - `operator_action` (`approve` | `deny`) — requires Maestro flow variants.
 - `simulate_slow_network` or `admin_timeout_intent` — only when the stack supports a **deterministic** slow path (avoid flaky “hope the network drops” tests in v1).
 

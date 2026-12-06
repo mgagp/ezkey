@@ -90,20 +90,17 @@ export function LoginPage({ t, configured, onSignedIn }: { t: Strings; configure
   if (state.kind === 'waiting') {
     const remaining = Math.ceil((Date.parse(state.login.expiresAt) - now) / 1000);
     const tone = remaining <= 15 ? 'text-error' : remaining <= 45 ? 'text-warning' : 'text-ink';
-    const hasCode = state.login.challengeCode != null;
     return (
       <div data-testid="login-waiting" className="text-center space-y-5">
         <p className="text-xs font-black uppercase tracking-widest">
-          {hasCode ? t.waitingTitleChallenge : t.waitingTitle}
+          {t.waitingTitleChallenge}
         </p>
-        {hasCode && (
-          <div data-testid="login-challenge" className="border-3 border-ink bg-accent-soft p-5 shadow-brutal">
-            <p className="text-[10px] font-black uppercase tracking-widest mb-2">{t.challengeCode}</p>
-            <p className="font-mono text-6xl font-black tracking-[0.2em] tabular-nums">
-              {String(state.login.challengeCode).padStart(2, '0')}
-            </p>
-          </div>
-        )}
+        <div data-testid="login-challenge" className="border-3 border-ink bg-accent-soft p-5 shadow-brutal">
+          <p className="text-[10px] font-black uppercase tracking-widest mb-2">{t.challengeCode}</p>
+          <p className="font-mono text-6xl font-black tracking-[0.2em] tabular-nums">
+            {String(state.login.challengeCode).padStart(2, '0')}
+          </p>
+        </div>
         <div className="flex items-center justify-center gap-2 text-sm">
           <span className="size-4 border-2 border-ink border-t-transparent rounded-full animate-spin" aria-hidden />
           <span data-testid="login-waiting-hint">{state.read ? t.waitingRead : t.waitingHint}</span>

@@ -33,7 +33,7 @@ export class LoginError extends Error {
 
 export interface LoginStarted {
   loginId: string;
-  challengeCode: number | null;
+  challengeCode: number;
   expiresAt: string;
   timeoutSeconds: number;
 }
@@ -105,6 +105,14 @@ export class LoginFlow {
       throw mapEzkeyError(err, 'create', user.username);
     }
 
+    // Every attempt carries a code (#1649). Without one the person cannot approve: withdraw and fail.
+    const challengeCode = created.authAttemptChallenge;
+    if (challengeCode == null) {
+      log.warn('login_without_challenge', { user: user.username, authAttemptId: created.authAttemptId });
+      await this.ezkey.cancelAuthAttempt(created.authAttemptId).catch(() => undefined);
+      throw new LoginError('unexpected', 500);
+    }
+
     const loginId = randomBytes(24).toString('base64url');
     const expiresAtMs = Date.parse(created.expiresAt) || Date.now() + created.timeoutSeconds * 1000;
     this.pending.set(loginId, {
@@ -116,7 +124,7 @@ export class LoginFlow {
     log.info('login_started', { user: user.username, authAttemptId: created.authAttemptId });
     return {
       loginId,
-      challengeCode: created.authAttemptChallenge,
+      challengeCode,
       expiresAt: new Date(expiresAtMs).toISOString(),
       timeoutSeconds: created.timeoutSeconds,
     };

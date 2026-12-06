@@ -7,7 +7,7 @@ export interface Me {
 
 export interface LoginStarted {
   loginId: string;
-  challengeCode: number | null;
+  challengeCode: number;
   expiresAt: string;
   timeoutSeconds: number;
 }
