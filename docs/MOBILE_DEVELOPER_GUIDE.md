@@ -990,7 +990,7 @@ Avoid these mistakes:
 - Building UI around `integrationLogo` or other legacy logo fields. Integration branding in the
   current product is **name and description** only; logo-style fields are not part of the minimal
   protocol and should be ignored in new clients (see [`ezkey_mobile/AGENTS.md`](../ezkey_mobile/AGENTS.md)).
-- Forgetting NFC normalization on context fields before verifying pending signatures.
+- Forgetting NFC normalization on the respond-result message before verifying its signature.
 - Normalizing proof tokens. Do not normalize them.
 - Assuming `pending` should run as aggressive background polling.
 - Displaying the result of `respond` without verifying the returned integration signature.

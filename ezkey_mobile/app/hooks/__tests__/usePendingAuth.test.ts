@@ -802,11 +802,11 @@ describe('derived state', () => {
       },
       isLoading: false,
     } as unknown as ReturnType<typeof useEnrollmentById>);
-    const noTitleAttempt: PendingAttempt = {
+    const duplicateIntegrationAttempt: PendingAttempt = {
       ...sampleAttempt,
       integrationName: 'Acme EU',
     };
-    const {result} = renderHook('enr-1', noTitleAttempt);
+    const {result} = renderHook('enr-1', duplicateIntegrationAttempt);
 
     expect(result.current.primaryTitle).toBe('Acme EU');
     expect(result.current.secondaryTitle).toBeUndefined();

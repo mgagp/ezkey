@@ -57,6 +57,6 @@ The backend signs this string with the enrollment’s integration private key. T
 
 ## Implementation references
 
-- **Java (backend, demo device)**: `org.ezkey.authattempt.service.AuthAttemptSignaturePayload` (ezkey-core). Use `Normalizer.normalize(s, Normalizer.Form.NFC)` for non-null context strings.
-- **JavaScript/TypeScript (mobile)**: `string.normalize('NFC')` for context fields before building the payload.
+- **Java (backend, demo device)**: `org.ezkey.authattempt.service.AuthAttemptSignaturePayload` (ezkey-core). Use `Normalizer.normalize(s, Normalizer.Form.NFC)` for the respond-result `message`.
+- **JavaScript/TypeScript (mobile)**: `string.normalize('NFC')` for the respond-result `message` before building the payload.
 - **Kotlin (mobile native)**: `java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFC)` when building payloads in native code; otherwise the JS layer builds the payload with NFC and passes it to native for sign/verify.

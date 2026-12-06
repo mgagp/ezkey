@@ -134,7 +134,7 @@ Allow the user to explicitly check whether the backend has a pending authenticat
 
 ### Postconditions
 
-- If a pending attempt exists, it is displayed on the Pending Auth screen with context.
+- If a pending attempt exists, it is displayed on the Pending Auth screen.
 - If not, a friendly "no pending" state is shown.
 
 ### Nominal Flow

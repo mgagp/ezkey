@@ -190,7 +190,7 @@ class _Suite {
         _replayedDeviceProof,
       );
       await _case(
-        'approve: NFC context verified, integration sees ACCEPTED',
+        'approve: integration sees ACCEPTED',
         _approve,
       );
       await _case('deny: integration sees REJECTED', _deny);

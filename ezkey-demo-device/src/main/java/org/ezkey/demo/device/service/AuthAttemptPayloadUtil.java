@@ -15,7 +15,7 @@ import java.text.Normalizer;
 
 /**
  * Builds canonical signature payloads for auth attempt Pending and Respond. Uses Unicode NFC for
- * context text and pipe-separated format (UTF-8).
+ * the respond-result message and pipe-separated format (UTF-8).
  */
 public final class AuthAttemptPayloadUtil {
 

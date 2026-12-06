@@ -297,6 +297,18 @@ describe('buildPendingRequestTitles', () => {
     });
   });
 
+  it('falls back to the purpose as primary when there is no enrollment name', () => {
+    expect(
+      buildPendingRequestTitles({
+        purposeLabel: 'Ride Booking',
+        installationName: 'Unicorn Farm',
+      }),
+    ).toEqual({
+      primaryTitle: 'Ride Booking',
+      secondaryTitle: undefined,
+    });
+  });
+
   it('shows purpose as secondary only when it differs from the installation', () => {
     expect(
       buildPendingRequestTitles({

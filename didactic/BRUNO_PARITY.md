@@ -42,7 +42,7 @@ Exploratory collection root: [`bruno/`](../bruno/).
 | `crypto.pending_payload` | `3b crypto build pending payload` |
 | `crypto.pending_verify` | `4 crypto validate auth prooftoken by integration` |
 | `crypto.respond_device_sign` | `5 crypto sign authAttempt prooftoken by device` |
-| `mobile.auth_respond` | `6 respond` (same endpoint as `6b respond with context`; CLI uses plain create + no-context copy) |
+| `mobile.auth_respond` | `6 respond` |
 | `crypto.respond_result_payload` | `6c crypto build respond result payload` |
 | `crypto.respond_result_verify` | `7 crypto validate respond result by integration` |
 

@@ -309,7 +309,7 @@ response updates a volatile latest-response summary for the enrollment and retur
 | --- | --- | --- | --- |
 | Accept / deny decision | User action | Respond request body | Chosen explicitly on the pending screen. |
 | Challenge input | User input | Optional respond field | Used only when challenge is required. |
-| Latest response summary | `authAttemptResult`, `authAttemptMessage`, context title/message | Enrollment Detail UI | Volatile only; not persisted. |
+| Latest response summary | `authAttemptResult`, `authAttemptMessage` | Enrollment Detail UI | Volatile only; not persisted. |
 | Failure message | `authAttemptMessage` | Enrollment Detail summary or Pending screen error UI | Used for failed summaries or request errors. |
 
 ### Respond Trigger and Ownership
@@ -340,7 +340,7 @@ response updates a volatile latest-response summary for the enrollment and retur
 | `integrationPublicKey` | response | verify-result trust check | trust check | result trust check | hidden | hidden | hidden | hidden | `integrationPublicKey` |
 | `integrationKeyAlgorithm` | response | no | no | no | hidden | hidden | hidden | hidden | not persisted |
 | `integrationName` | response | no | enrollment context only | enrollment context only | shown | shown | shown | shown | `integrationName` |
-| `tenantName` | response | no | enrollment context only | enrollment context only | shown | shown | shown | shown when no context title | `tenantName` |
+| `tenantName` | response | no | enrollment context only | enrollment context only | shown | shown | shown | shown | `tenantName` |
 | `tenantDescription` | response | no | no | no | shown in grouped list headers | shown | no | no | `tenantDescription` |
 | `enrollmentName` | response | no | enrollment context only | enrollment context only | not shown on Home card today | shown | shown | shown in result fallback | `enrollmentName`, `deviceLabel` |
 | `devicePublicKey` | no | request | no | no | hidden | hidden | hidden | hidden | not in `StoredEnrollment` |

@@ -138,9 +138,9 @@ class IntegrationKeyVerifierTest {
     @DisplayName("returns false for tampered payload")
     fun returnsFalseForTamperedPayload() {
       val (publicKeyBase64, privateKey) = generateEd25519KeyPair()
-      val payload = "token|true|Title|Message"
+      val payload = "token|true||"
       val signatureBase64 = signPayload(payload, privateKey)
-      val tamperedPayload = "token|true|Title|Tampered"
+      val tamperedPayload = "token|false||"
       val valid = IntegrationKeyVerifier.verify(tamperedPayload, signatureBase64, publicKeyBase64)
       assertTrue(!valid)
     }
@@ -149,7 +149,7 @@ class IntegrationKeyVerifierTest {
     @DisplayName("returns false for wrong signature")
     fun returnsFalseForWrongSignature() {
       val (publicKeyBase64, privateKey) = generateEd25519KeyPair()
-      val payload = "token|true|Title|Message"
+      val payload = "token|true||"
       signPayload(payload, privateKey)
       val wrongSignature = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(64) { 0 })
       val valid = IntegrationKeyVerifier.verify(payload, wrongSignature, publicKeyBase64)
@@ -160,7 +160,7 @@ class IntegrationKeyVerifierTest {
     @DisplayName("returns false for invalid public key")
     fun returnsFalseForInvalidPublicKey() {
       val (_, privateKey) = generateEd25519KeyPair()
-      val payload = "token|true|Title|Message"
+      val payload = "token|true||"
       val signatureBase64 = signPayload(payload, privateKey)
       val valid = IntegrationKeyVerifier.verify(payload, signatureBase64, "invalid-key-base64")
       assertTrue(!valid)
@@ -170,7 +170,7 @@ class IntegrationKeyVerifierTest {
     @DisplayName("returns false for empty public key")
     fun returnsFalseForEmptyPublicKey() {
       val (_, privateKey) = generateEd25519KeyPair()
-      val payload = "token|true|Title|Message"
+      val payload = "token|true||"
       val signatureBase64 = signPayload(payload, privateKey)
       val valid = IntegrationKeyVerifier.verify(payload, signatureBase64, "")
       assertTrue(!valid)

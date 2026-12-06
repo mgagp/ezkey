@@ -31,7 +31,7 @@ code-less pull, and makes old apps fail closed. Re-enrolment and recovery codes 
 Preconditions, from earlier phases of #1646:
 - every attempt carries a code (phases 1 and 2);
 - the code flags are gone (phase 2);
-- contextual fields are gone, and the v1 pending payload always carries two empty context slots
+- contextual fields are gone, and the v1 pending payload always carries two reserved empty slots
   (phase 3).
 
 ## Decision lock trace

@@ -97,8 +97,6 @@ public record AuthAttemptPendingResponseDto(
         + (authAttemptProofTokenSignedByIntegration != null ? "[PROTECTED]" : "null")
         + ", authAttemptChallengeRequired="
         + authAttemptChallengeRequired
-        + '\''
-        + '\''
         + '}';
   }
 }

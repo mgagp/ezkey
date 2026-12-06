@@ -66,8 +66,6 @@ but must remain extensible."* (`ezkey_mobile/PRD.md`, line 19)
 - The Android Keystore key already has `setUnlockedDeviceRequired(true)` — the device must be
   unlocked, but the app adds no further confirmation layer.
 - Comparable apps (Google Authenticator, Aegis, Duo) offer optional biometric lock.
-- For the business-domain approval use case (contextual title/message — e.g. approving a
-  payment batch), the absence of an in-app gate is a meaningful security gap.
 
 ### Proposed implementation scope (for planning session)
 
