@@ -168,12 +168,12 @@ export declare class AdministratorProvisioningApi extends runtime.BaseAPI {
      */
     regenerateRecoveryCodes(requestParameters: RegenerateRecoveryCodesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<object>;
     /**
-     * Partial update of administrator profile (firstName, lastName, email, challengeRequired). GlobalAdmin can update any admin. TenantAdmin can update admins in their tenant. Admins can update their own profile. Include version for optimistic locking.
+     * Partial update of administrator profile (firstName, lastName, email, phoneNumber). GlobalAdmin can update any admin. TenantAdmin can update admins in their tenant. Admins can update their own profile. Include version for optimistic locking.
      * Update administrator profile
      */
     updateAdminRaw(requestParameters: UpdateAdminRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<AdminResponseDto>>;
     /**
-     * Partial update of administrator profile (firstName, lastName, email, challengeRequired). GlobalAdmin can update any admin. TenantAdmin can update admins in their tenant. Admins can update their own profile. Include version for optimistic locking.
+     * Partial update of administrator profile (firstName, lastName, email, phoneNumber). GlobalAdmin can update any admin. TenantAdmin can update admins in their tenant. Admins can update their own profile. Include version for optimistic locking.
      * Update administrator profile
      */
     updateAdmin(requestParameters: UpdateAdminRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<AdminResponseDto>;

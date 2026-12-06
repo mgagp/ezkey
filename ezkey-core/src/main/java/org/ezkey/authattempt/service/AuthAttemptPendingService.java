@@ -331,10 +331,8 @@ public class AuthAttemptPendingService {
     response.setCreatedAt(authAttempt.getCreatedAt()); // Required for FK to partitioned table
     response.setAuthAttemptProofToken(authAttempt.getAuthAttemptProofToken());
 
-    // Determine challenge requirements (same logic as response fields)
-    boolean challengeRequired =
-        authAttempt.getAuthAttemptChallenge() != null
-            || Boolean.TRUE.equals(enrollment.getAuthAttemptChallengeRequired());
+    // True for every attempt created with a code (#1646); part of the signed payload
+    boolean challengeRequired = authAttempt.getAuthAttemptChallenge() != null;
     response.setAuthAttemptChallengeRequired(challengeRequired);
 
     // Forward optional contextual authentication fields to the mobile device

@@ -1,7 +1,7 @@
 appId: org.ezkey.mobile.debug
 ---
-## Pilot: Home → Enrollment detail → Check pending → Deny (no 2-digit challenge).
-## Prerequisites: device enrolled; a pending auth attempt queued with challengeRequested=false.
+## Pilot: Home → Enrollment detail → Check pending → Deny (no code needed).
+## Prerequisites: device enrolled; a pending auth attempt queued.
 ## launchApp uses stopApp: true so each run cold-starts on Home.
 - launchApp:
     clearState: false

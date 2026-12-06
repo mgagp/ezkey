@@ -91,6 +91,12 @@ class IntegrationApiRequestBodyLimitWebMvcTest {
     verifyNoInteractions(authAttemptService, rateLimitService);
   }
 
+  /** A body of {@code totalBytes} whose only fault is a contextTitle over its size limit. */
+  private static String paddedInvalidObject(int totalBytes) {
+    String head = "{\"contextTitle\":\"" + "x".repeat(201) + "\"";
+    return head + " ".repeat(totalBytes - head.length() - 1) + "}";
+  }
+
   @Test
   @DisplayName("a body just under the cap reaches the JSON reader and bean validation")
   void bodyJustUnderCapIsNotRefusedByFilter() throws Exception {
@@ -98,7 +104,7 @@ class IntegrationApiRequestBodyLimitWebMvcTest {
         .perform(
             post("/api/v1/auth-attempts")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(paddedEmptyObject(CAP))
+                .content(paddedInvalidObject(CAP))
                 .with(apiKey()))
         .andExpect(status().isBadRequest())
         .andExpect(

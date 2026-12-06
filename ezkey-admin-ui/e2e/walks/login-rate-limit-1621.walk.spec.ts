@@ -44,6 +44,7 @@ for (const locale of ['en', 'fr'] as const) {
         body: JSON.stringify({
           authAttemptId: 42,
           expiresAt: new Date(Date.now() + 180_000).toISOString(),
+          challengeCode: 42,
           waiterSecret: 'waiter-secret',
           success: false,
           status: 'pending',

@@ -10,9 +10,6 @@
     <f:entry title="Integration secret" field="ezkeySecret">
       <f:password/>
     </f:entry>
-    <f:entry title="Require a challenge code" field="forceChallenge">
-      <f:checkbox default="true"/>
-    </f:entry>
   </f:section>
   <f:section title="Ezkey-enabled users">
     <f:entry title="Users" field="enabledUsers">

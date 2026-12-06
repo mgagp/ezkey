@@ -37,8 +37,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Service for partial update of enrollment metadata.
  *
  * <p>Implements PATCH semantics for enrollment metadata: enrollmentName, contactEmail, expiresAt,
- * authAttemptChallengeRequired, userIdentifier. Only active, non-revoked VERIFIED enrollments can
- * be updated, except contactEmail, which can also change while CREATED (#1206 step 5).
+ * userIdentifier. Only active, non-revoked VERIFIED enrollments can be updated, except
+ * contactEmail, which can also change while CREATED (#1206 step 5).
  *
  * <p><b>Constraints:</b>
  *
@@ -156,7 +156,6 @@ public class EnrollmentUpdateService {
     String previousContactEmail = enrollment.getContactEmail();
     String previousContactPhoneNumber = enrollment.getContactPhoneNumber();
     OffsetDateTime previousExpiresAt = enrollment.getExpiresAt();
-    Boolean previousChallengeRequired = enrollment.getAuthAttemptChallengeRequired();
     String previousUserIdentifier = enrollment.getUserIdentifier();
 
     // Validate and apply enrollmentName (uniqueness per integration for VERIFIED)
@@ -208,11 +207,6 @@ public class EnrollmentUpdateService {
       enrollment.setExpiresAt(null);
     }
 
-    // Apply authAttemptChallengeRequired
-    if (request.authAttemptChallengeRequired() != null) {
-      enrollment.setAuthAttemptChallengeRequired(request.authAttemptChallengeRequired());
-    }
-
     if (request.userIdentifier() != null) {
       String trimmed = request.userIdentifier().trim();
       enrollment.setUserIdentifier(trimmed.isEmpty() ? null : trimmed);
@@ -233,7 +227,6 @@ public class EnrollmentUpdateService {
             previousContactEmail,
             previousContactPhoneNumber,
             previousExpiresAt,
-            previousChallengeRequired,
             previousUserIdentifier,
             enrollment);
 
@@ -248,7 +241,6 @@ public class EnrollmentUpdateService {
       String previousContactEmail,
       String previousContactPhoneNumber,
       OffsetDateTime previousExpiresAt,
-      Boolean previousChallengeRequired,
       String previousUserIdentifier,
       Enrollment updated) {
 
@@ -284,14 +276,6 @@ public class EnrollmentUpdateService {
               previousExpiresAt != null ? previousExpiresAt.toString() : null,
               updated.getExpiresAt() != null ? updated.getExpiresAt().toString() : null));
     }
-    if (request.authAttemptChallengeRequired() != null
-        && !Objects.equals(previousChallengeRequired, updated.getAuthAttemptChallengeRequired())) {
-      changes.add(
-          AuditHelper.changeEntry(
-              "authAttemptChallengeRequired",
-              previousChallengeRequired,
-              updated.getAuthAttemptChallengeRequired()));
-    }
     if (request.userIdentifier() != null
         && !Objects.equals(previousUserIdentifier, updated.getUserIdentifier())) {
       changes.add(
@@ -318,7 +302,6 @@ public class EnrollmentUpdateService {
         || request.contactPhoneNumber() != null
         || request.expiresAt() != null
         || Boolean.TRUE.equals(request.clearExpiresAt())
-        || request.authAttemptChallengeRequired() != null
         || request.userIdentifier() != null;
   }
 

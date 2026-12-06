@@ -25,27 +25,27 @@ test('create by user identifier sends Basic auth, trimmed identifier and options
     body: { authAttemptId: 7, authAttemptChallenge: 42, timeoutSeconds: 60, expiresAt: '2026-01-01T00:00:00Z' },
   }));
   const client = new EzkeyIntegrationClient({ ...base, fetch });
-  const created = await client.createAuthAttemptByUserIdentifier('  alice ', { challengeRequested: true, ttlSeconds: 60 });
+  const created = await client.createAuthAttemptByUserIdentifier('  alice ', { ttlSeconds: 60 });
 
   assert.deepEqual(created, { authAttemptId: 7, authAttemptChallenge: 42, timeoutSeconds: 60, expiresAt: '2026-01-01T00:00:00Z' });
   const { url, init } = fetch.calls[0];
   assert.equal(url, 'http://ezkey.test:7080/api/v1/auth-attempts');
   assert.equal(init.method, 'POST');
   assert.equal(init.headers.Authorization, 'Basic ' + Buffer.from('ezkey_ikey_a:ezkey_skey_b').toString('base64'));
-  assert.deepEqual(JSON.parse(init.body), { userIdentifier: 'alice', challengeRequested: true, ttlSeconds: 60 });
+  assert.deepEqual(JSON.parse(init.body), { userIdentifier: 'alice', ttlSeconds: 60 });
 });
 
 test('a missing challenge is reported as null', async () => {
   const fetch = fakeFetch(() => ({ status: 201, body: { authAttemptId: 1, timeoutSeconds: 120, expiresAt: 'x' } }));
-  const created = await new EzkeyIntegrationClient({ ...base, fetch }).createAuthAttempt(5, { challengeRequested: false });
+  const created = await new EzkeyIntegrationClient({ ...base, fetch }).createAuthAttempt(5);
   assert.equal(created.authAttemptChallenge, null);
-  assert.deepEqual(JSON.parse(fetch.calls[0].init.body), { enrollmentId: 5, challengeRequested: false });
+  assert.deepEqual(JSON.parse(fetch.calls[0].init.body), { enrollmentId: 5 });
 });
 
 test('blank user identifier is refused before any call', async () => {
   const fetch = fakeFetch(() => ({ status: 201, body: {} }));
   const client = new EzkeyIntegrationClient({ ...base, fetch });
-  await assert.rejects(client.createAuthAttemptByUserIdentifier('   ', { challengeRequested: false }), /blank/);
+  await assert.rejects(client.createAuthAttemptByUserIdentifier('   '), /blank/);
   assert.equal(fetch.calls.length, 0);
 });
 
@@ -69,7 +69,7 @@ test('an RFC 9457 problem becomes an EzkeyIntegrationError', async () => {
     body: { type: 'https://ezkey.io/problems/auth-attempt-pending-exists', title: 'Conflict', detail: 'A live attempt exists' },
   }));
   const err = await new EzkeyIntegrationClient({ ...base, fetch })
-    .createAuthAttemptByUserIdentifier('alice', { challengeRequested: false })
+    .createAuthAttemptByUserIdentifier('alice')
     .catch((e) => e);
   assert.ok(err instanceof EzkeyIntegrationError);
   assert.equal(err.status, 409);

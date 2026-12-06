@@ -57,7 +57,7 @@ Illustrative captures often label enrollments using the familiar cryptographic r
 
 <<<ARTIFACT admin.enrollment_create response>>>
 
-In **create**, **`integrationId`** scopes issuance to exactly one integration record; **`name`** survives into signed payloads with integration-facing title strings; **`authAttemptChallengeRequired`** pins whether MFA attempts may escalate to auxiliary short challenges downstream.
+In **create**, **`integrationId`** scopes issuance to exactly one integration record; **`name`** survives into signed payloads with integration-facing title strings. Every MFA attempt carries a short challenge code.
 
 ---
 

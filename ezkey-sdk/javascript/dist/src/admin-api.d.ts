@@ -36,7 +36,7 @@ export declare class EzkeyAdminAPI {
     /**
      * Creates a new enrollment.
      */
-    createEnrollment(integrationId: number, name: string, challengeRequired: boolean): Promise<EnrollmentCreateResponseDto>;
+    createEnrollment(integrationId: number, name: string): Promise<EnrollmentCreateResponseDto>;
     /**
      * Gets all enrollments.
      */
@@ -55,7 +55,7 @@ export declare class EzkeyAdminAPI {
     /**
      * Creates a new authentication attempt.
      */
-    createAuthAttempt(enrollmentId: number, challengeRequested: boolean): Promise<AuthAttemptDto>;
+    createAuthAttempt(enrollmentId: number): Promise<AuthAttemptDto>;
     /**
      * Gets all authentication attempts.
      */

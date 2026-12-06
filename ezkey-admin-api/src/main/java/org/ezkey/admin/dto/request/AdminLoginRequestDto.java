@@ -26,8 +26,6 @@ import jakarta.validation.constraints.Size;
  * <p><b>License:</b> MIT
  *
  * @param username Administrator username for passwordless authentication
- * @param challengeRequested Request challenge verification on device (6-digit code)
- * @param nonBlocking Request immediate response with authAttemptId instead of blocking wait
  * @author Ezkey contributors
  * @since 2025
  */
@@ -39,22 +37,4 @@ public record AdminLoginRequestDto(
             requiredMode = RequiredMode.REQUIRED)
         @NotBlank(message = "Username is required")
         @Size(min = 3, max = 50, message = "Username must be between 3 and 50 characters")
-        String username,
-    @Schema(
-            description =
-                "Request challenge verification on device (6-digit code). When true, returns"
-                    + " authAttemptId and challengeCode for two-step flow",
-            example = "false",
-            requiredMode = RequiredMode.NOT_REQUIRED)
-        Boolean challengeRequested,
-    @Schema(
-            description =
-                "Request immediate response with authAttemptId and expiresAt instead of"
-                    + " blocking until device responds. Allows client to display countdown"
-                    + " timer and poll /passwordless-wait endpoint. When false (default),"
-                    + " blocking wait is used when no challenge is required (backward"
-                    + " compatible). This flag has no effect when challenge is required"
-                    + " (challenge flow is always non-blocking).",
-            example = "false",
-            requiredMode = RequiredMode.NOT_REQUIRED)
-        Boolean nonBlocking) {}
+        String username) {}

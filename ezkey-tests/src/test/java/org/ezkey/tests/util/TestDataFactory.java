@@ -102,12 +102,10 @@ public class TestDataFactory {
    *
    * @param integrationId Integration ID
    * @param name Enrollment name
-   * @param challengeRequired Whether challenge is required
    * @return Enrollment ID
    */
-  public Integer createEnrollment(Integer integrationId, String name, Boolean challengeRequired) {
-    return createEnrollment(
-        integrationId, name, challengeRequired, authTokenManager.getAdminToken());
+  public Integer createEnrollment(Integer integrationId, String name) {
+    return createEnrollment(integrationId, name, authTokenManager.getAdminToken());
   }
 
   /**
@@ -116,12 +114,10 @@ public class TestDataFactory {
    *
    * @param integrationId Integration ID
    * @param name Enrollment name
-   * @param challengeRequired Whether challenge is required
    * @param bearerToken Admin API bearer token
    * @return Enrollment ID
    */
-  public Integer createEnrollment(
-      Integer integrationId, String name, Boolean challengeRequired, String bearerToken) {
+  public Integer createEnrollment(Integer integrationId, String name, String bearerToken) {
     log.debug("Creating enrollment: {} for integration: {}", name, integrationId);
 
     RestAssuredTestConfig.configureForAdminApi(dockerStackConfig);
@@ -129,8 +125,6 @@ public class TestDataFactory {
     Map<String, Object> request = new HashMap<>();
     request.put("integrationId", integrationId);
     request.put("name", name);
-    request.put(
-        "authAttemptChallengeRequired", challengeRequired != null ? challengeRequired : false);
 
     Response response =
         given()
@@ -157,37 +151,53 @@ public class TestDataFactory {
    * @return Enrollment ID
    */
   public Integer createEnrollment(Integer integrationId) {
-    return createEnrollment(integrationId, "Test Device", false);
+    return createEnrollment(integrationId, "Test Device");
   }
 
   /**
    * Creates a test auth attempt via Admin API.
    *
    * @param enrollmentId Enrollment ID
-   * @param challengeRequested Whether challenge is requested
    * @return Auth attempt ID
    */
-  public Integer createAuthAttempt(Integer enrollmentId, Boolean challengeRequested) {
-    return createAuthAttempt(enrollmentId, challengeRequested, authTokenManager.getAdminToken());
+  public Integer createAuthAttempt(Integer enrollmentId) {
+    return createAuthAttempt(enrollmentId, authTokenManager.getAdminToken());
+  }
+
+  /**
+   * Reads the challenge code of an attempt, as the initiating screen would show it.
+   *
+   * @param authAttemptId Auth attempt ID
+   * @param bearerToken Admin API bearer token
+   * @return the code the device has to send with its response
+   */
+  public Integer readAuthAttemptChallenge(Integer authAttemptId, String bearerToken) {
+    RestAssuredTestConfig.configureForAdminApi(dockerStackConfig);
+    return given()
+        .header("Authorization", "Bearer " + bearerToken)
+        .when()
+        .get("/auth-attempts/" + authAttemptId)
+        .then()
+        .statusCode(200)
+        .extract()
+        .jsonPath()
+        .getInt("authAttemptChallenge");
   }
 
   /**
    * Creates a test auth attempt using an explicit admin bearer token.
    *
    * @param enrollmentId Enrollment ID
-   * @param challengeRequested Whether challenge is requested
    * @param bearerToken Admin API bearer token
    * @return Auth attempt ID
    */
-  public Integer createAuthAttempt(
-      Integer enrollmentId, Boolean challengeRequested, String bearerToken) {
+  public Integer createAuthAttempt(Integer enrollmentId, String bearerToken) {
     log.debug("Creating auth attempt for enrollment: {}", enrollmentId);
 
     RestAssuredTestConfig.configureForAdminApi(dockerStackConfig);
 
     Map<String, Object> request = new HashMap<>();
     request.put("enrollmentId", enrollmentId);
-    request.put("challengeRequested", challengeRequested != null ? challengeRequested : false);
 
     Response response =
         given()
@@ -205,16 +215,6 @@ public class TestDataFactory {
     log.debug("Created auth attempt with ID: {}", authAttemptId);
 
     return authAttemptId;
-  }
-
-  /**
-   * Creates a test auth attempt with default values.
-   *
-   * @param enrollmentId Enrollment ID
-   * @return Auth attempt ID
-   */
-  public Integer createAuthAttempt(Integer enrollmentId) {
-    return createAuthAttempt(enrollmentId, false);
   }
 
   /**

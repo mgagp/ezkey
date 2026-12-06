@@ -240,7 +240,7 @@ class EnrollmentControllerAdminEnrollmentTest {
     Authentication auth = signIn(AdminType.GLOBAL_ADMIN, null);
     EnrollmentUpdateRequestDto request =
         new EnrollmentUpdateRequestDto(
-            0L, null, "someone@example.com", null, null, null, null, null, null);
+            0L, null, "someone@example.com", null, null, null, null, null);
     when(accessControlService.canAccessEnrollment(auth, ENROLLMENT_ID)).thenReturn(true);
     when(enrollmentUpdateService.updateEnrollment(eq(ENROLLMENT_ID), any()))
         .thenThrow(new AdminEnrollmentOperationException("refused"));

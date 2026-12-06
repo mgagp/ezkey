@@ -123,7 +123,7 @@ Translate pending and respond DTOs between the Auth API and the mobile UI, produ
 |----------------|----------|-------|
 | `authAttemptId`, `authAttemptProofToken` | pending state | Verified via integration signature before displaying. |
 | `authAttemptProofTokenSignedByIntegration` | verification input | If verification fails, UI refuses to display context. |
-| `authAttemptChallengeRequired` | UI toggle | Shows challenge input when `true`. |
+| `authAttemptChallengeRequired` | UI toggle | Shows challenge input when `true` (every attempt since #1649). |
 | `contextTitle`, `contextMessage` | card header and body | Nullable. |
 | HTTP 204 | "no pending" UI | Same signed `deviceProofToken` may be reused until a pending claim happens. |
 

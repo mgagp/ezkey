@@ -227,13 +227,13 @@ Expected: 403 Forbidden
 # Test 2.1.3: API Key A peut créer un auth attempt pour Enrollment A
 POST /api/v1/auth-attempts
 Authorization: Bearer {apiKeyA_token}
-Body: { "enrollmentId": enrollmentId_A, "challengeRequired": false }
+Body: { "enrollmentId": enrollmentId_A }
 Expected: 201 Created
 
 # Test 2.1.4: API Key A ne peut PAS créer un auth attempt pour Enrollment B
 POST /api/v1/auth-attempts
 Authorization: Bearer {apiKeyA_token}
-Body: { "enrollmentId": enrollmentId_B, "challengeRequired": false }
+Body: { "enrollmentId": enrollmentId_B }
 Expected: 403 Forbidden
 ```
 
@@ -919,8 +919,7 @@ POST /api/v1/enrollments
 Authorization: Bearer {acmeAdmin_token}
 Body: {
   "integrationId": {integrationId},
-  "enrollmentName": "ACME User Enrollment",
-  "challengeRequired": false
+  "enrollmentName": "ACME User Enrollment"
 }
 Expected: 201 Created
 ```

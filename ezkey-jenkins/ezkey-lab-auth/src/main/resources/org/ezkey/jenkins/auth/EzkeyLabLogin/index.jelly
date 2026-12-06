@@ -16,14 +16,6 @@
               <input class="jenkins-input" type="text" id="username" name="username" autocomplete="username" required="true"/>
             </div>
           </div>
-          <j:if test="${!it.forceChallenge}">
-            <div class="jenkins-form-item">
-              <label>
-                <input type="checkbox" name="requireChallenge" value="true" data-testid="ezkey-require-challenge"/>
-                ${%requireChallenge}
-              </label>
-            </div>
-          </j:if>
           <button type="submit" class="jenkins-button jenkins-button--primary" data-testid="ezkey-lab-send">${%send}</button>
         </form>
         <p>

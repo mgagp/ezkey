@@ -22,7 +22,6 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -48,7 +47,6 @@ import org.ezkey.admin.config.AdminRateLimitProperties;
 import org.ezkey.admin.config.AdminRecoveryProperties;
 import org.ezkey.admin.config.AdminSecurityProperties;
 import org.ezkey.admin.config.TrustedProxyProperties;
-import org.ezkey.admin.dto.request.AdminLoginRequestDto;
 import org.ezkey.admin.dto.response.AdminLoginResponseDto;
 import org.ezkey.admin.exception.AdminAuthenticationExpiredException;
 import org.ezkey.admin.exception.AdminAuthenticationTimeoutException;
@@ -95,9 +93,9 @@ class AdminWaitCapMockMvcTest {
   private static final int PER_IP_CAP = 2;
   private static final String REAL_USERNAME = "real.admin";
   private static final String DECOY_USERNAME = "nobody.here";
-  private static final String BLOCKING_LOGIN = "{\"username\":\"%s\"}";
+  private static final String LOGIN_BODY = "{\"username\":\"%s\"}";
   private static final String WAIT_BODY =
-      "{\"authAttemptId\":%d,\"challengeCode\":null,\"waiterSecret\":\"secret-%d\"}";
+      "{\"authAttemptId\":%d,\"challengeCode\":42,\"waiterSecret\":\"secret-%d\"}";
 
   @Mock private AdminAuthService authService;
   @Mock private AdminProvisioningService provisioningService;
@@ -168,39 +166,6 @@ class AdminWaitCapMockMvcTest {
   }
 
   @Test
-  @DisplayName("beyond the global cap, a decoy and a real login get the same 429 after the floor")
-  void loginBeyondGlobalCapIsRefusedIdenticallyForDecoyAndRealAccount() throws Exception {
-    holdLoginsOpen();
-    List<Future<MockHttpServletResponse>> fillers = new ArrayList<>();
-    for (int i = 0; i < GLOBAL_CAP; i++) {
-      fillers.add(executor.submit(login("filler-" + i, "198.51.100." + i)));
-    }
-    assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
-    assertThat(limiter.inFlight()).isEqualTo(GLOBAL_CAP);
-
-    MockHttpServletResponse real = login(REAL_USERNAME, "203.0.113.10").call();
-    MockHttpServletResponse decoy = login(DECOY_USERNAME, "203.0.113.11").call();
-
-    assertThat(real.getStatus()).isEqualTo(429);
-    assertSameRefusal(real, decoy);
-    assertThat(real.getContentAsString())
-        .contains("rate-limit-exceeded")
-        .contains("/api/v1/admin/auth/login");
-    assertThat(floorPauses)
-        .as("both refusals waited out the login floor")
-        .containsExactly(250L, 250L);
-    verify(adminRepository, never()).findByUsername(REAL_USERNAME);
-    verify(adminRepository, never()).findByUsername(DECOY_USERNAME);
-    verify(authService, times(GLOBAL_CAP)).authenticate(any(), any());
-
-    release.countDown();
-    for (Future<MockHttpServletResponse> filler : fillers) {
-      assertThat(filler.get(5, TimeUnit.SECONDS).getStatus()).isEqualTo(408);
-    }
-    assertThat(limiter.inFlight()).as("timeouts freed every slot").isZero();
-  }
-
-  @Test
   @DisplayName("beyond the cap, passwordless-wait refuses a real and an unknown attempt alike")
   void passwordlessWaitBeyondCapIsRefusedBeforeTheAttemptLookup() throws Exception {
     holdWaitsOpen();
@@ -228,17 +193,17 @@ class AdminWaitCapMockMvcTest {
   @Test
   @DisplayName("one IP is capped below the global cap while another IP still gets a slot")
   void perIpCapRefusesOneSourceWithoutBlockingOthers() throws Exception {
-    holdLoginsOpen();
+    holdWaitsOpen();
     List<Future<MockHttpServletResponse>> held = new ArrayList<>();
-    held.add(executor.submit(login("a-0", "203.0.113.20")));
-    held.add(executor.submit(login("a-1", "203.0.113.20")));
-    held.add(executor.submit(login("b-0", "203.0.113.21")));
+    held.add(executor.submit(passwordlessWait(101, "203.0.113.20")));
+    held.add(executor.submit(passwordlessWait(102, "203.0.113.20")));
+    held.add(executor.submit(passwordlessWait(103, "203.0.113.21")));
     assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
 
     // IP A is at its own cap; the global cap (3) is also reached now
     assertThat(limiter.inFlight("203.0.113.20")).isEqualTo(PER_IP_CAP);
-    MockHttpServletResponse real = login(REAL_USERNAME, "203.0.113.20").call();
-    MockHttpServletResponse decoy = login(DECOY_USERNAME, "203.0.113.20").call();
+    MockHttpServletResponse real = passwordlessWait(55, "203.0.113.20").call();
+    MockHttpServletResponse decoy = passwordlessWait(999_999, "203.0.113.20").call();
     assertThat(real.getStatus()).isEqualTo(429);
     assertSameRefusal(real, decoy);
 
@@ -251,25 +216,19 @@ class AdminWaitCapMockMvcTest {
   }
 
   @Test
-  @DisplayName("a two-call login takes no slot, so it still answers while the cap is full")
-  void nonBlockingLoginIsNotCapped() throws Exception {
-    holdLoginsOpen();
+  @DisplayName("a login takes no slot, so it still answers while the wait cap is full")
+  void loginIsNotCapped() throws Exception {
+    holdWaitsOpen();
     for (int i = 0; i < GLOBAL_CAP; i++) {
-      executor.submit(login("filler-" + i, "198.51.100." + i));
+      executor.submit(passwordlessWait(100 + i, "198.51.100." + i));
     }
     assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
     AdminLoginResponseDto pending =
         AdminLoginResponseDto.pendingPasswordless(
-            7, null, REAL_USERNAME, "GLOBAL_ADMIN", "waiting", OffsetDateTime.now(), "secret");
-    doReturn(pending)
-        .when(authService)
-        .authenticate(argThat(r -> r != null && Boolean.TRUE.equals(r.nonBlocking())), any());
+            7, 42, null, null, "pending", OffsetDateTime.now(), "secret");
+    doReturn(pending).when(authService).authenticate(any(), any());
 
-    MockHttpServletResponse response =
-        perform(
-            "/api/v1/admin/auth/login",
-            "{\"username\":\"" + REAL_USERNAME + "\",\"nonBlocking\":true}",
-            "203.0.113.30");
+    MockHttpServletResponse response = login(REAL_USERNAME, "203.0.113.30").call();
 
     assertThat(response.getStatus()).isEqualTo(200);
     assertThat(limiter.inFlight()).isEqualTo(GLOBAL_CAP);
@@ -278,9 +237,10 @@ class AdminWaitCapMockMvcTest {
   @Test
   @DisplayName("a timeout, a cancel and an unexpected exception each free their slot")
   void slotIsReleasedOnTimeoutCancelAndException() throws Exception {
-    when(authService.authenticate(any(), any()))
-        .thenThrow(new AdminAuthenticationTimeoutException("timeout"));
-    assertThat(login(REAL_USERNAME, "203.0.113.40").call().getStatus()).isEqualTo(408);
+    doThrow(new AdminAuthenticationTimeoutException("timeout"))
+        .when(authService)
+        .waitForPasswordlessAuth(eq(54), any(), anyString());
+    assertThat(passwordlessWait(54, "203.0.113.40").call().getStatus()).isEqualTo(408);
     assertThat(limiter.inFlight()).as("after timeout").isZero();
 
     CountDownLatch cancelled = new CountDownLatch(1);
@@ -318,16 +278,6 @@ class AdminWaitCapMockMvcTest {
     assertThat(limiter.inFlight("203.0.113.40")).isZero();
   }
 
-  private void holdLoginsOpen() {
-    entered = new CountDownLatch(GLOBAL_CAP);
-    when(authService.authenticate(any(AdminLoginRequestDto.class), any()))
-        .thenAnswer(_ -> {
-          entered.countDown();
-          release.await(10, TimeUnit.SECONDS);
-          throw new AdminAuthenticationTimeoutException("timeout");
-        });
-  }
-
   private void holdWaitsOpen() {
     entered = new CountDownLatch(GLOBAL_CAP);
     when(authService.findAuditContextForAuthAttempt(anyInt())).thenReturn(Optional.empty());
@@ -340,7 +290,7 @@ class AdminWaitCapMockMvcTest {
   }
 
   private Callable<MockHttpServletResponse> login(String username, String clientIp) {
-    return () -> perform("/api/v1/admin/auth/login", BLOCKING_LOGIN.formatted(username), clientIp);
+    return () -> perform("/api/v1/admin/auth/login", LOGIN_BODY.formatted(username), clientIp);
   }
 
   private Callable<MockHttpServletResponse> passwordlessWait(int authAttemptId, String clientIp) {

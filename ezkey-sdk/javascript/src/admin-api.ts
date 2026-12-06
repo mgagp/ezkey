@@ -119,12 +119,11 @@ export class EzkeyAdminAPI {
   /**
    * Creates a new enrollment.
    */
-  async createEnrollment(integrationId: number, name: string, challengeRequired: boolean): Promise<EnrollmentCreateResponseDto> {
+  async createEnrollment(integrationId: number, name: string): Promise<EnrollmentCreateResponseDto> {
     try {
       const request: EnrollmentCreateRequestDto = {
         integrationId,
-        name,
-        authAttemptChallengeRequired: challengeRequired
+        name
       };
 
       return await this.enrollmentsApi.create1({ enrollmentCreateRequestDto: request });
@@ -175,11 +174,10 @@ export class EzkeyAdminAPI {
   /**
    * Creates a new authentication attempt.
    */
-  async createAuthAttempt(enrollmentId: number, challengeRequested: boolean): Promise<AuthAttemptDto> {
+  async createAuthAttempt(enrollmentId: number): Promise<AuthAttemptDto> {
     try {
       const request: AuthAttemptCreateRequestDto = {
-        enrollmentId,
-        challengeRequested
+        enrollmentId
       };
 
       // Generator 7.9.0 types the create response as object; runtime payload is AuthAttemptDto.

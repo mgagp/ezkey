@@ -121,7 +121,7 @@ count_cancels() {
 }
 
 # --- Case A: multitry sshd — F9 recreates (Match forgotten) ---
-# Runs with connector default challenge_requested=true (#995); autoenter
+# The autoenter helper
 # answers latest prompt (ok then challenge Enter) so each MaxAuthTries round
 # can create again after REJECTED.
 start_stub rejected

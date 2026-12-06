@@ -58,7 +58,7 @@ public class AuthAttemptSupersessionTest extends AbstractSecurityTest {
       Integer enrollmentId = createVerifiedEnrollment(integrationId, adminToken);
 
       // Step 1: Create first auth attempt
-      Integer attempt1Id = testDataFactory.createAuthAttempt(enrollmentId, false);
+      Integer attempt1Id = testDataFactory.createAuthAttempt(enrollmentId);
 
       // Verify attempt 1 is initially PENDING
       String status1 =
@@ -73,7 +73,7 @@ public class AuthAttemptSupersessionTest extends AbstractSecurityTest {
         Thread.sleep(100);
       } catch (InterruptedException e) {
       }
-      Integer attempt2Id = testDataFactory.createAuthAttempt(enrollmentId, false);
+      Integer attempt2Id = testDataFactory.createAuthAttempt(enrollmentId);
 
       // Step 3: Probe Database to verify supersession
 
@@ -101,7 +101,7 @@ public class AuthAttemptSupersessionTest extends AbstractSecurityTest {
 
   private Integer createVerifiedEnrollment(Integer integrationId, String adminToken) {
     Integer enrollmentId =
-        testDataFactory.createEnrollment(integrationId, "Supersession Test Device", false);
+        testDataFactory.createEnrollment(integrationId, "Supersession Test Device");
 
     Response enrollmentResponse =
         given()

@@ -576,7 +576,7 @@ export class AdministratorProvisioningApi extends runtime.BaseAPI {
     }
 
     /**
-     * Partial update of administrator profile (firstName, lastName, email, challengeRequired). GlobalAdmin can update any admin. TenantAdmin can update admins in their tenant. Admins can update their own profile. Include version for optimistic locking.
+     * Partial update of administrator profile (firstName, lastName, email, phoneNumber). GlobalAdmin can update any admin. TenantAdmin can update admins in their tenant. Admins can update their own profile. Include version for optimistic locking.
      * Update administrator profile
      */
     async updateAdminRaw(requestParameters: UpdateAdminRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<AdminResponseDto>> {
@@ -620,7 +620,7 @@ export class AdministratorProvisioningApi extends runtime.BaseAPI {
     }
 
     /**
-     * Partial update of administrator profile (firstName, lastName, email, challengeRequired). GlobalAdmin can update any admin. TenantAdmin can update admins in their tenant. Admins can update their own profile. Include version for optimistic locking.
+     * Partial update of administrator profile (firstName, lastName, email, phoneNumber). GlobalAdmin can update any admin. TenantAdmin can update admins in their tenant. Admins can update their own profile. Include version for optimistic locking.
      * Update administrator profile
      */
     async updateAdmin(requestParameters: UpdateAdminRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<AdminResponseDto> {

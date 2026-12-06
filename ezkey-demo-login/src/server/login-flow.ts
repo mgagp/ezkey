@@ -33,7 +33,7 @@ export class LoginError extends Error {
 
 export interface LoginStarted {
   loginId: string;
-  challengeCode: number | null;
+  challengeCode: number;
   expiresAt: string;
   timeoutSeconds: number;
 }
@@ -78,7 +78,7 @@ export class LoginFlow {
     return this.ezkey != null;
   }
 
-  async start(rawUsername: unknown, challengeRequested: boolean): Promise<LoginStarted> {
+  async start(rawUsername: unknown): Promise<LoginStarted> {
     const username = typeof rawUsername === 'string' ? rawUsername.trim() : '';
     if (!username || username.length > USERNAME_MAX) throw new LoginError('invalid-request', 400);
 
@@ -99,11 +99,18 @@ export class LoginFlow {
     let created;
     try {
       created = await this.ezkey.createAuthAttemptByUserIdentifier(user.ezkeyUserIdentifier, {
-        challengeRequested,
         ttlSeconds: this.ttlSeconds,
       });
     } catch (err) {
       throw mapEzkeyError(err, 'create', user.username);
+    }
+
+    // Every attempt carries a code (#1649). Without one the person cannot approve: withdraw and fail.
+    const challengeCode = created.authAttemptChallenge;
+    if (challengeCode == null) {
+      log.warn('login_without_challenge', { user: user.username, authAttemptId: created.authAttemptId });
+      await this.ezkey.cancelAuthAttempt(created.authAttemptId).catch(() => undefined);
+      throw new LoginError('unexpected', 500);
     }
 
     const loginId = randomBytes(24).toString('base64url');
@@ -117,7 +124,7 @@ export class LoginFlow {
     log.info('login_started', { user: user.username, authAttemptId: created.authAttemptId });
     return {
       loginId,
-      challengeCode: created.authAttemptChallenge,
+      challengeCode,
       expiresAt: new Date(expiresAtMs).toISOString(),
       timeoutSeconds: created.timeoutSeconds,
     };

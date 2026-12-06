@@ -15,16 +15,6 @@ int ezkey_challenge_in_range(long challenge) {
   return challenge >= 0 && challenge <= 99;
 }
 
-int ezkey_prewait_prompt_mode(int challenge_requested, long challenge) {
-  if (ezkey_challenge_in_range(challenge)) {
-    return 1;
-  }
-  if (challenge_requested) {
-    return -1;
-  }
-  return 0;
-}
-
 int ezkey_challenge_display_ok(int pam_prompt_rc) {
   return pam_prompt_rc == PAM_SUCCESS;
 }

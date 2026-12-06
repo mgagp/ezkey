@@ -77,8 +77,7 @@ class EzkeyDemo {
             console.log(`✓ Created integration with ID: ${integration.id}\n`);
             // Step 2: Create Enrollment
             console.log('Step 2: Creating enrollment...');
-            const enrollment = await this.client.admin().createEnrollment(integration.id, 'Demo Device', true // Challenge required
-            );
+            const enrollment = await this.client.admin().createEnrollment(integration.id, 'Demo Device');
             console.log(`✓ Created enrollment with ID: ${enrollment.enrollmentId}`);
             console.log(`✓ Enrollment challenge: ${enrollment.enrollmentChallenge}\n`);
             const enrollmentProofToken = await this.askQuestion('Paste enrollmentProofToken from the Admin UI QR / enrollment details: ');
@@ -100,8 +99,7 @@ class EzkeyDemo {
             console.log(`✓ Verified enrollment, active: ${verifyResponse.active}\n`);
             // Step 4: Create Authorization Attempt
             console.log('Step 4: Creating authorization attempt...');
-            const authAttempt = await this.client.admin().createAuthAttempt(enrollment.enrollmentId, true // Challenge requested
-            );
+            const authAttempt = await this.client.admin().createAuthAttempt(enrollment.enrollmentId);
             console.log(`✓ Created auth attempt with ID: ${authAttempt.authAttemptId}\n`);
             // Step 5: Check for Pending Authorization Attempts (Device Side)
             console.log('Step 5: Checking for pending authorization attempts...');
@@ -119,7 +117,7 @@ class EzkeyDemo {
                 // Sign the auth attempt proof token
                 const authProofTokenSigned = this.signData(pendingAuth.authAttemptProofToken, deviceKeys.privateKey);
                 // Respond to auth attempt
-                const respondResponse = await this.client.auth().respondToAuth(pendingAuth.authAttemptId, authProofTokenSigned, shouldAccept, shouldAccept ? 123456 : undefined // Challenge response if accepting
+                const respondResponse = await this.client.auth().respondToAuth(pendingAuth.authAttemptId, authProofTokenSigned, shouldAccept, shouldAccept ? authAttempt.authAttemptChallenge : undefined // Code the user reads on screen
                 );
                 console.log(`✓ Auth response sent: ${respondResponse.authAttemptResult}`);
                 console.log(`  Message: ${respondResponse.authAttemptMessage}\n`);

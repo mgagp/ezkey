@@ -44,8 +44,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * <ul>
  *   <li><b>enrollmentChallenge:</b> Challenge value for enrollment verification
  *   <li><b>enrollmentProofToken:</b> Unique code for enrollment verification
- *   <li><b>authAttemptChallengeRequired:</b> Flag indicating if authentication attempts require
- *       challenge
  * </ul>
  *
  * <p><b>Security Note:</b> This DTO carries only the crypto material an operator needs (#1180). The
@@ -66,7 +64,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param enrollmentChallenge Challenge value for enrollment verification; null unless CREATED or
  *     BOUND
  * @param enrollmentProofToken Bind secret for the QR / manual channel; null unless CREATED
- * @param authAttemptChallengeRequired Flag indicating if authentication attempts require challenge
  * @param verifiedAt When enrollment was verified (device completed binding)
  * @param expiresAt Optional expiration for pending enrollment (null = no expiration)
  * @param createdByAdminId Admin who created this enrollment (null when via API key)
@@ -128,10 +125,6 @@ public record EnrollmentResponseDto(
                 "Enrollment bind secret for the QR / manual channel; returned only while the"
                     + " enrollment is CREATED, null otherwise")
         String enrollmentProofToken,
-    @Schema(
-            description = "Flag indicating if authentication attempts require challenge",
-            example = "false")
-        Boolean authAttemptChallengeRequired,
     @Schema(
             description =
                 "Client-reported device private key storage tier at verify (NONE, STANDARD,"
@@ -243,7 +236,6 @@ public record EnrollmentResponseDto(
         enrollmentActive,
         enrollmentChallenge,
         enrollmentProofToken,
-        authAttemptChallengeRequired,
         devicePrivateKeyStorageTier,
         verifiedAt,
         expiresAt,
@@ -293,8 +285,6 @@ public record EnrollmentResponseDto(
         + (enrollmentChallenge != null ? "[PROTECTED]" : "null")
         + ", enrollmentProofToken="
         + (enrollmentProofToken != null ? "[PROTECTED]" : "null")
-        + ", authAttemptChallengeRequired="
-        + authAttemptChallengeRequired
         + ", devicePrivateKeyStorageTier="
         + devicePrivateKeyStorageTier
         + ", verifiedAt="

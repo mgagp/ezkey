@@ -346,7 +346,6 @@ class AuthAttemptPendingPolicyTest {
     enrollment.setIntegrationId(9);
     enrollment.setActive(true);
     enrollment.setStatus(EnrollmentStatus.VERIFIED);
-    enrollment.setAuthAttemptChallengeRequired(false);
     return enrollment;
   }
 
@@ -371,7 +370,6 @@ class AuthAttemptPendingPolicyTest {
   private static AuthAttemptCreateRequest request() {
     AuthAttemptCreateRequest request = new AuthAttemptCreateRequest();
     request.setEnrollmentId(1);
-    request.setChallengeRequested(false);
     return request;
   }
 }

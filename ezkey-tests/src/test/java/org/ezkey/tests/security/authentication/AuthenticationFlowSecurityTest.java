@@ -139,7 +139,8 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
 
       // Step 1: Create auth attempt via Admin API
       configureForAdminApi(dockerStackConfig);
-      Integer authAttemptId = testDataFactory.createAuthAttempt(enrollmentId, false);
+      Integer authAttemptId = testDataFactory.createAuthAttempt(enrollmentId);
+      Integer attemptCode = testDataFactory.readAuthAttemptChallenge(authAttemptId, adminToken);
 
       // Step 2: Get pending auth attempt via Auth API
       // Generate device proof token and sign it (required for pending request)
@@ -186,6 +187,7 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
       respondRequest.put("authAttemptId", authAttemptId);
       respondRequest.put("authAttemptAccepted", true);
       respondRequest.put("authAttemptProofTokenSignedByDevice", authSignature);
+      respondRequest.put("authAttemptChallengeResponse", attemptCode);
 
       Response respondResponse =
           given()
@@ -293,7 +295,7 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
           .statusCode(200);
 
       configureForAdminApi(dockerStackConfig);
-      Integer authAttemptId = testDataFactory.createAuthAttempt(enrollmentId, false);
+      Integer authAttemptId = testDataFactory.createAuthAttempt(enrollmentId);
 
       Response response =
           given()
@@ -323,7 +325,6 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
       configureForAdminApi(dockerStackConfig);
 
       Map<String, Object> request = new HashMap<>();
-      request.put("challengeRequested", false);
 
       Response response =
           given()
@@ -362,7 +363,6 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
           testDataFactory.createApiKeyForIntegration(integrationId, adminToken);
 
       Map<String, Object> request = new HashMap<>();
-      request.put("challengeRequested", false);
 
       configureForIntegrationApi(dockerStackConfig);
       Response response =
@@ -398,7 +398,7 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
 
       Integer integrationId = testDataFactory.createIntegration();
       VerifiedEnrollmentFixture fixture = createVerifiedEnrollment(integrationId, adminToken);
-      testDataFactory.createAuthAttempt(fixture.enrollmentId(), false);
+      testDataFactory.createAuthAttempt(fixture.enrollmentId());
 
       String deviceProofToken = cryptoApiClient.generateProofToken();
       String invalidSignature =
@@ -455,7 +455,7 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
           createVerifiedEnrollment(integrationId, adminToken, "Owner Device " + suffix);
       VerifiedEnrollmentFixture otherDevice =
           createVerifiedEnrollment(integrationId, adminToken, "Other Device " + suffix);
-      Integer authAttemptId = testDataFactory.createAuthAttempt(owner.enrollmentId(), false);
+      Integer authAttemptId = testDataFactory.createAuthAttempt(owner.enrollmentId());
       PendingAttemptFixture pendingAttempt = claimPendingAttempt(owner, authAttemptId);
 
       // Device B signs A's proof token with B's private key — fails ownership vs A's public key.
@@ -553,7 +553,7 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
         createVerifiedEnrollment(integrationId, adminToken, "Owner RL " + suffix);
     VerifiedEnrollmentFixture otherDevice =
         createVerifiedEnrollment(integrationId, adminToken, "Other RL " + suffix);
-    Integer authAttemptId = testDataFactory.createAuthAttempt(owner.enrollmentId(), false);
+    Integer authAttemptId = testDataFactory.createAuthAttempt(owner.enrollmentId());
     PendingAttemptFixture pendingAttempt = claimPendingAttempt(owner, authAttemptId);
 
     String foreignSignature =
@@ -606,6 +606,10 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
     aRequest.put("authAttemptId", authAttemptId);
     aRequest.put("authAttemptAccepted", true);
     aRequest.put("authAttemptProofTokenSignedByDevice", ownerSignature);
+    aRequest.put(
+        "authAttemptChallengeResponse",
+        testDataFactory.readAuthAttemptChallenge(authAttemptId, adminToken));
+    configureForAuthApi(dockerStackConfig);
 
     Response aResponse =
         given()
@@ -699,7 +703,7 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
 
       Integer integrationId = testDataFactory.createIntegration();
       VerifiedEnrollmentFixture fixture = createVerifiedEnrollment(integrationId, adminToken);
-      Integer authAttemptId = testDataFactory.createAuthAttempt(fixture.enrollmentId(), false);
+      Integer authAttemptId = testDataFactory.createAuthAttempt(fixture.enrollmentId());
       PendingAttemptFixture pendingAttempt = claimPendingAttempt(fixture, authAttemptId);
 
       String invalidRespondSignature =
@@ -796,7 +800,7 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
 
       Integer integrationId = testDataFactory.createIntegration();
       VerifiedEnrollmentFixture fixture = createVerifiedEnrollment(integrationId, adminToken);
-      Integer authAttemptId = testDataFactory.createAuthAttempt(fixture.enrollmentId(), false);
+      Integer authAttemptId = testDataFactory.createAuthAttempt(fixture.enrollmentId());
       PendingAttemptFixture pendingAttempt = claimPendingAttempt(fixture, authAttemptId);
 
       boolean updated =
@@ -849,7 +853,7 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
 
       Integer integrationId = testDataFactory.createIntegration();
       VerifiedEnrollmentFixture owner = createVerifiedEnrollment(integrationId, adminToken);
-      Integer authAttemptId = testDataFactory.createAuthAttempt(owner.enrollmentId(), false);
+      Integer authAttemptId = testDataFactory.createAuthAttempt(owner.enrollmentId());
       PendingAttemptFixture pendingAttempt = claimPendingAttempt(owner, authAttemptId);
 
       boolean updated =
@@ -919,7 +923,9 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
       try {
         for (int round = 0; round < rounds; round++) {
           configureForAdminApi(dockerStackConfig);
-          Integer authAttemptId = testDataFactory.createAuthAttempt(fixture.enrollmentId(), false);
+          Integer authAttemptId = testDataFactory.createAuthAttempt(fixture.enrollmentId());
+          Integer challengeCode =
+              testDataFactory.readAuthAttemptChallenge(authAttemptId, adminToken);
           PendingAttemptFixture pending = claimPendingAttempt(fixture, authAttemptId);
           String signature =
               cryptoApiClient.signData(
@@ -935,6 +941,8 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
                           "{\"authAttemptId\":"
                               + authAttemptId
                               + ",\"authAttemptAccepted\":true"
+                              + ",\"authAttemptChallengeResponse\":"
+                              + challengeCode
                               + ",\"authAttemptProofTokenSignedByDevice\":\""
                               + signature
                               + "\"}"))
@@ -975,7 +983,7 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
 
   private VerifiedEnrollmentFixture createVerifiedEnrollment(
       Integer integrationId, String adminToken, String enrollmentName) {
-    Integer enrollmentId = testDataFactory.createEnrollment(integrationId, enrollmentName, false);
+    Integer enrollmentId = testDataFactory.createEnrollment(integrationId, enrollmentName);
 
     Response enrollmentResponse =
         given()

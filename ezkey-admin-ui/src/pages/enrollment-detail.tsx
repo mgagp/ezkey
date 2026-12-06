@@ -131,9 +131,6 @@ function TestAuthDialog({
 
   const { sessionDemoOn } = useDemoModeSession();
   const [step, setStep] = useState<Step>('configure');
-  const [challengeRequested, setChallengeRequested] = useState(
-    enrollment.authAttemptChallengeRequired ?? false,
-  );
   const [contextTitle, setContextTitle] = useState('');
   const [contextMessage, setContextMessage] = useState('');
   const [createdAttempt, setCreatedAttempt] = useState<AuthAttemptCreateResponse | null>(null);
@@ -199,7 +196,6 @@ function TestAuthDialog({
 
   const resetState = () => {
     setStep('configure');
-    setChallengeRequested(enrollment.authAttemptChallengeRequired ?? false);
     setContextTitle('');
     setContextMessage('');
     setCreatedAttempt(null);
@@ -220,21 +216,6 @@ function TestAuthDialog({
           <p className="text-sm text-fg">
             {t('testAuth.intro', { name: enrollment.enrollmentName })}
           </p>
-
-          <label className="flex items-start gap-3 cursor-pointer select-none p-3 border-2 border-fg/20 hover:border-fg/40 transition-colors">
-            <input
-              type="checkbox"
-              className="mt-0.5 size-4 accent-accent"
-              checked={challengeRequested}
-              onChange={(e) => setChallengeRequested(e.target.checked)}
-            />
-            <div>
-              <p className="text-sm font-bold">{t('testAuth.requestChallenge')}</p>
-              <p className="text-xs text-fg-muted mt-0.5">
-                {t('testAuth.challengeHint')}
-              </p>
-            </div>
-          </label>
 
           <div className="space-y-2 border-2 border-fg/20 p-3">
             <p className="text-xs font-bold uppercase tracking-wider text-fg-muted">
@@ -302,7 +283,6 @@ function TestAuthDialog({
               onClick={() => {
                 const data: AuthAttemptCreateRequestDto = {
                   enrollmentId: enrollment.enrollmentId,
-                  challengeRequested,
                 };
                 if (contextTitle.trim()) data.contextTitle = contextTitle.trim();
                 if (contextMessage.trim()) data.contextMessage = contextMessage.trim();
@@ -454,7 +434,6 @@ export default function EnrollmentDetailPage() {
   const [editEmail, setEditEmail] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editUserId, setEditUserId] = useState('');
-  const [editChallenge, setEditChallenge] = useState(false);
   const [editExpiresLocal, setEditExpiresLocal] = useState('');
   const [editClearEmail, setEditClearEmail] = useState(false);
   const [editClearExpires, setEditClearExpires] = useState(false);
@@ -532,7 +511,6 @@ export default function EnrollmentDetailPage() {
     setEditEmail(enrollment.contactEmail ?? '');
     setEditPhone(enrollment.contactPhoneNumber ?? '');
     setEditUserId(enrollment.userIdentifier ?? '');
-    setEditChallenge(Boolean(enrollment.authAttemptChallengeRequired));
     setEditExpiresLocal(isoToDatetimeLocal(enrollment.expiresAt));
     setEditClearEmail(false);
     setEditClearExpires(false);
@@ -563,7 +541,6 @@ export default function EnrollmentDetailPage() {
     const data: EnrollmentUpdateRequestDto = {
       version: enrollment.version,
       enrollmentName: name,
-      authAttemptChallengeRequired: editChallenge,
       userIdentifier: editUserId.trim(),
     };
     // #1313: never send a contact email for an administrator's enrollment (the API answers 409).
@@ -792,11 +769,6 @@ export default function EnrollmentDetailPage() {
                       )}
                     </InfoRow>
                   )}
-                  <InfoRow label={t('detail.infoChallenge')}>
-                    <Badge variant={enrollment.authAttemptChallengeRequired ? 'warning' : 'muted'}>
-                      {enrollment.authAttemptChallengeRequired ? t('detail.challengeRequired') : t('detail.challengeNotRequired')}
-                    </Badge>
-                  </InfoRow>
                   {showsContactEmail(enrollment) && (
                     <InfoRow label={t('detail.infoContactEmail')}>
                       <span className="text-fg-muted">{enrollment.contactEmail ?? '—'}</span>
@@ -1337,27 +1309,6 @@ export default function EnrollmentDetailPage() {
             {editPhone.trim() !== '' && !isPhoneNumberInputValid(editPhone) && (
               <p className="text-xs text-error">{t('validation.invalidPhone')}</p>
             )}
-          </div>
-          <div className="p-3 border-2 border-fg/20">
-            <label className="flex items-start gap-3 cursor-pointer select-none">
-              <input
-                id="edit-challenge"
-                type="checkbox"
-                className="mt-0.5 size-4 accent-accent"
-                checked={editChallenge}
-                onChange={(e) => setEditChallenge(e.target.checked)}
-                aria-describedby="edit-challenge-help"
-              />
-              <span className="text-sm font-bold">{t('detail.editChallengeRequired')}</span>
-            </label>
-            {/* Outside the label: reading or selecting the help must not flip the setting. */}
-            <p
-              id="edit-challenge-help"
-              data-testid="enrollment-challenge-help"
-              className="pl-7 text-xs text-fg-muted mt-0.5 leading-relaxed"
-            >
-              {t('create.challengeRequiredHelp')}
-            </p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="edit-expires">{t('detail.editExpiresAt')}</Label>

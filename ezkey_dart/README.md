@@ -41,7 +41,7 @@ results. This package is the phone side of that protocol.
 | Enrollment proof token | Secret bearer string identifying the enrollment. It comes from the QR code and stays valid for the enrollment's life. **Secret.** |
 | Enrollment challenge | Number (6 digits) shown to the user out of band (Admin UI, e-mail, …) and typed into the phone to finish enrollment. **Not** in the QR code. |
 | Auth attempt | One login / approval request. Identified by `authAttemptId` (int); carries a secret `authAttemptProofToken`. |
-| Auth-attempt challenge | Optional number displayed by the integrating application. When `challengeRequired` is true the user must type it on the phone to approve (protects against "push fatigue" approvals). |
+| Auth-attempt challenge | Number displayed by the integrating application, on every attempt. The user types it on the phone to approve (protects against "push fatigue" approvals). |
 | Device proof token | Fresh random string the phone signs on every `pending` call (proof of key possession). |
 
 ---
@@ -119,9 +119,9 @@ Server rules you must design the UI around:
 
 ```text
 Integrating app          Integration API        Auth API                 Phone (this SDK)
-  |-- create attempt -->| (ttlSeconds 15..120, optional title/message, challengeRequested)
+  |-- create attempt -->| (ttlSeconds 15..120, optional title/message)
   |<- id, challenge, expiresAt                  |                              |
-  |  shows challenge code to the user (if any)  |                              |
+  |  shows the challenge code to the user       |                              |
   |-- wait (long poll) >|                       |<-- POST /auth-attempts/pending (signed fresh device proof token)
   |                     |                       |--- 200 attempt (signed) / 204 none ------>|
   |                     |                       |                              | verify signature, show prompt
@@ -446,19 +446,18 @@ What it does:
 
 The suite logs into the Admin API **through the SDK itself**: it approves the admin's own
 passwordless login with the imported Demo Device key. It then provisions a throwaway integration
-(`dart-e2e-<tag>`), an API key and invitations, and runs 22 cases. Each prints `PASS` / `FAIL` /
+(`dart-e2e-<tag>`), an API key and invitations, and runs 21 cases. Each prints `PASS` / `FAIL` /
 `SKIP`; the exit code is non-zero on any failure.
 
 - Oracle parity: 7 canonical payload types vs the server's crypto-api `/payload-helper`, with NFD input,
   plus ECDSA / Ed25519 signature interop.
 - Admin passwordless login via the SDK.
-- Enrollment: plain, challenge-required, `TENANT_ADMIN` onboarding (system integration), wrong
+- Enrollment: plain, `TENANT_ADMIN` onboarding (system integration), wrong
   challenge (invitation burnt), rebind refused.
 - Instance-info, empty pending, device proof token single-use after a claim.
 - Approve with NFC context (integration sees ACCEPTED), deny (REJECTED), second decision
   (refused locally by the decision lock; a copy of the attempt gets the server's conflict).
-- Challenge: local refusal without a code, wrong code (FAILED / INVALID), right code (ACCEPTED),
-  per-attempt `challengeRequested`.
+- Challenge: local refusal without a code, wrong code (FAILED / INVALID), right code (ACCEPTED).
 - Cancel after claim (conflict), cancel before claim (nothing delivered), supersede.
 - Expiry (TTL 15 s, ~17 s wait).
 - CLI subprocess: `ezkey_dart enroll` + `check --wait --decide approve`, then empty `check`

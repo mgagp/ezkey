@@ -85,12 +85,10 @@ class AdminAuthServiceDecoyPostgresTest {
   void decoyIdComesFromSameSequence() {
     String username = seedGlobalAdmin();
 
-    AdminLoginResponseDto real =
-        authService.authenticate(new AdminLoginRequestDto(username, false, true));
+    AdminLoginResponseDto real = authService.authenticate(new AdminLoginRequestDto(username));
     AdminLoginResponseDto decoy =
-        authService.authenticate(new AdminLoginRequestDto("no-such-admin", false, true));
-    AdminLoginResponseDto nextReal =
-        authService.authenticate(new AdminLoginRequestDto(username, false, true));
+        authService.authenticate(new AdminLoginRequestDto("no-such-admin"));
+    AdminLoginResponseDto nextReal = authService.authenticate(new AdminLoginRequestDto(username));
 
     assertThat(decoy.authAttemptId()).isEqualTo(real.authAttemptId() + 1);
     assertThat(nextReal.authAttemptId()).isEqualTo(decoy.authAttemptId() + 1);
@@ -129,7 +127,6 @@ class AdminAuthServiceDecoyPostgresTest {
       enrollment.setIntegrationPrivateKey("integration-private");
       enrollment.setIntegrationPublicKey("integration-public");
       enrollment.setDevicePublicKey("device-public");
-      enrollment.setAuthAttemptChallengeRequired(false);
       enrollment.setCreatedAt(now);
       enrollment.setVerifiedAt(now);
       enrollment = enrollmentRepository.saveAndFlush(enrollment);

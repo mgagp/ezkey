@@ -147,24 +147,22 @@ Credentials-plugin secret migration deferred (not cheap).
 1. From a clean-start Ezkey stack + Demo Device + Jenkins lab up:
    ```bash
    cd ezkey-jenkins
-   ./scripts/m5-provision-lab-integration.sh   # matrix B seed (challenge required)
-   # Case A: EZKEY_JENKINS_ENROLLMENT_CHALLENGE_REQUIRED=false ./scripts/m5-provision-lab-integration.sh
+   ./scripts/m5-provision-lab-integration.sh   # dedicated lab seed
    source .ezkey/m5-integration.env
    ./scripts/build-auth-plugin.sh              # Docker JDK 21 — no local Maven/JDK
-   ./scripts/configure-mock-auth.sh            # forceChallenge defaults to true; set EZKEY_JENKINS_ENABLED_USERS
-   ./scripts/m4-live-demo.sh approve           # or deny (matrix B with default seed)
+   ./scripts/configure-mock-auth.sh            # set EZKEY_JENKINS_ENABLED_USERS
+   ./scripts/m4-live-demo.sh approve           # or deny
    ./scripts/m6-live-passwordless.sh wrong-code
-   ./scripts/m5-live-no-challenge.sh           # matrix A without re-provision (also sets forceChallenge false)
    ```
 2. Admin login during provision uses system enrollment `#1` (`admin.docker`) only for a token —
    Jenkins sign-in uses the new enrollment id written to the env file (not enrollment `#1`).
 3. UI states on `/ezkey-login/`: **confirm** → **challenge** + **waiting** → **approved** /
    **denied** / **expired** / **cancelled** (`data-ezkey-lab-state` on each page).
-4. Challenge matrix A/B/C/D: [`DESIGN.md`](DESIGN.md). Credentials-plugin migration remains deferred.
+4. Credentials-plugin migration remains deferred.
 
 ## 11. M6 — passwordless credibility
 
-`configure-mock-auth.sh` enables `labuser` by default and requires a challenge code.
+`configure-mock-auth.sh` enables `labuser` by default. Every sign-in carries a challenge code.
 Only that user receives a push. A mistyped code (`m6-live-passwordless.sh wrong-code`)
 must leave Jenkins anonymous. JCasC key is `ezkey` under `jenkins.securityRealm`.
 

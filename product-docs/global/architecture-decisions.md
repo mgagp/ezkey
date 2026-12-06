@@ -1466,8 +1466,9 @@ code and to each case observed in the field, one at a time. Existing code is not
 - **Scope:** global (Auth API pending and respond, attempt creation in core, Admin API sign-in,
   Integration API create, mobile app, Demo Device, SDKs, connectors).
 - **Owners:** Platform architecture, Mobile, Auth API.
-- **Implementation status:** decided; phases 1 to 5 of #1646 pending (each phase PR updates this
-  line).
+- **Implementation status:** phase 1 (#1648, mandatory code on admin sign-in, blocking login
+  removed) and phase 2 (#1649, every attempt carries a code, optional flags removed) implemented;
+  phases 3 to 5 of #1646 pending (each phase PR updates this line).
 
 ### Context
 

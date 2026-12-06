@@ -169,7 +169,6 @@ docker exec "${CONTAINER}" sh -c \
   "sed -i 's/^lab_http=.*/lab_http=true/' '${CONF}'; \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=1/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'; \
    : > /var/log/ezkey-pam/debug.err"
@@ -207,7 +206,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=200/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 before="$(docker exec "${CONTAINER}" sh -c \
@@ -249,7 +247,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=30/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 reset_case_debug "941_before_wait"
@@ -301,6 +298,14 @@ else
   docker exec "${CONTAINER}" cat "${STUB_REQ_LOG}" 2>/dev/null | tee -a "${PROOF}" || true
 fi
 printf 'ok\n' >"${SSH_CTRL_941}" 2>/dev/null || true
+for _ in $(seq 1 80); do
+  if tr -cd '\11\12\15\40-\176' <"${SSH_LOG_941}" 2>/dev/null \
+    | grep -q 'Ezkey challenge code'; then
+    break
+  fi
+  sleep 0.25
+done
+printf 'enter\n' >"${SSH_CTRL_941}" 2>/dev/null || true
 set +e
 wait "${SSH_BG_941}"
 set -e
@@ -334,7 +339,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=2/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 before="$(docker exec "${CONTAINER}" sh -c \
@@ -374,7 +378,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=15/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 before="$(docker exec "${CONTAINER}" sh -c \
@@ -418,7 +421,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=30/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 before="$(docker exec "${CONTAINER}" sh -c \
@@ -455,7 +457,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=30/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 before="$(docker exec "${CONTAINER}" sh -c \
@@ -491,7 +492,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=90/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=true/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 reset_case_debug "delayed_enter"
@@ -585,7 +585,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=90/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=true/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'; \
    : > /var/log/ezkey-pam/debug.err; : > '${STUB_REQ_LOG}'"
@@ -633,7 +632,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=90/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=true/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'; \
    : > /var/log/ezkey-pam/debug.err; : > '${STUB_REQ_LOG}'"
@@ -670,26 +668,27 @@ fi
 stop_stub
 restore_conf
 
-# --- M1 (#956): delayed Enter on default path (no-challenge) ---
+# --- M1 (#956): delayed ok on the pre-create confirm ---
 start_stub ok
 docker exec "${CONTAINER}" sh -c \
   "sed -i 's/^lab_http=.*/lab_http=true/' '${CONF}'; \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=90/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
-reset_case_debug "delayed_enter_nochal"
-SSH_LOG="${ARTIFACT_DIR}/pam-timeouts-delayed-enter-nochal.log"
+reset_case_debug "delayed_ok"
+SSH_LOG="${ARTIFACT_DIR}/pam-timeouts-delayed-ok.log"
 SSH_CTRL="$(ezkey_mk_ctrl_fifo)"
 SSH_CTRL_DIR="$(dirname "${SSH_CTRL}")"
 run_chal_ssh "${SSH_LOG}" "${SSH_CTRL}"
 wait_prewait_visible "${SSH_LOG}" || true
 DELAY_SECS=8
-echo "No-challenge delayed Enter ${DELAY_SECS}s after waiting prompt" | tee -a "${PROOF}"
+echo "Delayed ok ${DELAY_SECS}s after waiting prompt" | tee -a "${PROOF}"
 sleep "${DELAY_SECS}"
 printf 'ok\n' >"${SSH_CTRL}" 2>/dev/null || true
+wait_chal_visible "${SSH_LOG}" || true
+printf 'enter\n' >"${SSH_CTRL}" 2>/dev/null || true
 set +e
 wait "${SSH_BG}"
 SSH_RC=$?
@@ -701,7 +700,7 @@ GOT_TO="$(stub_wait_timeout_param)"
 GOT_TTL="$(stub_create_ttl)"
 OUT="$(docker exec "${CONTAINER}" sh -c 'cat /var/log/ezkey-pam/debug.out' || true)"
 WAIT_LEFT="$(echo "${OUT}" | grep -oE 'wait_left_[0-9]+' | tail -n1 | cut -d_ -f3 || true)"
-echo "nochal-delayed-enter chunk=${GOT_TO} wait_left=${WAIT_LEFT} sent_ttl=${GOT_TTL} ssh_rc=${SSH_RC} attempt=${ATTEMPT}" \
+echo "delayed-ok chunk=${GOT_TO} wait_left=${WAIT_LEFT} sent_ttl=${GOT_TTL} ssh_rc=${SSH_RC} attempt=${ATTEMPT}" \
   | tee -a "${PROOF}"
 # B1 / #1016 P2: TTL shrinks after ok; require real SUCCESS (ACCEPTED branch
 # inverted must fail — do not accept UNAVAIL|DENIED|TIMEOUT|EXPIRED here).
@@ -710,14 +709,14 @@ if echo "${ATTEMPT}" | grep -q 'result=SUCCESS' \
   && [ -n "${WAIT_LEFT}" ] && [ "${WAIT_LEFT}" -lt 90 ] && [ "${WAIT_LEFT}" -ge 70 ] \
   && [ -n "${GOT_TTL}" ] && [ "${GOT_TTL}" -le 85 ] && [ "${GOT_TTL}" -ge 70 ] \
   && [ -n "${GOT_TO}" ] && [ "${GOT_TO}" -le 5 ]; then
-  ok "no-challenge delayed Enter ${DELAY_SECS}s → SUCCESS ssh_rc=0 wait_left=${WAIT_LEFT} sent_ttl=${GOT_TTL} + chunk≤5"
+  ok "delayed ok ${DELAY_SECS}s → SUCCESS ssh_rc=0 wait_left=${WAIT_LEFT} sent_ttl=${GOT_TTL} + chunk≤5"
 else
-  fail "no-challenge delayed Enter expected SUCCESS+ssh_rc=0 + wait_left/ttl in [70,85] + chunk≤5, got ssh_rc=${SSH_RC} wait_left='${WAIT_LEFT}' ttl='${GOT_TTL}' chunk='${GOT_TO}' ${ATTEMPT}"
+  fail "delayed ok expected SUCCESS+ssh_rc=0 + wait_left/ttl in [70,85] + chunk≤5, got ssh_rc=${SSH_RC} wait_left='${WAIT_LEFT}' ttl='${GOT_TTL}' chunk='${GOT_TO}' ${ATTEMPT}"
 fi
 stop_stub
 restore_conf
 
-# --- M1 (#956): Enter >25s on pre-create confirm (no-challenge) ---
+# --- M1 (#956): Enter >25s on pre-create confirm ---
 # Confirm-before-create: slow ok never reaches POST → zero creates, no cancel.
 start_stub ok
 docker exec "${CONTAINER}" sh -c \
@@ -725,11 +724,10 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=90/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'; \
    : > /var/log/ezkey-pam/debug.err; : > '${STUB_REQ_LOG}'"
-SSH_LOG="${ARTIFACT_DIR}/pam-timeouts-enter-over-25-nochal.log"
+SSH_LOG="${ARTIFACT_DIR}/pam-timeouts-ok-over-25.log"
 SSH_CTRL="$(ezkey_mk_ctrl_fifo)"
 SSH_CTRL_DIR="$(dirname "${SSH_CTRL}")"
 before="$(docker exec "${CONTAINER}" sh -c \
@@ -738,7 +736,7 @@ before="${before:-0}"
 run_chal_ssh "${SSH_LOG}" "${SSH_CTRL}"
 wait_prewait_visible "${SSH_LOG}" || true
 ENTER_OVER=26
-echo "No-challenge pre-create Enter after ${ENTER_OVER}s (> EZKEY_MAX_ENTER_SECS 25)" \
+echo "Pre-create Enter after ${ENTER_OVER}s (> EZKEY_MAX_ENTER_SECS 25)" \
   | tee -a "${PROOF}"
 sleep "${ENTER_OVER}"
 printf 'ok\n' >"${SSH_CTRL}" 2>/dev/null || true
@@ -761,15 +759,15 @@ CREATES_SLOW="$(docker exec "${CONTAINER}" sh -c \
   "n=\$(grep 'POST .*/auth-attempts' '${STUB_REQ_LOG}' 2>/dev/null | grep -v cancel | wc -l)
    echo \"\${n:-0}\"" | tr -d ' \r' | head -n1)"
 CREATES_SLOW="${CREATES_SLOW:-0}"
-echo "nochal-enter>25 attempt=${ATTEMPT} cancel=${CANCEL_N} creates=${CREATES_SLOW}" \
+echo "ok>25 attempt=${ATTEMPT} cancel=${CANCEL_N} creates=${CREATES_SLOW}" \
   | tee -a "${PROOF}"
-echo "nochal-enter>25 err=${ERR}" | tee -a "${PROOF}"
+echo "ok>25 err=${ERR}" | tee -a "${PROOF}"
 if echo "${ATTEMPT}" | grep -q 'result=UNAVAIL' \
   && echo "${ERR}" | grep -Eqi 'exceeded_max_duration|Enter_exceeded|pre-create confirm' \
   && [ "${CREATES_SLOW}" -eq 0 ] && [ "${CANCEL_N}" -eq 0 ]; then
-  ok "no-challenge Enter >25s → UNAVAIL + zero creates (confirm-before-create)"
+  ok "pre-create Enter >25s → UNAVAIL + zero creates (confirm-before-create)"
 else
-  fail "no-challenge Enter >25s expected UNAVAIL+0 creates: ${ATTEMPT} cancel=${CANCEL_N} creates=${CREATES_SLOW} / ${ERR}"
+  fail "pre-create Enter >25s expected UNAVAIL+0 creates: ${ATTEMPT} cancel=${CANCEL_N} creates=${CREATES_SLOW} / ${ERR}"
 fi
 stop_stub
 restore_conf
@@ -780,7 +778,6 @@ docker exec "${CONTAINER}" sh -c \
   "sed -i 's/^lab_http=.*/lab_http=true/' '${CONF}'; \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=60/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'; \
    : > /var/log/ezkey-pam/debug.err"
@@ -822,7 +819,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=45/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'; \
    : > /var/log/ezkey-pam/debug.out"
@@ -862,7 +858,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=45/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 before="$(docker exec "${CONTAINER}" sh -c \
@@ -895,7 +890,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=15/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 before="$(docker exec "${CONTAINER}" sh -c \
@@ -933,7 +927,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=30/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'; \
    : > /var/log/ezkey-pam/debug.err; : > /var/log/ezkey-pam/debug.out"
@@ -969,7 +962,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=30/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'; \
    : > /var/log/ezkey-pam/debug.err; : > /var/log/ezkey-pam/debug.out"
@@ -1005,7 +997,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=90/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 before="$(docker exec "${CONTAINER}" sh -c \
@@ -1040,7 +1031,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=45/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 before="$(docker exec "${CONTAINER}" sh -c \
@@ -1071,7 +1061,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=45/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 before="$(docker exec "${CONTAINER}" sh -c \
@@ -1102,7 +1091,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=45/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 before="$(docker exec "${CONTAINER}" sh -c \
@@ -1126,77 +1114,6 @@ fi
 stop_stub
 restore_conf
 
-# --- #975: enrollment-required challenge with challenge_requested=false ---
-# Stub forces authAttemptChallenge even though create body says challengeRequested=false.
-# Regression: pre-2.2.12 dropped the code and showed the waiting line instead.
-start_stub enrollment_challenge
-docker exec "${CONTAINER}" sh -c \
-  "sed -i 's/^lab_http=.*/lab_http=true/' '${CONF}'; \
-   sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
-   sed -i 's/^wait_timeout=.*/wait_timeout=30/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
-   sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
-   chown root:root '${CONF}'; chmod 600 '${CONF}'"
-SSH_LOG_975="${ARTIFACT_DIR}/pam-timeouts-975-enrollment-chal.log"
-SSH_CTRL_975="$(ezkey_mk_ctrl_fifo)"
-SSH_CTRL_975_DIR="$(dirname "${SSH_CTRL_975}")"
-: >"${SSH_LOG_975}"
-set +e
-python3 "${SCRIPT_DIR}/ssh-pty-capture.py" "${SSH_LOG_975}" "${SSH_CTRL_975}" \
-  ssh -tt -p "${PORT}" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-  -o PreferredAuthentications=keyboard-interactive -o PubkeyAuthentication=no \
-  -o PasswordAuthentication=no -o ConnectTimeout=15 \
-  "${SSH_USER}@127.0.0.1" 'echo PAM_975_OK; exit 0' \
-  >/dev/null 2>&1 &
-SSH_BG_975=$!
-set -e
-# Pre-create ok → create → enrollment challenge is the second prompt.
-for _ in $(seq 1 80); do
-  if ezkey_ssh_capture_has_prewait_prompt "${SSH_LOG_975}"; then
-    break
-  fi
-  sleep 0.25
-done
-printf 'ok\n' >"${SSH_CTRL_975}" 2>/dev/null || true
-CHAL_975_OK=0
-for _ in $(seq 1 80); do
-  if tr -cd '\11\12\15\40-\176' <"${SSH_LOG_975}" 2>/dev/null \
-    | grep -qE 'Ezkey challenge code: 42'; then
-    CHAL_975_OK=1
-    break
-  fi
-  sleep 0.25
-done
-if [ "${CHAL_975_OK}" -eq 1 ]; then
-  ok "#975 enrollment challenge visible with challenge_requested=false"
-  {
-    echo "=== #975 capture excerpt ==="
-    tr -cd '\11\12\15\40-\176' <"${SSH_LOG_975}" \
-      | grep -E 'Ezkey challenge|Approve on your phone|Type ok' || true
-  } | tee -a "${PROOF}"
-else
-  fail "#975 expected Ezkey challenge code: 42 with challenge_requested=false"
-  tr -cd '\11\12\15\40-\176' <"${SSH_LOG_975}" | tee -a "${PROOF}" || true
-fi
-printf 'enter\n' >"${SSH_CTRL_975}" 2>/dev/null || true
-set +e
-wait "${SSH_BG_975}"
-set -e
-rm -rf "${SSH_CTRL_975_DIR}"
-ATTEMPT_975="$(docker exec "${CONTAINER}" sh -c \
-  "grep 'pam_ezkey: attempt ' /var/log/secure | tail -n 1" || true)"
-echo "975_attempt=${ATTEMPT_975}" | tee -a "${PROOF}"
-# Challenge digits / challenge fields must not land in authpriv (#750).
-# Avoid matching pam_code= (false positive on older 'code=' greps).
-if echo "${ATTEMPT_975}" | grep -q 'result=SUCCESS' \
-  && ! echo "${ATTEMPT_975}" | grep -qi 'challenge'; then
-  ok "#975 SUCCESS + challenge digits absent from attempt line (#750)"
-else
-  fail "#975 expected SUCCESS without challenge digits in authpriv: ${ATTEMPT_975}"
-fi
-stop_stub
-restore_conf
-
 # --- #975 D4: ssh -T </dev/null → CONFIRM + **zero** stub creates (#1011) ---
 # Confirm-before-create: empty EOF never reaches POST /auth-attempts.
 start_stub ok
@@ -1204,7 +1121,6 @@ docker exec "${CONTAINER}" sh -c \
   "sed -i 's/^lab_http=.*/lab_http=true/' '${CONF}'; \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=30/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'; \
    : > /var/log/ezkey-pam/debug.err; : > '${STUB_REQ_LOG}'"
@@ -1299,7 +1215,6 @@ docker exec "${CONTAINER}" sh -c \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=90/' '${CONF}'; \
    sed -i 's/^api_timeout=.*/api_timeout=5/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'; \
    : > '${STUB_REQ_LOG}'"
@@ -1313,6 +1228,9 @@ DELAY_B1=20
 echo "B1: pre-create ok after ${DELAY_B1}s → expect sent ttlSeconds ≤70" | tee -a "${PROOF}"
 sleep "${DELAY_B1}"
 printf 'ok\n' >"${SSH_CTRL_B1}" 2>/dev/null || true
+# Every attempt carries a code (#1649): answer the code prompt too.
+wait_chal_visible "${SSH_LOG_B1}" || true
+printf 'enter\n' >"${SSH_CTRL_B1}" 2>/dev/null || true
 set +e
 wait "${SSH_BG}"
 set -e
@@ -1329,13 +1247,12 @@ fi
 stop_stub
 restore_conf
 
-# --- M1 S1-H: host challenge_requested=true → code visible + SUCCESS ---
+# --- M1 S1-H: code visible + SUCCESS ---
 start_stub ok
 docker exec "${CONTAINER}" sh -c \
   "sed -i 's/^lab_http=.*/lab_http=true/' '${CONF}'; \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=30/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=true/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 SSH_LOG_S1H="${ARTIFACT_DIR}/pam-timeouts-s1h-host-chal.log"
@@ -1384,13 +1301,12 @@ fi
 stop_stub
 restore_conf
 
-# --- M2 S3: batch + enrollment challenge → 0 creates (confirm-before-create) ---
-start_stub enrollment_challenge
+# --- M2 S3: batch → 0 creates (confirm-before-create) ---
+start_stub ok
 docker exec "${CONTAINER}" sh -c \
   "sed -i 's/^lab_http=.*/lab_http=true/' '${CONF}'; \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=30/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'; \
    : > '${STUB_REQ_LOG}'"
@@ -1411,7 +1327,7 @@ echo "s3_rc=${s3_rc} creates=${CREATES_S3} attempt=${ATTEMPT_S3}" | tee -a "${PR
 if [ "${s3_rc}" -ne 0 ] && [ "${CREATES_S3}" -eq 0 ] \
   && echo "${ATTEMPT_S3}" | grep -q 'result=CONFIRM' \
   && echo "${ATTEMPT_S3}" | grep -q 'reason=empty_confirm'; then
-  ok "S3 batch + enrollment challenge → CONFIRM + zero creates (#1011)"
+  ok "S3 batch → CONFIRM + zero creates (#1011)"
 else
   fail "S3 expected CONFIRM+0 creates (rc=${s3_rc} creates=${CREATES_S3}): ${ATTEMPT_S3}"
 fi
@@ -1424,7 +1340,6 @@ docker exec "${CONTAINER}" sh -c \
   "sed -i 's/^lab_http=.*/lab_http=true/' '${CONF}'; \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=30/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'; \
    : > '${STUB_REQ_LOG}'"
@@ -1478,7 +1393,6 @@ docker exec "${CONTAINER}" sh -c \
   "sed -i 's/^lab_http=.*/lab_http=true/' '${CONF}'; \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=30/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=true/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'; \
    : > '${STUB_REQ_LOG}'"
@@ -1514,7 +1428,6 @@ docker exec "${CONTAINER}" sh -c \
   "sed -i 's/^lab_http=.*/lab_http=true/' '${CONF}'; \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=30/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=true/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 SSH_LOG_982B="${ARTIFACT_DIR}/pam-982-approve-after-enter.log"
@@ -1548,7 +1461,6 @@ docker exec "${CONTAINER}" sh -c \
   "sed -i 's/^lab_http=.*/lab_http=true/' '${CONF}'; \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=30/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=true/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 SSH_LOG_982D="${ARTIFACT_DIR}/pam-982-deny.log"
@@ -1581,7 +1493,6 @@ docker exec "${CONTAINER}" sh -c \
   "sed -i 's/^lab_http=.*/lab_http=true/' '${CONF}'; \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=15/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=true/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 SSH_LOG_982T="${ARTIFACT_DIR}/pam-982-pam-timeout-poll.log"
@@ -1613,7 +1524,6 @@ docker exec "${CONTAINER}" sh -c \
   "sed -i 's/^lab_http=.*/lab_http=true/' '${CONF}'; \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=30/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=true/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 SSH_LOG_982E="${ARTIFACT_DIR}/pam-982-server-expired-poll.log"
@@ -1645,7 +1555,6 @@ docker exec "${CONTAINER}" sh -c \
   "sed -i 's/^lab_http=.*/lab_http=true/' '${CONF}'; \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=30/' '${CONF}'; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=true/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'; \
    : > '${STUB_REQ_LOG}'; \
@@ -1718,7 +1627,7 @@ if grep -q 'ttlSeconds' "${SCRIPT_DIR}/../src/pam_ezkey.c" \
   && grep -qE 'ezkey_diag_syslog_snap_publish' "${SCRIPT_DIR}/../src/pam_ezkey.c" \
   && grep -q 'ezkey_format_waiting_prompt' "${SCRIPT_DIR}/../src/pam_ezkey.c" \
   && grep -q 'ezkey_challenge_display_ok' "${SCRIPT_DIR}/../src/pam_ezkey.c" \
-  && grep -q 'ezkey_prewait_prompt_mode' "${SCRIPT_DIR}/../src/pam_ezkey.c" \
+  && grep -q 'ezkey_challenge_in_range' "${SCRIPT_DIR}/../src/pam_ezkey.c" \
   && grep -q 'ezkey_prewait_response_confirmed' "${SCRIPT_DIR}/../src/pam_ezkey.c" \
   && grep -qE 'pam_prompt[[:space:]]*\([^)]*PAM_PROMPT_ECHO_ON' "${SCRIPT_DIR}/../src/pam_ezkey.c" \
   && ! grep -E 'pam_prompt[[:space:]]*\([^)]*PAM_PROMPT_ECHO_OFF' "${SCRIPT_DIR}/../src/pam_ezkey.c" \

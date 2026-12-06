@@ -235,7 +235,7 @@ response is discarded and the last good branding is kept).
 | `authAttemptId` | Authentication attempt identifier | Pending Authentication | No | No | Used for the follow-up respond call. |
 | `authAttemptProofToken` | One-time proof token for respond | Pending Authentication | No | No | Must be signed later for `respond`. |
 | `authAttemptProofTokenSignedByIntegration` | Integration signature on pending payload | Pending Authentication | No | No | Must verify before displaying request context. |
-| `authAttemptChallengeRequired` | Whether a 2-digit challenge is required | Pending Authentication | No | Yes | Controls challenge input visibility and validation. |
+| `authAttemptChallengeRequired` | Whether a 2-digit challenge is required (`true` for every attempt since #1649) | Pending Authentication | No | Yes | Controls challenge input visibility and validation. |
 | `contextTitle` | Context title | Pending Authentication | No | Yes | Primary request header when present. |
 | `contextMessage` | Context message | Pending Authentication | No | Yes | User-visible request explanation when present. |
 

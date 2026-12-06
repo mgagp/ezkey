@@ -215,7 +215,7 @@ Allow the user to approve or deny a pending authentication attempt, producing a 
 
 | Decision | Condition | Branch |
 |----------|-----------|--------|
-| Challenge required | `authAttemptChallengeRequired = true` | Prompt user for challenge. |
+| Challenge required | `authAttemptChallengeRequired = true` | Prompt user for challenge (every attempt since #1649). |
 | Result value | `ACCEPTED`, `FAILED`, `REJECTED` | Display appropriate UI state. |
 
 ### Exception Paths

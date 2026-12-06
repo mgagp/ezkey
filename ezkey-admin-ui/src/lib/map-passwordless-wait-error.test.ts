@@ -106,6 +106,26 @@ describe('mapPasswordlessWaitError', () => {
     expect(expected).not.toMatch(/\d/);
   });
 
+  it('maps invalid-credentials on the wait to incomplete, never to the username (#1648)', () => {
+    const err = apiError(401, {
+      type: 'https://ezkey.io/problems/authentication/invalid-credentials',
+      title: 'Invalid Credentials',
+      status: 401,
+      detail: 'Invalid username or password',
+    });
+    expect(mapPasswordlessWaitError(err, FALLBACK, CONNECTION_LOST)).toEqual({
+      outcome: 'incomplete',
+    });
+  });
+
+  it.each([
+    ['en', enLogin.states.error.signInIncomplete],
+    ['fr', frLogin.states.error.signInIncomplete],
+  ])('has sign-in incomplete copy in %s that does not blame the username (#1648)', (_lang, copy) => {
+    expect(copy).toBeTruthy();
+    expect(copy.toLowerCase()).not.toMatch(/username|utilisateur/);
+  });
+
   it('maps generic ApiError to error with getApiErrorMessage', () => {
     const err = apiError(500, {
       title: 'Server Error',

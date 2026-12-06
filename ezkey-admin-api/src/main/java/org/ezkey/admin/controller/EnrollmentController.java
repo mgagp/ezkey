@@ -197,7 +197,7 @@ public class EnrollmentController {
    *       </code> or <code>?sort=createdAt,desc</code>)
    *   <li>Default: page=0, size=20, sort=createdAt,DESC
    *   <li>Sortable fields: enrollmentId, enrollmentName, userIdentifier, createdAt, integrationId,
-   *       status, active, verifiedAt, lastUsedAt, authAttemptChallengeRequired
+   *       status, active, verifiedAt, lastUsedAt
    * </ul>
    *
    * @param status optional filter by enrollment status (CREATED, BOUND, VERIFIED, INVALID, REVOKED,
@@ -315,9 +315,9 @@ public class EnrollmentController {
    * Partially updates an enrollment's metadata.
    *
    * <p>Only non-null fields in the request body are applied. Supports enrollmentName, contactEmail,
-   * expiresAt, authAttemptChallengeRequired, userIdentifier. Only active, non-revoked VERIFIED
-   * enrollments can be updated; while CREATED, only contactEmail can change. Include {@code
-   * version} from the GET response for optimistic locking.
+   * expiresAt, userIdentifier. Only active, non-revoked VERIFIED enrollments can be updated; while
+   * CREATED, only contactEmail can change. Include {@code version} from the GET response for
+   * optimistic locking.
    *
    * @param id the enrollment ID to update
    * @param request the partial update request
@@ -328,7 +328,7 @@ public class EnrollmentController {
       summary = "Partially update enrollment metadata",
       description =
           "Updates enrollment metadata (name, contactEmail, expiresAt,"
-              + " authAttemptChallengeRequired, userIdentifier). Only active VERIFIED enrollments,"
+              + " userIdentifier). Only active VERIFIED enrollments,"
               + " or contactEmail alone while CREATED. Include version from GET for optimistic"
               + " locking.")
   @ApiResponses(

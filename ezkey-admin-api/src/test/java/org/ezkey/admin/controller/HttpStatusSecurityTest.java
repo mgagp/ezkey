@@ -89,7 +89,6 @@ class HttpStatusSecurityTest {
     // Given: Request with non-existent enrollment
     AuthAttemptCreateRequest request = new AuthAttemptCreateRequest();
     request.setEnrollmentId(99999);
-    request.setChallengeRequested(false);
 
     // When: Service is called directly
     // Then: Throws IllegalArgumentException (NOT ResourceNotFoundException)

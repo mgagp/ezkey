@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Two-digit challenge: prove code appears in live SSH capture BEFORE approve
 # (Patrick). Cases: match → SUCCESS; wrong code → refuse; absent challenge
-# (stub) → UNAVAIL. Default challenge_requested=true since #995 (see STATUS);
-# cases that need no-challenge or explicit true still sed the conf.
+# (stub) → UNAVAIL. Every attempt carries a code (#1649).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -191,8 +190,7 @@ echo "=== M1 two-digit challenge (${CONTAINER}, enrollment ${ENROLLMENT_ID}) ===
 clear_stale_pending
 docker exec "${CONTAINER}" cp -a "${CONF}" "${BACKUP}"
 docker exec "${CONTAINER}" sh -c \
-  "sed -i 's/^challenge_requested=.*/challenge_requested=true/' '${CONF}'; \
-   sed -i 's/^wait_timeout=.*/wait_timeout=60/' '${CONF}'; \
+  "sed -i 's/^wait_timeout=.*/wait_timeout=60/' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 
@@ -323,7 +321,6 @@ clear_stale_pending
 clear_stale_pending
 docker exec "${CONTAINER}" sh -c \
   "cp -a '${BACKUP}' '${CONF}' 2>/dev/null || true; \
-   sed -i 's/^challenge_requested=.*/challenge_requested=true/' '${CONF}'; \
    sed -i 's/^wait_timeout=.*/wait_timeout=45/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
 
@@ -393,7 +390,7 @@ clear_stale_pending
 restore_conf
 
 # ---------------------------------------------------------------------------
-# Case C — challenge_requested but create omits challenge (stub) → UNAVAIL
+# Case C — create omits the challenge (broken server stub) → UNAVAIL
 # ---------------------------------------------------------------------------
 stop_stub
 docker exec -d "${CONTAINER}" sh -c \
@@ -406,8 +403,7 @@ for _ in $(seq 1 40); do
 done
 
 docker exec "${CONTAINER}" sh -c \
-  "sed -i 's/^challenge_requested=.*/challenge_requested=true/' '${CONF}'; \
-   sed -i 's/^lab_http=.*/lab_http=true/' '${CONF}'; \
+  "sed -i 's/^lab_http=.*/lab_http=true/' '${CONF}'; \
    sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
    sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
    chown root:root '${CONF}'; chmod 600 '${CONF}'"
@@ -444,63 +440,6 @@ if [ "${abs_rc}" -ne 0 ] && echo "${ATTEMPT}" | grep -q 'result=UNAVAIL' \
   ok "absent challenge (stub) → UNAVAIL + debug.err bound/missing reason"
 else
   fail "absent challenge expected UNAVAIL+reason (rc=${abs_rc} line=${ATTEMPT} err=${ERR})"
-fi
-stop_stub
-restore_conf
-
-# ---------------------------------------------------------------------------
-# Case D — #975: enrollment-required challenge with challenge_requested=false
-# Stub forces authAttemptChallenge; host conf stays false. Code must still show.
-# ---------------------------------------------------------------------------
-stop_stub
-docker exec -d "${CONTAINER}" sh -c \
-  "EZKEY_STUB_MODE=enrollment_challenge EZKEY_STUB_PORT='${STUB_PORT}' \
-   EZKEY_STUB_CHALLENGE=42 \
-   python3 /opt/pam-ezkey/scripts/integration-api-stub.py \
-   >/tmp/ezkey-pam-stub.log 2>&1 & echo \$! >'${STUB_PID_FILE}'"
-for _ in $(seq 1 40); do
-  docker exec "${CONTAINER}" sh -c "ss -ltn | grep -q ':${STUB_PORT}'" 2>/dev/null && break
-  sleep 0.1
-done
-
-docker exec "${CONTAINER}" sh -c \
-  "sed -i 's/^challenge_requested=.*/challenge_requested=false/' '${CONF}'; \
-   sed -i 's/^lab_http=.*/lab_http=true/' '${CONF}'; \
-   sed -i 's|^integration_api_url=.*|integration_api_url=http://127.0.0.1:${STUB_PORT}|' '${CONF}'; \
-   sed -i 's/^wait_timeout=.*/wait_timeout=30/' '${CONF}'; \
-   sed -i 's/^debug=.*/debug=true/' '${CONF}'; \
-   chown root:root '${CONF}'; chmod 600 '${CONF}'"
-
-SSH_LOG_D="${ARTIFACT_DIR}/pam-challenge-ssh-d-enrollment.log"
-start_ssh_capture "${SSH_LOG_D}"
-if ! wait_precreate_and_confirm "${SSH_LOG_D}"; then
-  fail "#975 Case D: pre-create prompt missing"
-fi
-if wait_challenge_in_capture "42" "${SSH_LOG_D}" >/dev/null; then
-  ok "#975 Case D: challenge 42 visible with challenge_requested=false (enrollment stub)"
-  tr -cd '\11\12\15\40-\176' <"${SSH_LOG_D}" | grep -E 'Ezkey challenge' \
-    | tee -a "${PROOF_LOG}" | tee "${ARTIFACT_DIR}/pam-challenge-enrollment-false.txt" || true
-  send_ssh_enter
-else
-  fail "#975 Case D: challenge not visible with challenge_requested=false"
-  send_ssh_enter
-fi
-set +e
-wait "${SSH_BG}"
-SSH_RC_D=$?
-set -e
-SSH_BG=""
-close_ssh_ctrl
-FLAT_D="$(tr -cd '\11\12\15\40-\176' <"${SSH_LOG_D}" 2>/dev/null || true)"
-ATTEMPT_D="$(docker exec "${CONTAINER}" sh -c \
-  "grep 'pam_ezkey: attempt ' /var/log/secure | tail -n 1" || true)"
-echo "case_d_attempt=${ATTEMPT_D} ssh_rc=${SSH_RC_D}" >>"${PROOF_LOG}"
-if echo "${FLAT_D}" | grep -q PAM_CHALLENGE_OK \
-  && echo "${ATTEMPT_D}" | grep -q 'result=SUCCESS' \
-  && ! echo "${ATTEMPT_D}" | grep -qi 'challenge'; then
-  ok "#975 Case D: SUCCESS after enrollment challenge + no digits in authpriv"
-else
-  fail "#975 Case D expected SUCCESS without authpriv digits (rc=${SSH_RC_D}): ${ATTEMPT_D}"
 fi
 stop_stub
 restore_conf

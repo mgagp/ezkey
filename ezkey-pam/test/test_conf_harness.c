@@ -1,7 +1,7 @@
 /*
- * Harness: conf defaults + bool parse fallback (#995 Patrick B1 / m1).
- * Loads a conf stream WITHOUT challenge_requested and asserts the compiled-in
- * default remains true; typos keep the prior value.
+ * Harness: conf defaults + bool parse fallback (#995 m1).
+ * Loads a conf stream that still carries the removed challenge_requested key
+ * (#1649) and asserts the rest applies; bool typos keep the prior value.
  */
 
 #include "ezkey_conf.h"
@@ -36,7 +36,7 @@ int main(void) {
     EzkeyConfig cfg;
     FILE *fp;
     int unrecognized = 0;
-    const char *no_chal_key =
+    const char *old_conf =
         "integration_api_url=https://example.invalid\n"
         "wait_timeout=30\n"
         "lab_http=false\n"
@@ -44,22 +44,17 @@ int main(void) {
 
     printf("=== ezkey_conf harness (#995 B1/m1) ===\n");
 
-    expect_eq("compiled default EZKEY_DEFAULT_CHALLENGE_REQUESTED",
-              EZKEY_DEFAULT_CHALLENGE_REQUESTED, 1);
-
     ezkey_config_init(&cfg);
-    expect_eq("ezkey_config_init → challenge_requested true",
-              cfg.challenge_requested, 1);
     expect_eq("P4: lab_http default 0 after init", cfg.lab_http, 0);
 
-    /* Prefer B1: load conf without the key; default must stick. */
+    /* A host conf written before #1649 still loads: unknown key, warning. */
     {
         char path[] = "/tmp/ezkey-conf-harness-XXXXXX";
         int fd = mkstemp(path);
 
-        expect_true("mkstemp conf without challenge_requested", fd >= 0);
+        expect_true("mkstemp conf with a removed key", fd >= 0);
         if (fd >= 0) {
-            if (write(fd, no_chal_key, strlen(no_chal_key)) < 0) {
+            if (write(fd, old_conf, strlen(old_conf)) < 0) {
                 expect_true("write conf fixture", 0);
             }
             close(fd);
@@ -69,10 +64,7 @@ int main(void) {
                 expect_eq("ezkey_conf_load_fp ok", ezkey_conf_load_fp(fp, &cfg),
                           0);
                 fclose(fp);
-                expect_eq(
-                    "missing challenge_requested key → still true (init default)",
-                    cfg.challenge_requested, 1);
-                expect_eq("wait_timeout applied from conf without chal key",
+                expect_eq("wait_timeout applied after the removed key",
                           cfg.wait_timeout, 30);
             }
             unlink(path);
@@ -87,7 +79,7 @@ int main(void) {
     expect_eq("parse_bool false recognized", unrecognized, 0);
     expect_eq("parse_bool off", ezkey_parse_bool("off", 1, &unrecognized), 0);
 
-    /* m1: empty / typo keep fallback (do not silently disable challenge). */
+    /* m1: empty / typo keep fallback (do not silently force false). */
     expect_eq("parse_bool empty → fallback 1",
               ezkey_parse_bool("", 1, &unrecognized), 1);
     expect_eq("parse_bool empty unrecognized", unrecognized, 1);
@@ -100,17 +92,14 @@ int main(void) {
               ezkey_parse_bool("maybe", 0, &unrecognized), 0);
 
     ezkey_config_init(&cfg);
-    ezkey_conf_apply_key(&cfg, "challenge_requested", "yesplease");
-    expect_eq("apply typo challenge_requested keeps default true",
-              cfg.challenge_requested, 1);
-    ezkey_conf_apply_key(&cfg, "challenge_requested", "false");
-    expect_eq("apply false challenge_requested → 0", cfg.challenge_requested,
-              0);
-    ezkey_conf_apply_key(&cfg, "challenge_requested", "");
-    expect_eq("apply empty challenge_requested keeps prior false",
-              cfg.challenge_requested, 0);
-    ezkey_conf_apply_key(&cfg, "challenge_requested", "true");
-    expect_eq("apply true challenge_requested → 1", cfg.challenge_requested, 1);
+    ezkey_conf_apply_key(&cfg, "debug", "true");
+    expect_eq("apply true debug → 1", cfg.debug, 1);
+    ezkey_conf_apply_key(&cfg, "debug", "yesplease");
+    expect_eq("apply typo debug keeps prior true", cfg.debug, 1);
+    ezkey_conf_apply_key(&cfg, "debug", "");
+    expect_eq("apply empty debug keeps prior true", cfg.debug, 1);
+    ezkey_conf_apply_key(&cfg, "debug", "false");
+    expect_eq("apply false debug → 0", cfg.debug, 0);
 
     /*
      * #1016 C3: overlong line without newline before buffer fills — old parser

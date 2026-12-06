@@ -15,7 +15,7 @@ These three things coexist in the same codebase and are easy to conflate:
 |---|---|---|
 | `challengeCode` | 2-digit code shown to the admin during their own passwordless login (formatted `%02d`) | `adminLoginChallenge` |
 | `enrollmentChallenge` | Numeric binding code (6 digits, e.g. `654321`) shown during initial device setup | `enrollmentBindingCode` |
-| `authAttemptChallengeRequired` | Boolean flag on an enrollment that governs whether future user auth attempts need a challenge | `mfaChallengeRequired` |
+| `authAttemptChallengeRequired` | Boolean flag on an enrollment that governed whether future user auth attempts needed a challenge (removed by #1649: every attempt carries one) | `mfaChallengeRequired` |
 
 The naming doesn't clearly distinguish these three roles.
 

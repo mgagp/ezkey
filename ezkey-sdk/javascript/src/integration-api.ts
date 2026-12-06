@@ -24,10 +24,8 @@ export interface EzkeyIntegrationConfig {
   fetch?: typeof fetch;
 }
 
-/** Options shared by both ways of creating an authentication attempt. */
+/** Optional settings shared by both ways of creating an authentication attempt. */
 export interface AuthAttemptCreateOptions {
-  /** Ask Ezkey for a two-digit challenge code that the user picks on the device. */
-  challengeRequested: boolean;
   /** Lifetime of the attempt in seconds (minimum 15; the server caps it, typically at 120). */
   ttlSeconds?: number;
   /** Optional short title shown on the device (max 200 characters). */
@@ -39,7 +37,7 @@ export interface AuthAttemptCreateOptions {
 /** Result of creating an authentication attempt. */
 export interface AuthAttemptCreated {
   authAttemptId: number;
-  /** Two-digit challenge code to show the user, or null when none was requested. */
+  /** Challenge code to show the user, who enters it on their device. Every attempt carries one. */
   authAttemptChallenge: number | null;
   timeoutSeconds: number;
   expiresAt: string;
@@ -99,7 +97,7 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
  *
  * ```ts
  * const ezkey = new EzkeyIntegrationClient({ baseUrl, integrationKey, secretKey });
- * const attempt = await ezkey.createAuthAttemptByUserIdentifier('alice', { challengeRequested: true });
+ * const attempt = await ezkey.createAuthAttemptByUserIdentifier('alice');
  * const result = await ezkey.waitForAuthAttempt(attempt.authAttemptId, { timeoutSeconds: 25 });
  * ```
  */
@@ -132,7 +130,7 @@ export class EzkeyIntegrationClient {
    */
   async createAuthAttemptByUserIdentifier(
     userIdentifier: string,
-    options: AuthAttemptCreateOptions,
+    options: AuthAttemptCreateOptions = {},
   ): Promise<AuthAttemptCreated> {
     const trimmed = (userIdentifier ?? '').trim();
     if (!trimmed) throw new Error('userIdentifier must not be blank');
@@ -140,7 +138,7 @@ export class EzkeyIntegrationClient {
   }
 
   /** Creates an authentication attempt for a known enrollment id. */
-  async createAuthAttempt(enrollmentId: number, options: AuthAttemptCreateOptions): Promise<AuthAttemptCreated> {
+  async createAuthAttempt(enrollmentId: number, options: AuthAttemptCreateOptions = {}): Promise<AuthAttemptCreated> {
     return this.create({ enrollmentId, ...createBody(options) });
   }
 
@@ -245,7 +243,7 @@ export class EzkeyIntegrationClient {
 }
 
 function createBody(options: AuthAttemptCreateOptions): Record<string, unknown> {
-  const body: Record<string, unknown> = { challengeRequested: options.challengeRequested };
+  const body: Record<string, unknown> = {};
   if (options.ttlSeconds != null) body.ttlSeconds = options.ttlSeconds;
   if (options.contextTitle != null) body.contextTitle = options.contextTitle;
   if (options.contextMessage != null) body.contextMessage = options.contextMessage;

@@ -96,12 +96,11 @@ From repo root / `didactic/`:
 For a clean-start stack without pasting secrets into chat:
 
 1. Use a known **global admin username** enrolled on the Demo Device. The Ezkey **`username`** must match provisioning **exactly** (case-sensitive in practice). Reference didactic deployments use **`tuteur`** (“Tuteur” in conversation may map to lowercase in the DB/UI).
-2. **`POST`** `/api/v1/admin/auth/login` on Admin API (see [`docs/ENDPOINT.md`](../docs/ENDPOINT.md)) with e.g. `username: "tuteur"`, `challengeRequested: false`, `nonBlocking: false` (Bruno folder: [`bruno/authentication-login-admin/`](../bruno/authentication-login-admin/)). The call **blocks** until the operator approves on the Demo Device; on success the JSON includes **`token`**.
-3. Export that value as **`EZKEY_ADMIN_TOKEN`** for `protocol_lab run` (never commit it; do not echo it in logs or PR text).
+2. **`POST`** `/api/v1/admin/auth/login` on Admin API (see [`docs/ENDPOINT.md`](../docs/ENDPOINT.md)) with `username: "tuteur"` (Bruno folder: [`bruno/authentication-login-admin/`](../bruno/authentication-login-admin/)). It answers at once with `authAttemptId`, `challengeCode` and `waiterSecret`.
+3. The operator types the **`challengeCode`** on the Demo Device and approves, then **`POST /api/v1/admin/auth/passwordless-wait`** with the three values returns **`token`**.
+4. Export that value as **`EZKEY_ADMIN_TOKEN`** for `protocol_lab run` (never commit it; do not echo it in logs or PR text).
 
-Alternate **non-blocking** pattern: `nonBlocking: true` on login, then **`POST /api/v1/admin/auth/passwordless-wait`** with `authAttemptId` (same Bruno folder). Matches UI countdown / long-poll ergonomics.
-
-The agent may ask the operator explicitly: **“Approve the pending admin login for `tuteur` on the Demo Device.”** before or while the blocking request runs.
+The agent may ask the operator explicitly: **“Approve the pending admin login for `tuteur` on the Demo Device with the code N.”**
 
 Environment override (optional): set **`EZKEY_ADMIN_LOGIN_USERNAME=tuteur`** when a script wraps login (not required by `protocol_lab` today).
 
@@ -109,14 +108,14 @@ Environment override (optional): set **`EZKEY_ADMIN_LOGIN_USERNAME=tuteur`** whe
 
 - **`integration_id`** the operator’s admin can use (tenant scope).
 - **Admin bearer token** (use `EZKEY_ADMIN_TOKEN` or bootstrap above; never commit).
-- Whether the scenario should be **accept** vs **reject** (`scenario.respond_accepted`) and whether **auth challenge** is required (`scenario.auth_challenge_requested` / enrollment flag).
+- Whether the scenario should be **accept** vs **reject** (`scenario.respond_accepted`).
 - **Output naming** (`<slug>`, locale, thin vs full) if the operator cares for filing or handoff.
 
 ### Minimal briefing the operator should give (copy-paste checklist)
 
 1. **Slug** for the instance (kebab-case), e.g. `cleanstart-demo-accept-2026-05-09`.
 2. **`integration_id`** (integer).
-3. **Branch / variant**: accept | reject | (optional) challenge path.
+3. **Branch / variant**: accept | reject.
 4. **Template slug**: `access-login-full` | `contextual-approval-full` | `trace-index`.
 5. **URLs** only if non-default (`base_urls.*`); else assume clean-start localhost ports from [`README.md`](README.md).
 6. **Token delivery**: env var on the machine running the agent, or explicit “use existing `run.yaml`” if already present.
@@ -126,7 +125,6 @@ Environment override (optional): set **`EZKEY_ADMIN_LOGIN_USERNAME=tuteur`** whe
 
 - Which **integration** should enrollments attach to (id)?
 - **Approve or deny** respond for this article instance?
-- **2-digit auth challenge** path needed, or keep `challengeRequested: false`?
 - Desired **output path** for generated Markdown (under `artifacts/` recommended).
 - Should **`admin.auth_attempt_wait`** run (default on) or `--skip-admin-wait` for speed?
 

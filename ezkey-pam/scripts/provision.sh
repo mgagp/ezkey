@@ -33,6 +33,7 @@ PY
 
 demo_approve_pending() {
   local enrollment_id="$1"
+  local challenge="${2:-}"
   local html
   local attempt_id
   local proof
@@ -51,6 +52,7 @@ demo_approve_pending() {
         --data-urlencode "authAttemptId=${attempt_id}" \
         --data-urlencode "authAttemptProofToken=${proof}" \
         --data-urlencode "approved=true" \
+        ${challenge:+--data-urlencode "challengeResponse=${challenge}"} \
         "${DEMO_DEVICE_URL}/phone/ezkey/enrollments/${enrollment_id}/auth/respond" \
         >/dev/null
       echo "${attempt_id}"
@@ -68,17 +70,18 @@ echo "Bootstrap Demo Device enrollment id: ${BOOTSTRAP_ENROLLMENT_ID}"
 
 LOGIN_JSON="$(curl -fsS -X POST "${ADMIN_API_URL}/api/v1/admin/auth/login" \
   -H "Content-Type: application/json" \
-  -d "{\"username\":\"admin.docker\",\"challengeRequested\":false,\"nonBlocking\":true}")"
+  -d "{\"username\":\"admin.docker\"}")"
 
 AUTH_ATTEMPT_ID="$(json_get "${LOGIN_JSON}" authAttemptId)"
 WAITER_SECRET="$(json_get "${LOGIN_JSON}" waiterSecret)"
+CHALLENGE_CODE="$(json_get "${LOGIN_JSON}" challengeCode)"
 echo "Admin login pending, authAttemptId=${AUTH_ATTEMPT_ID}"
 
-demo_approve_pending "${BOOTSTRAP_ENROLLMENT_ID}" >/dev/null
+demo_approve_pending "${BOOTSTRAP_ENROLLMENT_ID}" "${CHALLENGE_CODE}" >/dev/null
 
 WAIT_JSON="$(curl -fsS -X POST "${ADMIN_API_URL}/api/v1/admin/auth/passwordless-wait" \
   -H "Content-Type: application/json" \
-  -d "{\"authAttemptId\":${AUTH_ATTEMPT_ID},\"waiterSecret\":\"${WAITER_SECRET}\"}")"
+  -d "{\"authAttemptId\":${AUTH_ATTEMPT_ID},\"challengeCode\":${CHALLENGE_CODE},\"waiterSecret\":\"${WAITER_SECRET}\"}")"
 
 ADMIN_TOKEN="$(json_get "${WAIT_JSON}" token)"
 if [ -z "${ADMIN_TOKEN}" ] || [ "${ADMIN_TOKEN}" = "None" ]; then
@@ -117,7 +120,7 @@ echo "== Creating enrollment userIdentifier=${SSH_USER} =="
 ENROLL_CREATE="$(curl -fsS -X POST "${ADMIN_API_URL}/api/v1/enrollments" \
   -H "Content-Type: application/json" \
   -H "$(auth_header)" \
-  -d "{\"integrationId\":${INTEGRATION_ID},\"name\":\"SSH ${SSH_USER} (PAM demo)\",\"authAttemptChallengeRequired\":false,\"userIdentifier\":\"${SSH_USER}\"}")"
+  -d "{\"integrationId\":${INTEGRATION_ID},\"name\":\"SSH ${SSH_USER} (PAM demo)\",\"userIdentifier\":\"${SSH_USER}\"}")"
 ENROLLMENT_ID="$(json_get "${ENROLL_CREATE}" enrollmentId)"
 ENROLLMENT_CHALLENGE="$(json_get "${ENROLL_CREATE}" enrollmentChallenge)"
 

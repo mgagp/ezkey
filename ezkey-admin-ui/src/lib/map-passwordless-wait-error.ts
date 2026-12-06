@@ -4,6 +4,7 @@ import { ApiError, getApiErrorMessage } from './api-client';
 const PROBLEM_AUTH_REJECTED = '/auth-rejected';
 const PROBLEM_AUTH_EXPIRED = '/auth-expired';
 const PROBLEM_AUTH_TIMEOUT = '/auth-timeout';
+const PROBLEM_INVALID_CREDENTIALS = '/invalid-credentials';
 
 function problemTypeMatches(type: string | undefined, suffix: string): boolean {
   return type != null && type.includes(suffix);
@@ -12,6 +13,7 @@ function problemTypeMatches(type: string | undefined, suffix: string): boolean {
 export type PasswordlessWaitErrorOutcome =
   | { outcome: 'rejected' }
   | { outcome: 'expired' }
+  | { outcome: 'incomplete' }
   | { outcome: 'error'; message: string }
   | { outcome: 'connectionLost'; message: string };
 
@@ -41,6 +43,11 @@ export function mapPasswordlessWaitError(
     }
     if (problemTypeMatches(type, PROBLEM_AUTH_EXPIRED)) {
       return { outcome: 'expired' };
+    }
+    // On the wait, this type covers a wrong or missing code and a consumed attempt, never the
+    // username, so the shared "invalid username" text would mislead (#1648).
+    if (problemTypeMatches(type, PROBLEM_INVALID_CREDENTIALS)) {
+      return { outcome: 'incomplete' };
     }
     if (problemTypeMatches(type, PROBLEM_AUTH_TIMEOUT) || err.status === 408) {
       return {

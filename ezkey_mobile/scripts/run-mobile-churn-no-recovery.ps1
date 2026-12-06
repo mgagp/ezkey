@@ -3,8 +3,7 @@ param(
   [int]$EnrollmentId = 2,
   [string]$AdminApiBaseUrl = "http://localhost:9080",
   [string]$AdminToken,
-  [string]$ReportDir = "maestro/reports/churn-no-recovery",
-  [switch]$ChallengeRequested
+  [string]$ReportDir = "maestro/reports/churn-no-recovery"
 )
 
 Set-StrictMode -Version Latest
@@ -79,7 +78,6 @@ for ($i = 1; $i -le $Iterations; $i++) {
 
   $body = @{
     enrollmentId = $EnrollmentId
-    challengeRequested = [bool]$ChallengeRequested
     contextTitle = "Mobile churn"
     contextMessage = "Iteration $i"
   } | ConvertTo-Json -Depth 5
@@ -88,7 +86,7 @@ for ($i = 1; $i -le $Iterations; $i++) {
   $authAttemptId = [int]$attempt.authAttemptId
 
   Write-Host "[churn] iteration $i/$Iterations - running Maestro pending/respond..."
-  $maestroCmd = "cd /c/w/e/ezkey_mobile && ENROLLMENT_ID=$EnrollmentId ./scripts/run-real-device-pilot-maestro.sh"
+  $maestroCmd = "cd /c/w/e/ezkey_mobile && ENROLLMENT_ID=$EnrollmentId CHALLENGE_CODE=$([int]$attempt.authAttemptChallenge) ./scripts/run-real-device-pilot-maestro.sh"
   & "C:\Program Files\Git\bin\bash.exe" -lc $maestroCmd
   $maestroExit = $LASTEXITCODE
 

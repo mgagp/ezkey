@@ -35,10 +35,12 @@ if [[ -z "${ENROLLMENT_ID:-}" ]]; then
   exit 1
 fi
 
-if [[ -n "${CHALLENGE_CODE:-}" ]]; then
-  FLOW="${FLOW:-${MOBILE_ROOT}/maestro/flows/pilot_pending_respond_with_challenge.yaml}"
-else
-  FLOW="${FLOW:-${MOBILE_ROOT}/maestro/flows/pilot_pending_respond.yaml}"
+FLOW="${FLOW:-${MOBILE_ROOT}/maestro/flows/pilot_pending_respond.yaml}"
+
+# Approving needs CHALLENGE_CODE: every auth attempt carries a code.
+if [[ "${FLOW}" == */pilot_pending_respond.yaml && -z "${CHALLENGE_CODE:-}" ]]; then
+  echo "CHALLENGE_CODE is required to approve (the two digits shown when the attempt was created)." >&2
+  exit 1
 fi
 
 echo "  ENROLLMENT_ID=${ENROLLMENT_ID}"

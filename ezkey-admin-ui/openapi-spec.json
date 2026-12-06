@@ -3595,7 +3595,7 @@
           "Admin Authentication"
         ],
         "summary": "Wait for passwordless authentication device response",
-        "description": "Polls for passwordless authentication completion in two-call flows. Blocks for up to the wait window aligned with auth attempt TTL (capped at 300s). Supports both challenge-based (with display code) and non-blocking flows. Errors follow RFC 9457 Problem Details format.",
+        "description": "Second call of a passwordless sign-in. Blocks for up to the wait window aligned with auth attempt TTL (capped at 300s). Requires the challenge code returned by /login. Errors follow RFC 9457 Problem Details format.",
         "operationId": "passwordlessWait",
         "requestBody": {
           "content": {
@@ -3776,7 +3776,7 @@
           "Admin Authentication"
         ],
         "summary": "Authenticate administrator with passwordless Ezkey MFA",
-        "description": "Passwordless authentication for administrators using device-based cryptography. Supports single-call (blocking) or two-call (challenge) flows. Returns bearer token on success, or challenge info for two-step authentication. Rate limiting applied per IP. Errors follow RFC 9457 Problem Details format.",
+        "description": "Passwordless authentication for administrators using device-based cryptography. Creates a pending sign-in with a challenge code and returns at once; call /passwordless-wait to complete it. Rate limiting applied per IP. Errors follow RFC 9457 Problem Details format.",
         "operationId": "login",
         "requestBody": {
           "content": {
@@ -3790,7 +3790,7 @@
         },
         "responses": {
           "200": {
-            "description": "Authentication successful or pending. If status='approved', bearer token is present. If status='pending', authAttemptId and waiter capability are present for the two-call flow. Unknown/ineligible usernames receive a non-working decoy with the same public shape.",
+            "description": "Sign-in pending: authAttemptId, challengeCode and waiter capability are present. Unknown/ineligible usernames receive a non-working decoy with the same public shape.",
             "content": {
               "*/*": {
                 "schema": {
@@ -3800,7 +3800,7 @@
             }
           },
           "400": {
-            "description": "Bad Request - Authentication failed with temporal issues (expired, rejected, challenge mismatch on device). Returns RFC 9457 ProblemDetail with specific error type URI.",
+            "description": "Bad Request - Validation error",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3810,7 +3810,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized - A later authentication state check failed (generic message).",
+            "description": "Unauthorized - An authentication state check failed (generic message).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3819,18 +3819,18 @@
               }
             }
           },
-          "408": {
-            "description": "Request Timeout - No device response within the wait window (aligned with auth attempt TTL, maximum 300 seconds). Returns RFC 9457 ProblemDetail: type='...auth-timeout'",
+          "409": {
+            "description": "Conflict - Sign-in paused by the enrollment cooldown (auth-attempt-creation-cooldown). RFC 9457 ProblemDetail with Retry-After.",
             "content": {
-              "application/problem+json": {
+              "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
+                  "$ref": "#/components/schemas/AdminLoginResponseDto"
                 }
               }
             }
           },
           "429": {
-            "description": "Too Many Requests - Rate limit exceeded for this IP address (applies after 10 failed attempts in 15 minutes), or too many blocking waits in progress (globally or for this IP). Both return RFC 9457 ProblemDetail: type='...rate-limit-exceeded', and set Retry-After.",
+            "description": "Too Many Requests - Rate limit exceeded for this IP address (applies after 10 failed attempts in 15 minutes). RFC 9457 ProblemDetail with Retry-After.",
             "headers": {
               "Retry-After": {
                 "description": "Seconds until retry is allowed",
@@ -4040,7 +4040,7 @@
           "Enrollments"
         ],
         "summary": "Partially update enrollment metadata",
-        "description": "Updates enrollment metadata (name, contactEmail, expiresAt, authAttemptChallengeRequired, userIdentifier). Only active VERIFIED enrollments, or contactEmail alone while CREATED. Include version from GET for optimistic locking.",
+        "description": "Updates enrollment metadata (name, contactEmail, expiresAt, userIdentifier). Only active VERIFIED enrollments, or contactEmail alone while CREATED. Include version from GET for optimistic locking.",
         "operationId": "update",
         "parameters": [
           {
@@ -4394,7 +4394,7 @@
           "Administrator Provisioning"
         ],
         "summary": "Update administrator profile",
-        "description": "Partial update of administrator profile (firstName, lastName, email, challengeRequired). GlobalAdmin can update any admin. TenantAdmin can update admins in their tenant. Admins can update their own profile. Include version for optimistic locking.",
+        "description": "Partial update of administrator profile (firstName, lastName, email, phoneNumber). GlobalAdmin can update any admin. TenantAdmin can update admins in their tenant. Admins can update their own profile. Include version for optimistic locking.",
         "operationId": "updateAdmin",
         "parameters": [
           {
@@ -7699,11 +7699,6 @@
             "maxLength": 64,
             "minLength": 1
           },
-          "authAttemptChallengeRequired": {
-            "type": "boolean",
-            "description": "Whether authentication attempts require challenge validation",
-            "example": true
-          },
           "contactEmail": {
             "type": "string",
             "description": "Optional contact email for the end-user"
@@ -7887,11 +7882,6 @@
             "description": "Integration ID. Required when userIdentifier is used with admin token. Ignored when API key (derived from credentials).",
             "example": 1
           },
-          "challengeRequested": {
-            "type": "boolean",
-            "description": "Whether a challenge code is requested for this attempt",
-            "example": false
-          },
           "contextTitle": {
             "type": "string",
             "description": "Optional short title for the approval request, displayed as the mobile card header. Max 200 characters. Example: \"Payment Approval\"",
@@ -7906,10 +7896,7 @@
             "maxLength": 2000,
             "minLength": 0
           }
-        },
-        "required": [
-          "challengeRequested"
-        ]
+        }
       },
       "AuthAttemptDto": {
         "type": "object",
@@ -8986,6 +8973,7 @@
         },
         "required": [
           "authAttemptId",
+          "challengeCode",
           "waiterSecret"
         ]
       },
@@ -9048,8 +9036,8 @@
           "challengeCode": {
             "type": "integer",
             "format": "int32",
-            "description": "6-digit challenge code for device verification",
-            "example": 654321
+            "description": "Challenge code the person types on the enrolled device; present when status is pending",
+            "example": 42
           },
           "adminId": {
             "type": "integer",
@@ -9106,16 +9094,6 @@
             "example": "admin",
             "maxLength": 50,
             "minLength": 3
-          },
-          "challengeRequested": {
-            "type": "boolean",
-            "description": "Request challenge verification on device (6-digit code). When true, returns authAttemptId and challengeCode for two-step flow",
-            "example": false
-          },
-          "nonBlocking": {
-            "type": "boolean",
-            "description": "Request immediate response with authAttemptId and expiresAt instead of blocking until device responds. Allows client to display countdown timer and poll /passwordless-wait endpoint. When false (default), blocking wait is used when no challenge is required (backward compatible). This flag has no effect when challenge is required (challenge flow is always non-blocking).",
-            "example": false
           }
         },
         "required": [
@@ -9225,11 +9203,6 @@
             "format": "date-time",
             "description": "Optional expiration timestamp (must be in future). Null = no expiration."
           },
-          "authAttemptChallengeRequired": {
-            "type": "boolean",
-            "description": "Whether authentication attempts require challenge",
-            "example": false
-          },
           "userIdentifier": {
             "type": "string",
             "description": "Optional user identifier from the integrating application",
@@ -9300,11 +9273,6 @@
           "enrollmentProofToken": {
             "type": "string",
             "description": "Enrollment bind secret for the QR / manual channel; returned only while the enrollment is CREATED, null otherwise"
-          },
-          "authAttemptChallengeRequired": {
-            "type": "boolean",
-            "description": "Flag indicating if authentication attempts require challenge",
-            "example": false
           },
           "devicePrivateKeyStorageTier": {
             "type": "string",
@@ -9602,11 +9570,6 @@
             "example": "+1 514 555 1234",
             "maxLength": 50,
             "minLength": 0
-          },
-          "challengeRequired": {
-            "type": "boolean",
-            "description": "Whether challenge verification is required during passwordless login",
-            "example": false
           }
         }
       },

@@ -170,7 +170,7 @@ export function createHandler(config: DemoLoginConfig, db: DemoLoginDb, flow: Lo
         return;
       }
       const body = await readJson(req);
-      const started = await flow.start(body.username, body.challengeRequested !== false);
+      const started = await flow.start(body.username);
       send(res, 200, started);
       return;
     }

@@ -36,7 +36,7 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 60000;
  *
  * ```ts
  * const ezkey = new EzkeyIntegrationClient({ baseUrl, integrationKey, secretKey });
- * const attempt = await ezkey.createAuthAttemptByUserIdentifier('alice', { challengeRequested: true });
+ * const attempt = await ezkey.createAuthAttemptByUserIdentifier('alice');
  * const result = await ezkey.waitForAuthAttempt(attempt.authAttemptId, { timeoutSeconds: 25 });
  * ```
  */
@@ -65,14 +65,14 @@ class EzkeyIntegrationClient {
      * Ezkey resolves it to the active, verified enrollment of that user within the integration of
      * the API key.
      */
-    async createAuthAttemptByUserIdentifier(userIdentifier, options) {
+    async createAuthAttemptByUserIdentifier(userIdentifier, options = {}) {
         const trimmed = (userIdentifier !== null && userIdentifier !== void 0 ? userIdentifier : '').trim();
         if (!trimmed)
             throw new Error('userIdentifier must not be blank');
         return this.create({ userIdentifier: trimmed, ...createBody(options) });
     }
     /** Creates an authentication attempt for a known enrollment id. */
-    async createAuthAttempt(enrollmentId, options) {
+    async createAuthAttempt(enrollmentId, options = {}) {
         return this.create({ enrollmentId, ...createBody(options) });
     }
     /**
@@ -154,7 +154,7 @@ class EzkeyIntegrationClient {
 }
 exports.EzkeyIntegrationClient = EzkeyIntegrationClient;
 function createBody(options) {
-    const body = { challengeRequested: options.challengeRequested };
+    const body = {};
     if (options.ttlSeconds != null)
         body.ttlSeconds = options.ttlSeconds;
     if (options.contextTitle != null)

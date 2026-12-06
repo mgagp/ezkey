@@ -410,7 +410,6 @@ public class TenantCrossIsolationSecurityTest extends AbstractSecurityTest {
     Map<String, Object> request = new HashMap<>();
     request.put("integrationId", integrationBId); // Tenant B integration
     request.put("name", "Malicious Enrollment");
-    request.put("authAttemptChallengeRequired", false);
 
     Response response =
         given()

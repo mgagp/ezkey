@@ -27,7 +27,6 @@ All DTOs in `ezkey-core` currently have **zero validation annotations**. This me
 
 ### 1. AuthAttemptCreateRequest
 - **enrollmentId**: No validation (accepts null, negative, zero)
-- **challengeRequested**: No validation (accepts null)
 
 ### 2. AuthAttemptRespondRequest  
 - **authAttemptId**: No validation (accepts null, negative, zero)
@@ -42,7 +41,6 @@ All DTOs in `ezkey-core` currently have **zero validation annotations**. This me
 ### 4. EnrollmentCreateRequest
 - **integrationId**: No validation (accepts null, negative, zero)
 - **name**: No validation (accepts null, empty, blank)
-- **authAttemptChallengeRequired**: No validation (accepts null)
 
 ### 5. EnrollmentVerifyRequest
 - **enrollmentId**: No validation (accepts null, negative, zero)

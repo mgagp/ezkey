@@ -18,7 +18,6 @@ auth:basic {
 body:json {
   {
       "enrollmentId": {{enrollmentId}},
-      "challengeRequested": false,
       "contextTitle": "Payment Approval",
       "contextMessage": "Authorize payment batch #1497 to Acme Corp for $1,400."
   }
@@ -32,6 +31,7 @@ script:post-response {
   if (res.getStatus() === 201) {
       var jsonData = res.getBody();
       bru.setEnvVar("authAttemptId", jsonData.authAttemptId);
+      bru.setEnvVar("authAttemptChallengeResponse", jsonData.authAttemptChallenge);
   
       test("Response contains authAttemptId", function () {
           expect(jsonData).to.have.property('authAttemptId');

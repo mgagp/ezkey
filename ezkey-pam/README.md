@@ -21,12 +21,11 @@ Linux PAM module that calls the **Integration API** (port 7080, Docker service
    [`docs/INTERACTION-MODEL.md`](docs/INTERACTION-MODEL.md) §5). Empty / EOF /
    Ctrl-C → `UNAVAIL`/`CONFIRM`/`SIGNAL` with **zero** auth attempts (no phone noise).
 3. Creates an auth attempt (`POST /api/v1/auth-attempts`) using the Linux username as
-   `userIdentifier`, with `challengeRequested` from conf and optional `ttlSeconds`.
-4. If create returns a valid `authAttemptChallenge` (host requested or enrollment-
-   required — #975), shows a **second** prompt with the digits and
+   `userIdentifier`, with optional `ttlSeconds`.
+4. Shows the attempt's challenge code (`authAttemptChallenge`) in a **second** prompt with
    “Approve on your phone, then press Enter” (Enter only — #982 tier 1). Digits
-   never go to authpriv (#750). Host `challenge_requested` but missing code →
-   fail-closed `UNAVAIL` + cancel.
+   never go to authpriv (#750). Missing or out-of-range code → fail-closed
+   `UNAVAIL` + cancel.
 5. Waits for approve or reject (`GET …/wait?timeout=N`), aligning `N` on the applied
    TTL (monotonic budget) — never on host clock vs `expiresAt`.
 6. Grants SSH access when wait `status` is `ACCEPTED`. On any non-accepted exit after
@@ -35,6 +34,14 @@ Linux PAM module that calls the **Integration API** (port 7080, Docker service
 
 The Linux username must match a **verified** enrollment `userIdentifier` on the integration
 that owns the API key.
+
+## What changed in 2.2.21 (#1649)
+
+- Every authentication attempt carries a challenge code. The `challenge_requested`
+  setting is removed and the module no longer sends `challengeRequested`.
+- A create response without a valid code → `UNAVAIL` + cancel, always.
+- A host conf that still has the key loads; authpriv warns `reason=conf_unknown_key`.
+  Remove the line at your convenience. Older sections below describe earlier behaviour.
 
 ## What changed in 2.2.20 (#1054 cycle 3 — probe flake / conf / TLS)
 
@@ -345,9 +352,7 @@ cd ../ezkey-pam
 ./scripts/demo-ssh.sh     # ssh + approve on Demo Device, with the challenge digits
 ```
 
-`authAttemptChallengeRequired=false` on the enrollment does not disable a
-challenge the PAM connector requested (`challenge_requested=true`): the server
-ORs the two flags. `demo-ssh.sh` sends the digits from the SSH prompt.
+`demo-ssh.sh` sends the digits from the SSH prompt.
 
 Manual SSH:
 
@@ -417,7 +422,6 @@ ssh -p 2223 \
 | `wait_timeout` | `90` | Seconds to wait for device approval (clamped **15–90**). Sent as create `ttlSeconds`; `/wait?timeout=` aligns on create response `timeoutSeconds` (PR-A) when present |
 | `wait_polling` | `2` | Wait poll interval |
 | `api_timeout` | `10` | Timeout for create/cancel calls (max 10) |
-| `challenge_requested` | `true` | Ask the Integration API for a challenge on create (**default `true` since #995** — safer SSH default; connector owns the default). Operator always confirms with **`ok` before create** (confirm-before-create; anti-accident filter; 25 s Enter cap). When the response includes a valid challenge (requested here, **or** the **enrollment** has `authAttemptChallengeRequired` — server enforces regardless of this flag; OR since 2025-06-28), a **second** `pam_prompt` shows the digits (#975). Set `false` only to opt out of *connector-requested* challenge. Unknown/empty values keep the prior default + authpriv warning. `true` + missing challenge → UNAVAIL. Precedence: [`docs/INTERACTION-MODEL.md`](docs/INTERACTION-MODEL.md) |
 | `lab_http` | `false` | Allow `http://` Integration API URL (Docker entrypoint sets `true`) |
 | `context_title` | `SSH login` | Title shown on the device |
 | `context_message` | *(generated)* | Message shown on the device |
@@ -530,11 +534,7 @@ Logs never include wait JSON bodies, proof tokens, secret keys, or Basic auth he
 - **Challenge code is SSH-terminal only (H4).** Digits appear on the SSH
   keyboard-interactive prompt; they are never written to authpriv (#750) and
   are not shown on the Demo Device / mobile card beyond the usual
-  number-matching UI when the enrollment requires it.
-- **`challenge_requested` toggle:** sample/default **`true`** (#995). Set
-  `false` only to opt out of *connector-requested* challenge; enrollment
-  `authAttemptChallengeRequired` still forces a code on the server. Unknown
-  values keep the prior default + authpriv warning.
+  number-matching UI.
 - **`debug` toggle:** sample default **`false`**. When `true`, extra transcripts
   go to `/var/log/ezkey-pam/debug.{out,err}` only — not authpriv. Docker lab
   entrypoint sets `true`. **Lab/temporary only — not for production;** delete

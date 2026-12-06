@@ -13,7 +13,7 @@ class AdminLoginChallenge {
   final int authAttemptId;
 
   /// Code the Admin UI would display; the authenticator must type it when approving.
-  final int? challengeCode;
+  final int challengeCode;
 
   /// One-time capability for `/passwordless-wait`. Secret.
   final String waiterSecret;
@@ -74,7 +74,6 @@ class AdminLabClient {
     final json = asJsonObject(
       await _http.post('/api/v1/admin/auth/login', <String, Object?>{
         'username': username,
-        'challengeRequested': true,
       }),
       'admin login',
     );
@@ -85,7 +84,7 @@ class AdminLabClient {
     }
     return AdminLoginChallenge(
       authAttemptId: json['authAttemptId'] as int,
-      challengeCode: json['challengeCode'] as int?,
+      challengeCode: json['challengeCode'] as int,
       waiterSecret: json['waiterSecret'] as String,
     );
   }
@@ -147,14 +146,12 @@ class AdminLabClient {
   Future<LabEnrollmentInvitation> createEnrollment({
     required int integrationId,
     required String name,
-    bool authAttemptChallengeRequired = false,
     String? userIdentifier,
   }) async {
     final json = asJsonObject(
       await _http.post('/api/v1/enrollments', <String, Object?>{
         'integrationId': integrationId,
         'name': name,
-        'authAttemptChallengeRequired': authAttemptChallengeRequired,
         if (userIdentifier != null) 'userIdentifier': userIdentifier,
       }, headers: _auth),
       'create enrollment',

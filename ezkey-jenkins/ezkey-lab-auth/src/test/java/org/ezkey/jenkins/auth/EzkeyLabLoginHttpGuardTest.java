@@ -127,7 +127,7 @@ class EzkeyLabLoginHttpGuardTest {
                         // timeoutSeconds=1 drives SESSION_DEADLINE_MS / SESSION_TIMEOUT.
                         byte[] body =
                                 """
-                                {"authAttemptId":55,"authAttemptChallenge":null,"timeoutSeconds":1,"expiresAt":"t"}
+                                {"authAttemptId":55,"authAttemptChallenge":42,"timeoutSeconds":1,"expiresAt":"t"}
                                 """
                                         .getBytes(StandardCharsets.UTF_8);
                         exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -209,7 +209,7 @@ class EzkeyLabLoginHttpGuardTest {
                     if ("POST".equals(method) && path.equals("/api/v1/auth-attempts")) {
                         byte[] body =
                                 """
-                                {"authAttemptId":88,"authAttemptChallenge":null,"timeoutSeconds":60,"expiresAt":"t"}
+                                {"authAttemptId":88,"authAttemptChallenge":42,"timeoutSeconds":60,"expiresAt":"t"}
                                 """
                                         .getBytes(StandardCharsets.UTF_8);
                         exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -276,7 +276,7 @@ class EzkeyLabLoginHttpGuardTest {
                         String json =
                                 "{\"authAttemptId\":"
                                         + id
-                                        + ",\"authAttemptChallenge\":null,\"timeoutSeconds\":60,\"expiresAt\":\"t\"}";
+                                        + ",\"authAttemptChallenge\":42,\"timeoutSeconds\":60,\"expiresAt\":\"t\"}";
                         byte[] body = json.getBytes(StandardCharsets.UTF_8);
                         exchange.getResponseHeaders().add("Content-Type", "application/json");
                         exchange.sendResponseHeaders(201, body.length);
@@ -390,8 +390,8 @@ class EzkeyLabLoginHttpGuardTest {
                             .build();
             assertThrows(
                     EzkeyLabLoginSupport.ChallengeMissingException.class,
-                    () -> EzkeyLabLoginSupport.createAfterConfirm(client, "labuser", true));
-            assertEquals(1, cancelHits.get(), "case D must best-effort cancel the dangling attempt");
+                    () -> EzkeyLabLoginSupport.createAfterConfirm(client, "labuser"));
+            assertEquals(1, cancelHits.get(), "a missing code must best-effort cancel the dangling attempt");
         } finally {
             server.stop(0);
         }
@@ -421,7 +421,7 @@ class EzkeyLabLoginHttpGuardTest {
                         String json =
                                 "{\"authAttemptId\":"
                                         + attemptId
-                                        + ",\"authAttemptChallenge\":null,\"timeoutSeconds\":60,\"expiresAt\":\"t\"}";
+                                        + ",\"authAttemptChallenge\":42,\"timeoutSeconds\":60,\"expiresAt\":\"t\"}";
                         byte[] body = json.getBytes(StandardCharsets.UTF_8);
                         exchange.getResponseHeaders().add("Content-Type", "application/json");
                         exchange.sendResponseHeaders(201, body.length);
@@ -467,8 +467,6 @@ class EzkeyLabLoginHttpGuardTest {
                         Secret.fromString("skey"),
                         "admin",
                         Secret.fromString("ezkey-lab-admin"));
-        // Existing HTTP guards predate mandatory number matching. Phase 2 default is true.
-        realm.setForceChallenge(false);
         realm.setEnabledUsers(java.util.List.of(new EzkeySecurityRealm.EzkeyAccount("labuser", "")));
         return realm;
     }

@@ -14,7 +14,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.ezkey.authattempt.dto.jackson.StrictIntegerDeserializer;
 import tools.jackson.databind.annotation.JsonDeserialize;
@@ -45,8 +44,6 @@ import tools.jackson.databind.annotation.JsonDeserialize;
  * @param enrollmentId direct enrollment ID (optional; required if userIdentifier not provided)
  * @param userIdentifier the user identifier to look up a verified enrollment (optional; required if
  *     enrollmentId not provided)
- * @param challengeRequested whether a numeric challenge should be generated and sent to the device
- *     ({@code @NotNull} / required — unchanged from before #895; omission fails {@code @Valid})
  * @param contextTitle optional short title for the approval request (max 200 chars)
  * @param contextMessage optional descriptive message for the approver (max 2 000 chars)
  * @param ttlSeconds optional per-request TTL in seconds (min 15; values above 120 are clamped;
@@ -58,7 +55,7 @@ import tools.jackson.databind.annotation.JsonDeserialize;
     description =
         "Request body for creating a new authentication attempt. Optional context fields "
             + "(contextTitle, contextMessage) attach business context visible to the approver "
-            + "on the mobile device. challengeRequested is required (@NotNull, pre-#895)."
+            + "on the mobile device. Every attempt carries a challenge code."
             + " Optional ttlSeconds overrides the server default TTL (clamped to a maximum of"
             + " 120 seconds; values below 15 are rejected; non-integer JSON rejected).")
 public record AuthAttemptCreateRequestDto(
@@ -81,18 +78,6 @@ public record AuthAttemptCreateRequestDto(
             example = "john.doe@example.com",
             requiredMode = RequiredMode.NOT_REQUIRED)
         String userIdentifier,
-    /**
-     * Whether to generate and send a numeric challenge code to the mobile device. Required via
-     * {@code @NotNull} since before #895 — not a new contract break (Patrick M3).
-     */
-    @NotNull
-        @Schema(
-            description =
-                "Whether to generate a numeric challenge for additional verification. Required"
-                    + " (unchanged pre-#895).",
-            example = "true",
-            requiredMode = RequiredMode.REQUIRED)
-        Boolean challengeRequested,
     /**
      * Optional short title displayed as the card header on the mobile device (max 200 characters).
      * Example: "Payment Approval", "Deploy Confirmation".

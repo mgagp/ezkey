@@ -168,7 +168,6 @@ public final class PeerGlobalAdminHelper {
 
     Map<String, Object> loginRequest = new HashMap<>();
     loginRequest.put("username", username);
-    loginRequest.put("challengeRequested", true);
 
     Response loginResponse =
         given()

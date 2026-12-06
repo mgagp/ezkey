@@ -395,7 +395,7 @@ See **Error responses (RFC 9457)** above. Before the signature verifies over the
 
 ## 2. Admin API Endpoints (internal)
 
-**Error responses (RFC 9457):** HTTP **4xx** and **5xx** responses from the Admin API use **RFC 9457** Problem Details (`Content-Type: application/problem+json`) with `type`, `title`, `status`, `detail`, and extension property `path`. RFC 9457 `instance` is the request path (a URI-reference, not an absolute URI). Some problems include an optional extension property **`parameters`** (JSON object of scalar values, **camelCase** keys) for client-side localization when `detail` contains dynamic fragments; clients should still branch on **`type`** and HTTP status. Unsupported HTTP methods on a mapped path return **405** (`type` `https://ezkey.io/problems/admin/method-not-allowed`) with an `Allow` header; they are not mapped as **500**. Missing or invalid session credentials on protected operations return **401** with an empty body (Spring `HttpStatusEntryPoint`). Login-family **400 / 401 / 408 / 500** remain Problem Details. Login, passwordless-wait and passwordless-cancel **429** from the rate-limit filter are Problem Details (`type` `https://ezkey.io/problems/admin/rate-limit-exceeded`, fixed `detail`, `path` the endpoint) with `Retry-After` in seconds until the budget refills (#1603 N2; an empty body before). The concurrent wait cap (a blocking login or a passwordless-wait beyond `ezkey.security.admin.max-concurrent-waits` or `max-concurrent-waits-per-ip`, #1603) answers **429** with the same `type` and its own fixed `detail`, with `Retry-After: 5`, decided before any username or attempt lookup. A client handles both alike.
+**Error responses (RFC 9457):** HTTP **4xx** and **5xx** responses from the Admin API use **RFC 9457** Problem Details (`Content-Type: application/problem+json`) with `type`, `title`, `status`, `detail`, and extension property `path`. RFC 9457 `instance` is the request path (a URI-reference, not an absolute URI). Some problems include an optional extension property **`parameters`** (JSON object of scalar values, **camelCase** keys) for client-side localization when `detail` contains dynamic fragments; clients should still branch on **`type`** and HTTP status. Unsupported HTTP methods on a mapped path return **405** (`type` `https://ezkey.io/problems/admin/method-not-allowed`) with an `Allow` header; they are not mapped as **500**. Missing or invalid session credentials on protected operations return **401** with an empty body (Spring `HttpStatusEntryPoint`). Login-family **400 / 401 / 408 / 500** remain Problem Details. Login, passwordless-wait and passwordless-cancel **429** from the rate-limit filter are Problem Details (`type` `https://ezkey.io/problems/admin/rate-limit-exceeded`, fixed `detail`, `path` the endpoint) with `Retry-After` in seconds until the budget refills (#1603 N2; an empty body before). The concurrent wait cap (a passwordless-wait beyond `ezkey.security.admin.max-concurrent-waits` or `max-concurrent-waits-per-ip`, #1603) answers **429** with the same `type` and its own fixed `detail`, with `Retry-After: 5`, decided before any username or attempt lookup. A client handles both alike.
 
 The only public operation (`GET /api/v1/public/instance-info`) declares no HTTP security requirement in OpenAPI (`security: []`). No unauthenticated route creates a tenant or an administrator: a Global Admin creates the tenant and the Tenant Admin and hands over an activation code. Anonymous evaluator self-registration and the temporary evaluator console were retired in #1365 (#1368); `POST /api/v1/public/evaluator-signup` now answers **404**.
 
@@ -447,34 +447,47 @@ Base URL: `http://localhost:9080/api/v1/admin/auth`
 ---
 
 #### POST /login (Passwordless)
-Authenticate admin user using Ezkey cryptographic authentication.
+Start an administrator sign-in with Ezkey cryptographic authentication.
 
-**Two Authentication Modes:**
-1. **Single-call (no challenge):** Blocking wait for device approval - convenient
-2. **Two-call (with challenge):** Returns challenge code, requires separate wait - more secure
+**One flow, two calls, always with a challenge code** (#1648): `/login` creates the attempt and
+answers at once with the code to show; the person types it on the enrolled device;
+`/passwordless-wait` waits for the device and returns the session.
 
-**Request (Single-Call Mode):**
+**Request:**
 ```http
 POST /api/v1/admin/auth/login
 Content-Type: application/json
 
 {
-  "username": "admin",
-  "challengeRequested": false
+  "username": "admin"
 }
 ```
 
-**Success Response (200 OK) - After Device Approval:**
+Every sign-in carries a challenge code. A `challengeRequested` field sent by an older client is
+ignored (#1649). The former `nonBlocking` field and the blocking single-call shape are gone.
+
+**Pending Response (200 OK):**
 ```json
 {
-  "success": true,
-  "token": "ezkey_abc123def456...",
-  "adminType": "GLOBAL_ADMIN",
+  "success": false,
+  "status": "pending",
+  "authAttemptId": 123,
+  "challengeCode": 42,
+  "waiterSecret": "xK8_j9L2mNp...",
   "username": "admin",
-  "expiresAt": "2025-10-04T10:00:00Z",
-  "message": "Authentication successful"
+  "adminType": "GLOBAL_ADMIN",
+  "expiresAt": "2025-10-04T10:05:00Z",
+  "message": "Challenge verification required. Enter code 42 on your device, then call /passwordless-wait."
 }
 ```
+
+**Pending `expiresAt`:** Matches the stored authentication attempt’s expiry (`ezkey.core.auth-attempt.ttl-seconds`, default 120 seconds). Use it for countdown timers; it is not a fixed five-minute window.
+
+**Audit (pending):** Ezkey records `event_action` `login_mfa_requested` with **SUCCESS** (MFA request created — not a full session yet), carrying the `authAttemptId` of the response (#1477). Legacy rows may show `login_pending`; see [AUDIT_ADMIN_LOGIN_ACTIONS.md](AUDIT_ADMIN_LOGIN_ACTIONS.md).
+
+**Unknown or ineligible usernames** receive an indistinguishable pending response (a decoy) that never yields a session.
+
+**Failure Responses:** RFC 9457 Problem Details: 400 validation, 401 generic authentication failure, 409 `domain/auth-attempt-creation-cooldown` (enrollment cooldown, with `Retry-After`), 429 rate limit, 500.
 
 **Browser session cookie mode (`ezkey.admin.auth.browser-session-cookie-enabled=true`):** the
 JSON body **omits** `token`. The session arrives in the HttpOnly cookie `EZKEY_ADMIN_SESSION`
@@ -485,14 +498,13 @@ puts `csrfToken` in `X-CSRF-TOKEN` on `POST`, `PUT`, `PATCH` and `DELETE`. A non
 in this mode. See [admin-ui-security.md](admin-ui-security.md) and
 [`ezkey-admin-api/CONFIGURATION.md`](../ezkey-admin-api/CONFIGURATION.md) §12 (#1477).
 
-**Request (Two-Call Mode with Challenge):**
+**Request (two-call mode):**
 ```http
 POST /api/v1/admin/auth/login
 Content-Type: application/json
 
 {
-  "username": "admin",
-  "challengeRequested": true
+  "username": "admin"
 }
 ```
 
@@ -502,7 +514,7 @@ Content-Type: application/json
   "success": false,
   "status": "pending",
   "authAttemptId": 123,
-  "challengeCode": 654321,
+  "challengeCode": 42,
   "username": "admin",
   "adminType": "GLOBAL_ADMIN",
   "expiresAt": "2025-10-04T10:05:00Z",
@@ -618,9 +630,9 @@ See [AUDIT_LOG_INTEGRITY.md](AUDIT_LOG_INTEGRITY.md) for integrity verification,
 ---
 
 **Security Notes:**
-- **No passwords** - phishing resistant, cannot be stolen
+- **No passwords** - nothing to steal from the server database
 - Device-bound credentials (private key never leaves device)
-- Optional challenge code for high-security scenarios
+- Challenge code on every sign-in: the person types the code from their own screen (it counters reflex approval, not real-time proxy phishing; see [SECURITY_POSTURE.md](SECURITY_POSTURE.md) § Challenge-code direction)
 - Session token lifetime is **2 hours, sliding**: each validated request pushes `expiresAt` to now + 2 h (`ezkey.admin.token.expiration-hours`, default `2`). Recovery and activation tokens never slide (SEC-021). (#1477)
 - Cryptographic signatures prevent forgery
 - IP-based rate limiting prevents brute force attacks
@@ -628,9 +640,9 @@ See [AUDIT_LOG_INTEGRITY.md](AUDIT_LOG_INTEGRITY.md) for integrity verification,
 ---
 
 #### POST /passwordless-wait (Two-Step Flow)
-Wait for device approval in challenge-based or non-blocking authentication.
+Second call of a sign-in: wait for the device and receive the session.
 
-**Usage:** After receiving `authAttemptId`, optional `challengeCode`, and `waiterSecret` capability from `/login`, call this endpoint to wait for device approval.
+**Usage:** Send the `authAttemptId`, `challengeCode` and `waiterSecret` returned by `/login`. All three are required; a missing `challengeCode` is a 400 validation error, for a real account and a decoy alike (#1648).
 
 **Request:**
 ```http
@@ -639,7 +651,7 @@ Content-Type: application/json
 
 {
   "authAttemptId": 123,
-  "challengeCode": 654321,
+  "challengeCode": 42,
   "waiterSecret": "xK8_j9L2mNp..."
 }
 ```
@@ -668,7 +680,7 @@ Errors use `Content-Type: application/problem+json` (or JSON with the same field
 | 400 | `.../authentication/auth-rejected` | Authentication Rejected |
 | 400 | `.../authentication/auth-expired` | Authentication Expired |
 | 400 | `.../authentication/challenge-mismatch` | Challenge Mismatch (the device signed, but the code entered on it did not match; attempt is terminal `INVALID`, start a new sign-in; replaces `invalid-signature`, #1465) |
-| 401 | `.../authentication/invalid-credentials` | Authentication failed (invalid/missing waiter secret, `challengeCode` in the request missing or not matching the attempt, or attempt already consumed) |
+| 401 | `.../authentication/invalid-credentials` | Authentication failed (invalid/missing waiter secret, `challengeCode` in the request not matching the attempt, or attempt already consumed) |
 | 408 | `.../authentication/auth-timeout` | Authentication Timeout |
 | 429 | `.../admin/rate-limit-exceeded` | Too many requests (rate-limit filter, `Retry-After` until refill; or concurrent wait cap, `Retry-After: 5`, #1603) |
 
@@ -1681,7 +1693,6 @@ Creates a pending enrollment (`CREATED`) for an integration. Returns identifiers
 | ----- | -------- | ----- |
 | `integrationId` | yes | Target integration |
 | `name` | yes | Enrollment display name, 1 to 64 characters after trimming (#1457) |
-| `authAttemptChallengeRequired` | no | Default false |
 | `contactEmail`, `contactPhoneNumber`, `userIdentifier` | no | Optional metadata; `userIdentifier` at most 255 characters (#1457) |
 | `expiresAt` | no | ISO-8601 UTC instant; invitation expires after this time during the **pending** bind/verify phase only. Must be strictly in the future when provided. When omitted, the server sets expiry using `ezkey.enrollment.pending-expiration-days` (**default 7**). Use instance property `0` to disable default pending expiry (explicit `expiresAt` still honored). |
 
@@ -1695,7 +1706,6 @@ Content-Type: application/json
 {
   "integrationId": 1,
   "name": "John's iPhone",
-  "authAttemptChallengeRequired": false,
   "expiresAt": "2026-12-31T23:59:59Z"
 }
 ```
@@ -1800,7 +1810,7 @@ Says whether the send action can be offered. Reads the connector's health with a
 
 #### **PATCH /api/v1/enrollments/{id}** (Partial Update of Enrollment Metadata)
 
-Partially updates enrollment metadata. Only non-null fields in the request body are applied. Supports `enrollmentName`, `contactEmail`, `expiresAt`, `authAttemptChallengeRequired`, `userIdentifier`, `clearContactEmail`, and `clearExpiresAt`. Only active, non-revoked VERIFIED enrollments can be updated. Include `version` from the GET response for optimistic locking.
+Partially updates enrollment metadata. Only non-null fields in the request body are applied. Supports `enrollmentName`, `contactEmail`, `expiresAt`, `userIdentifier`, `clearContactEmail`, and `clearExpiresAt`. Only active, non-revoked VERIFIED enrollments can be updated. Include `version` from the GET response for optimistic locking.
 
 **Which enrollments:** an active `VERIFIED` enrollment accepts every field. A `CREATED` enrollment, which stays inactive until verify, accepts **`contactEmail` or `clearContactEmail` only**, so an invitation can get an address before a send (#1206 step 5). Any other field at `CREATED` returns **400**, and every other status returns **400**. If an invitation already went to a wrong address, revoke the enrollment and create a new one.
 
@@ -1825,7 +1835,6 @@ Content-Type: application/json
   "clearContactEmail": false,
   "expiresAt": "2026-12-31T23:59:59Z",
   "clearExpiresAt": false,
-  "authAttemptChallengeRequired": false,
   "userIdentifier": "app-user-12345"
 }
 ```
@@ -2157,7 +2166,6 @@ Content-Type: application/json
 
 {
   "enrollmentId": 456,
-  "challengeRequested": false,
   "ttlSeconds": 75
 }
 ```
@@ -2185,8 +2193,9 @@ suspension). This set is the same for every integration. `EXPIRED` (supersession
 timeout) does not arm the cooldown. Those defaults are `ezkey.core.auth-attempt.cooldown-*`. **429** stays the per-API-key
 bucket; its limit and window come from `ezkey.api-key.rate-limit`, and `Retry-After` is that window.
 
-**`challengeRequested` (required, unchanged):** `@NotNull` / OpenAPI required since before #895 —
-omission fails `@Valid` with the same generic 400. Not a contract break from this PR (Patrick M3).
+**Challenge code (#1649):** every attempt carries one. The response returns it as
+`authAttemptChallenge`; the initiating application shows it and the person types it on the device.
+The former `challengeRequested` request field is gone; a client that still sends it is ignored.
 
 **Ownership on wait/cancel:** Integration API `@PreAuthorize` requires the auth attempt’s enrollment
 to belong to the API key’s integration (`AccessControlService.canAccessAuthAttempt`). Foreign
@@ -2240,8 +2249,7 @@ Authorization: Bearer ezkey_admin_token...
 Content-Type: application/json
 
 {
-  "enrollmentId": 456,
-  "challengeRequested": false
+  "enrollmentId": 456
 }
 ```
 
@@ -2253,7 +2261,6 @@ Content-Type: application/json
 
 {
   "enrollmentId": 456,
-  "challengeRequested": false,
   "contextTitle": "Payment Authorization",
   "contextMessage": "Authorize payment of $5,000 to Suppliers Ltd. for invoice INV-2025-042."
 }
@@ -2263,7 +2270,6 @@ Content-Type: application/json
 - `enrollmentId`: Enrollment to authenticate (use this OR `userIdentifier`)
 - `userIdentifier`: User identifier for lookup within integration scope (use this OR `enrollmentId`)
 - `integrationId`: Required when `userIdentifier` is used on Admin API; Integration API ignores it (scope is the API key's integration)
-- `challengeRequested` (**required**, `@NotNull` since before #895): Whether a challenge code is requested; omission → same generic 400 as other `@Valid` failures (Patrick M3 — no contract break)
 - `contextTitle` (optional): Short heading displayed as card header on mobile, max 200 chars
 - `contextMessage` (optional): Descriptive body explaining what the approver is authorizing, max 2 000 chars
 - `ttlSeconds` (optional, **Integration API only**, #895): Per-request TTL; JSON integer only; min 15; `effective = min(request|default, 120)`; see Integration create example above

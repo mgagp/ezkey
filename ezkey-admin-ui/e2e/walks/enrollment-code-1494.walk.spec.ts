@@ -21,7 +21,6 @@ const base = {
   enrollmentActive: true,
   operational: false,
   createdAt: '2026-11-24T14:00:00Z',
-  authAttemptChallengeRequired: false,
 };
 const enrollments: Record<string, object> = {
   // CREATED, address configured: the server returns the code.

@@ -127,7 +127,6 @@ class EnrollmentExpiredAuditRequiresNewPostgresTest {
     enrollment.setEnrollmentChallenge(111);
     enrollment.setIntegrationPrivateKey("integration-private");
     enrollment.setIntegrationPublicKey("integration-public");
-    enrollment.setAuthAttemptChallengeRequired(false);
     enrollment.setCreatedAt(OffsetDateTime.now().minusHours(1));
     enrollment.setExpiresAt(OffsetDateTime.now().minusMinutes(2));
     return enrollmentRepository.saveAndFlush(enrollment).getEnrollmentId();
