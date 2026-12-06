@@ -39,6 +39,11 @@ Errors are `EzkeyIntegrationError` with `status` (0 when the server could not be
 
 Tests: `npm test` (after `npm run build`).
 
+`generated/` and `dist/` are committed: after a change under `specs/admin-api` or `specs/auth-api`,
+run `npm ci && npm run build` here and commit the result. The `demo-login` CI job rebuilds them and
+fails on any difference (they had silently fallen behind the specs). A TypeScript bump from
+Dependabot may need the same rebuild committed on its PR.
+
 ## Admin and Auth API clients
 
 ### Features

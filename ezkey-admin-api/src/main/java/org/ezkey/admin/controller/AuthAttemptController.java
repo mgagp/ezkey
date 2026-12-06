@@ -716,7 +716,7 @@ public class AuthAttemptController {
    * <ul>
    *   <li><b>PENDING:</b> Authentication request created but not yet read by device
    *   <li><b>READ:</b> Device has read the request but not yet responded
-   *   <li><b>INVALID:</b> Authentication was invalid (wrong signature, challenge, etc.)
+   *   <li><b>INVALID:</b> The code entered on the device did not match
    *   <li><b>REJECTED:</b> User rejected the authentication request
    *   <li><b>ACCEPTED:</b> User accepted the authentication request
    * </ul>

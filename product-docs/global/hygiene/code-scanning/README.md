@@ -38,6 +38,7 @@ stay out unless methodology explicitly merges lanes. Dependabot campaign notes s
 - **2026-11-13, proposed, not adopted:** extend this slot to Scorecard SARIF and Dependabot
   alerts, one grouped issue per rule. Monday 10:15 stays CodeQL.
 - **2026-12-03:** Jenkins lab plugin image is the pinned `FROM` in `ezkey-jenkins/docker/Dockerfile.plugin-build` (Maven JDK 21, multi-arch `tag@sha256`). `ezkey-auth-api/Dockerfile.debug` removed (leftover after native-image removal, `26405c25a`). Security review follow-up, #1347 convention. Dependabot: separate `docker` entry for `/ezkey-jenkins/docker` ignores maven major, minor, and patch (JDK 21 stays); digest-only refresh confirmed after merge.
+- **2026-12-03, later the same day (Marc):** the Playwright test image is pinned by digest too, because each tag bump reopened its dismissed alert (243). `scripts/check-playwright-image.sh` (CI, `version-alignment`) fails when the image and the locked `@playwright/test` differ. PAM lab alerts stay dismissed.
 - **Weekday light:** new high/critical alerts (do not wait for Monday).
 - **2026-10-19:** Monday slot moved from 09:17 ET to avoid Dependabot curated collision — see
   [`../README.md`](../README.md) § *Cadence & automation* and

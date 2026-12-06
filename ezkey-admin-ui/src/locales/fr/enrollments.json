@@ -261,7 +261,7 @@
     "doneAccepted": "Authentification acceptée ! L'utilisateur a confirmé la demande sur son appareil. L'enrôlement fonctionne correctement.",
     "doneRejected": "Authentification refusée. L'utilisateur a décliné la demande sur son appareil.",
     "doneExpired": "Délai dépassé. Aucune réponse avant l'expiration de la tentative.",
-    "doneInvalid": "Tentative invalide. La demande a été marquée invalide — possible problème de liaison de l'appareil.",
+    "doneInvalid": "Code défi incorrect. La tentative est close ; relancez un test et saisissez sur l'appareil le code affiché.",
     "doneCancelled": "Annulé. Le test d'authentification a été annulé.",
     "runAnotherTest": "Relancer un test",
     "close": "Fermer"

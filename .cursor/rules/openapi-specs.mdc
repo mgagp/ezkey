@@ -23,7 +23,7 @@ When **Admin API, Auth API, or Integration API contract** changes (DTO fields, e
 4. **Wait** until target APIs are healthy (Admin API `http://localhost:9080/actuator/health`, etc.).
 5. **Update specs** from live `/api-docs`:
    - `./scripts/update-specs.sh` (or `--admin-only` when only Admin API changed) from Git Bash on all platforms
-6. **Regenerate dependent clients** when applicable (e.g. `npm run generate:api` in `ezkey-admin-ui`).
+6. **Regenerate dependent clients** when applicable (e.g. `npm run generate:api` in `ezkey-admin-ui`; `npm ci && npm run build` in `ezkey-sdk/javascript`, committed and checked by CI).
 7. **Report** that specs and dispatched copies were refreshed; review diff for obvious scope drift only.
 
 This is the **single canonical procedure** for contract refresh. Humans and agents follow the same steps.
