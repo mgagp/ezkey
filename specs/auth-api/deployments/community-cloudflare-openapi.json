@@ -681,7 +681,7 @@
           "authAttemptChallengeResponse": {
             "type": "integer",
             "format": "int32",
-            "description": "User's response to authentication challenge (if required)",
+            "description": "User's response to authentication challenge (the code shown on the initiating screen; absent on deny)",
             "example": 123456,
             "nullable": true
           },
@@ -765,7 +765,9 @@
             "type": "integer",
             "format": "int32",
             "description": "Challenge code typed by the person (2 to 6 digits). Selects the attempt; the device signs deviceProofToken|code",
-            "example": 42
+            "example": 42,
+            "maximum": 999999,
+            "minimum": 10
           }
         },
         "required": [

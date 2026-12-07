@@ -736,7 +736,6 @@ class _Suite {
       first.authAttemptChallenge != null,
       'integration got no challenge to display',
     );
-    final attempt = await _claim(enrollment, first);
     // A wrong code selects nothing: 204, and the attempt stays claimable with the right code.
     final wrong =
         first.authAttemptChallenge! > 100000
@@ -746,6 +745,7 @@ class _Suite {
       await _authenticator.checkPending(enrollment, wrong) == null,
       'a wrong code must not deliver an attempt',
     );
+    final attempt = await _claim(enrollment, first);
     final ok0 = await _authenticator.approve(enrollment, attempt);
     _expect(
       ok0.result == AuthAttemptResult.approved,

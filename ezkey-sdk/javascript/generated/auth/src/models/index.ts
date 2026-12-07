@@ -81,7 +81,7 @@ export interface AuthAttemptRespondRequestDto {
      */
     authAttemptProofTokenSignedByDevice: string;
     /**
-     * User's response to authentication challenge (if required)
+     * User's response to authentication challenge (the code shown on the initiating screen; absent on deny)
      * @type {number}
      * @memberof AuthAttemptRespondRequestDto
      */

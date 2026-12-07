@@ -80,7 +80,7 @@ test.describe('outcomes on the device', () => {
     await startLogin(page, 'alice');
     await expect(page.getByTestId('login-waiting')).toBeVisible();
     const shown = (await page.getByTestId('login-challenge').locator('p').nth(1).innerText()).trim();
-    const wrong = String((Number(shown) + 1) % 100).padStart(2, '0');
+    const wrong = shown === '99' ? '10' : String(Number(shown) + 1);
     await device.goto(`${DEVICE_URL}/phone/ezkey/enrollments/${e.alice.enrollmentId}/auth`);
     await device.getByTestId('demo-device-code-input').fill(wrong);
     await device.getByTestId('demo-device-auth-recheck').click();

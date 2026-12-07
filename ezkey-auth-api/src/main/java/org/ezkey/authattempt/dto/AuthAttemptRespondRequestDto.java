@@ -83,7 +83,9 @@ public record AuthAttemptRespondRequestDto(
      * attempt at pull. Sent with an approval; a denial sends none.
      */
     @Schema(
-            description = "User's response to authentication challenge (if required)",
+            description =
+                "User's response to authentication challenge (the code shown on the initiating"
+                    + " screen; absent on deny)",
             example = "123456",
             nullable = true)
         Integer authAttemptChallengeResponse,

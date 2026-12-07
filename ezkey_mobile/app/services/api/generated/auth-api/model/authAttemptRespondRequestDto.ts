@@ -26,7 +26,7 @@ export interface AuthAttemptRespondRequestDto {
   /** Device-signed proof token for authentication validation */
   authAttemptProofTokenSignedByDevice: string;
   /**
-     * User's response to authentication challenge (if required)
+     * User's response to authentication challenge (the code shown on the initiating screen; absent on deny)
      * @nullable
      */
   authAttemptChallengeResponse?: number | null;

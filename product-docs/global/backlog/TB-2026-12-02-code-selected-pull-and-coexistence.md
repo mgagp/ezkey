@@ -314,7 +314,7 @@ The code-less pull and the v1 pending payload are not removed here: they left at
   scope for this program.
 - **Cap full:** the person's create gets `409` with `Retry-After`. The Admin UI and demo-login show
   a clear message. An alert is raised.
-- **Old app after the flip:** its pull gets `400 pending-challenge-required`, and the app shows a
+- **Old app after the flip:** its pull has no code and gets a validation `400`, and the app shows a
   generic error. The person re-enrols; `admin.community` uses its recovery code. Accepted.
 
 ## Evidence plan
@@ -398,7 +398,8 @@ design (lab posture, no adopter, ADR-0021 §7).
   the attempt at pull. Rejected: dropping it, which would make decoy parity depend on a different
   respond shape.
 - **A control against code guesses on the pull.** None added: the device key is needed, and the
-  existing per-enrollment and per-IP limits bound it. Deferred to real use (design principles §14).
+  existing pull limits bound it (per IP by default; per enrollment only with
+  `key-strategy=enrollment-id`). A wrong code answers `204` and spends nothing. Deferred to real use (design principles §14).
 - **An index on `auth_attempt_challenge`.** Only if `EXPLAIN` shows a sequential scan;
   `idx_auth_attempt_enrollment_created` already narrows to the enrollment.
 - **Self-load on the pending screen.** Removed with its debug panel: without a code it cannot pull,

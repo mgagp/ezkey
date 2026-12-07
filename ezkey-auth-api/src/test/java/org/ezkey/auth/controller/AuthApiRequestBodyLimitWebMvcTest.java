@@ -64,6 +64,12 @@ class AuthApiRequestBodyLimitWebMvcTest {
   @MockitoBean private IntegrationRepository integrationRepository;
   @MockitoBean private EzkeyAdminRepository adminRepository;
 
+  /** A body that passes request validation (the code is required) and is padded to the size. */
+  private static String paddedValidObject(int totalBytes) {
+    String head = "{\"authAttemptChallengeResponse\":42";
+    return head + " ".repeat(totalBytes - head.length() - 1) + "}";
+  }
+
   private static String paddedEmptyObject(int totalBytes) {
     return "{" + " ".repeat(totalBytes - 2) + "}";
   }
@@ -91,7 +97,7 @@ class AuthApiRequestBodyLimitWebMvcTest {
             .perform(
                 post("/api/v1/auth-attempts/pending")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(paddedEmptyObject(CAP)))
+                    .content(paddedValidObject(CAP)))
             .andReturn()
             .getResponse()
             .getStatus();
