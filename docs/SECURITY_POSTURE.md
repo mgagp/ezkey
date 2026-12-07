@@ -135,6 +135,16 @@ meant to be linked from trust-facing material without inflating the top-level pi
   - **HA:** decoy counts are kept in memory per replica while the real cap is shared through the
     database, so on several replicas an unknown name can reach more live decoys than a real one
     (same class as #1586 R11).
+- **Proven property: a code held by another enrollment gives nothing on the pull (#1692).** The pull
+  selects by enrollment, status, expiry and code. A real-PostgreSQL test
+  (`AuthAttemptRepositoryCodeSelectionPostgresTest`) proves that an enrollment gets only the attempt
+  that holds its own code, that "no attempt", "wrong code" and "another enrollment's code" are all
+  empty, that expired, read and finished attempts are not delivered, and that concurrent pulls claim
+  an attempt exactly once. Its mutation check runs five weakened copies of the query (no enrollment
+  filter, no status filter, no expiry filter, no code filter, oldest first) and requires the
+  scenario matrix to catch each. The live Dart end-to-end suite repeats the cross-enrollment case
+  with two real enrolled devices on a clean-start stack. What this does not prove: a typo onto a
+  live attacker code, a code drawn again after expiry, and a real-time proxy (see ADR-0021).
 
 - **Audit log integrity (tamper-evident).** Every audit entry is signed with **HMAC-SHA256** using a
   key held in a **file separate from the database** (and separate from the encryption master key).

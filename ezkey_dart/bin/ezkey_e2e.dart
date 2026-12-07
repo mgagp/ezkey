@@ -196,6 +196,10 @@ class _Suite {
         _respondTwice,
       );
       await _case(
+        'cross-enrollment: a code held by another enrollment gives nothing (#1692)',
+        _crossEnrollmentCode,
+      );
+      await _case(
         'code selection (enrollment): wrong code selects nothing, right code approves',
         _enrollmentChallenge,
       );
@@ -791,6 +795,50 @@ class _Suite {
           null,
       'cancelled attempt was delivered',
     );
+  }
+
+  /// Two enrolled devices, one live attempt each: a pull with the other device's code selects
+  /// nothing (204), the owner still gets its own attempt, and nothing changes state (#1692).
+  Future<void> _crossEnrollmentCode() async {
+    final a = _plain!;
+    final b = _challenge!;
+    late LabAuthAttempt attemptA;
+    late LabAuthAttempt attemptB;
+    // The generator can draw the same code for both enrollments (1 in 90): draw again.
+    for (var i = 0; i < 10; i++) {
+      attemptA = await _integration.createAuthAttempt(
+        enrollmentId: a.enrollmentId,
+      );
+      attemptB = await _integration.createAuthAttempt(
+        enrollmentId: b.enrollmentId,
+      );
+      if (attemptA.authAttemptChallenge != attemptB.authAttemptChallenge) {
+        break;
+      }
+      // Attempts coexist up to a cap: free the slots before drawing again.
+      await _integration.cancelAuthAttempt(attemptA.authAttemptId);
+      await _integration.cancelAuthAttempt(attemptB.authAttemptId);
+    }
+    _expect(
+      attemptA.authAttemptChallenge != attemptB.authAttemptChallenge,
+      'could not draw two different codes',
+    );
+    _expect(
+      await _authenticator.checkPending(a, attemptB.authAttemptChallenge!) ==
+          null,
+      "device A received an attempt with device B's code",
+    );
+    _expect(
+      await _authenticator.checkPending(b, attemptA.authAttemptChallenge!) ==
+          null,
+      "device B received an attempt with device A's code",
+    );
+    // The refusals changed nothing: each owner still gets exactly its own attempt.
+    await _claim(a, attemptA);
+    await _claim(b, attemptB);
+    // Cancel, not deny: a deny arms the creation cooldown that later cases rely on being clear.
+    await _integration.cancelAuthAttempt(attemptA.authAttemptId);
+    await _integration.cancelAuthAttempt(attemptB.authAttemptId);
   }
 
   Future<void> _coexist() async {
