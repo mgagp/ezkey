@@ -285,7 +285,8 @@ public class AdminLoginDecoy {
 
   private synchronized void bind(String name, Live slot, Integer authAttemptId) {
     slot.authAttemptId = authAttemptId;
-    if (name != null) {
+    // Only a tracked slot is indexed: purgeExpired cannot reach the others.
+    if (name != null && liveByName.getOrDefault(name, List.of()).contains(slot)) {
       nameById.put(authAttemptId, name);
     }
   }

@@ -380,6 +380,9 @@ class AdminLoginBurstPostgresTest {
                 Integer.class))
         .as("one open alert per real account at the cap, none for decoys")
         .isEqualTo(3);
+    assertThat(auditRows(AdminAuditConstants.LOGIN_REFUSED_ATTEMPT_CAP))
+        .as("one audit entry per refused login of a real account")
+        .isEqualTo(6);
     assertThat(SECOND_CONNECTION_REQUESTS)
         .as("threads that asked for a second connection while holding one")
         .isEmpty();

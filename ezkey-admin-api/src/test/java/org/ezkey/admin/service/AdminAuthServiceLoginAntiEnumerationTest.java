@@ -91,7 +91,6 @@ class AdminAuthServiceLoginAntiEnumerationTest {
   private static final String REAL_SECRET = "real-waiter-secret";
   private static final int REAL_CHALLENGE = 57;
   private static final long ONE_SECOND_MS = 1_000L;
-  private static final long SUPERSEDE_AFTER_MS = 3 * ONE_SECOND_MS;
   private static final long QUERY_COST_MS = 25L;
 
   @Mock private EzkeyAdminRepository adminRepository;

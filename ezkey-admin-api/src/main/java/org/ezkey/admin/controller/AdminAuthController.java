@@ -58,6 +58,7 @@ import org.ezkey.audit.domain.EventStatus;
 import org.ezkey.audit.domain.EventType;
 import org.ezkey.audit.service.AuditLogService;
 import org.ezkey.audit.util.ClientContext;
+import org.ezkey.exception.auth.AuthAttemptPendingExistsException;
 import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
 import org.ezkey.util.LogSanitizer;
@@ -323,7 +324,8 @@ public class AdminAuthController {
         @ApiResponse(
             responseCode = "409",
             description =
-                "Conflict - Sign-in paused by the enrollment cooldown"
+                "Conflict - Too many sign-ins already waiting (auth-attempt-pending-exists), or"
+                    + " sign-in paused by the enrollment cooldown"
                     + " (auth-attempt-creation-cooldown). RFC 9457 ProblemDetail with"
                     + " Retry-After."),
         @ApiResponse(
@@ -360,23 +362,42 @@ public class AdminAuthController {
     // Call service - will throw specific exceptions on error (caught by
     // GlobalExceptionHandler)
     AtomicBoolean decoy = new AtomicBoolean();
-    AdminLoginResponseDto response =
-        authService.authenticate(
-            request,
-            reason -> {
-              decoy.set(true);
-              auditLogService.log(
-                  AuditHelper.createAdminAudit(
-                          context,
-                          EventType.ADMIN_LOGIN,
-                          AdminAuditConstants.LOGIN_REFUSED_BEFORE_MFA,
-                          adminTenantId)
-                      .eventStatus(EventStatus.FAILURE)
-                      .adminId(resolveAdminId(request.username()))
-                      .errorMessage("Login refused before MFA: " + reason)
-                      .eventDetails("Username: " + request.username())
-                      .build());
-            });
+    AdminLoginResponseDto response;
+    try {
+      response =
+          authService.authenticate(
+              request,
+              reason -> {
+                decoy.set(true);
+                auditLogService.log(
+                    AuditHelper.createAdminAudit(
+                            context,
+                            EventType.ADMIN_LOGIN,
+                            AdminAuditConstants.LOGIN_REFUSED_BEFORE_MFA,
+                            adminTenantId)
+                        .eventStatus(EventStatus.FAILURE)
+                        .adminId(resolveAdminId(request.username()))
+                        .errorMessage("Login refused before MFA: " + reason)
+                        .eventDetails("Username: " + request.username())
+                        .build());
+              });
+    } catch (AuthAttemptPendingExistsException e) {
+      // A decoy already wrote its refusal entry through the listener above.
+      if (!decoy.get()) {
+        auditLogService.log(
+            AuditHelper.createAdminAudit(
+                    context,
+                    EventType.ADMIN_LOGIN,
+                    AdminAuditConstants.LOGIN_REFUSED_ATTEMPT_CAP,
+                    adminTenantId)
+                .eventStatus(EventStatus.FAILURE)
+                .adminId(resolveAdminId(request.username()))
+                .errorMessage(AuthAttemptPendingExistsException.DETAIL)
+                .eventDetails("Username: " + request.username())
+                .build());
+      }
+      throw e;
+    }
 
     logger.info(
         "⏳ Login pending (challenge code) for username: {} from IP: {}",
@@ -537,7 +558,7 @@ public class AdminAuthController {
    * @param httpRequest the HTTP servlet request for audit logging (client IP, user agent)
    * @return ResponseEntity with bearer token on success (HTTP 200)
    * @throws AdminAuthenticationException (401) if challenge code is invalid
-   * @throws AdminAuthenticationExpiredException (400) if auth attempt is expired or expired
+   * @throws AdminAuthenticationExpiredException (400) if auth attempt is expired or cancelled
    * @throws AdminAuthenticationRejectedException (400) if device rejects authentication
    * @throws AdminChallengeMismatchException (400) if the code entered on the device did not match
    * @throws AdminAuthenticationTimeoutException (408) if no device response within timeout

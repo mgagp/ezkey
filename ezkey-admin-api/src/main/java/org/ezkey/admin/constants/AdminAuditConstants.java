@@ -102,6 +102,12 @@ public final class AdminAuditConstants {
    */
   public static final String LOGIN_REFUSED_BEFORE_MFA = "login_refused_before_mfa";
 
+  /**
+   * Audit action when {@code /login} of an eligible administrator is refused because the enrollment
+   * holds the maximum number of live attempts (ADR-0021, 409).
+   */
+  public static final String LOGIN_REFUSED_ATTEMPT_CAP = "login_refused_attempt_cap";
+
   /** Audit action for failed admin login (invalid credentials, etc.). */
   public static final String LOGIN_FAILURE = "login_failure";
 

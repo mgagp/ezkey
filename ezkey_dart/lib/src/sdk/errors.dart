@@ -287,7 +287,7 @@ final class EzkeyApiException extends EzkeyException {
   final EzkeyProblem? problem;
   final EzkeyProblemKind kind;
 
-  /// `true` for respond outcomes that are final: the attempt is gone (cancelled, superseded,
+  /// `true` for respond outcomes that are final: the attempt is gone (cancelled,
   /// already answered) or expired. UI: show a neutral message and offer Back only.
   bool get isAttemptNoLongerActionable =>
       kind == EzkeyProblemKind.authAttemptStateConflict ||

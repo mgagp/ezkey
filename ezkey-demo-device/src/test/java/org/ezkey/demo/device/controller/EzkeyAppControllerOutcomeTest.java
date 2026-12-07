@@ -101,7 +101,7 @@ class EzkeyAppControllerOutcomeTest {
   }
 
   @Test
-  @DisplayName("409 state-conflict (cancel, decided, superseded): neutral no-longer-active state")
+  @DisplayName("409 state-conflict (cancel, decided): neutral no-longer-active state")
   void stateConflict409() {
     respondFails(409, PROBLEMS + "auth-attempt-state-conflict");
 

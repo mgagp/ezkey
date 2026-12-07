@@ -3742,7 +3742,7 @@
             }
           },
           "409": {
-            "description": "Conflict - Sign-in paused by the enrollment cooldown (auth-attempt-creation-cooldown). RFC 9457 ProblemDetail with Retry-After.",
+            "description": "Conflict - Too many sign-ins already waiting (auth-attempt-pending-exists), or sign-in paused by the enrollment cooldown (auth-attempt-creation-cooldown). RFC 9457 ProblemDetail with Retry-After.",
             "content": {
               "*/*": {
                 "schema": {

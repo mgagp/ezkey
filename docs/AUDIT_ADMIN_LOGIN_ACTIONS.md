@@ -18,6 +18,7 @@ Ezkey records **Admin API** authentication steps in the audit log (`event_type` 
 | `login_mfa_error` | ERROR | Unexpected processing failure (including bad `authAttemptId` / admin link when applicable). |
 | `login_session_issuance_refused` | FAILURE | The device approved, but the final database revalidation found the administrator, its enrollment or its tenant no longer operational (#1586). The client gets the generic 401 `invalid-credentials`; `error_message` holds the internal reason (`ADMIN_NOT_OPERATIONAL`, `ENROLLMENT_NOT_OPERATIONAL`, `TENANT_NOT_OPERATIONAL`). |
 | `login_refused_before_mfa` | FAILURE | `/login` refused the username before MFA (unknown, inactive, pending activation, tenant deactivated, no bound device). The client gets the anti-enumeration decoy, a pending response that ends like an unanswered attempt; no MFA request exists. `error_message` holds the internal reason; `auth_attempt_id` stays null (#1586 A10). |
+| `login_refused_attempt_cap` | FAILURE | `/login` refused an eligible administrator because 3 attempts are already waiting (HTTP 409 `auth-attempt-pending-exists`, ADR-0021). An unknown name refused the same way is recorded as `login_refused_before_mfa`. |
 | `login_failure` | FAILURE | Unexpected response status from `/login` (should be rare). |
 | `login_pending` | SUCCESS | **Legacy** — older rows only; new pending flows use `login_mfa_requested`. |
 

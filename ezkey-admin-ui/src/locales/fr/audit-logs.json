@@ -173,6 +173,7 @@
     "login_mfa_error": "Erreur de traitement MFA",
     "login_session_issuance_refused": "Session refusée à la délivrance",
     "login_refused_before_mfa": "Connexion refusée avant la MFA",
+    "login_refused_attempt_cap": "Connexion refusée : trop de connexions en attente",
     "login_failure": "Échec de connexion",
     "logout_success": "Déconnexion réussie",
     "recovery_code_used": "Code de récupération utilisé",

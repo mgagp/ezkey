@@ -130,11 +130,18 @@ meant to be linked from trust-facing material without inflating the top-level pi
     attempts of 120 s, 15 admin logins per minute per IP; an unanswered attempt does not arm the
     cooldown). The person's sign-in is then denied for as long as the attacker keeps at it. It is
     never a takeover. This program adds no control against it.
-  - **Presence signal:** someone holding 2 live attempts learns from `409` or `200` whether the
-    person has one waiting.
+  - **Presence signal, which also confirms the account exists:** someone holding 2 live attempts
+    learns from `409` or `200` whether the person has one waiting. An unknown name never holds an
+    attempt it did not create, so this tells a real administrator apart while they sign in. Over many
+    draws, the code never handed out is also the person's live one.
+  - **Cooldown:** a real administrator in creation cooldown answers `409`
+    `auth-attempt-creation-cooldown`; an unknown name never does. Arming it takes device-signed
+    outcomes, which a third party cannot produce.
   - **HA:** decoy counts are kept in memory per replica while the real cap is shared through the
     database, so on several replicas an unknown name can reach more live decoys than a real one
     (same class as #1586 R11).
+  - **Decoy memory:** it is lost on restart, and past 10,000 names with a live decoy a new name is
+    not capped. A real account keeps its cap in the database.
 - **Proven property: a code held by another enrollment gives nothing on the pull (#1692).** The pull
   selects by enrollment, status, expiry and code. A real-PostgreSQL test
   (`AuthAttemptRepositoryCodeSelectionPostgresTest`) proves that an enrollment gets only the attempt

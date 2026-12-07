@@ -878,13 +878,16 @@ public class AdminAuthService {
    * @param reason internal refusal reason, for the audit log only
    * @return the rest of the login, which the caller runs after its transaction has ended, like the
    *     real one: the listener (the refusal audit writes in its own transaction), the decoy id
-   *     reserved in a short transaction, then the pending decoy response
+   *     reserved by a single query, then the pending decoy response
    */
   private Supplier<AdminLoginResponseDto> decoy(
       AdminLoginRequestDto request, Consumer<String> decoyListener, String reason) {
     return () -> {
       decoyListener.accept(reason);
-      AdminLoginDecoy.Issued issued = inTransaction(() -> loginDecoy.issue(request.username()));
+      // No surrounding transaction: the id reservation takes a connection for its one query, and
+      // the
+      // decoy's in-memory claim runs without one (#1603).
+      AdminLoginDecoy.Issued issued = loginDecoy.issue(request.username());
       return pendingResponse(
           issued.authAttemptId(),
           issued.challengeCode(),

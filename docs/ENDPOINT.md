@@ -481,7 +481,7 @@ ignored (#1649). The former `nonBlocking` field and the blocking single-call sha
 
 **Unknown or ineligible usernames** receive an indistinguishable pending response (a decoy) that never yields a session.
 
-**Failure Responses:** RFC 9457 Problem Details: 400 validation, 401 generic authentication failure, 409 `domain/auth-attempt-creation-cooldown` (enrollment cooldown, with `Retry-After`), 429 rate limit, 500.
+**Failure Responses:** RFC 9457 Problem Details: 400 validation, 401 generic authentication failure, 409 `domain/auth-attempt-pending-exists` (3 sign-ins already waiting, with `Retry-After`), 409 `domain/auth-attempt-creation-cooldown` (enrollment cooldown, with `Retry-After`), 429 rate limit, 500.
 
 **Browser session cookie mode (`ezkey.admin.auth.browser-session-cookie-enabled=true`):** the
 JSON body **omits** `token`. The session arrives in the HttpOnly cookie `EZKEY_ADMIN_SESSION`
@@ -2353,7 +2353,7 @@ Authorization: Bearer ezkey_admin_token...
 ```
 
 **Notes:**
-- **Wait `status` vs clock expiry:** The wait `status` field reports a calculated outcome. Persisted final statuses (`ACCEPTED`, `REJECTED`, `INVALID`) take precedence over `expiresAt` — a deny (or accept / invalid) after the TTL clock has passed still returns that final status, not `EXPIRED`. Clock expiry applies only to `PENDING`/`READ`. Wait may also report `EXPIRED` for explicit cancel or supersession. Implementation: `AuthAttemptWaitService`.
+- **Wait `status` vs clock expiry:** The wait `status` field reports a calculated outcome. Persisted final statuses (`ACCEPTED`, `REJECTED`, `INVALID`) take precedence over `expiresAt` — a deny (or accept / invalid) after the TTL clock has passed still returns that final status, not `EXPIRED`. Clock expiry applies only to `PENDING`/`READ`. Wait may also report `EXPIRED` for explicit cancel. Implementation: `AuthAttemptWaitService`.
 - **2026-12-07 (#1652):** Supersession is gone: no create ends another attempt, so wait and respond no longer look for a newer attempt (`findNewerAttemptByEnrollmentId` and the #727 tie-break went with it).
 
 **Status Codes:**
