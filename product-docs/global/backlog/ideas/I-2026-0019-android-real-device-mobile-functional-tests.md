@@ -79,7 +79,6 @@ Promoted to tracer bullet pilot on `2026-05-08`: **`TB-2026-0002`** (`product-do
   [`V-2026-0011`](../../vision/V-2026-0011-android-real-device-validation.md),
   `ezkey_mobile/docs/MOBILE_REAL_DEVICE_CHURN_AND_EVIDENCE.md`
 - Related documentation: `ezkey_mobile/docs/MOBILE_FUNCTIONAL_FLOWS.md`, `ezkey_mobile/docs/MOBILE_STACK_AND_ARCHITECTURE.md`, `ezkey-tests/README.md`, `docker/README.md`, `docs/ENDPOINT.md`
-- Related diagnostic context: `ezkey_mobile/docs/MOBILE_PENDING_DEBUG_PLAN.md`
 - Churn + evidence design (next phase): `ezkey_mobile/docs/MOBILE_REAL_DEVICE_CHURN_AND_EVIDENCE.md`
 - Test plan slice: [`TSP-2026-06-26-mobile-real-device-churn-harness.md`](../test-plans/TSP-2026-06-26-mobile-real-device-churn-harness.md)
 - Related operational pattern: `ezkey-tests/scripts/run-operational-churn.sh`

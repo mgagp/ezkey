@@ -320,9 +320,13 @@ never present in Admin API logs; they come from the volume credentials file.
   "enrollmentId": 1,
   "enrollmentProofToken": "nNbHsGDI5xCFuKX_OcCxkgC1__ndyHYztAUcLAQtpgI.1763832282158.xZC44CaCF7lE38x4t_nKWg",
   "deviceProofToken": "eyJhbGciOiJSUzI1NiJ9...",
-  "deviceProofTokenSigned": "abc123..."
+  "deviceProofTokenSigned": "abc123...",
+  "authAttemptChallengeResponse": 42
 }
 ```
+
+The device signs `<deviceProofToken>|<code>`, where the code is the one shown on the initiating
+screen. No live attempt holding that code answers `204`.
 
 **Response (200 OK)**:
 ```json
@@ -337,7 +341,8 @@ never present in Admin API logs; they come from the volume credentials file.
 
 **File Created**: None
 
-**Important**: The `authAttemptProofToken` must be signed with the device private key for the respond call.
+**Important**: The `authAttemptProofToken` must be signed with the device private key for the respond call. The
+integration signs `<authAttemptProofToken>|<authAttemptId>|<code>`.
 
 ---
 

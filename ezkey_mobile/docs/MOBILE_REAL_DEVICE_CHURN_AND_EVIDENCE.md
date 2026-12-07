@@ -8,7 +8,6 @@ It complements:
 
 - `ezkey_mobile/maestro/README.md` — pilot prerequisites and selector inventory.
 - `ezkey_mobile/scripts/run-real-device-pilot-maestro.sh` — single-flow runner and report paths.
-- `ezkey_mobile/docs/MOBILE_PENDING_DEBUG_PLAN.md` — pending/signature diagnostics.
 - `ezkey-tests/scripts/run-operational-churn.sh` — operational churn **without** phone UI (pattern for duration/iterations/seed).
 
 ## Operator motivation (problem statement)
