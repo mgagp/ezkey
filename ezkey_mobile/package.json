@@ -80,8 +80,8 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
-    "@babel/core": "7.29.16",
-    "@babel/runtime": "7.29.16",
+    "@babel/core": "7.29.17",
+    "@babel/runtime": "7.29.17",
     "@react-native-community/cli": "20.2.0",
     "@react-native-community/cli-platform-android": "20.2.0",
     "@react-native-community/cli-platform-ios": "20.2.0",
@@ -100,7 +100,7 @@
     "jest": "30.5.2",
     "lint-staged": "17.6.3",
     "orval": "8.51.0",
-    "prettier": "3.10.1",
+    "prettier": "3.10.2",
     "react-native-svg-transformer": "1.5.3",
     "react-test-renderer": "19.3.1",
     "typescript": "6.0.3"
