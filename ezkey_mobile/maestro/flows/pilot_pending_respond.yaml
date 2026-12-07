@@ -39,10 +39,18 @@ appId: org.ezkey.mobile.debug
     visible:
       id: "ezkey.e2e.enrollmentDetail.codeInput"
     timeout: 20000
+# The screen scrolls up when the keyboard opens: tapping mid-scroll can hit Cancel.
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn:
     id: "ezkey.e2e.enrollmentDetail.codeInput"
 - inputText: "${CHALLENGE_CODE}"
-- hideKeyboard
+# hideKeyboard fails on iOS (Maestro). The number pad leaves Continue visible: tap it directly there.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
 - tapOn:
     id: "ezkey.e2e.enrollmentDetail.codeContinue"
 - extendedWaitUntil:

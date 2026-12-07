@@ -10,8 +10,18 @@
  * @since 2025
  */
 
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
-import {ActivityIndicator, Alert, Button, Text, TextInput, TouchableOpacity, View} from 'react-native';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Button,
+  Keyboard,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useTranslation} from 'react-i18next';
 import {formatDateTime} from '../../utils/formatDateTime';
@@ -59,6 +69,7 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
   // the attempt. Kept in component state only, then in navigation params; never stored.
   const [isEnteringCode, setIsEnteringCode] = useState(false);
   const [codeInput, setCodeInput] = useState('');
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const codeReady = /^[1-9][0-9]{1,5}$/.test(codeInput);
   const [inlineFeedback, setInlineFeedback] = useState<string | undefined>();
   // Set when the last pending check got auth-attempt-binding-failed: the server no longer accepts
@@ -115,6 +126,18 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
       navigation.setOptions({title: identity.navTitle});
     }
   }, [identity, navigation]);
+
+  // The iOS number pad has no dismiss key and covers Continue on a small screen: bring the code
+  // panel, last on the screen while open, above the keyboard.
+  useEffect(() => {
+    if (!isEnteringCode) {
+      return undefined;
+    }
+    const subscription = Keyboard.addListener('keyboardDidShow', () => {
+      scrollRef.current?.scrollToEnd({animated: true});
+    });
+    return () => subscription.remove();
+  }, [isEnteringCode]);
 
   const extractErrorMessage = useCallback(
     (error: unknown) => {
@@ -307,7 +330,13 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
     : undefined;
 
   return (
-    <View style={styles.container} testID="ezkey.e2e.enrollmentDetail.screen">
+    <ScrollView
+      ref={scrollRef}
+      style={styles.scroll}
+      contentContainerStyle={styles.scrollContent}
+      automaticallyAdjustKeyboardInsets
+      keyboardShouldPersistTaps="handled"
+      testID="ezkey.e2e.enrollmentDetail.screen">
       <View style={styles.identityZone}>
         <Text style={styles.integrationName} testID="ezkey.e2e.enrollmentDetail.hero">
           {resolvedIdentity.heroTitle}
@@ -443,7 +472,7 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
         </TouchableOpacity>
       )}
 
-      {recentAuthResult ? (
+      {recentAuthResult && !isEnteringCode ? (
         <View style={styles.recentActionCard}>
           <Text style={styles.recentActionEyebrow}>{t('enrollmentDetail.recentActionLabel')}</Text>
           <Text
@@ -461,7 +490,7 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
           ) : null}
         </View>
       ) : null}
-    </View>
+    </ScrollView>
   );
 };
 
@@ -471,6 +500,14 @@ const useStyles = createThemedStyles(colors => ({
     padding: 20,
     gap: 16,
     backgroundColor: colors.background,
+  },
+  scroll: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  scrollContent: {
+    padding: 20,
+    gap: 16,
   },
   identityZone: {
     backgroundColor: colors.surface,
