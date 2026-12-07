@@ -127,9 +127,9 @@ key or the second one answers `401` where a real attempt waits (an enumeration o
   replicas do not share it.
 
 **Residual between replicas (#1586 R3, R11):** the key is shared, the decoy's memory is not. A
-cancelled decoy, and the live decoy that a new login for the same username supersedes, are
-remembered only by the replica that handled the cancel or the login. A real attempt is cancelled
-or replaced in the database, so a wait on either replica ends at its next poll; a decoy wait on
+cancelled decoy, and the live decoys counted against the cap of 3 per username, are remembered
+only by the replica that handled the cancel or the login, so across replicas an unknown name can
+reach more live decoys than a real one. A real attempt is cancelled in the database, so a wait on either replica ends at its next poll; a decoy wait on
 the other replica keeps waiting until the decoy expires. With HAProxy spreading requests across
 both replicas, a caller who repeats cancel then wait will see that difference on some tries: on
 the HA stack this is an enumeration oracle, not only a theoretical one. Single-replica stacks are

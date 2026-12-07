@@ -498,15 +498,12 @@ Logs never include wait JSON bodies, proof tokens, secret keys, or Basic auth he
 
 ## Runbook notes (Lightsail / host SSH)
 
-- **Pending-attempt policy (#992, before the #955 install notes):** create the integration used by
-  this connector with pending-attempt policy **REFUSE**. The platform default is REPLACE, which
-  lets a later create expire the attempt that is still waiting. REFUSE keeps that attempt and
-  returns HTTP 409 `auth-attempt-pending-exists` until it completes or expires. No #955 runbook
-  file exists in this module; this is the install line for that integration. The creation cooldown
-  counts only device-signed outcomes, so an ignored prompt or a supersession does not suspend the
-  user. The challenge code prevents reflex approval; it does not bound prompt volume. Under
-  REPLACE, prompt volume is bounded only by rate limits (the per-API-key bucket). Under REFUSE,
-  one live attempt at a time also limits how many requests are waiting.
+- **Several waiting requests (ADR-0021, #1652):** there is no pending-attempt policy to set. A later
+  login does not end the one that is still waiting: attempts coexist, each with its own code, up to
+  3 per enrollment. A fourth create is refused with HTTP 409 `auth-attempt-pending-exists` and
+  `Retry-After`. The creation cooldown counts only device-signed outcomes, so an ignored prompt does
+  not suspend the user. The challenge code prevents reflex approval; the cap bounds how many
+  requests can wait, not how many are created over time (the per-API-key bucket does).
 - **Interaction model:** one SSH login → pre-create `ok` → at most one create →
   optional challenge prompt → `/wait`. Batch / empty clients create nothing.
   See [`docs/INTERACTION-MODEL.md`](docs/INTERACTION-MODEL.md) (scenario catalogue

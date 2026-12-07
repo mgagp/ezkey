@@ -89,6 +89,15 @@ public class EzkeyCoreProperties {
     @Min(value = 0, message = "Cooldown threshold cannot be negative")
     private int cooldownThreshold = 3;
 
+    /**
+     * Maximum number of live ({@code PENDING} or {@code READ}) attempts per enrollment. A create
+     * beyond it answers 409 with {@code Retry-After}. Default: 3. Codes of live attempts are
+     * distinct; with 2-digit codes (90 values) the ceiling keeps the draw trivial.
+     */
+    @Min(value = 1, message = "Max live attempts must be at least 1")
+    @Max(value = 10, message = "Max live attempts cannot exceed 10")
+    private int maxLivePerEnrollment = 3;
+
     /** Counting window for the cooldown, in seconds. Default: 600 (10 minutes). */
     @Min(value = 0, message = "Cooldown window cannot be negative")
     private int cooldownWindowSeconds = 600;
@@ -98,6 +107,14 @@ public class EzkeyCoreProperties {
     private int cooldownDurationSeconds = 300;
 
     // Getters and setters
+    public int getMaxLivePerEnrollment() {
+      return maxLivePerEnrollment;
+    }
+
+    public void setMaxLivePerEnrollment(int maxLivePerEnrollment) {
+      this.maxLivePerEnrollment = maxLivePerEnrollment;
+    }
+
     public int getChallengeDigits() {
       return challengeDigits;
     }

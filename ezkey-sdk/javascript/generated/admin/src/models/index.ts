@@ -728,6 +728,7 @@ export const AlertResponseDtoAlertTypeEnum = {
     AuditChainHeartbeatStale: 'AUDIT_CHAIN_HEARTBEAT_STALE',
     AuditIntegrityRupture: 'AUDIT_INTEGRITY_RUPTURE',
     AuthAttemptRejected: 'AUTH_ATTEMPT_REJECTED',
+    AuthAttemptCapReached: 'AUTH_ATTEMPT_CAP_REACHED',
     PartitionCreationFailed: 'PARTITION_CREATION_FAILED'
 } as const;
 export type AlertResponseDtoAlertTypeEnum = typeof AlertResponseDtoAlertTypeEnum[keyof typeof AlertResponseDtoAlertTypeEnum];
@@ -2110,6 +2111,7 @@ export const DashboardAlertItemDtoAlertTypeEnum = {
     AuditChainHeartbeatStale: 'AUDIT_CHAIN_HEARTBEAT_STALE',
     AuditIntegrityRupture: 'AUDIT_INTEGRITY_RUPTURE',
     AuthAttemptRejected: 'AUTH_ATTEMPT_REJECTED',
+    AuthAttemptCapReached: 'AUTH_ATTEMPT_CAP_REACHED',
     PartitionCreationFailed: 'PARTITION_CREATION_FAILED'
 } as const;
 export type DashboardAlertItemDtoAlertTypeEnum = typeof DashboardAlertItemDtoAlertTypeEnum[keyof typeof DashboardAlertItemDtoAlertTypeEnum];
@@ -2176,7 +2178,7 @@ export interface DashboardAuth24hStatsDto {
      */
     invalid?: number;
     /**
-     * Timed out or superseded
+     * Timed out or cancelled
      * @type {number}
      * @memberof DashboardAuth24hStatsDto
      */
@@ -3305,24 +3307,7 @@ export interface IntegrationCreateRequestDto {
      * @memberof IntegrationCreateRequestDto
      */
     description?: string;
-    /**
-     * What to do when a live authentication attempt already exists. Omit for REPLACE.
-     * @type {string}
-     * @memberof IntegrationCreateRequestDto
-     */
-    pendingAttemptPolicy?: IntegrationCreateRequestDtoPendingAttemptPolicyEnum;
 }
-
-
-/**
- * @export
- */
-export const IntegrationCreateRequestDtoPendingAttemptPolicyEnum = {
-    Replace: 'REPLACE',
-    Refuse: 'REFUSE'
-} as const;
-export type IntegrationCreateRequestDtoPendingAttemptPolicyEnum = typeof IntegrationCreateRequestDtoPendingAttemptPolicyEnum[keyof typeof IntegrationCreateRequestDtoPendingAttemptPolicyEnum];
-
 /**
  * Response DTO containing created integration details
  * @export
@@ -3342,30 +3327,6 @@ export interface IntegrationCreateResponseDto {
      */
     id?: number;
 }
-/**
- * Request to change the pending-attempt policy of an integration
- * @export
- * @interface IntegrationPendingAttemptPolicyRequestDto
- */
-export interface IntegrationPendingAttemptPolicyRequestDto {
-    /**
-     * REPLACE or REFUSE
-     * @type {string}
-     * @memberof IntegrationPendingAttemptPolicyRequestDto
-     */
-    pendingAttemptPolicy: IntegrationPendingAttemptPolicyRequestDtoPendingAttemptPolicyEnum;
-}
-
-
-/**
- * @export
- */
-export const IntegrationPendingAttemptPolicyRequestDtoPendingAttemptPolicyEnum = {
-    Replace: 'REPLACE',
-    Refuse: 'REFUSE'
-} as const;
-export type IntegrationPendingAttemptPolicyRequestDtoPendingAttemptPolicyEnum = typeof IntegrationPendingAttemptPolicyRequestDtoPendingAttemptPolicyEnum[keyof typeof IntegrationPendingAttemptPolicyRequestDtoPendingAttemptPolicyEnum];
-
 /**
  * Response DTO containing complete integration details
  * @export
@@ -3432,12 +3393,6 @@ export interface IntegrationResponseDto {
      * @memberof IntegrationResponseDto
      */
     isSystemIntegration?: boolean;
-    /**
-     * What happens when a live authentication attempt already exists for an enrollment
-     * @type {string}
-     * @memberof IntegrationResponseDto
-     */
-    pendingAttemptPolicy?: IntegrationResponseDtoPendingAttemptPolicyEnum;
 }
 
 
@@ -3449,15 +3404,6 @@ export const IntegrationResponseDtoLifecycleStatusEnum = {
     Retired: 'RETIRED'
 } as const;
 export type IntegrationResponseDtoLifecycleStatusEnum = typeof IntegrationResponseDtoLifecycleStatusEnum[keyof typeof IntegrationResponseDtoLifecycleStatusEnum];
-
-/**
- * @export
- */
-export const IntegrationResponseDtoPendingAttemptPolicyEnum = {
-    Replace: 'REPLACE',
-    Refuse: 'REFUSE'
-} as const;
-export type IntegrationResponseDtoPendingAttemptPolicyEnum = typeof IntegrationResponseDtoPendingAttemptPolicyEnum[keyof typeof IntegrationResponseDtoPendingAttemptPolicyEnum];
 
 /**
  * Accepted Integrity async job (minimal body).

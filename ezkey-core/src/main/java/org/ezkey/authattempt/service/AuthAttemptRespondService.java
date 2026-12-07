@@ -58,7 +58,6 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li><b>Challenge Validation:</b> Verifies challenge response if required by enrollment
  *   <li><b>Status Validation:</b> Ensures authentication attempt is in READ status
  *   <li><b>Proof Token Validation:</b> Verifies authentication attempt proof token signature
- *   <li><b>Supersession Check:</b> Ensures no newer authentication attempt exists
  *   <li><b>Expiration Check:</b> Validates authentication attempt has not expired
  * </ul>
  *
@@ -294,19 +293,6 @@ public class AuthAttemptRespondService {
           status);
       throw new AuthAttemptStateConflictException(
           "Cannot respond to authentication attempt: status is " + status);
-    }
-    // Check if superseded by a newer authentication attempt for the same enrollment
-    Optional<AuthAttempt> newerAttempt =
-        authAttemptRepository.findNewerAttemptByEnrollmentId(
-            authAttempt.getEnrollmentId(), authAttempt.getCreatedAt());
-    if (newerAttempt.isPresent()) {
-      logger.info(
-          "Auth attempt {} superseded by newer attempt {} for enrollment {}",
-          authAttempt.getAuthAttemptId(),
-          newerAttempt.get().getAuthAttemptId(),
-          authAttempt.getEnrollmentId());
-      throw new AuthAttemptStateConflictException(
-          "Authentication attempt superseded by newer request");
     }
     // Wall-clock expiry is checked only after device-signature ownership (#895 Christophe).
     return authAttempt;

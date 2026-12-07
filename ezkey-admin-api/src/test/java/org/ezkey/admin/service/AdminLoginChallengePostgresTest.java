@@ -12,7 +12,6 @@
 package org.ezkey.admin.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -46,7 +45,6 @@ import org.ezkey.config.EzkeyCoreProperties;
 import org.ezkey.enrollment.domain.EnrollmentStatus;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
-import org.ezkey.exception.NoPendingAuthAttemptException;
 import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.entity.Integration;
 import org.ezkey.integration.domain.entity.Tenant;
@@ -104,10 +102,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class AdminLoginChallengePostgresTest {
 
   /** Reset before each test, so the first sign-in of a test always draws the victim's code. */
-  private static final AtomicInteger CODES = new AtomicInteger();
-
   private static final int VICTIM_CODE = 42;
-  private static final int ATTACKER_CODE = 77;
 
   @Container @ServiceConnection
   static PostgreSQLContainer postgres =
@@ -143,6 +138,11 @@ class AdminLoginChallengePostgresTest {
   static class TestConfiguration {
 
     @Bean
+    org.ezkey.authattempt.service.AuthAttemptCapAlert authAttemptCapAlert() {
+      return org.mockito.Mockito.mock(org.ezkey.authattempt.service.AuthAttemptCapAlert.class);
+    }
+
+    @Bean
     EzkeyCoreProperties ezkeyCoreProperties() {
       return new EzkeyCoreProperties();
     }
@@ -164,8 +164,7 @@ class AdminLoginChallengePostgresTest {
       when(signatureService.generateProofToken())
           .thenAnswer(_ -> "proof-" + tokens.incrementAndGet() + "-" + UUID.randomUUID());
       // The victim signs in first, the attacker second: two different codes.
-      when(signatureService.generateSecureChallenge(anyInt()))
-          .thenAnswer(_ -> CODES.getAndIncrement() % 2 == 0 ? VICTIM_CODE : ATTACKER_CODE);
+      when(signatureService.generateSecureChallenge(anyInt())).thenReturn(VICTIM_CODE);
       when(signatureService.validateSignature(anyString(), anyString(), anyString()))
           .thenReturn(true);
       when(signatureService.signIntegrationPayload(anyString(), anyString()))
@@ -237,7 +236,6 @@ class AdminLoginChallengePostgresTest {
           pendingService,
           respondService,
           waitService,
-          integrationRepository,
           createLock,
           clock);
     }
@@ -257,32 +255,41 @@ class AdminLoginChallengePostgresTest {
   @BeforeEach
   void reset() {
     EncryptionOperationsHolder.clear();
-    CODES.set(0);
     jdbc.execute(
         "TRUNCATE TABLE ezkey_admin_tokens, ezkey_auth_attempt, ezkey_admin, ezkey_enrollment,"
             + " ezkey_integration, ezkey_tenant RESTART IDENTITY CASCADE");
   }
 
   @Test
-  @DisplayName("an attacker's competing sign-in gets no session from the victim's approval")
+  @DisplayName("blind substitution is impossible: the attacker's competing sign-in changes nothing")
   void attackerNeverGetsASessionFromTheVictimsApproval() {
     Victim victim = seedAdmin();
 
     AdminLoginResponseDto mine = signIn(victim);
     AdminLoginResponseDto attacker = signIn(victim);
     assertThat(mine.challengeCode()).isEqualTo(VICTIM_CODE);
-    assertThat(attacker.challengeCode()).isEqualTo(ATTACKER_CODE);
+    assertThat(attacker.challengeCode()).as("live codes are distinct").isNotEqualTo(VICTIM_CODE);
 
-    // The phone pulls with the code the person's own screen shows: their attempt was replaced, so
-    // no live attempt holds that code and the phone is served nothing.
-    assertThatThrownBy(() -> pendingService.pending(pull(victim, mine.challengeCode())))
-        .isInstanceOf(NoPendingAuthAttemptException.class);
+    // Attempts coexist: nothing was replaced, and each holds its own code.
+    assertThat(status(mine.authAttemptId())).isEqualTo("PENDING");
+    assertThat(status(attacker.authAttemptId())).isEqualTo("PENDING");
 
-    assertThat(status(mine.authAttemptId())).isEqualTo("EXPIRED");
+    // The phone pulls with the code the person's own screen shows and is served their attempt,
+    // never the attacker's.
+    assertThat(pendingService.pending(pull(victim, mine.challengeCode())).getAuthAttemptId())
+        .isEqualTo(mine.authAttemptId());
+    respondService.respond(approve(mine.authAttemptId(), mine.challengeCode()), null);
+
+    assertThat(
+            authService
+                .waitForPasswordlessAuth(
+                    mine.authAttemptId(), mine.challengeCode(), mine.waiterSecret())
+                .success())
+        .isTrue();
     assertThat(status(attacker.authAttemptId()))
-        .as("never claimed by the phone")
+        .as("the attacker's attempt was never claimed by the phone")
         .isEqualTo("PENDING");
-    assertThat(tokenRepository.count()).as("no session for anyone").isZero();
+    assertThat(tokenRepository.count()).as("one session, the person's own").isEqualTo(1);
   }
 
   @Test

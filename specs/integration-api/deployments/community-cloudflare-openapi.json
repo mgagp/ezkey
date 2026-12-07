@@ -76,7 +76,7 @@
             }
           },
           "409": {
-            "description": "Live attempt already exists (auth-attempt-pending-exists) or creation is suspended (auth-attempt-creation-cooldown). Retry-After is set.",
+            "description": "Too many live attempts (auth-attempt-pending-exists) or creation is suspended (auth-attempt-creation-cooldown). Retry-After is set.",
             "content": {
               "*/*": {
                 "schema": {
@@ -117,7 +117,7 @@
           "Auth Attempts"
         ],
         "summary": "Wait for device response",
-        "description": "Blocks until device responds or timeout elapses. Uses virtual threads for high concurrency. Status may be EXPIRED (cancel, supersession, or clock expiry). Ownership is enforced: the API key may only wait on attempts for enrollments of its integration.",
+        "description": "Blocks until device responds or timeout elapses. Uses virtual threads for high concurrency. Status may be EXPIRED (cancel or clock expiry). Ownership is enforced: the API key may only wait on attempts for enrollments of its integration.",
         "operationId": "waitForResponse",
         "parameters": [
           {

@@ -18,14 +18,17 @@ import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
+import java.util.Set;
 import org.ezkey.audit.util.ClientContext;
 import org.ezkey.authattempt.domain.AuthAttemptCreateRequest;
 import org.ezkey.authattempt.domain.AuthAttemptCreateResponse;
@@ -50,9 +53,7 @@ import org.ezkey.exception.auth.AuthAttemptCreateValidationException;
 import org.ezkey.exception.auth.AuthAttemptCreationCooldownException;
 import org.ezkey.exception.auth.AuthAttemptPendingExistsException;
 import org.ezkey.exception.auth.AuthAttemptStateConflictException;
-import org.ezkey.integration.domain.PendingAttemptPolicy;
 import org.ezkey.integration.domain.entity.Integration;
-import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.ezkey.signature.SignatureService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -147,6 +148,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthAttemptService {
 
+  private final SecureRandom codeRandom = new SecureRandom();
+
   private static final Logger logger = LoggerFactory.getLogger(AuthAttemptService.class);
 
   /** Minimum accepted per-request {@code ttlSeconds} (#895). Below this → 400. */
@@ -157,13 +160,11 @@ public class AuthAttemptService {
 
   /**
    * Device-signed outcomes that arm the creation cooldown on every integration. {@code EXPIRED} is
-   * omitted: supersession, cancel, and timeout must not let an unauthenticated caller suspend the
-   * user.
+   * omitted: cancel and timeout must not let an unauthenticated caller suspend the user.
    */
   private static final List<AuthAttemptStatus> COOLDOWN_STATUSES =
       List.of(AuthAttemptStatus.REJECTED, AuthAttemptStatus.INVALID);
 
-  /** Statuses supersession may expire. A signed status is left as it is. */
   private static final List<AuthAttemptStatus> OPENABLE_STATUSES =
       List.of(AuthAttemptStatus.PENDING, AuthAttemptStatus.READ);
 
@@ -176,7 +177,6 @@ public class AuthAttemptService {
   private final AuthAttemptPendingService pendingService;
   private final AuthAttemptRespondService respondService;
   private final AuthAttemptWaitService waitService;
-  private final IntegrationRepository integrationRepository;
   private final AuthAttemptCreateLock createLock;
   private final Clock clock;
 
@@ -192,7 +192,6 @@ public class AuthAttemptService {
    * @param pendingService the specialized service for pending operations
    * @param respondService the specialized service for respond operations
    * @param waitService the specialized service for wait operations
-   * @param integrationRepository integration rows, for the pending-attempt policy
    * @param createLock serializes creates for one enrollment
    * @param clock clock used for cooldown, remaining TTL, and the new attempt timestamps
    */
@@ -204,7 +203,6 @@ public class AuthAttemptService {
       AuthAttemptPendingService pendingService,
       AuthAttemptRespondService respondService,
       AuthAttemptWaitService waitService,
-      IntegrationRepository integrationRepository,
       AuthAttemptCreateLock createLock,
       Clock clock) {
     this.authAttemptRepository = authAttemptRepository;
@@ -214,7 +212,6 @@ public class AuthAttemptService {
     this.pendingService = pendingService;
     this.respondService = respondService;
     this.waitService = waitService;
-    this.integrationRepository = integrationRepository;
     this.createLock = createLock;
     this.clock = clock;
   }
@@ -476,32 +473,30 @@ public class AuthAttemptService {
       }
     }
 
-    PendingAttemptPolicy policy = resolvePendingAttemptPolicy(enrollment);
-    if (policy == PendingAttemptPolicy.REFUSE && !liveAttempts.isEmpty()) {
-      long retryAfterSeconds = 1L;
+    // Attempts coexist (ADR-0021): a create never ends another attempt. A stale row (past its
+    // expiry, still marked open) is closed for tidiness; live rows are counted against the cap.
+    if (!staleAttempts.isEmpty()) {
+      List<Integer> staleIds = staleAttempts.stream().map(AuthAttempt::getAuthAttemptId).toList();
+      authAttemptRepository.updateStatusForMultipleAttempts(
+          staleIds, AuthAttemptStatus.EXPIRED, OPENABLE_STATUSES);
+    }
+    int cap = ezkeyCoreProperties.getAuthAttempt().getMaxLivePerEnrollment();
+    if (liveAttempts.size() >= cap) {
+      // Retry-After: the earliest moment a slot frees (the soonest expiry among live attempts).
+      long retryAfterSeconds = Long.MAX_VALUE;
       for (AuthAttempt live : liveAttempts) {
-        long remaining = Duration.between(now, live.getExpiresAt()).getSeconds();
-        if (remaining > retryAfterSeconds) {
-          retryAfterSeconds = remaining;
-        }
+        retryAfterSeconds =
+            Math.min(retryAfterSeconds, Duration.between(now, live.getExpiresAt()).getSeconds());
       }
       logger.info(
-          "Auth attempt create refused: live attempt exists for enrollment {}",
-          authRequest.getEnrollmentId());
+          "Auth attempt create refused: enrollment {} holds the maximum of {} live attempts",
+          authRequest.getEnrollmentId(),
+          cap);
       throw new AuthAttemptPendingExistsException(retryAfterSeconds);
     }
-
-    List<AuthAttempt> toExpire =
-        policy == PendingAttemptPolicy.REPLACE ? existingAttempts : staleAttempts;
-    if (!toExpire.isEmpty()) {
-      List<Integer> attemptIds = toExpire.stream().map(AuthAttempt::getAuthAttemptId).toList();
-      int updatedCount =
-          authAttemptRepository.updateStatusForMultipleAttempts(
-              attemptIds, AuthAttemptStatus.EXPIRED, OPENABLE_STATUSES);
-      logger.info(
-          "Supersession: Marked {} existing auth attempts as EXPIRED for enrollment {}",
-          updatedCount,
-          authRequest.getEnrollmentId());
+    Set<Integer> liveCodes = new HashSet<>();
+    for (AuthAttempt live : liveAttempts) {
+      liveCodes.add(live.getAuthAttemptChallenge());
     }
     // Create the authorization attempt
     AuthAttempt authAttempt = new AuthAttempt();
@@ -510,7 +505,7 @@ public class AuthAttemptService {
     authAttempt.setAuthAttemptStatus(AuthAttemptStatus.PENDING);
 
     // Every attempt carries a code (#1646, ADR-0021)
-    authAttempt.setAuthAttemptChallenge(generateChallenge());
+    authAttempt.setAuthAttemptChallenge(generateChallengeDistinctFrom(liveCodes));
     logger.debug("Generated challenge code for enrollment {}", authRequest.getEnrollmentId());
     authAttempt.setAuthAttemptProofToken(signatureService.generateProofToken());
 
@@ -538,10 +533,10 @@ public class AuthAttemptService {
   /**
    * Refuses creation while a recent run of device-signed attempts is still cooling down.
    *
-   * <p>Only {@code REJECTED} and {@code INVALID} count, on every integration. Supersession and
-   * cancel write {@code EXPIRED} and only from {@code PENDING} or {@code READ}, so those rows never
-   * carry a counted status and never raise the enrollment alert. The window uses {@code createdAt}
-   * of the counted rows. Scheduler-written {@code EXPIRED} is outside that set.
+   * <p>Only {@code REJECTED} and {@code INVALID} count, on every integration. Cancel and timeout
+   * write {@code EXPIRED} and only from {@code PENDING} or {@code READ}, so those rows never carry
+   * a counted status and never raise the enrollment alert. The window uses {@code createdAt} of the
+   * counted rows. Scheduler-written {@code EXPIRED} is outside that set.
    *
    * @param enrollment enrollment being created against
    * @param now evaluation instant, shared with the attempt row
@@ -571,26 +566,45 @@ public class AuthAttemptService {
   }
 
   /**
-   * Resolves the integration policy. A null integration id (unit fixtures) keeps REPLACE. A set id
-   * with no integration row fails closed.
+   * Maximum number of live attempts per enrollment (ADR-0021). The Admin API login decoy applies
+   * the same cap so a username that does not exist behaves like one that does.
    *
-   * @param enrollment enrollment that will own the attempt
-   * @return the policy to apply
+   * @return the cap, at least 1
    */
-  private PendingAttemptPolicy resolvePendingAttemptPolicy(Enrollment enrollment) {
-    if (enrollment.getIntegrationId() == null) {
-      return PendingAttemptPolicy.REPLACE;
+  public int maxLivePerEnrollment() {
+    return ezkeyCoreProperties.getAuthAttempt().getMaxLivePerEnrollment();
+  }
+
+  /**
+   * Draws a challenge code that no live attempt of the enrollment holds (ADR-0021: live codes of an
+   * enrollment are distinct, so a typed code selects one attempt). The pick is uniform among the
+   * free codes, with no rejection loop; the cap bound keeps it below the number of codes.
+   *
+   * @param liveCodes codes held by the enrollment's live attempts
+   * @return a code not in {@code liveCodes}
+   */
+  public Integer generateChallengeDistinctFrom(Set<Integer> liveCodes) {
+    if (liveCodes.isEmpty()) {
+      return generateChallenge();
     }
-    Integration integration =
-        integrationRepository
-            .findById(enrollment.getIntegrationId())
-            .orElseThrow(() ->
-                new AuthAttemptCreateValidationException(
-                    "Integration not found for enrollment " + enrollment.getEnrollmentId()));
-    if (integration.getPendingAttemptPolicy() == null) {
-      return PendingAttemptPolicy.REPLACE;
+    int lowest = 1;
+    for (int digit = 1; digit < effectiveChallengeDigits(); digit++) {
+      lowest *= 10;
     }
-    return integration.getPendingAttemptPolicy();
+    int highest = lowest * 10 - 1;
+    int first = lowest;
+    List<Integer> taken =
+        liveCodes.stream()
+            .filter(code -> code != null && code >= first && code <= highest)
+            .sorted()
+            .toList();
+    int candidate = lowest + codeRandom.nextInt(highest - lowest + 1 - taken.size());
+    for (int code : taken) {
+      if (code <= candidate) {
+        candidate++;
+      }
+    }
+    return candidate;
   }
 
   /**
@@ -835,20 +849,17 @@ public class AuthAttemptService {
    * @since 2025
    */
   public Integer generateChallenge() {
-    int effectiveDigits = ezkeyCoreProperties.getAuthAttempt().getChallengeDigits();
-
-    // Validate and truncate if necessary
-    if (effectiveDigits > 6) {
-      logger.trace(
-          "Challenge digits configured as {} exceeds maximum of 6, truncating to 6",
-          ezkeyCoreProperties.getAuthAttempt().getChallengeDigits());
-      effectiveDigits = 6;
-    }
-    // Ensure minimum of 1 digit
-    if (effectiveDigits < 1) {
-      effectiveDigits = 1;
-    }
     // Use SignatureService for cryptographically secure challenge generation
-    return signatureService.generateSecureChallenge(effectiveDigits);
+    return signatureService.generateSecureChallenge(effectiveChallengeDigits());
+  }
+
+  private int effectiveChallengeDigits() {
+    int digits = ezkeyCoreProperties.getAuthAttempt().getChallengeDigits();
+    if (digits > 6) {
+      logger.trace(
+          "Challenge digits configured as {} exceeds maximum of 6, truncating to 6", digits);
+      return 6;
+    }
+    return Math.max(1, digits);
   }
 }

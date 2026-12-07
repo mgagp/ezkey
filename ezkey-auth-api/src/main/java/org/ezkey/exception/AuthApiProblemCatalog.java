@@ -35,9 +35,8 @@ public final class AuthApiProblemCatalog {
 
   /**
    * Unified client-facing conflict for {@code /respond}: attempt not found, still {@code PENDING},
-   * or terminal / superseded / cancelled. Distinction stays in server logs only (#844 Marc m1).
-   * Wall-clock expiry after {@code expiresAt} uses {@link #TYPE_AUTH_ATTEMPT_EXPIRED} instead
-   * (#895).
+   * or terminal / cancelled. Distinction stays in server logs only (#844 Marc m1). Wall-clock
+   * expiry after {@code expiresAt} uses {@link #TYPE_AUTH_ATTEMPT_EXPIRED} instead (#895).
    */
   public static final String TYPE_AUTH_ATTEMPT_STATE_CONFLICT =
       BASE + "/auth-attempt-state-conflict";

@@ -305,7 +305,7 @@ public class ValidationExceptionHandler {
   }
 
   /**
-   * Live attempt already exists under the integration REFUSE policy.
+   * The enrollment holds the maximum number of live attempts (ADR-0021).
    *
    * <p>Declared here, ahead of the generic {@link IllegalStateException} handler, so the typed
    * problem and {@code Retry-After} win.

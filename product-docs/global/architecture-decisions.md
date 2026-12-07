@@ -1470,9 +1470,9 @@ code and to each case observed in the field, one at a time. Existing code is not
   removed), phase 2 (#1649, every attempt carries a code, optional flags removed) and phase 3
   (#1650, contextual authentication retired: fields, columns, DTOs, SDKs and documents; the v1
   pending payload keeps two empty slots) implemented; phase 4 (#1651, re-cut 2026-12-06: the
-  flip of the pull, required code, one pending signature format, no v1) in its PR; phase 5 (#1652,
-  create side only: coexistence, cap, unique codes, `PendingAttemptPolicy` removed) pending (each
-  phase PR updates this line).
+  flip of the pull, required code, one pending signature format, no v1) implemented; phase 5 (#1652,
+  create side only: coexistence, cap, unique codes, `PendingAttemptPolicy` and supersession removed)
+  implemented (each phase PR updates this line).
 
 ### Context
 

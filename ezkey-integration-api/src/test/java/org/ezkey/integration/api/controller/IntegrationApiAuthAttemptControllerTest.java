@@ -80,7 +80,8 @@ class IntegrationApiAuthAttemptControllerTest {
             enrollmentRepository,
             integrationRepository,
             auditEntityFkResolver,
-            new ApiKeyRateLimitProperties());
+            new ApiKeyRateLimitProperties(),
+            org.mockito.Mockito.mock(org.ezkey.authattempt.service.AuthAttemptCapAlert.class));
   }
 
   @AfterEach
@@ -250,7 +251,8 @@ class IntegrationApiAuthAttemptControllerTest {
             enrollmentRepository,
             integrationRepository,
             new AuditEntityFkResolver(integrationRepository, enrollmentRepository),
-            properties);
+            properties,
+            org.mockito.Mockito.mock(org.ezkey.authattempt.service.AuthAttemptCapAlert.class));
     setupApiKeyAuthentication(77);
     when(rateLimitService.canCreateAuthAttempt(any())).thenReturn(false);
     when(rateLimitService.canWaitAuthAttempt(any())).thenReturn(false);

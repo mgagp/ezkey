@@ -48,6 +48,9 @@ import org.ezkey.admin.security.AdminLoginResponseFloor;
 import org.ezkey.admin.security.AdminRateLimitFilter;
 import org.ezkey.admin.security.AdminSessionCookieService;
 import org.ezkey.admin.security.AdminWaitLimiter;
+import org.ezkey.alert.domain.entity.Alert;
+import org.ezkey.alert.repository.AlertRepository;
+import org.ezkey.alert.service.AlertService;
 import org.ezkey.audit.domain.entity.AuditLog;
 import org.ezkey.audit.domain.repository.AuditLogRepository;
 import org.ezkey.audit.integrity.AuditChainCheckpointRepository;
@@ -60,6 +63,8 @@ import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
 import org.ezkey.exception.AuthenticationExceptionHandler;
 import org.ezkey.exception.GlobalExceptionHandler;
+import org.ezkey.exception.ValidationExceptionHandler;
+import org.ezkey.exception.auth.AuthAttemptPendingExistsException;
 import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.entity.Integration;
 import org.ezkey.integration.domain.entity.Tenant;
@@ -144,9 +149,9 @@ class AdminLoginBurstPostgresTest {
 
   /** Audit log on PostgreSQL, and the data source wrapper that spots a second connection. */
   @Configuration
-  @EntityScan(basePackageClasses = AuditLog.class)
-  @EnableJpaRepositories(basePackageClasses = AuditLogRepository.class)
-  @Import(AuditLogService.class)
+  @EntityScan(basePackageClasses = {AuditLog.class, Alert.class})
+  @EnableJpaRepositories(basePackageClasses = {AuditLogRepository.class, AlertRepository.class})
+  @Import({AuditLogService.class, AlertService.class})
   static class AuditConfiguration {
 
     @Bean
@@ -227,9 +232,14 @@ class AdminLoginBurstPostgresTest {
     SECOND_CONNECTION_REQUESTS.clear();
     coreProperties.getAuthAttempt().setTtlSeconds(4);
     jdbc.execute("CREATE SEQUENCE IF NOT EXISTS ezkey_audit_log_id_seq");
+    // The partial unique index of V11, which the alert upsert's ON CONFLICT needs.
+    jdbc.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS ux_alert_open_dedupe ON ezkey_alert (dedupe_key)"
+            + " WHERE status = 'OPEN'");
     jdbc.execute(
         "TRUNCATE TABLE ezkey_audit_log, ezkey_admin_tokens, ezkey_auth_attempt, ezkey_admin,"
-            + " ezkey_enrollment, ezkey_integration, ezkey_tenant RESTART IDENTITY CASCADE");
+            + " ezkey_enrollment, ezkey_integration, ezkey_tenant, ezkey_alert RESTART IDENTITY"
+            + " CASCADE");
 
     AdminRateLimitProperties rateLimitProperties = new AdminRateLimitProperties();
     rateLimitProperties.setEnabled(false);
@@ -252,7 +262,10 @@ class AdminLoginBurstPostgresTest {
             new AdminWaitLimiter(new AdminSecurityProperties(), new SimpleMeterRegistry()));
     mockMvc =
         MockMvcBuilders.standaloneSetup(controller)
-            .setControllerAdvice(new AuthenticationExceptionHandler(), new GlobalExceptionHandler())
+            .setControllerAdvice(
+                new AuthenticationExceptionHandler(),
+                new GlobalExceptionHandler(),
+                new ValidationExceptionHandler())
             .build();
   }
 
@@ -327,6 +340,49 @@ class AdminLoginBurstPostgresTest {
         .as("nobody answers: every wait ends as an expired (400) or timed-out (408) attempt")
         .extracting(Outcome::status)
         .isSubsetOf(400, 408);
+    assertThat(SECOND_CONNECTION_REQUESTS)
+        .as("threads that asked for a second connection while holding one")
+        .isEmpty();
+  }
+
+  @Test
+  @DisplayName("logins past the cap, real and decoy alike: same 409s, one alert, one connection")
+  void loginsAtTheCapAnswerAlikeAndRaiseTheAlertOnOneConnection() throws Exception {
+    List<String> real = seedAdmins(3);
+    List<String> ghosts = List.of("ghost-a", "ghost-b", "ghost-c");
+
+    // 5 logins per name against a cap of 3, all released at once.
+    List<Outcome> logins =
+        burst(i -> {
+          List<String> names = i % 2 == 0 ? real : ghosts;
+          return "{\"username\":\"%s\"}".formatted(names.get((i / 2) % 3));
+        });
+
+    report("cap", logins);
+    assertNoPoolFailure("logins at the cap", logins);
+    for (int parity = 0; parity < 2; parity++) {
+      int first = parity;
+      List<Integer> statuses =
+          java.util.stream.IntStream.range(0, BURST)
+              .filter(i -> i % 2 == first)
+              .mapToObj(i -> logins.get(i).status())
+              .toList();
+      assertThat(statuses).filteredOn(status -> status == 200).hasSize(9);
+      assertThat(statuses).filteredOn(status -> status == 409).hasSize(6);
+    }
+    assertThat(logins)
+        .filteredOn(outcome -> outcome.status() == 409)
+        .extracting(outcome -> outcome.body().get("type").asText())
+        .containsOnly(AuthAttemptPendingExistsException.TYPE);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM ezkey_alert WHERE alert_type = 'AUTH_ATTEMPT_CAP_REACHED'",
+                Integer.class))
+        .as("one open alert per real account at the cap, none for decoys")
+        .isEqualTo(3);
+    assertThat(auditRows(AdminAuditConstants.LOGIN_REFUSED_ATTEMPT_CAP))
+        .as("one audit entry per refused login of a real account")
+        .isEqualTo(6);
     assertThat(SECOND_CONNECTION_REQUESTS)
         .as("threads that asked for a second connection while holding one")
         .isEmpty();

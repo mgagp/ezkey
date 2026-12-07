@@ -12,7 +12,6 @@ package org.ezkey.authattempt.service;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.util.Optional;
 import org.ezkey.authattempt.domain.AuthAttemptStatus;
 import org.ezkey.authattempt.domain.AuthAttemptWaitRequest;
 import org.ezkey.authattempt.domain.AuthAttemptWaitResponse;
@@ -40,7 +39,6 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li><b>Configurable Timeouts:</b> Customizable timeout and polling intervals
  *   <li><b>Efficient Polling:</b> Short-lived transactions to prevent resource exhaustion
  *   <li><b>Status Calculation:</b> Intelligent status determination based on attempt state
- *   <li><b>Supersession Detection:</b> Handles newer authentication attempts appropriately
  *   <li><b>Expiration Handling:</b> Proper handling of expired authentication attempts
  * </ul>
  *
@@ -103,19 +101,10 @@ public class AuthAttemptWaitService {
   }
 
   /**
-   * One poll: the attempt and the newer attempt that supersedes it, if any.
-   *
-   * @param attempt the attempt as committed at this poll
-   * @param newerAttempt a newer attempt for the same enrollment, or null
-   */
-  private record Poll(AuthAttempt attempt, AuthAttempt newerAttempt) {}
-
-  /**
    * Waits for authentication response completion with configurable timeout and polling.
    *
    * <p>This method implements efficient polling without holding long-running transactions. It
-   * checks the authentication attempt status at regular intervals until completion, timeout, or
-   * supersession occurs.
+   * checks the authentication attempt status at regular intervals until completion or timeout.
    *
    * @param authAttemptId the ID of the authentication attempt to wait for
    * @param request the wait request containing timeout and polling configuration
@@ -139,20 +128,7 @@ public class AuthAttemptWaitService {
     int pollCount = 0;
 
     while (true) {
-      Poll poll = pollTransaction.execute(_ -> poll(authAttemptId));
-      AuthAttempt authAttempt = poll.attempt();
-
-      // Check for supersession
-      if (poll.newerAttempt() != null) {
-        int waitDuration = (int) ((clock.millis() - startTime) / 1000);
-        logger.info(
-            "Auth attempt {} superseded by newer attempt {} for enrollment {} during wait"
-                + " operation",
-            authAttemptId,
-            poll.newerAttempt().getAuthAttemptId(),
-            authAttempt.getEnrollmentId());
-        return buildWaitResponse(authAttempt, "EXPIRED", false, waitDuration);
-      }
+      AuthAttempt authAttempt = pollTransaction.execute(_ -> poll(authAttemptId));
 
       // Check if completed
       if (isAttemptCompleted(authAttempt)) {
@@ -226,22 +202,16 @@ public class AuthAttemptWaitService {
   }
 
   /**
-   * Reads the attempt and its possible successor; runs inside the poll transaction.
+   * Reads the attempt; runs inside the poll transaction.
    *
    * @param authAttemptId the ID of the authentication attempt
-   * @return the poll result
+   * @return the attempt as committed at this poll
    * @throws ResourceNotFoundException if the authentication attempt is not found
    */
-  private Poll poll(Integer authAttemptId) {
-    AuthAttempt authAttempt =
-        authAttemptRepository
-            .findById(authAttemptId)
-            .orElseThrow(
-                () -> new ResourceNotFoundException("Authorization attempt", authAttemptId));
-    Optional<AuthAttempt> newerAttempt =
-        authAttemptRepository.findNewerAttemptByEnrollmentId(
-            authAttempt.getEnrollmentId(), authAttempt.getCreatedAt());
-    return new Poll(authAttempt, newerAttempt.orElse(null));
+  private AuthAttempt poll(Integer authAttemptId) {
+    return authAttemptRepository
+        .findById(authAttemptId)
+        .orElseThrow(() -> new ResourceNotFoundException("Authorization attempt", authAttemptId));
   }
 
   /**
@@ -323,7 +293,7 @@ public class AuthAttemptWaitService {
    * Builds the wait response with a specific status for special cases.
    *
    * <p>Creates a complete AuthAttemptWaitResponse with a specific status for cases where the normal
-   * status calculation doesn't apply (e.g., superseded attempts).
+   * status calculation doesn't apply (e.g., cancelled attempts).
    *
    * @param authAttempt the authentication attempt data
    * @param status the specific status to use

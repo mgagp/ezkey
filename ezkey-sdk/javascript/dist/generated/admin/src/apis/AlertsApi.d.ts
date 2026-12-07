@@ -80,6 +80,7 @@ export declare const ListAlertsAlertTypeEnum: {
     readonly AuditChainHeartbeatStale: "AUDIT_CHAIN_HEARTBEAT_STALE";
     readonly AuditIntegrityRupture: "AUDIT_INTEGRITY_RUPTURE";
     readonly AuthAttemptRejected: "AUTH_ATTEMPT_REJECTED";
+    readonly AuthAttemptCapReached: "AUTH_ATTEMPT_CAP_REACHED";
     readonly PartitionCreationFailed: "PARTITION_CREATION_FAILED";
 };
 export type ListAlertsAlertTypeEnum = typeof ListAlertsAlertTypeEnum[keyof typeof ListAlertsAlertTypeEnum];

@@ -37,10 +37,12 @@ import org.ezkey.admin.dto.request.AdminLoginRequestDto;
 import org.ezkey.admin.dto.response.AdminLoginResponseDto;
 import org.ezkey.admin.exception.AdminAuthenticationException;
 import org.ezkey.admin.security.AdminPrincipal;
+import org.ezkey.alert.service.AlertService;
 import org.ezkey.audit.service.AuditLogService;
 import org.ezkey.audit.util.ClientContext;
 import org.ezkey.authattempt.domain.entity.AuthAttempt;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
+import org.ezkey.authattempt.service.AuthAttemptCapAlert;
 import org.ezkey.authattempt.service.AuthAttemptCreateLock;
 import org.ezkey.authattempt.service.AuthAttemptPendingService;
 import org.ezkey.authattempt.service.AuthAttemptRespondService;
@@ -66,6 +68,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -187,6 +190,11 @@ class AdminAuthServiceSessionIssuancePostgresTest {
     }
 
     @Bean
+    AuthAttemptCapAlert authAttemptCapAlert(ObjectProvider<AlertService> alerts, Clock clock) {
+      return new AuthAttemptCapAlert(alerts.getIfAvailable(() -> mock(AlertService.class)), clock);
+    }
+
+    @Bean
     AuthAttemptCreateLock authAttemptCreateLock() {
       return new AuthAttemptCreateLock();
     }
@@ -204,7 +212,8 @@ class AdminAuthServiceSessionIssuancePostgresTest {
       SignatureService signatureService = mock(SignatureService.class);
       when(signatureService.generateProofToken())
           .thenAnswer(_ -> "proof-" + tokens.incrementAndGet() + "-" + UUID.randomUUID());
-      when(signatureService.generateSecureChallenge(anyInt())).thenReturn(42);
+      when(signatureService.generateSecureChallenge(anyInt()))
+          .thenAnswer(_ -> 10 + java.util.concurrent.ThreadLocalRandom.current().nextInt(90));
       return new AuthAttemptService(
           authAttemptRepository,
           enrollmentRepository,
@@ -213,7 +222,6 @@ class AdminAuthServiceSessionIssuancePostgresTest {
           mock(AuthAttemptPendingService.class),
           mock(AuthAttemptRespondService.class),
           waitService,
-          integrationRepository,
           createLock,
           clock);
     }

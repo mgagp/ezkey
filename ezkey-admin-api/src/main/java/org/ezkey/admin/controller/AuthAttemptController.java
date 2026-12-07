@@ -48,6 +48,7 @@ import org.ezkey.authattempt.dto.AuthAttemptDto;
 import org.ezkey.authattempt.dto.AuthAttemptWaitRequestDto;
 import org.ezkey.authattempt.dto.AuthAttemptWaitResponseDto;
 import org.ezkey.authattempt.mapper.AuthAttemptAdminApiMapper;
+import org.ezkey.authattempt.service.AuthAttemptCapAlert;
 import org.ezkey.authattempt.service.AuthAttemptService;
 import org.ezkey.enrollment.domain.EnrollmentStatus;
 import org.ezkey.enrollment.domain.entity.Enrollment;
@@ -125,6 +126,7 @@ public class AuthAttemptController {
   private static final Logger logger = LoggerFactory.getLogger(AuthAttemptController.class);
 
   private final AuthAttemptService authAttemptService;
+  private final AuthAttemptCapAlert capAlert;
   private final AuthAttemptAdminApiMapper authAttemptMapper;
   private final AuditLogService auditLogService;
   private final EnrollmentRepository enrollmentRepository;
@@ -142,6 +144,7 @@ public class AuthAttemptController {
    * @param accessControlService the access control service for tenant scoping validation
    * @param integrationRepository the integration repository for tenant resolution in audit logs
    * @param auditEntityFkResolver resolves audit foreign keys only when referenced rows exist
+   * @param capAlert operator alert for a create refused at the live-attempt cap
    */
   public AuthAttemptController(
       AuthAttemptService authAttemptService,
@@ -150,7 +153,9 @@ public class AuthAttemptController {
       EnrollmentRepository enrollmentRepository,
       AccessControlService accessControlService,
       IntegrationRepository integrationRepository,
-      AuditEntityFkResolver auditEntityFkResolver) {
+      AuditEntityFkResolver auditEntityFkResolver,
+      AuthAttemptCapAlert capAlert) {
+    this.capAlert = capAlert;
     this.authAttemptService = authAttemptService;
     this.authAttemptMapper = authAttemptMapper;
     this.auditLogService = auditLogService;
@@ -330,7 +335,7 @@ public class AuthAttemptController {
         @ApiResponse(
             responseCode = "409",
             description =
-                "Live attempt already exists (auth-attempt-pending-exists) or creation is"
+                "Too many live attempts (auth-attempt-pending-exists) or creation is"
                     + " suspended (auth-attempt-creation-cooldown). Retry-After is set.",
             content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
         @ApiResponse(responseCode = "500", description = "Internal server error")
@@ -452,6 +457,10 @@ public class AuthAttemptController {
               .build());
       throw e;
     } catch (AuthAttemptPendingExistsException | AuthAttemptCreationCooldownException e) {
+      // After the create transaction has ended, so no second connection is held (#1603).
+      if (e instanceof AuthAttemptPendingExistsException) {
+        capAlert.raiseOrTouch(effectiveEnrollmentId);
+      }
       auditLogService.log(
           AuditHelper.createAdminAudit(
                   context,

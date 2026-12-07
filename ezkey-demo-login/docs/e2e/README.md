@@ -56,7 +56,7 @@ The three ezkey.org guided-tour images come from `e2e/tour-screens.spec.ts`, run
 | 11 | Enrollment deactivated | same as 09 | `enrollment-unavailable` | [app](screenshots/11-enrollment-deactivated.png) |
 | 12 | Enrollment revoked | same as 09 | `enrollment-unavailable` | [app](screenshots/12-enrollment-revoked.png) |
 | 13 | Enrollment in another integration | same as 09: Ezkey resolves the user only within the API key's integration | `enrollment-unavailable` | [app](screenshots/13-enrollment-other-integration.png) |
-| 14 | Second request while one waits | The new request waits; the first one ends as expired (integration policy `REPLACE`, the default) | — | [second](screenshots/14a-second-request-waits.png) · [first](screenshots/14b-first-request-superseded.png) |
+| 14 | Several requests for one account | They wait together, each with its own code; a fourth is refused (cap of 3); the code typed on the device selects the request it approves | — | [third](screenshots/14a-third-request-waits.png) · [cap](screenshots/14b-cap-reached.png) |
 | 15 | Wrong API key secret | "This application cannot reach Ezkey with its current settings." Log: Integration API 401. | `configuration-error` | [app](screenshots/15-wrong-api-key.png) |
 | 16 | Integration API unreachable | "Ezkey cannot be reached right now." | `service-unavailable` | [app](screenshots/16-ezkey-unreachable.png) |
 | 17 | No API key configured | Banner on the form, then "not connected to Ezkey yet" | `not-configured` | [app](screenshots/17-not-configured.png) |

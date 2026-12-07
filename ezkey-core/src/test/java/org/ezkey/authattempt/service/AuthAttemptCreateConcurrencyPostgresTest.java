@@ -5,7 +5,7 @@
  * Licensed under the MIT License. See LICENSE file in the project root for full license information.
  *
  * Test: AuthAttemptCreateConcurrencyPostgresTest
- * Description: Concurrent REFUSE creates leave exactly one live attempt.
+ * Description: Concurrent creates leave exactly the cap of live attempts, with distinct codes.
  */
 
 package org.ezkey.authattempt.service;
@@ -31,9 +31,6 @@ import org.ezkey.enrollment.domain.EnrollmentStatus;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
 import org.ezkey.exception.auth.AuthAttemptPendingExistsException;
-import org.ezkey.integration.domain.PendingAttemptPolicy;
-import org.ezkey.integration.domain.entity.Integration;
-import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.ezkey.signature.SignatureService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -54,8 +51,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Concurrent creates under REFUSE: the advisory lock lets one transaction insert, and the others
- * observe that row.
+ * Concurrent creates on one enrollment: the advisory lock serializes them, so exactly the cap (3)
+ * of live attempts exist afterwards, with distinct codes, and the others are refused (ADR-0021).
  *
  * @since 2026
  */
@@ -99,15 +96,14 @@ class AuthAttemptCreateConcurrencyPostgresTest {
       EnrollmentRepository enrollmentRepository = mock(EnrollmentRepository.class);
       when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
 
-      Integration integration = new Integration();
-      integration.setPendingAttemptPolicy(PendingAttemptPolicy.REFUSE);
-      IntegrationRepository integrationRepository = mock(IntegrationRepository.class);
-      when(integrationRepository.findById(3)).thenReturn(Optional.of(integration));
-
       AtomicInteger tokens = new AtomicInteger();
       SignatureService signatureService = mock(SignatureService.class);
       when(signatureService.generateProofToken())
           .thenAnswer(invocation -> "proof-" + tokens.incrementAndGet() + "-" + UUID.randomUUID());
+      // Real-shaped codes: two digits, 10..99.
+      when(signatureService.generateSecureChallenge(2))
+          .thenAnswer(
+              invocation -> java.util.concurrent.ThreadLocalRandom.current().nextInt(10, 100));
 
       return new AuthAttemptService(
           authAttemptRepository,
@@ -117,7 +113,6 @@ class AuthAttemptCreateConcurrencyPostgresTest {
           mock(AuthAttemptPendingService.class),
           mock(AuthAttemptRespondService.class),
           mock(AuthAttemptWaitService.class),
-          integrationRepository,
           createLock,
           java.time.Clock.systemUTC());
     }
@@ -132,8 +127,8 @@ class AuthAttemptCreateConcurrencyPostgresTest {
   }
 
   @Test
-  @DisplayName("Eight concurrent REFUSE creates leave exactly one PENDING attempt")
-  void concurrentRefuse_oneWinner() throws Exception {
+  @DisplayName("Eight concurrent creates leave exactly three live attempts with distinct codes")
+  void concurrentCreates_capHolds() throws Exception {
     int threads = 8;
     ExecutorService pool = Executors.newFixedThreadPool(threads);
     try {
@@ -156,17 +151,23 @@ class AuthAttemptCreateConcurrencyPostgresTest {
           refused++;
         }
       }
-      assertThat(wins).isEqualTo(1);
-      assertThat(refused).isEqualTo(threads - 1);
+      assertThat(wins).isEqualTo(3);
+      assertThat(refused).isEqualTo(threads - 3);
     } finally {
       pool.shutdownNow();
     }
 
-    Integer pending =
+    Integer live =
         jdbc.queryForObject(
             "SELECT COUNT(*) FROM ezkey_auth_attempt WHERE auth_attempt_status = 'PENDING'",
             Integer.class);
-    assertThat(pending).isEqualTo(1);
+    Integer distinctCodes =
+        jdbc.queryForObject(
+            "SELECT COUNT(DISTINCT auth_attempt_challenge) FROM ezkey_auth_attempt"
+                + " WHERE auth_attempt_status = 'PENDING'",
+            Integer.class);
+    assertThat(live).isEqualTo(3);
+    assertThat(distinctCodes).isEqualTo(3);
   }
 
   private static AuthAttemptCreateRequest request() {
