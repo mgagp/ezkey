@@ -194,8 +194,9 @@ const verification = await authAPI.verifyEnrollment(
 );
 
 // Authentication operations
+// The device signs `deviceProofToken|code`; the code the person typed selects the attempt.
 const pending = await authAPI.checkPendingAuth(
-  enrollmentId, enrollmentProofToken, deviceProofToken, deviceProofTokenSigned
+  enrollmentId, enrollmentProofToken, deviceProofToken, deviceProofTokenSigned, code
 );
 
 const response = await authAPI.respondToAuth(

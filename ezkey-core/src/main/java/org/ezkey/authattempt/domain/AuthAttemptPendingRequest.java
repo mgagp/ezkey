@@ -86,6 +86,9 @@ public class AuthAttemptPendingRequest {
    */
   private String deviceProofTokenSigned;
 
+  /** Challenge code typed by the person; selects the attempt and is part of the signed data. */
+  private Integer authAttemptChallengeResponse;
+
   /**
    * Gets the enrollment ID for this pending authentication request.
    *
@@ -156,5 +159,23 @@ public class AuthAttemptPendingRequest {
    */
   public void setDeviceProofTokenSigned(String deviceProofTokenSigned) {
     this.deviceProofTokenSigned = deviceProofTokenSigned;
+  }
+
+  /**
+   * Gets the challenge code typed by the person.
+   *
+   * @return the code
+   */
+  public Integer getAuthAttemptChallengeResponse() {
+    return authAttemptChallengeResponse;
+  }
+
+  /**
+   * Sets the challenge code typed by the person.
+   *
+   * @param authAttemptChallengeResponse the code
+   */
+  public void setAuthAttemptChallengeResponse(Integer authAttemptChallengeResponse) {
+    this.authAttemptChallengeResponse = authAttemptChallengeResponse;
   }
 }

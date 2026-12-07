@@ -145,7 +145,15 @@ public class EzkeyAppController {
   static final String MSG_RATE_LIMITED = "Too many attempts. Try again in a few seconds.";
 
   /** Mobile {@code pendingAuth.enterChallenge}: approve without a usable challenge. */
-  static final String MSG_ENTER_CHALLENGE = "Enter the 2-digit code shown on the sign-in screen.";
+  static final String MSG_ENTER_CHALLENGE = "Enter the code shown on the sign-in screen.";
+
+  /** Pull answered 204: no live sign-in request holds the typed code. */
+  static final String MSG_NO_MATCH =
+      "No sign-in request matches this code. Check the code on the sign-in screen.";
+
+  /** The typed code is not 2 to 6 digits. */
+  static final String MSG_ENTER_CODE =
+      "Enter the code shown on the sign-in screen (2 to 6 digits).";
 
   /** Mobile {@code pendingAuth.leaveDeclinesHint}, shown under Approve / Deny. */
   static final String MSG_LEAVE_DECLINES_HINT = "Leaving this screen declines the request.";
@@ -627,53 +635,83 @@ public class EzkeyAppController {
     return "phone/ezkey/bind_enrollment";
   }
 
+  /**
+   * Shows the code entry, or the claimed request again after a refresh. It never calls the Auth API
+   * pending: the person types the code first, and the POST below triggers the pull.
+   */
   @GetMapping("/enrollments/{enrollmentId}/auth")
   public String enrollmentAuth(
       @PathVariable("enrollmentId") Integer enrollmentId, Model model, HttpSession session) {
     model.addAttribute("pageTitle", "Authentication");
     model.addAttribute("enrollmentId", enrollmentId);
+    Optional<Record> recOpt = storeService.load(enrollmentId);
+    if (recOpt.isEmpty()) {
+      model.addAttribute("error", "Enrollment not found");
+      return "phone/ezkey/auth";
+    }
+    applyEnrollmentIdentity(model, recOpt.get());
+
+    // Rehydrate after read-once claim (second GET / refresh) — do not call pending again
+    Optional<ClaimedPendingAuth> openClaim =
+        PendingAuthClaimSession.findOpen(
+            session, enrollmentId, Instant.now(), PendingAuthClaimSession.DEFAULT_TTL);
+    if (openClaim.isPresent()) {
+      logger.info(
+          "Rehydrating claimed pending auth attempt {} for enrollment {} from session",
+          openClaim.get().authAttemptId(),
+          enrollmentId);
+      applyClaimedPendingToModel(model, openClaim.get());
+      return "phone/ezkey/auth_pending";
+    }
+    model.addAttribute("hasPendingAuth", false);
+    return "phone/ezkey/auth";
+  }
+
+  /**
+   * Pulls the pending attempt that holds the typed code. The device signs {@code
+   * deviceProofToken|code}; the Auth API answers 204 when no live attempt holds that code. The code
+   * is never logged.
+   */
+  @PostMapping("/enrollments/{enrollmentId}/auth/pull")
+  public String pullPendingAuth(
+      @PathVariable("enrollmentId") Integer enrollmentId,
+      @RequestParam(value = "code", required = false) String codeInput,
+      Model model,
+      HttpSession session) {
+    model.addAttribute("pageTitle", "Authentication");
+    model.addAttribute("enrollmentId", enrollmentId);
     try {
-      // Load enrollment record
       Optional<Record> recOpt = storeService.load(enrollmentId);
       if (recOpt.isEmpty()) {
         model.addAttribute("error", "Enrollment not found");
         return "phone/ezkey/auth";
       }
       Record rec = recOpt.get();
+      applyEnrollmentIdentity(model, rec);
 
-      // Add integration information to model
-      model.addAttribute("enrollmentName", rec.enrollmentName());
-      model.addAttribute("integrationName", rec.integrationName());
-      model.addAttribute("integrationDescription", rec.integrationDescription());
-      model.addAttribute("integrationLogo", rec.integrationLogo());
-
-      // Rehydrate after read-once claim (second GET / refresh) — do not call pending again
-      Optional<ClaimedPendingAuth> openClaim =
-          PendingAuthClaimSession.findOpen(
-              session, enrollmentId, Instant.now(), PendingAuthClaimSession.DEFAULT_TTL);
-      if (openClaim.isPresent()) {
-        logger.info(
-            "Rehydrating claimed pending auth attempt {} for enrollment {} from session",
-            openClaim.get().authAttemptId(),
-            enrollmentId);
-        applyClaimedPendingToModel(model, openClaim.get());
-        return "phone/ezkey/auth_pending";
+      Integer code = parseTypedCode(codeInput);
+      if (code == null) {
+        model.addAttribute("error", MSG_ENTER_CODE);
+        model.addAttribute("hasPendingAuth", false);
+        return "phone/ezkey/auth";
       }
 
-      // Generate device proof token for pending request
+      // Generate device proof token; the typed code sits inside the signed data
       String deviceProofToken = cryptoService.generateProofToken();
       String deviceProofTokenSigned =
-          cryptoService.signStringToBase64(deviceProofToken, rec.devicePrivateKey());
+          cryptoService.signStringToBase64(
+              AuthAttemptPayloadUtil.buildPendingRequestPayload(deviceProofToken, code),
+              rec.devicePrivateKey());
 
-      // Create pending request with enrollmentProofToken
       AuthAttemptPendingRequestDto pendingRequest =
           new AuthAttemptPendingRequestDto()
               .enrollmentId(enrollmentId)
               .enrollmentProofToken(rec.enrollmentProofToken())
               .deviceProofToken(deviceProofToken)
-              .deviceProofTokenSigned(deviceProofTokenSigned);
+              .deviceProofTokenSigned(deviceProofTokenSigned)
+              .authAttemptChallengeResponse(code);
 
-      // Log only identifiers — never proof tokens, signatures, or full DTO toString (#753)
+      // Log only identifiers — never proof tokens, signatures, the code, or the DTO toString (#753)
       logger.info("Checking for pending auth attempts for enrollment {}", enrollmentId);
 
       String authApiBase =
@@ -681,60 +719,73 @@ public class EzkeyAppController {
               rec, configuredAuthApiBase, allowedAuthApiHosts);
 
       PendingAuthPull pendingPull = authApiService.pending(pendingRequest, authApiBase).block();
-      if (pendingPull != null && pendingPull.response() != null) {
-        AuthAttemptPendingResponseDto pendingResponse = pendingPull.response();
-        // There's a pending authentication attempt
-        logger.info(
-            "Found pending auth attempt {} for enrollment {}",
-            pendingResponse.getAuthAttemptId(),
-            enrollmentId);
-
-        // Build canonical payload (proofToken|challengeRequired||)
-        String pendingPayload =
-            AuthAttemptPayloadUtil.buildPendingPayload(
-                pendingResponse.getAuthAttemptProofToken(),
-                Boolean.TRUE.equals(pendingResponse.getAuthAttemptChallengeRequired()));
-        // Validate the integration signature over the full payload
-        boolean signatureValid =
-            cryptoService.validateSignature(
-                pendingPayload,
-                pendingResponse.getAuthAttemptProofTokenSignedByIntegration(),
-                rec.integrationPublicKey());
-        if (!signatureValid) {
-          model.addAttribute("error", "Invalid integration signature");
-          return "phone/ezkey/auth";
-        }
-        // Prefer server expiresAt when pending JSON includes it; else local TTL fallback (#895).
-        Instant claimedAt = Instant.now();
-        Instant claimExpiresAt =
-            ClaimExpiresAtResolver.resolve(
-                pendingPull.expiresAt(),
-                claimedAt,
-                demoDeviceProperties.getClaimedPendingAttemptTtl());
-        ClaimedPendingAuth claim =
-            new ClaimedPendingAuth(
-                enrollmentId,
-                pendingResponse.getAuthAttemptId(),
-                pendingResponse.getAuthAttemptProofToken(),
-                Boolean.TRUE.equals(pendingResponse.getAuthAttemptChallengeRequired()),
-                claimedAt,
-                claimExpiresAt);
-        PendingAuthClaimSession.store(session, claim);
-        applyClaimedPendingToModel(model, claim);
-
-        return "phone/ezkey/auth_pending";
-      } else {
-        // No pending authentication attempts
-        model.addAttribute("message", "No pending authentication requests");
+      if (pendingPull == null || pendingPull.response() == null) {
+        model.addAttribute("message", MSG_NO_MATCH);
         model.addAttribute("hasPendingAuth", false);
         return "phone/ezkey/auth";
       }
+      AuthAttemptPendingResponseDto pendingResponse = pendingPull.response();
+      logger.info(
+          "Found pending auth attempt {} for enrollment {}",
+          pendingResponse.getAuthAttemptId(),
+          enrollmentId);
+
+      // Canonical payload (proofToken|authAttemptId|code), with the code this device sent
+      String pendingPayload =
+          AuthAttemptPayloadUtil.buildPendingPayload(
+              pendingResponse.getAuthAttemptProofToken(), pendingResponse.getAuthAttemptId(), code);
+      boolean signatureValid =
+          cryptoService.validateSignature(
+              pendingPayload,
+              pendingResponse.getAuthAttemptProofTokenSignedByIntegration(),
+              rec.integrationPublicKey());
+      if (!signatureValid) {
+        model.addAttribute("error", "Invalid integration signature");
+        return "phone/ezkey/auth";
+      }
+      // Prefer server expiresAt when pending JSON includes it; else local TTL fallback (#895).
+      Instant claimedAt = Instant.now();
+      Instant claimExpiresAt =
+          ClaimExpiresAtResolver.resolve(
+              pendingPull.expiresAt(),
+              claimedAt,
+              demoDeviceProperties.getClaimedPendingAttemptTtl());
+      ClaimedPendingAuth claim =
+          new ClaimedPendingAuth(
+              enrollmentId,
+              pendingResponse.getAuthAttemptId(),
+              pendingResponse.getAuthAttemptProofToken(),
+              code,
+              claimedAt,
+              claimExpiresAt);
+      PendingAuthClaimSession.store(session, claim);
+      applyClaimedPendingToModel(model, claim);
+      return "phone/ezkey/auth_pending";
     } catch (Exception e) { // CHECKSTYLE IGNORE IllegalCatch
       logger.error("Authentication check failed for enrollment {}", enrollmentId, e);
       model.addAttribute("error", toPendingErrorMessage(e));
       model.addAttribute("hasPendingAuth", false);
       return "phone/ezkey/auth";
     }
+  }
+
+  /** Parses the typed code: 2 to 6 digits, no sign, no leading zero. {@code null} when invalid. */
+  static Integer parseTypedCode(String input) {
+    if (input == null) {
+      return null;
+    }
+    String trimmed = input.trim();
+    if (!trimmed.matches("[1-9][0-9]{1,5}")) {
+      return null;
+    }
+    return Integer.valueOf(trimmed);
+  }
+
+  private static void applyEnrollmentIdentity(Model model, Record rec) {
+    model.addAttribute("enrollmentName", rec.enrollmentName());
+    model.addAttribute("integrationName", rec.integrationName());
+    model.addAttribute("integrationDescription", rec.integrationDescription());
+    model.addAttribute("integrationLogo", rec.integrationLogo());
   }
 
   /**
@@ -1026,7 +1077,7 @@ public class EzkeyAppController {
   private static void applyClaimedPendingToModel(Model model, ClaimedPendingAuth claim) {
     model.addAttribute("authAttemptId", claim.authAttemptId());
     model.addAttribute("authAttemptProofToken", claim.authAttemptProofToken());
-    model.addAttribute("challengeRequired", claim.challengeRequired());
+    model.addAttribute("challengeCode", claim.challengeCode());
     model.addAttribute("leaveHint", MSG_LEAVE_DECLINES_HINT);
     model.addAttribute("hasPendingAuth", true);
   }

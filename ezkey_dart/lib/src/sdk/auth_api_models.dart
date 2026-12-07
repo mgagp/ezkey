@@ -217,6 +217,7 @@ class PendingAuthRequest {
     required this.enrollmentProofToken,
     required this.deviceProofToken,
     required this.deviceProofTokenSigned,
+    required this.authAttemptChallengeResponse,
   });
 
   final int enrollmentId;
@@ -224,11 +225,15 @@ class PendingAuthRequest {
   final String deviceProofToken;
   final String deviceProofTokenSigned;
 
+  /// The code the person typed from the initiating screen; selects the attempt (#1651).
+  final int authAttemptChallengeResponse;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'enrollmentId': enrollmentId,
     'enrollmentProofToken': enrollmentProofToken,
     'deviceProofToken': deviceProofToken,
     'deviceProofTokenSigned': deviceProofTokenSigned,
+    'authAttemptChallengeResponse': authAttemptChallengeResponse,
   };
 
   factory PendingAuthRequest.fromJson(Map<String, dynamic> json) {
@@ -237,6 +242,10 @@ class PendingAuthRequest {
       enrollmentProofToken: _requiredString(json, 'enrollmentProofToken'),
       deviceProofToken: _requiredString(json, 'deviceProofToken'),
       deviceProofTokenSigned: _requiredString(json, 'deviceProofTokenSigned'),
+      authAttemptChallengeResponse: _requiredInt(
+        json,
+        'authAttemptChallengeResponse',
+      ),
     );
   }
 }
@@ -246,13 +255,11 @@ class PendingAuthResponse {
     required this.authAttemptId,
     required this.authAttemptProofToken,
     required this.authAttemptProofTokenSignedByIntegration,
-    required this.authAttemptChallengeRequired,
   });
 
   final int authAttemptId;
   final String authAttemptProofToken;
   final String authAttemptProofTokenSignedByIntegration;
-  final bool authAttemptChallengeRequired;
 
   factory PendingAuthResponse.fromJson(Map<String, dynamic> json) {
     return PendingAuthResponse(
@@ -262,10 +269,6 @@ class PendingAuthResponse {
         json,
         'authAttemptProofTokenSignedByIntegration',
       ),
-      authAttemptChallengeRequired: _requiredBool(
-        json,
-        'authAttemptChallengeRequired',
-      ),
     );
   }
 
@@ -274,7 +277,6 @@ class PendingAuthResponse {
     'authAttemptProofToken': authAttemptProofToken,
     'authAttemptProofTokenSignedByIntegration':
         authAttemptProofTokenSignedByIntegration,
-    'authAttemptChallengeRequired': authAttemptChallengeRequired,
   };
 }
 

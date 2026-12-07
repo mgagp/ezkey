@@ -2,7 +2,7 @@
 // Each case leaves screenshots in docs/e2e/screenshots/ (see docs/e2e/README.md).
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { answerOnDevice, appLogs, CONTAINER, openOnDevice, provision, SHOTS, startApp, TTL_SECONDS } from './support';
+import { answerOnDevice, appLogs, CONTAINER, DEVICE_URL, openOnDevice, provision, SHOTS, startApp, TTL_SECONDS } from './support';
 
 const p = provision();
 const e = p.enrollments;
@@ -48,8 +48,8 @@ test.describe('outcomes on the device', () => {
     expect(code).toMatch(/^\d{2}$/);
     await shot(page, '01b-waiting-with-code');
 
-    await openOnDevice(device, e.alice.enrollmentId);
-    await answerOnDevice(device, true, code, '01c-device-approve');
+    await openOnDevice(device, e.alice.enrollmentId, code);
+    await answerOnDevice(device, true, '01c-device-approve');
     await shot(device, '01d-device-result');
 
     await expect(page.getByTestId('home')).toBeVisible();
@@ -69,23 +69,29 @@ test.describe('outcomes on the device', () => {
   test('03 refused on the device', async ({ page }) => {
     await startLogin(page, 'alice');
     await expect(page.getByTestId('login-waiting')).toBeVisible();
-    await openOnDevice(device, e.alice.enrollmentId);
-    await answerOnDevice(device, false, undefined, '03a-device-deny');
+    const code = (await page.getByTestId('login-challenge').locator('p').nth(1).innerText()).trim();
+    await openOnDevice(device, e.alice.enrollmentId, code);
+    await answerOnDevice(device, false, '03a-device-deny');
     await expect(page.getByTestId('login-refused')).toBeVisible();
     await shot(page, '03b-refused');
   });
 
-  test('04 wrong challenge code entered on the device', async ({ page }) => {
+  test('04 wrong code typed on the device selects nothing', async ({ page }) => {
     await startLogin(page, 'alice');
     await expect(page.getByTestId('login-waiting')).toBeVisible();
-    const code = Number((await page.getByTestId('login-challenge').locator('p').nth(1).innerText()).trim());
-    const wrong = String((code + 1) % 100).padStart(2, '0');
-    await openOnDevice(device, e.alice.enrollmentId);
-    await answerOnDevice(device, true, wrong, '04a-device-wrong-code');
-    await shot(device, '04b-device-result');
-    // Ezkey marks the attempt INVALID: the device answered, but not with the code shown here.
-    await expect(page.getByTestId('login-invalid')).toBeVisible();
-    await shot(page, '04c-app-result');
+    const shown = (await page.getByTestId('login-challenge').locator('p').nth(1).innerText()).trim();
+    const wrong = String((Number(shown) + 1) % 100).padStart(2, '0');
+    await device.goto(`${DEVICE_URL}/phone/ezkey/enrollments/${e.alice.enrollmentId}/auth`);
+    await device.getByTestId('demo-device-code-input').fill(wrong);
+    await device.getByTestId('demo-device-auth-recheck').click();
+    // The wrong code matches no live attempt: nothing is delivered, the request stays untouched.
+    await expect(device.getByTestId('demo-device-auth-message')).toBeVisible();
+    await shot(device, '04a-device-wrong-code');
+    await expect(page.getByTestId('login-waiting')).toBeVisible();
+    // The right code still opens it.
+    await openOnDevice(device, e.alice.enrollmentId, shown);
+    await answerOnDevice(device, true, '04b-device-right-code');
+    await expect(page.getByTestId('home')).toBeVisible();
   });
 
   test('05 nobody answers: the request expires', async ({ page }) => {
@@ -211,8 +217,8 @@ test.describe('session', () => {
     await startLogin(page, 'alice');
     await expect(page.getByTestId('login-waiting')).toBeVisible();
     const code = (await page.getByTestId('login-challenge').locator('p').nth(1).innerText()).trim();
-    await openOnDevice(device, e.alice.enrollmentId);
-    await answerOnDevice(device, true, code);
+    await openOnDevice(device, e.alice.enrollmentId, code);
+    await answerOnDevice(device, true);
     await expect(page.getByTestId('home')).toBeVisible();
   }
 

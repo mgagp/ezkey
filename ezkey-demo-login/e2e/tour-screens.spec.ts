@@ -19,8 +19,8 @@ test('tour screens', async ({ page, browser }) => {
   await page.screenshot({ path: `${SHOTS}/tour-06-demo-login-waiting.png` });
 
   const code = (await page.getByTestId('login-challenge').locator('p').nth(1).innerText()).trim();
-  await openOnDevice(device, alice.enrollmentId);
-  await answerOnDevice(device, true, code);
+  await openOnDevice(device, alice.enrollmentId, code);
+  await answerOnDevice(device, true);
   await expect(page.getByTestId('home')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/tour-07-demo-login-signed-in.png` });
   await page.getByTestId('home-logout').click();

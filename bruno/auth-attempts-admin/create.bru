@@ -72,7 +72,7 @@ docs {
   
   **Response (201 Created):**
   - `authAttemptId`: Unique identifier of the created authentication attempt
-  - `authAttemptChallenge`: Challenge code (2 digits, 00-99, by default), present on every attempt
+  - `authAttemptChallenge`: Challenge code (2 digits, 10-99, by default; no leading zero), present on every attempt
   - `timeoutSeconds`: Maximum time in seconds the user has to respond to the authentication request (currently 120 seconds)
   - `expiresAt`: Absolute expiration timestamp when the authentication attempt will expire (UTC format, e.g., `2025-01-20T15:34:00.123456Z`)
   

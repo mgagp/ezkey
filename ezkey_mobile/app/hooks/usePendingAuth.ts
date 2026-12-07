@@ -18,7 +18,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {Keyboard} from 'react-native';
 import {useTranslation} from 'react-i18next';
-import {useEnrollmentById, useMarkEnrollmentPendingChecked} from './useEnrollments';
+import {useEnrollmentById} from './useEnrollments';
 import {
   INTEGRATION_SIGNING_UNAVAILABLE_TYPE,
   parseAuthApiProblemDetail,
@@ -29,10 +29,6 @@ import {authAttemptsApi} from '../services/api/authAttempts';
 import {buildRespondPayload, buildRespondResultPayload} from '../services/crypto/authAttemptPayload';
 import {cryptoService} from '../services/crypto';
 import {requiresProtectedApproval} from '../services/security/approvalRequirement';
-import {
-  claimPendingAttempt,
-  ClaimPendingDiagnostics,
-} from '../services/pendingAuth/claimPendingAttempt';
 import {PendingAttempt} from '../services/pendingAuth/types';
 import {securityPreferenceStorage} from '../services/storage/securityPreferenceStorage';
 import type {StoredEnrollment} from '../services/storage/enrollmentStorage';
@@ -48,9 +44,6 @@ import {
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-
-/** Number of digits in the auth challenge PIN. Exported so the screen can pass it to PinCodeInput. */
-export const AUTH_CHALLENGE_LENGTH = 2;
 
 /**
  * Optional respond-path tracing for device / Maestro timing (guarded by {@link env.pendingAuthFlowTrace}).
@@ -78,31 +71,6 @@ export function tracePendingAuthRespond(
 // ---------------------------------------------------------------------------
 
 /**
- * On-screen debug snapshot captured when a pending-auth error occurs.
- * No server or file access needed — shown directly on-device for field diagnosis.
- *
- * @since 2025
- */
-export type PendingAuthDebugInfo = {
-  /** ISO 8601 timestamp when this debug snapshot started (confirms JS bundle / screen code version). */
-  capturedAtIso?: string;
-  lastStep: string;
-  integrationPublicKeyLength?: number;
-  integrationPublicKeyPrefix?: string;
-  pendingPayloadLength?: number;
-  /** SHA-256 hex of pendingPayload UTF-8; compare to Auth API log PENDING_PAYLOAD_DIAG payloadSha256Utf8Hex. */
-  pendingPayloadSha256Utf8Hex?: string;
-  signatureLength?: number;
-  /** SHA-256 hex of integration signature Base64 string (UTF-8); compare PENDING_SIGNATURE_DIAG. */
-  signatureSha256Utf8Hex?: string;
-  signaturePrefix?: string;
-  /** SHA-256 hex of integrationPublicKey string (UTF-8) passed to verify; compare PENDING_INTEGRATION_PUBLIC_KEY_DIAG. */
-  integrationPublicKeySha256Utf8Hex?: string;
-  signatureValid?: boolean;
-  errorMessage?: string;
-};
-
-/**
  * Navigation callbacks required by the hook, passed from the screen to keep
  * the hook navigation-agnostic.
  *
@@ -126,10 +94,6 @@ export type PendingAuthState = {
   enrollment: StoredEnrollment | undefined;
   isEnrollmentLoading: boolean;
   attempt: PendingAttempt | undefined;
-  challengeInput: string;
-  setChallengeInput: (value: string) => void;
-  formError: string | undefined;
-  setFormError: (error: string | undefined) => void;
   globalError: string | undefined;
   /**
    * When false with {@link globalError}, the request is no longer actionable (e.g. 409 state
@@ -137,17 +101,12 @@ export type PendingAuthState = {
    */
   globalErrorRetryable: boolean;
   isProcessing: boolean;
-  loading: boolean;
-  debugInfo: PendingAuthDebugInfo | undefined;
-  /** True when the screen should show the "no pending" empty state. */
-  showEmptyState: boolean;
   /** Primary card title: enrollment name, else integration. */
   primaryTitle: string | undefined;
   /** Secondary: distinct purpose. */
   secondaryTitle: string | undefined;
   /** Localized Role for admin MFA; hidden for regular enrollments. */
   roleLabel: string | undefined;
-  loadPendingAttempt: () => void;
   handleRespond: (accepted: boolean) => Promise<void>;
   /**
    * True after a respond decision was accepted by the Auth API for the *current*
@@ -174,38 +133,32 @@ export type PendingAuthState = {
 /**
  * Manages all business logic for the pending authentication screen.
  *
- * Handles loading the pending attempt (crypto challenge, server signature verification),
- * approve/deny respond flow (sign, submit, verify respond result), error surfacing,
- * auto-navigation on completion, and the on-device debug panel state.
+ * Handles the approve/deny respond flow for the attempt the typed code selected (sign, submit,
+ * verify respond result), error surfacing and auto-navigation on completion. The attempt is
+ * claimed by Enrollment Detail before this screen opens; the code stays in the attempt.
  *
  * @param enrollmentId  Identifier of the enrollment being checked.
- * @param initialAttempt Pre-loaded attempt passed via navigation params (may be undefined).
+ * @param initialAttempt Attempt claimed with the typed code, passed via navigation params.
  * @param nav Navigation callbacks from the host screen.
  * @returns All state and action callbacks needed by {@link PendingAuthScreen}.
  * @since 2025
  */
 export function usePendingAuth(
   enrollmentId: string,
-  initialAttempt: PendingAttempt | undefined,
+  initialAttempt: PendingAttempt,
   nav: PendingAuthNav,
 ): PendingAuthState {
   const {t} = useTranslation();
   const {data: enrollment, isLoading: isEnrollmentLoading} = useEnrollmentById(enrollmentId);
-  const markEnrollmentPendingChecked = useMarkEnrollmentPendingChecked();
   const setRecentAuthResult = useEnrollmentStore(store => store.setRecentAuthResult);
 
-  const autoLoadEnrollmentRef = useRef<string | undefined>(undefined);
   /** False after unmount — skip setState and a second goBack if leave raced an in-flight respond. */
   const isMountedRef = useRef(true);
 
-  const [attempt, setAttempt] = useState<PendingAttempt | undefined>(initialAttempt);
-  const [challengeInput, setChallengeInput] = useState('');
-  const [formError, setFormError] = useState<string | undefined>();
+  const attempt: PendingAttempt | undefined = initialAttempt;
   const [globalError, setGlobalError] = useState<string | undefined>();
   const [globalErrorRetryable, setGlobalErrorRetryable] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [debugInfo, setDebugInfo] = useState<PendingAuthDebugInfo | undefined>(undefined);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -284,16 +237,6 @@ export function usePendingAuth(
   // Navigation helpers (internal)
   // -------------------------------------------------------------------------
 
-  const handleNoPendingResult = useCallback(() => {
-    setAttempt(undefined);
-    setChallengeInput('');
-    setFormError(undefined);
-
-    if (initialAttempt && nav.canGoBack()) {
-      nav.goBack();
-    }
-  }, [initialAttempt, nav]);
-
   const handleReturnToEnrollmentDetail = useCallback(() => {
     // Leave during in-flight respond already popped this screen — do not goBack again (#833 Patrick).
     if (!isMountedRef.current) {
@@ -305,130 +248,6 @@ export function usePendingAuth(
     }
     nav.navigateToEnrollmentDetail();
   }, [nav]);
-
-  // -------------------------------------------------------------------------
-  // Load pending attempt
-  // -------------------------------------------------------------------------
-
-  const loadPendingAttempt = useCallback(async () => {
-    if (!enrollment) {
-      return;
-    }
-    setLoading(true);
-    setGlobalError(undefined);
-    setGlobalErrorRetryable(true);
-    setDebugInfo(undefined);
-    try {
-      const debugSnapshotAt = new Date().toISOString();
-      try {
-        await markEnrollmentPendingChecked.mutateAsync({
-          id: enrollment.id,
-          checkedAt: debugSnapshotAt,
-        });
-      } catch (storageError) {
-        console.warn('[PendingAuth] Failed to persist last verification timestamp:', storageError);
-      }
-
-      const applyDiagnostics = (diagnostics?: ClaimPendingDiagnostics) => {
-        if (!diagnostics) {
-          return {};
-        }
-        // MOB-004: hashes + lengths + short prefixes only — never full pending payload / proof token.
-        return {
-          integrationPublicKeyLength: diagnostics.integrationPublicKeyLength,
-          integrationPublicKeyPrefix: diagnostics.integrationPublicKeyPrefix,
-          integrationPublicKeySha256Utf8Hex: diagnostics.integrationPublicKeySha256Utf8Hex,
-          pendingPayloadLength: diagnostics.pendingPayloadLength,
-          pendingPayloadSha256Utf8Hex: diagnostics.pendingPayloadSha256Utf8Hex,
-          signatureLength: diagnostics.signatureLength,
-          signatureSha256Utf8Hex: diagnostics.signatureSha256Utf8Hex,
-          signaturePrefix: diagnostics.signaturePrefix,
-          signatureValid: diagnostics.signatureValid,
-        };
-      };
-
-      const result = await claimPendingAttempt(enrollment, {
-        checkedAt: debugSnapshotAt,
-        onStep: (step, diagnostics) => {
-          setDebugInfo(prev => ({
-            ...(prev ?? {capturedAtIso: debugSnapshotAt}),
-            lastStep: step,
-            capturedAtIso: prev?.capturedAtIso ?? debugSnapshotAt,
-            ...applyDiagnostics(diagnostics),
-          }));
-        },
-      });
-
-      if (result.kind === 'none') {
-        handleNoPendingResult();
-        return;
-      }
-
-      if (result.kind === 'fail_closed') {
-        const failClosedMessage =
-          result.reason === 'missing_integration_public_key'
-            ? t('pendingAuth.missingPendingPublicKey')
-            : result.reason === 'malformed_pending_response'
-              ? t('pendingAuth.malformedPendingResponse')
-              : t('pendingAuth.invalidPendingSignature');
-        setGlobalError(failClosedMessage);
-        setAttempt(undefined);
-        if (result.diagnostics) {
-          setDebugInfo(prev => ({
-            ...(prev ?? {capturedAtIso: debugSnapshotAt, lastStep: 'after_verify'}),
-            lastStep: prev?.lastStep ?? 'after_verify',
-            capturedAtIso: prev?.capturedAtIso ?? debugSnapshotAt,
-            ...applyDiagnostics(result.diagnostics),
-          }));
-        }
-        return;
-      }
-
-      setAttempt(result.attempt);
-      setChallengeInput('');
-      setFormError(undefined);
-    } catch (error) {
-      const outcome = extractErrorOutcome(error);
-      setDebugInfo(prev =>
-        prev
-          ? {...prev, lastStep: 'catch', errorMessage: outcome.message}
-          : {
-              lastStep: 'catch',
-              errorMessage: outcome.message,
-              capturedAtIso: new Date().toISOString(),
-            },
-      );
-      setGlobalError(outcome.message);
-      setGlobalErrorRetryable(outcome.retryable);
-    } finally {
-      setLoading(false);
-    }
-  }, [
-    enrollment,
-    extractErrorOutcome,
-    handleNoPendingResult,
-    markEnrollmentPendingChecked,
-    t,
-  ]);
-
-  // -------------------------------------------------------------------------
-  // Auto-load effect
-  // -------------------------------------------------------------------------
-
-  useEffect(() => {
-    if (isEnrollmentLoading || !enrollment) {
-      return;
-    }
-    if (initialAttempt) {
-      autoLoadEnrollmentRef.current = enrollment.id;
-      return;
-    }
-    if (autoLoadEnrollmentRef.current === enrollment.id) {
-      return;
-    }
-    autoLoadEnrollmentRef.current = enrollment.id;
-    loadPendingAttempt();
-  }, [enrollment, initialAttempt, isEnrollmentLoading, loadPendingAttempt]);
 
   // -------------------------------------------------------------------------
   // Respond (approve / deny)
@@ -470,25 +289,11 @@ export function usePendingAuth(
         });
         return;
       }
-      if (
-        accepted &&
-        attempt.challengeRequired &&
-        challengeInput.trim().length !== AUTH_CHALLENGE_LENGTH
-      ) {
-        tracePendingAuthRespond('handleRespond_skipped_challenge_incomplete', {
-          challengeRequired: true,
-          challengeLen: challengeInput.trim().length,
-          requiredLen: AUTH_CHALLENGE_LENGTH,
-        });
-        setFormError(t('pendingAuth.enterChallenge'));
-        return;
-      }
       // Synchronous before any await — leave/beforeRemove must see this immediately.
       respondInFlightRef.current = true;
       setIsProcessing(true);
       setGlobalError(undefined);
       setGlobalErrorRetryable(true);
-      setFormError(undefined);
       Keyboard.dismiss();
       const respondAttemptId = attempt.authAttemptId;
       /** Set true immediately before the Auth HTTP call — drives Q10 UncertainDecision (#833 / #844). */
@@ -496,8 +301,6 @@ export function usePendingAuth(
       tracePendingAuthRespond('handleRespond_try_begin', {
         accepted,
         authAttemptId: respondAttemptId,
-        challengeRequired: attempt.challengeRequired,
-        challengeLen: challengeInput.trim().length,
       });
       try {
         const enrollmentKeyId = enrollment.id.toString();
@@ -525,7 +328,8 @@ export function usePendingAuth(
             authAttemptId: attempt.authAttemptId,
             authAttemptAccepted: accepted,
             authAttemptProofTokenSignedByDevice: proofTokenSigned,
-            authAttemptChallengeResponse: challengeInput.trim() || undefined,
+            // The code selected this attempt and goes with an approval; a denial sends none (#1466)
+            authAttemptChallengeResponse: accepted ? attempt.challengeCode : undefined,
           },
           enrollment.installation?.authUrl,
         );
@@ -653,7 +457,6 @@ export function usePendingAuth(
     },
     [
       attempt,
-      challengeInput,
       enrollment,
       extractErrorOutcome,
       handleReturnToEnrollmentDetail,
@@ -668,9 +471,6 @@ export function usePendingAuth(
   // Derived state
   // -------------------------------------------------------------------------
 
-  const hasSecureInfo = true; // With Ed25519, keys are always available if root key exists
-  const showEmptyState =
-    !loading && !attempt && !globalError && !isEnrollmentLoading && hasSecureInfo;
   const copy = identityDisplayCopy(t);
   const identity = enrollment
     ? buildEnrollmentIdentityDisplay(
@@ -695,20 +495,12 @@ export function usePendingAuth(
     enrollment,
     isEnrollmentLoading,
     attempt,
-    challengeInput,
-    setChallengeInput,
-    formError,
-    setFormError,
     globalError,
     globalErrorRetryable,
     isProcessing,
-    loading,
-    debugInfo,
-    showEmptyState,
     primaryTitle,
     secondaryTitle,
     roleLabel,
-    loadPendingAttempt,
     handleRespond,
     hasSubmittedServerDecision,
     isRespondInFlight,

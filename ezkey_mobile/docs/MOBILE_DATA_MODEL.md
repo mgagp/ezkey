@@ -82,7 +82,7 @@ Product-docs summary: [`data-model-and-persistence.md`](../../product-docs/compo
 | `StoredEnrollment` | Runtime enrollment record used by Home, Detail, and auth flows | `EnrollmentSummary` plus secure proof-token material and integration verification metadata | Yes, after secure rehydration | Yes, because it contains `enrollmentProofToken` and `integrationPublicKey` |
 | Enrollment draft | Temporary bind-stage object before enrollment is verified | Enrollment Wizard bind response mapping | No | Yes |
 | Pending attempt | In-memory auth attempt returned by `pending` | Pending Authentication screen | No | Yes |
-| Respond intent | User decision and optional challenge input before respond submission | Pending Authentication screen | No | Yes |
+| Respond intent | User decision (the code is already in the attempt) before respond submission | Pending Authentication screen | No | Yes |
 | Device crypto material | Device key pair, public key, signatures, storage tier | `cryptoService` / native bridge | Public key and derived tier only transiently; private key stays in keystore | Yes |
 | Installation grouping model | Home-screen grouping by installation then tenant | `tenantGrouping.ts` | No, derived at render time | No |
 | Local activity snapshot | Minimal locally known timestamps or derived status cues | Persisted enrollment timestamps and runtime auth flow state | Partly | No |
@@ -264,13 +264,13 @@ integration signature on the canonical pending payload.
 | `authAttemptId` | Attempt identifier used for respond | `pending` response | No | Pending screen respond submission |
 | `authAttemptProofToken` | One-time proof token for respond | `pending` response | No | Pending screen signing logic |
 | `authAttemptProofTokenSignedByIntegration` | Integration signature over pending payload | `pending` response | No | Pending screen trust check |
-| `challengeRequired` | Whether a 2-digit challenge must be collected (`true` for every attempt since #1649) | `pending` response | No | Pending screen form logic |
+| `challengeCode` | The code the person typed, which selected the attempt | Typed on Enrollment Detail, verified by the pending signature | No | Pending screen card echo and approve |
 | `integrationName` | Integration label shown in pending UI | Persisted enrollment record | No | Pending screen display |
 | `tenantName` | Tenant label for fallback identity display | Persisted enrollment record | Yes | Pending screen display |
 | `createdAt` | Local timestamp when the attempt was materialized in UI | Pending screen local state | No | Pending screen result display |
 
-No pending attempt is persisted today. If `pending` returns empty, the screen renders an empty state rather than a
-durable local record.
+No pending attempt is persisted today. If `pending` returns 204 (no live attempt carries the code), Enrollment Detail shows
+"No sign-in request matches this code" rather than a durable local record.
 
 ## Authentication Response Intent and Result Model
 
@@ -279,7 +279,7 @@ The response side is split between what the user chooses locally and what the se
 | Item | Origin | Sent to API? | Displayed? | Notes |
 | --- | --- | --- | --- | --- |
 | Approve / deny choice | User action on Pending screen | Yes, as `authAttemptAccepted` | Indirectly, through latest response summary | Primary human decision. |
-| 2-digit challenge input | User input on Pending screen | Yes, when present | Yes while editing | Required only when `challengeRequired` is true. |
+| Typed code | User input on Enrollment Detail | Yes, on pull and on approve | Yes while editing and as `Code N` | Component state and navigation params only; never stored or logged. |
 | Canonical respond payload | Built locally from `authAttemptProofToken` and decision | Signed, not sent raw | No | Device signs this payload. |
 | `authAttemptProofTokenSignedByDevice` | Local device signature | Yes | No | Cryptographic proof of the decision. |
 | `authAttemptResult` | `respond` response | No further | Yes | Drives the latest approved, rejected, or failed summary. |
@@ -314,7 +314,7 @@ revocation, or readiness states that it cannot prove.
 | `StoredEnrollment` | Verify-result signature passes and save mutation succeeds | Installation metadata refresh, future local edits, favorite changes | Individual delete or clear-all destructive action | Core durable local record. |
 | `installation` object | Enrollment save or silent metadata refresh | When branding metadata is stale or incomplete | Enrollment deletion / clear all | Trust zone the enrollment belongs to; nested for packaging; identity is normalized Auth URL. |
 | Pending attempt | Pending response passes signature verification | Re-check overwrites it | Empty result, failed state, leaving screen, or new load cycle | In-memory only. |
-| Respond intent | User starts entering challenge or taps approve/deny | User edits challenge input or retries | After result or retry cycle | In-memory only. |
+| Respond intent | User types the code, then taps approve/deny | User edits the code or retries | After result or retry cycle | In-memory only. |
 | Device key pair | First verify or first later ensure call for that enrollment | Not meaningfully updated in normal flow | Individual delete or clear-all (best-effort `nativeCrypto.deleteKeyPair`); also external keystore / app / device reset | Managed in Android Keystore outside AsyncStorage. Wipe paths remove the alias fail-open so storage cleanup is never blocked. |
 
 ## Source-of-Truth Matrix

@@ -202,7 +202,8 @@ class _CheckCommand extends _BaseCommand {
       )
       ..addOption(
         'challenge',
-        help: 'Challenge code displayed by the integrating application.',
+        help:
+            'Code displayed by the integrating application; it selects the attempt (2 to 6 digits).',
       );
   }
 
@@ -211,32 +212,35 @@ class _CheckCommand extends _BaseCommand {
 
   @override
   String get description =>
-      'Claim the pending auth attempt (one-shot) and approve or deny it. Exit 3 when none.';
+      'Claim the pending auth attempt that carries the code (one-shot) and approve or deny it. Exit 3 when none.';
 
   @override
   Future<int> run() async {
     final authenticator = buildAuthenticator();
     final enrollment = await selectEnrollment(authenticator);
     final waitSeconds = int.parse(_args['wait'] as String);
+    var rawChallenge = _args['challenge'] as String?;
+    if (rawChallenge == null) {
+      stdout.write('Code shown by the application: ');
+      rawChallenge = stdin.readLineSync();
+    }
+    final code = parseChallengeCode(rawChallenge ?? '');
     final attempt =
         waitSeconds > 0
             ? await authenticator.pollPending(
               enrollment,
+              code,
               interval: const Duration(seconds: 1),
               timeout: Duration(seconds: waitSeconds),
             )
-            : await authenticator.checkPending(enrollment);
+            : await authenticator.checkPending(enrollment, code);
     if (attempt == null) {
       stdout.writeln('No pending auth attempt.');
       return 3;
     }
-    stdout.writeln(
-      'Auth attempt ${attempt.authAttemptId}'
-      '${attempt.challengeRequired ? ' [challenge code required]' : ''}',
-    );
+    stdout.writeln('Auth attempt ${attempt.authAttemptId}');
 
     var decision = _args['decide'] as String;
-    String? rawChallenge = _args['challenge'] as String?;
     if (decision == 'none') {
       return 0;
     }
@@ -246,25 +250,12 @@ class _CheckCommand extends _BaseCommand {
           (stdin.readLineSync() ?? '').trim().toLowerCase() == 'y'
               ? 'approve'
               : 'deny';
-      if (decision == 'approve' &&
-          attempt.challengeRequired &&
-          rawChallenge == null) {
-        stdout.write('Code shown by the application: ');
-        rawChallenge = stdin.readLineSync();
-      }
     }
 
     try {
       final outcome =
           decision == 'approve'
-              ? await authenticator.approve(
-                enrollment,
-                attempt,
-                challengeResponse:
-                    rawChallenge == null
-                        ? null
-                        : parseChallengeCode(rawChallenge),
-              )
+              ? await authenticator.approve(enrollment, attempt)
               : await authenticator.deny(enrollment, attempt);
       stdout.writeln(
         'Result: ${outcome.result.wireValue} (${outcome.message})',

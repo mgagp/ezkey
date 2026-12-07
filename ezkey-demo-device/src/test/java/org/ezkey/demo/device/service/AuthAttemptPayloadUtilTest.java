@@ -9,6 +9,7 @@ package org.ezkey.demo.device.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class AuthAttemptPayloadUtilTest {
@@ -19,5 +20,19 @@ class AuthAttemptPayloadUtilTest {
             AuthAttemptPayloadUtil.buildRespondResultPayload(
                 "pt", 42, "APPROVED", "Auth attempt completed"))
         .isEqualTo("pt|42|APPROVED|Auth attempt completed");
+  }
+
+  @Test
+  @DisplayName("pending request payload is deviceProofToken|code, no padding")
+  void pendingRequestPayload() {
+    assertThat(AuthAttemptPayloadUtil.buildPendingRequestPayload("dev", 42)).isEqualTo("dev|42");
+    assertThat(AuthAttemptPayloadUtil.buildPendingRequestPayload("d", 123456))
+        .isEqualTo("d|123456");
+  }
+
+  @Test
+  @DisplayName("pending response payload is proofToken|authAttemptId|code")
+  void pendingResponsePayload() {
+    assertThat(AuthAttemptPayloadUtil.buildPendingPayload("tok", 7, 42)).isEqualTo("tok|7|42");
   }
 }

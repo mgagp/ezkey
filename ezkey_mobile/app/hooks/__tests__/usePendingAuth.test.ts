@@ -121,7 +121,7 @@ const sampleAttempt: PendingAttempt = {
   authAttemptId: 'attempt-1',
   authAttemptProofToken: 'attempt-token',
   authAttemptProofTokenSignedByIntegration: 'attempt-sig',
-  challengeRequired: false,
+  challengeCode: 42,
   integrationName: 'Acme',
   tenantName: 'ACME Corp',
   createdAt: '2026-05-08T10:00:00.000Z',
@@ -156,7 +156,7 @@ afterEach(() => {
 
 function renderHook(
   enrollmentId = 'enr-1',
-  initialAttempt: PendingAttempt | undefined = undefined,
+  initialAttempt: PendingAttempt = sampleAttempt,
   nav = defaultNav,
 ): RenderedHook {
   const result = {current: null as unknown as PendingAuthState};
@@ -243,130 +243,7 @@ describe('initial state', () => {
     expect(result.current.globalError).toBeUndefined();
     expect(result.current.isProcessing).toBe(false);
   });
-
-  it('shows empty state when no attempt is loaded, not loading, and no error', async () => {
-    // No enrollment loaded yet → auto-load won't fire
-    mockUseEnrollmentById.mockReturnValue({
-      data: undefined,
-      isLoading: false,
-    } as unknown as ReturnType<typeof useEnrollmentById>);
-
-    const {result} = renderHook('enr-1', undefined);
-
-    expect(result.current.showEmptyState).toBe(true);
-  });
 });
-
-// ---------------------------------------------------------------------------
-// loadPendingAttempt
-// ---------------------------------------------------------------------------
-
-describe('loadPendingAttempt', () => {
-  it('returns early without calling the API when the enrollment is not loaded', async () => {
-    mockUseEnrollmentById.mockReturnValue({
-      data: undefined,
-      isLoading: false,
-    } as unknown as ReturnType<typeof useEnrollmentById>);
-
-    const {result} = renderHook('enr-1', undefined);
-
-    await act(async () => {
-      await result.current.loadPendingAttempt();
-    });
-
-    expect(mockAuthAttemptsApi.pending).not.toHaveBeenCalled();
-  });
-
-  it('clears the attempt when the API returns null (no pending auth)', async () => {
-    mockAuthAttemptsApi.pending.mockResolvedValue(undefined);
-
-    // Pass initialAttempt to suppress auto-load; we call loadPendingAttempt manually
-    const {result} = renderHook('enr-1', sampleAttempt);
-
-    await act(async () => {
-      await result.current.loadPendingAttempt();
-    });
-
-    expect(result.current.attempt).toBeUndefined();
-    expect(result.current.globalError).toBeUndefined();
-  });
-
-  it('sets the attempt when the API returns a pending auth and the signature is valid', async () => {
-    mockAuthAttemptsApi.pending.mockResolvedValue({
-      authAttemptId: 42,
-      authAttemptProofToken: 'attempt-token',
-      authAttemptProofTokenSignedByIntegration: 'attempt-sig',
-      authAttemptChallengeRequired: false,
-    });
-    mockCryptoService.verify.mockResolvedValue(true);
-
-    // Pass initialAttempt to suppress auto-load
-    const {result} = renderHook('enr-1', undefined);
-    // Without initialAttempt, the auto-load fires on mount — flush it fully
-    await act(async () => {});
-
-    expect(result.current.attempt).toBeDefined();
-    expect(result.current.attempt?.authAttemptProofToken).toBe('attempt-token');
-    expect(result.current.globalError).toBeUndefined();
-  });
-
-  it('sets globalError and clears attempt when the integration signature is invalid', async () => {
-    mockAuthAttemptsApi.pending.mockResolvedValue({
-      authAttemptId: 42,
-      authAttemptProofToken: 'attempt-token',
-      authAttemptProofTokenSignedByIntegration: 'bad-sig',
-      authAttemptChallengeRequired: false,
-    });
-    mockCryptoService.verify.mockResolvedValue(false);
-
-    const {result} = renderHook('enr-1', sampleAttempt);
-
-    await act(async () => {
-      await result.current.loadPendingAttempt();
-    });
-
-    expect(result.current.attempt).toBeUndefined();
-    expect(result.current.globalError).toBeDefined();
-  });
-
-  it('sets globalError when the enrollment has no integration public key', async () => {
-    mockUseEnrollmentById.mockReturnValue({
-      data: {...sampleEnrollment, integrationPublicKey: undefined},
-      isLoading: false,
-    } as unknown as ReturnType<typeof useEnrollmentById>);
-    mockAuthAttemptsApi.pending.mockResolvedValue({
-      authAttemptId: 42,
-      authAttemptProofToken: 'attempt-token',
-      authAttemptProofTokenSignedByIntegration: 'sig',
-      authAttemptChallengeRequired: false,
-    });
-
-    const {result} = renderHook('enr-1', sampleAttempt);
-
-    await act(async () => {
-      await result.current.loadPendingAttempt();
-    });
-
-    expect(result.current.globalError).toBeDefined();
-    expect(result.current.attempt).toBeUndefined();
-  });
-
-  it('sets globalError when the API call throws a network error', async () => {
-    mockAuthAttemptsApi.pending.mockRejectedValue(new Error('Network error'));
-
-    const {result} = renderHook('enr-1', sampleAttempt);
-
-    await act(async () => {
-      await result.current.loadPendingAttempt();
-    });
-
-    expect(result.current.globalError).toBeDefined();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// handleRespond
-// ---------------------------------------------------------------------------
 
 describe('handleRespond', () => {
   it('calls the respond API and navigates away on a successful approval', async () => {
@@ -417,36 +294,22 @@ describe('handleRespond', () => {
     expect(mockAuthAttemptsApi.respond).toHaveBeenCalledTimes(1);
   });
 
-  it('sets formError and does not call API when challenge is required but input is empty', async () => {
-    const challengeAttempt: PendingAttempt = {
-      ...sampleAttempt,
-      challengeRequired: true,
-    };
-    const {result} = renderHook('enr-1', challengeAttempt);
-
-    // challengeInput defaults to '' which is shorter than AUTH_CHALLENGE_LENGTH (2)
+  it('sends the typed code with an approval and none with a denial (#1466, #1651)', async () => {
+    const approve = renderHook('enr-1', sampleAttempt);
     await act(async () => {
-      await result.current.handleRespond(true);
+      await approve.result.current.handleRespond(true);
     });
+    expect(mockAuthAttemptsApi.respond.mock.calls[0][0].authAttemptChallengeResponse).toBe(42);
+    approve.unmount();
 
-    expect(result.current.formError).toBeDefined();
-    expect(mockAuthAttemptsApi.respond).not.toHaveBeenCalled();
-  });
-
-  it('allows denial even when challenge is required and input is empty', async () => {
-    const challengeAttempt: PendingAttempt = {
-      ...sampleAttempt,
-      challengeRequired: true,
-    };
-    const {result} = renderHook('enr-1', challengeAttempt);
-
+    mockAuthAttemptsApi.respond.mockClear();
+    const deny = renderHook('enr-1', sampleAttempt);
     await act(async () => {
-      await result.current.handleRespond(false);
+      await deny.result.current.handleRespond(false);
     });
-
-    // Denial must bypass the challenge guard
-    expect(result.current.formError).toBeUndefined();
-    expect(mockAuthAttemptsApi.respond).toHaveBeenCalledTimes(1);
+    expect(
+      mockAuthAttemptsApi.respond.mock.calls[0][0].authAttemptChallengeResponse,
+    ).toBeUndefined();
   });
 
   it('sets globalError when the respond result signature is invalid', async () => {
@@ -644,7 +507,7 @@ describe('handleRespond', () => {
     expect(mockCryptoService.deleteEnrollmentKeyPair).not.toHaveBeenCalled();
   });
 
-  it('keys server-decision lock to authAttemptId so Try again on a new attempt can respond (#833 Patrick)', async () => {
+  it('locks the attempt after a server decision so Approve cannot respond twice (#833 Patrick)', async () => {
     // HTTP OK then invalid result signature → lock is set for attempt-1.
     mockCryptoService.verify.mockResolvedValueOnce(false);
 
@@ -665,36 +528,6 @@ describe('handleRespond', () => {
       await result.current.handleRespond(true);
     });
     expect(mockAuthAttemptsApi.respond).toHaveBeenCalledTimes(1);
-
-    // Try again loads a different pending attempt — lock must not carry over.
-    mockAuthAttemptsApi.pending.mockResolvedValue({
-      authAttemptId: 2,
-      authAttemptProofToken: 'attempt-token-2',
-      authAttemptProofTokenSignedByIntegration: 'attempt-sig-2',
-      authAttemptChallengeRequired: false,
-    });
-    mockCryptoService.verify.mockResolvedValue(true);
-
-    await act(async () => {
-      await result.current.loadPendingAttempt();
-    });
-
-    expect(result.current.attempt?.authAttemptId).toBe('2');
-    expect(result.current.hasSubmittedServerDecision()).toBe(false);
-
-    mockAuthAttemptsApi.respond.mockResolvedValue({
-      authAttemptId: 2,
-      authAttemptResult: 'APPROVED',
-      authAttemptMessage: 'Approved',
-      authAttemptProofTokenResultSignedByIntegration: 'respond-result-sig',
-    });
-
-    await act(async () => {
-      await result.current.handleRespond(true);
-    });
-
-    expect(mockAuthAttemptsApi.respond).toHaveBeenCalledTimes(2);
-    expect(defaultNav.goBack).toHaveBeenCalled();
   });
 
   it('does not goBack again when the screen unmounts during an in-flight respond (#833 Patrick)', async () => {

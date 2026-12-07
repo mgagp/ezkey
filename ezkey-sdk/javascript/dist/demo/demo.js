@@ -105,11 +105,13 @@ class EzkeyDemo {
             console.log('Step 5: Checking for pending authorization attempts...');
             // Generate device proof token for this session
             const deviceProofToken = `device-proof-${Date.now()}`;
-            const deviceProofTokenSigned = this.signData(deviceProofToken, deviceKeys.privateKey);
-            const pendingAuth = await this.client.auth().checkPendingAuth(enrollment.enrollmentId, enrollmentProofToken, deviceProofToken, deviceProofTokenSigned);
+            // The code the person reads on the initiating screen selects the attempt: the device signs
+            // `deviceProofToken|code` and sends the code with the pull.
+            const code = authAttempt.authAttemptChallenge;
+            const deviceProofTokenSigned = this.signData(`${deviceProofToken}|${code}`, deviceKeys.privateKey);
+            const pendingAuth = await this.client.auth().checkPendingAuth(enrollment.enrollmentId, enrollmentProofToken, deviceProofToken, deviceProofTokenSigned, code);
             if (pendingAuth) {
                 console.log(`✓ Found pending auth attempt with ID: ${pendingAuth.authAttemptId}`);
-                console.log(`  Challenge required: ${pendingAuth.authAttemptChallengeRequired}\n`);
                 // Step 6: Accept/Deny Authorization Attempt
                 console.log('Step 6: Responding to authorization attempt...');
                 const accepted = await this.askQuestion('Accept this authentication request? (y/n): ');
@@ -117,7 +119,7 @@ class EzkeyDemo {
                 // Sign the auth attempt proof token
                 const authProofTokenSigned = this.signData(pendingAuth.authAttemptProofToken, deviceKeys.privateKey);
                 // Respond to auth attempt
-                const respondResponse = await this.client.auth().respondToAuth(pendingAuth.authAttemptId, authProofTokenSigned, shouldAccept, shouldAccept ? authAttempt.authAttemptChallenge : undefined // Code the user reads on screen
+                const respondResponse = await this.client.auth().respondToAuth(pendingAuth.authAttemptId, authProofTokenSigned, shouldAccept, shouldAccept ? code : undefined // The code that selected the attempt; a denial sends none
                 );
                 console.log(`✓ Auth response sent: ${respondResponse.authAttemptResult}`);
                 console.log(`  Message: ${respondResponse.authAttemptMessage}\n`);

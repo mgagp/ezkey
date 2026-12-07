@@ -1,7 +1,7 @@
 appId: org.ezkey.mobile.debug
 ---
-## Pilot: Home → Enrollment detail → Check pending → Deny (no code needed).
-## Prerequisites: device enrolled; a pending auth attempt queued.
+## Pilot: Home → Enrollment detail → Check pending → type the code → Deny (the code selects the attempt; Deny sends none).
+## Prerequisites: device enrolled; a pending auth attempt queued. Pass the code via -e CHALLENGE_CODE=42.
 ## launchApp uses stopApp: true so each run cold-starts on Home.
 - launchApp:
     clearState: false
@@ -33,6 +33,16 @@ appId: org.ezkey.mobile.debug
     timeout: 45000
 - tapOn:
     id: "ezkey.e2e.enrollmentDetail.checkPending"
+- extendedWaitUntil:
+    visible:
+      id: "ezkey.e2e.enrollmentDetail.codeInput"
+    timeout: 20000
+- tapOn:
+    id: "ezkey.e2e.enrollmentDetail.codeInput"
+- inputText: "${CHALLENGE_CODE}"
+- hideKeyboard
+- tapOn:
+    id: "ezkey.e2e.enrollmentDetail.codeContinue"
 - extendedWaitUntil:
     visible:
       id: "ezkey.e2e.pendingAuth.deny"

@@ -56,7 +56,7 @@ The mobile app verifies **integration** signatures with **Ed25519** (`Integratio
 ## Proof tokens
 
 - **Enrollment proof token**: URL-safe Base64 (no padding), structure `randomPart.saltPart` (see `SignatureService.generateProofToken()` in Java: 32 random bytes + 16 salt bytes, URL-safe Base64 without padding, dot-separated).
-- **Device proof token** (e.g. `deviceProofToken` on `POST /api/v1/auth-attempts/pending`): **same algorithm and wire format** as enrollment proof tokens — `SignatureService.generateProofToken()` — not timestamps or other predictable strings.
+- **Device proof token** (e.g. `deviceProofToken` on `POST /api/v1/auth-attempts/pending`): **same algorithm and wire format** as enrollment proof tokens — `SignatureService.generateProofToken()` — not timestamps or other predictable strings. The device signs it joined to the typed code, `deviceProofToken|code` ([`AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`](AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md)); the code selects the attempt.
 
 **Mobile (reference app `ezkey_mobile`):** call [`generateProofToken()`](../ezkey_mobile/app/utils/generateProofToken.ts), which delegates to [`EzkeyCryptoModule.generateProofToken`](../ezkey_mobile/android/app/src/main/java/org/ezkey/mobile/crypto/EzkeyCryptoModule.kt) (Android `SecureRandom` / iOS `SecRandomCopyBytes`). This avoids a separate `RNGetRandomValues` native module; random bytes are not produced inside the JavaScript engine.
 

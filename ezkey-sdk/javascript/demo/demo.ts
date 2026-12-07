@@ -105,18 +105,22 @@ class EzkeyDemo {
 
       // Generate device proof token for this session
       const deviceProofToken = `device-proof-${Date.now()}`;
-      const deviceProofTokenSigned = this.signData(deviceProofToken, deviceKeys.privateKey);
+      // The code the person reads on the initiating screen selects the attempt: the device signs
+      // `deviceProofToken|code` and sends the code with the pull.
+      const code = authAttempt.authAttemptChallenge!;
+      const deviceProofTokenSigned = this.signData(`${deviceProofToken}|${code}`, deviceKeys.privateKey);
 
       const pendingAuth = await this.client.auth().checkPendingAuth(
         enrollment.enrollmentId!,
         enrollmentProofToken,
         deviceProofToken,
-        deviceProofTokenSigned
+        deviceProofTokenSigned,
+        code
       );
 
       if (pendingAuth) {
         console.log(`✓ Found pending auth attempt with ID: ${pendingAuth.authAttemptId}`);
-        console.log(`  Challenge required: ${pendingAuth.authAttemptChallengeRequired}\n`);
+
 
         // Step 6: Accept/Deny Authorization Attempt
         console.log('Step 6: Responding to authorization attempt...');
@@ -131,7 +135,7 @@ class EzkeyDemo {
           pendingAuth.authAttemptId!,
           authProofTokenSigned,
           shouldAccept,
-          shouldAccept ? authAttempt.authAttemptChallenge : undefined // Code the user reads on screen
+          shouldAccept ? code : undefined // The code that selected the attempt; a denial sends none
         );
 
         console.log(`✓ Auth response sent: ${respondResponse.authAttemptResult}`);

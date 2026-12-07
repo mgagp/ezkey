@@ -26,6 +26,7 @@ jest.mock('../../crypto', () => ({
 
 jest.mock('../../crypto/authAttemptPayload', () => ({
   buildPendingPayload: jest.fn(),
+  buildPendingRequestPayload: jest.fn(),
 }));
 
 jest.mock('../../../utils/generateProofToken', () => ({
@@ -38,7 +39,7 @@ jest.mock('../../../utils/sha256HexUtf8', () => ({
 
 import {authAttemptsApi, MALFORMED_PENDING_RESPONSE} from '../../api/authAttempts';
 import {cryptoService} from '../../crypto';
-import {buildPendingPayload} from '../../crypto/authAttemptPayload';
+import {buildPendingPayload, buildPendingRequestPayload} from '../../crypto/authAttemptPayload';
 import {generateProofToken} from '../../../utils/generateProofToken';
 import {sha256HexUtf8} from '../../../utils/sha256HexUtf8';
 import {claimPendingAttempt} from '../claimPendingAttempt';
@@ -47,6 +48,10 @@ import type {StoredEnrollment} from '../../storage/enrollmentStorage';
 const mockAuthAttemptsApi = jest.mocked(authAttemptsApi);
 const mockCryptoService = jest.mocked(cryptoService);
 const mockBuildPendingPayload = jest.mocked(buildPendingPayload);
+const mockBuildPendingRequestPayload = jest.mocked(buildPendingRequestPayload);
+
+/** The code the person typed from the initiating screen. */
+const CODE = 57;
 const mockGenerateProofToken = jest.mocked(generateProofToken);
 const mockSha256HexUtf8 = jest.mocked(sha256HexUtf8);
 
@@ -76,6 +81,7 @@ describe('claimPendingAttempt', () => {
     mockGenerateProofToken.mockResolvedValue('device-proof-token');
     mockCryptoService.sign.mockResolvedValue('device-proof-sig');
     mockBuildPendingPayload.mockReturnValue('pending-payload');
+    mockBuildPendingRequestPayload.mockReturnValue('pending-request-payload');
     mockSha256HexUtf8.mockImplementation((value: string) => `sha256(${value})`);
     mockCryptoService.verify.mockResolvedValue(true);
   });
@@ -83,7 +89,7 @@ describe('claimPendingAttempt', () => {
   it('returns none when the Auth API has no pending attempt', async () => {
     mockAuthAttemptsApi.pending.mockResolvedValue(undefined);
 
-    const result = await claimPendingAttempt(sampleEnrollment);
+    const result = await claimPendingAttempt(sampleEnrollment, CODE);
 
     expect(result).toEqual({kind: 'none'});
     expect(mockCryptoService.verify).not.toHaveBeenCalled();
@@ -94,7 +100,7 @@ describe('claimPendingAttempt', () => {
     malformedError.name = MALFORMED_PENDING_RESPONSE;
     mockAuthAttemptsApi.pending.mockRejectedValue(malformedError);
 
-    const result = await claimPendingAttempt(sampleEnrollment);
+    const result = await claimPendingAttempt(sampleEnrollment, CODE);
 
     expect(result).toEqual({
       kind: 'fail_closed',
@@ -108,10 +114,9 @@ describe('claimPendingAttempt', () => {
       authAttemptId: 42,
       authAttemptProofToken: 'attempt-token',
       authAttemptProofTokenSignedByIntegration: 'attempt-sig',
-      authAttemptChallengeRequired: true,
     });
 
-    const result = await claimPendingAttempt(sampleEnrollment, {
+    const result = await claimPendingAttempt(sampleEnrollment, CODE, {
       checkedAt: '2026-07-19T12:00:00.000Z',
     });
 
@@ -121,13 +126,17 @@ describe('claimPendingAttempt', () => {
         enrollmentProofToken: 'enrollment-token',
         deviceProofToken: 'device-proof-token',
         deviceProofTokenSigned: 'device-proof-sig',
+        authAttemptChallengeResponse: CODE,
       },
       'https://auth.example.com',
     );
-    expect(mockBuildPendingPayload).toHaveBeenCalledWith(
-      'attempt-token',
-      true,
+    // The device signs deviceProofToken|code; the integration signed proofToken|id|code.
+    expect(mockBuildPendingRequestPayload).toHaveBeenCalledWith('device-proof-token', CODE);
+    expect(mockCryptoService.sign).toHaveBeenCalledWith(
+      'iaaaaaaaaaaaaaaaa_e1',
+      'pending-request-payload',
     );
+    expect(mockBuildPendingPayload).toHaveBeenCalledWith('attempt-token', 42, CODE);
     expect(mockCryptoService.verify).toHaveBeenCalledWith(
       'pending-payload',
       'attempt-sig',
@@ -139,7 +148,7 @@ describe('claimPendingAttempt', () => {
         authAttemptId: '42',
         authAttemptProofToken: 'attempt-token',
         authAttemptProofTokenSignedByIntegration: 'attempt-sig',
-        challengeRequired: true,
+        challengeCode: CODE,
         integrationName: 'Acme',
         tenantName: 'ACME Corp',
         createdAt: '2026-07-19T12:00:00.000Z',
@@ -152,13 +161,15 @@ describe('claimPendingAttempt', () => {
       authAttemptId: 42,
       authAttemptProofToken: 'attempt-token',
       authAttemptProofTokenSignedByIntegration: 'attempt-sig',
-      authAttemptChallengeRequired: false,
     });
 
-    const result = await claimPendingAttempt({
-      ...sampleEnrollment,
-      integrationPublicKey: undefined,
-    });
+    const result = await claimPendingAttempt(
+      {
+        ...sampleEnrollment,
+        integrationPublicKey: undefined,
+      },
+      CODE,
+    );
 
     expect(result).toEqual({
       kind: 'fail_closed',
@@ -172,11 +183,10 @@ describe('claimPendingAttempt', () => {
       authAttemptId: 42,
       authAttemptProofToken: 'attempt-token',
       authAttemptProofTokenSignedByIntegration: 'bad-sig',
-      authAttemptChallengeRequired: false,
     });
     mockCryptoService.verify.mockResolvedValue(false);
 
-    const result = await claimPendingAttempt(sampleEnrollment);
+    const result = await claimPendingAttempt(sampleEnrollment, CODE);
 
     expect(result.kind).toBe('fail_closed');
     if (result.kind !== 'fail_closed') {
@@ -191,11 +201,10 @@ describe('claimPendingAttempt', () => {
       authAttemptId: 7,
       authAttemptProofToken: 'attempt-token',
       authAttemptProofTokenSignedByIntegration: 'attempt-sig',
-      authAttemptChallengeRequired: false,
     });
     const onStep = jest.fn();
 
-    await claimPendingAttempt(sampleEnrollment, {onStep});
+    await claimPendingAttempt(sampleEnrollment, CODE, {onStep});
 
     expect(onStep.mock.calls.map(call => call[0])).toEqual([
       'start',
@@ -211,7 +220,7 @@ describe('claimPendingAttempt', () => {
       Object.assign(new Error('ENROLLMENT_KEY_MISSING'), {name: 'ENROLLMENT_KEY_MISSING'}),
     );
 
-    await expect(claimPendingAttempt(sampleEnrollment)).rejects.toMatchObject({
+    await expect(claimPendingAttempt(sampleEnrollment, CODE)).rejects.toMatchObject({
       name: 'ENROLLMENT_KEY_MISSING',
     });
     expect(mockAuthAttemptsApi.pending).not.toHaveBeenCalled();
@@ -221,7 +230,7 @@ describe('claimPendingAttempt', () => {
   it('propagates Auth API network errors to the caller', async () => {
     mockAuthAttemptsApi.pending.mockRejectedValue(new Error('Network error'));
 
-    await expect(claimPendingAttempt(sampleEnrollment)).rejects.toThrow('Network error');
+    await expect(claimPendingAttempt(sampleEnrollment, CODE)).rejects.toThrow('Network error');
   });
 
   it('generates a fresh deviceProofToken on every user-initiated pull', async () => {
@@ -230,8 +239,8 @@ describe('claimPendingAttempt', () => {
       .mockResolvedValueOnce('device-proof-token-1')
       .mockResolvedValueOnce('device-proof-token-2');
 
-    await claimPendingAttempt(sampleEnrollment);
-    await claimPendingAttempt(sampleEnrollment);
+    await claimPendingAttempt(sampleEnrollment, CODE);
+    await claimPendingAttempt(sampleEnrollment, CODE);
 
     expect(mockGenerateProofToken).toHaveBeenCalledTimes(2);
     expect(mockAuthAttemptsApi.pending.mock.calls[0][0].deviceProofToken).toBe(

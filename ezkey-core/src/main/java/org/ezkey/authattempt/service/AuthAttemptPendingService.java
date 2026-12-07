@@ -77,6 +77,11 @@ public class AuthAttemptPendingService {
 
   private static final Logger logger = LoggerFactory.getLogger(AuthAttemptPendingService.class);
 
+  /** Smallest and largest code the phone can type: 2 to 6 digits, no leading zero. */
+  private static final int MIN_CODE = 10;
+
+  private static final int MAX_CODE = 999_999;
+
   private final AuthAttemptRepository authAttemptRepository;
   private final EnrollmentRepository enrollmentRepository;
   private final SignatureService signatureService;
@@ -245,6 +250,15 @@ public class AuthAttemptPendingService {
    * @throws AuthAttemptStateConflictException if device public key is missing
    */
   private void validateDeviceSignature(AuthAttemptPendingRequest request, Enrollment enrollment) {
+    // The typed code is part of the signed data: refuse a missing or out-of-range one before
+    // building it. The value itself is never logged.
+    Integer code = request.getAuthAttemptChallengeResponse();
+    if (code == null || code < MIN_CODE || code > MAX_CODE) {
+      logger.warn(
+          "Missing or out-of-range challenge code for enrollment: {}", request.getEnrollmentId());
+      throw new AuthAttemptRequestFailedException("Authentication request failed");
+    }
+
     // Validate device public key
     String devicePublicKey = enrollment.getDevicePublicKey();
     if (devicePublicKey == null) {
@@ -252,10 +266,14 @@ public class AuthAttemptPendingService {
       throw new AuthAttemptStateConflictException("Authentication request failed");
     }
 
-    // Validate signature
+    // The device signs deviceProofToken|code: the code that selects the attempt is part of the
+    // signed data
     boolean isValid =
         signatureService.validateSignature(
-            request.getDeviceProofToken(), request.getDeviceProofTokenSigned(), devicePublicKey);
+            AuthAttemptSignaturePayload.buildPendingRequestPayload(
+                request.getDeviceProofToken(), request.getAuthAttemptChallengeResponse()),
+            request.getDeviceProofTokenSigned(),
+            devicePublicKey);
     if (!isValid) {
       logger.warn("Invalid signature for enrollment: {}", request.getEnrollmentId());
       throw new AuthAttemptRequestFailedException("Authentication request failed");
@@ -287,8 +305,11 @@ public class AuthAttemptPendingService {
     OffsetDateTime now = OffsetDateTime.now();
     AuthAttempt authAttempt =
         authAttemptRepository
-            .findAndLockMostRecentValidByEnrollmentIdAndStatus(
-                request.getEnrollmentId(), AuthAttemptStatus.PENDING.name(), now)
+            .findAndLockLiveByEnrollmentIdAndStatusAndChallenge(
+                request.getEnrollmentId(),
+                AuthAttemptStatus.PENDING.name(),
+                request.getAuthAttemptChallengeResponse(),
+                now)
             .orElse(null);
 
     if (authAttempt == null) {
@@ -316,8 +337,8 @@ public class AuthAttemptPendingService {
   /**
    * Builds the pending response with signed proof token and challenge information.
    *
-   * <p>The integration signs the canonical payload {@code proofToken|challengeRequired||} (UTF-8)
-   * so that the challenge flag cannot be tampered by a MITM. See {@link
+   * <p>The integration signs the canonical payload {@code proofToken|authAttemptId|code} (UTF-8) so
+   * that the device can check the attempt it will answer and the code that selected it. See {@link
    * AuthAttemptSignaturePayload} and docs/AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md.
    *
    * @param authAttempt the claimed authentication attempt
@@ -331,14 +352,13 @@ public class AuthAttemptPendingService {
     response.setCreatedAt(authAttempt.getCreatedAt()); // Required for FK to partitioned table
     response.setAuthAttemptProofToken(authAttempt.getAuthAttemptProofToken());
 
-    // True for every attempt created with a code (#1646); part of the signed payload
-    boolean challengeRequired = authAttempt.getAuthAttemptChallenge() != null;
-    response.setAuthAttemptChallengeRequired(challengeRequired);
-
-    // Sign canonical payload (proofToken|challengeRequired||); the last two slots stay empty
+    // Sign proofToken|authAttemptId|code; the code is the one the device sent, which selected this
+    // attempt
     String payload =
         AuthAttemptSignaturePayload.buildPendingPayload(
-            authAttempt.getAuthAttemptProofToken(), challengeRequired);
+            authAttempt.getAuthAttemptProofToken(),
+            authAttempt.getAuthAttemptId(),
+            authAttempt.getAuthAttemptChallenge());
     // Diagnostic: SHA-256 (hex) of UTF-8 bytes — must match mobile pendingPayload
     // (buildPendingPayload). DEBUG only: avoid noisy INFO on every poll (see
     // docs/PENDING_PAYLOAD_DIAGNOSTIC.md).

@@ -28,6 +28,12 @@ export interface AuthAttemptPendingRequestDto {
      * @memberof AuthAttemptPendingRequestDto
      */
     deviceProofTokenSigned: string;
+    /**
+     * Challenge code typed by the person (2 to 6 digits). Selects the attempt; the device signs deviceProofToken|code
+     * @type {number}
+     * @memberof AuthAttemptPendingRequestDto
+     */
+    authAttemptChallengeResponse: number;
 }
 /**
  * Response DTO containing pending authentication attempt details
@@ -53,12 +59,6 @@ export interface AuthAttemptPendingResponseDto {
      * @memberof AuthAttemptPendingResponseDto
      */
     authAttemptProofTokenSignedByIntegration: string;
-    /**
-     * Whether additional challenge validation is required
-     * @type {boolean}
-     * @memberof AuthAttemptPendingResponseDto
-     */
-    authAttemptChallengeRequired: boolean;
 }
 /**
  * Request DTO for submitting authentication attempt responses

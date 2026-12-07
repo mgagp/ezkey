@@ -35,7 +35,8 @@ POST /api/v1/auth-attempts/pending
   "enrollmentId": 123,
   "enrollmentProofToken": "EZK-ABC123-DEF456",
   "deviceProofToken": "generated-unique-token",
-  "deviceProofTokenSigned": "cryptographic-signature"
+  "deviceProofTokenSigned": "signature over deviceProofToken|code",
+  "authAttemptChallengeResponse": 57
 }
 ```
 
@@ -44,8 +45,7 @@ POST /api/v1/auth-attempts/pending
 {
   "authAttemptId": 456,
   "authAttemptProofToken": "attempt-specific-token",
-  "authAttemptProofTokenSignedByIntegration": "integration-signature",
-  "authAttemptChallengeRequired": true
+  "authAttemptProofTokenSignedByIntegration": "integration-signature"
 }
 ```
 

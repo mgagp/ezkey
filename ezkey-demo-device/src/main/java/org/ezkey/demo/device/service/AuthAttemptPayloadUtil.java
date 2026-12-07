@@ -26,13 +26,19 @@ public final class AuthAttemptPayloadUtil {
   private AuthAttemptPayloadUtil() {}
 
   /**
-   * Builds the payload that the integration signed for the Pending response. Used to verify the
-   * integration signature. Format: proofToken|challengeRequired|| (the last two segments are
-   * reserved and always empty).
+   * Builds the payload the device must sign for the Pending request. Format: deviceProofToken|code
+   * (the decimal code the person typed, no padding).
    */
-  public static String buildPendingPayload(String proofToken, boolean challengeRequired) {
-    String challengeStr = challengeRequired ? TRUE : FALSE;
-    return proofToken + SEP + challengeStr + SEP + SEP;
+  public static String buildPendingRequestPayload(String deviceProofToken, int code) {
+    return deviceProofToken + SEP + code;
+  }
+
+  /**
+   * Builds the payload that the integration signed for the Pending response. Used to verify the
+   * integration signature. Format: proofToken|authAttemptId|code.
+   */
+  public static String buildPendingPayload(String proofToken, int authAttemptId, int code) {
+    return proofToken + SEP + authAttemptId + SEP + code;
   }
 
   /**

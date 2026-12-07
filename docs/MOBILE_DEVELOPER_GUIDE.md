@@ -72,20 +72,21 @@ diagnostics** surface only (no authentication); see [ENDPOINT.md](ENDPOINT.md) a
 |---|---|---|
 | Proof token (`randomPart.saltPart`, same as `deviceProofToken`) | `GET /api/v1/crypto/prooftoken` | Response field `proofToken` |
 | EC P-256 key pair (PKCS#8 private + SPKI public) | `GET /api/v1/crypto/keypair` | `publicKey` → `devicePublicKey` on verify; `privateKey` for signing |
-| ECDSA-SHA256 over UTF-8 (DER, standard Base64) | `POST /api/v1/crypto/sign` | Body `{"data":"<exact string>","privateKey":"<PKCS#8>"}` → response `signature` (use for signing the raw `deviceProofToken`, and for the canonical enrollment verify payload) |
+| ECDSA-SHA256 over UTF-8 (DER, standard Base64) | `POST /api/v1/crypto/sign` | Body `{"data":"<exact string>","privateKey":"<PKCS#8>"}` → response `signature` (use for signing `deviceProofToken|code` on pull, and for the canonical enrollment verify payload) |
 | Ed25519 integration key pair | `GET /api/v1/crypto/integration-keypair` | Raw `publicKey` (Base64URL) matches integration wire shape |
 | Ed25519 over UTF-8 (signature Base64URL) | `POST /api/v1/crypto/sign-ed25519` | For oracle checks against integration-signed payloads |
 
-**Example: sign `deviceProofToken` for `POST .../auth-attempts/pending`** (requires `curl`, `jq`; stack must be up):
+**Example: sign `deviceProofToken|code` for `POST .../auth-attempts/pending`** (`CODE` is what the person typed from the initiating screen; requires `curl`, `jq`; stack must be up):
 
 ```bash
 CRYPTO=http://localhost:9090
+CODE=57
 TOKEN=$(curl -s "$CRYPTO/api/v1/crypto/prooftoken" | jq -r .proofToken)
 KEYS=$(curl -s "$CRYPTO/api/v1/crypto/keypair")
 PRIV=$(echo "$KEYS" | jq -r .privateKey)
 curl -s -X POST "$CRYPTO/api/v1/crypto/sign" \
   -H "Content-Type: application/json" \
-  -d "$(jq -n --arg t "$TOKEN" --arg k "$PRIV" '{data:$t,privateKey:$k}')"
+  -d "$(jq -n --arg t "$TOKEN|$CODE" --arg k "$PRIV" '{data:$t,privateKey:$k}')"
 ```
 
 Use the response `signature` field as `deviceProofTokenSigned` (ECDSA DER, standard Base64). **Do
@@ -208,7 +209,7 @@ There are three proof token concepts you must distinguish clearly:
 | Token | Lifetime | Produced By | Used In | Purpose |
 |---|---|---|---|---|
 | `enrollmentProofToken` | Stable for the enrollment flow | Backend | `bind`, enrollment association | Secure enrollment identification, anti-enumeration |
-| `deviceProofToken` | Client-generated per poll cycle | Mobile app | `pending` request | Proves freshness and device participation on poll |
+| `deviceProofToken` | Client-generated per pull | Mobile app | `pending` request, signed as `deviceProofToken|code` | Proves freshness and device participation on pull |
 | `authAttemptProofToken` | One-time per auth attempt | Backend | `pending` response, `respond` request | Cryptographically binds pending to respond |
 
 ## Cryptographic Foundation
@@ -526,7 +527,7 @@ implementation must collect the six-digit challenge shown during setup and send 
 Authentication is a chained flow across two backend surfaces:
 
 1. The protected backend creates an auth attempt through the Integration API.
-2. The mobile app retrieves the pending attempt through the Auth API.
+2. The person reads the attempt's code on the initiating screen and types it into the mobile app, which retrieves that attempt through the Auth API.
 3. The mobile app responds through the Auth API.
 
 The mobile client implements only steps 2 and 3 directly, but must understand step 1 because the
@@ -543,8 +544,8 @@ sequenceDiagram
 
     Backend->>Integration: POST /api/v1/auth-attempts
     Integration-->>Backend: authAttemptId, expiresAt, challenge info
-    Mobile->>Auth: POST /api/v1/auth-attempts/pending\n(enrollmentProofToken, deviceProofToken, deviceProofTokenSigned)
-    Auth-->>Mobile: 204 No Content OR pending response with integration signature
+    Mobile->>Auth: POST /api/v1/auth-attempts/pending\n(enrollmentProofToken, deviceProofToken, deviceProofTokenSigned over token|code, code)
+    Auth-->>Mobile: 204 No Content (no live attempt carries the code) OR pending response with integration signature
     Mobile->>Mobile: Verify integration signature over canonical pending payload
     Mobile->>Mobile: Show approval UI
     Mobile->>Mobile: Sign canonical respond payload with device private key
@@ -553,11 +554,12 @@ sequenceDiagram
     Mobile->>Mobile: Verify integration signature over returned result payload
 ```
 
-### User-Initiated Polling Model
+### User-Initiated Pull Model
 
-Ezkey's `pending` flow is intentionally user-initiated.
+Ezkey's `pending` flow is intentionally user-initiated, and the code selects the attempt.
 
-- The mobile app should poll when the user deliberately asks to check pending requests.
+- The mobile app pulls only when the person types the code shown on the initiating screen. There
+  is no code-less pull.
 - The mobile app should not background-poll every few seconds as a default behavior.
 - This is not just a UX preference. It is part of the product posture against blind push-approval
   patterns and push fatigue.
@@ -577,7 +579,8 @@ Request body:
   "enrollmentId": 456,
   "enrollmentProofToken": "EZK-ABC123-DEF456",
   "deviceProofToken": "abc123-def456-ghi789",
-  "deviceProofTokenSigned": "<ECDSA-SHA256 DER signature, standard Base64 — see Crypto API example above>"
+  "deviceProofTokenSigned": "<ECDSA-SHA256 DER signature over deviceProofToken|code, standard Base64 — see Crypto API example above>",
+  "authAttemptChallengeResponse": 57
 }
 ```
 
@@ -588,7 +591,8 @@ Field semantics:
 | `enrollmentId` | number | Yes in current API contract | Enrollment identifier |
 | `enrollmentProofToken` | string | Yes | Permanent token for secure enrollment association |
 | `deviceProofToken` | string | Yes | Client-generated proof token for this poll cycle, using the same wire format as the backend proof-token generator |
-| `deviceProofTokenSigned` | string | Yes | ECDSA-SHA256 over the **raw** `deviceProofToken` string (UTF-8), ASN.1 DER, standard Base64 — generate a real value with `POST /api/v1/crypto/sign` on the local Crypto API |
+| `deviceProofTokenSigned` | string | Yes | ECDSA-SHA256 over `deviceProofToken|code` (UTF-8, code in decimal), ASN.1 DER, standard Base64 — generate a real value with `POST /api/v1/crypto/sign` on the local Crypto API |
+| `authAttemptChallengeResponse` | number | Yes | The code the person typed (2 to 6 digits). It selects the live `PENDING` attempt of the enrollment that holds it |
 
 #### Generating `deviceProofToken`
 
@@ -601,16 +605,16 @@ Build `deviceProofToken` as:
 - final wire format: `randomPart.saltPart`
 
 This matches the backend proof-token structure and is generated from the platform CSPRNG in the
-native mobile layer. Sign the exact token string with the device private key.
+native mobile layer. Sign `deviceProofToken|code` with the device private key.
 
-You may reuse the same `deviceProofToken` on subsequent polls if the server returned `204 No
-Content`. Once a pending request is claimed with `200 OK`, treat that proof token as consumed and
+You may reuse the same signed `deviceProofToken|code` on subsequent pulls if the server returned
+`204 No Content`. Once a pending request is claimed with `200 OK`, treat that proof token as consumed and
 generate a new one for future polls.
 
 Possible responses:
 
-- `204 No Content`: no pending attempt exists.
-- `200 OK`: a pending attempt exists and must be processed.
+- `204 No Content`: no live attempt of this enrollment carries the code.
+- `200 OK`: the attempt that carries the code exists and must be processed.
 
 Example `200 OK` response:
 
@@ -618,8 +622,7 @@ Example `200 OK` response:
 {
   "authAttemptId": 123,
   "authAttemptProofToken": "abc123-def456-ghi789",
-  "authAttemptProofTokenSignedByIntegration": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-  "authAttemptChallengeRequired": true
+  "authAttemptProofTokenSignedByIntegration": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 }
 ```
 
@@ -630,27 +633,28 @@ Critical response fields:
 | `authAttemptId` | Attempt identifier | Persist until respond completes |
 | `authAttemptProofToken` | One-time attempt token | Use later when building the respond payload |
 | `authAttemptProofTokenSignedByIntegration` | Integration signature over the pending payload | Verify before trusting the response |
-| `authAttemptChallengeRequired` | Whether the user must enter a challenge code. `true` for every attempt since #1649; the field stays in the signed payload. | Drive UI and respond payload |
 
 ### Canonical Pending Payload
 
 The mobile app must verify this exact payload:
 
 ```text
-{proofToken}|{challengeRequired}||
+{proofToken}|{authAttemptId}|{code}
 ```
 
 Rules:
 
-- `challengeRequired` must be `true` or `false` in lowercase.
-- The last two segments are reserved and always empty. The v1 wire format keeps them so that
-  released apps still verify; v1 is removed with the flip (#1652).
+- `authAttemptId` is the decimal id of the response; `code` is the decimal code the device sent.
+- One format only: no version tag, no reserved segments.
 
 Example:
 
 ```text
-abc123token|true||
+abc123token|42|57
 ```
+
+The device signs the request side as `{deviceProofToken}|{code}`. Both strings are specified in
+[`AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`](AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md).
 
 Pending verification flow:
 

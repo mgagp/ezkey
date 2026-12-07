@@ -20,7 +20,7 @@ The interaction model remains **pull-based** on the mobile side: the device fetc
 The pending endpoint (`POST /api/v1/auth-attempts/pending`) follows a **user-initiated polling model**, not an automated polling system.
 
 **Key Points:**
-- **User Decision**: The mobile app polls only when the user explicitly requests to check for pending authentication attempts
+- **User Decision**: The mobile app pulls only when the person types the code shown on the initiating screen
 - **No Auto-Polling**: The app does NOT automatically poll every 2-3 seconds in the background
 - **Intentional Action**: Each pending request represents a deliberate user action to check for authentication requests
 - **Rate Limiting Context**: Rate limiting on pending is designed for normal user behavior, not automated systems
@@ -125,7 +125,7 @@ Unsupported HTTP methods on a mapped path return **405** Problem Details (`type`
 
 IP-keyed `bind` and enrolled `instance-info` also have a **process-wide** rate-limit backstop (unkeyed Bucket4j, per Auth instance). `POST /api/v1/enrollments/verify` is per client IP only (#1024): a shared verify bucket let about ten IPs exhaust every other client's budget. A distributed rotation of client IPs can still receive **429** on bind and instance-info after that instance budget. The cap is not aggregated across replicas (ADR-0010).
 
-**204 No Content** on `POST /api/v1/auth-attempts/pending` when there is no pending attempt is a **success** (no body), not an error.
+**204 No Content** on `POST /api/v1/auth-attempts/pending` when no live attempt carries the typed code is a **success** (no body), not an error.
 
 **200 OK** on `POST /api/v1/auth-attempts/respond` returns a business-level result in the JSON body (`APPROVED` / `DENIED` / `FAILED`) **only when the body is integration-signed** (see `docs/AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`). Legitimate `FAILED` covers **challenge validation errors after ownership** (valid device signature). Invalid device signature and missing device public key are **not** FAILED — they are generic **409** `auth-attempt-state-conflict` with **no** attempt status transition (#912). The server **never** emits an unsigned HTTP 200 on this path (#844).
 
@@ -226,10 +226,10 @@ Invalid or unknown proof tokens return RFC 9457 Problem Details **400**
 
 **POST /api/v1/auth-attempts/pending**
 
-- **Description**: The mobile device queries the backend to check if there is a pending authentication request for its enrollment. The body contains a cryptographic signature proving the authenticity of the request and an enrollment proof token for secure enrollment identification.
+- **Description**: The person reads a code on the initiating screen (the integrating application's login dialog) and types it into the mobile app. The device sends that code, signed, and the backend returns the live `PENDING` attempt of the enrollment that holds it (`FOR NO KEY UPDATE`), or **204**. The code selects the attempt: there is no code-less pull. The body contains the device signature over `deviceProofToken|code`, the code, and an enrollment proof token for secure enrollment identification. Canonical strings: [`AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`](AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md).
 - **Why POST?**: The crypto signature is transmitted in the body, which is not possible with GET.
 - **Security Enhancement**: This endpoint now uses enrollmentProofToken in the request body instead of enrollmentId in the URL path to prevent enumeration attacks.
-- **Device proof token and 204 responses**: A successful cryptographic signature is still required on every request. When there is **no** pending attempt (**204 No Content**), the server does **not** store the `deviceProofToken`; the mobile client may send the **same** signed `deviceProofToken` on subsequent polls until a pending request exists and is claimed (**200 OK**). At that point the token is recorded and must not be reused for another claimed attempt. Volume abuse is mitigated by **rate limiting** (and infrastructure controls), not by requiring a fresh random on every empty poll.
+- **Device proof token and 204 responses**: A successful cryptographic signature is still required on every request. When no live attempt carries the code (**204 No Content**), the server does **not** store the `deviceProofToken`; the mobile client may resend the **same** signed `deviceProofToken|code` until an attempt with that code exists and is claimed (**200 OK**). At that point the token is recorded and must not be reused for another claimed attempt. Volume abuse is mitigated by **rate limiting** (and infrastructure controls), not by requiring a fresh random on every empty poll.
 - **Rate limiting** (`enrollment-id`, Docker): the filter applies an **IP ceiling** to every pending POST (default 60 / 1 min) and does **not** read `enrollmentId` from the body. The per-enrollment budget (default 10 / 1 min) is consumed only after a valid enrollment proof token **and** device signature, keyed by the enrollment that proof token locates (#1124). A proven poll, including **204**, refunds the IP token so a shared carrier address is not charged for legitimate pulls (#918). Dummy bodies cannot 429 the device's enrollment. **429** is an empty body plus `Retry-After`.
 
 **Request**
@@ -241,18 +241,18 @@ Content-Type: application/json
   "enrollmentId": 456,
   "enrollmentProofToken": "EZK-ABC123-DEF456",
   "deviceProofToken": "abc123-def456-ghi789",
-  "deviceProofTokenSigned": "<ECDSA-SHA256 DER, standard Base64 — use Crypto API POST /api/v1/crypto/sign; see docs/MOBILE_DEVELOPER_GUIDE.md>"
+  "deviceProofTokenSigned": "<ECDSA-SHA256 DER, standard Base64, over `deviceProofToken|code`; see docs/MOBILE_DEVELOPER_GUIDE.md>",
+  "authAttemptChallengeResponse": 57
 }
 ```
 
 **Response**
-- 200 OK + pending request details (or 204 No Content if no request)
+- 200 OK + pending request details (or 204 No Content when no live attempt of the enrollment carries the code)
 ```json
 {
   "authAttemptId": 123,
   "authAttemptProofToken": "abc123-def456-ghi789",
-  "authAttemptProofTokenSignedByIntegration": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-  "authAttemptChallengeRequired": true
+  "authAttemptProofTokenSignedByIntegration": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 }
 ```
 

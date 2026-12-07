@@ -39,7 +39,6 @@ class FakeAttempt {
     required this.id,
     required this.enrollmentId,
     required this.proofToken,
-    required this.challengeRequired,
     required this.challenge,
     required this.expiresAt,
   });
@@ -47,7 +46,6 @@ class FakeAttempt {
   final int id;
   final int enrollmentId;
   final String proofToken;
-  final bool challengeRequired;
 
   /// What the integrating application displays.
   final int challenge;
@@ -134,7 +132,6 @@ class FakeEzkeyServer {
   /// Integration API "create auth attempt". Supersedes older open attempts of the enrollment.
   FakeAttempt createAttempt(
     int enrollmentId, {
-    bool challengeRequested = false,
     Duration ttl = const Duration(seconds: 120),
   }) {
     for (final open in attempts.values.where(
@@ -149,15 +146,21 @@ class FakeEzkeyServer {
       id: id,
       enrollmentId: enrollmentId,
       proofToken: generateProofToken(),
-      challengeRequired:
-          challengeRequested ||
-          enrollments[enrollmentId]!.authAttemptChallengeRequired,
       challenge: 200000 + id,
       expiresAt: now.add(ttl),
     );
     attempts[id] = attempt;
     return attempt;
   }
+
+  /// Code of the most recently created attempt (what the person would type), or 10 when none.
+  int get lastChallenge =>
+      attempts.isEmpty
+          ? 10
+          : attempts[attempts.keys.reduce((a, b) => a > b ? a : b)]!.challenge;
+
+  /// Code the next created attempt will carry (lets a poll start before the attempt exists).
+  int get nextChallenge => 200000 + _nextAttemptId;
 
   void cancel(int attemptId) => attempts[attemptId]!.state = 'CANCELLED';
 
@@ -346,7 +349,10 @@ class FakeEzkeyServer {
     }
     if (!_verifyDeviceSignature(
       ecPublicKeyFromSpkiBase64(enrollment.devicePublicKey!),
-      request.deviceProofToken,
+      buildPendingRequestPayload(
+        request.deviceProofToken,
+        request.authAttemptChallengeResponse,
+      ),
       request.deviceProofTokenSigned,
     )) {
       return _problem(400, failed);
@@ -360,6 +366,7 @@ class FakeEzkeyServer {
               (a) =>
                   a.enrollmentId == enrollment.id &&
                   a.state == 'PENDING' &&
+                  a.challenge == request.authAttemptChallengeResponse &&
                   a.expiresAt.isAfter(now),
             )
             .toList()
@@ -374,9 +381,12 @@ class FakeEzkeyServer {
       PendingAuthResponse(
         authAttemptId: attempt.id,
         authAttemptProofToken: attempt.proofToken,
-        authAttemptChallengeRequired: attempt.challengeRequired,
         authAttemptProofTokenSignedByIntegration: await _sign(
-          buildPendingPayload(attempt.proofToken, attempt.challengeRequired),
+          buildPendingPayload(
+            attempt.proofToken,
+            attempt.id,
+            attempt.challenge,
+          ),
         ),
       ).toJson(),
     );
@@ -413,8 +423,7 @@ class FakeEzkeyServer {
       attempt.state = 'REJECTED';
       result = 'DENIED';
       message = 'Authentication denied';
-    } else if (attempt.challengeRequired &&
-        request.authAttemptChallengeResponse != attempt.challenge) {
+    } else if (request.authAttemptChallengeResponse != attempt.challenge) {
       attempt.state = 'INVALID';
       result = 'FAILED';
       message = 'Invalid challenge response';

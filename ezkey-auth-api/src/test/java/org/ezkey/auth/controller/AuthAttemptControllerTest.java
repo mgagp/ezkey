@@ -143,13 +143,14 @@ class AuthAttemptControllerTest {
             123, // enrollmentId
             "EZK-ABC123-DEF456", // enrollmentProofToken
             "test-proof-token", // deviceProofToken
-            "test-signature" // deviceProofTokenSigned
-            );
+            "test-signature", // deviceProofTokenSigned
+            42); // authAttemptChallengeResponse
 
     pendingRequest = new AuthAttemptPendingRequest();
     pendingRequest.setEnrollmentId(123);
     pendingRequest.setDeviceProofToken("test-proof-token");
     pendingRequest.setDeviceProofTokenSigned("test-signature");
+    pendingRequest.setAuthAttemptChallengeResponse(42);
 
     pendingResponse = new AuthAttemptPendingResponse();
     pendingResponse.setAuthAttemptId(456);
@@ -159,8 +160,7 @@ class AuthAttemptControllerTest {
         new AuthAttemptPendingResponseDto(
             456, // authAttemptId
             "eyJhbGciOiJSUzI1NiJ9...", // authAttemptProofToken
-            "eyJhbGciOiJSUzI1NiJ9...", // authAttemptProofTokenSignedByIntegration
-            true); // authAttemptChallengeRequired
+            "eyJhbGciOiJSUzI1NiJ9..."); // authAttemptProofTokenSignedByIntegration
 
     // Setup respond request test data - Using record constructor
     respondRequestDto =

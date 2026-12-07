@@ -60,7 +60,7 @@ const pendingAttempt = {
   authAttemptId: '42',
   authAttemptProofToken: 'attempt-token',
   authAttemptProofTokenSignedByIntegration: 'attempt-sig',
-  challengeRequired: false,
+  challengeCode: 57,
   integrationName: 'Admin Console',
   tenantName: 'Tenant Red',
   createdAt: '2026-08-18T12:00:00.000Z',
@@ -94,6 +94,20 @@ async function renderScreen(
   });
   mountedTrees.push(tree);
   return tree;
+}
+
+/** Opens the code panel, types the code read on the initiating screen and continues (#1651). */
+async function submitCode(tree: renderer.ReactTestRenderer, code = '57') {
+  const byId = (id: string) => tree.root.find(node => node.props.testID === id);
+  await renderer.act(async () => {
+    byId('ezkey.e2e.enrollmentDetail.checkPending').props.onPress();
+  });
+  await renderer.act(async () => {
+    byId('ezkey.e2e.enrollmentDetail.codeInput').props.onChangeText(code);
+  });
+  await renderer.act(async () => {
+    await byId('ezkey.e2e.enrollmentDetail.codeContinue').props.onPress();
+  });
 }
 
 describe('EnrollmentDetailScreen', () => {
@@ -224,18 +238,17 @@ describe('EnrollmentDetailScreen', () => {
     const {navigation, route} = renderDetail();
     const tree = await renderScreen(navigation, route);
 
-    const checkPending = tree!.root.find(
-      node => node.props.testID === 'ezkey.e2e.enrollmentDetail.checkPending',
-    );
-
-    await renderer.act(async () => {
-      await checkPending.props.onPress();
-    });
+    await submitCode(tree!);
 
     expect(navigation.navigate).toHaveBeenCalledWith('PendingAuth', {
       enrollmentId,
       initialAttempt: pendingAttempt,
     });
+    expect(mockClaimPendingAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({id: enrollmentId}),
+      57,
+      expect.anything(),
+    );
   });
 
   it('stays on Detail with feedback when there is no pending attempt', async () => {
@@ -243,13 +256,7 @@ describe('EnrollmentDetailScreen', () => {
     const {navigation, route} = renderDetail();
     const tree = await renderScreen(navigation, route);
 
-    const checkPending = tree!.root.find(
-      node => node.props.testID === 'ezkey.e2e.enrollmentDetail.checkPending',
-    );
-
-    await renderer.act(async () => {
-      await checkPending.props.onPress();
-    });
+    await submitCode(tree!);
 
     expect(navigation.navigate).not.toHaveBeenCalled();
     const textContent = tree!.root
@@ -257,7 +264,7 @@ describe('EnrollmentDetailScreen', () => {
       .map(node => node.props.children)
       .flat()
       .join(' ');
-    expect(textContent).toContain('No pending requests');
+    expect(textContent).toContain('No sign-in request matches this code. Check the code on the sign-in screen.');
   });
 
   it('exposes Check pending as a button and announces the no-pending feedback', async () => {
@@ -269,14 +276,9 @@ describe('EnrollmentDetailScreen', () => {
     expect(getByRole(tree.root, 'button', 'Check pending')).toBeDefined();
     expect(announce).not.toHaveBeenCalled();
 
-    const checkPending = tree.root.find(
-      node => node.props.testID === 'ezkey.e2e.enrollmentDetail.checkPending',
-    );
-    await renderer.act(async () => {
-      await checkPending.props.onPress();
-    });
+    await submitCode(tree);
 
-    expect(announce).toHaveBeenCalledWith('No pending requests');
+    expect(announce).toHaveBeenCalledWith('No sign-in request matches this code. Check the code on the sign-in screen.');
     announce.mockRestore();
   });
 
@@ -311,13 +313,7 @@ describe('EnrollmentDetailScreen', () => {
     const {navigation, route} = renderDetail();
     const tree = await renderScreen(navigation, route);
 
-    const checkPending = tree!.root.find(
-      node => node.props.testID === 'ezkey.e2e.enrollmentDetail.checkPending',
-    );
-
-    await renderer.act(async () => {
-      await checkPending.props.onPress();
-    });
+    await submitCode(tree!);
 
     expect(navigation.navigate).not.toHaveBeenCalled();
     const textContent = tree!.root
@@ -374,12 +370,7 @@ describe('EnrollmentDetailScreen', () => {
       mockClaimPendingAttempt.mockRejectedValue(error);
       const {navigation, route} = renderDetail();
       const tree = await renderScreen(navigation, route);
-      const checkPending = tree.root.find(
-        node => node.props.testID === 'ezkey.e2e.enrollmentDetail.checkPending',
-      );
-      await renderer.act(async () => {
-        await checkPending.props.onPress();
-      });
+      await submitCode(tree);
       return {navigation, tree};
     }
 

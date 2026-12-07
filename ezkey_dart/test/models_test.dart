@@ -167,7 +167,7 @@ void main() {
       enrollmentLocalId: 'x#1',
       authAttemptId: 1,
       authAttemptProofToken: 'secret-attempt',
-      challengeRequired: false,
+      challengeCode: 42,
       receivedAt: received,
     );
     expect(

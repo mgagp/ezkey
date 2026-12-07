@@ -106,7 +106,21 @@ public record AuthAttemptPendingRequestDto(
             description = "Cryptographically signed device proof token",
             example = "eyJhbGciOiJSUzI1NiJ9...",
             requiredMode = RequiredMode.REQUIRED)
-        String deviceProofTokenSigned) {
+        String deviceProofTokenSigned,
+
+    /**
+     * Challenge code the person read on the initiating screen and typed on the phone.
+     *
+     * <p>It selects the attempt and is part of the device-signed data: the device signs {@code
+     * deviceProofToken|code}.
+     */
+    @Schema(
+            description =
+                "Challenge code typed by the person (2 to 6 digits). Selects the attempt; the"
+                    + " device signs deviceProofToken|code",
+            example = "42",
+            requiredMode = RequiredMode.REQUIRED)
+        Integer authAttemptChallengeResponse) {
 
   /**
    * Returns a string representation with proof tokens and signatures masked.
@@ -124,6 +138,8 @@ public record AuthAttemptPendingRequestDto(
         + (deviceProofToken != null ? "[PROTECTED]" : "null")
         + ", deviceProofTokenSigned="
         + (deviceProofTokenSigned != null ? "[PROTECTED]" : "null")
+        + ", authAttemptChallengeResponse="
+        + (authAttemptChallengeResponse != null ? "[PROTECTED]" : "null")
         + '}';
   }
 }

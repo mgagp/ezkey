@@ -297,19 +297,34 @@ class EzkeyAuthenticator {
   // Auth attempts
   // ---------------------------------------------------------------------------------------------
 
-  /// Claims the most recent pending auth attempt for [enrollment], or returns `null` (HTTP 204).
+  /// Claims the live pending auth attempt of [enrollment] that carries [code] (the number the
+  /// person reads on the initiating screen, 2 to 6 digits), or returns `null` (HTTP 204) when none
+  /// matches.
   ///
   /// One-shot: a returned attempt moved to `READ` on the server and will not be returned again.
-  /// Each call signs a fresh random device proof token (replays are rejected server-side).
-  Future<PendingAuthAttempt?> checkPending(EzkeyEnrollment enrollment) async {
+  /// Each call signs a fresh random device proof token joined to the code (`token|code`); replays
+  /// are rejected server-side. Never log [code].
+  Future<PendingAuthAttempt?> checkPending(
+    EzkeyEnrollment enrollment,
+    int code,
+  ) async {
+    if (code < 10 || code > 999999) {
+      throw const EzkeyValidationException(
+        'The code must have 2 to 6 digits and no leading zero',
+      );
+    }
     final deviceProofToken = generateProofToken();
-    final signed = await _signLowS(enrollment.deviceKeyAlias, deviceProofToken);
+    final signed = await _signLowS(
+      enrollment.deviceKeyAlias,
+      buildPendingRequestPayload(deviceProofToken, code),
+    );
     final response = await _api(enrollment.authApiBaseUrl).pending(
       PendingAuthRequest(
         enrollmentId: enrollment.enrollmentId,
         enrollmentProofToken: enrollment.enrollmentProofToken,
         deviceProofToken: deviceProofToken,
         deviceProofTokenSigned: signed,
+        authAttemptChallengeResponse: code,
       ),
     );
     if (response == null) {
@@ -317,7 +332,8 @@ class EzkeyAuthenticator {
     }
     final payload = buildPendingPayload(
       response.authAttemptProofToken,
-      response.authAttemptChallengeRequired,
+      response.authAttemptId,
+      code,
     );
     if (!await verifyEd25519(
       payload,
@@ -333,7 +349,7 @@ class EzkeyAuthenticator {
       enrollmentLocalId: enrollment.localId,
       authAttemptId: response.authAttemptId,
       authAttemptProofToken: response.authAttemptProofToken,
-      challengeRequired: response.authAttemptChallengeRequired,
+      challengeCode: code,
       receivedAt: _clock().toUtc(),
     );
   }
@@ -344,14 +360,15 @@ class EzkeyAuthenticator {
   /// The reference mobile app polls only on user action ("Check now") or while a dedicated screen
   /// is open; do not poll in the background indefinitely (battery, rate limits).
   Future<PendingAuthAttempt?> pollPending(
-    EzkeyEnrollment enrollment, {
+    EzkeyEnrollment enrollment,
+    int code, {
     Duration interval = const Duration(seconds: 2),
     Duration timeout = const Duration(seconds: 60),
   }) async {
     final deadline = _clock().add(timeout);
     while (true) {
       try {
-        final attempt = await checkPending(enrollment);
+        final attempt = await checkPending(enrollment, code);
         if (attempt != null) {
           return attempt;
         }
@@ -370,13 +387,14 @@ class EzkeyAuthenticator {
   /// Stream of claimed attempts, polling every [interval] while listened to. Cancel the
   /// subscription to stop polling. Network errors are skipped; other errors end the stream.
   Stream<PendingAuthAttempt> watchPending(
-    EzkeyEnrollment enrollment, {
+    EzkeyEnrollment enrollment,
+    int code, {
     Duration interval = const Duration(seconds: 2),
   }) async* {
     while (true) {
       PendingAuthAttempt? attempt;
       try {
-        attempt = await checkPending(enrollment);
+        attempt = await checkPending(enrollment, code);
       } on EzkeyNetworkException {
         attempt = null;
       }
@@ -387,8 +405,7 @@ class EzkeyAuthenticator {
     }
   }
 
-  /// Approves [attempt]. When [PendingAuthAttempt.challengeRequired] is `true`,
-  /// [challengeResponse] (the code the integrating application displays) is mandatory.
+  /// Approves [attempt], sending the code that selected it ([PendingAuthAttempt.challengeCode]).
   ///
   /// Returns the signed server outcome: [AuthAttemptResult.approved], or
   /// [AuthAttemptResult.failed] when the code was wrong (the attempt is then invalid). Throws
@@ -403,23 +420,12 @@ class EzkeyAuthenticator {
   /// not [PendingAuthAttempt.canDecide] throws [EzkeyValidationException] and sends nothing.
   Future<AuthAttemptOutcome> approve(
     EzkeyEnrollment enrollment,
-    PendingAuthAttempt attempt, {
-    int? challengeResponse,
-  }) async {
-    if (attempt.challengeRequired && challengeResponse == null) {
-      throw const EzkeyValidationException(
-        'This attempt requires the challenge code',
-      );
-    }
-    return _respond(
-      enrollment,
-      attempt,
-      accepted: true,
-      challengeResponse: challengeResponse,
-    );
+    PendingAuthAttempt attempt,
+  ) {
+    return _respond(enrollment, attempt, accepted: true);
   }
 
-  /// Denies [attempt]. No challenge is needed to deny.
+  /// Denies [attempt]. A denial sends no code.
   Future<AuthAttemptOutcome> deny(
     EzkeyEnrollment enrollment,
     PendingAuthAttempt attempt,
@@ -431,7 +437,6 @@ class EzkeyAuthenticator {
     EzkeyEnrollment enrollment,
     PendingAuthAttempt attempt, {
     required bool accepted,
-    int? challengeResponse,
   }) async {
     if (attempt.enrollmentLocalId != enrollment.localId) {
       throw const EzkeyValidationException(
@@ -466,7 +471,7 @@ class EzkeyAuthenticator {
           authAttemptId: attempt.authAttemptId,
           authAttemptAccepted: accepted,
           authAttemptProofTokenSignedByDevice: signed,
-          authAttemptChallengeResponse: accepted ? challengeResponse : null,
+          authAttemptChallengeResponse: accepted ? attempt.challengeCode : null,
         ),
       );
     } on EzkeyNetworkException catch (error) {

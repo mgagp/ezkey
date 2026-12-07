@@ -121,20 +121,22 @@ export async function enrollDevice(page: Page, e: Enrollment, shot?: string): Pr
   await page.waitForURL(/\/phone\/ezkey/);
 }
 
-/** Opens the pending request on the Demo Device (the device "pulls" it, like the mobile app). */
-export async function openOnDevice(page: Page, enrollmentId: number): Promise<void> {
+/**
+ * Types the code read on the login screen on the Demo Device. Its pull selects the attempt, then
+ * the request card opens (the device "pulls" it, like the mobile app).
+ */
+export async function openOnDevice(page: Page, enrollmentId: number, code: string): Promise<void> {
   for (let i = 0; i < 20; i++) {
     await page.goto(`${DEVICE_URL}/phone/ezkey/enrollments/${enrollmentId}/auth`);
+    await page.getByTestId('demo-device-code-input').fill(code);
+    await page.getByTestId('demo-device-auth-recheck').click();
     if (await page.getByTestId('demo-device-auth-form').isVisible()) return;
     await page.waitForTimeout(500);
   }
-  throw new Error(`No pending request on the Demo Device for enrollment ${enrollmentId}`);
+  throw new Error(`No pending request on the Demo Device for enrollment ${enrollmentId} and this code`);
 }
 
-export async function answerOnDevice(page: Page, approve: boolean, challenge?: string, shot?: string): Promise<void> {
-  const input = page.getByTestId('demo-device-challenge-input');
-  // The Demo Device form marks the code as required even to deny, so a deny fills it too.
-  if (await input.isVisible()) await input.fill(challenge ?? '00');
+export async function answerOnDevice(page: Page, approve: boolean, shot?: string): Promise<void> {
   if (shot) await page.screenshot({ path: `${SHOTS}/${shot.replace(/\.png$/, '')}.png` });
   await page.getByTestId(approve ? 'demo-device-approve-button' : 'demo-device-deny-button').click();
   await page.getByTestId('demo-device-result-card').waitFor();

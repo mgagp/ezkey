@@ -1,5 +1,6 @@
 import {
   buildPendingPayload,
+  buildPendingRequestPayload,
   buildRespondPayload,
   buildRespondResultPayload,
 } from '../authAttemptPayload';
@@ -10,10 +11,17 @@ import {
  * IntegrationKeyVerifierTest + optional files under android/.../fixtures/ (see README there).
  */
 describe('authAttemptPayload', () => {
+  describe('buildPendingRequestPayload', () => {
+    it('uses deviceProofToken|code with the decimal code, no padding', () => {
+      expect(buildPendingRequestPayload('dev', 42)).toBe('dev|42');
+      expect(buildPendingRequestPayload('d', 123456)).toBe('d|123456');
+    });
+  });
+
   describe('buildPendingPayload', () => {
-    it('uses proofToken|challengeRequired with two reserved empty segments', () => {
-      expect(buildPendingPayload('apt', true)).toBe('apt|true||');
-      expect(buildPendingPayload('x', false)).toBe('x|false||');
+    it('uses proofToken|authAttemptId|code', () => {
+      expect(buildPendingPayload('apt', 7, 42)).toBe('apt|7|42');
+      expect(buildPendingPayload('apt', '7', 42)).toBe('apt|7|42');
     });
   });
 

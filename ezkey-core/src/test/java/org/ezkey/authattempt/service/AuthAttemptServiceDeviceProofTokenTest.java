@@ -118,6 +118,7 @@ class AuthAttemptServiceDeviceProofTokenTest {
     request.setEnrollmentProofToken(enrollmentProofToken);
     request.setDeviceProofToken(deviceProofToken);
     request.setDeviceProofTokenSigned(deviceProofTokenSigned);
+    request.setAuthAttemptChallengeResponse(42);
 
     Enrollment mockEnrollment = mock(Enrollment.class);
     when(mockEnrollment.getEnrollmentId()).thenReturn(enrollmentId);
@@ -154,12 +155,12 @@ class AuthAttemptServiceDeviceProofTokenTest {
     request.setEnrollmentProofToken(enrollmentProofToken);
     request.setDeviceProofToken(deviceProofToken);
     request.setDeviceProofTokenSigned(deviceProofTokenSigned);
+    request.setAuthAttemptChallengeResponse(42);
 
     AuthAttemptPendingResponse mockResponse = new AuthAttemptPendingResponse();
     mockResponse.setAuthAttemptId(123);
     mockResponse.setAuthAttemptProofToken("auth-attempt-token");
     mockResponse.setAuthAttemptProofTokenSignedByIntegration("integration-signature");
-    mockResponse.setAuthAttemptChallengeRequired(false);
 
     when(pendingService.pending(any(AuthAttemptPendingRequest.class))).thenReturn(mockResponse);
 
@@ -187,6 +188,7 @@ class AuthAttemptServiceDeviceProofTokenTest {
     request.setEnrollmentProofToken(enrollmentProofToken);
     request.setDeviceProofToken(deviceProofToken);
     request.setDeviceProofTokenSigned(deviceProofTokenSigned);
+    request.setAuthAttemptChallengeResponse(42);
 
     // Mock the specialized service to throw exception for invalid signature
     when(pendingService.pending(any(AuthAttemptPendingRequest.class)))
@@ -219,6 +221,7 @@ class AuthAttemptServiceDeviceProofTokenTest {
     request.setEnrollmentProofToken(enrollmentProofToken);
     request.setDeviceProofToken(deviceProofToken);
     request.setDeviceProofTokenSigned(deviceProofTokenSigned);
+    request.setAuthAttemptChallengeResponse(42);
 
     // Mock the specialized service to throw exception for invalid enrollment proof token
     when(pendingService.pending(any(AuthAttemptPendingRequest.class)))
@@ -252,6 +255,7 @@ class AuthAttemptServiceDeviceProofTokenTest {
     request.setEnrollmentProofToken(enrollmentProofToken);
     request.setDeviceProofToken(deviceProofToken);
     request.setDeviceProofTokenSigned(deviceProofTokenSigned);
+    request.setAuthAttemptChallengeResponse(42);
 
     Enrollment mockEnrollment = mock(Enrollment.class);
     when(mockEnrollment.getEnrollmentId()).thenReturn(999); // Different ID than request

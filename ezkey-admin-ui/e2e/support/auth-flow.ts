@@ -32,13 +32,20 @@ async function demoDeviceAuthUrls(demoPage: Page): Promise<string[]> {
   return hrefs.map((href) => new URL(href, testEnv.demoDeviceUrl).toString());
 }
 
-async function openDemoDevicePendingRequest(demoPage: Page): Promise<void> {
+/** Types the code from the login screen on the Demo Device; its pull selects the attempt (#1651). */
+async function typeCodeOnDemoDevice(demoPage: Page, code: string): Promise<void> {
+  await demoPage.getByTestId('demo-device-code-input').fill(code);
+  await demoPage.getByTestId('demo-device-auth-recheck').click();
+}
+
+async function openDemoDevicePendingRequest(demoPage: Page, code: string): Promise<void> {
   const authUrls = await demoDeviceAuthUrls(demoPage);
   const deadline = Date.now() + DEMO_DEVICE_PENDING_TIMEOUT_MS;
 
   while (Date.now() < deadline) {
     for (const authUrl of authUrls) {
       await demoPage.goto(authUrl);
+      await typeCodeOnDemoDevice(demoPage, code);
       if (await demoPage.getByTestId('demo-device-auth-pending').isVisible().catch(() => false)) {
         return;
       }
@@ -67,11 +74,9 @@ export async function startPasswordlessLogin(
   return (await code.innerText()).trim();
 }
 
-/** Types the code from the login screen on the Demo Device and approves. */
+/** The pull already used the code; the card echoes it, and Approve sends it back (#1651). */
 async function approveWithCode(demoPage: Page, code: string): Promise<void> {
-  // #1466: the code field starts empty; only Approve needs it.
-  await expect(demoPage.getByTestId('demo-device-challenge-input')).toHaveValue('');
-  await demoPage.getByTestId('demo-device-challenge-input').fill(code);
+  await expect(demoPage.getByTestId('demo-device-code-echo')).toContainText(code);
   await demoPage.getByTestId('demo-device-approve-button').click();
 }
 
@@ -90,6 +95,7 @@ export async function loginAsEnrolledAdmin(
   const demoPage = await context.newPage();
   await expect(async () => {
     await demoPage.goto(`${testEnv.demoDeviceUrl}/phone/ezkey/enrollments/${enrollmentId}/auth`);
+    await typeCodeOnDemoDevice(demoPage, code);
     await expect(demoPage.getByTestId('demo-device-auth-pending')).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 30_000 });
   await approveWithCode(demoPage, code);
@@ -108,7 +114,7 @@ export async function loginViaDemoDevice(
   const code = await startPasswordlessLogin(adminPage, testEnv.adminUsername);
 
   const demoPage = await context.newPage();
-  await openDemoDevicePendingRequest(demoPage);
+  await openDemoDevicePendingRequest(demoPage, code);
 
   if (decision === 'approve') {
     await approveWithCode(demoPage, code);

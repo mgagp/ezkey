@@ -137,32 +137,35 @@ public interface AuthAttemptRepository
       @Param("enrollmentId") Integer enrollmentId, @Param("status") String status);
 
   /**
-   * Finds and locks the most recent valid (non-expired) pending authorization attempt for a given
-   * enrollment ID.
+   * Finds and locks the live pending authorization attempt of an enrollment that holds a given
+   * challenge code.
    *
-   * <p>This method uses SELECT FOR NO KEY UPDATE to lock the row atomically, preventing race
-   * conditions and ensuring exclusive access to the auth attempt. Only attempts with PENDING status
-   * and haven't expired are considered. The lock is acquired at the row level to minimize
-   * contention.
+   * <p>The code selects the attempt: the person typed it from the initiating screen. The row is
+   * locked with SELECT FOR NO KEY UPDATE so that two pulls cannot claim the same attempt. Only
+   * attempts with the given status that have not expired are considered; the most recent one wins
+   * if a code was ever drawn twice for the enrollment.
    *
    * @param enrollmentId the enrollment ID to search for
+   * @param status the required attempt status (PENDING)
+   * @param challenge the challenge code typed by the person
    * @param now the current timestamp for expiration comparison
-   * @return the most recent valid pending authorization attempt with row lock, or empty if none
-   *     found
+   * @return the matching attempt with row lock, or empty if none matches
    */
   @NativeQuery(
       """
       SELECT * FROM ezkey_auth_attempt
       WHERE enrollment_id = :enrollmentId
         AND auth_attempt_status = :status
+        AND auth_attempt_challenge = :challenge
         AND expires_at > :now
       ORDER BY auth_attempt_id DESC
       LIMIT 1
       FOR NO KEY UPDATE
       """)
-  Optional<AuthAttempt> findAndLockMostRecentValidByEnrollmentIdAndStatus(
+  Optional<AuthAttempt> findAndLockLiveByEnrollmentIdAndStatusAndChallenge(
       @Param("enrollmentId") Integer enrollmentId,
       @Param("status") String status,
+      @Param("challenge") Integer challenge,
       @Param("now") java.time.OffsetDateTime now);
 
   /**

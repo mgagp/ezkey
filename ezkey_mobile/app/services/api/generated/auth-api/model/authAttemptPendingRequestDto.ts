@@ -29,4 +29,6 @@ export interface AuthAttemptPendingRequestDto {
   deviceProofToken: string;
   /** Cryptographically signed device proof token */
   deviceProofTokenSigned: string;
+  /** Challenge code typed by the person (2 to 6 digits). Selects the attempt; the device signs deviceProofToken|code */
+  authAttemptChallengeResponse: number;
 }

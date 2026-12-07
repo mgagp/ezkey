@@ -14,6 +14,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import ch.qos.logback.classic.Level;
@@ -104,7 +106,6 @@ class EzkeyAppControllerLoggingTest {
     pending.authAttemptId(AUTH_ATTEMPT_ID);
     pending.authAttemptProofToken(PROOF_TOKEN);
     pending.authAttemptProofTokenSignedByIntegration(INTEGRATION_SIG);
-    pending.authAttemptChallengeRequired(true);
 
     when(authApiService.pending(any(), anyString()))
         .thenReturn(Mono.just(new PendingAuthPull(pending, null)));
@@ -112,12 +113,41 @@ class EzkeyAppControllerLoggingTest {
         .thenReturn(true);
 
     Model model = new ConcurrentModel();
-    controller.enrollmentAuth(ENROLLMENT_ID, model, new MockHttpSession());
+    controller.pullPendingAuth(ENROLLMENT_ID, CHALLENGE, model, new MockHttpSession());
 
     String joined = joinedMessages();
     assertThat(joined).contains(String.valueOf(ENROLLMENT_ID));
     assertThat(joined).contains(String.valueOf(AUTH_ATTEMPT_ID));
+    assertThat(joined).doesNotContain(CHALLENGE);
     assertNoSecrets(joined);
+  }
+
+  @Test
+  @DisplayName("the pull signs deviceProofToken|code and sends the code")
+  void pullSignsTheTokenAndTheCode() {
+    when(storeService.load(ENROLLMENT_ID)).thenReturn(Optional.of(sampleRecord()));
+    when(cryptoService.generateProofToken()).thenReturn(DEVICE_PROOF);
+    when(cryptoService.signStringToBase64(anyString(), anyString())).thenReturn(DEVICE_SIG);
+    when(authApiService.pending(any(), anyString())).thenReturn(Mono.empty());
+
+    Model model = new ConcurrentModel();
+    controller.pullPendingAuth(ENROLLMENT_ID, CHALLENGE, model, new MockHttpSession());
+
+    verify(cryptoService).signStringToBase64(eq(DEVICE_PROOF + "|" + CHALLENGE), anyString());
+    assertThat(model.getAttribute("message")).isEqualTo(EzkeyAppController.MSG_NO_MATCH);
+  }
+
+  @Test
+  @DisplayName("a typed code that is not 2 to 6 digits never reaches the Auth API")
+  void invalidCodeIsRefusedLocally() {
+    when(storeService.load(ENROLLMENT_ID)).thenReturn(Optional.of(sampleRecord()));
+
+    for (String bad : new String[] {null, "", "7", "1234567", "0123", "12a", "-42"}) {
+      Model model = new ConcurrentModel();
+      controller.pullPendingAuth(ENROLLMENT_ID, bad, model, new MockHttpSession());
+      assertThat(model.getAttribute("error")).isEqualTo(EzkeyAppController.MSG_ENTER_CODE);
+    }
+    verify(authApiService, never()).pending(any(), anyString());
   }
 
   @Test

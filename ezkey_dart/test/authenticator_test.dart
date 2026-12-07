@@ -321,7 +321,11 @@ void main() {
           enrollmentChallenge: invitation.challenge,
         );
         final created = server.createAttempt(invitation.id);
-        final attempt = (await platformLike.checkPending(enrollment))!;
+        final attempt =
+            (await platformLike.checkPending(
+              enrollment,
+              server.lastChallenge,
+            ))!;
         final outcome = await platformLike.approve(enrollment, attempt);
         expect(outcome.result, AuthAttemptResult.approved);
         expect(created.state, 'ACCEPTED');
@@ -353,7 +357,11 @@ void main() {
           enrollmentChallenge: invitation.challenge,
         );
         server.createAttempt(invitation.id);
-        final attempt = (await platformLike.checkPending(enrollment))!;
+        final attempt =
+            (await platformLike.checkPending(
+              enrollment,
+              server.lastChallenge,
+            ))!;
         highS.overrideSignature = 'not-a-signature';
         await expectLater(
           platformLike.deny(enrollment, attempt),
@@ -377,8 +385,14 @@ void main() {
     test(
       'nothing pending -> null; every poll signs a fresh device proof token',
       () async {
-        expect(await auth.checkPending(enrollment), isNull);
-        expect(await auth.checkPending(enrollment), isNull);
+        expect(
+          await auth.checkPending(enrollment, server.lastChallenge),
+          isNull,
+        );
+        expect(
+          await auth.checkPending(enrollment, server.lastChallenge),
+          isNull,
+        );
         final tokens =
             server.requestBodies
                 .where((b) => b.containsKey('deviceProofToken'))
@@ -390,18 +404,18 @@ void main() {
 
     test('claim is one-shot', () async {
       final created = server.createAttempt(invitation.id);
-      final attempt = await auth.checkPending(enrollment);
+      final attempt = await auth.checkPending(enrollment, server.lastChallenge);
       expect(attempt!.authAttemptId, created.id);
-      expect(attempt.challengeRequired, isFalse);
+      expect(attempt.challengeCode, server.lastChallenge);
       expect(attempt.receivedAt, server.now);
-      expect(await auth.checkPending(enrollment), isNull);
+      expect(await auth.checkPending(enrollment, server.lastChallenge), isNull);
     });
 
     test('approve -> APPROVED; deny -> DENIED', () async {
       server.createAttempt(invitation.id);
       final first = await auth.approve(
         enrollment,
-        (await auth.checkPending(enrollment))!,
+        (await auth.checkPending(enrollment, server.lastChallenge))!,
       );
       expect(first.result, AuthAttemptResult.approved);
       expect(first.accepted, isTrue);
@@ -410,25 +424,68 @@ void main() {
       final created = server.createAttempt(invitation.id);
       final second = await auth.deny(
         enrollment,
-        (await auth.checkPending(enrollment))!,
+        (await auth.checkPending(enrollment, server.lastChallenge))!,
       );
       expect(second.result, AuthAttemptResult.denied);
       expect(created.state, 'REJECTED');
     });
 
-    test('pending: tampered challenge flag fails the signature', () async {
-      server.createAttempt(invitation.id, challengeRequested: true);
-      server.mutateResponse =
-          (path, body) => body..['authAttemptChallengeRequired'] = false;
-      await expectLater(
-        auth.checkPending(enrollment),
-        _integrity(EzkeyIntegrityCheck.pendingSignature),
-      );
-    });
+    test(
+      'pending: a response signed for another code fails the signature',
+      () async {
+        server.createAttempt(invitation.id);
+        server.mutateResponse =
+            (path, body) =>
+                body..['authAttemptId'] = (body['authAttemptId'] as int) + 1;
+        await expectLater(
+          auth.checkPending(enrollment, server.lastChallenge),
+          _integrity(EzkeyIntegrityCheck.pendingSignature),
+        );
+      },
+    );
+
+    test(
+      'pending: a malformed code is refused locally, nothing sent',
+      () async {
+        for (final bad in <int>[0, 9, 1000000, -5]) {
+          await expectLater(
+            auth.checkPending(enrollment, bad),
+            throwsA(isA<EzkeyValidationException>()),
+          );
+        }
+        expect(server.countRequests(AuthApiPaths.pending), 0);
+      },
+    );
+
+    test(
+      'pending: the request carries the typed code and signs token|code',
+      () async {
+        server.createAttempt(invitation.id);
+        await auth.checkPending(enrollment, server.lastChallenge);
+        final body = server.requestBodies.last;
+        expect(body['authAttemptChallengeResponse'], server.lastChallenge);
+      },
+    );
+
+    test(
+      'pending: a wrong code selects nothing (204) and keeps the attempt claimable',
+      () async {
+        final created = server.createAttempt(invitation.id);
+        final wrong =
+            created.challenge == 999999 ? 999998 : created.challenge + 1;
+        expect(await auth.checkPending(enrollment, wrong), isNull);
+        expect(created.state, 'PENDING');
+        expect(
+          await auth.checkPending(enrollment, created.challenge),
+          isNotNull,
+        );
+      },
+    );
 
     test('respond: missing result signature fails closed (#844)', () async {
       server.createAttempt(invitation.id);
-      final attempt = (await auth.checkPending(enrollment))!;
+      final attempt =
+          (await auth.checkPending(enrollment, server.lastChallenge))!;
       server.mutateResponse =
           (path, body) =>
               body..remove('authAttemptProofTokenResultSignedByIntegration');
@@ -440,7 +497,8 @@ void main() {
 
     test('respond: forged result fails the signature', () async {
       server.createAttempt(invitation.id);
-      final attempt = (await auth.checkPending(enrollment))!;
+      final attempt =
+          (await auth.checkPending(enrollment, server.lastChallenge))!;
       server.mutateResponse =
           (path, body) => body..['authAttemptResult'] = 'APPROVED';
       await expectLater(
@@ -451,7 +509,8 @@ void main() {
 
     test('respond: answer for another attempt id is inconsistent', () async {
       server.createAttempt(invitation.id);
-      final attempt = (await auth.checkPending(enrollment))!;
+      final attempt =
+          (await auth.checkPending(enrollment, server.lastChallenge))!;
       server.mutateResponse = (path, body) => body..['authAttemptId'] = 1;
       await expectLater(
         auth.approve(enrollment, attempt),
@@ -461,7 +520,8 @@ void main() {
 
     test('respond: unknown result value is inconsistent', () async {
       server.createAttempt(invitation.id);
-      final attempt = (await auth.checkPending(enrollment))!;
+      final attempt =
+          (await auth.checkPending(enrollment, server.lastChallenge))!;
       server.mutateResponse =
           (path, body) => body..['authAttemptResult'] = 'MAYBE';
       await expectLater(
@@ -472,7 +532,8 @@ void main() {
 
     test('respond: 503 signing unavailable is retryable', () async {
       server.createAttempt(invitation.id);
-      final attempt = (await auth.checkPending(enrollment))!;
+      final attempt =
+          (await auth.checkPending(enrollment, server.lastChallenge))!;
       server.forcedProblem = (
         path: AuthApiPaths.respond,
         status: 503,
@@ -497,7 +558,8 @@ void main() {
       'respond twice: refused locally; the server also refuses a copy',
       () async {
         server.createAttempt(invitation.id);
-        final attempt = (await auth.checkPending(enrollment))!;
+        final attempt =
+            (await auth.checkPending(enrollment, server.lastChallenge))!;
         await auth.approve(enrollment, attempt);
         expect(attempt.decisionState, AuthAttemptDecisionState.locked);
         await expectLater(
@@ -511,7 +573,7 @@ void main() {
           enrollmentLocalId: attempt.enrollmentLocalId,
           authAttemptId: attempt.authAttemptId,
           authAttemptProofToken: attempt.authAttemptProofToken,
-          challengeRequired: attempt.challengeRequired,
+          challengeCode: attempt.challengeCode,
           receivedAt: attempt.receivedAt,
         );
         await expectLater(
@@ -543,7 +605,8 @@ void main() {
 
       test('a claimed attempt starts open', () async {
         server.createAttempt(invitation.id);
-        final attempt = (await auth.checkPending(enrollment))!;
+        final attempt =
+            (await auth.checkPending(enrollment, server.lastChallenge))!;
         expect(attempt.decisionState, AuthAttemptDecisionState.open);
         expect(attempt.canDecide, isTrue);
       });
@@ -552,7 +615,8 @@ void main() {
         'a racing second decision is refused while the first is in flight',
         () async {
           final created = server.createAttempt(invitation.id);
-          final attempt = (await auth.checkPending(enrollment))!;
+          final attempt =
+              (await auth.checkPending(enrollment, server.lastChallenge))!;
           final approving = auth.approve(enrollment, attempt);
           expect(attempt.decisionState, AuthAttemptDecisionState.sending);
           expect(attempt.canDecide, isFalse);
@@ -582,7 +646,11 @@ void main() {
             }),
             clock: () => server.now,
           );
-          final attempt = (await cutAfterSend.checkPending(enrollment))!;
+          final attempt =
+              (await cutAfterSend.checkPending(
+                enrollment,
+                server.lastChallenge,
+              ))!;
           await expectLater(
             cutAfterSend.approve(enrollment, attempt),
             outcomeUnknown<EzkeyNetworkException>(accepted: true),
@@ -600,7 +668,8 @@ void main() {
 
       test('transport failure on respond -> unknown, locked', () async {
         server.createAttempt(invitation.id);
-        final attempt = (await auth.checkPending(enrollment))!;
+        final attempt =
+            (await auth.checkPending(enrollment, server.lastChallenge))!;
         server.failTransportOn = AuthApiPaths.respond;
         await expectLater(
           auth.deny(enrollment, attempt),
@@ -613,7 +682,8 @@ void main() {
         for (final status in <int>[500, 502]) {
           server.forcedProblem = null;
           server.createAttempt(invitation.id);
-          final attempt = (await auth.checkPending(enrollment))!;
+          final attempt =
+              (await auth.checkPending(enrollment, server.lastChallenge))!;
           server.forcedProblem = (
             path: AuthApiPaths.respond,
             status: status,
@@ -635,7 +705,8 @@ void main() {
         '503 signing unavailable reopens the attempt; a retry succeeds',
         () async {
           server.createAttempt(invitation.id);
-          final attempt = (await auth.checkPending(enrollment))!;
+          final attempt =
+              (await auth.checkPending(enrollment, server.lastChallenge))!;
           server.forcedProblem = (
             path: AuthApiPaths.respond,
             status: 503,
@@ -657,7 +728,8 @@ void main() {
 
       test('429 reopens the attempt', () async {
         server.createAttempt(invitation.id);
-        final attempt = (await auth.checkPending(enrollment))!;
+        final attempt =
+            (await auth.checkPending(enrollment, server.lastChallenge))!;
         server.forcedProblem = (
           path: AuthApiPaths.respond,
           status: 429,
@@ -672,7 +744,8 @@ void main() {
 
       test('final 409 locks the attempt', () async {
         final created = server.createAttempt(invitation.id);
-        final attempt = (await auth.checkPending(enrollment))!;
+        final attempt =
+            (await auth.checkPending(enrollment, server.lastChallenge))!;
         server.cancel(created.id);
         await expectLater(
           auth.approve(enrollment, attempt),
@@ -685,7 +758,8 @@ void main() {
         'integrity failure after HTTP 200 locks the attempt (Q2, Q9)',
         () async {
           server.createAttempt(invitation.id);
-          final attempt = (await auth.checkPending(enrollment))!;
+          final attempt =
+              (await auth.checkPending(enrollment, server.lastChallenge))!;
           server.mutateResponse =
               (path, body) => body..['authAttemptResult'] = 'DENIED';
           await expectLater(
@@ -700,7 +774,8 @@ void main() {
         'signing failure sends nothing and keeps the attempt open',
         () async {
           server.createAttempt(invitation.id);
-          final attempt = (await auth.checkPending(enrollment))!;
+          final attempt =
+              (await auth.checkPending(enrollment, server.lastChallenge))!;
           await keys.deleteKeyPair(enrollment.deviceKeyAlias);
           await expectLater(
             auth.approve(enrollment, attempt),
@@ -715,10 +790,12 @@ void main() {
         'a newer attempt is not blocked by the lock of an older one (Q13)',
         () async {
           server.createAttempt(invitation.id);
-          final older = (await auth.checkPending(enrollment))!;
+          final older =
+              (await auth.checkPending(enrollment, server.lastChallenge))!;
           await auth.deny(enrollment, older);
           server.createAttempt(invitation.id);
-          final newer = (await auth.checkPending(enrollment))!;
+          final newer =
+              (await auth.checkPending(enrollment, server.lastChallenge))!;
           expect(older.canDecide, isFalse);
           expect(newer.canDecide, isTrue);
           expect(
@@ -732,7 +809,8 @@ void main() {
     test('attempt of another enrollment is refused locally', () async {
       final other = await enroll(server.invite());
       server.createAttempt(invitation.id);
-      final attempt = (await auth.checkPending(enrollment))!;
+      final attempt =
+          (await auth.checkPending(enrollment, server.lastChallenge))!;
       await expectLater(
         auth.approve(other, attempt),
         throwsA(isA<EzkeyValidationException>()),
@@ -740,59 +818,22 @@ void main() {
     });
 
     group('challenge', () {
-      test(
-        'enrollment-level: missing code refused locally, nothing sent',
-        () async {
-          final strict = server.invite(authAttemptChallengeRequired: true);
-          final strictEnrollment = await enroll(strict);
-          server.createAttempt(strict.id);
-          final attempt = (await auth.checkPending(strictEnrollment))!;
-          expect(attempt.challengeRequired, isTrue);
-          final before = server.countRequests(AuthApiPaths.respond);
-          await expectLater(
-            auth.approve(strictEnrollment, attempt),
-            throwsA(isA<EzkeyValidationException>()),
-          );
-          expect(server.countRequests(AuthApiPaths.respond), before);
-        },
-      );
-
-      test(
-        'wrong code -> FAILED (attempt invalid); right code -> APPROVED',
-        () async {
-          final created = server.createAttempt(
-            invitation.id,
-            challengeRequested: true,
-          );
-          final attempt = (await auth.checkPending(enrollment))!;
-          final failed = await auth.approve(
-            enrollment,
-            attempt,
-            challengeResponse: created.challenge + 1,
-          );
-          expect(failed.result, AuthAttemptResult.failed);
-          expect(created.state, 'INVALID');
-
-          final retry = server.createAttempt(
-            invitation.id,
-            challengeRequested: true,
-          );
-          final ok = await auth.approve(
-            enrollment,
-            (await auth.checkPending(enrollment))!,
-            challengeResponse: retry.challenge,
-          );
-          expect(ok.result, AuthAttemptResult.approved);
-          expect(
-            server.requestBodies.last['authAttemptChallengeResponse'],
-            retry.challenge,
-          );
-        },
-      );
+      test('approve sends the code that selected the attempt', () async {
+        final created = server.createAttempt(invitation.id);
+        final attempt =
+            (await auth.checkPending(enrollment, server.lastChallenge))!;
+        final ok = await auth.approve(enrollment, attempt);
+        expect(ok.result, AuthAttemptResult.approved);
+        expect(
+          server.requestBodies.last['authAttemptChallengeResponse'],
+          created.challenge,
+        );
+      });
 
       test('deny needs no code and never sends one', () async {
-        server.createAttempt(invitation.id, challengeRequested: true);
-        final attempt = (await auth.checkPending(enrollment))!;
+        server.createAttempt(invitation.id);
+        final attempt =
+            (await auth.checkPending(enrollment, server.lastChallenge))!;
         final outcome = await auth.deny(enrollment, attempt);
         expect(outcome.result, AuthAttemptResult.denied);
         expect(
@@ -805,7 +846,8 @@ void main() {
     group('cancel, supersede, expiry', () {
       test('cancel after claim -> state conflict', () async {
         final created = server.createAttempt(invitation.id);
-        final attempt = (await auth.checkPending(enrollment))!;
+        final attempt =
+            (await auth.checkPending(enrollment, server.lastChallenge))!;
         server.cancel(created.id);
         await expectLater(
           auth.approve(enrollment, attempt),
@@ -816,25 +858,36 @@ void main() {
       test('cancel before claim -> nothing pending', () async {
         final created = server.createAttempt(invitation.id);
         server.cancel(created.id);
-        expect(await auth.checkPending(enrollment), isNull);
+        expect(
+          await auth.checkPending(enrollment, server.lastChallenge),
+          isNull,
+        );
       });
 
       test('newer attempt supersedes an older claimed one', () async {
         server.createAttempt(invitation.id);
-        final older = (await auth.checkPending(enrollment))!;
+        final older =
+            (await auth.checkPending(enrollment, server.lastChallenge))!;
         final newer = server.createAttempt(invitation.id);
         await expectLater(
           auth.approve(enrollment, older),
           _api(EzkeyProblemKind.authAttemptStateConflict),
         );
-        expect((await auth.checkPending(enrollment))!.authAttemptId, newer.id);
+        expect(
+          (await auth.checkPending(
+            enrollment,
+            server.lastChallenge,
+          ))!.authAttemptId,
+          newer.id,
+        );
       });
 
       test(
         'expired attempt -> auth-attempt-expired; local advisory bound',
         () async {
           server.createAttempt(invitation.id, ttl: const Duration(seconds: 15));
-          final attempt = (await auth.checkPending(enrollment))!;
+          final attempt =
+              (await auth.checkPending(enrollment, server.lastChallenge))!;
           expect(attempt.isCertainlyExpired(server.now), isFalse);
           expect(
             attempt.latestPossibleExpiry,
@@ -868,7 +921,10 @@ void main() {
       test('expired attempt is not delivered', () async {
         server.createAttempt(invitation.id, ttl: const Duration(seconds: 15));
         server.now = server.now.add(const Duration(seconds: 20));
-        expect(await auth.checkPending(enrollment), isNull);
+        expect(
+          await auth.checkPending(enrollment, server.lastChallenge),
+          isNull,
+        );
       });
     });
 
@@ -885,6 +941,7 @@ void main() {
         );
         final attempt = await realClockAuth.pollPending(
           enrollment,
+          server.nextChallenge,
           interval: const Duration(milliseconds: 10),
           timeout: const Duration(seconds: 5),
         );
@@ -899,6 +956,7 @@ void main() {
         );
         final attempt = await realClockAuth.pollPending(
           enrollment,
+          server.nextChallenge,
           interval: const Duration(milliseconds: 10),
           timeout: const Duration(milliseconds: 60),
         );
@@ -924,6 +982,7 @@ void main() {
           );
           final attempt = await flakyAuth.pollPending(
             enrollment,
+            server.lastChallenge,
             interval: const Duration(milliseconds: 5),
             timeout: const Duration(seconds: 5),
           );
@@ -938,6 +997,7 @@ void main() {
           await expectLater(
             flakyAuth.pollPending(
               enrollment,
+              server.nextChallenge,
               interval: const Duration(milliseconds: 5),
             ),
             _api(EzkeyProblemKind.authAttemptBindingFailed),
@@ -945,38 +1005,36 @@ void main() {
         },
       );
 
-      test('watchPending yields attempts until cancelled', () async {
-        final realClockAuth = EzkeyAuthenticator(
-          keyStore: keys,
-          enrollmentStore: store,
-          httpClient: server.client,
-        );
-        final first = server.createAttempt(invitation.id);
-        final received = <int>[];
-        final done = Completer<void>();
-        final subscription = realClockAuth
-            .watchPending(
-              enrollment,
-              interval: const Duration(milliseconds: 10),
-            )
-            .listen((attempt) {
-              received.add(attempt.authAttemptId);
-              if (received.length == 1) {
-                server.createAttempt(invitation.id);
-              } else {
-                done.complete();
-              }
-            });
-        await done.future.timeout(const Duration(seconds: 5));
-        await subscription.cancel();
-        expect(received.first, first.id);
-        expect(received, hasLength(2));
-      });
+      test(
+        'watchPending yields the matching attempt until cancelled',
+        () async {
+          final realClockAuth = EzkeyAuthenticator(
+            keyStore: keys,
+            enrollmentStore: store,
+            httpClient: server.client,
+          );
+          final first = server.createAttempt(invitation.id);
+          final done = Completer<int>();
+          final subscription = realClockAuth
+              .watchPending(
+                enrollment,
+                first.challenge,
+                interval: const Duration(milliseconds: 10),
+              )
+              .listen((attempt) => done.complete(attempt.authAttemptId));
+          final received = await done.future.timeout(
+            const Duration(seconds: 5),
+          );
+          await subscription.cancel();
+          expect(received, first.id);
+        },
+      );
     });
 
     test('nothing secret leaks through toString', () async {
       final created = server.createAttempt(invitation.id);
-      final attempt = (await auth.checkPending(enrollment))!;
+      final attempt =
+          (await auth.checkPending(enrollment, server.lastChallenge))!;
       final rendered = <String>[
         '$enrollment',
         '$attempt',

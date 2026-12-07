@@ -284,7 +284,7 @@ class PendingAuthAttempt {
     required this.enrollmentLocalId,
     required this.authAttemptId,
     required this.authAttemptProofToken,
-    required this.challengeRequired,
+    required this.challengeCode,
     required this.receivedAt,
   });
 
@@ -294,9 +294,9 @@ class PendingAuthAttempt {
   /// Secret per-attempt token; signed on respond. Never log or display it.
   final String authAttemptProofToken;
 
-  /// When `true`, the integrating application is displaying a numeric code to the user, and the
-  /// user must type it into the authenticator before approving.
-  final bool challengeRequired;
+  /// The code the person typed to select this attempt. It goes back with an approval (a denial
+  /// sends none). Never log it.
+  final int challengeCode;
 
   /// Local clock time when the attempt was claimed.
   final DateTime receivedAt;
@@ -318,8 +318,7 @@ class PendingAuthAttempt {
   bool get canDecide => _decisionState == AuthAttemptDecisionState.open;
 
   @override
-  String toString() =>
-      'PendingAuthAttempt(authAttemptId: $authAttemptId, challengeRequired: $challengeRequired)';
+  String toString() => 'PendingAuthAttempt(authAttemptId: $authAttemptId)';
 }
 
 /// Server outcome of a respond call (as signed by the integration).

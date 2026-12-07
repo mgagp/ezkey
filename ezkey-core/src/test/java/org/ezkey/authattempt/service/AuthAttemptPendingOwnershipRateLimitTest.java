@@ -31,6 +31,7 @@ import org.ezkey.authattempt.domain.entity.AuthAttempt;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
+import org.ezkey.exception.NoPendingAuthAttemptException;
 import org.ezkey.exception.auth.AuthAttemptRequestFailedException;
 import org.ezkey.exception.auth.AuthPendingRateLimitExceededException;
 import org.ezkey.signature.SignatureService;
@@ -107,7 +108,7 @@ class AuthAttemptPendingOwnershipRateLimitTest {
     verify(signatureService, never()).validateSignature(any(), any(), any());
     verify(ownershipRateLimiter, never()).getIfAvailable();
     verify(authAttemptRepository, never())
-        .findAndLockMostRecentValidByEnrollmentIdAndStatus(any(), any(), any());
+        .findAndLockLiveByEnrollmentIdAndStatusAndChallenge(any(), any(), any(), any());
   }
 
   @Test
@@ -136,8 +137,8 @@ class AuthAttemptPendingOwnershipRateLimitTest {
         .thenReturn(Optional.of(enrollment));
     when(signatureService.validateSignature(any(), any(), eq("device-pk"))).thenReturn(true);
     when(authAttemptRepository.existsByDeviceProofTokenHash(any())).thenReturn(false);
-    when(authAttemptRepository.findAndLockMostRecentValidByEnrollmentIdAndStatus(
-            eq(42), eq(AuthAttemptStatus.PENDING.name()), any()))
+    when(authAttemptRepository.findAndLockLiveByEnrollmentIdAndStatusAndChallenge(
+            eq(42), eq(AuthAttemptStatus.PENDING.name()), eq(42), any()))
         .thenReturn(Optional.of(attempt()));
     when(authAttemptRepository.save(any(AuthAttempt.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
@@ -173,8 +174,71 @@ class AuthAttemptPendingOwnershipRateLimitTest {
             assertThat(((AuthPendingRateLimitExceededException) ex).getRetryAfterSeconds())
                 .isEqualTo(45L));
     verify(authAttemptRepository, never())
-        .findAndLockMostRecentValidByEnrollmentIdAndStatus(any(), any(), any());
+        .findAndLockLiveByEnrollmentIdAndStatusAndChallenge(any(), any(), any(), any());
     verify(limiter).refundFailIpAfterOwnership("198.51.100.9");
+  }
+
+  @Test
+  @DisplayName(
+      "The device signature covers deviceProofToken|code and the response signs id and code")
+  void signedDataCarriesTheCode() {
+    Enrollment enrollment = enrollment();
+    when(enrollment.getIntegrationPrivateKey()).thenReturn("int-priv");
+    when(enrollment.getIntegrationPublicKey()).thenReturn("int-pub");
+    when(enrollmentRepository.findByEnrollmentProofTokenHashAndActive(any(), eq(true)))
+        .thenReturn(Optional.of(enrollment));
+    when(signatureService.validateSignature(eq("device-token|42"), any(), eq("device-pk")))
+        .thenReturn(true);
+    when(authAttemptRepository.existsByDeviceProofTokenHash(any())).thenReturn(false);
+    when(authAttemptRepository.findAndLockLiveByEnrollmentIdAndStatusAndChallenge(
+            eq(42), eq(AuthAttemptStatus.PENDING.name()), eq(42), any()))
+        .thenReturn(Optional.of(attempt()));
+    when(authAttemptRepository.save(any(AuthAttempt.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+    when(signatureService.signIntegrationPayload(eq("attempt-proof|7|42"), eq("int-priv")))
+        .thenReturn("signed");
+    when(signatureService.normalizeIntegrationPublicKeyToBase64("int-pub")).thenReturn("int-pub");
+    when(signatureService.verifyIntegrationSignature(any(), eq("signed"), eq("int-pub")))
+        .thenReturn(true);
+
+    AuthAttemptPendingResponse response = service.pending(request(), client());
+
+    assertThat(response.getAuthAttemptProofTokenSignedByIntegration()).isEqualTo("signed");
+  }
+
+  @Test
+  @DisplayName("No live attempt holds the typed code: no pending attempt, nothing claimed")
+  void noAttemptHoldsTheCode_answersNoPending() {
+    Enrollment enrollment = enrollment();
+    when(enrollmentRepository.findByEnrollmentProofTokenHashAndActive(any(), eq(true)))
+        .thenReturn(Optional.of(enrollment));
+    when(signatureService.validateSignature(any(), any(), eq("device-pk"))).thenReturn(true);
+    when(authAttemptRepository.existsByDeviceProofTokenHash(any())).thenReturn(false);
+    when(authAttemptRepository.findAndLockLiveByEnrollmentIdAndStatusAndChallenge(
+            eq(42), eq(AuthAttemptStatus.PENDING.name()), eq(42), any()))
+        .thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.pending(request(), client()))
+        .isInstanceOf(NoPendingAuthAttemptException.class);
+    verify(authAttemptRepository, never()).save(any(AuthAttempt.class));
+  }
+
+  @Test
+  @DisplayName("A missing or out-of-range code is refused before any signature check")
+  void missingOrOutOfRangeCode_isRefusedBeforeSignatureCheck() {
+    Enrollment enrollment = mock(Enrollment.class);
+    when(enrollment.getEnrollmentId()).thenReturn(42);
+    when(enrollmentRepository.findByEnrollmentProofTokenHashAndActive(any(), eq(true)))
+        .thenReturn(Optional.of(enrollment));
+
+    for (Integer bad : new Integer[] {null, 0, 9, -42, 1_000_000}) {
+      AuthAttemptPendingRequest request = request();
+      request.setAuthAttemptChallengeResponse(bad);
+      assertThatThrownBy(() -> service.pending(request, client()))
+          .isInstanceOf(AuthAttemptRequestFailedException.class)
+          .hasMessage("Authentication request failed");
+    }
+    verify(signatureService, never()).validateSignature(any(), any(), any());
   }
 
   private static AuthAttemptPendingRequest request() {
@@ -183,6 +247,7 @@ class AuthAttemptPendingOwnershipRateLimitTest {
     request.setEnrollmentProofToken("proof-token");
     request.setDeviceProofToken("device-token");
     request.setDeviceProofTokenSigned("device-sig");
+    request.setAuthAttemptChallengeResponse(42);
     return request;
   }
 
@@ -204,6 +269,7 @@ class AuthAttemptPendingOwnershipRateLimitTest {
     attempt.setCreatedAt(OffsetDateTime.parse("2026-11-13T12:00:00Z"));
     attempt.setAuthAttemptStatus(AuthAttemptStatus.PENDING);
     attempt.setAuthAttemptProofToken("attempt-proof");
+    attempt.setAuthAttemptChallenge(42);
     return attempt;
   }
 }

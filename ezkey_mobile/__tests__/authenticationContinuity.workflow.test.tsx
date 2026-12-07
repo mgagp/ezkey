@@ -129,7 +129,7 @@ const pendingAttempt = {
   authAttemptId: '42',
   authAttemptProofToken: 'attempt-token',
   authAttemptProofTokenSignedByIntegration: 'attempt-sig',
-  challengeRequired: false,
+  challengeCode: 42,
   integrationName: 'Acme',
   tenantName: 'ACME Corp',
   createdAt: '2026-08-18T12:00:00.000Z',
@@ -198,12 +198,21 @@ describe('authentication continuity (pending linked to respond)', () => {
       detailTree = renderer.create(<EnrollmentDetailScreen {...detailProps} />);
     });
 
-    const checkPending = detailTree!.root.find(
-      node => node.props.testID === 'ezkey.e2e.enrollmentDetail.checkPending',
-    );
+    const byId = (id: string) => detailTree!.root.find(node => node.props.testID === id);
     await renderer.act(async () => {
-      await checkPending.props.onPress();
+      byId('ezkey.e2e.enrollmentDetail.checkPending').props.onPress();
     });
+    await renderer.act(async () => {
+      byId('ezkey.e2e.enrollmentDetail.codeInput').props.onChangeText('42');
+    });
+    await renderer.act(async () => {
+      await byId('ezkey.e2e.enrollmentDetail.codeContinue').props.onPress();
+    });
+    expect(mockClaimPendingAttempt).toHaveBeenCalledWith(
+      expect.anything(),
+      42,
+      expect.anything(),
+    );
 
     expect(detailNavigation.navigate).toHaveBeenCalledWith('PendingAuth', {
       enrollmentId,
@@ -352,8 +361,8 @@ describe('authentication continuity (pending linked to respond)', () => {
     });
   });
 
-  it('keeps Approve disabled until the 2-digit challenge is complete, then approves in one press (#1082)', async () => {
-    const challengeAttempt = {...pendingAttempt, challengeRequired: true};
+  it('echoes the typed code and approves in one press with that code (#1651)', async () => {
+    const challengeAttempt = pendingAttempt;
     const pendingNavigation = {
       navigate: jest.fn(),
       goBack: jest.fn(),
@@ -382,23 +391,17 @@ describe('authentication continuity (pending linked to respond)', () => {
       pendingTree!.root.find(node => node.props.testID === 'ezkey.e2e.pendingAuth.approve');
     const findDeny = () =>
       pendingTree!.root.find(node => node.props.testID === 'ezkey.e2e.pendingAuth.deny');
-    const typeChallenge = async (text: string) => {
-      const input = pendingTree!.root.find(
+    const echo = pendingTree!.root.find(
+      node => node.props.testID === 'ezkey.e2e.pendingAuth.codeEcho',
+    );
+    expect(echo).toBeDefined();
+    expect(
+      pendingTree!.root.findAll(
         node => node.props.keyboardType === 'number-pad' && node.props.onChangeText != null,
-      );
-      await renderer.act(async () => {
-        input.props.onChangeText(text);
-      });
-    };
-
-    expect(findApprove().props.disabled).toBe(true);
-    expect(findDeny().props.disabled).toBe(false);
-
-    await typeChallenge('4');
-    expect(findApprove().props.disabled).toBe(true);
-
-    await typeChallenge('42');
+      ),
+    ).toHaveLength(0);
     expect(findApprove().props.disabled).toBe(false);
+    expect(findDeny().props.disabled).toBe(false);
 
     await renderer.act(async () => {
       await findApprove().props.onPress();
@@ -408,7 +411,7 @@ describe('authentication continuity (pending linked to respond)', () => {
     expect(mockAuthAttemptsApi.respond).toHaveBeenCalledWith(
       expect.objectContaining({
         authAttemptAccepted: true,
-        authAttemptChallengeResponse: '42',
+        authAttemptChallengeResponse: 42,
       }),
       'https://auth.example.com',
     );

@@ -50,12 +50,6 @@ export const env = {
   apiBaseUrl: resolvedApiBaseUrl(),
   requestTimeoutMs: parseNumber(Config.EZKEY_REQUEST_TIMEOUT, fallbackTimeoutMs),
   /**
-   * When true, the Pending authentication error screen shows the technical "Debug (for support)"
-   * panel (payload/signature hashes, etc.). Default false — set EZKEY_PENDING_AUTH_DEBUG_PANEL in
-   * .env and rebuild native app to enable (react-native-config).
-   */
-  pendingAuthDebugPanel: parseBool(Config.EZKEY_PENDING_AUTH_DEBUG_PANEL, false),
-  /**
    * When true, logs ISO-timestamped steps for the pending-auth **respond** path (Maestro / device
    * diagnosis). Prefix {@code [PendingAuthRespond]}. Default false — set EZKEY_PENDING_AUTH_FLOW_TRACE
    * in .env and rebuild the native app (react-native-config). Does not log challenge digits or tokens.

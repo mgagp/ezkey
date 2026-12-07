@@ -137,7 +137,6 @@ class AuthApiDtoToStringMaskingTest {
   @DisplayName("Known non-secret names/suffixes are excluded after marker match")
   void knownNonSecretsAreExcluded() {
     assertThat(isSecretFieldName("integrationPublicKey")).isFalse();
-    assertThat(isSecretFieldName("authAttemptChallengeRequired")).isFalse();
     assertThat(isSecretFieldName("devicePrivateKeyStorageTier")).isFalse();
     assertThat(isSecretFieldName("integrationKeyAlgorithm")).isFalse();
     assertThat(isSecretFieldName("signedAt")).isFalse();

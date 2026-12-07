@@ -186,7 +186,7 @@ public final class PeerGlobalAdminHelper {
 
     String deviceProofToken = cryptoApiClient.generateProofToken();
     String deviceProofTokenSigned =
-        cryptoApiClient.signData(deviceProofToken, keyPair.privateKey());
+        cryptoApiClient.signData(deviceProofToken + "|" + challengeCode, keyPair.privateKey());
 
     RestAssuredTestConfig.configureForAuthApi(dockerStackConfig);
 
@@ -195,6 +195,7 @@ public final class PeerGlobalAdminHelper {
     pendingRequest.put("enrollmentProofToken", deviceCredentials.enrollmentProofToken());
     pendingRequest.put("deviceProofToken", deviceProofToken);
     pendingRequest.put("deviceProofTokenSigned", deviceProofTokenSigned);
+    pendingRequest.put("authAttemptChallengeResponse", challengeCode);
 
     Response pendingResponse =
         given()

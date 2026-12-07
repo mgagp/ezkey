@@ -66,8 +66,8 @@ all of them. You never assemble these strings yourself.
 | Verify (device) | `enrollmentProofToken\|enrollmentId\|enrollmentChallenge\|devicePublicKey` | device |
 | Verify result | `enrollmentProofToken\|enrollmentId\|VERIFIED\|enrollmentVerifyMessage` | integration |
 | Instance info | `enrollmentProofToken\|enrollmentId\|INSTANCE_INFO\|authApiPublicBaseUrl\|instanceName\|instanceDescription\|aboutUrl` | integration |
-| Pending (device) | the raw `deviceProofToken` string | device |
-| Pending (server) | `authAttemptProofToken\|challengeRequired\|\|` (two reserved empty segments) | integration |
+| Pending (device) | `deviceProofToken\|code` (the code the person typed, decimal) | device |
+| Pending (server) | `authAttemptProofToken\|authAttemptId\|code` | integration |
 | Respond (device) | `authAttemptProofToken\|accepted` | device |
 | Respond result | `authAttemptProofToken\|authAttemptId\|result\|authAttemptMessage` | integration |
 
@@ -122,8 +122,8 @@ Integrating app          Integration API        Auth API                 Phone (
   |-- create attempt -->| (ttlSeconds 15..120, optional title/message)
   |<- id, challenge, expiresAt                  |                              |
   |  shows the challenge code to the user       |                              |
-  |-- wait (long poll) >|                       |<-- POST /auth-attempts/pending (signed fresh device proof token)
-  |                     |                       |--- 200 attempt (signed) / 204 none ------>|
+  |-- wait (long poll) >|                       |<-- POST /auth-attempts/pending (typed code, signed token|code)
+  |                     |                       |--- 200 attempt (signed) / 204 no match -->|
   |                     |                       |                              | verify signature, show prompt
   |                     |                       |<-- POST /auth-attempts/respond (accepted, signed, [challenge])
   |                     |                       |--- 200 result (signed) ----------------->| verify signature
@@ -145,9 +145,10 @@ Server rules:
   simply sees nothing (204). After the claim, respond returns 409 `auth-attempt-state-conflict`,
   the same answer as "superseded" or "already answered". All three are final: show "This request
   is no longer active".
-- **Challenge.** When `challengeRequired` is true, approving requires the number the integrating
-  application displays. A wrong number makes the server return a signed `FAILED` and
-  invalidates the attempt (the application sees `INVALID`). Denying never needs the number.
+- **Code.** Every attempt carries a code, displayed by the integrating application. The person types
+  it into the authenticator and it selects the attempt: `checkPending(enrollment, code)` returns the
+  live attempt of the enrollment that holds it, or `null`. Approving sends the same code back;
+  denying sends none.
 - Respond results: `APPROVED`, `DENIED`, `FAILED`, `EXPIRED`.
 
 ---
@@ -180,10 +181,10 @@ final authenticator = EzkeyAuthenticator(
 | `enroll(code, {required enrollmentChallenge, authApiBaseUrlOverride})` | `bindEnrollment` + `completeEnrollment`. | same |
 | `fetchInstanceInfo(enrollment)` → `EzkeyInstanceInfo` | Signed installation branding (`instanceName`, `instanceDescription`, `aboutUrl`, `authApiPublicBaseUrl`). | integrity `instanceInfoSignature`, `instanceInfoConsistency` |
 | `listEnrollments()` / `forget(enrollment)` | Local list / local delete (record + key). There is no server-side unenroll endpoint for the device. | — |
-| `checkPending(enrollment)` → `PendingAuthAttempt?` | One `pending` call with a fresh signed device proof token. `null` means nothing pending. A non-null result is **claimed** (one-shot). | API `authAttemptBindingFailed` (enrollment revoked / bad proof); integrity `pendingSignature`; network |
-| `pollPending(enrollment, {interval: 2 s, timeout: 60 s})` | Repeats `checkPending` until an attempt arrives or the timeout passes (then `null`). Network errors are retried; other errors are thrown. | same |
-| `watchPending(enrollment, {interval})` → `Stream<PendingAuthAttempt>` | Polls while listened to; cancel the subscription to stop. | same |
-| `approve(enrollment, attempt, {int? challengeResponse})` → `AuthAttemptOutcome` | Signs and sends approve, under the attempt's decision lock (§3.2). Throws locally (sends nothing) if a challenge is required and missing, or if the attempt cannot be decided (`canDecide` is false). | `EzkeyRespondOutcomeUnknownException` (sent, outcome unknown); API `authAttemptStateConflict` / `authAttemptExpired` (`isAttemptNoLongerActionable`), `integrationSigningUnavailable` (retryable); integrity `respondSignature`, `respondConsistency` |
+| `checkPending(enrollment, code)` → `PendingAuthAttempt?` | One `pending` call with a fresh device proof token signed together with the typed `code` (2 to 6 digits; anything else throws locally). `null` means no live attempt carries the code. A non-null result is **claimed** (one-shot). | API `authAttemptBindingFailed` (enrollment revoked / bad proof); integrity `pendingSignature`; network |
+| `pollPending(enrollment, code, {interval: 2 s, timeout: 60 s})` | Repeats `checkPending` until an attempt arrives or the timeout passes (then `null`). Network errors are retried; other errors are thrown. | same |
+| `watchPending(enrollment, code, {interval})` → `Stream<PendingAuthAttempt>` | Polls while listened to; cancel the subscription to stop. | same |
+| `approve(enrollment, attempt)` → `AuthAttemptOutcome` | Signs and sends approve with the attempt's code, under the attempt's decision lock (§3.2). Throws locally (sends nothing) if the attempt cannot be decided (`canDecide` is false). | `EzkeyRespondOutcomeUnknownException` (sent, outcome unknown); API `authAttemptStateConflict` / `authAttemptExpired` (`isAttemptNoLongerActionable`), `integrationSigningUnavailable` (retryable); integrity `respondSignature`, `respondConsistency` |
 | `deny(enrollment, attempt)` → `AuthAttemptOutcome` | Signs and sends deny (also used for leave-as-deny). | same |
 
 `AuthAttemptOutcome.result` is an `AuthAttemptResult` (`approved`, `denied`, `failed`,
@@ -200,7 +201,7 @@ final authenticator = EzkeyAuthenticator(
 - `EzkeyEnrollment` is the persisted record: `toJson()` / `EzkeyEnrollment.fromJson(...)`,
   `localId` (`"<authApiBaseUrl>#<enrollmentId>"`), `deviceKeyAlias`, display metadata. It contains
   the enrollment proof token, so **store it as a secret**.
-- `PendingAuthAttempt` holds `authAttemptId`, `challengeRequired`, `receivedAt`,
+- `PendingAuthAttempt` holds `authAttemptId`, `challengeCode`, `receivedAt`,
   `latestPossibleExpiry`,
   `isCertainlyExpired(now)`, and the **decision lock** (client behaviour contract §2):
   `decisionState` (`AuthAttemptDecisionState.open` / `sending` / `locked`) and `canDecide`.
@@ -313,16 +314,17 @@ EncryptedSharedPreferences), keyed by `localId`. Never put records in plain
 3. **Challenge entry.** The user types the 6-digit enrollment code. Call
    `parseChallengeCode(text)`, then `completeEnrollment(bound, enrollmentChallenge: n)`. Warn
    before submitting: a wrong code invalidates the invitation.
-4. **Home / approvals.** Call `checkPending` on user action ("Check now"), when the app returns to
-   the foreground, or with `pollPending` / `watchPending` while an approvals screen is visible.
+4. **Home / approvals.** Ask for the code the person reads on the sign-in screen, then call
+   `checkPending(enrollment, code)` on that action, or `pollPending` / `watchPending` while a code
+   entry screen is visible.
    Do not poll forever in the background (battery, rate limits); the protocol has no push channel
    yet.
-5. **Prompt.** Show the integration name. If `challengeRequired`, show a numeric field: "Type the code
-   shown on your screen". Hide the prompt once `isCertainlyExpired(DateTime.now())`.
+5. **Prompt.** Show the integration name and the code the person typed (`challengeCode`), so the
+   card matches the sign-in screen. Hide the prompt once `isCertainlyExpired(DateTime.now())`.
 6. **Decide.** Call `approve(...)` or `deny(...)`.
    - `approved`: "Approved".
    - `denied`: "Denied".
-   - `failed`: "Wrong code. Start the login again on your computer".
+   - `failed`: "Start the login again on your computer".
    - `EzkeyApiException.isAttemptNoLongerActionable`: "This request is no longer active" or
      "expired" (`kind == authAttemptExpired`). Offer Back only, never Retry.
    - `EzkeyRespondOutcomeUnknownException`: the decision was **sent** but its outcome is
@@ -499,7 +501,7 @@ challenge is shown next to it. Bind returns `enrollmentId`.
 - **Trust on first use.** The integration key is pinned at bind. There is no out-of-band
   verification of it, and there is no SDK-side recovery if the server rotates it (re-enroll).
 - **Storage tier is self-reported** and not attested (no Android Key Attestation / App Attest).
-- **Empty polls do not consume the device proof token** server-side (only a claim persists it).
+- **Empty pulls do not consume the device proof token** server-side (only a claim persists it).
   The SDK uses a fresh token per call anyway.
 - **At-rest encryption (Tink keysets) is server-internal** and has no wire impact.
 - Not covered here: Flutter UI widgets, platform-channel key store implementations (sketched in

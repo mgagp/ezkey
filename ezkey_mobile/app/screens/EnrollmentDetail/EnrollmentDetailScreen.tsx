@@ -11,7 +11,7 @@
  */
 
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
-import {ActivityIndicator, Alert, Button, Text, TouchableOpacity, View} from 'react-native';
+import {ActivityIndicator, Alert, Button, Text, TextInput, TouchableOpacity, View} from 'react-native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useTranslation} from 'react-i18next';
 import {formatDateTime} from '../../utils/formatDateTime';
@@ -55,6 +55,11 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
   );
   const targetId = enrollmentId ?? selectedId;
   const [isCheckingPending, setIsCheckingPending] = useState(false);
+  // Code entry before the pull (#1651): the code the person reads on the initiating screen selects
+  // the attempt. Kept in component state only, then in navigation params; never stored.
+  const [isEnteringCode, setIsEnteringCode] = useState(false);
+  const [codeInput, setCodeInput] = useState('');
+  const codeReady = /^[1-9][0-9]{1,5}$/.test(codeInput);
   const [inlineFeedback, setInlineFeedback] = useState<string | undefined>();
   // Set when the last pending check got auth-attempt-binding-failed: the server no longer accepts
   // this local enrollment. Session-only (not persisted): the next successful check clears it.
@@ -120,7 +125,19 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
     [t],
   );
 
-  const handleCheckPending = useCallback(async () => {
+  const handleOpenCodeEntry = useCallback(() => {
+    setInlineFeedback(undefined);
+    setNoLongerActive(false);
+    setIsEnteringCode(true);
+  }, []);
+
+  const handleCancelCodeEntry = useCallback(() => {
+    setIsEnteringCode(false);
+    setCodeInput('');
+    setInlineFeedback(undefined);
+  }, []);
+
+  const handleCheckPending = useCallback(async (code: number) => {
     if (!enrollment || isCheckingPending) {
       return;
     }
@@ -139,10 +156,10 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
         console.warn('[EnrollmentDetail] Failed to persist last verification timestamp:', storageError);
       }
 
-      const result = await claimPendingAttempt(enrollment, {checkedAt});
+      const result = await claimPendingAttempt(enrollment, code, {checkedAt});
 
       if (result.kind === 'none') {
-        setInlineFeedback(t('pendingAuth.noPending'));
+        setInlineFeedback(t('pendingAuth.noMatch'));
         return;
       }
 
@@ -157,6 +174,8 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
         return;
       }
 
+      setIsEnteringCode(false);
+      setCodeInput('');
       navigation.navigate('PendingAuth', {
         enrollmentId,
         initialAttempt: result.attempt,
@@ -371,17 +390,58 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
         </>
       ) : null}
 
-      <TouchableOpacity
-        testID="ezkey.e2e.enrollmentDetail.checkPending"
-        style={[styles.primaryButton, isCheckingPending ? styles.disabledButton : undefined]}
-        onPress={handleCheckPending}
-        disabled={isCheckingPending}
-        accessibilityRole="button"
-        accessibilityState={{disabled: isCheckingPending, busy: isCheckingPending}}>
-        <Text style={styles.primaryLabel}>
-          {isCheckingPending ? t('enrollmentDetail.checkingPending') : t('enrollmentDetail.checkPending')}
-        </Text>
-      </TouchableOpacity>
+      {isEnteringCode ? (
+        <View style={styles.codePanel} testID="ezkey.e2e.enrollmentDetail.codePanel">
+          <Text style={styles.codeTitle}>{t('enrollmentDetail.enterCodeTitle')}</Text>
+          <TextInput
+            testID="ezkey.e2e.enrollmentDetail.codeInput"
+            style={styles.codeInput}
+            value={codeInput}
+            onChangeText={text => {
+              setInlineFeedback(undefined);
+              setCodeInput(text.replace(/[^0-9]/g, '').slice(0, 6));
+            }}
+            keyboardType="number-pad"
+            maxLength={6}
+            autoFocus
+            editable={!isCheckingPending}
+            accessibilityLabel={t('enrollmentDetail.enterCodeInput')}
+            accessibilityHint={t('enrollmentDetail.enterCodeHint')}
+          />
+          <Text style={styles.codeHint}>{t('enrollmentDetail.enterCodeHint')}</Text>
+          <TouchableOpacity
+            testID="ezkey.e2e.enrollmentDetail.codeContinue"
+            style={[
+              styles.primaryButton,
+              !codeReady || isCheckingPending ? styles.disabledButton : undefined,
+            ]}
+            onPress={() => handleCheckPending(Number(codeInput))}
+            disabled={!codeReady || isCheckingPending}
+            accessibilityRole="button"
+            accessibilityState={{disabled: !codeReady || isCheckingPending, busy: isCheckingPending}}>
+            <Text style={styles.primaryLabel}>
+              {isCheckingPending
+                ? t('enrollmentDetail.checkingPending')
+                : t('enrollmentDetail.enterCodeContinue')}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            testID="ezkey.e2e.enrollmentDetail.codeCancel"
+            onPress={handleCancelCodeEntry}
+            disabled={isCheckingPending}
+            accessibilityRole="button">
+            <Text style={styles.codeCancel}>{t('enrollmentDetail.enterCodeCancel')}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <TouchableOpacity
+          testID="ezkey.e2e.enrollmentDetail.checkPending"
+          style={styles.primaryButton}
+          onPress={handleOpenCodeEntry}
+          accessibilityRole="button">
+          <Text style={styles.primaryLabel}>{t('enrollmentDetail.checkPending')}</Text>
+        </TouchableOpacity>
+      )}
 
       {recentAuthResult ? (
         <View style={styles.recentActionCard}>
@@ -495,6 +555,42 @@ const useStyles = createThemedStyles(colors => ({
   },
   disabledButton: {
     opacity: 0.7,
+  },
+  codePanel: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.borderCard,
+    gap: 12,
+  },
+  codeTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  codeInput: {
+    borderWidth: 2,
+    borderColor: colors.borderFocus,
+    borderRadius: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    fontSize: 28,
+    fontWeight: '600',
+    letterSpacing: 6,
+    textAlign: 'center',
+    color: colors.textPrimary,
+  },
+  codeHint: {
+    fontSize: 13,
+    color: colors.textMuted,
+    lineHeight: 18,
+  },
+  codeCancel: {
+    fontSize: 15,
+    color: colors.textAccent,
+    textAlign: 'center',
+    paddingVertical: 8,
   },
   primaryLabel: {
     fontSize: 17,

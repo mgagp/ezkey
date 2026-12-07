@@ -1469,8 +1469,10 @@ code and to each case observed in the field, one at a time. Existing code is not
 - **Implementation status:** phase 1 (#1648, mandatory code on admin sign-in, blocking login
   removed), phase 2 (#1649, every attempt carries a code, optional flags removed) and phase 3
   (#1650, contextual authentication retired: fields, columns, DTOs, SDKs and documents; the v1
-  pending payload keeps two empty slots) implemented; phases 4 and 5 of #1646 pending (each phase
-  PR updates this line).
+  pending payload keeps two empty slots) implemented; phase 4 (#1651, re-cut 2026-12-06: the
+  flip of the pull, required code, one pending signature format, no v1) in its PR; phase 5 (#1652,
+  create side only: coexistence, cap, unique codes, `PendingAttemptPolicy` removed) pending (each
+  phase PR updates this line).
 
 ### Context
 
@@ -1517,6 +1519,17 @@ The code the person reads on the initiating screen **selects** the attempt.
    holding test data only; the worst case is re-enrolment, and `admin.community` has a recovery
    code. There is no per-phone gate, no migration ceremony, and the legacy code-less pull is not
    kept for transition.
+
+### Amendment 2026-12-06 (phase 4 re-cut)
+
+The additive phase 4 (both pull shapes, a version tag on the response string) existed only to keep
+released apps working. With no adopter and no history to carry (§7), it is replaced by the flip of
+the pull: `authAttemptChallengeResponse` is required on `POST /pending`, the device signs
+`<deviceProofToken>|<code>`, the integration signs one format,
+`<authAttemptProofToken>|<authAttemptId>|<code>` (no version tag, no `challengeRequired`, no reserved
+slots), and a request without the code is a validation `400`. `REPLACE` still runs until phase 5: a
+replaced victim's pull answers `204`, so the phone never serves the attacker's attempt. Phase 5 is
+the create side only. Variations weighed: [`TB-2026-12-02-code-selected-pull-and-coexistence`](backlog/TB-2026-12-02-code-selected-pull-and-coexistence.md) § Variations considered.
 
 ### Alternatives Considered
 

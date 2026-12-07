@@ -770,9 +770,16 @@
             "type": "string",
             "description": "Cryptographically signed device proof token",
             "example": "eyJhbGciOiJSUzI1NiJ9..."
+          },
+          "authAttemptChallengeResponse": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Challenge code typed by the person (2 to 6 digits). Selects the attempt; the device signs deviceProofToken|code",
+            "example": 42
           }
         },
         "required": [
+          "authAttemptChallengeResponse",
           "deviceProofToken",
           "deviceProofTokenSigned",
           "enrollmentId",
@@ -798,15 +805,9 @@
             "type": "string",
             "description": "Integration-signed authentication proof token for integrity",
             "example": "eyJhbGciOiJSUzI1NiJ9..."
-          },
-          "authAttemptChallengeRequired": {
-            "type": "boolean",
-            "description": "Whether additional challenge validation is required",
-            "example": true
           }
         },
         "required": [
-          "authAttemptChallengeRequired",
           "authAttemptId",
           "authAttemptProofToken",
           "authAttemptProofTokenSignedByIntegration"

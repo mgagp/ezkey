@@ -157,74 +157,78 @@ stateDiagram-v2
 
 ---
 
-## 2. Enrollment Detail → claim pending
+## 2. Enrollment Detail → enter code → claim pending
 
-**Owner code:** `EnrollmentDetailScreen.tsx` (`handleCheckPending`), shared
+**Owner code:** `EnrollmentDetailScreen.tsx` (`handleOpenCodeEntry`, `handleCheckPending(code)`), shared
 `claimPendingAttempt.ts`.
 
-Pull model: **no background polling**. User must tap **Check pending** (or Check again on
-Pending Auth).
+Pull model: **no background polling**. The code the person reads on the initiating screen selects the
+attempt (ADR-0021, #1651): the user taps **Check pending**, types the code (2 to 6 digits), and
+**Continue** pulls the attempt of this enrollment that carries it. There is no code-less pull.
 
 ### States (Detail)
 
 | State | Recognition | Notes |
 | --- | --- | --- |
-| `DetailIdle` | Enrollment loaded, not checking | Shows identity + Check pending |
-| `DetailChecking` | `isCheckingPending` | Button busy |
-| `DetailFeedback` | `inlineFeedback` set | No pending / fail-closed / network message |
+| `DetailIdle` | Enrollment loaded, not checking, not entering | Shows identity + Check pending |
+| `EnterCode` | `isEnteringCode` | Code field (number pad), Continue (enabled for 2 to 6 digits), Cancel |
+| `DetailChecking` | `isCheckingPending` | Continue busy |
+| `DetailFeedback` | `inlineFeedback` set | No sign-in request matches this code / fail-closed / network message |
 | `DetailUnusable` | Broken enrollment (MOB-015) | No Check pending |
 
 ### Transitions
 
 | Event | From | To | Guard | Effect |
 | --- | --- | --- | --- | --- |
-| Check pending | `DetailIdle` | `DetailChecking` | Enrollment present; `!isCheckingPending` (L104–106) | Persist last-checked timestamp (best-effort); `claimPendingAttempt` |
-| Claim `none` | `DetailChecking` | `DetailFeedback` | HTTP empty / 204 | Stay on Detail; “no pending” |
+| Check pending | `DetailIdle` | `EnterCode` | Enrollment present | Show the code step; clears feedback |
+| Cancel | `EnterCode` | `DetailIdle` | `!isCheckingPending` | Clears the typed code |
+| Continue | `EnterCode` | `DetailChecking` | Code is 2 to 6 digits, no leading zero; `!isCheckingPending` | Persist last-checked timestamp (best-effort); `claimPendingAttempt(enrollment, code)` |
+| Claim `none` | `DetailChecking` | `DetailFeedback` | HTTP empty / 204: no live attempt of this enrollment carries the code | Stay on Detail; “No sign-in request matches this code” (wrong code and no attempt look the same on purpose) |
 | Claim `fail_closed` | `DetailChecking` | `DetailFeedback` | Missing key / bad sig / malformed | **Decided ([#834](https://github.com/mgagp/ezkey/issues/834) Question 4):** stay; do not show the request. Row may stay `READ` until server expiry. No unsigned refusal, no release protocol, no audit event until a real incident. Calm copy, no signature jargon. |
-| Claim `attempt` | `DetailChecking` | navigate `PendingAuth` | Signature verified | Pass `initialAttempt` in route params (L139–142) |
+| Claim `attempt` | `DetailChecking` | navigate `PendingAuth` | Signature verified | Pass `initialAttempt` (it carries the typed code) in route params; the typed code is cleared from the Detail state |
 | Network/crypto throw | `DetailChecking` | `DetailFeedback` | — | `extractErrorMessage` |
-| Double tap Check | `DetailChecking` | same | `isCheckingPending` | Early return (L104–106) |
+| Double tap Continue | `DetailChecking` | same | `isCheckingPending` | Early return |
 
 ### Claim sub-machine (`claimPendingAttempt`)
 
 | Step | Effect |
 | --- | --- |
 | `start` → `after_ensure` | `requireEnrollmentKeyPair` |
-| Mint + sign proof | Fresh `deviceProofToken` + device signature |
+| Mint + sign proof | Fresh `deviceProofToken`; the device signs `deviceProofToken|code` |
 | `POST …/auth-attempts/pending` | Auth API claim (server `PENDING`→`READ` on success) |
 | Empty body | `{ kind: 'none' }` |
-| Verify integration sig | Fail-closed on missing key / invalid sig / malformed |
+| Verify integration sig | Over `proofToken|authAttemptId|code`; fail-closed on missing key / invalid sig / malformed |
 | Success | `{ kind: 'attempt', attempt }` — **no `expiresAt` stored locally** (decided: countdown stays on the integrating application; [#834](https://github.com/mgagp/ezkey/issues/834) Question 1) |
 
 ```mermaid
 stateDiagram-v2
   [*] --> DetailIdle
-  DetailIdle --> DetailChecking: Check pending
+  DetailIdle --> EnterCode: Check pending
+  EnterCode --> DetailIdle: Cancel
+  EnterCode --> DetailChecking: Continue (code typed)
   DetailChecking --> DetailFeedback: none / fail_closed / error
-  DetailChecking --> PendingAuthScreen: attempt claimed
-  DetailFeedback --> DetailChecking: Check pending again
+  DetailChecking --> PendingAuthScreen: attempt selected by the code
+  DetailFeedback --> EnterCode: Check pending again
   DetailUnusable --> [*]: remove / back
 ```
 
 ---
 
-## 3. Pending Auth FSM (load → decide → leave)
+## 3. Pending Auth FSM (decide → leave)
 
 **Owner code:** `usePendingAuth.ts`, `PendingAuthScreen.tsx` (post-#833 leave listener).
 
 ### UI / hook states (descriptive)
 
-Implementation today is scattered React state + refs (`attempt`, `loading`, `isProcessing`,
+Implementation today is scattered React state + refs (`attempt`, `isProcessing`,
 `globalError`, `respondInFlightRef`, `serverDecisionAttemptIdRef`) — not a single FSM object.
 
 | State | Recognition | User sees |
 | --- | --- | --- |
 | `EnrollmentLoading` | `isEnrollmentLoading` | Spinner |
-| `LoadingPending` | `loading` | Spinner “Contacting Auth API…” |
-| `Empty` | `showEmptyState` | No pending + Check again |
-| `GlobalError` | `globalError` set; retryable | Error + Try again (+ optional debug panel) |
+| `GlobalError` | `globalError` set; retryable | Error + Try again (keeps the loaded attempt) |
 | `NoLongerActive` | **Decided** ([#834](https://github.com/mgagp/ezkey/issues/834) Question 8; wire [#844](https://github.com/mgagp/ezkey/issues/844) m1 / #833; amended #895) | One sentence: the request is no longer active (or distinct “expired” copy). **Back only**, not Try again. **409** `auth-attempt-state-conflict` covers not-found, still `PENDING`, cancelled, already decided, superseded. **409** `auth-attempt-expired` covers wall-clock expiry after ownership proof (#895). |
-| `Ready` | `attempt` set, `!isProcessing` | Request card; Approve / Deny; leave-declines hint (Q5); optional 2-digit challenge. With a challenge, Approve is disabled until 2 digits (#1082) |
+| `Ready` | `attempt` set, `!isProcessing` | Request card with `Code N` echo; Approve / Deny; leave-declines hint (Q5). The screen is entered only with the attempt the typed code selected; Approve sends that code, Deny none |
 | `Responding` | `isProcessing` / `respondInFlightRef` | Buttons disabled; “Sending…” on approve |
 | `UncertainDecision` | **Decided** ([#834](https://github.com/mgagp/ezkey/issues/834) Question 10); **delivered on #833** | After `respond` HTTP was sent: timeout / transport / undecidable. Catalog: result uncertain; check the sign-in where it was started; not a failure; Back only; lock `authAttemptId` (blocks leave-as-deny and a second decision). No idempotent respond. |
 | `SigningUnavailable` | HTTP **503** `integration-signing-unavailable` (#844) | Local catalog; **retryable**. A retry **may** then return terminal **409** (for example wrong challenge already committed `INVALID` before signing failed). Not a Q8/Q10 Back-only state by itself. |
@@ -237,21 +241,18 @@ Internal refs (#833):
 | `serverDecisionAttemptIdRef` | After Auth API `respond` returns HTTP 200 (before local result-signature checks); also on non-retryable 409 and on Q10 UncertainDecision after HTTP started | Skip leave-as-deny and further respond (`hasSubmittedServerDecision`) when the stored id equals the current attempt. Means a respond exchange **completed or became undecidable at HTTP layer**; outcome may be `APPROVED`, `DENIED`, business **`FAILED`**, conflict, or uncertain — not “APPROVED committed.” **Delivered** per `authAttemptId` (Q13 / #833). |
 | `respondInFlightRef` | Synchronously at start of `handleRespond`, cleared in `finally` | Block leave-as-deny racing an in-flight approve (`isRespondInFlight`) |
 
-### Auto-load on mount
+### Entry
 
-| Condition | Behavior | Citation (#833 / main same idea) |
-| --- | --- | --- |
-| `initialAttempt` present | Skip auto `loadPendingAttempt`; mark enrollment id in `autoLoadEnrollmentRef` | usePendingAuth auto-load effect |
-| No `initialAttempt` | Load once per enrollment id | Same |
-| Re-entry same enrollment | `autoLoadEnrollmentRef` prevents duplicate auto-load | L353–357 |
+`initialAttempt` is required in the route params: the screen never pulls by itself (it has no code to
+send). There is no self-load, empty state or debug panel.
 
 ### Approve / Deny (`handleRespond`)
 
 | Event | Guard | Effect |
 | --- | --- | --- |
 | Approve / Deny press | `enrollment`, `attempt`, `!hasSubmittedServerDecision()`, `!respondInFlightRef` | Else skip (duplicate / in-flight / locked id). Buttons also `disabled={isProcessing}` (UI only). |
-| Approve only | If `challengeRequired`, challenge length === 2 (`AUTH_CHALLENGE_LENGTH`) | Else form error; no API. The screen also disables Approve until the length is met (#1082); the hook guard stays as the backstop |
-| Deny | Challenge **not** required locally; server also skips challenge on reject | Same `respond` path with `accepted=false` |
+| Approve | The code that selected the attempt (`attempt.challengeCode`) goes in `authAttemptChallengeResponse` | No second entry |
+| Deny | No code sent (#1466) | Same `respond` path with `accepted=false` |
 | Protected mode | `requiresProtectedApproval` (enrollment policy **or** device preference) | **Decided ([#834](https://github.com/mgagp/ezkey/issues/834) Question 11):** biometric or device credential on **Approve only**, then `signForRespond`. Deny and leave-as-deny **SHOULD** sign without that prompt (**not yet shipped in the app code** — Deny may still prompt). |
 | HTTP `respond` 200 | — | Set `serverDecisionAttemptIdRef` **before** the result-signature check (**decided**, [#834](https://github.com/mgagp/ezkey/issues/834) Question 2); on success `setRecentAuthResult` + navigate. Body outcome may be `APPROVED` / `DENIED` / **`FAILED`**. |
 | Timeout / transport cut after send (no HTTP response) | — | **`UncertainDecision` (Q10):** lock id; Back only; no leave-as-deny. HTTP **400**/**429** with a body keep catalog retryability (not UncertainDecision). Pre-send failures (e.g. biometric cancel) stay retryable without lock. **503** `integration-signing-unavailable` stays catalog-retryable (#844); a retry may return terminal **409**. Try again dismisses error and keeps the loaded attempt (does not re-claim pending → empty). Ambiguous other **5xx** after send: contract **SHOULD** treat as UNKNOWN (extension of Q10; not yet locked in app/SDK). |
@@ -317,13 +318,8 @@ line stays readable.
 ```mermaid
 stateDiagram-v2
   [*] --> EnrollmentLoading
-  EnrollmentLoading --> LoadingPending: no initialAttempt
-  EnrollmentLoading --> Ready: initialAttempt
-  LoadingPending --> Empty: none
-  LoadingPending --> GlobalError: fail_closed / network
-  LoadingPending --> Ready: attempt
-  Empty --> LoadingPending: Check again
-  GlobalError --> LoadingPending: Try again
+  EnrollmentLoading --> Ready: initialAttempt (selected by the typed code)
+  GlobalError --> Ready: Try again (retryable respond error)
   Ready --> Responding: Approve / Deny / Leave-as-deny
   Responding --> Completed: result sig OK (APPROVED/DENIED)
   Responding --> GlobalError: FAILED body / result sig fail
@@ -332,7 +328,6 @@ stateDiagram-v2
   Responding --> NoLongerActive: 409 cancel/expiry/conflict
   NoLongerActive --> [*]: Back only
   Completed --> [*]
-  Ready --> [*]: leave without attempt\n(empty/fail-closed path)
   note right of Responding
     respondInFlightRef sync
     serverDecisionAttemptIdRef after HTTP 200 / Q10 / 409
@@ -342,7 +337,7 @@ stateDiagram-v2
 
 ### User stories (pending auth)
 
-1. **Approve:** As a user, I open Check pending, see the request context, enter the 2-digit code if asked, approve (with biometric if protected), and return to Detail with an “approved” summary.
+1. **Approve:** As a user, I open Check pending, type the code shown on the sign-in screen, see the request context with that code, approve (with biometric if protected), and return to Detail with an “approved” summary.
 2. **Deny button:** As a user, I tap Deny and the waiting Admin login unblocks as rejected without needing TTL.
 3. **Leave as deny (post-#833):** As a user, I swipe back / hardware back with a loaded request; the app sends the same Deny respond so I do not leave the server waiting until TTL.
 4. **Double tap:** As a user, rapid Approve taps do not send two responds (`respondInFlightRef` / `isProcessing` / `serverDecisionAttemptIdRef`).
@@ -357,7 +352,6 @@ stateDiagram-v2
 | Enrollment bind re-entry | `isBinding` early return | useEnrollmentWizard `performBinding` |
 | Enrollment verify re-entry | `isSubmitting`; back no-op | `finalizeEnrollment` / `handleBack` |
 | Detail check re-entry | `isCheckingPending` | EnrollmentDetailScreen |
-| Pending load | `loading` UI; auto-load once per enrollment | usePendingAuth |
 | Respond re-entry | `isProcessing` + refs (#833) | `handleRespond` |
 | Leave vs approve race | `respondInFlightRef` set before any `await` | #833 m2 |
 | Second deny after respond HTTP 200 | `serverDecisionAttemptIdRef` (per `authAttemptId`, **delivered** Q13 / #833) | #833 / #831 |
@@ -373,7 +367,7 @@ stateDiagram-v2
 | --- | --- | --- |
 | Bind | `POST /api/v1/enrollments/bind` | Per-enrollment or QR `authUrl` |
 | Verify | `POST /api/v1/enrollments/verify` | Then optional signed `instance-info` |
-| Claim pending | `POST /api/v1/auth-attempts/pending` | Pull; read-once claim |
+| Claim pending | `POST /api/v1/auth-attempts/pending` | Pull selected by the typed code; read-once claim |
 | Approve | `POST /api/v1/auth-attempts/respond` `accepted=true` | Challenge when required |
 | Deny / leave-as-deny | Same respond `accepted=false` | Post-#833 leave path |
 | — | **Not called:** `…/auth-attempts/{id}/cancel` | Admin/Integration cancel |

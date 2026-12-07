@@ -15,7 +15,8 @@ body:json {
       "enrollmentId": {{enrollmentId}},
       "enrollmentProofToken": "{{enrollmentProofToken}}",
       "deviceProofToken": "{{device_proofToken}}",
-      "deviceProofTokenSigned": "{{device_prooftoken_signature}}"
+      "deviceProofTokenSigned": "{{device_prooftoken_signature}}",
+      "authAttemptChallengeResponse": {{authAttemptChallengeResponse}}
   }
 }
 
@@ -29,13 +30,11 @@ script:post-response {
       bru.setEnvVar("authAttemptId", jsonData.authAttemptId);
       bru.setEnvVar("authAttemptProofToken", jsonData.authAttemptProofToken);
       bru.setEnvVar("authAttemptProofTokenSignedByIntegration", jsonData.authAttemptProofTokenSignedByIntegration);
-      bru.setEnvVar("authAttemptChallengeRequired", jsonData.authAttemptChallengeRequired);
       
       test("Response contains required fields", function () {
           expect(jsonData).to.have.property('authAttemptId');
           expect(jsonData).to.have.property('authAttemptProofToken');
           expect(jsonData).to.have.property('authAttemptProofTokenSignedByIntegration');
-          expect(jsonData).to.have.property('authAttemptChallengeRequired');
       });
   } else if (res.getStatus() === 204) {
       test("No pending requests", function () {
@@ -49,7 +48,7 @@ settings {
 }
 
 docs {
-  Checks for pending authentication requests for the device's enrollment. This endpoint uses a **user-initiated polling model** - the mobile app polls only when the user explicitly requests to check for pending attempts.
+  Claims the live pending attempt of the device's enrollment that carries the code the person typed. The mobile app pulls only when the person types the code shown on the initiating screen.
   
   **Security Enhancement:** Uses `enrollmentProofToken` in the request body (not URL path) to prevent enumeration attacks.
   
@@ -57,16 +56,16 @@ docs {
   - `enrollmentId` (required): Enrollment ID to check for pending attempts
   - `enrollmentProofToken` (required): Cryptographic proof token that authenticates the enrollment
   - `deviceProofToken` (required): Device proof token generated in step 1
-  - `deviceProofTokenSigned` (required): Cryptographic signature of device proof token
+  - `deviceProofTokenSigned` (required): Signature of `deviceProofToken|code`
+  - `authAttemptChallengeResponse` (required): The code typed by the person (2 to 6 digits); it selects the attempt
   
   **Response (200 OK):**
   - `authAttemptId`: Unique identifier of the authentication attempt
   - `authAttemptProofToken`: Authentication proof token containing challenge data
   - `authAttemptProofTokenSignedByIntegration`: Integration-signed proof token for integrity verification
-  - `authAttemptChallengeRequired`: Whether additional challenge validation is required
   
   **Response (204 No Content):**
-  No pending authentication attempts found. This is a normal operational state, not an error.
+  No live attempt of this enrollment carries that code. This is a normal operational state, not an error.
   
   **Status Codes:**
   - 200: Pending authentication attempt found

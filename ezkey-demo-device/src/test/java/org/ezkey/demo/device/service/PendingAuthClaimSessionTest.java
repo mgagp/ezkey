@@ -21,7 +21,7 @@ class PendingAuthClaimSessionTest {
     MockHttpSession session = new MockHttpSession();
     Instant claimedAt = Instant.now();
     ClaimedPendingAuth claim =
-        new ClaimedPendingAuth(1, 42, "proof-token", false, claimedAt, claimedAt.plusSeconds(120));
+        new ClaimedPendingAuth(1, 42, "proof-token", 42, claimedAt, claimedAt.plusSeconds(120));
 
     PendingAuthClaimSession.store(session, claim);
 
@@ -36,7 +36,7 @@ class PendingAuthClaimSessionTest {
     MockHttpSession session = new MockHttpSession();
     Instant claimedAt = Instant.parse("2026-07-28T12:00:00Z");
     ClaimedPendingAuth claim =
-        new ClaimedPendingAuth(1, 42, "proof-token", true, claimedAt, claimedAt.plusSeconds(120));
+        new ClaimedPendingAuth(1, 42, "proof-token", 42, claimedAt, claimedAt.plusSeconds(120));
     PendingAuthClaimSession.store(session, claim);
 
     Instant now = claimedAt.plus(PendingAuthClaimSession.DEFAULT_TTL).plusSeconds(1);
@@ -53,7 +53,7 @@ class PendingAuthClaimSessionTest {
     Instant claimedAt = Instant.parse("2026-10-19T12:00:00Z");
     Instant expiresAt = claimedAt.plusSeconds(120);
     ClaimedPendingAuth claim =
-        new ClaimedPendingAuth(1, 42, "proof-token", false, claimedAt, expiresAt);
+        new ClaimedPendingAuth(1, 42, "proof-token", 42, claimedAt, expiresAt);
     PendingAuthClaimSession.store(session, claim);
 
     // Still inside the 10 min session TTL, but past attempt expiresAt
@@ -71,7 +71,7 @@ class PendingAuthClaimSessionTest {
     Instant claimedAt = Instant.parse("2026-10-19T12:00:00Z");
     Instant expiresAt = claimedAt.plusSeconds(120);
     ClaimedPendingAuth claim =
-        new ClaimedPendingAuth(1, 42, "proof-token", false, claimedAt, expiresAt);
+        new ClaimedPendingAuth(1, 42, "proof-token", 42, claimedAt, expiresAt);
     PendingAuthClaimSession.store(session, claim);
 
     Instant now = claimedAt.plusSeconds(60);
@@ -85,14 +85,13 @@ class PendingAuthClaimSessionTest {
   void effectiveDeadline_isMinOfExpiresAtAndSessionTtl() {
     Instant claimedAt = Instant.parse("2026-10-19T12:00:00Z");
     Instant expiresAt = claimedAt.plusSeconds(90);
-    ClaimedPendingAuth claim = new ClaimedPendingAuth(1, 42, "tok", false, claimedAt, expiresAt);
+    ClaimedPendingAuth claim = new ClaimedPendingAuth(1, 42, "tok", 42, claimedAt, expiresAt);
 
     assertThat(PendingAuthClaimSession.effectiveDeadline(claim, Duration.ofMinutes(10)))
         .isEqualTo(expiresAt);
 
     Instant farExpires = claimedAt.plus(Duration.ofMinutes(30));
-    ClaimedPendingAuth longLived =
-        new ClaimedPendingAuth(1, 42, "tok", false, claimedAt, farExpires);
+    ClaimedPendingAuth longLived = new ClaimedPendingAuth(1, 42, "tok", 42, claimedAt, farExpires);
     assertThat(PendingAuthClaimSession.effectiveDeadline(longLived, Duration.ofMinutes(10)))
         .isEqualTo(claimedAt.plus(Duration.ofMinutes(10)));
   }
@@ -100,7 +99,7 @@ class PendingAuthClaimSessionTest {
   @Test
   void effectiveDeadline_usesSessionTtl_whenExpiresAtNull() {
     Instant claimedAt = Instant.parse("2026-10-19T12:00:00Z");
-    ClaimedPendingAuth claim = new ClaimedPendingAuth(1, 42, "tok", false, claimedAt, null);
+    ClaimedPendingAuth claim = new ClaimedPendingAuth(1, 42, "tok", 42, claimedAt, null);
 
     assertThat(PendingAuthClaimSession.effectiveDeadline(claim, Duration.ofMinutes(10)))
         .isEqualTo(claimedAt.plus(Duration.ofMinutes(10)));
@@ -110,7 +109,7 @@ class PendingAuthClaimSessionTest {
   void clear_removesClaim() {
     MockHttpSession session = new MockHttpSession();
     Instant expiresAt = Instant.now().plusSeconds(60);
-    PendingAuthClaimSession.store(session, ClaimedPendingAuth.of(7, 9, "tok", false, expiresAt));
+    PendingAuthClaimSession.store(session, ClaimedPendingAuth.of(7, 9, "tok", 42, expiresAt));
 
     PendingAuthClaimSession.clear(session, 7);
 

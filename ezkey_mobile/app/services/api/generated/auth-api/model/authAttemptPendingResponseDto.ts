@@ -27,6 +27,4 @@ export interface AuthAttemptPendingResponseDto {
   authAttemptProofToken: string;
   /** Integration-signed authentication proof token for integrity */
   authAttemptProofTokenSignedByIntegration: string;
-  /** Whether additional challenge validation is required */
-  authAttemptChallengeRequired: boolean;
 }

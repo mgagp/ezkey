@@ -29,19 +29,34 @@ public final class AuthAttemptSignaturePayload {
   private AuthAttemptSignaturePayload() {}
 
   /**
-   * Builds the payload signed by the integration when returning the Pending response.
+   * Builds the payload signed by the device when sending the Pending request.
    *
-   * <p>Format: {@code proofToken|challengeRequired||}. The last two segments are reserved and
-   * always empty: the v1 wire format keeps them so that released apps still verify (removed with
-   * v1).
+   * <p>Format: {@code deviceProofToken|code}. The code is the decimal form of the integer the
+   * person typed, without leading zeros or padding. It selects the attempt, so it sits inside the
+   * device-signed data.
    *
-   * @param proofToken the auth attempt proof token (must not be null)
-   * @param challengeRequired whether a challenge is required
+   * @param deviceProofToken the device proof token (must not be null)
+   * @param code the challenge code typed by the person
    * @return the canonical payload string (UTF-8)
    */
-  public static String buildPendingPayload(String proofToken, boolean challengeRequired) {
-    String challengeStr = challengeRequired ? TRUE : FALSE;
-    return proofToken + SEP + challengeStr + SEP + SEP;
+  public static String buildPendingRequestPayload(String deviceProofToken, int code) {
+    return deviceProofToken + SEP + code;
+  }
+
+  /**
+   * Builds the payload signed by the integration when returning the Pending response.
+   *
+   * <p>Format: {@code proofToken|authAttemptId|code}. The id binds the attempt the device will
+   * answer to the proof token it will sign. The code lets the device check that the server selected
+   * the attempt by the code it sent.
+   *
+   * @param proofToken the auth attempt proof token (must not be null)
+   * @param authAttemptId the attempt id
+   * @param code the challenge code of the selected attempt
+   * @return the canonical payload string (UTF-8)
+   */
+  public static String buildPendingPayload(String proofToken, int authAttemptId, int code) {
+    return proofToken + SEP + authAttemptId + SEP + code;
   }
 
   /**

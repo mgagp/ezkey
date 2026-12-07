@@ -181,8 +181,9 @@ class IntegrationKeyVerifierTest {
     fun canonicalPendingPayloadFormat() {
       val (publicKeyBase64, privateKey) = generateEd25519KeyPair()
       val proofToken = "abc123token"
-      val challengeRequired = true
-      val payload = "$proofToken|${challengeRequired}||"
+      val authAttemptId = 7
+      val code = 42
+      val payload = "$proofToken|$authAttemptId|$code"
       val signatureBase64 = signPayload(payload, privateKey)
       val valid = IntegrationKeyVerifier.verify(payload, signatureBase64, publicKeyBase64)
       assertTrue(valid)

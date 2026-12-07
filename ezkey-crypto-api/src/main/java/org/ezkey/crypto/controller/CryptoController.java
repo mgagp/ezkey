@@ -239,7 +239,8 @@ public class CryptoController {
   @Operation(
       summary = "Build canonical EZKey payload",
       description =
-          "Builds the canonical EZKey payload for auth-attempt (pending, respond, respond-result)"
+          "Builds the canonical EZKey payload for auth-attempt (pending-request, pending, respond,"
+              + " respond-result)"
               + " or enrollment (enrollment-bind, enrollment-verify-device,"
               + " enrollment-verify-result, enrollment-instance-info) flows. Applies NFC"
               + " normalization to the text fields"
@@ -256,6 +257,7 @@ public class CryptoController {
     String payloadType = request.getType().trim().toLowerCase(Locale.ROOT);
     String payload =
         switch (payloadType) {
+          case "pending-request" -> buildPendingRequestPayload(request);
           case "pending" -> buildPendingPayload(request);
           case "respond" -> buildRespondPayload(request);
           case "respond-result" -> buildRespondResultPayload(request);
@@ -509,12 +511,23 @@ public class CryptoController {
     return ResponseEntity.ok(response);
   }
 
+  private static String buildPendingRequestPayload(PayloadHelperRequestDto request) {
+    if (request.getChallengeResponse() == null) {
+      throw new IllegalArgumentException("challengeResponse is required for pending-request");
+    }
+    return AuthAttemptSignaturePayload.buildPendingRequestPayload(
+        request.getProofToken(), request.getChallengeResponse());
+  }
+
   private static String buildPendingPayload(PayloadHelperRequestDto request) {
-    if (request.getChallengeRequired() == null) {
-      throw new IllegalArgumentException("challengeRequired is required for pending payloads");
+    if (request.getAuthAttemptId() == null) {
+      throw new IllegalArgumentException("authAttemptId is required for pending payloads");
+    }
+    if (request.getChallengeResponse() == null) {
+      throw new IllegalArgumentException("challengeResponse is required for pending payloads");
     }
     return AuthAttemptSignaturePayload.buildPendingPayload(
-        request.getProofToken(), request.getChallengeRequired());
+        request.getProofToken(), request.getAuthAttemptId(), request.getChallengeResponse());
   }
 
   private static String buildRespondPayload(PayloadHelperRequestDto request) {

@@ -43,11 +43,13 @@ When uncertain whether the protocol forces a behaviour, this contract uses **SHO
 
 ## 1. Pending claim and display (Q1, Q4, Q14)
 
-1. **MUST** treat `POST /api/v1/auth-attempts/pending` as a one-shot claim: a successful `200` with a
-   verified integration signature moves the attempt to `READ` and will not be delivered again.
+1. **MUST** pull only with the code the person typed from the initiating screen (it selects the attempt;
+   there is no code-less pull), and treat `POST /api/v1/auth-attempts/pending` as a one-shot claim: a
+   successful `200` with a verified integration signature moves the attempt to `READ` and will not be
+   delivered again. The device signs `deviceProofToken|code`.
    **Basis: server** (`AuthAttemptPendingService` claim path). State machine: claim sub-machine.
    Protocol: [`ENDPOINT.md`](ENDPOINT.md) § pending.
-2. **MUST NOT** show pending data (the challenge flag) until the
+2. **MUST NOT** show pending data until the
    pending integration signature verifies. On fail-closed, **MUST NOT** send a refusal for that
    claim. **Basis: client invariant**. State machine: Detail `fail_closed`. **Q4**.
 3. **MUST NOT** use a device-local countdown or an invented `expiresAt` as a security control. The
