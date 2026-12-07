@@ -25,7 +25,8 @@ import java.time.Instant;
  * @param enrollmentId enrollment that claimed the attempt
  * @param authAttemptId claimed auth attempt id
  * @param authAttemptProofToken proof token required for respond
- * @param challengeRequired whether a challenge code is required
+ * @param challengeCode the code the person typed; it selected the attempt and is sent again at
+ *     respond (never logged)
  * @param claimedAt instant when the claim was stored in session
  * @param expiresAt session invalidation instant for this claim; {@code null} means use only the
  *     session TTL cap
@@ -35,9 +36,23 @@ public record ClaimedPendingAuth(
     Integer enrollmentId,
     Integer authAttemptId,
     String authAttemptProofToken,
-    boolean challengeRequired,
+    int challengeCode,
     Instant claimedAt,
     Instant expiresAt) {
+
+  /** Masks the proof token and the code so a stray log line cannot leak them. */
+  @Override
+  public String toString() {
+    return "ClaimedPendingAuth{enrollmentId="
+        + enrollmentId
+        + ", authAttemptId="
+        + authAttemptId
+        + ", authAttemptProofToken=[PROTECTED], challengeCode=[PROTECTED], claimedAt="
+        + claimedAt
+        + ", expiresAt="
+        + expiresAt
+        + '}';
+  }
 
   /**
    * Creates a claim snapshot at the current instant.
@@ -45,7 +60,7 @@ public record ClaimedPendingAuth(
    * @param enrollmentId enrollment that claimed the attempt
    * @param authAttemptId claimed auth attempt id
    * @param authAttemptProofToken proof token required for respond
-   * @param challengeRequired whether a challenge code is required
+   * @param challengeCode the code the person typed
    * @param expiresAt session invalidation instant (may be {@code null})
    * @return claim with {@code claimedAt} set to {@link Instant#now()}
    */
@@ -53,13 +68,13 @@ public record ClaimedPendingAuth(
       Integer enrollmentId,
       Integer authAttemptId,
       String authAttemptProofToken,
-      boolean challengeRequired,
+      int challengeCode,
       Instant expiresAt) {
     return new ClaimedPendingAuth(
         enrollmentId,
         authAttemptId,
         authAttemptProofToken,
-        challengeRequired,
+        challengeCode,
         Instant.now(),
         expiresAt);
   }

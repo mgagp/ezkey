@@ -216,7 +216,7 @@ response is discarded and the last good branding is kept).
 
 - Service facade: `app/services/api/authAttempts.ts`
 - Wrapper types: `PendingAuthRequest`, `PendingAuthResponse`
-- Primary trigger: Pending Authentication screen load or manual "Check again"
+- Primary trigger: the code step on Enrollment Detail, after the person types the code
 - Primary local output: in-memory `PendingAttempt`
 
 ### Pending Request Fields
@@ -225,8 +225,9 @@ response is discarded and the last good branding is kept).
 | --- | --- | --- | --- | --- |
 | `enrollmentId` | Enrollment identifier | Yes | Persisted enrollment record | Serialized to JSON number before sending. |
 | `enrollmentProofToken` | Enrollment proof token | Yes | Securely rehydrated enrollment record | Stable enrollment-side proof material. |
-| `deviceProofToken` | Fresh client-generated proof token | Yes | `generateProofToken()` | Intended to prove fresh device participation on each poll cycle. |
-| `deviceProofTokenSigned` | Device signature on the proof token | Yes | `cryptoService.sign(...)` | Prevents unauthenticated enumeration of pending attempts. |
+| `deviceProofToken` | Fresh client-generated proof token | Yes | `generateProofToken()` | Intended to prove fresh device participation on each pull. |
+| `deviceProofTokenSigned` | Device signature on `deviceProofToken|code` | Yes | `cryptoService.sign(...)` over `buildPendingRequestPayload(...)` | Prevents unauthenticated enumeration of pending attempts and binds the selection to the device. |
+| `authAttemptChallengeResponse` | The code the person typed from the initiating screen (2 to 6 digits) | Yes | Enrollment Detail code step | Selects the live attempt of this enrollment that holds it. Never logged or stored. |
 
 ### Pending Response Fields
 
@@ -234,13 +235,12 @@ response is discarded and the last good branding is kept).
 | --- | --- | --- | --- | --- | --- |
 | `authAttemptId` | Authentication attempt identifier | Pending Authentication | No | No | Used for the follow-up respond call. |
 | `authAttemptProofToken` | One-time proof token for respond | Pending Authentication | No | No | Must be signed later for `respond`. |
-| `authAttemptProofTokenSignedByIntegration` | Integration signature on pending payload | Pending Authentication | No | No | Must verify before displaying request context. |
-| `authAttemptChallengeRequired` | Whether a 2-digit challenge is required (`true` for every attempt since #1649) | Pending Authentication | No | Yes | Controls challenge input visibility and validation. |
+| `authAttemptProofTokenSignedByIntegration` | Integration signature on `proofToken|authAttemptId|code` | Pending Authentication | No | No | Must verify before displaying request context. |
 
 ### Pending Local Mapping Narrative
 
-The Pending Authentication screen owns the `pending` call. It first ensures the enrollment key pair exists,
-generates a fresh `deviceProofToken`, signs it, then calls the Auth API. On a successful pending response, it
+The Enrollment Detail code step owns the `pending` call (`claimPendingAttempt`). It first ensures the enrollment key pair exists,
+generates a fresh `deviceProofToken`, signs `deviceProofToken|code`, then calls the Auth API. On a successful pending response, it
 rebuilds the canonical pending payload and verifies the integration Ed25519 signature with the stored
 `integrationPublicKey`. Only then does it create an in-memory `PendingAttempt` object and render the request.
 
@@ -251,14 +251,13 @@ record. The current app does not ask the enrollment private key to decrypt or un
 | --- | --- | --- | --- |
 | `PendingAttempt.authAttemptId` | `authAttemptId` | Respond flow | Stored only in component state. |
 | `PendingAttempt.authAttemptProofToken` | `authAttemptProofToken` | Respond signature creation | Never displayed. |
-| `PendingAttempt.challengeRequired` | `authAttemptChallengeRequired` | Pending screen UI | Controls challenge input requirement. |
+| `PendingAttempt.challengeCode` | The typed code (verified by the integration signature) | Pending screen card and respond | Echoed as `Code N`; sent back with an approval. |
 
 ### Pending Trigger and Ownership
 
 | Trigger point | Screen/hook/service | Preconditions | Notes |
 | --- | --- | --- | --- |
-| Screen mount | Pending Authentication | Enrollment exists locally | The screen loads pending immediately once the enrollment is available. |
-| Tap "Check again" | Pending Authentication | None beyond enrollment availability | Manual re-check preserves the user-initiated polling model. |
+| Tap `Continue` on the code step | Enrollment Detail | Enrollment exists locally; the code has 2 to 6 digits | The only pull trigger: a person typed the code. Pending Authentication opens only with the attempt the code selected. |
 | `authAttemptsApi.pending(...)` | `app/services/api/authAttempts.ts` | Proof token and signature already prepared | Optional `authUrl` routes to the correct Auth API base URL. |
 
 ### Pending Outcomes and Error Categories
@@ -266,7 +265,7 @@ record. The current app does not ask the enrollment private key to decrypt or un
 | Condition | Technical outcome | User-visible outcome | Persistence impact |
 | --- | --- | --- | --- |
 | `200 OK` with valid signature | `PendingAttempt` created in memory | Request details shown | None |
-| `204 No Content` / no body | No local attempt created | "No pending requests" state | None |
+| `204 No Content` / no body | No local attempt created | "No sign-in request matches this code" on Enrollment Detail | None |
 | Missing integration public key | Flow blocked locally | Global error shown | None |
 | Invalid pending signature | Flow fails closed | Global error shown | None |
 | Request failure / transport failure | Error surfaced | Global error shown | None |
@@ -287,7 +286,7 @@ record. The current app does not ask the enrollment private key to decrypt or un
 | `authAttemptId` | Authentication attempt identifier | Yes | Current `PendingAttempt` | Serialized to JSON number before sending. |
 | `authAttemptAccepted` | User decision | Yes | Approve or deny action | Encodes the human decision. |
 | `authAttemptProofTokenSignedByDevice` | Device signature on canonical respond payload | Yes | `cryptoService.sign(...)` over `buildRespondPayload(...)` | Cryptographically binds the decision to the one-time proof token. |
-| `authAttemptChallengeResponse` | User-entered challenge response | Optional | Pending screen challenge input | Required locally only when the pending response requires it. |
+| `authAttemptChallengeResponse` | The code that selected the attempt | Approve only | `PendingAttempt.challengeCode` | Sent with an approval; a denial sends none (#1466). |
 
 ### Respond Response Fields
 
@@ -308,7 +307,7 @@ response updates a volatile latest-response summary for the enrollment and retur
 | Local concept | Mapped from | Used by | Notes |
 | --- | --- | --- | --- |
 | Accept / deny decision | User action | Respond request body | Chosen explicitly on the pending screen. |
-| Challenge input | User input | Optional respond field | Used only when challenge is required. |
+| Code | Typed on Enrollment Detail | Respond field on approve | Selected the attempt; echoed on the card. |
 | Latest response summary | `authAttemptResult`, `authAttemptMessage` | Enrollment Detail UI | Volatile only; not persisted. |
 | Failure message | `authAttemptMessage` | Enrollment Detail summary or Pending screen error UI | Used for failed summaries or request errors. |
 
@@ -316,7 +315,7 @@ response updates a volatile latest-response summary for the enrollment and retur
 
 | Trigger point | Screen/hook/service | Preconditions | Notes |
 | --- | --- | --- | --- |
-| Tap approve | Pending Authentication | Pending attempt loaded; challenge valid if required | User-driven action only. |
+| Tap approve | Pending Authentication | Attempt selected by the typed code | User-driven action only. |
 | Tap deny | Pending Authentication | Pending attempt loaded | Deny path does not require a challenge. |
 | `authAttemptsApi.respond(...)` | `app/services/api/authAttempts.ts` | Device signature already created | Wrapper serializes numeric fields and includes challenge only when present. |
 
@@ -347,7 +346,7 @@ response updates a volatile latest-response summary for the enrollment and retur
 | `devicePrivateKeyStorageTier` | no | request | no | no | hidden | hidden | hidden | hidden | not persisted locally |
 | `authAttemptId` | no | no | response | request + response | hidden | hidden | hidden | hidden | not persisted |
 | `authAttemptProofToken` | no | no | response | signed input | hidden | hidden | hidden | hidden | not persisted |
-| `authAttemptChallengeRequired` | no | no | response | request precondition | hidden | hidden | hidden | shown | not persisted |
+| `authAttemptChallengeResponse` (the typed code) | typed on Detail | request | pending request + approve | carried in the attempt | hidden | hidden | hidden | shown as `Code N` | not persisted |
 | `authUrl` | QR-derived precondition | request routing | request routing | request routing | hidden | optional server info | shown when custom | hidden | `authUrl` |
 
 ## Error and Outcome Mapping Summary

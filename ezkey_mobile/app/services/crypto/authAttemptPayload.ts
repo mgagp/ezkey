@@ -13,12 +13,23 @@ function nfcOrEmpty(s: string | null | undefined): string {
 }
 
 /**
- * Builds the payload that the integration signed for the Pending response.
- * Format: proofToken|challengeRequired|| (the last two segments are reserved and always empty).
+ * Builds the payload the device must sign for the Pending request.
+ * Format: deviceProofToken|code (the decimal code the person typed, no padding).
  */
-export function buildPendingPayload(proofToken: string, challengeRequired: boolean): string {
-  const challengeStr = challengeRequired ? TRUE : FALSE;
-  return `${proofToken}${SEP}${challengeStr}${SEP}${SEP}`;
+export function buildPendingRequestPayload(deviceProofToken: string, code: number): string {
+  return `${deviceProofToken}${SEP}${code}`;
+}
+
+/**
+ * Builds the payload that the integration signed for the Pending response.
+ * Format: proofToken|authAttemptId|code.
+ */
+export function buildPendingPayload(
+  proofToken: string,
+  authAttemptId: number | string,
+  code: number,
+): string {
+  return `${proofToken}${SEP}${authAttemptId}${SEP}${code}`;
 }
 
 /**

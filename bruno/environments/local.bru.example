@@ -39,7 +39,6 @@ vars {
   authAttemptCode: 
   authAttemptCodeSigned: 
   @boolean
-  authAttemptChallengeRequired: 
   simulationAuthAttemptChallengeResponse: 
   ~env_simulationEnrollmentCodeSigned: 
   ~env_simulationDevicePublicKey: 

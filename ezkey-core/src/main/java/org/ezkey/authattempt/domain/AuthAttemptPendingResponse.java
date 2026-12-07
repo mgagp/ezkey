@@ -75,15 +75,6 @@ public class AuthAttemptPendingResponse {
   private String authAttemptProofTokenSignedByIntegration;
 
   /**
-   * Indicates whether additional challenge validation is required.
-   *
-   * <p>When true, the mobile device must provide additional challenge responses beyond the standard
-   * authentication. This may include biometric verification, PIN entry, or other multi-factor
-   * authentication requirements as determined by the authentication policy and risk assessment.
-   */
-  private Boolean authAttemptChallengeRequired;
-
-  /**
    * Timestamp when the authentication attempt was created.
    *
    * <p>Required for foreign key reference to partitioned table. Used in audit logs to maintain
@@ -144,24 +135,6 @@ public class AuthAttemptPendingResponse {
   public void setAuthAttemptProofTokenSignedByIntegration(
       String authAttemptProofTokenSignedByIntegration) {
     this.authAttemptProofTokenSignedByIntegration = authAttemptProofTokenSignedByIntegration;
-  }
-
-  /**
-   * Gets the additional challenge requirement flag.
-   *
-   * @return true if additional challenge validation is required, false otherwise
-   */
-  public Boolean getAuthAttemptChallengeRequired() {
-    return authAttemptChallengeRequired;
-  }
-
-  /**
-   * Sets the additional challenge requirement flag.
-   *
-   * @param authAttemptChallengeRequired true if additional challenge validation is required
-   */
-  public void setAuthAttemptChallengeRequired(Boolean authAttemptChallengeRequired) {
-    this.authAttemptChallengeRequired = authAttemptChallengeRequired;
   }
 
   /**

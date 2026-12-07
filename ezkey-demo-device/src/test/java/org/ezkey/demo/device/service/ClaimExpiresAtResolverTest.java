@@ -74,7 +74,6 @@ class ClaimExpiresAtResolverTest {
     body.put("authAttemptId", 77);
     body.put("authAttemptProofToken", "tok");
     body.put("authAttemptProofTokenSignedByIntegration", "sig");
-    body.put("authAttemptChallengeRequired", false);
     body.put("expiresAt", "2026-10-19T12:01:30.000Z");
 
     PendingAuthPull pull = AuthApiService.toPendingAuthPull(body);

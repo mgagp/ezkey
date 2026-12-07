@@ -8,9 +8,9 @@
 - **Related idea:** none. Program [#1646](https://github.com/mgagp/ezkey/issues/1646), decision
   [ADR-0021](../architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist).
 - **Lane:** `D`
-- **GitHub issues:** `#1651` (phase 4, additive), `#1652` (phase 5, flip)
+- **GitHub issues:** `#1651` (phase 4, the flip of the pull), `#1652` (phase 5, create side)
 - **Created at:** `2026-12-02`
-- **Updated at:** `2026-12-03`
+- **Updated at:** `2026-12-06` (phase 4 re-cut, see § Variations considered)
 - **Captured by:** Marc (decisions), Claude Code (brief)
 
 ## Objective
@@ -25,8 +25,9 @@ the person's attempt has expired, and a real-time proxy that shows the attacker'
 phase 5, the interim is 1 in 90 per sign-in, and an attacker who watches the screen and draws
 again can do better.
 
-Phase 4 adds the code-selected pull without removing anything. Phase 5 removes replacement and the
-code-less pull, and makes old apps fail closed. Re-enrolment and recovery codes are the safety net.
+Phase 4 flips the pull: the code is required, there is no code-less pull and no v1, and old apps fail
+closed. Phase 5 is the create side: coexistence, the cap, unique codes, and `PendingAttemptPolicy`
+removed. Re-enrolment and recovery codes are the safety net.
 
 Preconditions, from earlier phases of #1646:
 - every attempt carries a code (phases 1 and 2);
@@ -46,7 +47,7 @@ There is no vision note; the locks are the owner's decisions in #1646 and ADR-00
 | Free-length entry, no length in any payload | Phase 4 § Mobile | — |
 | Respond reuses the code, card echoes it | Phase 4 § Mobile, § Respond | — |
 | `PendingAttemptPolicy` removed | Phase 5 § Removals | — |
-| Old clients fail closed after the flip | Phase 5 § Code-less pull | — |
+| Old clients fail closed after the flip | Phase 4 § Wire contract | — |
 | One direction for codes | Whole brief (no code ever shown on the phone) | — |
 | No second JDBC connection on anonymous paths (#1603) | Pre-existing conditions; Phase 5 § Alert | — |
 
@@ -89,7 +90,8 @@ There is no vision note; the locks are the owner's decisions in #1646 and ADR-00
 ## Host
 
 - Cloudflare schema validation applies to the Auth API on ezkey.online. The phase 5 schema must
-  ship with or before the server, or code-less pulls hit the server's 400 rather than the edge.
+  ship with or before the server (the pull's `authAttemptChallengeResponse` is required from phase 4), or
+  code-less pulls hit the server's 400 rather than the edge.
   Either outcome fails closed. [repo]
 - The code must never be logged: check the runtime output of every container on the clean-start
   stack (a grep for the typed code after a scripted sign-in). [live, at phase 4 and phase 5]
@@ -112,29 +114,28 @@ There is no vision note; the locks are the owner's decisions in #1646 and ADR-00
 - Any change to the approve/deny device signature (`proofToken|accepted`) or to the respond result
   payload.
 
-## Phase 4 — code-selected pull (additive)
+## Phase 4 — code-selected pull (the flip of the pull)
 
 ### Wire contract
 
 **Pending request.**
-- A new optional field `authAttemptChallengeResponse` (JSON integer, the digits the person typed),
-  named like the respond field.
-- When the field is present, `deviceProofTokenSigned` is the device signature (EC P-256,
+- A new **required** field `authAttemptChallengeResponse` (JSON integer, the digits the person typed),
+  named like the respond field. A request without it is a validation `400`, a shape check made
+  before any proof or database read.
+- `deviceProofTokenSigned` is the device signature (EC P-256,
   SHA256withECDSA, low-S, standard Base64 DER, as today) over the UTF-8 canonical string:
 
   ```text
   <deviceProofToken>|<code>
   ```
 
-  `<code>` is the decimal form of the integer, without leading zeros or padding. When the field is
-  absent, the signature covers the bare `deviceProofToken`, as today (legacy, removed at phase 5).
-- The server picks the canonical form from the presence of the field. There is no separate
-  version field.
+  `<code>` is the decimal form of the integer, without leading zeros or padding. There is one
+  canonical form: no version field, no bare-token form.
 
 **Selection.**
 - A new repository method,
-  `findAndLockMostRecentValidByEnrollmentIdAndStatusAndChallenge(enrollmentId, 'PENDING', code, now)`:
-  the existing native query plus `AND auth_attempt_challenge = :code`.
+  `findAndLockLiveByEnrollmentIdAndStatusAndChallenge(enrollmentId, 'PENDING', code, now)`:
+  the live-attempt native query (`FOR NO KEY UPDATE`) plus `AND auth_attempt_challenge = :code`.
 - No match answers `204`, exactly like "no pending attempt", and changes no state.
 - On a match, the flow is unchanged: the device proof token hash is stored and the status moves to
   `READ`.
@@ -147,21 +148,21 @@ There is no vision note; the locks are the owner's decisions in #1646 and ADR-00
   that redraw for a still-live attempt, because live codes stay unique. A real-time proxy that
   shows the attacker's code remains.
 
-**Pending response, v2 signature.**
-- For a request that carried the code, the integration signs:
+**Pending response signature.**
+- The integration signs one format:
 
   ```text
-  ezkey-pending-v2|<authAttemptProofToken>|<authAttemptId>|<code>
+  <authAttemptProofToken>|<authAttemptId>|<code>
   ```
 
-- The version tag keeps v1 and v2 strings apart. The id binds the attempt the device will answer
-  to the proof token it will sign. The code (decimal, as sent) lets the device check that the server
-  selected by *its* code: the card's echo is then confirmed by the integration, not only repeated
-  from input. There is no context and no `challengeRequired` (always true). Echoing the code the
-  device sent does not break "one direction for codes": the phone never shows a code it did not
-  receive from the person.
-- v1 (`proofToken|challengeRequired||`) stays for code-less requests until phase 5.
-- **No `createdAt` on v2** (decided 2026-12-03). The countdown stays on the initiating screen
+- There is no version tag, no `challengeRequired` and no reserved empty slot. The id binds the
+  attempt the device will answer to the proof token it will sign. The code (decimal, as sent) lets
+  the device check that the server selected by *its* code: the card's echo is then confirmed by the
+  integration, not only repeated from input. The string cannot be mistaken for the respond-result
+  string (`proofToken|id|result|message`, four segments, non-numeric third) or the respond payload
+  (`proofToken|accepted`). Echoing the code the device sent does not break "one direction for
+  codes": the phone never shows a code it did not receive from the person.
+- **No `createdAt`** (decided 2026-12-03). The countdown stays on the initiating screen
   ([design principle §18](../design-principles.md), #834). Expiry is a server check at respond.
   #834 and the mobile state machine keep created time and expiry out of the pending payload.
 
@@ -185,25 +186,28 @@ There is no vision note; the locks are the owner's decisions in #1646 and ADR-00
   - The code is kept in navigation params, not in storage.
 - **Pending Auth.**
   - The card echoes the code ("Code 42").
-  - The code input on this screen goes away for v2.
+  - The code input on this screen goes away: the code was typed on Enrollment Detail.
   - Approve sends the kept code. Deny sends none, as today (#1466).
 - **Docs and tests.**
   - `MOBILE_APP_STATE_MACHINE.md` gains the `EnterCode` state before the claim sub-machine, and
     its rendered html is regenerated.
   - i18n loses "2-digit".
   - Unit tests and Maestro flows follow.
-- **No legacy code-less path.** The new app does not keep the code-less pull for transition.
-  Every attempt already carries a code after phase 2, so the new app always sends one.
-  Already-released apps still work on the phase 4 server, which accepts both shapes, until phase 5.
+- **No legacy code-less path.** The new app has no code-less pull. Every attempt already carries a
+  code after phase 2. Released apps fail closed against the phase 4 server (ADR-0021 §7): there is
+  no adopter and no history to carry.
+- **No self-load.** The pending screen no longer pulls by itself (it has no code to send): its
+  empty state, the "Check again" path and the on-device debug panel are removed with it.
 
 ### Other device-side clients
 
 - **Demo Device:** the auth page asks for the code first, and the POST triggers the pull.
-- **Dart SDK:** `checkPending(code)` builds the new canonical string and verifies v2.
+- **Dart SDK:** `checkPending(enrollment, code)` builds the new canonical string and verifies the
+  response string.
 - **JS SDK:** the wrapper docs show the new string.
 - **Crypto API `payload-helper`:**
   - a new type `pending-request` builds `<deviceProofToken>|<code>`;
-  - the existing `pending` type gains v2.
+  - the existing `pending` type signs `proofToken|authAttemptId|code`, without `challengeRequired`.
 - **`bruno/auth-attempts-auth`:** a new signing step, and a pull with the code.
 - **Playwright and demo-login e2e:** Admin UI `e2e/support/auth-flow.ts` and
   `ezkey-demo-login/e2e/support.ts` read the code from the sign-in screen and enter it first.
@@ -251,19 +255,7 @@ Named residuals of the cap, which land in `SECURITY_POSTURE` with this phase. Ne
   - the `ezkey-tests` `AuthAttemptSupersessionTest`;
   - the "superseded" wording in `EXPIRED` descriptions (`AuthAttemptStatus`, wait DTO, Admin API
     controllers, `AuthApiProblemCatalog`).
-- **The v1 pending payload and the bare-token pending signature.**
-
-### Code-less pull
-
-Phase 5 makes old apps fail closed. Re-enrolment and recovery codes are the safety net.
-ezkey.online is a community instance holding test data only; the worst case is re-enrolment, and
-`admin.community` has a recovery code. There is no per-phone gate, no migration ceremony, and the
-legacy code-less pull is not kept for transition.
-
-- A pending request without `authAttemptChallengeResponse` gets `400` with the problem type
-  `.../pending-challenge-required` (Auth API problem catalog).
-- It is a shape check, made before any proof or database read. It reveals nothing about the
-  enrollment.
+The code-less pull and the v1 pending payload are not removed here: they left at phase 4.
 
 ### Decoy parity
 
@@ -289,18 +281,20 @@ legacy code-less pull is not kept for transition.
 
 - **Phase 4:** an admin sign-in on the clean-start stack through the Demo Device. The code is read
   on the Admin UI, typed first, and the attempt is selected and approved. Bruno's device flow with
-  the code passes. The legacy pull still works.
+  the code passes. A pull without the code is refused.
 - **Phase 5:** the two-actor test passes as "blind substitution of a still-live attempt is
   impossible", on PostgreSQL. The three residuals named in the objective stay outside that claim.
 
 ## Rollback or fallback posture
 
-- **Phase 4** is additive: revert the PR. Released apps keep working on either server.
-- **Phase 5:** the rollback target is the phase 4 server, which accepts both pull shapes, so apps
-  from the phase 4 release keep working. Down-migrations are not used. If the policy column must
+- **Phase 4** is a breaking wire change by decision: revert the PR to return to the code-less pull.
+  Apps of the phase 4 release then fail against the reverted server; ship the server and edge
+  schema before the new app, and revert them together.
+- **Phase 5:** the rollback target is the phase 4 server, which already has the code-selected
+  pull. Down-migrations are not used. If the policy column must
   return, a forward migration re-adds it with `REPLACE`.
 - **Failure posture (§17):**
-  - The cap and the code-less refusal are fail-closed (sign-in stops, visibly).
+  - The cap and the code-less refusal (phase 4) are fail-closed (sign-in stops, visibly).
   - The cap alert is fail-open (observable through logs).
 
 ## Critical flows
@@ -320,7 +314,7 @@ legacy code-less pull is not kept for transition.
   scope for this program.
 - **Cap full:** the person's create gets `409` with `Retry-After`. The Admin UI and demo-login show
   a clear message. An alert is raised.
-- **Old app after the flip:** its pull gets `400 pending-challenge-required`, and the app shows a
+- **Old app after the flip:** its pull has no code and gets a validation `400`, and the app shows a
   generic error. The person re-enrols; `admin.community` uses its recovery code. Accepted.
 
 ## Evidence plan
@@ -334,11 +328,11 @@ The proof ladder runs on PostgreSQL (Testcontainers) unless stated.
 2. **Positive.**
    - The code-selected pull returns the attempt that holds the code and moves it to `READ`.
    - Respond with the same code accepts.
-   - The v2 signature verifies on the mobile, Dart and Demo Device mirrors (shared fixtures).
+   - The pending signatures verify on the mobile, Dart and Demo Device mirrors (shared fixtures).
 3. **Negative.**
    - A pull with a code no live attempt holds answers `204` and changes no row.
    - A pull whose signature covers another code is rejected.
-   - At phase 5, a code-less pull answers `400` before any database read.
+   - At phase 4, a code-less pull answers `400` before any database read.
    - A create at the cap answers `409` with `Retry-After` equal to the earliest expiry.
 4. **Collateral invariance.**
    - Attacker creates never change the victim's attempt, whether by status, code or expiry.
@@ -367,7 +361,7 @@ Documentation updates are listed in #1651 and #1652.
   Claude; head `aa746a6d`; GO with amendments). Note:
   [`2026-12-03-pr1657-code-selects-the-attempt`](../hygiene/critical-review/2026-12-03-pr1657-code-selects-the-attempt.md).
   Findings are folded in here, before phase 4 starts.
-- **Design gate:** the owner accepted, on 2026-12-03, the canonical strings, the v2 payload with no
+- **Design gate:** the owner accepted, on 2026-12-03, the canonical strings, the pending payload with no
   `createdAt`, and the HA decoy residual (per-replica in-memory counts, no database counter).
 - **Implementation gate:**
   - `/code-review` on each PR;
@@ -388,3 +382,27 @@ Documentation updates are listed in #1651 and #1652.
   against the flipped ezkey.online.
 - `SECURITY_POSTURE`, ENDPOINT, the signature-payload doc, the mobile state machine and ADR-0021's
   implementation status describe the shipped behaviour.
+
+## Variations considered
+
+Decided 2026-12-06, on the owner's request to weigh plausible variations before fixing the phase 4
+design (lab posture, no adopter, ADR-0021 §7).
+
+- **Phase 4 additive (v1 and v2 together) vs the flip.** The additive phase existed only to keep
+  released apps working. That reason is gone: no adopter, no history to carry. Kept: the flip in
+  phase 4; phase 5 is the create side only. Rejected: a transition period, a version tag, a
+  dual-shape server.
+- **Version tag on the response string.** Dropped with v1. The string is distinct from the other
+  canonical strings by segment count and by the numeric third segment (security review confirms).
+- **Code at respond.** Kept (defence in depth, decoy parity #1586), though the code already selected
+  the attempt at pull. Rejected: dropping it, which would make decoy parity depend on a different
+  respond shape.
+- **A control against code guesses on the pull.** None added: the device key is needed, and the
+  existing pull limits bound it (per IP by default; per enrollment only with
+  `key-strategy=enrollment-id`). A wrong code answers `204` and spends nothing. Deferred to real use (design principles §14).
+- **An index on `auth_attempt_challenge`.** Only if `EXPLAIN` shows a sequential scan;
+  `idx_auth_attempt_enrollment_created` already narrows to the enrollment.
+- **Self-load on the pending screen.** Removed with its debug panel: without a code it cannot pull,
+  and only Enrollment Detail navigates there.
+- **The unknown old fields** (for example `contextTitle`): not recognised, not rejected, not
+  documented (phase 3 posture). No `FAIL_ON_UNKNOWN_PROPERTIES` change.

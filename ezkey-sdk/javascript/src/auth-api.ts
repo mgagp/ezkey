@@ -88,21 +88,27 @@ export class EzkeyAuthAPI {
   // Authentication Operations
 
   /**
-   * Checks for pending authentication requests.
-   * @returns Pending authentication details or null if no pending requests
+   * Claims the live pending attempt that carries the code the person typed.
+   *
+   * The device signs `deviceProofToken|code` (decimal code, no padding); the code selects the
+   * attempt on the server.
+   * @param authAttemptChallengeResponse the code read on the initiating screen (2 to 6 digits)
+   * @returns Pending authentication details or null when no live attempt carries that code
    */
   async checkPendingAuth(
     enrollmentId: number,
     enrollmentProofToken: string,
     deviceProofToken: string,
-    deviceProofTokenSigned: string
+    deviceProofTokenSigned: string,
+    authAttemptChallengeResponse: number
   ): Promise<AuthAttemptPendingResponseDto | null> {
     try {
       const request: AuthAttemptPendingRequestDto = {
         enrollmentId,
         enrollmentProofToken,
         deviceProofToken,
-        deviceProofTokenSigned
+        deviceProofTokenSigned,
+        authAttemptChallengeResponse
       };
 
       return await this.authAttemptApi.pending({

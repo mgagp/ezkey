@@ -31,7 +31,8 @@ flowchart TD
 ```
 
 The main operational path is intentionally narrow: Home lists enrollments, Enrollment Detail confirms identity and
-server context, and Pending Authentication owns polling plus approve/deny. The app does not poll from Home directly.
+server context and takes the code the person reads on the initiating screen, and Pending Authentication owns
+approve/deny. The app does not pull from Home directly.
 
 ## Screen Inventory
 
@@ -131,7 +132,7 @@ in memory, collects the six-digit challenge, then persists the record only after
 ## Enrollment Detail
 
 Enrollment Detail is a narrow identity and routing screen. It confirms Account, Purpose, and Role (admin MFA), and
-exposes the single primary action `Check pending`. Vocabulary:
+exposes the single primary action `Check pending`, which opens the code step. Vocabulary:
 [MOBILE_POSITIONING.md § Enrollment identity vocabulary](MOBILE_POSITIONING.md#enrollment-identity-vocabulary).
 
 | Entry condition | Description |
@@ -144,12 +145,13 @@ exposes the single primary action `Check pending`. Vocabulary:
 | Identity zone | Account hero, Purpose, Role (admin MFA), installation only when distinct; host hint when branding equals host | Persisted enrollment via `enrollmentDisplay` |
 | Meta lines | Created and last verification timestamps | Persisted enrollment timestamps |
 | Server zone | Custom Auth API URL when present | Persisted `authUrl` |
-| Primary button | `Check pending` | Static action |
+| Primary button | `Check pending`, then an inline code step (2 to 6 digits, number pad, `Continue`, `Cancel`) | Static action, user input (code kept in component state only) |
 | Latest response card | Most recent verified local response summary for this enrollment, when available | Volatile local UI state |
 
 | User action | Effect | Next state/navigation |
 | --- | --- | --- |
-| Tap `Check pending` | Starts the pending check for this enrollment | Stays on Enrollment Detail when nothing is pending; navigates to Pending Authentication only when a request exists |
+| Tap `Check pending` | Opens the code step | Stays on Enrollment Detail |
+| Type the code, tap `Continue` | Pulls the attempt of this enrollment that carries the code | Stays on Enrollment Detail with "No sign-in request matches this code" when none matches; navigates to Pending Authentication when one does |
 | Tap back | Returns to previous screen | Usually Home |
 
 | State type | How it appears | User consequence |
@@ -157,40 +159,34 @@ exposes the single primary action `Check pending`. Vocabulary:
 | Loading | Full-screen spinner | Wait for enrollments query to hydrate |
 | Missing enrollment | Error text and `Back to Home` button | User must recover by returning to Home |
 | Unusable enrollment (MOB-015) | Identity block plus "Unusable on this device" banner, `Remove from this device` action, and `Back to Home`; `Check pending` is not offered | User can identify the enrollment, remove it, and re-enroll via a new QR from their administrator — no auth action is possible |
-| Normal detail view | Identity card plus primary action | User can intentionally trigger a pending check |
+| Normal detail view | Identity card plus primary action | User can intentionally pull by typing the code |
 
 ## Pending Authentication
 
-Pending Authentication owns the trusted review/respond branch once a real pending request exists. It is the trust gate
+Pending Authentication owns the trusted review/respond branch once the typed code selected a real attempt. It is the trust gate
 for request context and respond submission, then returns control to Enrollment Detail.
 
 | Entry condition | Description |
 | --- | --- |
-| User comes from Enrollment Detail with a real pending request | Enrollment ID is available via route params and the request exists. |
-| Persisted enrollment contains proof token and integration public key | Screen can call `pending` and verify signatures. |
+| User comes from Enrollment Detail with the attempt the typed code selected | Enrollment ID and the verified attempt (with its code) are in the route params. There is no direct entry. |
+| Persisted enrollment contains proof token and integration public key | The pull already verified the integration signature. |
 
 | Content block | What it shows/collects | Data source |
 | --- | --- | --- |
 | Enrollment identity box | Account / Purpose / Role from `enrollmentDisplay`; pending card uses Account | Persisted enrollment + trusted pending response |
-| Request block | Challenge requirement | Trusted pending response |
-| Two-digit challenge input | Challenge entry when required | User input |
-| Action buttons | Approve, deny, and a permanent line that leaving this screen declines the request. They sit directly under the challenge boxes, above the number pad. When a challenge is required, Approve is disabled (outlined, not filled) until both digits are entered. One press acts while the pad is open (#1082). | Screen state |
-| Debug panel | Optional diagnostics when `pendingAuthDebugPanel` is enabled | Screen debug snapshot |
+| Code echo | `Code N`, the code the person typed, so the card matches the initiating screen | Typed code |
+| Action buttons | Approve, deny, and a permanent line that leaving this screen declines the request. Approve sends the code with the decision; Deny sends none. | Screen state |
 
 | User action | Effect | Next state/navigation |
 | --- | --- | --- |
-| Wait for initial load | Screen may use a preloaded verified pending request or call `pending` when entered directly | Remains on screen |
-| Tap `Check again` | Repeats `pending` load cycle | Remains on screen |
-| Enter challenge | Satisfies local precondition for approve and enables Approve | Remains on screen |
 | Tap approve | In protected mode, biometric or device credential, then signs and submits an accepted respond | Returns to Enrollment Detail with latest response summary |
 | Tap deny | Signs and submits a denied respond. **Q11 decided:** no biometric prompt (approve-only). Reference app code may still prompt on Deny until the code follow-up ships | Returns to Enrollment Detail with latest response summary |
 | Leave with loaded attempt (back / gesture) | Same as Deny via `respond(accepted=false)`. A permanent line under the buttons says so before the gesture (Question 5). | Returns to Enrollment Detail when deny succeeds; on deny failure still allows leave |
 
 | State type | How it appears | User consequence |
 | --- | --- | --- |
-| Loading | Spinner and `Contacting Ezkey Auth API...` | Wait for pending result |
-| Global error | Error body plus retry button | User can retry loading |
-| Empty | `No pending requests` plus `Check again` | No auth attempt available now |
+| Loading | Spinner and `Contacting Ezkey Auth API...` | Wait for the enrollment to hydrate |
+| Global error | Error body plus retry (respond error, retryable) or `Back` | User can retry the decision or leave |
 | Pending request | Request context and actions | User can approve or deny |
 | Verified respond result | Immediate return to Enrollment Detail | User sees the latest response summary in the detail screen |
 
@@ -232,9 +228,9 @@ flowchart TD
   WizardScan -->|bind succeeds| WizardChallenge[Enrollment Wizard: challenge]
   WizardChallenge -->|verify succeeds| Home
   Home -->|tap enrollment| Detail
-  Detail -->|Check pending| Pending
-  Pending -->|no request| Detail
-  Pending -->|request found| PendingDecision[Decision state]
+  Detail -->|Check pending: type the code| CodeStep[Code step on Detail]
+  CodeStep -->|no match| Detail
+  CodeStep -->|code selects an attempt| PendingDecision[Decision state]
   PendingDecision -->|approve or deny| DetailWithSummary[Detail with latest response summary]
 ```
 

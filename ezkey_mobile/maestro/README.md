@@ -77,7 +77,7 @@ Each run **stops and relaunches** the app (`stopApp: true`) so Maestro always st
 
 ## Pending auth attempt
 
-Every auth attempt carries a challenge code. Queue one for that enrollment, then pass **`CHALLENGE_CODE`** (two digits, e.g. `export CHALLENGE_CODE=42`) to the runner script for `flows/pilot_pending_respond.yaml`. The code must match what the Admin UI shows for that auth attempt. The flow uses **`tapOn` the `challengeDigits` control with `point: "50%,50%"`** so the gesture hits the full-area hidden `TextInput` overlay (React Native often does **not** expose a separate `EditText` `resource-id` in the hierarchy). After `inputText`, it waits, then **taps `attemptScroll` near the top** to blur the field before **Approve** (`point` + `retryTapIfNoChange`). The hook also calls **`Keyboard.dismiss()`** when respond starts. Reinstall the debug APK after changing `PinCodeInput` / Pending auth / `usePendingAuth`.
+Every auth attempt carries a challenge code, and the code selects the attempt on the phone. Queue one for that enrollment, then pass **`CHALLENGE_CODE`** (the digits the attempt shows, e.g. `export CHALLENGE_CODE=42`) to the runner script for `flows/pilot_pending_respond.yaml` and `flows/pilot_pending_deny.yaml`. The flows type it on Enrollment Detail (`ezkey.e2e.enrollmentDetail.codeInput`) before **Check pending**; a wrong code finds no attempt. Approve sends the same code; Deny sends none. Reinstall the debug APK after changing Enrollment Detail / Pending auth / `usePendingAuth`.
 
 After a failed run, search the Maestro log or a UI dump for these ids: if **`ezkey.e2e.pendingAuth.globalErrorState`** appears, the app stayed on Pending auth with **`respond` or verification** failure; if **`ezkey.e2e.pendingAuth.respondInFlight`** stays visible for the whole timeout, the **`respond` HTTP** call may be hanging; if **`ezkey.e2e.enrollmentDetail.screen`** appears without **`checkPending`**, something else is wrong with layout.
 
@@ -150,18 +150,17 @@ If **Settings → Security** uses a protected mode in which the app requests bio
 | `ezkey.e2e.pendingAuth.attemptScroll` | Pending auth — main scroll area when a pending attempt is shown |
 | `ezkey.e2e.pendingAuth.globalErrorState` | Pending auth — full-screen error branch (`respond` / network failure) |
 | `ezkey.e2e.pendingAuth.respondInFlight` | Pending auth — thin marker row while `respond` request is in flight (`isProcessing`) |
-| `ezkey.e2e.pendingAuth.challengeDigits` | Pending auth — `Pressable` over the two PIN boxes + hidden `TextInput` overlay; **Maestro** uses `tapOn` this id with **`point: "50%,50%"`** before `inputText` (child `EditText` often has no separate `resource-id`). |
+| `ezkey.e2e.enrollmentDetail.codeInput` | Enrollment detail — the code typed before the pull (selects the attempt). |
 | `ezkey.e2e.pendingAuth.approve` | Pending auth — Approve (`tapOn` with **`point: "50%,50%"`** and **`retryTapIfNoChange: true`** in pilot flows). |
 | `ezkey.e2e.pendingAuth.deny` | Pending auth — Deny |
-| `ezkey.e2e.pendingAuth.checkAgain` | Pending auth — empty state check again |
 | `ezkey.e2e.pendingAuth.tryAgain` | Pending auth — error try again |
 
 ## Flows
 
 | File | Purpose |
 | --- | --- |
-| `flows/pilot_pending_respond.yaml` | Home → detail → check pending → type the code → approve. |
-| `flows/pilot_pending_deny.yaml` | Home → detail → check pending → deny (no code needed). |
+| `flows/pilot_pending_respond.yaml` | Home → detail → type the code → check pending → approve. |
+| `flows/pilot_pending_deny.yaml` | Home → detail → type the code → check pending → deny (no code sent at respond). |
 | `flows/pilot_home_enrollment_visible.yaml` | Preflight: Home row for `ENROLLMENT_ID` is visible. |
 | `flows/pilot_enrollment_seed_bypass.yaml` | Home → wizard → controlled test seed (F2a) to reach verify stage without camera scan. |
 | `flows/pilot_enrollment_seed_bypass_visibility.yaml` | Home → wizard; asserts controlled bypass entry is visible (does **not** type a seed). |

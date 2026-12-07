@@ -12,6 +12,9 @@ package org.ezkey.authattempt.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 
 /**
  * Request DTO for retrieving pending authentication attempts. Updated to include
@@ -106,7 +109,26 @@ public record AuthAttemptPendingRequestDto(
             description = "Cryptographically signed device proof token",
             example = "eyJhbGciOiJSUzI1NiJ9...",
             requiredMode = RequiredMode.REQUIRED)
-        String deviceProofTokenSigned) {
+        String deviceProofTokenSigned,
+
+    /**
+     * Challenge code the person read on the initiating screen and typed on the phone.
+     *
+     * <p>It selects the attempt and is part of the device-signed data: the device signs {@code
+     * deviceProofToken|code}.
+     */
+    @Schema(
+            description =
+                "Challenge code typed by the person (2 to 6 digits). Selects the attempt; the"
+                    + " device signs deviceProofToken|code",
+            example = "42",
+            minimum = "10",
+            maximum = "999999",
+            requiredMode = RequiredMode.REQUIRED)
+        @NotNull(message = "authAttemptChallengeResponse is required")
+        @Min(value = 10, message = "authAttemptChallengeResponse must have 2 to 6 digits")
+        @Max(value = 999999, message = "authAttemptChallengeResponse must have 2 to 6 digits")
+        Integer authAttemptChallengeResponse) {
 
   /**
    * Returns a string representation with proof tokens and signatures masked.
@@ -124,6 +146,8 @@ public record AuthAttemptPendingRequestDto(
         + (deviceProofToken != null ? "[PROTECTED]" : "null")
         + ", deviceProofTokenSigned="
         + (deviceProofTokenSigned != null ? "[PROTECTED]" : "null")
+        + ", authAttemptChallengeResponse="
+        + (authAttemptChallengeResponse != null ? "[PROTECTED]" : "null")
         + '}';
   }
 }

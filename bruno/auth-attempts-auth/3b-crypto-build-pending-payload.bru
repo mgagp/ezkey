@@ -14,7 +14,8 @@ body:json {
   {
       "type": "pending",
       "proofToken": "{{authAttemptProofToken}}",
-      "challengeRequired": {{authAttemptChallengeRequired}}
+      "authAttemptId": {{authAttemptId}},
+      "challengeResponse": {{authAttemptChallengeResponse}}
   }
 }
 
@@ -38,5 +39,5 @@ settings {
 }
 
 docs {
-  Builds the canonical Pending payload through Crypto API instead of duplicating the NFC and separator rules in JavaScript. Run immediately after step 3.
+  Builds the canonical Pending response payload (`proofToken|authAttemptId|code`) through Crypto API instead of duplicating the NFC and separator rules in JavaScript. Run immediately after step 3.
 }

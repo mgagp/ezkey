@@ -12,7 +12,7 @@ post {
 
 body:json {
   {
-      "data": "{{device_proofToken}}",
+      "data": "{{device_proofToken}}|{{authAttemptChallengeResponse}}",
       "privateKey": "{{device_privateKey}}"
   }
 }
@@ -38,10 +38,10 @@ settings {
 }
 
 docs {
-  Signs the device proof token with the device's private key. This signature proves the device's authenticity when checking for pending authentication attempts.
+  Signs `deviceProofToken|code` with the device's private key. The code is the attempt's code the person typed from the initiating screen (`authAttemptChallengeResponse`, saved by the create requests); it selects the attempt on the server. This signature proves the device's authenticity when pulling.
   
   **Request Body:**
-  - `data`: The device proof token to sign
+  - `data`: `<device proof token>|<code>`, the code in decimal with no padding
   - `privateKey`: Device's private key (EC P-256, PKCS#8 format, Base64 encoded)
   
   **Response (200 OK):**

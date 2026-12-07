@@ -147,7 +147,7 @@ describe('trust-zone isolation (two installations, same server id)', () => {
     expect(enrollmentA?.enrollmentProofToken).toBe('token-a');
     expect(enrollmentA?.installation?.authUrl).toBe(AUTH_A);
 
-    const result = await claimPendingAttempt(enrollmentA!);
+    const result = await claimPendingAttempt(enrollmentA!, 42);
     expect(result).toEqual({kind: 'none'});
     expect(mockPending).toHaveBeenCalledTimes(1);
     expect(mockPending).toHaveBeenCalledWith(
@@ -193,7 +193,7 @@ describe('trust-zone isolation (two installations, same server id)', () => {
     expect(listed.enrollments[0].id).toBe(idB);
     expect(listed.enrollments[0].enrollmentProofToken).toBe('token-b');
 
-    const result = await claimPendingAttempt(listed.enrollments[0]);
+    const result = await claimPendingAttempt(listed.enrollments[0], 42);
     expect(result).toEqual({kind: 'none'});
     expect(mockPending).toHaveBeenCalledWith(
       expect.objectContaining({

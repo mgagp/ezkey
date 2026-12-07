@@ -2,7 +2,8 @@
 
 What Demo Login does in each case, proven on a clean-start stack: Playwright drives Demo Login in one
 browser and the Demo Device (the phone) in another. Screenshots below are produced by the run
-(`screenshots/`). Last run: 2026-12-05, 20/20 passed (#1649: every attempt carries a code, the former case
+(`screenshots/`). Last run: 2026-12-06, 20/20 passed (#1651: the code typed on the device selects the attempt;
+case 04 is now "a wrong code selects nothing"; #1649: every attempt carries a code, the former case
 02 "approved without a code" is gone). On Windows, run `npx playwright test` from Git Bash with
 `EZKEY_ADMIN_TOKEN` exported: `npm run e2e` uses POSIX shell syntax.
 
@@ -45,7 +46,7 @@ The three ezkey.org guided-tour images come from `e2e/tour-screens.spec.ts`, run
 |---|------|--------------------|-----------------|-------------|
 | 01 | Approved, with a challenge code | Code to enter on the device, countdown, then the signed-in page. Reload keeps the session; sign out ends it. | — | [form](screenshots/01a-login-form.png) · [waiting](screenshots/01b-waiting-with-code.png) · [device](screenshots/01c-device-approve.png) · [device result](screenshots/01d-device-result.png) · [signed in](screenshots/01e-signed-in.png) |
 | 03 | Denied on the device | "Sign-in refused" | — | [device](screenshots/03a-device-deny.png) · [app](screenshots/03b-refused.png) |
-| 04 | Wrong code picked on the device | "Sign-in refused — the device answer did not match" (Ezkey status `INVALID`) | — | [device](screenshots/04a-device-wrong-code.png) · [device result](screenshots/04b-device-result.png) · [app](screenshots/04c-app-result.png) |
+| 04 | Wrong code typed on the device | The code selects nothing: the device says no sign-in request matches, the login keeps waiting, and the right code still opens it (#1651) | — | [wrong code](screenshots/04a-device-wrong-code.png) · [right code](screenshots/04b-device-right-code.png) |
 | 05 | Nobody answers | Countdown, then "Request expired" | — | [countdown](screenshots/05a-waiting-countdown.png) · [expired](screenshots/05b-expired.png) |
 | 06 | The user cancels | "Request cancelled"; nothing is pending on the device any more | — | [app](screenshots/06a-cancelled.png) · [device](screenshots/06b-device-nothing-pending.png) |
 | 07 | Username unknown to the application | "This account cannot sign in to this application." Ezkey is not called. | `account-unavailable` | [app](screenshots/07-unknown-user.png) |

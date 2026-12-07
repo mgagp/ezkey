@@ -409,7 +409,8 @@ public class TenantAdminTestHelper {
 
     log.info("🔐 STEP 3: Signing device proof token");
     String deviceProofTokenSigned =
-        cryptoApiClient.signData(deviceProofToken, deviceCredentials.privateKey());
+        cryptoApiClient.signData(
+            deviceProofToken + "|" + challengeCode, deviceCredentials.privateKey());
     log.info("✅ Device proof token signed");
 
     // Step 3: Call pending to get auth attempt proof token
@@ -421,6 +422,7 @@ public class TenantAdminTestHelper {
     pendingRequest.put("enrollmentProofToken", deviceCredentials.enrollmentProofToken());
     pendingRequest.put("deviceProofToken", deviceProofToken);
     pendingRequest.put("deviceProofTokenSigned", deviceProofTokenSigned);
+    pendingRequest.put("authAttemptChallengeResponse", challengeCode);
 
     log.info("📤 Sending pending request: enrollmentId={}, tokens=***", enrollmentId);
     Response pendingResponse =

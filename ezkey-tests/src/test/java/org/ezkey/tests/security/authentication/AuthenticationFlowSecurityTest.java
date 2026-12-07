@@ -146,7 +146,8 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
       // Generate device proof token and sign it (required for pending request)
       String deviceProofToken = cryptoApiClient.generateProofToken();
       String deviceProofTokenSigned =
-          cryptoApiClient.signData(deviceProofToken, deviceKeyPair.privateKey());
+          cryptoApiClient.signData(
+              deviceProofToken + "|" + attemptCode, deviceKeyPair.privateKey());
 
       // Reconfigure RestAssured for Auth API after Crypto API calls
       configureForAuthApi(dockerStackConfig);
@@ -156,6 +157,7 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
       pendingRequest.put("enrollmentProofToken", enrollmentProofToken);
       pendingRequest.put("deviceProofToken", deviceProofToken);
       pendingRequest.put("deviceProofTokenSigned", deviceProofTokenSigned);
+      pendingRequest.put("authAttemptChallengeResponse", attemptCode);
 
       Response pendingResponse =
           given()
@@ -398,12 +400,14 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
 
       Integer integrationId = testDataFactory.createIntegration();
       VerifiedEnrollmentFixture fixture = createVerifiedEnrollment(integrationId, adminToken);
-      testDataFactory.createAuthAttempt(fixture.enrollmentId());
+      Integer attemptId = testDataFactory.createAuthAttempt(fixture.enrollmentId());
+      Integer attemptCode = testDataFactory.readAuthAttemptChallenge(attemptId, adminToken);
 
       String deviceProofToken = cryptoApiClient.generateProofToken();
       String invalidSignature =
           cryptoApiClient.signData(
-              deviceProofToken + "-tampered", fixture.deviceKeyPair().privateKey());
+              deviceProofToken + "|" + attemptCode + "-tampered",
+              fixture.deviceKeyPair().privateKey());
 
       configureForAuthApi(dockerStackConfig);
       Map<String, Object> pendingRequest = new HashMap<>();
@@ -411,6 +415,7 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
       pendingRequest.put("enrollmentProofToken", fixture.enrollmentProofToken());
       pendingRequest.put("deviceProofToken", deviceProofToken);
       pendingRequest.put("deviceProofTokenSigned", invalidSignature);
+      pendingRequest.put("authAttemptChallengeResponse", attemptCode);
 
       Response response =
           given()
@@ -1043,9 +1048,12 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
 
   private PendingAttemptFixture claimPendingAttempt(
       VerifiedEnrollmentFixture fixture, Integer authAttemptId) {
+    Integer attemptCode =
+        testDataFactory.readAuthAttemptChallenge(authAttemptId, authTokenManager.getAdminToken());
     String deviceProofToken = cryptoApiClient.generateProofToken();
     String deviceProofTokenSigned =
-        cryptoApiClient.signData(deviceProofToken, fixture.deviceKeyPair().privateKey());
+        cryptoApiClient.signData(
+            deviceProofToken + "|" + attemptCode, fixture.deviceKeyPair().privateKey());
 
     configureForAuthApi(dockerStackConfig);
     Map<String, Object> pendingRequest = new HashMap<>();
@@ -1053,6 +1061,7 @@ public class AuthenticationFlowSecurityTest extends AbstractSecurityTest {
     pendingRequest.put("enrollmentProofToken", fixture.enrollmentProofToken());
     pendingRequest.put("deviceProofToken", deviceProofToken);
     pendingRequest.put("deviceProofTokenSigned", deviceProofTokenSigned);
+    pendingRequest.put("authAttemptChallengeResponse", attemptCode);
 
     Response pendingResponse =
         given()

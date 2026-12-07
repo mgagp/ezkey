@@ -292,6 +292,8 @@ def run_scenario(
   _require_ok(aa.status_code, "admin.auth_attempt_create", allowed=[201])
   assert isinstance(aa.response_body, dict)
   auth_attempt_id = int(aa.response_body["authAttemptId"])
+  # The code the person would read on the initiating screen; the phone types it to pull (#1651).
+  challenge_response = int(aa.response_body["authAttemptChallenge"])
   summary["auth_attempt_ttl"]["timeoutSeconds"] = aa.response_body.get(
     "timeoutSeconds"
   )
@@ -306,7 +308,16 @@ def run_scenario(
   _require_ok(pt_hr.status_code, "crypto.device_proof_token")
   device_session_proof = pt["proofToken"]
 
-  sign_pt_body = {"data": device_session_proof, "privateKey": device_private}
+  dev_ph = {
+    "type": "pending-request",
+    "proofToken": device_session_proof,
+    "challengeResponse": challenge_response,
+  }
+  dp, dp_hr = crypto.post_json("/api/v1/crypto/payload-helper", dev_ph)
+  ledger.emit(_crypto_http_step("crypto.pending_request_payload", dp_hr))
+  _require_ok(dp_hr.status_code, "crypto.pending_request_payload")
+
+  sign_pt_body = {"data": dp["payload"], "privateKey": device_private}
   ps, ps_hr = crypto.post_json("/api/v1/crypto/sign", sign_pt_body)
   ledger.emit(_crypto_http_step("crypto.device_proof_token_sign", ps_hr))
   _require_ok(ps_hr.status_code, "crypto.device_proof_token_sign")
@@ -317,6 +328,7 @@ def run_scenario(
     "enrollmentProofToken": enrollment_proof_token,
     "deviceProofToken": device_session_proof,
     "deviceProofTokenSigned": device_proof_sig,
+    "authAttemptChallengeResponse": challenge_response,
   }
   pr = auth_client.request("POST", "/api/v1/auth-attempts/pending", json_body=pending_body)
   ledger.emit(_http_step("mobile.auth_pending", "mobile_auth", pr))
@@ -328,7 +340,6 @@ def run_scenario(
   assert isinstance(pr.response_body, dict)
   auth_proof = pr.response_body["authAttemptProofToken"]
   pending_signed = pr.response_body["authAttemptProofTokenSignedByIntegration"]
-  ch_req = bool(pr.response_body["authAttemptChallengeRequired"])
 
   ledger.state["auth_attempt_id"] = auth_attempt_id
   ledger.state["auth_attempt_proof_token"] = auth_proof
@@ -336,7 +347,8 @@ def run_scenario(
   pending_ph = {
     "type": "pending",
     "proofToken": auth_proof,
-    "challengeRequired": ch_req,
+    "authAttemptId": auth_attempt_id,
+    "challengeResponse": challenge_response,
   }
   pp, pp_hr = crypto.post_json("/api/v1/crypto/payload-helper", pending_ph)
   ledger.emit(_crypto_http_step("crypto.pending_payload", pp_hr))
@@ -360,9 +372,6 @@ def run_scenario(
   ledger.emit(_crypto_http_step("crypto.respond_device_sign", rs_hr))
   _require_ok(rs_hr.status_code, "crypto.respond_device_sign")
   respond_dev_sig = rs["signature"]
-
-  # Every attempt carries a code: the create response holds it, the device sends it back.
-  challenge_response = int(aa.response_body["authAttemptChallenge"])
 
   respond_req = {
     "authAttemptId": auth_attempt_id,

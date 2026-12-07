@@ -196,7 +196,7 @@ class _Suite {
         _respondTwice,
       );
       await _case(
-        'challenge (enrollment): local refusal, wrong code FAILED, right code',
+        'code selection (enrollment): wrong code selects nothing, right code approves',
         _enrollmentChallenge,
       );
       await _case(
@@ -208,7 +208,7 @@ class _Suite {
         _cancelBeforeClaim,
       );
       await _case(
-        'supersede: pending returns the most recent attempt',
+        'supersede: the replaced attempt is not delivered',
         _supersede,
       );
       if (skipExpiry) {
@@ -268,8 +268,16 @@ class _Suite {
     final token = generateProofToken();
     final cases = <String, (Map<String, Object?>, String)>{
       'pending': (
-        <String, Object?>{'proofToken': token, 'challengeRequired': true},
-        buildPendingPayload(token, true),
+        <String, Object?>{
+          'proofToken': token,
+          'authAttemptId': 7,
+          'challengeResponse': 42,
+        },
+        buildPendingPayload(token, 7, 42),
+      ),
+      'pending-request': (
+        <String, Object?>{'proofToken': token, 'challengeResponse': 42},
+        buildPendingRequestPayload(token, 42),
       ),
       'respond': (
         <String, Object?>{'proofToken': token, 'accepted': false},
@@ -414,6 +422,7 @@ class _Suite {
     final challenge = await _admin.startLogin(adminUsername);
     final attempt = await _authenticator.pollPending(
       adminEnrollment,
+      challenge.challengeCode,
       interval: const Duration(milliseconds: 500),
       timeout: const Duration(seconds: 20),
     );
@@ -422,12 +431,7 @@ class _Suite {
       attempt!.authAttemptId == challenge.authAttemptId,
       'claimed another attempt',
     );
-    _expect(attempt.challengeRequired, 'challenge flag mismatch');
-    final outcome = await _authenticator.approve(
-      adminEnrollment,
-      attempt,
-      challengeResponse: challenge.challengeCode,
-    );
+    final outcome = await _authenticator.approve(adminEnrollment, attempt);
     _expect(
       outcome.result == AuthAttemptResult.approved,
       'admin login result ${outcome.result}',
@@ -585,10 +589,12 @@ class _Suite {
 
   Future<PendingAuthAttempt> _claim(
     EzkeyEnrollment enrollment,
-    int expectedId,
+    LabAuthAttempt created,
   ) async {
+    final expectedId = created.authAttemptId;
     final attempt = await _authenticator.pollPending(
       enrollment,
+      created.authAttemptChallenge!,
       interval: const Duration(milliseconds: 300),
       timeout: const Duration(seconds: 10),
     );
@@ -610,7 +616,7 @@ class _Suite {
 
   Future<void> _emptyPending() async {
     _expect(
-      await _authenticator.checkPending(_plain!) == null,
+      await _authenticator.checkPending(_plain!, 10) == null,
       'unexpected pending attempt',
     );
   }
@@ -618,6 +624,10 @@ class _Suite {
   Future<void> _replayedDeviceProof() async {
     final enrollment = _plain!;
     final api = AuthApiClient(Uri.parse(enrollment.authApiBaseUrl));
+    final created = await _integration.createAuthAttempt(
+      enrollmentId: enrollment.enrollmentId,
+    );
+    final code = created.authAttemptChallenge!;
     final token = generateProofToken();
     final request = PendingAuthRequest(
       enrollmentId: enrollment.enrollmentId,
@@ -625,13 +635,9 @@ class _Suite {
       deviceProofToken: token,
       deviceProofTokenSigned: await _keyStore.sign(
         enrollment.deviceKeyAlias,
-        token,
+        buildPendingRequestPayload(token, code),
       ),
-    );
-    // Empty polls persist nothing, so the same token may be reused until a claim records it.
-    _expect(await api.pending(request) == null, 'empty poll should be 204');
-    final created = await _integration.createAuthAttempt(
-      enrollmentId: enrollment.enrollmentId,
+      authAttemptChallengeResponse: code,
     );
     final claimed = await api.pending(request);
     _expect(
@@ -650,7 +656,7 @@ class _Suite {
         enrollmentLocalId: enrollment.localId,
         authAttemptId: claimed!.authAttemptId,
         authAttemptProofToken: claimed.authAttemptProofToken,
-        challengeRequired: claimed.authAttemptChallengeRequired,
+        challengeCode: code,
         receivedAt: DateTime.now().toUtc(),
       ),
     );
@@ -664,13 +670,12 @@ class _Suite {
       created.expiresAt != null,
       'integration create returned no expiresAt',
     );
-    final attempt = await _claim(_plain!, created.authAttemptId);
-    _expect(attempt.challengeRequired, 'every attempt requires the code');
-    final outcome = await _authenticator.approve(
-      _plain!,
-      attempt,
-      challengeResponse: created.authAttemptChallenge,
+    final attempt = await _claim(_plain!, created);
+    _expect(
+      attempt.challengeCode == created.authAttemptChallenge,
+      'the claimed attempt carries the typed code',
     );
+    final outcome = await _authenticator.approve(_plain!, attempt);
     _expect(
       outcome.result == AuthAttemptResult.approved,
       'result ${outcome.result}',
@@ -682,7 +687,7 @@ class _Suite {
     final created = await _integration.createAuthAttempt(
       enrollmentId: _plain!.enrollmentId,
     );
-    final attempt = await _claim(_plain!, created.authAttemptId);
+    final attempt = await _claim(_plain!, created);
     final outcome = await _authenticator.deny(_plain!, attempt);
     _expect(
       outcome.result == AuthAttemptResult.denied,
@@ -695,12 +700,8 @@ class _Suite {
     final created = await _integration.createAuthAttempt(
       enrollmentId: _plain!.enrollmentId,
     );
-    final attempt = await _claim(_plain!, created.authAttemptId);
-    await _authenticator.approve(
-      _plain!,
-      attempt,
-      challengeResponse: created.authAttemptChallenge,
-    );
+    final attempt = await _claim(_plain!, created);
+    await _authenticator.approve(_plain!, attempt);
     _expect(
       attempt.decisionState == AuthAttemptDecisionState.locked,
       'attempt not locked after respond: ${attempt.decisionState.name}',
@@ -716,15 +717,11 @@ class _Suite {
       enrollmentLocalId: attempt.enrollmentLocalId,
       authAttemptId: attempt.authAttemptId,
       authAttemptProofToken: attempt.authAttemptProofToken,
-      challengeRequired: attempt.challengeRequired,
+      challengeCode: attempt.challengeCode,
       receivedAt: attempt.receivedAt,
     );
     await _expectApiError(
-      () => _authenticator.approve(
-        _plain!,
-        copy,
-        challengeResponse: created.authAttemptChallenge,
-      ),
+      () => _authenticator.approve(_plain!, copy),
       EzkeyProblemKind.authAttemptStateConflict,
       'second respond',
     );
@@ -739,35 +736,28 @@ class _Suite {
       first.authAttemptChallenge != null,
       'integration got no challenge to display',
     );
-    final attempt = await _claim(enrollment, first.authAttemptId);
-    _expect(attempt.challengeRequired, 'challengeRequired must be true');
-    try {
-      await _authenticator.approve(enrollment, attempt);
-      throw _CaseFailure('approve without a code was not refused locally');
-    } on EzkeyValidationException {
-      // Expected: nothing was sent.
-    }
-    final wrong = (first.authAttemptChallenge! + 1) % 1000000;
-    final failed = await _authenticator.approve(
-      enrollment,
-      attempt,
-      challengeResponse: wrong,
-    );
+    // A wrong code selects nothing: 204, and the attempt stays claimable with the right code.
+    final wrong =
+        first.authAttemptChallenge! > 100000
+            ? first.authAttemptChallenge! - 1
+            : 100001;
     _expect(
-      failed.result == AuthAttemptResult.failed,
-      'wrong code result ${failed.result}',
+      await _authenticator.checkPending(enrollment, wrong) == null,
+      'a wrong code must not deliver an attempt',
     );
-    await _expectIntegrationStatus(first.authAttemptId, 'INVALID');
+    final attempt = await _claim(enrollment, first);
+    final ok0 = await _authenticator.approve(enrollment, attempt);
+    _expect(
+      ok0.result == AuthAttemptResult.approved,
+      'right code result ${ok0.result}',
+    );
+    await _expectIntegrationStatus(first.authAttemptId, 'ACCEPTED');
 
     final second = await _integration.createAuthAttempt(
       enrollmentId: enrollment.enrollmentId,
     );
-    final retry = await _claim(enrollment, second.authAttemptId);
-    final ok = await _authenticator.approve(
-      enrollment,
-      retry,
-      challengeResponse: second.authAttemptChallenge,
-    );
+    final retry = await _claim(enrollment, second);
+    final ok = await _authenticator.approve(enrollment, retry);
     _expect(
       ok.result == AuthAttemptResult.approved,
       'right code result ${ok.result}',
@@ -779,14 +769,10 @@ class _Suite {
     final created = await _integration.createAuthAttempt(
       enrollmentId: _plain!.enrollmentId,
     );
-    final attempt = await _claim(_plain!, created.authAttemptId);
+    final attempt = await _claim(_plain!, created);
     await _integration.cancelAuthAttempt(created.authAttemptId);
     await _expectApiError(
-      () => _authenticator.approve(
-        _plain!,
-        attempt,
-        challengeResponse: created.authAttemptChallenge,
-      ),
+      () => _authenticator.approve(_plain!, attempt),
       EzkeyProblemKind.authAttemptStateConflict,
       'approve after cancel',
     );
@@ -798,7 +784,11 @@ class _Suite {
     );
     await _integration.cancelAuthAttempt(created.authAttemptId);
     _expect(
-      await _authenticator.checkPending(_plain!) == null,
+      await _authenticator.checkPending(
+            _plain!,
+            created.authAttemptChallenge!,
+          ) ==
+          null,
       'cancelled attempt was delivered',
     );
   }
@@ -810,9 +800,12 @@ class _Suite {
     final newer = await _integration.createAuthAttempt(
       enrollmentId: _plain!.enrollmentId,
     );
-    final attempt = await _claim(_plain!, newer.authAttemptId);
+    final attempt = await _claim(_plain!, newer);
     await _authenticator.deny(_plain!, attempt);
-    final next = await _authenticator.checkPending(_plain!);
+    final next = await _authenticator.checkPending(
+      _plain!,
+      older.authAttemptChallenge!,
+    );
     if (next != null) {
       await _authenticator.deny(_plain!, next);
     }
@@ -829,7 +822,7 @@ class _Suite {
       enrollmentId: enrollment.enrollmentId,
       ttlSeconds: 15,
     );
-    final attempt = await _claim(enrollment, created.authAttemptId);
+    final attempt = await _claim(enrollment, created);
     _expect(
       attempt.latestPossibleExpiry.isAfter(
         created.expiresAt!.subtract(const Duration(seconds: 5)),
@@ -838,11 +831,7 @@ class _Suite {
     );
     await Future<void>.delayed(const Duration(seconds: 17));
     await _expectApiError(
-      () => _authenticator.approve(
-        enrollment,
-        attempt,
-        challengeResponse: created.authAttemptChallenge,
-      ),
+      () => _authenticator.approve(enrollment, attempt),
       EzkeyProblemKind.authAttemptExpired,
       'approve after TTL',
     );
@@ -908,6 +897,8 @@ class _Suite {
       'check',
       '--enrollment',
       '${_cliInvite.enrollmentId}',
+      '--challenge',
+      '${created.authAttemptChallenge}',
     ]);
     _expect(empty.exitCode == 3, 'cli empty check exit ${empty.exitCode}');
   }

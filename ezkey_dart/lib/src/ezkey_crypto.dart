@@ -53,8 +53,16 @@ class EzKeyCrypto {
     return signEd25519WithPkcs8(payload, pkcs8Base64Std);
   }
 
-  static String buildPendingPayload(String proofToken, bool challengeRequired) {
-    return payloads.buildPendingPayload(proofToken, challengeRequired);
+  static String buildPendingRequestPayload(String deviceProofToken, int code) {
+    return payloads.buildPendingRequestPayload(deviceProofToken, code);
+  }
+
+  static String buildPendingPayload(
+    String proofToken,
+    int authAttemptId,
+    int code,
+  ) {
+    return payloads.buildPendingPayload(proofToken, authAttemptId, code);
   }
 
   static String buildRespondPayload(String proofToken, bool accepted) {

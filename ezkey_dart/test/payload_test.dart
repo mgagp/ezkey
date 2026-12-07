@@ -6,9 +6,13 @@ import 'package:test/test.dart';
 /// compares every builder with the JVM `payload-helper` oracle.
 void main() {
   group('auth attempt payloads', () {
-    test('pending: two reserved empty segments, booleans lowercase', () {
-      expect(buildPendingPayload('tok', false), 'tok|false||');
-      expect(buildPendingPayload('tok', true), 'tok|true||');
+    test('pending request: deviceProofToken|code, decimal, no padding', () {
+      expect(buildPendingRequestPayload('dev', 42), 'dev|42');
+      expect(buildPendingRequestPayload('dev', 123456), 'dev|123456');
+    });
+
+    test('pending response: proofToken|authAttemptId|code', () {
+      expect(buildPendingPayload('tok', 7, 42), 'tok|7|42');
     });
 
     test('respond: token and lowercase decision', () {

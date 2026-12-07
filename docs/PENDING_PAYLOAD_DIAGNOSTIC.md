@@ -1,6 +1,6 @@
 # Pending crypto diagnostics (Auth API ↔ mobile)
 
-When debugging **integration signature verification** on the mobile pending flow, compare **DEBUG** lines from the Auth API (see below) with the **Debug (for support)** box on the device. All SHA-256 values are over **UTF-8** bytes of the **exact string** (lowercase hex, 64 characters).
+When debugging **integration signature verification** on the mobile pending flow, compare **DEBUG** lines from the Auth API (see below) with the string you recompute on the device side. All SHA-256 values are over **UTF-8** bytes of the **exact string** (lowercase hex, 64 characters).
 
 **Enable API lines:** set log level for `org.ezkey.authattempt.service.AuthAttemptPendingService` to `DEBUG` (e.g. in `application.properties`: `logging.level.org.ezkey.authattempt.service.AuthAttemptPendingService=DEBUG`). These diagnostics are not emitted at INFO (to keep default Auth API logs readable).
 
@@ -41,6 +41,10 @@ If the enrollment row stores the same material as the bind response, these shoul
 
 If **payload** and **signature** and **public key** hashes all match but **JCA self-verify passes on the server** and **verify fails on Android**, investigate **Conscrypt / ECDSA** interop (e.g. DER encoding, low-S) as a last resort.
 
-## Showing the on-device debug box
+## On-device debug box (removed)
 
-The **Debug (for support)** panel on the Pending auth error screen is **hidden by default**. Set `EZKEY_PENDING_AUTH_DEBUG_PANEL=true` in `ezkey_mobile/.env` (see `.env.example`), then **rebuild** the native app (`react-native-config` injects at build time). Parsed in `app/config/env.ts` as `env.pendingAuthDebugPanel`.
+The **Debug (for support)** panel and the `EZKEY_PENDING_AUTH_DEBUG_PANEL` flag were removed with #1651:
+the pull now happens on Enrollment Detail with the typed code, and the pending screen no longer owns it.
+To compare a device with the server, log the Auth API lines above and recompute the canonical string by
+hand (`proofToken|authAttemptId|code`, see [`AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`](AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md)),
+or run the mobile payload unit tests and the Kotlin `IntegrationKeyVerifierTest` vector. Never log the typed code.

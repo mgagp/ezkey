@@ -19,7 +19,6 @@ const usablePendingBody: PendingAuthResponse = {
   authAttemptId: 123,
   authAttemptProofToken: 'attempt-proof-token',
   authAttemptProofTokenSignedByIntegration: 'signed-proof',
-  authAttemptChallengeRequired: true,
 };
 
 const samplePendingRequest: PendingAuthRequest = {
@@ -27,6 +26,7 @@ const samplePendingRequest: PendingAuthRequest = {
   enrollmentProofToken: 'proof-token',
   deviceProofToken: 'device-proof-token',
   deviceProofTokenSigned: 'signed-device-proof',
+  authAttemptChallengeResponse: 42,
 };
 
 describe('authAttemptsApi', () => {
@@ -50,6 +50,7 @@ describe('authAttemptsApi', () => {
         enrollmentProofToken: 'proof-token',
         deviceProofToken: 'device-proof-token',
         deviceProofTokenSigned: 'signed-device-proof',
+        authAttemptChallengeResponse: 42,
       },
       undefined,
     );
@@ -115,12 +116,12 @@ describe('authAttemptsApi', () => {
       enrollmentProofToken: 'proof',
       deviceProofToken: 'dpt',
       deviceProofTokenSigned: 'signed-dpt',
+      authAttemptChallengeResponse: 57,
     };
     const responseData: PendingAuthResponse = {
       authAttemptId: 456,
       authAttemptProofToken: 'apt',
       authAttemptProofTokenSignedByIntegration: 'signed-apt',
-      authAttemptChallengeRequired: false,
     };
     mockedPending.mockResolvedValueOnce({
       data: responseData,
@@ -136,6 +137,7 @@ describe('authAttemptsApi', () => {
         enrollmentProofToken: 'proof',
         deviceProofToken: 'dpt',
         deviceProofTokenSigned: 'signed-dpt',
+        authAttemptChallengeResponse: 57,
       },
       {baseURL: 'https://ezkey.globex.com'},
     );

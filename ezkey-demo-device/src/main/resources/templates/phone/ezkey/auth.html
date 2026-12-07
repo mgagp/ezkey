@@ -70,6 +70,9 @@
       box-sizing: border-box;
     }
     .btn-primary:hover { background: #0b5ed7; color: #fff; }
+    .code-label { display: block; font-size: 0.9rem; color: #bbb; margin: 0 0 6px 0; }
+    .code-input { width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: #fff; font-size: 1.1rem; letter-spacing: 0.2em; text-align: center; box-sizing: border-box; }
+    .code-input::placeholder { color: #888; letter-spacing: normal; }
     .side-exit { position: absolute; right: -14px; top: 40%; width: 8px; height: 120px; background:#333; border-radius: 4px; cursor: pointer; display: block; text-decoration: none; color: inherit; }
   </style>
 </head>
@@ -104,11 +107,28 @@
       
       <!-- Action Buttons -->
       <div class="mt-auto">
-        <a class="btn-primary"
-           th:href="@{'/phone/ezkey/enrollments/' + ${enrollmentId} + '/auth'}"
-           data-testid="demo-device-auth-recheck"
-           id="demo-device-auth-recheck"
-           onclick="return demoDeviceArmPendingCheck(this);">Check for Authentication Requests</a>
+        <form th:action="@{'/phone/ezkey/enrollments/' + ${enrollmentId} + '/auth/pull'}"
+              method="post"
+              data-testid="demo-device-code-form"
+              onsubmit="return demoDeviceArmPendingCheck(this);">
+          <label for="code" class="code-label">Code shown on the sign-in screen</label>
+          <input type="text"
+                 id="code"
+                 name="code"
+                 data-testid="demo-device-code-input"
+                 class="code-input"
+                 placeholder="Enter the code"
+                 autocomplete="one-time-code"
+                 inputmode="numeric"
+                 pattern="[1-9][0-9]{1,5}"
+                 minlength="2"
+                 maxlength="6"
+                 required>
+          <button type="submit"
+                  class="btn-primary"
+                  data-testid="demo-device-auth-recheck"
+                  id="demo-device-auth-recheck">Check for Authentication Requests</button>
+        </form>
         <a class="btn-primary" th:href="@{/phone/ezkey}" style="background: rgba(255,255,255,.1);" data-testid="demo-device-back-to-enrollments">Back to Enrollments</a>
       </div>
     </div>
@@ -119,16 +139,19 @@
        data-testid="demo-device-auth-back"></a>
   </div>
   <script>
-    // One-shot arm: reduce double-GET while Auth API is slow (e.g. keyset reload).
-    // Session claim cache still covers any second GET that does land.
-    function demoDeviceArmPendingCheck(link) {
-      if (link.getAttribute('data-armed') === '1') {
+    // One-shot arm: reduce a double POST while the Auth API is slow (e.g. keyset reload).
+    // The session claim cache covers a GET refresh once the pull answered.
+    function demoDeviceArmPendingCheck(form) {
+      if (form.getAttribute('data-armed') === '1') {
         return false;
       }
-      link.setAttribute('data-armed', '1');
-      link.setAttribute('aria-disabled', 'true');
-      link.style.pointerEvents = 'none';
-      link.style.opacity = '0.65';
+      form.setAttribute('data-armed', '1');
+      var button = form.querySelector('button[type=submit]');
+      if (button) {
+        button.setAttribute('aria-disabled', 'true');
+        button.style.pointerEvents = 'none';
+        button.style.opacity = '0.65';
+      }
       return true;
     }
   </script>

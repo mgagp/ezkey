@@ -16,7 +16,7 @@ import {
   authAttemptsApi,
   MALFORMED_PENDING_RESPONSE,
 } from '../api/authAttempts';
-import {buildPendingPayload} from '../crypto/authAttemptPayload';
+import {buildPendingPayload, buildPendingRequestPayload} from '../crypto/authAttemptPayload';
 import {cryptoService} from '../crypto';
 import {StoredEnrollment} from '../storage/enrollmentStorage';
 import {generateProofToken} from '../../utils/generateProofToken';
@@ -91,17 +91,20 @@ export type ClaimPendingOptions = {
 /**
  * Claims a pending authentication attempt for the given enrollment.
  *
- * Performs device proof token generation, Auth API {@code pending} pull, and fail-closed
- * verification of the integration signature over the canonical pending payload.
+ * Performs device proof token generation, the Auth API {@code pending} pull carrying the code the
+ * person typed (device-signed as {@code deviceProofToken|code}), and fail-closed verification of
+ * the integration signature over the canonical pending payload ({@code proofToken|id|code}).
  * Network and unexpected crypto failures propagate as thrown errors for caller mapping.
  *
  * @param enrollment Stored enrollment used for proof tokens and integration public key
+ * @param code Challenge code the person read on the initiating screen and typed on the phone
  * @param options Optional checked-at timestamp and debug step callback
  * @returns Discriminated claim result ({@code none}, {@code attempt}, or {@code fail_closed})
  * @since 2026
  */
 export async function claimPendingAttempt(
   enrollment: StoredEnrollment,
+  code: number,
   options?: ClaimPendingOptions,
 ): Promise<ClaimPendingResult> {
   const checkedAt = options?.checkedAt ?? new Date().toISOString();
@@ -114,7 +117,10 @@ export async function claimPendingAttempt(
   onStep?.('after_ensure');
 
   const deviceProofToken = await generateProofToken();
-  const deviceProofTokenSigned = await cryptoService.sign(enrollmentKeyId, deviceProofToken);
+  const deviceProofTokenSigned = await cryptoService.sign(
+    enrollmentKeyId,
+    buildPendingRequestPayload(deviceProofToken, code),
+  );
 
   let response;
   try {
@@ -124,6 +130,7 @@ export async function claimPendingAttempt(
         enrollmentProofToken: enrollment.enrollmentProofToken,
         deviceProofToken,
         deviceProofTokenSigned,
+        authAttemptChallengeResponse: code,
       },
       enrollment.installation?.authUrl,
     );
@@ -152,7 +159,8 @@ export async function claimPendingAttempt(
 
   const pendingPayload = buildPendingPayload(
     response.authAttemptProofToken,
-    response.authAttemptChallengeRequired ?? false,
+    response.authAttemptId,
+    code,
   );
   const signature = response.authAttemptProofTokenSignedByIntegration ?? '';
   const diagnostics: ClaimPendingDiagnostics = {
@@ -193,7 +201,7 @@ export async function claimPendingAttempt(
       authAttemptProofToken: response.authAttemptProofToken,
       authAttemptProofTokenSignedByIntegration:
         response.authAttemptProofTokenSignedByIntegration,
-      challengeRequired: response.authAttemptChallengeRequired ?? false,
+      challengeCode: code,
       integrationName: enrollment.integrationName,
       tenantName: enrollment.tenantName,
       createdAt: checkedAt,

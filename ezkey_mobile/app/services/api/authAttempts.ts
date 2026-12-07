@@ -86,6 +86,7 @@ export const authAttemptsApi = {
       enrollmentProofToken: payload.enrollmentProofToken,
       deviceProofToken: payload.deviceProofToken,
       deviceProofTokenSigned: payload.deviceProofTokenSigned,
+      authAttemptChallengeResponse: Number(payload.authAttemptChallengeResponse),
     };
     const response = await pendingGenerated(
       body,

@@ -144,32 +144,19 @@
           <div class="auth-title">Authentication Request</div>
           <div class="auth-description">
             <span>An authentication request is pending for this enrollment.</span>
-            <span th:if="${challengeRequired}" style="color: #ffc107; font-weight: 600; display:block; margin-top:4px;">Challenge code required.</span>
+            <span data-testid="demo-device-code-echo" style="color: #ffc107; font-weight: 600; display:block; margin-top:4px;" th:text="'Code ' + ${challengeCode}">Code 42</span>
           </div>
 
           <input type="hidden" name="authAttemptId" th:value="${authAttemptId}">
           <input type="hidden" name="authAttemptProofToken" th:value="${authAttemptProofToken}">
 
-          <div th:if="${challengeRequired}">
-            <label for="challengeResponse" class="visually-hidden">Challenge code</label>
-            <input type="text"
-                   id="challengeResponse"
-                   name="challengeResponse"
-                   data-testid="demo-device-challenge-input"
-                   class="challenge-input"
-                   placeholder="Enter challenge code"
-                   autocomplete="one-time-code"
-                   inputmode="numeric"
-                   required>
-            <div style="font-size: 0.8rem; color: #888; margin-bottom: 16px;">
-              Enter the challenge code shown in the demo console
-            </div>
-          </div>
+          <!-- The code the person typed selects this request and is sent again with Approve. -->
+          <input type="hidden" name="challengeResponse" th:value="${challengeCode}">
 
           <div class="btn-group" style="margin: 16px 0 0 0;">
             <button type="submit" name="approved" value="true" class="btn btn-approve" data-testid="demo-device-approve-button">Approve</button>
-            <!-- The code only serves Approve: Deny skips the required check (#1466). -->
-            <button type="submit" name="approved" value="false" class="btn btn-deny" data-testid="demo-device-deny-button" formnovalidate>Deny</button>
+            <!-- The code only serves Approve: Deny sends none (#1466). -->
+            <button type="submit" name="approved" value="false" class="btn btn-deny" data-testid="demo-device-deny-button">Deny</button>
           </div>
           <div class="leave-hint" data-testid="demo-device-leave-declines-hint" th:text="${leaveHint}">Leaving this screen declines the request.</div>
         </form>

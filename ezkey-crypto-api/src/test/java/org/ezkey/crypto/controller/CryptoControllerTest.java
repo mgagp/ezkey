@@ -267,13 +267,35 @@ class CryptoControllerTest {
   }
 
   @Test
+  void testPayloadHelperPendingRequestEndpoint() throws Exception {
+    String requestBody =
+        """
+        {
+          "type": "pending-request",
+          "proofToken": "dev",
+          "challengeResponse": 42
+        }
+        """;
+
+    mockMvc
+        .perform(
+            post("/api/v1/crypto/payload-helper")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestBody))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.type").value("pending-request"))
+        .andExpect(jsonPath("$.payload").value("dev|42"));
+  }
+
+  @Test
   void testPayloadHelperPendingEndpoint() throws Exception {
     String requestBody =
         """
         {
           "type": "pending",
           "proofToken": "tok",
-          "challengeRequired": true
+          "authAttemptId": 7,
+          "challengeResponse": 42
         }
         """;
 
@@ -285,7 +307,7 @@ class CryptoControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().contentType(MediaType.APPLICATION_JSON))
         .andExpect(jsonPath("$.type").value("pending"))
-        .andExpect(jsonPath("$.payload").value("tok|true||"))
+        .andExpect(jsonPath("$.payload").value("tok|7|42"))
         .andExpect(jsonPath("$.encoding").value("UTF-8 + NFC where applicable"));
   }
 

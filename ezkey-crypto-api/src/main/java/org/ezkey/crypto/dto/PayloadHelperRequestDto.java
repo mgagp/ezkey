@@ -19,10 +19,10 @@ public class PayloadHelperRequestDto {
 
   @Schema(
       description =
-          "Payload type: pending, respond, respond-result, enrollment-bind,"
+          "Payload type: pending-request, pending, respond, respond-result, enrollment-bind,"
               + " enrollment-verify-device, enrollment-verify-result, or"
               + " enrollment-instance-info",
-      example = "pending",
+      example = "pending-request",
       requiredMode = RequiredMode.REQUIRED)
   @NotBlank(message = "Payload type cannot be blank")
   private String type;
@@ -34,14 +34,11 @@ public class PayloadHelperRequestDto {
   @NotBlank(message = "Proof token cannot be blank")
   private String proofToken;
 
-  @Schema(description = "Whether a challenge is required for the pending payload", example = "true")
-  private Boolean challengeRequired;
-
   @Schema(description = "Whether the device accepted the authentication request", example = "true")
   private Boolean accepted;
 
   @Schema(
-      description = "Authentication attempt identifier for the respond-result payload",
+      description = "Authentication attempt identifier for the pending and respond-result payloads",
       example = "42")
   private Integer authAttemptId;
 
@@ -61,7 +58,9 @@ public class PayloadHelperRequestDto {
   private Integer enrollmentId;
 
   @Schema(
-      description = "Numeric challenge response for enrollment-verify-device payload",
+      description =
+          "Numeric challenge code for the pending-request, pending and enrollment-verify-device"
+              + " payloads",
       example = "123456")
   private Integer challengeResponse;
 
@@ -142,14 +141,6 @@ public class PayloadHelperRequestDto {
 
   public void setProofToken(String proofToken) {
     this.proofToken = proofToken;
-  }
-
-  public Boolean getChallengeRequired() {
-    return challengeRequired;
-  }
-
-  public void setChallengeRequired(Boolean challengeRequired) {
-    this.challengeRequired = challengeRequired;
   }
 
   public Boolean getAccepted() {

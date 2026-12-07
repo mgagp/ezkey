@@ -95,6 +95,7 @@ export type PendingAuthRequest = {
   enrollmentProofToken: AuthAttemptPendingRequestDto['enrollmentProofToken'];
   deviceProofToken: AuthAttemptPendingRequestDto['deviceProofToken'];
   deviceProofTokenSigned: AuthAttemptPendingRequestDto['deviceProofTokenSigned'];
+  authAttemptChallengeResponse: AuthAttemptPendingRequestDto['authAttemptChallengeResponse'];
 };
 
 export type PendingAuthResponse = AuthAttemptPendingResponseDto;

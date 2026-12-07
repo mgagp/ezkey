@@ -19,17 +19,11 @@ import React, {useCallback, useEffect} from 'react';
 import {ActivityIndicator, ScrollView, Text, TouchableOpacity, View} from 'react-native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useTranslation} from 'react-i18next';
-import {env} from '../../config/env';
 import {RootStackParamList} from '../../navigation/types';
-import PinCodeInput from '../../components/PinCodeInput';
-import {usePendingAuth, AUTH_CHALLENGE_LENGTH, tracePendingAuthRespond} from '../../hooks/usePendingAuth';
+import {usePendingAuth, tracePendingAuthRespond} from '../../hooks/usePendingAuth';
 import {useSensitiveScreen} from '../../hooks/useSensitiveScreen';
 import {useAccessibilityAnnouncement} from '../../hooks/useAccessibilityAnnouncement';
 import {createThemedStyles} from '../../theme';
-import {
-  buildEnrollmentIdentityDisplay,
-  identityDisplayCopy,
-} from '../../utils/enrollmentDisplay';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PendingAuth'>;
 
@@ -54,23 +48,14 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
   );
 
   const {
-    enrollment,
     isEnrollmentLoading,
     attempt,
-    challengeInput,
-    setChallengeInput,
-    formError,
-    setFormError,
     globalError,
     globalErrorRetryable,
     isProcessing,
-    loading,
-    debugInfo,
-    showEmptyState,
     primaryTitle,
     secondaryTitle,
     roleLabel,
-    loadPendingAttempt,
     handleRespond,
     hasSubmittedServerDecision,
     isRespondInFlight,
@@ -105,7 +90,6 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
   }, [navigation, attempt, handleRespond, hasSubmittedServerDecision, isRespondInFlight]);
 
   useAccessibilityAnnouncement(globalError);
-  useAccessibilityAnnouncement(formError);
 
   const handleInactiveBack = useCallback(() => {
     if (navigation.canGoBack()) {
@@ -115,38 +99,9 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
     navigateToEnrollmentDetail();
   }, [navigation, navigateToEnrollmentDetail]);
 
-  const approveChallengeIncomplete =
-    Boolean(attempt?.challengeRequired) &&
-    challengeInput.trim().length !== AUTH_CHALLENGE_LENGTH;
-
-  const emptyIdentity = enrollment
-    ? buildEnrollmentIdentityDisplay(
-        enrollment,
-        t('enrollmentDetail.installationFallback'),
-        identityDisplayCopy(t),
-      )
-    : undefined;
-
   return (
     <View style={styles.container}>
-      {!attempt && emptyIdentity ? (
-        <View style={styles.enrollmentBox}>
-          <Text style={styles.enrollmentIntegration}>{emptyIdentity.heroTitle}</Text>
-          {emptyIdentity.purposeLabel ? (
-            <Text style={styles.enrollmentTenant}>{emptyIdentity.purposeLabel}</Text>
-          ) : null}
-          {emptyIdentity.roleLabel ? (
-            <Text style={styles.enrollmentTenant}>{emptyIdentity.roleLabel}</Text>
-          ) : null}
-          {emptyIdentity.tenantLabel ? (
-            <Text style={styles.enrollmentTenant}>{emptyIdentity.tenantLabel}</Text>
-          ) : null}
-          {emptyIdentity.installationContext ? (
-            <Text style={styles.enrollmentTenant}>{emptyIdentity.installationContext}</Text>
-          ) : null}
-        </View>
-      ) : null}
-      {isEnrollmentLoading || loading ? (
+      {isEnrollmentLoading ? (
         <View style={styles.loading}>
           <ActivityIndicator />
           <Text style={styles.loadingText}>{t('pendingAuth.loading')}</Text>
@@ -155,62 +110,12 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
         <View style={styles.errorState} testID="ezkey.e2e.pendingAuth.globalErrorState">
           <Text style={styles.errorTitle}>{t('pendingAuth.errorTitle')}</Text>
           <Text style={styles.errorBody}>{globalError}</Text>
-          {env.pendingAuthDebugPanel && debugInfo ? (
-            <View style={styles.debugBox}>
-              <Text style={styles.debugTitle}>{t('pendingAuth.debugTitle')}</Text>
-              {debugInfo.capturedAtIso != null && debugInfo.capturedAtIso !== '' && (
-                <Text style={styles.debugTimestamp} selectable>
-                  {t('pendingAuth.debugCapturedAt', {value: debugInfo.capturedAtIso})}
-                </Text>
-              )}
-              <Text style={styles.debugLine}>{t('pendingAuth.debugLastStep', {value: debugInfo.lastStep})}</Text>
-              {debugInfo.integrationPublicKeyLength != null && (
-                <Text style={styles.debugLine}>{t('pendingAuth.debugIntegrationKeyLength', {value: debugInfo.integrationPublicKeyLength})}</Text>
-              )}
-              {debugInfo.integrationPublicKeyPrefix != null && (
-                <Text style={styles.debugLine} selectable>{t('pendingAuth.debugIntegrationKeyPrefix', {value: debugInfo.integrationPublicKeyPrefix})}</Text>
-              )}
-              {debugInfo.integrationPublicKeySha256Utf8Hex != null &&
-                debugInfo.integrationPublicKeySha256Utf8Hex !== '' && (
-                  <Text style={styles.debugLine} selectable>
-                    {t('pendingAuth.debugIntegrationKeySha', {value: debugInfo.integrationPublicKeySha256Utf8Hex})}
-                  </Text>
-                )}
-              {debugInfo.pendingPayloadLength != null && (
-                <Text style={styles.debugLine}>{t('pendingAuth.debugPendingPayloadLength', {value: debugInfo.pendingPayloadLength})}</Text>
-              )}
-              {debugInfo.pendingPayloadSha256Utf8Hex != null && debugInfo.pendingPayloadSha256Utf8Hex !== '' && (
-                <Text style={styles.debugLine} selectable>
-                  {t('pendingAuth.debugPendingPayloadSha', {value: debugInfo.pendingPayloadSha256Utf8Hex})}
-                </Text>
-              )}
-              {debugInfo.signatureLength != null && (
-                <Text style={styles.debugLine}>{t('pendingAuth.debugSignatureLength', {value: debugInfo.signatureLength})}</Text>
-              )}
-              {debugInfo.signatureSha256Utf8Hex != null && debugInfo.signatureSha256Utf8Hex !== '' && (
-                <Text style={styles.debugLine} selectable>
-                  {t('pendingAuth.debugSignatureSha', {value: debugInfo.signatureSha256Utf8Hex})}
-                </Text>
-              )}
-              {debugInfo.signaturePrefix != null && (
-                <Text style={styles.debugLine} selectable>{t('pendingAuth.debugSignaturePrefix', {value: debugInfo.signaturePrefix})}</Text>
-              )}
-              {debugInfo.signatureValid != null && (
-                <Text style={styles.debugLine}>{t('pendingAuth.debugSignatureValid', {value: String(debugInfo.signatureValid)})}</Text>
-              )}
-              {debugInfo.errorMessage != null && (
-                <Text style={styles.debugLine} selectable>{t('pendingAuth.debugError', {value: debugInfo.errorMessage})}</Text>
-              )}
-            </View>
-          ) : null}
           {globalErrorRetryable ? (
             <TouchableOpacity
               testID="ezkey.e2e.pendingAuth.tryAgain"
-              onPress={
-                // 503 (and other retryable respond errors) keep the loaded attempt — do not
-                // re-claim pending (would often land on empty while READ still waits) (#833).
-                attempt ? dismissRetryableErrorKeepAttempt : loadPendingAttempt
-              }
+              // 503 (and other retryable respond errors) keep the loaded attempt: a new pull would
+              // land on 204 while the attempt is READ (#833).
+              onPress={dismissRetryableErrorKeepAttempt}
               style={styles.secondaryButton}
               accessibilityRole="button">
               <Text style={styles.secondaryLabel}>{t('pendingAuth.tryAgain')}</Text>
@@ -224,17 +129,6 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
               <Text style={styles.secondaryLabel}>{t('common.back')}</Text>
             </TouchableOpacity>
           )}
-        </View>
-      ) : showEmptyState ? (
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyTitle}>{t('pendingAuth.noPending')}</Text>
-          <TouchableOpacity
-            testID="ezkey.e2e.pendingAuth.checkAgain"
-            onPress={loadPendingAttempt}
-            style={styles.checkAgainButton}
-            accessibilityRole="button">
-            <Text style={styles.checkAgainLabel}>{t('pendingAuth.checkAgain')}</Text>
-          </TouchableOpacity>
         </View>
       ) : (
         attempt && (
@@ -254,27 +148,14 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
               ) : null}
               {roleLabel ? <Text style={styles.cardSubtitle}>{roleLabel}</Text> : null}
 
-              {attempt.challengeRequired ? (
-                <View style={styles.challengeSection}>
-                  <Text style={styles.challengeHeading}>{t('pendingAuth.challengeHeading')}</Text>
-                  <PinCodeInput
-                    length={AUTH_CHALLENGE_LENGTH}
-                    value={challengeInput}
-                    onChangeText={setChallengeInput}
-                    onClearError={() => setFormError(undefined)}
-                    editable={!isProcessing}
-                    autoFocus
-                    testID="ezkey.e2e.pendingAuth.challengeDigits"
-                    accessibilityLabel={t('pendingAuth.challengeInput')}
-                    accessibilityHint={t('pendingAuth.challengeInputHint')}
-                  />
-                  {formError ? (
-                    <View style={styles.errorBanner}>
-                      <Text style={styles.errorBannerText}>{formError}</Text>
-                    </View>
-                  ) : null}
-                </View>
-              ) : null}
+              <View style={styles.challengeSection}>
+                <Text
+                  testID="ezkey.e2e.pendingAuth.codeEcho"
+                  style={styles.challengeHeading}
+                  accessibilityLabel={t('pendingAuth.codeEchoLabel', {code: attempt.challengeCode})}>
+                  {t('pendingAuth.codeEcho', {code: attempt.challengeCode})}
+                </Text>
+              </View>
 
               <View style={styles.actions}>
                 <TouchableOpacity
@@ -295,20 +176,11 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
                     tracePendingAuthRespond('pendingAuth_ui_approve_press', {});
                     await handleRespond(true);
                   }}
-                  style={[
-                    styles.actionButton,
-                    approveChallengeIncomplete ? styles.approveButtonDisabled : styles.approveButton,
-                  ]}
-                  disabled={isProcessing || approveChallengeIncomplete}
+                  style={[styles.actionButton, styles.approveButton]}
+                  disabled={isProcessing}
                   accessibilityRole="button"
-                  accessibilityState={{
-                    disabled: isProcessing || approveChallengeIncomplete,
-                    busy: isProcessing,
-                  }}>
-                  <Text
-                    style={
-                      approveChallengeIncomplete ? styles.approveLabelDisabled : styles.approveLabel
-                    }>
+                  accessibilityState={{disabled: isProcessing, busy: isProcessing}}>
+                  <Text style={styles.approveLabel}>
                     {isProcessing ? t('pendingAuth.sending') : t('pendingAuth.approve')}
                   </Text>
                 </TouchableOpacity>

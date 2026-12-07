@@ -79,11 +79,13 @@ public record AuthAttemptRespondRequestDto(
     /**
      * Response to the authentication challenge.
      *
-     * <p>Numeric response provided by the user when additional challenge verification is required.
-     * Only needed when the authentication attempt has challengeRequired flag set to true.
+     * <p>The code the person typed from the initiating screen; the same value that selected the
+     * attempt at pull. Sent with an approval; a denial sends none.
      */
     @Schema(
-            description = "User's response to authentication challenge (if required)",
+            description =
+                "User's response to authentication challenge (the code shown on the initiating"
+                    + " screen; absent on deny)",
             example = "123456",
             nullable = true)
         Integer authAttemptChallengeResponse,

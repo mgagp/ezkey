@@ -115,6 +115,7 @@ describe('generated auth client contract', () => {
       enrollmentProofToken: 'proof-token',
       deviceProofToken: 'device-proof',
       deviceProofTokenSigned: 'signed-device-proof',
+      authAttemptChallengeResponse: 42,
     };
     await expectOperation(options => pending(body, options), '/api/v1/auth-attempts/pending', body);
   });
@@ -176,6 +177,7 @@ describe('generated auth client contract', () => {
       enrollmentProofToken: 'proof-token',
       deviceProofToken: 'device-proof',
       deviceProofTokenSigned: 'signed-device-proof',
+      authAttemptChallengeResponse: 42,
     };
     await expectCallerContentTypeWins(
       options => pending(body, options),

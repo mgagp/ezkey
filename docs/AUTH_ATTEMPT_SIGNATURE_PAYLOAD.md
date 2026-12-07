@@ -1,26 +1,38 @@
 # Auth attempt signature payload (canonical format)
 
-This document defines the canonical payload format used when signing or verifying auth attempt Pending and Respond messages. Backend (ezkey-core), demo device (ezkey-demo-device), and the mobile app (ezkey_mobile) must all build and verify payloads identically.
+This document defines the canonical payload format used when signing or verifying auth attempt Pending (request and response) and Respond messages. Backend (ezkey-core), demo device (ezkey-demo-device), and the mobile app (ezkey_mobile) must all build and verify payloads identically.
 
 Enrollment bind and verify use a separate spec: [ENROLLMENT_SIGNATURE_PAYLOAD.md](ENROLLMENT_SIGNATURE_PAYLOAD.md).
 
 ## Encoding
 
 - **Character encoding**: UTF-8. The payload string is encoded as UTF-8 bytes for hashing/signing.
-- **Text normalization**: Unicode NFC (Canonical Composition), per Unicode Standard Annex #15 (UAX #15). Applied to user-facing text fields that can contain accents: the Respond **result** `message` (`authAttemptMessage`). The proof token and the literals `"true"`/`"false"` are ASCII and are not normalized.
+- **Text normalization**: Unicode NFC (Canonical Composition), per Unicode Standard Annex #15 (UAX #15). Applied to user-facing text fields that can contain accents: the Respond **result** `message` (`authAttemptMessage`). The proof tokens, the code and the literals `"true"`/`"false"` are ASCII and are not normalized.
 
-## Pending (integration signs)
+## Pending request (device signs)
 
-**Payload to sign:** `{proofToken}|{challengeRequired}||`
+**Payload to sign:** `{deviceProofToken}|{code}`
+
+- **Separator**: Single character `|` (U+007C). No spaces.
+- **deviceProofToken**: The fresh random token the device generated for this pull (unchanged).
+- **code**: The challenge code the person typed from the initiating screen (2 to 6 digits), as a decimal integer with no padding or sign. It is the JSON field `authAttemptChallengeResponse` of the same request, which the server checks against the signed value.
+
+**Example:** `devTok9f2|57`.
+
+The device signs with its EC P-256 key (ECDSA-SHA256, DER, Base64). The server selects the live `PENDING` attempt of the enrollment that holds this code, or answers `204`.
+
+## Pending response (integration signs)
+
+**Payload to sign:** `{proofToken}|{authAttemptId}|{code}`
 
 - **Separator**: Single character `|` (U+007C). No spaces.
 - **proofToken**: The auth attempt proof token value (unchanged).
-- **challengeRequired**: Literal string `"true"` or `"false"` (lowercase), matching the JSON field `authAttemptChallengeRequired`.
-- **Two reserved segments**: always empty (the string ends with `||`). The v1 wire format keeps them so that released apps still verify; v1 is removed with the flip (#1652).
+- **authAttemptId**: Decimal attempt id, matching the JSON field `authAttemptId`.
+- **code**: The decimal code the device sent, bound back so the answer proves the integration key holder saw this exact selection.
 
-**Example:** `abc123token|true||`.
+**Example:** `abc123token|42|57`.
 
-Clients must build this exact string, then verify the integration signature over it. If verification fails, reject the pending response.
+Clients must build this exact string, then verify the integration signature over it. If verification fails, reject the pending response. There is one format: no version tag, no reserved segments. The strings of this document cannot be mistaken for one another: the Respond result has four segments with a non-numeric third (`proofToken|id|APPROVED|message`), the Respond payload ends with `true` or `false`, and the Pending request is signed by the device, not the integration.
 
 ### Ed25519 signature encoding (integration → clients)
 

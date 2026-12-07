@@ -19,19 +19,30 @@ import org.junit.jupiter.api.Test;
 class AuthAttemptSignaturePayloadTest {
 
   @Nested
+  @DisplayName("buildPendingRequestPayload")
+  class BuildPendingRequestPayload {
+
+    @Test
+    void joins_device_proof_token_and_decimal_code() {
+      assertThat(AuthAttemptSignaturePayload.buildPendingRequestPayload("dev", 42))
+          .isEqualTo("dev|42");
+    }
+
+    @Test
+    void six_digit_code_has_no_padding() {
+      assertThat(AuthAttemptSignaturePayload.buildPendingRequestPayload("d", 123456))
+          .isEqualTo("d|123456");
+    }
+  }
+
+  @Nested
   @DisplayName("buildPendingPayload")
   class BuildPendingPayload {
 
     @Test
-    void challenge_required_true_keeps_two_reserved_empty_slots() {
-      String payload = AuthAttemptSignaturePayload.buildPendingPayload("token123", true);
-      assertThat(payload).isEqualTo("token123|true||");
-    }
-
-    @Test
-    void challenge_required_false_keeps_two_reserved_empty_slots() {
-      String payload = AuthAttemptSignaturePayload.buildPendingPayload("t", false);
-      assertThat(payload).isEqualTo("t|false||");
+    void binds_proof_token_attempt_id_and_code() {
+      assertThat(AuthAttemptSignaturePayload.buildPendingPayload("token123", 7, 42))
+          .isEqualTo("token123|7|42");
     }
   }
 

@@ -11,6 +11,7 @@ PendingAuthRequest _pendingRequest() => PendingAuthRequest(
   enrollmentProofToken: 'enrollment-secret',
   deviceProofToken: 'device-secret',
   deviceProofTokenSigned: 'sig',
+  authAttemptChallengeResponse: 42,
 );
 
 void main() {
@@ -37,6 +38,7 @@ void main() {
         'enrollmentProofToken': 'enrollment-secret',
         'deviceProofToken': 'device-secret',
         'deviceProofTokenSigned': 'sig',
+        'authAttemptChallengeResponse': 42,
       });
     },
   );

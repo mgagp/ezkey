@@ -88,11 +88,15 @@ String buildEnrollmentInstanceInfoPayload({
   ].join('|');
 }
 
-/// Pending response payload (integration signs):
-/// `authAttemptProofToken|challengeRequired||` (the last two segments are reserved and always
-/// empty).
-String buildPendingPayload(String proofToken, bool challengeRequired) {
-  return '$proofToken|$challengeRequired||';
+/// Pending request payload (the device signs): `deviceProofToken|code`, the code being the decimal
+/// number the person typed from the initiating screen.
+String buildPendingRequestPayload(String deviceProofToken, int code) {
+  return '$deviceProofToken|$code';
+}
+
+/// Pending response payload (integration signs): `authAttemptProofToken|authAttemptId|code`.
+String buildPendingPayload(String proofToken, int authAttemptId, int code) {
+  return '$proofToken|$authAttemptId|$code';
 }
 
 /// Respond request payload (device signs): `authAttemptProofToken|accepted`.

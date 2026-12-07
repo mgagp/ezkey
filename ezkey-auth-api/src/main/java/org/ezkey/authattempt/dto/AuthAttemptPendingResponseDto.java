@@ -17,8 +17,8 @@ import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
  * Response DTO for pending authentication attempts in auth API.
  *
  * <p>This DTO represents the response data returned to mobile devices when they check for pending
- * authentication attempts. It contains the authentication challenge details that the user needs to
- * approve or deny, including cryptographic codes and challenge requirements.
+ * authentication attempts. It contains the attempt the person's typed code selected: its id, its
+ * proof token and the integration's signature over {@code proofToken|authAttemptId|code}.
  *
  * <p><b>Project:</b> Ezkey - Open Source Cryptographic MFA Platform
  *
@@ -67,19 +67,7 @@ public record AuthAttemptPendingResponseDto(
             description = "Integration-signed authentication proof token for integrity",
             example = "eyJhbGciOiJSUzI1NiJ9...",
             requiredMode = RequiredMode.REQUIRED)
-        String authAttemptProofTokenSignedByIntegration,
-
-    /**
-     * Indicates whether additional challenge validation is required.
-     *
-     * <p>When true, the mobile device must collect and provide additional challenge responses from
-     * the user (e.g., numeric code verification).
-     */
-    @Schema(
-            description = "Whether additional challenge validation is required",
-            example = "true",
-            requiredMode = RequiredMode.REQUIRED)
-        Boolean authAttemptChallengeRequired) {
+        String authAttemptProofTokenSignedByIntegration) {
 
   /**
    * Returns a string representation with proof tokens and signatures masked.
@@ -95,8 +83,6 @@ public record AuthAttemptPendingResponseDto(
         + (authAttemptProofToken != null ? "[PROTECTED]" : "null")
         + ", authAttemptProofTokenSignedByIntegration="
         + (authAttemptProofTokenSignedByIntegration != null ? "[PROTECTED]" : "null")
-        + ", authAttemptChallengeRequired="
-        + authAttemptChallengeRequired
         + '}';
   }
 }

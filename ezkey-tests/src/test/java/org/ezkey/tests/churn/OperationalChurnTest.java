@@ -279,7 +279,8 @@ public class OperationalChurnTest extends AbstractSecurityTest {
 
     String deviceProofToken = cryptoApiClient.generateProofToken();
     String deviceProofTokenSigned =
-        cryptoApiClient.signData(deviceProofToken, ctx.deviceKeyPair().privateKey());
+        cryptoApiClient.signData(
+            deviceProofToken + "|" + challengeCode, ctx.deviceKeyPair().privateKey());
 
     configureForAuthApi(dockerStackConfig);
 
@@ -288,6 +289,7 @@ public class OperationalChurnTest extends AbstractSecurityTest {
     pendingRequest.put("enrollmentProofToken", ctx.enrollmentProofToken());
     pendingRequest.put("deviceProofToken", deviceProofToken);
     pendingRequest.put("deviceProofTokenSigned", deviceProofTokenSigned);
+    pendingRequest.put("authAttemptChallengeResponse", challengeCode);
 
     Response pendingResponse =
         given()

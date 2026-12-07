@@ -64,8 +64,11 @@ public class EzkeyCoreProperties {
   /** Authentication attempt configuration properties. */
   public static class AuthAttempt {
 
-    /** Number of digits for challenge codes. Range: 1-6 digits Default: 2 digits */
-    @Min(value = 1, message = "Challenge digits must be at least 1")
+    /**
+     * Number of digits for challenge codes. Range: 2-6 digits Default: 2 digits. The phone's code
+     * entry is free-length from 2 to 6 digits, so every code can be typed.
+     */
+    @Min(value = 2, message = "Challenge digits must be at least 2")
     @Max(value = 6, message = "Challenge digits cannot exceed 6")
     private int challengeDigits = 2;
 

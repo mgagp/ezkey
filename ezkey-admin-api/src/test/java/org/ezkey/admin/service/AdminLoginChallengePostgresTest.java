@@ -27,11 +27,8 @@ import org.ezkey.admin.config.AdminSecurityProperties;
 import org.ezkey.admin.config.AdminTokenRotationProperties;
 import org.ezkey.admin.dto.request.AdminLoginRequestDto;
 import org.ezkey.admin.dto.response.AdminLoginResponseDto;
-import org.ezkey.admin.exception.AdminAuthenticationExpiredException;
-import org.ezkey.admin.exception.AdminChallengeMismatchException;
 import org.ezkey.audit.service.AuditLogService;
 import org.ezkey.authattempt.domain.AuthAttemptPendingRequest;
-import org.ezkey.authattempt.domain.AuthAttemptPendingResponse;
 import org.ezkey.authattempt.domain.AuthAttemptRespondRequest;
 import org.ezkey.authattempt.domain.entity.AuthAttempt;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
@@ -49,6 +46,7 @@ import org.ezkey.config.EzkeyCoreProperties;
 import org.ezkey.enrollment.domain.EnrollmentStatus;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
+import org.ezkey.exception.NoPendingAuthAttemptException;
 import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.entity.Integration;
 import org.ezkey.integration.domain.entity.Tenant;
@@ -275,20 +273,15 @@ class AdminLoginChallengePostgresTest {
     assertThat(mine.challengeCode()).isEqualTo(VICTIM_CODE);
     assertThat(attacker.challengeCode()).isEqualTo(ATTACKER_CODE);
 
-    // The phone pulls, and the person types the code their own screen shows.
-    AuthAttemptPendingResponse served = pendingService.pending(pull(victim));
-    assertThat(served.getAuthAttemptId()).isEqualTo(attacker.authAttemptId());
-    respondService.respond(approve(served.getAuthAttemptId(), mine.challengeCode()), null);
+    // The phone pulls with the code the person's own screen shows: their attempt was replaced, so
+    // no live attempt holds that code and the phone is served nothing.
+    assertThatThrownBy(() -> pendingService.pending(pull(victim, mine.challengeCode())))
+        .isInstanceOf(NoPendingAuthAttemptException.class);
 
-    assertThatThrownBy(() ->
-            authService.waitForPasswordlessAuth(
-                attacker.authAttemptId(), attacker.challengeCode(), attacker.waiterSecret()))
-        .isInstanceOf(AdminChallengeMismatchException.class);
-    assertThatThrownBy(() ->
-            authService.waitForPasswordlessAuth(
-                mine.authAttemptId(), mine.challengeCode(), mine.waiterSecret()))
-        .isInstanceOf(AdminAuthenticationExpiredException.class);
-    assertThat(status(attacker.authAttemptId())).isEqualTo("INVALID");
+    assertThat(status(mine.authAttemptId())).isEqualTo("EXPIRED");
+    assertThat(status(attacker.authAttemptId()))
+        .as("never claimed by the phone")
+        .isEqualTo("PENDING");
     assertThat(tokenRepository.count()).as("no session for anyone").isZero();
   }
 
@@ -306,7 +299,7 @@ class AdminLoginChallengePostgresTest {
                 Integer.class,
                 login.authAttemptId()));
 
-    pendingService.pending(pull(victim));
+    pendingService.pending(pull(victim, login.challengeCode()));
     respondService.respond(approve(login.authAttemptId(), login.challengeCode()), null);
 
     assertThat(
@@ -321,12 +314,13 @@ class AdminLoginChallengePostgresTest {
     return authService.authenticate(new AdminLoginRequestDto(victim.username()));
   }
 
-  private AuthAttemptPendingRequest pull(Victim victim) {
+  private AuthAttemptPendingRequest pull(Victim victim, Integer code) {
     AuthAttemptPendingRequest request = new AuthAttemptPendingRequest();
     request.setEnrollmentId(victim.enrollmentId());
     request.setEnrollmentProofToken(victim.proofToken());
     request.setDeviceProofToken("device-proof-" + UUID.randomUUID());
     request.setDeviceProofTokenSigned("device-signature");
+    request.setAuthAttemptChallengeResponse(code);
     return request;
   }
 

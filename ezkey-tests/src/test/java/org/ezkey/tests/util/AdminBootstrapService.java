@@ -972,7 +972,8 @@ public class AdminBootstrapService {
 
     log.info("   Sub-step 6b: Signing device proof token...");
     String deviceProofTokenSigned =
-        cryptoApiClient.signData(deviceProofToken, deviceKeyPair.privateKey());
+        cryptoApiClient.signData(
+            deviceProofToken + "|" + challengeCode, deviceKeyPair.privateKey());
     log.info("   ✅ Device proof token signed");
 
     // Reconfigure RestAssured for Auth API after Crypto API calls
@@ -988,6 +989,7 @@ public class AdminBootstrapService {
     pendingRequest.put("enrollmentProofToken", enrollmentProofToken);
     pendingRequest.put("deviceProofToken", deviceProofToken);
     pendingRequest.put("deviceProofTokenSigned", deviceProofTokenSigned);
+    pendingRequest.put("authAttemptChallengeResponse", challengeCode);
 
     Response pendingResponse =
         given()
