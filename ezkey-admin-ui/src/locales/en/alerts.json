@@ -136,6 +136,7 @@
     "AUDIT_CHAIN_HEARTBEAT_STALE": "Audit chain — heartbeat stale",
     "AUDIT_INTEGRITY_RUPTURE": "Audit integrity — rupture detected",
     "AUTH_ATTEMPT_REJECTED": "Authentication attempt rejected by the device",
+    "AUTH_ATTEMPT_CAP_REACHED": "Too many pending sign-in requests for one enrollment",
     "PARTITION_CREATION_FAILED": "Monthly partition creation failed"
   }
 }

@@ -17,7 +17,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -144,7 +143,6 @@ class AdminAuthServiceLoginAntiEnumerationTest {
             pendingService,
             respondService,
             waitService,
-            integrationRepository,
             createLock,
             clock);
     adminAuthService = replica(decoyKey(SHARED_DECOY_SECRET));
@@ -281,11 +279,11 @@ class AdminAuthServiceLoginAntiEnumerationTest {
   @DisplayName("decoy challenge code uses the configured digit count (#1586 A2)")
   void decoyChallengeCodeUsesConfiguredDigits(int digits) {
     coreProperties.getAuthAttempt().setChallengeDigits(digits);
-    when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
-
     for (int i = 0; i < 25; i++) {
-      AdminLoginResponseDto decoy =
-          adminAuthService.authenticate(new AdminLoginRequestDto("ghost"));
+      // One name per login: decoys of a single name stop at the live-attempt cap.
+      String name = "ghost" + i;
+      when(adminRepository.findByUsernameWithEnrollment(name)).thenReturn(Optional.empty());
+      AdminLoginResponseDto decoy = adminAuthService.authenticate(new AdminLoginRequestDto(name));
       assertEquals(digits, String.valueOf(decoy.challengeCode()).length());
     }
   }
@@ -450,51 +448,47 @@ class AdminAuthServiceLoginAntiEnumerationTest {
 
   @Test
   @DisplayName(
-      "a new login for the same name ends a waiting decoy like a superseded real attempt (#1586"
-          + " R3)")
-  void supersededDecoyEndsLikeSupersededRealAttempt() {
-    stubPendingRealAttempt();
+      "decoys of one name coexist with distinct codes, then hit the cap like a real account")
+  void decoysCoexistAndHitTheCap() {
     when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
-    long realStart = clock.millis();
-    AuthAttempt newer = new AuthAttempt();
-    newer.setAuthAttemptId(REAL_ATTEMPT_ID + 1);
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(eq(REAL_ENROLLMENT_ID), any()))
-        .thenAnswer(_ ->
-            clock.millis() >= realStart + SUPERSEDE_AFTER_MS
-                ? Optional.of(newer)
-                : Optional.empty());
+    int cap = 3;
 
-    AdminAuthenticationExpiredException realFailure =
+    java.util.Set<Integer> codes = new java.util.HashSet<>();
+    java.util.Set<Integer> ids = new java.util.HashSet<>();
+    for (int i = 0; i < cap; i++) {
+      AdminLoginResponseDto decoy =
+          adminAuthService.authenticate(new AdminLoginRequestDto("ghost"));
+      codes.add(decoy.challengeCode());
+      ids.add(decoy.authAttemptId());
+    }
+    assertEquals(cap, codes.size(), "live decoys of one name hold distinct codes");
+    assertEquals(cap, ids.size());
+
+    org.ezkey.exception.auth.AuthAttemptPendingExistsException refused =
         assertThrows(
-            AdminAuthenticationExpiredException.class,
-            () ->
-                adminAuthService.waitForPasswordlessAuth(
-                    REAL_ATTEMPT_ID, REAL_CHALLENGE, REAL_SECRET));
-    long realElapsed = clock.millis() - realStart;
+            org.ezkey.exception.auth.AuthAttemptPendingExistsException.class,
+            () -> adminAuthService.authenticate(new AdminLoginRequestDto("ghost")));
+    org.junit.jupiter.api.Assertions.assertTrue(refused.getRetryAfterSeconds() >= 1L);
 
-    AdminLoginResponseDto decoy = adminAuthService.authenticate(new AdminLoginRequestDto("ghost"));
-    long decoyStart = clock.millis();
-    clock.schedule(
-        SUPERSEDE_AFTER_MS, () -> adminAuthService.authenticate(new AdminLoginRequestDto("ghost")));
-    AdminAuthenticationExpiredException decoyFailure =
-        assertThrows(
-            AdminAuthenticationExpiredException.class,
-            () ->
-                adminAuthService.waitForPasswordlessAuth(
-                    decoy.authAttemptId(), decoy.challengeCode(), decoy.waiterSecret()));
-    long decoyElapsed = clock.millis() - decoyStart;
+    // Another name is unaffected.
+    when(adminRepository.findByUsernameWithEnrollment("other")).thenReturn(Optional.empty());
+    adminAuthService.authenticate(new AdminLoginRequestDto("other"));
+  }
 
-    assertEquals(
-        4 * ONE_SECOND_MS, realElapsed, "real attempt sees the newer one at its next poll");
-    assertEquals(realElapsed, decoyElapsed);
-    MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/admin/auth/login");
-    AuthenticationExceptionHandler handler = new AuthenticationExceptionHandler();
-    ResponseEntity<ProblemDetail> realBody =
-        handler.handleAdminAuthenticationExpiredException(realFailure, request);
-    ResponseEntity<ProblemDetail> decoyBody =
-        handler.handleAdminAuthenticationExpiredException(decoyFailure, request);
-    assertEquals(realBody.getStatusCode(), decoyBody.getStatusCode());
-    assertEquals(realBody.getBody(), decoyBody.getBody());
+  @Test
+  @DisplayName("cancelling a decoy frees its slot, as cancelling a real attempt does")
+  void cancelledDecoyFreesItsSlot() {
+    when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
+    AdminLoginResponseDto first = adminAuthService.authenticate(new AdminLoginRequestDto("ghost"));
+    adminAuthService.authenticate(new AdminLoginRequestDto("ghost"));
+    adminAuthService.authenticate(new AdminLoginRequestDto("ghost"));
+    assertThrows(
+        org.ezkey.exception.auth.AuthAttemptPendingExistsException.class,
+        () -> adminAuthService.authenticate(new AdminLoginRequestDto("ghost")));
+
+    adminAuthService.cancelPasswordlessAuth(first.authAttemptId(), first.waiterSecret());
+
+    adminAuthService.authenticate(new AdminLoginRequestDto("ghost"));
   }
 
   @ParameterizedTest(name = "{0} challenge code")
@@ -555,7 +549,8 @@ class AdminAuthServiceLoginAntiEnumerationTest {
         loginDecoy,
         eligibilityService,
         entityManager,
-        transactionManager);
+        transactionManager,
+        org.mockito.Mockito.mock(org.ezkey.authattempt.service.AuthAttemptCapAlert.class));
   }
 
   private static AdminLoginDecoyKey decoyKey(String base64Secret) {

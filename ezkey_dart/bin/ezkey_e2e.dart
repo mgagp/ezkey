@@ -208,8 +208,8 @@ class _Suite {
         _cancelBeforeClaim,
       );
       await _case(
-        'supersede: the replaced attempt is not delivered',
-        _supersede,
+        'coexistence: two live attempts are each delivered by their own code',
+        _coexist,
       );
       if (skipExpiry) {
         _skip('expiry: ttlSeconds=15 attempt answers auth-attempt-expired');
@@ -793,26 +793,22 @@ class _Suite {
     );
   }
 
-  Future<void> _supersede() async {
+  Future<void> _coexist() async {
     final older = await _integration.createAuthAttempt(
       enrollmentId: _plain!.enrollmentId,
     );
     final newer = await _integration.createAuthAttempt(
       enrollmentId: _plain!.enrollmentId,
     );
-    final attempt = await _claim(_plain!, newer);
-    await _authenticator.deny(_plain!, attempt);
-    final next = await _authenticator.checkPending(
-      _plain!,
-      older.authAttemptChallenge!,
-    );
-    if (next != null) {
-      await _authenticator.deny(_plain!, next);
-    }
     _expect(
-      next == null,
-      'superseded attempt ${older.authAttemptId} was still delivered',
+      older.authAttemptChallenge != newer.authAttemptChallenge,
+      'live attempts of one enrollment must hold distinct codes',
     );
+    // Attempts coexist: each is delivered by its own code, and neither ends the other.
+    await _claim(_plain!, newer);
+    await _claim(_plain!, older);
+    await _integration.cancelAuthAttempt(older.authAttemptId);
+    await _integration.cancelAuthAttempt(newer.authAttemptId);
   }
 
   Future<void> _expiry() async {

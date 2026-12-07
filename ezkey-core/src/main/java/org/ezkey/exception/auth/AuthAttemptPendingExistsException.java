@@ -5,7 +5,7 @@
  * Licensed under the MIT License. See LICENSE file in the project root for full license information.
  *
  * Exception: AuthAttemptPendingExistsException
- * Description: Create refused because a live authentication attempt already exists.
+ * Description: Create refused because the enrollment holds too many live attempts.
  */
 
 package org.ezkey.exception.auth;
@@ -13,11 +13,11 @@ package org.ezkey.exception.auth;
 import java.io.Serial;
 
 /**
- * Create was refused because the integration's pending-attempt policy is {@code REFUSE} and a live
- * attempt already exists.
+ * Create was refused because the enrollment already holds the maximum number of live authentication
+ * attempts (ADR-0021).
  *
  * <p>The message is for server logs. Clients receive the fixed problem type and detail, plus {@code
- * Retry-After} equal to the remaining lifetime of the blocking attempt.
+ * Retry-After} equal to the seconds until the earliest live attempt expires.
  *
  * @since 2026
  */
@@ -33,14 +33,14 @@ public class AuthAttemptPendingExistsException extends IllegalStateException {
 
   /** Fixed client detail. No enrollment id and no username. */
   public static final String DETAIL =
-      "A pending authentication attempt already exists for this enrollment.";
+      "This enrollment has reached its limit of pending authentication attempts.";
 
   private final long retryAfterSeconds;
 
   /**
    * Creates the refusal.
    *
-   * @param retryAfterSeconds remaining lifetime of the blocking attempt, at least 1
+   * @param retryAfterSeconds seconds until the earliest live attempt expires, at least 1
    */
   public AuthAttemptPendingExistsException(long retryAfterSeconds) {
     super(DETAIL);

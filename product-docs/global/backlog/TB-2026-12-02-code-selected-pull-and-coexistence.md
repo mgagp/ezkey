@@ -228,7 +228,9 @@ Under the existing `AuthAttemptCreateLock`:
    Startup fails closed if k ≥ M(d).
 
 The new property is `ezkey.core.auth-attempt.max-live-per-enrollment`: default 3, `@Min(1)`,
-documented in `ezkey-core/CONFIGURATION.md`.
+`@Max(10)`, documented in `ezkey-core/CONFIGURATION.md`. With `challenge-digits` at least 2 (90
+codes), the upper bound makes k < M(d) hold by construction, so there is no separate startup check
+(2026-12-07, #1652).
 
 Named residuals of the cap, which land in `SECURITY_POSTURE` with this phase. Neither goes away:
 - **Filling (targeted denial):** with today's limits a single IP can hold a public admin enrollment
@@ -276,6 +278,9 @@ The code-less pull and the v1 pending payload are not removed here: they left at
 - It is throttled in memory to once per enrollment per 60 s per replica, so a flood does not write
   one row per refusal.
 - Fail-open: an alert failure never changes the 409.
+- `AlertService.raiseOrTouch` audits a new alert in its own transaction while the upsert still holds
+  a connection. The cap alert uses `raiseOrTouchUnannounced`, then `announceRaised` after the commit
+  (2026-12-07, #1652).
 
 ## First executable slice
 

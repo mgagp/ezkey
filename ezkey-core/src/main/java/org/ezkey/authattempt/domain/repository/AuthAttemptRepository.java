@@ -16,8 +16,6 @@ import java.util.List;
 import java.util.Optional;
 import org.ezkey.authattempt.domain.AuthAttemptStatus;
 import org.ezkey.authattempt.domain.entity.AuthAttempt;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
@@ -192,50 +190,10 @@ public interface AuthAttemptRepository
   boolean existsByDeviceProofTokenHash(@Param("deviceProofTokenHash") String deviceProofTokenHash);
 
   /**
-   * Finds a newer authentication attempt for the same enrollment.
-   *
-   * <p>This method checks if there exists a more recent authentication attempt for the same
-   * enrollment, which would make the current attempt conceptually expired. This implements the
-   * business rule that only the most recent authentication attempt for a person should be valid.
-   *
-   * <p><b>#727:</b> When several attempts land within the same second, multiple rows can match.
-   * This default method always returns at most one row (latest {@code createdAt}, then highest
-   * {@code authAttemptId}) via {@link Pageable} size 1, so wait/respond never raise {@code
-   * NonUniqueResultException}.
-   *
-   * @param enrollmentId the enrollment ID to check
-   * @param createdAt the creation time of the current attempt
-   * @return the newer authentication attempt if it exists, empty otherwise
-   */
-  default Optional<AuthAttempt> findNewerAttemptByEnrollmentId(
-      Integer enrollmentId, OffsetDateTime createdAt) {
-    List<AuthAttempt> newer =
-        findNewerAttemptsByEnrollmentId(enrollmentId, createdAt, PageRequest.of(0, 1));
-    return newer.stream().findFirst();
-  }
-
-  /**
-   * Pageable lookup of newer attempts for an enrollment (newest first).
-   *
-   * @param enrollmentId the enrollment ID to check
-   * @param createdAt the creation time of the current attempt
-   * @param pageable page request (callers that need a single row use size 1)
-   * @return matching attempts ordered by {@code createdAt} descending, then {@code authAttemptId}
-   *     descending (stable tie-breaker when timestamps collide)
-   */
-  @Query(
-      "SELECT a FROM AuthAttempt a WHERE a.enrollmentId = :enrollmentId AND a.createdAt >"
-          + " :createdAt ORDER BY a.createdAt DESC, a.authAttemptId DESC")
-  List<AuthAttempt> findNewerAttemptsByEnrollmentId(
-      @Param("enrollmentId") Integer enrollmentId,
-      @Param("createdAt") OffsetDateTime createdAt,
-      Pageable pageable);
-
-  /**
    * Finds all non-final authentication attempts for a given enrollment ID.
    *
    * <p>This method returns all authentication attempts that are not in final states (PENDING, READ)
-   * for the specified enrollment. Used for supersession logic.
+   * for the specified enrollment. Used to count live attempts against the cap.
    *
    * @param enrollmentId the enrollment ID to search for
    * @return list of non-final authentication attempts
@@ -296,12 +254,12 @@ public interface AuthAttemptRepository
   /**
    * Expires live authentication attempts.
    *
-   * <p>Used when a new attempt supersedes rows that are still {@code PENDING} or {@code READ}. The
-   * status predicate is part of the update, so a row that already carries {@code REJECTED}, {@code
-   * INVALID}, or another final status is left unchanged and is not treated as superseded.
+   * <p>Used to close rows that are still {@code PENDING} or {@code READ} (cancel, or past their
+   * expiry). The status predicate is part of the update, so a row that already carries {@code
+   * REJECTED}, {@code INVALID}, or another final status is left unchanged.
    *
    * @param authAttemptIds list of authentication attempt IDs to update
-   * @param newStatus status to set, {@code EXPIRED} for supersession
+   * @param newStatus status to set, {@code EXPIRED}
    * @param liveStatuses statuses this update may replace, {@code PENDING} and {@code READ}
    * @return the number of rows affected
    */

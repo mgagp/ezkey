@@ -98,7 +98,6 @@ class AuthAttemptServiceDeviceProofTokenTest {
             pendingService,
             respondService,
             waitService,
-            integrationRepository,
             createLock,
             Clock.systemUTC());
   }

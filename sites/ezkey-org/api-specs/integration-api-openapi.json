@@ -76,7 +76,7 @@
             }
           },
           "409": {
-            "description": "Live attempt already exists (auth-attempt-pending-exists) or creation is suspended (auth-attempt-creation-cooldown). Retry-After is set.",
+            "description": "Too many live attempts (auth-attempt-pending-exists) or creation is suspended (auth-attempt-creation-cooldown). Retry-After is set.",
             "content": {
               "*/*": {
                 "schema": {

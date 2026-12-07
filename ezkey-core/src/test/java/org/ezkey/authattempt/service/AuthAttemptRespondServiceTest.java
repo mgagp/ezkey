@@ -142,8 +142,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
     when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
     when(signatureService.signIntegrationPayload(any(), eq(INTEGRATION_PRIVATE_KEY)))
         .thenReturn("signed-result-b64");
@@ -184,8 +182,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
     when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(false);
 
     assertThatThrownBy(() -> respondService.respond(approveRequest(), clientContext))
@@ -217,8 +213,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
     when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
 
     assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
@@ -243,8 +237,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
     when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
 
     ClientContext clientContext = new ClientContext("203.0.113.10", "EzkeyTestAgent/1.0");
@@ -264,8 +256,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
     when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(false);
 
     assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
@@ -287,8 +277,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
     when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(false);
 
     assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
@@ -310,8 +298,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
         .isInstanceOf(AuthAttemptStateConflictException.class)
@@ -348,8 +334,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
     when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
     when(signatureService.signIntegrationPayload(any(), eq(INTEGRATION_PRIVATE_KEY)))
         .thenReturn("signed-failed-challenge-b64");
@@ -373,8 +357,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
     when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
     when(signatureService.signIntegrationPayload(any(), eq(INTEGRATION_PRIVATE_KEY)))
         .thenReturn("signed-failed-challenge-b64");
@@ -434,8 +416,6 @@ class AuthAttemptRespondServiceTest {
   void respond_enrollmentNotFound_raisesStateConflict() {
     AuthAttempt attempt = readAttempt();
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
     when(enrollmentRepository.findById(7)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
@@ -455,8 +435,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
     when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
     when(authAttemptRepository.updateStatusIfCurrent(
             eq(42), eq(AuthAttemptStatus.READ), eq(AuthAttemptStatus.ACCEPTED), any()))
@@ -480,8 +458,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
     when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
 
     AuthAttemptRespondRequest request = approveRequest();
@@ -501,8 +477,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
     when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
     when(authAttemptRepository.updateStatusIfCurrent(
             eq(42), eq(AuthAttemptStatus.READ), eq(AuthAttemptStatus.ACCEPTED), any()))
@@ -531,8 +505,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
     when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
 
     assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
@@ -555,8 +527,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
     when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(false);
 
     assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
@@ -579,8 +549,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
     when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
 
     assertThatThrownBy(() -> respondService.respond(denyRequest(), null))
@@ -604,8 +572,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
     when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
 
     AuthAttemptRespondRequest request = approveRequest();
@@ -632,8 +598,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
         .isInstanceOf(AuthAttemptStateConflictException.class)
@@ -651,8 +615,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
     when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
     when(authAttemptRepository.updateStatusIfCurrent(
             eq(42), eq(AuthAttemptStatus.READ), eq(AuthAttemptStatus.ACCEPTED), any()))
@@ -669,25 +631,6 @@ class AuthAttemptRespondServiceTest {
   }
 
   @Test
-  @DisplayName("Superseded attempt raises state conflict")
-  void respond_supersededAttempt_raisesStateConflict() {
-    AuthAttempt attempt = readAttempt();
-    AuthAttempt newerAttempt = new AuthAttempt();
-    newerAttempt.setAuthAttemptId(43);
-
-    when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.of(newerAttempt));
-
-    assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
-        .isInstanceOf(AuthAttemptStateConflictException.class)
-        .hasMessage("Authentication attempt superseded by newer request");
-    verify(alertService, never()).raiseOrTouch(any(), any(), any(), any());
-    verify(authAttemptTxHelper, never()).markAsInvalid(any());
-    verify(authAttemptRepository, never()).updateStatusIfCurrent(any(), any(), any(), any());
-  }
-
-  @Test
   @DisplayName("Enrollment revoked after claim cannot approve the existing attempt")
   void respond_revokedEnrollmentAfterClaim_raisesStateConflict() {
     AuthAttempt attempt = readAttempt();
@@ -696,8 +639,6 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
         .isInstanceOf(AuthAttemptStateConflictException.class);
@@ -754,8 +695,6 @@ class AuthAttemptRespondServiceTest {
     Enrollment enrollment = enrollmentWithKeys();
     when(authAttemptRepository.findById(42)).thenAnswer(invocation -> Optional.of(readAttempt()));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(authAttemptRepository.findNewerAttemptByEnrollmentId(any(), any()))
-        .thenReturn(Optional.empty());
     when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
     when(signatureService.signIntegrationPayload(any(), eq(INTEGRATION_PRIVATE_KEY)))
         .thenReturn("signed-result-b64");

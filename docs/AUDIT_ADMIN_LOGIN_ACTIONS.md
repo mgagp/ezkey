@@ -9,7 +9,7 @@ Ezkey records **Admin API** authentication steps in the audit log (`event_type` 
 | `login_success` | SUCCESS | Historical rows only: the single-call blocking `/login` was removed (#1648). |
 | `login_mfa_requested` | SUCCESS | `/login` returned `status: pending` and created an MFA attempt (not a full session yet). |
 | `login_mfa_session_issued` | SUCCESS | `/passwordless-wait` completed and issued a bearer session. |
-| `login_mfa_expired` | FAILURE | `/passwordless-wait` ended: attempt expired or was superseded. |
+| `login_mfa_expired` | FAILURE | `/passwordless-wait` ended: attempt expired or was cancelled. |
 | `login_mfa_rejected` | FAILURE | Device rejected the request. |
 | `login_mfa_timeout` | FAILURE | No device response within the wait window (HTTP 408 class outcome). |
 | `login_mfa_challenge_mismatch` | FAILURE | The device signed a response, but the code entered on it did not match (attempt `INVALID`, HTTP 400 `challenge-mismatch`, #1465). |

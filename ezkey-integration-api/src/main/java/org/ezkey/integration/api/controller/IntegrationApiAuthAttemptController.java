@@ -36,6 +36,7 @@ import org.ezkey.authattempt.dto.AuthAttemptDto;
 import org.ezkey.authattempt.dto.AuthAttemptWaitRequestDto;
 import org.ezkey.authattempt.dto.AuthAttemptWaitResponseDto;
 import org.ezkey.authattempt.mapper.AuthAttemptIntegrationApiMapper;
+import org.ezkey.authattempt.service.AuthAttemptCapAlert;
 import org.ezkey.authattempt.service.AuthAttemptService;
 import org.ezkey.enrollment.domain.EnrollmentStatus;
 import org.ezkey.enrollment.domain.entity.Enrollment;
@@ -112,6 +113,7 @@ public class IntegrationApiAuthAttemptController {
       LoggerFactory.getLogger(IntegrationApiAuthAttemptController.class);
 
   private final AuthAttemptService authAttemptService;
+  private final AuthAttemptCapAlert capAlert;
   private final AuthAttemptIntegrationApiMapper authAttemptMapper;
   private final AuditLogService auditLogService;
   private final RateLimitService rateLimitService;
@@ -131,6 +133,7 @@ public class IntegrationApiAuthAttemptController {
    * @param integrationRepository the integration repository for tenant resolution in audit logs
    * @param auditEntityFkResolver resolves audit foreign keys only when referenced rows exist
    * @param rateLimitProperties configured per-key bucket sizes (#1070)
+   * @param capAlert operator alert for a create refused at the live-attempt cap
    */
   public IntegrationApiAuthAttemptController(
       AuthAttemptService authAttemptService,
@@ -140,7 +143,9 @@ public class IntegrationApiAuthAttemptController {
       EnrollmentRepository enrollmentRepository,
       IntegrationRepository integrationRepository,
       AuditEntityFkResolver auditEntityFkResolver,
-      ApiKeyRateLimitProperties rateLimitProperties) {
+      ApiKeyRateLimitProperties rateLimitProperties,
+      AuthAttemptCapAlert capAlert) {
+    this.capAlert = capAlert;
     this.authAttemptService = authAttemptService;
     this.authAttemptMapper = authAttemptMapper;
     this.auditLogService = auditLogService;
@@ -191,7 +196,7 @@ public class IntegrationApiAuthAttemptController {
         @ApiResponse(
             responseCode = "409",
             description =
-                "Live attempt already exists (auth-attempt-pending-exists) or creation is"
+                "Too many live attempts (auth-attempt-pending-exists) or creation is"
                     + " suspended (auth-attempt-creation-cooldown). Retry-After is set."),
         @ApiResponse(responseCode = "429", description = "Rate limit exceeded"),
         @ApiResponse(responseCode = "500", description = "Internal server error")
@@ -321,6 +326,10 @@ public class IntegrationApiAuthAttemptController {
       throw e;
 
     } catch (AuthAttemptPendingExistsException | AuthAttemptCreationCooldownException e) {
+      // After the create transaction has ended, so no second connection is held (#1603).
+      if (e instanceof AuthAttemptPendingExistsException) {
+        capAlert.raiseOrTouch(effectiveEnrollmentId);
+      }
       auditLogService.log(
           AuditHelper.createIntegrationApiAudit(
                   context,

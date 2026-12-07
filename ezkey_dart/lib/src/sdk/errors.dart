@@ -114,7 +114,7 @@ final class EzkeyRespondOutcomeUnknownException extends EzkeyException {
 /// Stable classification of Auth API RFC 9457 problem types (`https://ezkey.io/problems/...`).
 enum EzkeyProblemKind {
   /// Respond refused: attempt unknown, not yet claimed, already decided, cancelled by the
-  /// integration, or superseded by a newer attempt. The decision is final — show "no longer
+  /// integration. The decision is final — show "no longer
   /// active" and offer Back only.
   authAttemptStateConflict,
 

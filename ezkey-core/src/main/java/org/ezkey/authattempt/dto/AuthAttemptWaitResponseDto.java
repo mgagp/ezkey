@@ -62,8 +62,7 @@ public record AuthAttemptWaitResponseDto(
      *   <li><b>INVALID:</b> The code entered on the device did not match
      *   <li><b>REJECTED:</b> User rejected the authentication request
      *   <li><b>ACCEPTED:</b> User accepted the authentication request
-     *   <li><b>EXPIRED:</b> Attempt cancelled, superseded, or past {@code expiresAt} while still
-     *       pending/read
+     *   <li><b>EXPIRED:</b> Attempt cancelled or past {@code expiresAt} while still pending/read
      * </ul>
      */
     @Schema(

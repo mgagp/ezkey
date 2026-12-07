@@ -517,7 +517,7 @@ public class AdminAuthController {
    *   <li><b>400 Bad Request:</b>
    *       <ul>
    *         <li>{@code https://ezkey.io/problems/authentication/auth-expired} - Authentication
-   *             attempt superseded or expired
+   *             attempt expired or cancelled
    *         <li>{@code https://ezkey.io/problems/authentication/auth-rejected} - Device rejected
    *             the request
    *         <li>{@code https://ezkey.io/problems/authentication/challenge-mismatch} - The code
@@ -537,7 +537,7 @@ public class AdminAuthController {
    * @param httpRequest the HTTP servlet request for audit logging (client IP, user agent)
    * @return ResponseEntity with bearer token on success (HTTP 200)
    * @throws AdminAuthenticationException (401) if challenge code is invalid
-   * @throws AdminAuthenticationExpiredException (400) if auth attempt is superseded or expired
+   * @throws AdminAuthenticationExpiredException (400) if auth attempt is expired or expired
    * @throws AdminAuthenticationRejectedException (400) if device rejects authentication
    * @throws AdminChallengeMismatchException (400) if the code entered on the device did not match
    * @throws AdminAuthenticationTimeoutException (408) if no device response within timeout

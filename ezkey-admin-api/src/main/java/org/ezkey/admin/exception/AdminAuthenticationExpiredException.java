@@ -19,7 +19,7 @@ import java.io.Serial;
  *
  * <ul>
  *   <li>The authentication attempt timeout has been exceeded
- *   <li>The authentication attempt has been superseded by a newer attempt
+ *   <li>The authentication attempt was cancelled
  *   <li>The device response window has closed
  * </ul>
  *
