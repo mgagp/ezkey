@@ -117,12 +117,23 @@ meant to be linked from trust-facing material without inflating the top-level pi
   ([`design-principles.md`](../product-docs/global/design-principles.md) §18).
 - **Known limitation until #1646 phase 5 ships: attempt substitution (#1642).** Under the
   `REPLACE` policy (the default, and the only policy of the system integration that carries admin
-  sign-in), anyone who knows a username can create an attempt that replaces the live one. The
-  phone then serves the newest attempt. The person types the code from their own screen, so a
-  substituted attempt fails as `INVALID` (raising an alert) unless the attacker's code happens to
-  match: 1 in 90 per sign-in. An attacker who can watch the screen and draw again can do better; the
-  probability model is in #1642. The attacker can still make a sign-in fail. The structural fix (the
-  code selects the attempt, attempts coexist with unique codes) is ADR-0021.
+  sign-in), anyone who knows a username can create an attempt that replaces the live one. Since
+  phase 4 (#1651) the phone no longer serves "the newest attempt": the person types the code from
+  their own screen and the pull selects the live attempt that holds it. After a blind replacement
+  the person's code selects nothing (`204`), so the attacker's attempt is never served; the
+  attacker still makes the sign-in fail, and can still win by watching the screen and drawing again
+  until the codes match (1 in 90 per draw). The probability model is in #1642. The structural fix
+  (attempts coexist with unique codes) is ADR-0021 phase 5.
+- **Proven property: a code held by another enrollment gives nothing on the pull (#1692).** The pull
+  selects by enrollment, status, expiry and code. A real-PostgreSQL test
+  (`AuthAttemptRepositoryCodeSelectionPostgresTest`) proves that an enrollment gets only the attempt
+  that holds its own code, that "no attempt", "wrong code" and "another enrollment's code" are all
+  empty, that expired, read and finished attempts are not delivered, and that concurrent pulls claim
+  an attempt exactly once. Its mutation check runs five weakened copies of the query (no enrollment
+  filter, no status filter, no expiry filter, no code filter, oldest first) and requires the
+  scenario matrix to catch each. The live Dart end-to-end suite repeats the cross-enrollment case
+  with two real enrolled devices on a clean-start stack. What this does not prove: a typo onto a
+  live attacker code, a code drawn again after expiry, and a real-time proxy (see ADR-0021).
 
 - **Audit log integrity (tamper-evident).** Every audit entry is signed with **HMAC-SHA256** using a
   key held in a **file separate from the database** (and separate from the encryption master key).
