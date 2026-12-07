@@ -31,7 +31,8 @@
  * <p>Pending-claim operations are designed to be safe under concurrency:
  *
  * <ul>
- *   <li>Row-level locking is used when claiming the live pending attempt that holds the typed challenge code.
+ *   <li>Row-level locking is used when claiming the live pending attempt that holds the typed
+ *       challenge code.
  *   <li>State transitions are performed atomically inside transactions.
  * </ul>
  *
