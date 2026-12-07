@@ -6797,7 +6797,7 @@ __metadata:
     react-native-nitro-image: "npm:0.15.2"
     react-native-nitro-modules: "npm:0.37.2"
     react-native-safe-area-context: "npm:5.11.1"
-    react-native-screens: "npm:4.30.1"
+    react-native-screens: "npm:4.31.0"
     react-native-svg: "npm:15.16.2"
     react-native-svg-transformer: "npm:1.5.3"
     react-native-vision-camera: "npm:5.2.5"
@@ -10480,16 +10480,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-screens@npm:4.30.1":
-  version: 4.30.1
-  resolution: "react-native-screens@npm:4.30.1"
+"react-native-screens@npm:4.31.0":
+  version: 4.31.0
+  resolution: "react-native-screens@npm:4.31.0"
   dependencies:
     react-freeze: "npm:^1.0.0"
     warn-once: "npm:^0.1.0"
   peerDependencies:
     react: "*"
     react-native: "*"
-  checksum: 10c0/e5ded425ece1819d56fa84dacffa30178a9b9af1e9350ae99f3b78a9cb21795886c6f74ca1fe1b89e7bb65a56733246c40bf57d5b470d9d7bbf10ad0fa117690
+  checksum: 10c0/ef07f465effe2317cc35ea7061a7e2a266f3c6adf06b294cb1c4cfdd1694c5a23a91a85f87fa985de7a57f0452b341c0b5b11ea91109d1ef7085d91bef131977
   languageName: node
   linkType: hard
 
