@@ -212,7 +212,6 @@ describe('EnrollmentDetailScreen', () => {
       useEnrollmentStore.getState().setRecentAuthResult(enrollmentId, {
         status: 'approved',
         title: 'Unicorn Farm',
-        message: 'Auth attempt completed',
         completedAt: '2026-09-15T12:00:00.000Z',
       });
     });
@@ -230,7 +229,6 @@ describe('EnrollmentDetailScreen', () => {
       .flat()
       .join(' ');
     expect(textContent).not.toContain('Unicorn Farm');
-    expect(textContent).not.toContain('Auth attempt completed');
   });
 
   it('navigates to PendingAuth when claim returns an attempt', async () => {
@@ -302,6 +300,30 @@ describe('EnrollmentDetailScreen', () => {
     });
 
     expect(announce).toHaveBeenCalledWith('Rejected');
+    announce.mockRestore();
+  });
+
+  it('shows and announces local copy for a failed response (#1685)', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    const refused = 'The server refused this response. Start again from the sign-in screen.';
+    const {navigation, route} = renderDetail();
+    const tree = await renderScreen(navigation, route);
+
+    await renderer.act(async () => {
+      useEnrollmentStore.getState().setRecentAuthResult(enrollmentId, {
+        status: 'failed',
+        title: 'Unicorn Farm',
+        completedAt: '2026-11-02T10:10:00.000Z',
+      });
+    });
+
+    const textContent = tree.root
+      .findAllByType(Text)
+      .map(node => node.props.children)
+      .flat()
+      .join(' ');
+    expect(textContent).toContain(refused);
+    expect(announce).toHaveBeenCalledWith(`Failed. ${refused}`);
     announce.mockRestore();
   });
 

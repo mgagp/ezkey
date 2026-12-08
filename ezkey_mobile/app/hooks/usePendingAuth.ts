@@ -384,7 +384,6 @@ export function usePendingAuth(
 
         const outcome = response.authAttemptResult;
         const title = enrollment.integrationName;
-        const message = response.authAttemptMessage;
         const status =
           outcome === 'APPROVED' ? 'approved' : outcome === 'DENIED' ? 'rejected' : 'failed';
 
@@ -396,8 +395,6 @@ export function usePendingAuth(
         setRecentAuthResult(enrollment.id, {
           status,
           title,
-          // The signed server message is English only: a failure shows local copy (#1685).
-          message: status === 'failed' ? t('pendingAuth.respondRefused') : message,
           completedAt: new Date().toISOString(),
         });
         tracePendingAuthRespond('handleRespond_navigate_back', {recentAuthStatus: status});

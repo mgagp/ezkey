@@ -12,6 +12,5 @@ export type PendingAttempt = {
 export type RecentAuthResult = {
   status: 'approved' | 'rejected' | 'failed';
   title: string;
-  message?: string;
   completedAt: string;
 };

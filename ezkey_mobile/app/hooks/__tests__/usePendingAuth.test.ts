@@ -76,7 +76,6 @@ import {securityPreferenceStorage} from '../../services/storage/securityPreferen
 import {generateProofToken} from '../../utils/generateProofToken';
 import {sha256HexUtf8} from '../../utils/sha256HexUtf8';
 import {useEnrollmentStore} from '../../state/enrollmentStore';
-import {resources} from '../../i18n/resources';
 import {usePendingAuth} from '../usePendingAuth';
 import type {PendingAuthState} from '../usePendingAuth';
 import type {PendingAttempt} from '../../services/pendingAuth/types';
@@ -295,7 +294,7 @@ describe('handleRespond', () => {
     expect(mockAuthAttemptsApi.respond).toHaveBeenCalledTimes(1);
   });
 
-  it('shows local copy, not the server message, for a verified FAILED result (#1685)', async () => {
+  it('records a verified FAILED result without the server message (#1685)', async () => {
     const serverMessage = 'The response could not be processed.';
     mockAuthAttemptsApi.respond.mockResolvedValue({
       authAttemptId: 1,
@@ -316,16 +315,11 @@ describe('handleRespond', () => {
       'FAILED',
       serverMessage,
     );
-    expect(mockSetRecentAuthResult).toHaveBeenCalledWith(
-      'enr-1',
-      expect.objectContaining({
-        status: 'failed',
-        message: resources.en.translation.pendingAuth.respondRefused,
-      }),
-    );
-    expect(resources.fr.translation.pendingAuth.respondRefused).not.toBe(
-      resources.en.translation.pendingAuth.respondRefused,
-    );
+    expect(mockSetRecentAuthResult).toHaveBeenCalledWith('enr-1', {
+      status: 'failed',
+      title: 'Acme',
+      completedAt: expect.any(String),
+    });
   });
 
   it('sends the typed code with an approval and none with a denial (#1466, #1651)', async () => {
