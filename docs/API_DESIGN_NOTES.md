@@ -7,17 +7,14 @@ Every field on the Enrollment DTO is prefixed with `enrollment`: `enrollmentId`,
 `active`. This adds noise and makes mapping/display code more verbose. Worth considering a DTO
 normalization pass on the backend.
 
-## 2. Three distinct "challenge" concepts all named "challenge"
-
-These three things coexist in the same codebase and are easy to conflate:
+## 2. Two distinct codes both named "challenge"
 
 | Current name | Role | Suggested name |
 |---|---|---|
-| `challengeCode` | 2-digit code shown to the admin during their own passwordless login (formatted `%02d`) | `adminLoginChallenge` |
-| `enrollmentChallenge` | Numeric binding code (6 digits, e.g. `654321`) shown during initial device setup | `enrollmentBindingCode` |
-| `authAttemptChallengeRequired` | Boolean flag on an enrollment that governed whether future user auth attempts needed a challenge (removed by #1649: every attempt carries one) | `mfaChallengeRequired` |
+| `challengeCode` / `authAttemptChallenge` / `authAttemptChallengeResponse` | Code of one sign-in request (2 digits by default): shown on the initiating screen, typed on the device, where it selects the request ([ADR-0021](../product-docs/global/architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist)) | `signInCode` |
+| `enrollmentChallenge` / `challengeResponse` | Binding code (6 digits, e.g. `654321`) typed once, at device enrollment | `enrollmentBindingCode` |
 
-The naming doesn't clearly distinguish these three roles.
+The naming does not distinguish the two roles. A rename is a contract change; none is planned.
 
 ## 3. `enrollmentProofToken` optionality unclear
 
@@ -32,34 +29,21 @@ The dashboard currently fires 10 parallel `size=1` queries just to get counts. A
 `GET /api/v1/dashboard/stats` endpoint returning all tenant metrics in one payload would be far more
 efficient and simpler to maintain. This is a **Phase 3 candidate**.
 
-## 5. `authAttemptChallengeRequired` was absent from the original Enrollment model
-
-This field was added during Phase 2 based on context (TUI column, create request DTO). If the
-backend does not actually return this field in `EnrollmentResponseDto`, the column will silently
-show "No" for everyone. **Needs verification.**
-
-## 6. ~~`Integration.logo` is in the model but unused~~ [RESOLVED by Phase 1]
+## 5. ~~`Integration.logo` is in the model but unused~~ [RESOLVED by Phase 1]
 
 Logo was removed from the integration model in the Flatten Integration Entity work.
 
-## 7. `api.delete()` and 204 No Content — potential runtime issue
+## 6. ~~`api.delete()` and 204 No Content~~ [RESOLVED]
 
-The `fetchApi` wrapper in `api-client.ts` unconditionally calls `response.json()`. A DELETE endpoint
-typically returns `204 No Content` with an empty body, which would cause `JSON.parse('')` to throw
-at runtime. The delete enrollment call will likely fail silently or throw an unhandled error when it
-succeeds. This needs a guard:
+`fetchApi` returns early on `204` and non-JSON bodies.
 
-```ts
-if (response.status === 204 || response.headers.get('content-length') === '0') return null;
-```
-
-## 8. ~~Integration i18n adds complexity~~ [RESOLVED by Phase 2]
+## 7. ~~Integration i18n adds complexity~~ [RESOLVED by Phase 2]
 
 Integration now has a single `name` and optional `description` on the entity and DTOs; the
 `ezkey_integration_i18n` table was removed.
 
 ---
 
-**Priority summary:** Items 3, 5, and 7 are the most likely to cause observable bugs at runtime.
+**Priority summary:** Item 3 is the most likely to cause an observable bug at runtime.
 The others are design quality issues that won't block functionality but will accumulate as
 maintenance friction.

@@ -13,7 +13,7 @@ flowchart LR
     home[Home - Enrollments List] --> enrollmentWizard[Enrollment Wizard]
     home --> enrollmentDetail[Enrollment Detail]
     home --> settings[Settings]
-    home --> pending[Pending Auth]
+    enrollmentDetail -->|code typed| pending[Pending Auth]
     pending --> respondResult[Respond Result]
     enrollmentWizard --> home
 ```
@@ -23,10 +23,9 @@ flowchart LR
 ### Home (Enrollments List)
 
 - **Primary actor.** End user.
-- **Purpose.** Display the list of local enrollments; entry point to start a new enrollment or to check for pending authentication attempts.
-- **Primary actions.** Start enrollment (opens the wizard), Check pending (triggers `W-mob-pending-check`), open enrollment detail.
+- **Purpose.** Display the list of local enrollments; entry point to start a new enrollment or to open one.
+- **Primary actions.** Start enrollment (opens the wizard), open enrollment detail.
 - **Displayed data.** Enrollment name, integration name, status.
-- **Related workflow.** [`functional-flows.md#w-mob-pending-check`](functional-flows.md#w-mob-pending-check).
 
 ### Enrollment Wizard
 
@@ -39,16 +38,17 @@ flowchart LR
 ### Enrollment Detail
 
 - **Primary actor.** End user.
-- **Purpose.** Inspect a local enrollment, see the integration metadata, and access a direct pending check shortcut.
-- **Primary actions.** Check pending for this enrollment, remove enrollment locally.
+- **Purpose.** Inspect a local enrollment, see the integration metadata, and retrieve a sign-in request.
+- **Primary actions.** Check pending (type the code shown on the initiating screen), remove enrollment locally.
 - **Displayed data.** Enrollment metadata from local storage; sensitive fields are never shown.
+- **Related workflow.** [`functional-flows.md#w-mob-pending-check`](functional-flows.md#w-mob-pending-check).
 
 ### Pending Auth
 
 - **Primary actor.** End user.
 - **Purpose.** Display a pending authentication attempt and allow the user to approve or deny it.
-- **Primary actions.** Approve, Deny, enter challenge if required.
-- **Displayed data.** The enrollment account and purpose, the challenge-code field, countdown to expiry.
+- **Primary actions.** Approve, Deny.
+- **Displayed data.** The enrollment account and purpose, and the typed code echoed back. No countdown (#834).
 - **Related workflow.** [`functional-flows.md#w-mob-respond`](functional-flows.md#w-mob-respond).
 
 ### Respond Result
@@ -69,7 +69,7 @@ flowchart LR
 - **QR-first with manual fallback.** Enrollment always offers a scan affordance; manual entry is reachable from the same flow.
 - **Explicit pending check.** The user must tap to check; no automatic surface of authentication requests.
 - **Integration-signed outcome.** The Respond Result screen never claims success without a verified integration signature.
-- **Challenge input when required.** UI exposes a zero-padded challenge input consistent with the Admin UI's display.
+- **Code before the pull.** The code is typed once, on Enrollment Detail; it selects the request.
 
 ## Accessibility and Internationalization
 

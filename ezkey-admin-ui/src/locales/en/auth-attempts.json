@@ -55,7 +55,7 @@
     "helpRead": "Device received the request; waiting for user decision.",
     "helpAccepted": "User approved the authentication request.",
     "helpRejected": "User denied the authentication request.",
-    "helpExpired": "No response within the allowed time window.",
-    "helpInvalid": "The challenge code entered on the device did not match."
+    "helpExpired": "No response in time, or the request was cancelled.",
+    "helpInvalid": "An approval arrived with the wrong code. The request is closed."
   }
 }

@@ -3,7 +3,7 @@
 ## Metadata
 
 - **ID:** `I-2026-07-07-auth-attempt-challenge-protection`
-- **Status:** `done` (2026-11-30 canon sync: post-terminal challenge nullification ships in `AuthAttemptService`)
+- **Status:** `done` (disputed, see the 2026-12-08 note below)
 - **Priority:** `P1`
 - **Created at:** `2026-07-07`
 - **Updated at:** `2026-11-30`
@@ -13,6 +13,18 @@
 - **Lane:** `B`
 - **Captured by:** `GitHub Copilot`
 - **GitHub issue:** 
+
+## Note (2026-12-08, #1653)
+
+- **Not implemented:** no code on `main` clears `auth_attempt_challenge` when an attempt reaches a
+  final status, and the requirement-source column was never added. The 2026-11-30 canon sync that
+  said otherwise was wrong. Reopen or archive: owner decision.
+- **The code has a second role since
+  [ADR-0021](../../architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist):**
+  while an attempt is live, the code also selects it. Any future cleanup applies to final statuses
+  only. The Admin API sign-in wait still compares the stored code.
+- Related: [`I-2026-10-21-inverted-challenge-code-mode`](I-2026-10-21-inverted-challenge-code-mode.md)
+  (archived: codes travel in one direction only).
 
 ## Intent
 

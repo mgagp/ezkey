@@ -4,6 +4,10 @@
 > RSA-2048. Device proof token uniqueness applies on **claim** (HTTP 200), not empty **204** polls
 > (`docs/ENDPOINT.md` § Retrieve pending request). Rate-limit defaults evolve with configuration —
 > prefer module `CONFIGURATION.md` / rate-limit policy over narrative in this file.
+>
+> **Wire format is not owned here.** Fields and status codes of pending and respond:
+> [`ENDPOINT.md`](../ENDPOINT.md); signed strings:
+> [`AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`](../AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md).
 
 ## Overview
 
@@ -26,7 +30,9 @@ This document provides a comprehensive security analysis of the authentication f
 
 ### PENDING API - `/api/v1/auth-attempts/pending`
 
-**Purpose**: Mobile devices poll this endpoint to retrieve pending authentication requests.
+**Purpose**: The device retrieves one pending authentication request. The person types the code shown
+on the initiating screen first; the code selects the request among those that coexist for the
+enrollment (3 at most by default, [ADR-0021](../../product-docs/global/architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist)).
 
 **Current Implementation** (✅ **SECURE**):
 ```java
@@ -51,17 +57,17 @@ POST /api/v1/auth-attempts/pending
 
 **Security Enhancement**: ✅ **IMPLEMENTED** - Enrollment identification moved from URL path to request body using cryptographic `enrollmentProofToken`, eliminating enumeration attacks.
 
-### RESPOND API - `/api/v1/auth-attempts/respond/{authAttemptId}`
+### RESPOND API - `/api/v1/auth-attempts/respond`
 
 **Purpose**: Mobile devices submit authentication responses (approve/deny) with cryptographic proof.
 
 **Request Flow**:
 ```java
-POST /api/v1/auth-attempts/respond/456
+POST /api/v1/auth-attempts/respond
 {
   "authAttemptId": 456,
   "authAttemptProofTokenSignedByDevice": "device-signature",
-  "authAttemptChallengeResponse": 123456,
+  "authAttemptChallengeResponse": 57,
   "authAttemptAccepted": true
 }
 ```
@@ -293,15 +299,7 @@ public ResponseEntity<AuthAttemptPendingResponseDto> pending(@Valid @RequestBody
 }
 ```
 
-**Request Format**:
-```json
-{
-  "enrollmentId": 456,
-  "enrollmentProofToken": "EZK-ABC123-DEF456",
-  "deviceProofToken": "eyJhbGciOiJSUzI1NiJ9...",
-  "deviceProofTokenSigned": "eyJhbGciOiJSUzI1NiJ9..."
-}
-```
+**Request format**: see [`ENDPOINT.md`](../ENDPOINT.md) § Retrieve pending request.
 
 **Impact**: ✅ **COMPLETED** - Eliminates enumeration attacks by using cryptographic proof tokens instead of predictable integer IDs
 

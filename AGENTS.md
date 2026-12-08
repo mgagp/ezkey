@@ -33,7 +33,8 @@ Values for every analysis and design: the decision compass is
 - **Interfaces in interaction:** judge a gap on the whole interaction (integrating app and its
   login dialog, mobile app, Admin UI, APIs): who initiates, where that person is looking, what each
   surface already shows. Put information where attention already is; do not copy what another
-  surface owns without a trust reason.
+  surface owns without a trust reason. Ask what an attacker does at the same moment on the same
+  surfaces; a feature without a written use case is not added to the protocol (§14, §18).
 - **New mode → re-challenge what exists:** a new entry mode or use case triggers a keep / adapt /
   hide pass on existing UI and an inventory of the touched path (timeouts, errors, rate limits,
   logging), even when the maintainer asks for it.
@@ -50,6 +51,9 @@ Values for every analysis and design: the decision compass is
 
 - **The repo is the memory.** A decision that changes behaviour, a contract, a constraint or how we
   work lands in its owning doc in the same PR: one line + reason + issue #. Chat-only is unrecorded.
+- **No drift:** a PR that changes a behaviour updates or deletes every document that describes it:
+  grep the old name or string before opening the PR and record the grep in the PR. One owner per
+  fact; the others link to it (#1693).
 - **English is the repo language:** issues, PRs, commits, code, comments, docs and methodology are
   written in English, even when the maintainer dictates in French; existing French stays as is.
   Scope and exceptions: [`.github/DOCUMENTATION_GUIDELINES.md`](.github/DOCUMENTATION_GUIDELINES.md).
@@ -125,6 +129,8 @@ sections the work needs.
 | Challenge-code direction, MFA fatigue | [`SECURITY_POSTURE.md`](docs/SECURITY_POSTURE.md) § Challenge-code direction (Decision #960) |
 | At-rest encryption, Tink keysets | [`SECURITY_POSTURE.md`](docs/SECURITY_POSTURE.md), [`ezkey-core/CONFIGURATION.md`](ezkey-core/CONFIGURATION.md) § Encryption at Rest, ADR-0008 / ADR-0011 in [`architecture-decisions.md`](product-docs/global/architecture-decisions.md) |
 | Honest claims, operational discipline | [`normative-posture.md`](product-docs/global/normative-posture.md), [`SECURITY_POSTURE.md`](docs/SECURITY_POSTURE.md) |
+| Pull wire (`pending` / `respond`), canonical owner | [`ENDPOINT.md`](docs/ENDPOINT.md) § Retrieve pending request; signed strings: [`AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`](docs/AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md) |
+| Mobile flows, canonical owner | [`MOBILE_FUNCTIONAL_FLOWS.md`](ezkey_mobile/docs/MOBILE_FUNCTIONAL_FLOWS.md); states and guards: [`MOBILE_APP_STATE_MACHINE.md`](ezkey_mobile/docs/MOBILE_APP_STATE_MACHINE.md) |
 | Enrollment bind session | [`MOBILE_APP_STATE_MACHINE.md`](ezkey_mobile/docs/MOBILE_APP_STATE_MACHINE.md) § *Product intent: one bind session* |
 | Lifecycle, eligibility, multi-entity design | [`lifecycle-model.md`](product-docs/global/lifecycle-model.md), then [`LIFECYCLE_GOVERNANCE.md`](docs/LIFECYCLE_GOVERNANCE.md) |
 | Admin UI list, record page, links between them | [`screens-and-wireflow.md`](product-docs/components/admin-ui/screens-and-wireflow.md) § Record anatomy |

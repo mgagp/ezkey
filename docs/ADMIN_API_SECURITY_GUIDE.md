@@ -13,7 +13,7 @@
 2. [Security Architecture](#security-architecture)
 3. [Initial Setup Workflow](#initial-setup-workflow)
 4. [Daily Authentication Workflow](#daily-authentication-workflow)
-5. [Challenge-Based Authentication](#challenge-based-authentication)
+5. [Challenge Code](#challenge-code)
 6. [Emergency Recovery](#emergency-recovery)
 7. [Token Management](#token-management)
 8. [Security Best Practices](#security-best-practices)
@@ -212,7 +212,7 @@ Use the Demo Device or Ezkey Mobile app to bind enrollment:
    - Enrollment ID: `1`
    - Enrollment Proof Token: `[64-char token]`
 3. Click "Bind"
-4. When prompted, enter Challenge Code: `654321`
+4. When prompted, enter the 6-digit binding code: `654321`
 5. Click "Verify"
 
 **Result:**
@@ -271,8 +271,9 @@ Content-Type: application/json
 }
 ```
 
-**Step 2 - On the device:** open the pending request, type the code shown on the sign-in screen,
-approve. Approve only a sign-in you started yourself.
+**Step 2 - On the device:** open the enrollment, tap **Check pending**, type the code shown on the
+sign-in screen, then approve. The code selects the request, so nothing is shown before it is typed.
+Approve only a sign-in you started yourself.
 
 **Step 3 - Complete the sign-in:**
 ```http
@@ -306,13 +307,13 @@ The code counters reflex approval: approving requires seeing the initiating scre
 resist real-time proxy phishing. Direction, entropy and limits:
 [SECURITY_POSTURE.md](SECURITY_POSTURE.md) § Challenge-code direction.
 
-- **Format:** two digits (10 to 99) by default (`ezkey.core.auth-attempt.challenge-digits`). Keep
-  the default: the mobile app accepts exactly two digits until #1651, and every attempt carries
-  a code
+- **Format:** two digits (10 to 99) by default (`ezkey.core.auth-attempt.challenge-digits`, 2 to
+  6). Every sign-in carries one; there is no switch
 - **Lifetime:** the auth attempt's (`ezkey.core.auth-attempt.ttl-seconds`)
-- **Validation:** server-side, when the device responds; a wrong code ends the attempt as `INVALID`
-- **No switch:** every sign-in carries a code; the former admin `challengeRequired` setting and
-  login `challengeRequested` field are gone (#1649)
+- **Selection:** the device sends the typed code when it asks for the request; a code that no live
+  request holds returns nothing and changes nothing
+- **Coexistence:** requests do not replace each other. At the cap (3 per enrollment by default) a
+  new sign-in is refused with HTTP 409 and `Retry-After`
 
 ---
 
@@ -394,7 +395,7 @@ Use new credentials from Step 2 to bind your new/replacement device:
 2. Enter **NEW** credentials:
    - Enrollment ID: `1`
    - Enrollment Proof Token: `new-token-xyz789...`
-3. Bind and verify with challenge code: `123456`
+3. Bind and verify with the 6-digit binding code: `123456`
 
 #### Step 4: Resume Normal Login
 
@@ -594,24 +595,25 @@ If `is_bound = false`:
 
 **Solution:**
 1. Open Ezkey app on device
-2. Click "Check Pending Authentications"
-3. Approve the login request
-4. Timeout is 5 minutes - retry if expired
+2. Open the enrollment, tap **Check pending** and type the code shown on the sign-in screen
+3. Approve the sign-in request
+4. A request lives 2 minutes at most - start again if it expired
 
 ### Problem: "The code entered on the device did not match"
 
 **Response:** HTTP 400, `type = https://ezkey.io/problems/authentication/challenge-mismatch`
 (before #1465 this case was misreported as `invalid-signature`).
 
-**Cause:** The device answered with a valid signature, but the challenge code entered on it did not
-match. An invalid device signature never reaches this outcome: it keeps the attempt `READ` and gets
+**Cause:** The device approved with a valid signature but a code that is not the request's. Ezkey
+Mobile does not do this: it reuses the code that selected the request, and a mistyped code simply
+finds nothing. Expect it only from another client. An invalid device signature never reaches this outcome: it keeps the attempt `READ` and gets
 the generic Auth API 409 (#912).
 
 **Solution:**
 1. Start a new sign-in: the attempt is terminal (`INVALID`)
-2. Enter on the device the code shown on the sign-in screen (2 digits by default,
-   `ezkey.core.auth-attempt.challenge-digits`)
-3. Several wrong codes or refusals in a short window pause sign-in for a few minutes (cooldown, #992)
+2. Make the client send, with the approval, the code it used to retrieve the request
+3. Several `INVALID` or refused requests in a short window pause sign-in for a few minutes
+   (cooldown, #992)
 
 **Disclosure:** Only the initiator holding the waiter secret sees this outcome, and it already
 received a distinct type for it; naming the mismatch adds no information. The detail never echoes
@@ -720,8 +722,7 @@ Authorization: Bearer ezkey_abc123...
 - [ ] ✅ Recovery codes copied from `bootstrap-credentials.json` (`0600`) into a secure location
 - [ ] ✅ At least one recovery code tested and validated
 - [ ] ✅ Device bound successfully (device_public_key set)
-- [ ] ✅ Passwordless login tested (both modes)
-- [ ] ✅ Challenge-based login tested (if using challenge mode)
+- [ ] ✅ Passwordless login tested (code shown on screen, typed on the device)
 - [ ] ✅ Rate limiting verified (test with invalid requests)
 - [ ] ✅ Audit logging reviewed (auth attempts, recovery usage)
 - [ ] ✅ Monitoring dashboards configured
