@@ -103,8 +103,20 @@ all-clear). Stay quiet on `no`, and on `yes` with both counts at 0. If the Impor
 list names **kernel**, **openssh**, **openssl**, or **glibc**, say so in the report so the H1
 window can be pulled forward. The check does not apply anything.
 
+**Before every H1/H2 apply window (Deploy / Edgar, rootbeer):** run a read-only package list
+against the **target** dated release, in addition to `os-patch-check.sh`. A weekly brief that
+only quotes advisory counts once omitted kernel and openssl from the narrative:
+
+```bash
+ssh ezkey-online 'sudo dnf --releasever=2023.x.YYYYMMDD check-update'
+# exit 100 = updates available (expected); exit 0 = none; other = probe failure
+```
+
+Record whether **kernel**, **openssl** / `openssl-libs`, **glibc**, and **openssh** appear.
+Never `dnf upgrade` from this pre-check. Never use `releasever=latest`.
+
 Live ledger fields: [`docs/lightsail/community/DEPLOYED.md`](../../../../docs/lightsail/community/DEPLOYED.md)
-§ *Host OS*.
+§ *Host OS*. Campaign notes: [`campaigns/`](campaigns/).
 
 ---
 
@@ -116,10 +128,12 @@ Apply is not the weekly check. Fred's check only reports. Edgar runs this window
 
 1. Weekly signal shows `RELEASE_UPDATE=yes` with `CRITICAL` or `IMPORTANT` greater than 0.
    Copy the check output into the campaign note.
-2. **Marc go.**
-3. Create Lightsail instance snapshot (AWS CLI profile `ezkey-lightsail`, region `ca-central-1`),
-   name e.g. `ezkey-online-pre-h1-YYYYMMDD`. Wait until snapshot state is available.
-4. Confirm Docker stack healthy (`docker ps` via the check script).
+2. Read-only `dnf --releasever=<target> check-update` (see § Signals) so kernel / openssl /
+   glibc are visible even when the brief only quoted counts.
+3. **Marc go.**
+4. Create Lightsail instance snapshot (AWS CLI profile `ezkey-lightsail`, region `ca-central-1`),
+   name e.g. `pre-al-<target>-YYYYMMDD-HHMM`. Wait until snapshot state is available.
+5. Confirm Docker stack healthy (`docker ps` via the check script).
 
 ### Apply (Edgar, rootbeer)
 
@@ -160,9 +174,10 @@ Edgar executes after Marc go. pg_dump stays on H2/H3 only.
 ### Pre
 
 1. Signal script + confirm the dated `releasever` from `dnf check-release-update` (never `latest`).
-2. **Marc go** (quarterly walk or out-of-band).
-3. Lightsail instance snapshot (`ezkey-online-pre-h2-YYYYMMDD`).
-4. **pg_dump** of community Postgres to rootbeer (tunnel via `ezkey-online-db` / LocalForward
+2. Read-only `dnf --releasever=<target> check-update` (see § Signals).
+3. **Marc go** (quarterly walk or out-of-band).
+4. Lightsail instance snapshot (`pre-al-<target>-YYYYMMDD-HHMM`).
+5. **pg_dump** of community Postgres to rootbeer (tunnel via `ezkey-online-db` / LocalForward
    `127.0.0.1:6432` — see community-host SSH aliases). Store under an operator-local path
    outside the repo; never commit dumps.
 

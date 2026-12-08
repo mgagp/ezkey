@@ -81,6 +81,7 @@ aws lightsail get-static-ip \
 | [`delete-instance.sh`](../../scripts/lightsail/delete-instance.sh) | Delete by name; `--apply` requires explicit `--name`; community `ezkey-online` also needs `EZKEY_CONFIRM_DELETE=ezkey-online`; never releases static IPs |
 | [`status.sh`](../../scripts/lightsail/status.sh) | `get-instance` / `--list` → `get-instances` |
 | [`common.sh`](../../scripts/lightsail/common.sh) | Shared defaults and helpers (sourced; not run directly) |
+| [`window/`](../../scripts/lightsail/window/) | Kept-DB upgrade window helpers (`--sha` / `--prev` / `--ts`); see [`window/README.md`](../../scripts/lightsail/window/README.md) and [`community/UPGRADE-PLAYBOOK.md`](community/UPGRADE-PLAYBOOK.md) |
 
 These scripts **never** change production DNS or certificates. They **never** commit or print PEMs, Origin CA material, `.env` secrets, or AWS keys.
 
@@ -223,7 +224,7 @@ Canon overlay: [`.env.ezkey-online.example`](../../experimental-hybrid/lightsail
 
 **Access log scope and RCAs (#832, Marc 2026-11-25):** the proxy access log stays limited to admin auth (`/api/v1/admin/auth/*`, the #833 C1 block above). An RCA on that path relies on it; any other path still has no proxy access log, so say so in the RCA. Wider logging and the rest of #832 phase 2 (HSTS, timeouts, health checks, Authenticated Origin Pulls, metrics) wait for a decision with Cloudflare. HSTS and Authenticated Origin Pulls are now tracked in [`edge-posture.md`](../cloudflare/edge-posture.md) (zone owns HSTS; AOP is lot C).
 
-**Guard 2 (trusted proxies):** compare only admin-api events — the Caddy `client_ip` set for `/api/v1/admin/auth/*` against the audit IP set for `ADMIN_API` — because Caddy logs only those routes (`log_skip` on every other path; auth-api, integration-api and demo-login have no access log). Exclude `INTEGRATION_API` `AUTH_ATTEMPT_CREATED` rows from an internal creator (expected private/Docker IP).
+**Guard 2 (trusted proxies):** compare only admin-api events — the Caddy `client_ip` set for `/api/v1/admin/auth/*` against the audit IP set for `ADMIN_API` — because Caddy logs only those routes (`log_skip` on every other path; auth-api, integration-api and demo-login have no access log). Exclude `INTEGRATION_API` `AUTH_ATTEMPT_CREATED` rows from an internal creator (expected private/Docker IP). Script: [`scripts/lightsail/window/g2b-trusted-proxies.sh`](../../scripts/lightsail/window/g2b-trusted-proxies.sh). Full window procedure: [`community/UPGRADE-PLAYBOOK.md`](community/UPGRADE-PLAYBOOK.md).
 
 **API response headers (2026-11-26, #1553):** each API site's `header` block uses `defer`, so Caddy replaces the copies Spring Security already sends instead of adding a second `X-Frame-Options`. Caddy's own error responses (502/504) carry none of these headers, with or without `defer` (checked with the pinned image). Header ownership per hostname: [`edge-posture.md`](../cloudflare/edge-posture.md).
 
@@ -232,6 +233,15 @@ Canon overlay: [`.env.ezkey-online.example`](../../experimental-hybrid/lightsail
 ---
 
 ## Operator sequence (Git Bash on Windows) — VM lifecycle
+
+**Git Bash pitfalls (every window, not only VM create):**
+
+- Set `MSYS_NO_PATHCONV=1` **only** for `docker exec` (or similar) commands that carry a Unix
+  `/path`. Leaving it on globally breaks unrelated path handling.
+- Quote short flags that a CRLF-corrupted `sed` or script could truncate — classic miss:
+  `uname '-r'` and `needs-restarting '-r'`. A bare `uname -` after a bad edit is a silent wrong
+  command. Prefer `bash -n` on window scripts and `cat -A` when hunting `\r`.
+- Prefer Bash scripts from this repo; do not invent PowerShell wrappers for Lightsail windows.
 
 ### 1. Create the VM (dry-run first)
 
@@ -857,6 +867,28 @@ Check each item before the go/no-go; record the result in the window note, never
       [`campaign-08`](../../product-docs/global/hygiene/security-pentest/campaign-08/2026-11-29-campaign-08-infrastructure-assessment.md)
       run in this window or are explicitly deferred.
 
+### Window model (one go, three guards)
+
+Executable step-by-step for a cold collaborator agent:
+[`community/UPGRADE-PLAYBOOK.md`](community/UPGRADE-PLAYBOOK.md). Reusable scripts:
+[`scripts/lightsail/window/`](../../scripts/lightsail/window/).
+
+- **One go:** Marc writes one go in the **Deploy** thread for the announced window (target SHA
+  named). The exact scope is whatever that written go names. Another bot's relayed go does
+  **not** count. Rollback, dump or snapshot restore, snapshot deletion, and ezkey.org publish
+  stay outside the single go unless Marc's go names them. After a successful window, propose
+  older snapshots to Marc; delete them only on his go. **Old API Shield schema deletion** is a
+  separate step after the new schemas are uploaded and the new format is deployed, and only
+  after Marc confirms a successful **Global Admin** access to the community instance — not
+  automatic at window close.
+- **Three guards only** (no extra gates): (1) fresh DB backup before any change (`pg_dump -Fc`
+  verified, off-VM copy + SHA-256, separate key archive, Lightsail snapshot `available`,
+  `:rollback-pre-<short>` tags); (2) trusted proxies once after deploy — two egress networks,
+  two distinct client IPs, **scoped to admin-api** (see G); (3) final smoke — Admin UI
+  `admin.community` + MFA by a human, plus the Demo Login / app path in the plan.
+- Stop only when a guard fails or a hard check fails (migration non-zero, new keyset, API never
+  healthy). Do not invent step-by-step approval gates on a no-SLA community instance.
+
 ### Window rules
 
 These hold on every kept-DB window on this VM. The 2026-11-22 cutover is what made them
@@ -909,7 +941,7 @@ explicit. Ledger: [`community/DEPLOYED.md`](community/DEPLOYED.md).
 
 - Change **images** and **operator scripts**; never wipe the data volume.
 - **Forbidden:** `docker compose down -v`, Lightsail `clean-start.sh` / export `--clean-start`, deleting named volumes, replacing the live Caddyfile or `.env` without an operator `diff` and explicit human go.
-- **Human go gate:** one **explicit human go** on the **announced full plan** covers the API window (A–G as announced). Beyond that plan, require a **distinct go per item** (postgres recreation, `audit-hmac.key` chmod, any rollback), which **may be given in a single message as long as each item is named**. Another bot’s go does **not** count. A human performs the final Admin UI login and MFA on their own device. If the executor cannot warn the human in real time, announce a **precise start time** before beginning.
+- **Human go gate:** one **explicit human go**, written by Marc in the **Deploy** thread, on the **announced full plan** covers the API window (A–G as announced, plus whatever that go names). Beyond that plan, require a **distinct go per item** (postgres recreation, `audit-hmac.key` chmod, any rollback, dump/snapshot restore, snapshot deletion, ezkey.org publish), which **may be given in a single message as long as each item is named**. Another bot’s go (including a relayed “Marc said go”) does **not** count. A human performs the final Admin UI login and MFA on their own device. If the executor cannot warn the human in real time, announce a **precise start time** before beginning. See § *Window model (one go, three guards)*.
 - Success is declared by the **report (I)** after checks (G), not by a second “go to declare success.”
 - After a successful upgrade, update [`community/DEPLOYED.md`](community/DEPLOYED.md).
 
@@ -1027,23 +1059,44 @@ Presence, mode, and metadata only — **never** print key material, blob bytes, 
 
 Wait for healthy before the next recreate. Use `$C` (the three-file compose above).
 
-1. Run **`db-grants`** first. Lightsail compose defines it as a one-shot (`restart: "no"`, entrypoint `apply-grants.sh`):
+1. If release notes announce a Flyway migration that **drops or reshapes mapped columns**: **stop**
+   the schema consumers first so old images do not race `ACCESS EXCLUSIVE` locks and so a failed
+   migration is not paired with live writers:
 
    ```bash
-   $C up --no-deps --no-build db-grants
+   $C stop demo-login integration-api auth-api admin-api
+   ```
+
+2. If release notes announce a Flyway migration: run **`migration`** to completion **before**
+   `db-grants` and **before** APIs. Lightsail compose defines `db-grants` with
+   `depends_on: migration: condition: service_completed_successfully` — do not invert that order.
+   `--apis-only` does not ship the migration image — run this step explicitly (Window rules).
+
+   ```bash
+   $C up --no-deps --no-build --force-recreate migration
+   ```
+
+   Expect exit **0** and Flyway success lines for the new versions. On failure: do **not** start
+   old images on a partial schema — dump restore (§ H-bis) after Marc's go.
+
+3. Run **`db-grants`** after migration (or alone when there is no migration). Lightsail compose
+   defines it as a one-shot (`restart: "no"`, entrypoint `apply-grants.sh`):
+
+   ```bash
+   $C up --no-deps --no-build --force-recreate db-grants
    ```
 
    Expect exit **0** and a **“Grants applied”** log line. If a future compose no longer treats the service as a completing one-shot, use `$C run --rm --no-deps db-grants` (or equivalent). On volumes from before ADR-0016, `apply-grants.sh` creates `ezkey_crypto` idempotently when missing (`EZKEY_DB_CRYPTO_PASSWORD` required — #961 B1).
-2. If release notes announce a Flyway migration: run **`migration`** to completion **before** APIs. `--apis-only` does not ship that image — run this step explicitly (Window rules).
-3. Recreate **one API at a time** with:
+
+4. Recreate **one API at a time** with:
 
    ```bash
    $C up -d --no-deps --no-build --force-recreate <service>
    ```
 
-   Order: **admin-api** first (sole keyset writer under ADR-0016), then **auth-api**, **integration-api**, **demo-login**. Wait until healthy after each (about **18 to 27 s** measured; four windows for #961). Leave `--remove-orphans` off (Window rules).
-4. **Do not** recreate **postgres**, **caddy**, or the JavaMelody **collector** in this API window (postgres: separate window above).
-5. When the plan retires an integration or revokes keys, that click is a human Admin UI action with MFA, after this SHA's API and Admin UI are up. The audit log is the record. Not SQL (Window rules). Plan the slot in the window before it starts.
+   Order: **admin-api** first (sole keyset writer under ADR-0016), then **auth-api**, **integration-api**, **demo-login**. Wait until healthy after each (about **18 to 27 s** measured; four windows for #961; later windows often ~**30 s**). Leave `--remove-orphans` off (Window rules).
+5. **Do not** recreate **postgres**, **caddy**, or the JavaMelody **collector** in this API window (postgres: separate window above) unless the announced plan names them.
+6. When the plan retires an integration or revokes keys, that click is a human Admin UI action with MFA, after this SHA's API and Admin UI are up. The audit log is the record. Not SQL (Window rules). Plan the slot in the window before it starts.
 
 ### G. Checks
 
@@ -1058,19 +1111,71 @@ Final login/MFA: **human on their device** (not a bot). Success is recorded in *
    The script's `docker exec -i` reads stdin. Over SSH or in a pipe, the `</dev/null` redirect keeps the session from stalling on that read (Window rules). Lightsail compose container name is `ezkey-exp-postgres`; the script default is the lab name `ezkey-postgres`. **Always** set `EZKEY_POSTGRES_CONTAINER=ezkey-exp-postgres` on this host: without it the script prints `No such container` and then grant `FAIL` lines that are false failures (this rolled back the first 2026-11-24 volume alignment attempt). The script reads **only** the Postgres keys it needs from `./.env` (`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `EZKEY_DB_*_PASSWORD`, `EZKEY_POSTGRES_CONTAINER`). Pass `--env-file PATH` when the file is not `./.env`. It does **not** `source` or `.` the file and does **not** `eval`: unquoted spaces (`Ezkey Community`) and cron expressions (`*/20 ...`) stay literal. Variables already exported win over the file. **Never** display the values, pass them on argv, or run the script under `set -x`. Role passwords (`EZKEY_DB_*`) are often absent from the community `.env`; when they are unset, the script **falls back** to catalog checks (`has_table_privilege` / `role_table_grants`, including `ezkey_keyset_blob`) as that admin/owner and prints a clear mode message. When all five role passwords are set, it runs the stronger per-role login smoke instead. Success using the **default** superuser password means **rotate it**. Confirm `ezkey_crypto` is **SELECT-only** on `ezkey_keyset_blob` (ADR-0016 / #961).
 2. Logs show **“Keyset loaded from database”** (or equivalent) with the **same kid and version** recorded in B. Any **“Materializing new keyset”**, **“Generating new keyset”**, or a **refused API start** (fail-closed) → **stop immediately**. **Never** set `ezkey.encryption.required=false` to get past a start. **If a new keyset was created:** stop, do not start any more API, and decide with the project owner between image rollback and database restore (H.5); do not assume encrypted fields stay readable under a new authority.
 3. After any `audit-hmac.key` mode/owner fix (or when verifying compliance): the restarted API’s log **must** show **“Audit HMAC integrity signing initialized”** (mandatory — wrong owner with 600 can fail silently; confirm in `AuditHmacService`). Report mode/owner only, never content or exact path.
-4. Containers healthy; `org.opencontainers.image.revision` matches the target SHA.
-5. Same HTTPS status codes on each public API/demo base (`<admin-api-public-base>`, …) as before the window (spot-check only — `/` alone is not enough; see human login below).
-6. Admin UI login + MFA completed by a human (proves database-reading paths).
+4. Containers healthy; `org.opencontainers.image.revision` matches the target SHA. **Wait until
+   all recreated APIs are healthy** before the public smoke below.
+5. Public HTTPS probes (spot-check; `/` alone is not enough — finish with human login). Expected
+   codes on the community hostnames:
+
+   | URL | Expected |
+   |-----|----------|
+   | `https://admin-api.ezkey.online/` | **401** |
+   | `https://auth-api.ezkey.online/` | **403** |
+   | `https://integration-api.ezkey.online/` | **401** |
+   | `https://demo-login.ezkey.online/healthz` | **200** |
+   | `https://admin-ui.ezkey.online/` | **200** |
+   | `https://admin-ui.ezkey.online/login` | **200** |
+
+   Helper: [`scripts/lightsail/window/sm-public.sh`](../../scripts/lightsail/window/sm-public.sh).
+6. **Trusted proxies (Guard 2):** two distinct egress networks must yield two distinct client IPs
+   in the Caddy access log for `admin-api.ezkey.online` `/api/v1/admin/auth/*` **and** in the
+   audit log for `api_name='ADMIN_API'`, same set, none private, Docker, or Cloudflare edge.
+   Scope is admin-api only because Caddy `log_skip` drops every other path; auth-api,
+   integration-api, and demo-login have no access log. Exclude `INTEGRATION_API`
+   `AUTH_ATTEMPT_CREATED` rows from an internal creator (expected private/Docker IP). Counts and
+   classes only — never print the IPs. Helper:
+   [`scripts/lightsail/window/g2b-trusted-proxies.sh`](../../scripts/lightsail/window/g2b-trusted-proxies.sh).
+   The 2026-12-01 window's first Guard 2 attempt was a NO-GO until this scope was applied.
+7. Admin UI login + MFA completed by a human (proves database-reading paths). Demo Login / app
+   path as named in the window plan (Guard 3).
 
 ### H. Rollback (no schema change, database intact)
 
-**Explicit human go** before every rollback action. If a Flyway migration **did** run, do **not** use image-only rollback without a schema plan — stop and get explicit human direction.
+**Explicit human go** (Marc, Deploy thread) before every rollback action. If a Flyway migration
+**did** run and dropped or reshaped mapped columns, do **not** use image-only rollback — use
+§ *H-bis* instead.
 
 1. Restore compose and `.env` backups from C.
 2. Retag `:rollback-pre-<n>` images to the tags compose expects (e.g. `:latest`).
 3. `$C up -d --no-deps --no-build --force-recreate` each service that was upgraded (same order discipline as F if Admin must lead).
 4. The `ezkey_crypto` role and grants **may stay** after a temporary rollback (idempotent). If the rollback becomes **permanent**, **drop** the `ezkey_crypto` role or **rotate** its password.
-5. `pg_restore` is **last resort**, destructive to current DB state — **explicit human approval** required; community has **no guaranteed backup** ([`docs/OPERATIONAL.md`](../OPERATIONAL.md)).
+5. Helper: [`scripts/lightsail/window/rollback-images.sh`](../../scripts/lightsail/window/rollback-images.sh) (banner requires separate go).
+
+### H-bis. Rollback with schema change (dropped columns)
+
+When Flyway applied `DROP COLUMN` (or any irreversible mapped-schema change), **image retag alone
+is not enough**: an old image on the new schema fails on every query that maps a dropped column.
+Community has **no SLA**; post-dump writes are lost.
+
+**Explicit human go** (Marc, Deploy thread) before every step. Prefer the scripted path in
+[`scripts/lightsail/window/rollback-dump-restore.sh`](../../scripts/lightsail/window/rollback-dump-restore.sh).
+
+1. `$C stop demo-login integration-api auth-api admin-api connector-smtp`.
+2. Record DB owner at pre-check (F / 4.1). Restore into a **clean** database (not onto the
+   post-migration schema):
+
+   ```bash
+   docker exec ezkey-exp-postgres psql -U postgres -c "DROP DATABASE ezkey_db WITH (FORCE)"
+   docker exec ezkey-exp-postgres psql -U postgres -c "CREATE DATABASE ezkey_db OWNER <owner-from-pre-check>"
+   docker exec -i ezkey-exp-postgres pg_restore -U postgres -d ezkey_db --exit-on-error < <dump>
+   ```
+
+3. Retag `:rollback-pre-<short>` → `:latest` for migration and the upgraded services.
+4. `$C up --no-deps --no-build --force-recreate migration` (no-op on restored Flyway history),
+   then `db-grants`, then APIs one at a time (admin-api first); `verify-grants.sh`.
+5. Republish Admin UI from the previous SHA (or reactivate the previous Pages deployment).
+6. Re-upload community API Shield schemas from the previous SHA if old schemas were deleted.
+7. Public smoke + human Admin UI login. Ultimate net: new instance from the pre-window Lightsail
+   snapshot — Marc only; static IP, DNS, SSH `HostName` (Deploy pitfalls).
 
 ### I. Report
 

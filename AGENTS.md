@@ -136,6 +136,7 @@ sections the work needs.
 | Startup or HA, locks with transactions, removing an exposed field, test helpers, CI caches, CI that looks random | [`stabilization-lessons/README.md`](product-docs/global/hygiene/stabilization-lessons/README.md) |
 | Strategic positioning, public copy | [`PROJECT_POSITIONING.md`](docs/PROJECT_POSITIONING.md) |
 | Public alpha label, what is deployed | [`VERSIONING_AND_DEPLOY_TRACEABILITY.md`](docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md), [`DEPLOYED.md`](docs/lightsail/community/DEPLOYED.md) |
+| Community kept-DB upgrade window (cold-agent playbook) | [`UPGRADE-PLAYBOOK.md`](docs/lightsail/community/UPGRADE-PLAYBOOK.md), [`community-host.md`](docs/lightsail/community-host.md) § Window model, [`scripts/lightsail/window/`](scripts/lightsail/window/) |
 | Test hosts, stack ports, ngrok | [`LOCAL_STACK_PORTS.md`](docs/LOCAL_STACK_PORTS.md) (Rootbeer runs one fixed-port stack; one ngrok session at a time) |
 | Verification functions (reviews, walk, decisions) | [`team-roles.md`](product-docs/global/team-roles.md) |
 | Publishing the methodology product | [`product-docs/GOVERNANCE.md`](product-docs/GOVERNANCE.md) § Methodology publication boundary |
