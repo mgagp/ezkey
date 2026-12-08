@@ -79,7 +79,8 @@ An `npm audit` count is not a second queue. Reduce it with the skill § *npm aud
 The Monday **Admin UI advisory pulse** is the standing run of that reduction.
 Mobile refresh recipe: `yarn up -R <alert packages> --mode=update-lockfile`, then compare the
 release bundles line by line (Android and iOS). `package.json` must not move.
-2026-12-03: lockfile-only `ws` 7.5.13→7.5.14 (Dependabot alert 308, GHSA-37g9-w4hg-h9qr; parents already allow `^7` / `^7.5.10`; imported by Metro and the React Native dev middleware, absent from the Android and iOS release bundles). `tar` 7.5.22 stays (Dependabot alerts 310, 314–332): `cacache` and `node-gyp` require `^7.4.3`, the patched releases are 8.0.0 / 8.0.2, and `tar` is build-time only (not shipped).
+2026-12-03: lockfile-only `ws` 7.5.13→7.5.14 (Dependabot alert 308, GHSA-37g9-w4hg-h9qr; parents already allow `^7` / `^7.5.10`; imported by Metro and the React Native dev middleware, absent from the Android and iOS release bundles).
+2026-12-08 (#1732): lockfile-only `tar` 7.5.22→7.5.24 (alert 322); both release bundles identical. The other `tar` alerts are in the waiting table below.
 
 ### Check upstream before dismissing a vulnerability
 
@@ -102,10 +103,19 @@ upstream first. Bruno's default branch had already fixed or removed 12 of its 14
 release. ESLint and typescript-eslint had open PRs for `minimatch` 11, and the same override passed
 lint on the Admin UI. Dismissing would have hidden all of it.
 
-| Open alerts waiting on upstream (2026-11-06) | Closes when | Fallback |
+| Open alerts waiting on upstream (2026-12-08, #1732) | Closes when | Fallback date |
 |---|---|---|
-| Bruno: `csv-parse` (still 5.x in `@usebruno/cli` 4.4.0; the fix is 7.0.2, a major, so no override). `axios`, `form-data` and `js-yaml` closed by the 4.4.0 bump on 2026-11-30 | Next `@usebruno/cli` release, through the weekly Dependabot PR | None needed: tooling, not shipped |
-| Mobile: `minimatch` | `typescript-estree` allows `^11` and tooling leaves `glob` 10 | Longest wait: tooling only, not in the release bundle |
+| Mobile `tar` 7.5.24: 22 alerts (310–340), build tooling, absent from both release bundles | `node-gyp` 13.2.0 is published ([release PR](https://github.com/nodejs/node-gyp/pull/3387); `main` requires `tar` `^8.0.2`), then `yarn up -R node-gyp --mode=update-lockfile` (declared as `latest`) | **2026-12-31** |
+| Mobile `glob` (302, 337) | [jest#16530](https://github.com/jestjs/jest/pull/16530) and [test-exclude#79](https://github.com/istanbuljs/test-exclude/pull/79) are released. `glob` 7 under `test-exclude` 6 (also in the 337 range) additionally needs `babel-plugin-istanbul` 6 to leave | **2027-01-30** |
+| Mobile `minimatch` (306) | `typescript-estree` releases its `^11` range (on `main`) and tooling leaves `glob` 10 and 13 | **2027-01-30** |
+| SDK JS `glob` (301, 335) | `@openapitools/openapi-generator-cli` releases `glob` 14.0.8 (merged, [#1307](https://github.com/OpenAPITools/openapi-generator-cli/pull/1307)). 335 also covers `glob` 7 under `license-checker`, with no fix announced | **2027-01-30** |
+| Bruno `glob`, `minimatch` (298, 304, 333), under `google-gax` 5 | A `@usebruno/cli` release takes `@google-cloud/secret-manager` past 6.x | **2027-01-29** |
+| Bruno `csv-parse` (23): the fix is 7.0.2, a major; [bruno#9440](https://github.com/usebruno/bruno/issues/9440) open | A `@usebruno/cli` release leaves 5.x | **2026-12-06, passed**: maintainer decision (dated `tolerable_risk` or wait) |
+
+The date is the dev-tooling SLA counted from the oldest alert of the row
+([`SECURITY_POSTURE.md`](../../../../docs/SECURITY_POSTURE.md) § *Remediation SLAs*). The published
+`@usebruno/*` manifests declare dependencies that their public `main` does not, so read the npm
+manifest (`npm view <package> dependencies`) as well as the repository.
 
 Delete a row when its alert closes.
 
