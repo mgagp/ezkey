@@ -13,11 +13,15 @@ package org.ezkey.admin.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.ezkey.admin.config.AdminSecurityProperties;
 import org.ezkey.admin.exception.AdminWaitCapExceededException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 @DisplayName("AdminWaitLimiter (#1603)")
 class AdminWaitLimiterTest {
@@ -75,5 +79,26 @@ class AdminWaitLimiterTest {
       limiter.acquire("203.0.113.3");
     }
     assertThat(limiter.inFlight()).isEqualTo(50);
+  }
+
+  @Test
+  @DisplayName("the refusal WARN carries the truncated client IP (#1722)")
+  void refusalLogsTruncatedIp() {
+    Logger logger = (Logger) LoggerFactory.getLogger(AdminWaitLimiter.class);
+    ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    logger.addAppender(appender);
+    try {
+      AdminWaitLimiter limiter = limiter(5, 1);
+      limiter.acquire("203.0.113.9");
+      assertThatThrownBy(() -> limiter.acquire("203.0.113.9"))
+          .isInstanceOf(AdminWaitCapExceededException.class);
+
+      assertThat(appender.list)
+          .extracting(ILoggingEvent::getFormattedMessage)
+          .containsExactly("Concurrent wait cap reached (ip limit) for IP 203.0.113.0/24");
+    } finally {
+      logger.detachAppender(appender);
+    }
   }
 }

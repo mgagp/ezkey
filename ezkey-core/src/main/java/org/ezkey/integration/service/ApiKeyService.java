@@ -28,6 +28,7 @@ import org.ezkey.integration.exception.ApiKeyIpWhitelistValidationException;
 import org.ezkey.integration.exception.ApiKeyLimitExceededException;
 import org.ezkey.integration.exception.ApiKeyUpdateValidationException;
 import org.ezkey.service.EntityEligibilityService;
+import org.ezkey.util.LogIpTruncator;
 import org.ezkey.util.LogSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -303,7 +304,7 @@ public class ApiKeyService {
         && !isIpWhitelisted(clientIp, apiKey.getIpWhitelist())) {
       logger.warn(
           "IP address {} not whitelisted for API key: {}",
-          LogSanitizer.sanitizeForLog(clientIp),
+          LogIpTruncator.truncateForLog(clientIp),
           maskIntegrationKeyForLog(integrationKey));
       return Optional.empty();
     }
@@ -681,7 +682,7 @@ public class ApiKeyService {
 
     IPAddressString clientIpAddress = new IPAddressString(clientIp);
     if (!clientIpAddress.isValid()) {
-      logger.warn("Invalid client IP address: {}", LogSanitizer.sanitizeForLog(clientIp));
+      logger.warn("Invalid client IP address: {}", LogIpTruncator.truncateForLog(clientIp));
       return false;
     }
 

@@ -243,9 +243,12 @@ ezkey.admin.rate-limit.login.block-duration-minutes=30
 # Check rate limiting logs
 tail -f /var/log/ezkey/admin-api.log | grep "Rate limit"
 
-# Monitor blocked IPs
-grep "Client IP.*blocked" /var/log/ezkey/admin-api.log | awk '{print $NF}' | sort | uniq -c
+# Monitor blocked networks
+grep -oE "IP BLOCKED due to [0-9]+ failed attempts: [^ ]+" /var/log/ezkey/admin-api.log | awk '{print $NF}' | sort | uniq -c
 ```
+
+Application logs show the client network only (IPv4 /24, IPv6 /48; see
+[`SECURITY_POSTURE.md`](SECURITY_POSTURE.md), #1722). The full address is in the audit log.
 
 ### Admin Authentication Endpoints
 

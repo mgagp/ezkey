@@ -35,7 +35,7 @@ import org.ezkey.admin.config.AdminRateLimitProperties;
 import org.ezkey.admin.config.TrustedProxyProperties;
 import org.ezkey.audit.util.ClientIpResolver;
 import org.ezkey.exception.AdminApiProblemCatalog;
-import org.ezkey.util.LogSanitizer;
+import org.ezkey.util.LogIpTruncator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -229,7 +229,7 @@ public class AdminRateLimitFilter implements Filter {
             req,
             trustedProxyProperties.getCidrs(),
             trustedProxyProperties.isTrustCloudflareConnectingIp());
-    String clientIdForLog = LogSanitizer.sanitizeForLog(clientId);
+    String clientIdForLog = LogIpTruncator.truncateForLog(clientId);
 
     if (isBlocked(clientId)) {
       long blockedUntil = blockedUntilMap.get(clientId);
@@ -292,7 +292,7 @@ public class AdminRateLimitFilter implements Filter {
             req,
             trustedProxyProperties.getCidrs(),
             trustedProxyProperties.isTrustCloudflareConnectingIp());
-    String clientIdForLog = LogSanitizer.sanitizeForLog(clientId);
+    String clientIdForLog = LogIpTruncator.truncateForLog(clientId);
 
     byte[] body = readBodyCapped(req.getInputStream(), MAX_WAIT_BODY_BYTES);
     if (body == null) {
@@ -564,7 +564,7 @@ public class AdminRateLimitFilter implements Filter {
       // Clean up expired block
       blockedUntilMap.remove(clientId);
       failureCountMap.remove(clientId);
-      logger.info("Block expired for IP: {}", LogSanitizer.sanitizeForLog(clientId));
+      logger.info("Block expired for IP: {}", LogIpTruncator.truncateForLog(clientId));
       return false;
     }
 
@@ -589,7 +589,7 @@ public class AdminRateLimitFilter implements Filter {
         failureCountMap.computeIfAbsent(clientId, _ -> new AtomicInteger(0));
     int failures = failureCount.incrementAndGet();
 
-    String clientIdForLog = LogSanitizer.sanitizeForLog(clientId);
+    String clientIdForLog = LogIpTruncator.truncateForLog(clientId);
     logger.debug("Failed login attempt {} for IP: {}", failures, clientIdForLog);
 
     // Block if threshold exceeded
@@ -617,7 +617,8 @@ public class AdminRateLimitFilter implements Filter {
     failureCountMap.remove(clientId);
     blockedUntilMap.remove(clientId);
     logger.debug(
-        "Successful login for IP: {} - Failure count reset", LogSanitizer.sanitizeForLog(clientId));
+        "Successful login for IP: {} - Failure count reset",
+        LogIpTruncator.truncateForLog(clientId));
   }
 
   /**

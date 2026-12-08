@@ -24,6 +24,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
@@ -52,6 +55,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
@@ -924,10 +928,33 @@ class ApiKeyServiceTest {
               "logger.info(\n"
                   + "        \"API key validated successfully: {} for integration: {}\",\n"
                   + "        integrationKey,"));
-      assertTrue(content.contains("LogSanitizer.sanitizeForLog(clientIp)"));
-      assertTrue(
-          content.contains(
-              "Invalid client IP address: {}\", LogSanitizer.sanitizeForLog(clientIp)"));
+    }
+  }
+
+  @Test
+  @DisplayName("Whitelist refusal log lines never carry the client IP (#1722)")
+  void whitelistRefusalLogsTruncatedClientIp() {
+    testApiKey.setIpWhitelist(new String[] {"198.51.100.0/24"});
+    testApiKey.setSecretKeyHash("hash");
+    when(apiKeyRepository.findByIntegrationKeyAndActiveTrue("ezkey_ikey_test123456789ab"))
+        .thenReturn(Optional.of(testApiKey));
+    Logger logger = (Logger) LoggerFactory.getLogger(ApiKeyService.class);
+    ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    logger.addAppender(appender);
+    try {
+      apiKeyService.validateApiKey("ezkey_ikey_test123456789ab", "testSecret", "203.0.113.9");
+      apiKeyService.validateApiKey("ezkey_ikey_test123456789ab", "testSecret", "203.0.113.9:81");
+
+      String joined =
+          appender.list.stream()
+              .map(ILoggingEvent::getFormattedMessage)
+              .reduce("", (a, b) -> a + "\n" + b);
+      assertTrue(joined.contains("IP address 203.0.113.0/24 not whitelisted"), joined);
+      assertTrue(joined.contains("Invalid client IP address: invalid"), joined);
+      assertFalse(joined.contains("203.0.113.9"), joined);
+    } finally {
+      logger.detachAppender(appender);
     }
   }
 }
