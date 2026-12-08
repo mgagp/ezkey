@@ -294,6 +294,34 @@ describe('handleRespond', () => {
     expect(mockAuthAttemptsApi.respond).toHaveBeenCalledTimes(1);
   });
 
+  it('records a verified FAILED result without the server message (#1685)', async () => {
+    const serverMessage = 'The response could not be processed.';
+    mockAuthAttemptsApi.respond.mockResolvedValue({
+      authAttemptId: 1,
+      authAttemptResult: 'FAILED',
+      authAttemptMessage: serverMessage,
+      authAttemptProofTokenResultSignedByIntegration: 'respond-result-sig',
+    });
+    const {result} = renderHook('enr-1', sampleAttempt);
+
+    await act(async () => {
+      await result.current.handleRespond(true);
+    });
+
+    // The signature is still verified over the server message as received.
+    expect(mockBuildRespondResultPayload).toHaveBeenCalledWith(
+      'attempt-token',
+      1,
+      'FAILED',
+      serverMessage,
+    );
+    expect(mockSetRecentAuthResult).toHaveBeenCalledWith('enr-1', {
+      status: 'failed',
+      title: 'Acme',
+      completedAt: expect.any(String),
+    });
+  });
+
   it('sends the typed code with an approval and none with a denial (#1466, #1651)', async () => {
     const approve = renderHook('enr-1', sampleAttempt);
     await act(async () => {

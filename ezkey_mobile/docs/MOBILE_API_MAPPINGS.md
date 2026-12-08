@@ -294,7 +294,7 @@ record. The current app does not ask the enrollment private key to decrypt or un
 | --- | --- | --- | --- | --- | --- |
 | `authAttemptId` | Attempt identifier echoed by server | Pending Authentication | No | No | Used to rebuild the signed result payload. |
 | `authAttemptResult` | Outcome enum | Pending Authentication | No | Yes | Drives accepted, rejected, or failed state. |
-| `authAttemptMessage` | Human-readable result message | Pending Authentication | No | Sometimes | Used especially on failed outcomes. |
+| `authAttemptMessage` | Human-readable result message (English) | Pending Authentication | No | No | Input to the result-signature check. A failed outcome shows local EN/FR copy instead (#1685). |
 | `authAttemptProofTokenResultSignedByIntegration` | Integration signature on result payload | Pending Authentication | No | No | Must verify before the app trusts and displays the result. |
 
 ### Respond Local Mapping Narrative
@@ -308,8 +308,8 @@ response updates a volatile latest-response summary for the enrollment and retur
 | --- | --- | --- | --- |
 | Accept / deny decision | User action | Respond request body | Chosen explicitly on the pending screen. |
 | Code | Typed on Enrollment Detail | Respond field on approve | Selected the attempt; echoed on the card. |
-| Latest response summary | `authAttemptResult`, `authAttemptMessage` | Enrollment Detail UI | Volatile only; not persisted. |
-| Failure message | `authAttemptMessage` | Enrollment Detail summary or Pending screen error UI | Used for failed summaries or request errors. |
+| Latest response summary | `authAttemptResult` | Enrollment Detail UI | Volatile only; not persisted. |
+| Failure message | Local catalog, not `authAttemptMessage` | Enrollment Detail summary or Pending screen error UI | Failed summaries use `pendingAuth.respondRefused` (#1685). |
 
 ### Respond Trigger and Ownership
 

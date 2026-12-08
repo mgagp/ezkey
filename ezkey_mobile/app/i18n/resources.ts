@@ -315,7 +315,7 @@ export const resources = {
           'Protected approval is not available on this device right now.',
         localAuthReenroll:
           'This enrollment is no longer usable after device security changes. Remove it and enroll again.',
-        challengeDidNotMatch: 'Challenge code did not match. This attempt is final.',
+        respondRefused: 'The server refused this response. Start again from the sign-in screen.',
         heading: 'Pending authentication',
         loading: 'Contacting Ezkey Auth API...',
         errorTitle: 'Unable to load request',
@@ -722,7 +722,7 @@ export const resources = {
           'L’approbation protégée n’est pas disponible sur cet appareil pour le moment.',
         localAuthReenroll:
           'Cet enrôlement n’est plus utilisable après un changement de sécurité de l’appareil. Supprimez-le puis recréez-le.',
-        challengeDidNotMatch: 'Le code de challenge ne correspond pas. Cette tentative est définitive.',
+        respondRefused: 'Le serveur a refusé cette réponse. Recommencez à partir de l’écran de connexion.',
         heading: 'Authentification en attente',
         loading: 'Contact du Ezkey Auth API...',
         errorTitle: 'Impossible de charger la demande',

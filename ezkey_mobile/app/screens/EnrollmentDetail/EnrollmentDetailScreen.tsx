@@ -86,10 +86,13 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
         ? t('enrollmentDetail.recentActionRejected')
         : t('enrollmentDetail.recentActionFailed')
     : undefined;
+  // Local copy, never the signed English server message; translated at render (#1685).
+  const recentResultMessage =
+    recentAuthResult?.status === 'failed' ? t('pendingAuth.respondRefused') : undefined;
 
   useAccessibilityAnnouncement(
-    recentAuthResult?.status === 'failed' && recentAuthResult.message
-      ? `${recentResultStatusLabel}. ${recentAuthResult.message}`
+    recentResultMessage
+      ? `${recentResultStatusLabel}. ${recentResultMessage}`
       : recentResultStatusLabel,
     recentAuthResult?.completedAt,
   );
@@ -504,8 +507,8 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
             testID="ezkey.e2e.enrollmentDetail.recentActionStatus">
             {recentResultStatusLabel}
           </Text>
-          {recentAuthResult.status === 'failed' && recentAuthResult.message ? (
-            <Text style={styles.recentActionMessage}>{recentAuthResult.message}</Text>
+          {recentResultMessage ? (
+            <Text style={styles.recentActionMessage}>{recentResultMessage}</Text>
           ) : null}
           {recentResultTimeStr ? (
             <Text style={styles.recentActionMeta}>
