@@ -59,10 +59,12 @@ target with Marc.
    off the VM with SHA-256 OK; separate key archive off the VM; Lightsail snapshot `available`;
    image tags `:rollback-pre-<short>`. When migrations drop columns, the dump **is** the
    rollback path — it is not optional.
-2. **Trusted proxies** once after deploy: two egress networks → two distinct client IPs,
-   **scoped to admin-api** (Caddy logs only `/api/v1/admin/auth/*`; compare audit
-   `api_name='ADMIN_API'`; exclude internal `INTEGRATION_API` `AUTH_ATTEMPT_CREATED`). Never
-   print the IPs.
+2. **Trusted proxies** once after deploy: **two Admin UI browser logins**, each from a
+   **different egress network**, so two distinct client IPs appear on **admin-api** (Caddy
+   logs only `/api/v1/admin/auth/*`; compare audit `api_name='ADMIN_API'`; exclude internal
+   `INTEGRATION_API` `AUTH_ATTEMPT_CREATED`). Auth-api / mobile traffic is informational only
+   and does **not** satisfy Guard 2 — Caddy does not access-log those paths. Never print the
+   IPs.
 3. **Final smoke:** Admin UI `admin.community` passwordless + MFA (human on their device), plus
    the Demo Login / app path named in the window plan.
 
@@ -132,14 +134,11 @@ git -C "$WT" rev-parse HEAD   # must equal $SHA
 ```bash
 ./scripts/lightsail/window/rh.sh --window-dir "$EZKEY_WINDOW_DIR" \
   h0-state.sh --sha "$SHA"
-# Flyway max version: record it (expected = previous ledger value).
-# DB owner for a possible dump restore:
-ssh <ssh-host> "docker exec ezkey-exp-postgres psql -U postgres -Atc \
-  \"select datname, pg_get_userbyid(datdba) from pg_database where datname = current_database()\" \
-  -d ezkey_db </dev/null"
-# Challenge-digit overrides (names only). Any *CHALLENGE_DIGITS*=1 → STOP (admin-api @Min(2)).
-ssh <ssh-host> 'cd <compose-dir> && grep -oE "^[A-Z0-9_]*CHALLENGE[A-Z0-9_]*" .env || echo none'
-# Keyset: version and kid only (community-host.md § B.3–B.4). Never print key material.
+# Record from the script output (names / counts / versions only — never key material):
+#   Flyway max rank/version (expected = previous ledger value)
+#   DB owner (datname|owner) for a possible dump restore --db-owner
+#   CHALLENGE key names; any *CHALLENGE_DIGITS*=1 → STOP (admin-api @Min(2))
+#   Keyset metadata: version|length|last_updated (community-host.md § B.3–B.4)
 ```
 
 ### 4.2 Guard 1 — backups
@@ -266,8 +265,11 @@ curl -sS https://admin-api.ezkey.online/api/v1/public/instance-info
 # gitShortSha matches ${SHA:0:7}
 ```
 
-Guard 2: record `WINDOW_START` (UTC) and epoch; two Admin UI logins from two egress networks;
-then:
+Guard 2: record `WINDOW_START` (UTC) and epoch. Perform **two Admin UI browser logins**
+(passwordless path hitting `/api/v1/admin/auth/*`), **each from a different egress network**.
+A mobile / Demo Device path on auth-api that sees two networks while the Admin UI browser stays
+on one network is **not** enough — Guard 2 only compares admin-api Caddy + `ADMIN_API` audit
+IPs. Then:
 
 ```bash
 ./scripts/lightsail/window/rh.sh --window-dir "$EZKEY_WINDOW_DIR" \

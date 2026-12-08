@@ -110,14 +110,16 @@ When the Integration contract changes on a kept-DB community window:
 2. `--list` and record the current Integration schema id (Auth id must remain present).
 3. `--upload --package`. `--list` again and record the **new** Integration id. Mitigation stays
    **Block** — do not change WAF mitigation silently.
-4. Run the functional checks below. Confirm each Integration operation appears **once** under
-   `integration-api.ezkey.online`, and that the Auth schema is still listed. Leave the previous
-   Integration schema id in place for now. Demo Login calls integration-api on the Docker
-   network, so the Integration Shield schema does not affect it; it affects external integrators.
+4. Run the functional checks below. Confirm that the Auth schema is still listed. Leave the
+   previous Integration schema id in place for now. While both Integration schemas are listed,
+   do **not** require “each operation once” — that check belongs only after the old schema is
+   deleted (step 5). Demo Login calls integration-api on the Docker network, so the Integration
+   Shield schema does not affect it; it affects external integrators.
 5. **Delete the old Integration schema id** only as a **separate step**, after the new format is
    deployed **and** Marc has confirmed in the Deploy thread a successful **Global Admin** access
    to the community instance. Deletion is not automatic at the end of the window. Then
-   `--delete <old-id>`, `--list`, and re-check “each operation once.”
+   `--delete <old-id>`, `--list`, and **only then** confirm each Integration operation appears
+   **once** under `integration-api.ezkey.online`.
 6. If two active schemas disagree on a required field (for example an old required
    `challengeRequested`), do not silently change mitigation to **None**. Prefer completing
    Marc's Global Admin confirmation and then deleting the stale schema.

@@ -15,8 +15,8 @@ they do not SSH to the host.
 
 | Script | Where | Role |
 |--------|-------|------|
-| `common.sh` | sourced | Shared `--sha` / `--prev` / `--ts` parsing |
-| `h0-state.sh` | host | Read-only pre/post state (labels, Flyway, key names) |
+| `common.sh` | sourced | Shared `--sha` / `--prev` / `--ts` parsing (shipped by `rh.sh`) |
+| `h0-state.sh` | host | Read-only pre/post state (labels, Flyway, DB owner, CHALLENGE names, keyset metadata) |
 | `g1-backup-host.sh` | host | Guard 1: dump, conf/certs, key archive, rollback tags |
 | `g1-copy.sh` | local | Copy dump + keys off VM; `sha256sum -c` |
 | `g1-snapshot.sh` | local | Lightsail snapshot; wait until `available` |
@@ -29,19 +29,24 @@ they do not SSH to the host.
 | `s0-shield-check.sh` | local | Regenerate community OpenAPI packages; no Cloudflare call |
 | `rollback-images.sh` | host | **Separate go** — image retag only (no schema change) |
 | `rollback-dump-restore.sh` | host | **Separate go** — dump restore after DROP COLUMN |
-| `rh.sh` / `rl.sh` | local | SSH / local runners that append `window.log` |
+| `rh.sh` / `rl.sh` | local | SSH / local runners that append `window.log` (`rh.sh` bundles `common.sh`; passes `bash -s --`) |
 
 ## Conventions
 
 - Pass `--sha` as the **full** target git SHA when checking
   `org.opencontainers.image.revision`. Short form is derived as the first 8 chars for
   backup / snapshot / rollback tag names (`pre-<short>-<ts>`, `:rollback-pre-<short>`).
+- `rh.sh` always ships `common.sh` beside the host script in a remote temp dir, then runs the
+  script there. Do **not** insert a manual `--` after the script name for `--sha` / `--ts`
+  (the runner already uses `bash -s --`). Do not require a pre-copied standalone host script.
 - Never `source` the VM `.env` or the operator repo-root `.env`. Never `set -x` near secrets.
 - Forbidden compose flags: `down -v`, `--clean-start`, `--remove-orphans` (during a window),
   blind `--sync-operator-files`, `--remote-up`.
 - Git Bash: set `MSYS_NO_PATHCONV=1` only for `docker exec` commands that carry a `/path`.
   Quote flags a CRLF `sed` could truncate (example: `uname '-r'`).
 - Rollback scripts print a banner and require Marc's go written in the Deploy thread.
+- Guard 2 needs **two Admin UI browser logins** from two networks (admin-api only); auth-api
+  mobile dual-network traffic does not satisfy the guard.
 
 ## Example (schema-changing window)
 
