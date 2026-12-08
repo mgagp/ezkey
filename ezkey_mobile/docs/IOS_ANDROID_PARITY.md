@@ -53,7 +53,7 @@ applicable on this platform · **≠** accepted, intentional difference · **ope
 | Signature format (SHA256withECDSA, DER, low-S) | Kotlin | Swift / CryptoKit, normalized to low-S | **=** | XCTest `EzkeyCryptoCodecTests`; the Auth API rejects high-S, and the e2e run passed |
 | Signed-result trust checks (Ed25519 verify, fail-closed algorithm checks, ADR-MOB-0003) | Shared TypeScript + native `verify` | Shared TypeScript + native `verify` | **=** | XCTest bridge tests (`EZK_*` codes), Jest |
 | Proof token (CSPRNG) | `SecureRandom` | `SecRandomCopyBytes` | **=** | Same wire format, XCTest |
-| Code step before the pull (#1651) | Shared TypeScript; Back closes the keyboard | Shared TypeScript; the number pad cannot be dismissed, so the screen scrolls *Continue* above it | **=** | Simulators iPhone 18 Pro and SE (3rd gen), 2026-12-06: approve, deny; wrong, replaced and expired code select nothing; Android emulator approve and deny after the scroll change |
+| Code step before the pull (#1651) | Shared TypeScript; Back closes the keyboard | Shared TypeScript; the number pad has no dismiss key, so the screen scrolls *Continue* above it, stopping at the input when large text does not fit | **≈** | Simulators, 2026-12-07: approve and deny on iPhone 18 Pro and SE (3rd gen); wrong, replaced and time-expired codes select nothing on SE; largest accessibility text on SE keeps the input visible and reaches *Approve*. Android emulator: approve and deny |
 | Leave-as-deny, pending TTL, no background polling (ADR-MOB-0001) | Shared TypeScript | Shared TypeScript | **=** | Jest (FSM) |
 
 ## Keys and local secrets
