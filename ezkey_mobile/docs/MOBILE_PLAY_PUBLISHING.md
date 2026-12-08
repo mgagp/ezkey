@@ -29,7 +29,7 @@ Delivery is **AAB** (not APK). Play App Signing holds the app-signing key; you k
 
 | Item | Who | Notes |
 |------|-----|--------|
-| Short Windows worktree (e.g. `C:\w\…`) | Operator / agent | Avoid long paths; see [`scripts/README.md`](../scripts/README.md)#windows-path-length-caveat-native-cmake |
+| Short Windows worktree (e.g. `C:\w\…`) | Operator / agent | Avoid long paths; see [`scripts/README.md`](../scripts/README.md#windows-path-length-caveat-native-cmake) |
 | JDK 17 on the build host | Operator host setup | Never JDK 25; `scripts/resolve-android-jdk.sh` |
 | Upload keystore + `EZKEY_UPLOAD_*` in `~/.gradle/gradle.properties` | **Marc**, out of band | Paths stay outside the repo; never commit |
 | Play service-account JSON + `EZKEY_PLAY_SERVICE_ACCOUNT_JSON` | **Marc**, out of band | Conventionally under the operator `~/.gradle/` tree; never commit |
@@ -43,7 +43,7 @@ One Gradle build at a time on the shared host. Do not touch other stacks (Admin 
 
 Ordered path for a signed Android upload to the Play **internal** track. Use the linked sections for detail; do not skip the human gates.
 
-1. Wait until the targeted PRs are merged into `main`. In a short Windows worktree (`C:\w\…`, Git Bash; see [`ezkey_mobile/scripts/README.md`](../scripts/README.md)#windows-path-length-caveat-native-cmake), fast-forward only with `./scripts/git-ff-only.sh` (root [`scripts/README.md`](../../scripts/README.md) § Git fast-forward helper). The script refuses a detached HEAD: `git switch -c <local-branch>`, then re-run. No rebase, merge commit, reset, or push.
+1. Wait until the targeted PRs are merged into `main`. In a short Windows worktree (`C:\w\…`, Git Bash; see [`ezkey_mobile/scripts/README.md`](../scripts/README.md#windows-path-length-caveat-native-cmake), fast-forward only with `./scripts/git-ff-only.sh` (root [`scripts/README.md`](../../scripts/README.md) § Git fast-forward helper). The script refuses a detached HEAD: `git switch -c <local-branch>`, then re-run. No rebase, merge commit, reset, or push.
 2. Neutralize a debug `ezkey_mobile/.env` (a tunnel or localhost `EZKEY_API_BASE_URL` is baked into `BuildConfig`). **Ideal state for the release build: no `.env` file.** Rename the file to keep it; do not delete it; restore it afterwards when returning to debug builds. `assert-release-production-clean-env.sh` (sourced by `bundle-release.sh`) only rejects test-harness flags, not a non-production API URL.
 3. After any `yarn.lock` change: from `ezkey_mobile/`, `corepack yarn install --immutable`.
 4. JDK 17 via `scripts/resolve-android-jdk.sh` (never JDK 25). Run `adb devices -l` before a long build only when a device will be used; an AAB-only Play build does not need one.
