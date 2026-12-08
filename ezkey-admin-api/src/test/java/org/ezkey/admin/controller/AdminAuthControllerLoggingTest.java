@@ -5,7 +5,7 @@
  * Licensed under the MIT License. See LICENSE file in the project root for full license information.
  *
  * Test: AdminAuthControllerLoggingTest
- * Description: Username/clientIp CR/LF must be neutralized in auth logs (#801 Lot D).
+ * Description: Auth logs neutralize username CR/LF and truncate the client IP (#801, #1722).
  */
 
 package org.ezkey.admin.controller;
@@ -29,6 +29,7 @@ import org.ezkey.admin.config.AdminSecurityProperties;
 import org.ezkey.admin.dto.request.AdminLoginRequestDto;
 import org.ezkey.admin.dto.request.AdminRecoveryRequestDto;
 import org.ezkey.admin.dto.response.AdminLoginResponseDto;
+import org.ezkey.admin.exception.AuthenticationException;
 import org.ezkey.admin.security.AdminCsrfTokenService;
 import org.ezkey.admin.security.AdminLoginResponseFloor;
 import org.ezkey.admin.security.AdminRateLimitFilter;
@@ -52,8 +53,8 @@ import org.mockito.quality.Strictness;
 import org.slf4j.LoggerFactory;
 
 /**
- * Output-capture tests: caller-controlled username and client IP in AdminAuthController logs go
- * through {@code LogSanitizer} while remaining readable (CodeQL #62, #70–#72 / issue #801).
+ * Output-capture tests: in AdminAuthController logs the caller-controlled username goes through
+ * {@code LogSanitizer} (issue #801) and the client IP through {@code LogIpTruncator} (#1722).
  *
  * @since 2026
  */
@@ -122,7 +123,7 @@ class AdminAuthControllerLoggingTest {
   }
 
   @Test
-  @DisplayName("login pending INFO does not echo CR/LF from username or client IP (LogSanitizer)")
+  @DisplayName("login pending INFO does not echo CR/LF from username or client IP (#801)")
   void loginPendingSanitizesUsernameAndClientIp() {
     when(authService.authenticate(any(), any()))
         .thenReturn(
@@ -136,12 +137,11 @@ class AdminAuthControllerLoggingTest {
     assertThat(joined).doesNotContain("\r");
     assertThat(joined).doesNotContain("\ninjected");
     assertThat(joined).contains("admin__injected");
-    assertThat(joined).contains("203.0.113.9__injected");
+    assertThat(joined).contains("from IP: invalid").doesNotContain("203.0.113.9");
   }
 
   @Test
-  @DisplayName(
-      "recovery attempt WARN does not echo CR/LF from username or client IP (LogSanitizer)")
+  @DisplayName("recovery attempt WARN does not echo CR/LF from username or client IP (#801)")
   void recoveryAttemptSanitizesUsernameAndClientIp() {
     when(recoveryService.validateRecoveryCode(INJECTED_USERNAME, SAMPLE_CODE))
         .thenReturn("temp-recovery-token");
@@ -158,7 +158,33 @@ class AdminAuthControllerLoggingTest {
     assertThat(joined).doesNotContain("\r");
     assertThat(joined).doesNotContain("\ninjected");
     assertThat(joined).contains("admin__injected");
-    assertThat(joined).contains("203.0.113.9__injected");
+    assertThat(joined).contains("from IP: invalid").doesNotContain("203.0.113.9");
+  }
+
+  @Test
+  @DisplayName("login pending and recovery lines carry the truncated client IP (#1722)")
+  void linesCarryTruncatedClientIp() {
+    when(httpRequest.getRemoteAddr()).thenReturn("203.0.113.9");
+    when(authService.authenticate(any(), any()))
+        .thenReturn(
+            AdminLoginResponseDto.pendingPasswordless(
+                1, 42, null, null, "pending", OffsetDateTime.now().plusMinutes(2), "secret"));
+    when(recoveryService.validateRecoveryCode("admin", SAMPLE_CODE))
+        .thenThrow(new AuthenticationException("bad code"));
+
+    controller.login(new AdminLoginRequestDto("admin"), httpRequest);
+    try {
+      controller.recover(new AdminRecoveryRequestDto("admin", SAMPLE_CODE), httpRequest);
+    } catch (RuntimeException _) {
+      // The refusal is not under test; the log lines written before it are.
+    }
+
+    assertThat(joinedMessages())
+        .contains(
+            "Login pending (challenge code) for username: admin from IP: 203.0.113.0/24",
+            "Recovery attempt for admin: admin from IP: 203.0.113.0/24",
+            "Recovery failed for admin: admin from IP: 203.0.113.0/24")
+        .doesNotContain("203.0.113.9");
   }
 
   private String joinedMessages() {

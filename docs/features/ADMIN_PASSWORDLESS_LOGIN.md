@@ -694,7 +694,7 @@ ADD COLUMN backup_enrollment_id INTEGER REFERENCES ezkey_enrollment(enrollment_i
 
 ```java
 logger.info("AUDIT: Passwordless auth attempt for admin: {} from IP: {} (authAttemptId: {})",
-    admin.getUsername(), clientIp, authAttemptId);
+    admin.getUsername(), LogIpTruncator.truncateForLog(clientIp), authAttemptId);
 
 logger.info("AUDIT: Passwordless auth ACCEPTED for admin: {} after {}s from device: {}",
     admin.getUsername(), waitDuration, deviceFingerprint);

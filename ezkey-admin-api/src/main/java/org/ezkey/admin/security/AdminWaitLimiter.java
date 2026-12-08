@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.ezkey.admin.config.AdminSecurityProperties;
 import org.ezkey.admin.exception.AdminWaitCapExceededException;
-import org.ezkey.util.LogSanitizer;
+import org.ezkey.util.LogIpTruncator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -157,7 +157,7 @@ public class AdminWaitLimiter {
     logger.warn(
         "Concurrent wait cap reached ({} limit) for IP {}",
         limit,
-        LogSanitizer.sanitizeForLog(clientIp));
+        LogIpTruncator.truncateForLog(clientIp));
     meterRegistry.counter(REFUSED_METRIC, "limit", limit).increment();
     throw new AdminWaitCapExceededException();
   }
