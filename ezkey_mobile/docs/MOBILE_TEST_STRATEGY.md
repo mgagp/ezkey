@@ -33,6 +33,11 @@ flowchart TD
 
 Detox is not in the stack. There is no `collectCoverage` threshold.
 
+Local runs use `maxWorkers: '25%'`: with the default, a cold cache failed screen
+suites on the 5 s timeout, and fewer workers are also faster. CI runs `--runInBand` with no Jest cache.
+The first test of a rendering suite carries the React Native load cost: a slow first test is not by
+itself a slow test.
+
 ## What Jest screens cover
 
 Thin interaction tests when a screen owns navigation or a pull-model gate. Do not chase About,
