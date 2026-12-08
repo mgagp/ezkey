@@ -30,6 +30,7 @@ Exploratory collection root: [`bruno/`](../bruno/).
 | CLI step id | Bruno request |
 |-------------|----------------|
 | `admin.auth_attempt_create` | `create` |
+| `admin.auth_attempt_create_second` | `create` again (coexistence; CLI only) |
 | `admin.auth_attempt_wait` | `wait` (after mobile has completed respond) |
 
 ## `auth-attempts-auth/`
@@ -37,6 +38,7 @@ Exploratory collection root: [`bruno/`](../bruno/).
 | CLI step id | Bruno numbered request |
 |-------------|------------------------|
 | `crypto.device_proof_token` | `1 crypto generate device proof token` |
+| `crypto.pending_request_payload` | (no separate request; `payload-helper` type `pending-request`) |
 | `crypto.device_proof_token_sign` | `2 crypto device prooftoken signature` |
 | `mobile.auth_pending` | `3 pending` |
 | `crypto.pending_payload` | `3b crypto build pending payload` |

@@ -317,6 +317,28 @@
             .nav-top, footer.doc-footer, .doc-link-sibling { display: none; }
             article { box-shadow: none; border-radius: 0; }
         }
+        .amendment-note {
+            margin: 0 0 24px;
+            padding: 16px 18px;
+            background: #fffbf0;
+            border-left: 4px solid #e0a83a;
+            border-radius: 10px;
+            font-size: 0.95rem;
+        }
+
+        .amendment-note p,
+        .amendment-note ul {
+            margin-bottom: 10px;
+        }
+
+        .amendment-note > :last-child {
+            margin-bottom: 0;
+        }
+
+        .amendment-note code {
+            overflow-wrap: anywhere;
+        }
+
     </style>
 </head>
 <body>
@@ -334,6 +356,20 @@
                 <h1>Comment l'application mobile signe chaque étape — et ce que ça implique</h1>
                 <p class="tagline">Un parcours détechnilisé dans le protocole Ezkey : enrollment, proof tokens et chaînage cryptographique de bout en bout.</p>
             </header>
+
+            <aside class="amendment-note" aria-label="Mise à jour">
+                <p><strong>Mise à jour, décembre 2026 : le code saisi sélectionne maintenant la demande.</strong> L’article ci-dessous est conservé tel qu’écrit en avril 2026. Sa description de <code>pending</code> (sections 04 et 05) a changé (<a href="https://github.com/mgagp/ezkey/issues/1646" rel="noopener noreferrer">#1646</a>).</p>
+                <p><strong>Pourquoi.</strong> Le serveur remettait au téléphone une seule tentative en attente, la plus récente. Une personne connaissant un nom d’usager pouvait lancer une tentative qui remplaçait silencieusement la vôtre, et vous pouviez approuver sa connexion à elle. Les signatures tenaient ; il manquait le lien entre vous et la tentative.</p>
+                <p><strong>Maintenant.</strong> Chaque tentative porte un code, affiché sur l’écran de connexion. Vous le saisissez sur le téléphone <em>avant</em> que l’application interroge le serveur, et le serveur retourne la tentative qui détient ce code. Les tentatives ne se remplacent plus : un enrollment peut en avoir jusqu’à trois en attente, chacune avec un code différent.</p>
+                <p><strong>Chaînes signées aujourd’hui :</strong></p>
+                <ul>
+                    <li>requête <code>pending</code>, signée par l’appareil : <code>deviceProofToken|code</code></li>
+                    <li>réponse <code>pending</code>, signée par l’intégration : <code>authAttemptProofToken|authAttemptId|code</code></li>
+                    <li>requête <code>respond</code>, signée par l’appareil (inchangée) : <code>authAttemptProofToken|true</code> ou <code>false</code></li>
+                    <li>réponse <code>respond</code>, signée par l’intégration : <code>authAttemptProofToken|authAttemptId|result|message</code></li>
+                </ul>
+                <p><strong>Ce que le code ne fait pas.</strong> Une faute de frappe, ou un code réutilisé après l’expiration de votre propre tentative, peut sélectionner la tentative en attente de quelqu’un d’autre : comparez le code de la demande avec votre écran avant d’approuver. Le code ne lie pas la demande à un site Web ; il n’arrête donc pas un proxy d’hameçonnage en temps réel.</p>
+            </aside>
 
             <h2>01 — Le monde dans lequel on vit</h2>
             <p>En 2026, pour la majorité des équipes, l'authentification forte se résume encore à un mot de passe combiné à un code envoyé par SMS ou par courriel. Au Canada comme ailleurs, les SMS circulent sans chiffrement de bout en bout sur des réseaux qui ne garantissent aucune confidentialité. Les courriels ne font pas mieux comme canal de transmission de secrets temporels. Et pourtant, c'est sur ces vecteurs que repose la majorité des dispositifs MFA en production aujourd'hui.</p>

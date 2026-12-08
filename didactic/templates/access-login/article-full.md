@@ -14,7 +14,7 @@ The point is **not** to dump raw JSON and call it documentation. The value here 
 
 ## What this trace covers (and what it omits)
 
-**On the wire here:** credentials issued with a **Global or scoped-admin Bearer token** via **Admin API**—**pending enrollments** tied to **`integrationId`**, then **authentication attempts** initiated the same way. A **simulated device** consumes **bind**, **verify**, **pending**, and **respond** on **Auth API**. The narrative posture is intentionally simple: this is a user approving access to an integration, not a richer business workflow such as payment approval or batch validation.
+**On the wire here:** credentials issued with a **Global or scoped-admin Bearer token** via **Admin API**—**pending enrollments** tied to **`integrationId`**, then **authentication attempts** initiated the same way. A **simulated device** consumes **bind**, **verify**, **pending**, and **respond** on **Auth API**. The story is the one Ezkey serves: a person approves an access to an integration that they have just requested.
 
 **Intentionally off-screen:** fetching the bearer used to call Admin API through **passwordless operator login** (device approval flows). Those steps run **outside** this transcript—they never occupy an enrollment payload line below. Likewise, enrolling the administrator’s personal MFA posture for console access is **a different storyline** than the integration-scoped credential shown here.
 
@@ -24,7 +24,7 @@ The point is **not** to dump raw JSON and call it documentation. The value here 
 
 ## Scope and posture
 
-Enrollment **activation** binds a pending credential to hardware (via proof-token possession), **verifies** the device signing key against the enrollment challenge, then treats the row as usable. Separately an **authentication attempt** expresses MFA demand: integrating backends create the attempt while the handset **polls pending** and emits a signed decision. In this template the decision is framed as a straightforward **sign-in or access approval** for the integration.
+Enrollment **activation** binds a pending credential to hardware (via proof-token possession), **verifies** the device signing key against the enrollment challenge, then treats the row as usable. Separately an **authentication attempt** expresses MFA demand: an integrating backend creates the attempt and shows its **code** on the initiating screen; the person types that code on the handset, which **pulls** the attempt holding it and emits a signed decision. No notification is pushed to the handset. In this template the decision is framed as a straightforward **sign-in or access approval** for the integration.
 
 **Algorithms:** Integration authorities sign fixed canonical lines with **Ed25519**. Device attestations rely on **EC P‑256 ECDSA** over deterministic strings—clients never authenticate by blindly signing opaque JSON blobs.
 
@@ -37,8 +37,8 @@ Enrollment **activation** binds a pending credential to hardware (via proof-toke
 | 3 | Device + oracle | Build bind canonical UTF‑8 line; verify Ed25519; mint device keypair; derive verify-device canonical line; ECDSA-sign for Auth API `/verify`. |
 | 4 | Auth API | Approve enrollment when policy allows and return integration-signed **verify-result**. |
 | 5 | Simulated device + oracle | Fetch enrolled **`instance-info`**, rebuild the canonical `INSTANCE_INFO` payload, and verify the integration Ed25519 signature before trusting branding fields. |
-| 6 | Operator API | Create an authentication attempt representing an integration access request for the enrolled user. |
-| 7 | Device + oracle | Fresh **device proof token** pipeline; ECDSA-signed **pending** poll; reconstruct **pending** canonical line; ECDSA-signed **respond** decision; consume integration-signed **respond-result**. |
+| 6 | Operator API | Create an authentication attempt (it carries a code) for the enrolled user, then a second one to show that attempts coexist. |
+| 7 | Device + oracle | Fresh **device proof token**; **pending** pull signed over `deviceProofToken\|code`; verify the integration signature over `authAttemptProofToken\|authAttemptId\|code`; ECDSA-signed **respond** decision; verify the integration-signed **respond-result**. |
 | 8 | Operator API (often) | **Wait** call blocks until MFA attempt settles—matching synchronous integrator UX probes. |
 
 Each section pairs a short explanatory lead with the matching request and response payloads.
@@ -167,31 +167,45 @@ After **POST** creating an MFA attempt the stack enforces **`timeoutSeconds`** w
 
 <<<SUMMARY_TTL>>>
 
-Opening an MFA **authentication attempt** for a verified enrollment yields attempt identifiers plus metadata echoed in transcripts. In this template the example remains intentionally plain: the handset is asked to approve access to the integration, not to authorize a business transaction.
+Opening an MFA **authentication attempt** for a verified enrollment yields an attempt identifier and a code, **`authAttemptChallenge`**. The initiating screen shows that code; it is how the handset finds this attempt. The request carries no title or message: the person approves the sign-in they have just started.
 
 <<<ARTIFACT admin.auth_attempt_create request>>>
 
 <<<ARTIFACT admin.auth_attempt_create response>>>
 
+### A second attempt does not replace the first
+
+Anyone able to start a sign-in for the same enrollment gets an attempt of their own, with a different code. The first one stays **`PENDING`**. An enrollment holds at most three live attempts (the default); beyond that a create is refused with **`409`** and **`Retry-After`**.
+
+<<<ARTIFACT admin.auth_attempt_create_second request>>>
+
+<<<ARTIFACT admin.auth_attempt_create_second response>>>
+
 ---
 
 ## Device posture — pending then respond
 
-MFA choreography reuses the disciplined pattern above: ECDSA-signed **proof token**, **pending** retrieval with **`authAttemptProofTokenSignedByIntegration`** requiring Ed25519 confirmation, ECDSA-signed **respond**, then **`authAttemptProofTokenResultSignedByIntegration`** validating the eventual integration stance over the **respond-result** canonical substrate.
+MFA choreography reuses the disciplined pattern above: ECDSA-signed **proof token and typed code**, **pending** retrieval with **`authAttemptProofTokenSignedByIntegration`** requiring Ed25519 confirmation, ECDSA-signed **respond**, then **`authAttemptProofTokenResultSignedByIntegration`** validating the eventual integration stance over the **respond-result** canonical substrate.
 
-### Read-once `pending` and chaining `respond`
+### The code selects the attempt
 
-While an MFA attempt sits **`PENDING`**, callers may probe with fresh ephemeral **`deviceProofToken`** payloads until Ezkey validates one complete poll. That successful poll flips the attempt from **`PENDING`** to **`READ`** and returns the one proof token the handset needs for the next step. From that moment, the mobile side must verify the integration Ed25519 signature over the reconstructed **pending** canonical line before trusting the displayed title, message, or challenge posture. Only then can it sign the follow-up **respond** payload with the exact **`authAttemptProofToken`** it just received.
+The person types the code from the initiating screen before the handset contacts the server. The server returns the live **`PENDING`** attempt of this enrollment that holds that code, or **`204`** when none does. A successful pull moves that attempt, and only that one, from **`PENDING`** to **`READ`**. The handset verifies the integration Ed25519 signature before showing the request, which echoes the code so the person can compare it with their screen.
+
+The code narrows what a mistake or a third party can reach; it is not an origin binding. A mistyped or stale code can select another live attempt, and a real-time phishing proxy can show the person its own code.
 
 Cryptography snippets below occupy the same structural role handset firmware plays in deployment.
 
-### Crypto API — device proof token and ECDSA
+### Crypto API — device proof token, typed code, and ECDSA
 
-Issue a fresh ephemeral **`deviceProofToken`**, ECDSA-signed with enrollment’s device private key—the signature rides **pending** as proof-of-handset.
+Issue a fresh ephemeral **`deviceProofToken`**, join it to the typed code as **`deviceProofToken|code`**, and ECDSA-sign that line with the enrollment’s device private key. The code is therefore inside the device-signed data.
 
 <<<ARTIFACT crypto.device_proof_token request>>>
 
 <<<ARTIFACT crypto.device_proof_token response>>>
+
+<<<ARTIFACT crypto.pending_request_payload request>>>
+
+<<<ARTIFACT crypto.pending_request_payload response>>>
 
 <<<ARTIFACT crypto.device_proof_token_sign request>>>
 
@@ -201,7 +215,7 @@ Issue a fresh ephemeral **`deviceProofToken`**, ECDSA-signed with enrollment’s
 
 ### POST `/api/v1/auth-attempts/pending`
 
-Determine whether MFA state exists for handset plus enrollment linkage. **`200`** embeds **`authAttemptProofTokenSignedByIntegration`**; authenticate Ed25519 on the reconstructed **pending** canonical line exactly like bind before treating the MFA payload fields as authoritative. If the integration supplied a simple access title or short message, those strings are signed too; they are secondary to the protocol, but not outside it.
+The request carries the signed token and **`authAttemptChallengeResponse`**, the typed code. **`200`** returns **`authAttemptId`**, **`authAttemptProofToken`**, and **`authAttemptProofTokenSignedByIntegration`**. The id is the first attempt’s, not the second’s. Verify Ed25519 over **`authAttemptProofToken|authAttemptId|code`**, using the code the handset sent, before trusting any of it.
 
 <<<ARTIFACT mobile.auth_pending request>>>
 
@@ -221,7 +235,7 @@ Determine whether MFA state exists for handset plus enrollment linkage. **`200`*
 
 ### Respond canonical line (`authAttemptProofToken|true|false`)
 
-The accept/deny decision reduces to an ECDSA commitment over **`authAttemptProofToken|accepted`**. On the acceptance branch, that means the handset signs **`authAttemptProofToken|true`** and the server recomputes the exact same two-segment line before recording the result.
+The accept/deny decision reduces to an ECDSA commitment over **`authAttemptProofToken|accepted`**. On the acceptance branch, that means the handset signs **`authAttemptProofToken|true`** and the server recomputes the exact same two-segment line before recording the result. On approval the request also repeats **`authAttemptChallengeResponse`**, which the server checks against the attempt; the code is not part of this signed line, and the person does not type it again.
 
 <<<ARTIFACT crypto.respond_device_sign request>>>
 
@@ -261,4 +275,4 @@ When tooling chains **admin `/wait`**, transcripts include the blocking poll tha
 
 ## Closing
 
-Ezkey concentrates trust in explicit **canonical UTF‑8 scaffolding**: integration Ed25519 for integration-issued payloads, ECDSA handset math for proofs and MFA decisions, and a read-once pending handshake that forces the device to bind its final decision to the exact attempt it claimed. In an access-login walkthrough like this one, any sign-in copy displayed to the user is inside the same signed envelope as the proof token and challenge posture. The Crypto API excerpts prove the strings **mechanically**; production mobiles implement the identical math locally without round-tripping through lab services.
+Ezkey concentrates trust in explicit **canonical UTF‑8 scaffolding**: integration Ed25519 for integration-issued payloads, ECDSA handset math for proofs and MFA decisions, and a read-once pending handshake, selected by the code the person typed, that forces the device to bind its final decision to the exact attempt it claimed. The Crypto API excerpts prove the strings **mechanically**; production mobiles implement the identical math locally without round-tripping through lab services.

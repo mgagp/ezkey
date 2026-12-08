@@ -362,7 +362,7 @@
                 <li><a class="step-link" href="#step-3">Créer une clé d’API pour celle-ci</a><span class="step-desc">Conserver l’identifiant et le secret hors du navigateur.</span></li>
                 <li><a class="step-link" href="#step-4">Enrôler le téléphone</a><span class="step-desc">Scan du QR et défi à six chiffres ; identifiant utilisateur = le nom d’usager de connexion.</span></li>
                 <li><a class="step-link" href="#step-5">Lancer Demo Login avec votre clé d’API</a><span class="step-desc">Le back-end de votre application, sur votre ordinateur.</span></li>
-                <li><a class="step-link" href="#step-6">Se connecter et approuver sur le téléphone</a><span class="step-desc">Choisir le code à 2 chiffres sur le téléphone, approuver pendant le compte à rebours.</span></li>
+                <li><a class="step-link" href="#step-6">Se connecter et approuver sur le téléphone</a><span class="step-desc">Saisir le code à 2 chiffres sur le téléphone, puis approuver pendant le compte à rebours.</span></li>
                 <li><a class="step-link" href="#step-7">Session établie</a><span class="step-desc">Demo Login affiche une page connectée : le parcours complet a réussi.</span></li>
             </ol>
 
@@ -380,6 +380,7 @@
                 <li>Saisir le <strong>code d’activation</strong> reçu.</li>
                 <li>Suivre le flux pour associer le téléphone : scanner le QR avec l’app mobile Ezkey ou le Demo Device (<code>localhost:3080</code>) et compléter les étapes à l’écran.</li>
             </ol>
+            <p>Chaque connexion suivante à l’Admin UI affiche un code : saisissez-le d’abord sur le téléphone, comme à l’<a href="#step-6">étape 6</a>.</p>
             <figure class="guide-figure">
                 <img src="/community-guided-tour/community-tour-01-admin-login-activation.webp" alt="Admin UI : écran de connexion avec code d’activation et zone QR pour l’app mobile" width="960" height="540" loading="lazy" decoding="async">
                 <figcaption>Connexion avec code d’activation et fil QR pour associer l’app mobile.</figcaption>
@@ -428,7 +429,11 @@ docker compose -f ezkey-demo-login/docker-compose.yml exec demo-login \
 
             <h2 id="step-6" class="step-h"><span class="step-num">6</span>Se connecter et approuver sur le téléphone</h2>
             <p>Saisissez le nom d’usager (la valeur de l’Identifiant utilisateur, pas le Nom) et choisissez <strong>Se connecter avec Ezkey</strong> (FR en haut à droite pour l’interface en français).</p>
-            <p>Demo Login affiche un code à 2 chiffres et un compte à rebours. Sur l’app mobile ou le Demo Device, ouvrez la demande en attente, saisissez ce même code, puis approuvez avant la fin du compte à rebours.</p>
+            <p>Demo Login affiche un code à 2 chiffres et un compte à rebours. Le téléphone ne reçoit aucune notification : vous saisissez le code, et c’est le code qui trouve votre demande.</p>
+            <ol>
+                <li>Dans l’app mobile, ouvrez l’enrôlement, choisissez <strong>Vérifier les demandes en attente</strong>, saisissez le code, puis <strong>Continuer</strong>. Sur le Demo Device (interface en anglais), saisissez le code sous <strong>Code shown on the sign-in screen</strong>, puis choisissez <strong>Check for Authentication Requests</strong>.</li>
+                <li>Vérifiez que le code de la demande est bien celui de votre écran, puis <strong>Approuver</strong> (<strong>Approve</strong> sur le Demo Device) avant la fin du compte à rebours.</li>
+            </ol>
             <figure class="guide-figure">
                 <img src="/community-guided-tour/community-tour-06-demo-login-waiting.webp" alt="Demo Login : écran d’attente avec le code à 2 chiffres et le compte à rebours" width="960" height="540" loading="lazy" decoding="async">
                 <figcaption>Demo Login en attente de l’approbation sur le téléphone.</figcaption>

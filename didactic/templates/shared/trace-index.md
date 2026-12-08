@@ -18,13 +18,13 @@ After **`admin.auth_attempt_create`**, the capture’s TTL metadata (**`timeoutS
 
 ### MFA continuity (pending → respond)
 
-Ezkey consumes a successful **`pending`** claim **once** per auth attempt (**`READ`** after validations), so **`authAttemptProofToken`** exits the verifier only inside **`authAttemptProofTokenSignedByIntegration`**. ECDSA **`respond`** concatenates **`authAttemptProofToken|accepted`**—reusing byte-identical literals from that issuance—meaning **`respond`** without a truthful prior **`pending`** cannot align with verifier math.
+Every attempt carries a code; the device signs **`deviceProofToken|code`** and **`pending`** returns the live attempt holding that code (or **`204`**). Attempts coexist. Ezkey consumes a successful **`pending`** claim **once** per auth attempt (**`READ`** after validations), so **`authAttemptProofToken`** exits the verifier only inside **`authAttemptProofTokenSignedByIntegration`**. ECDSA **`respond`** concatenates **`authAttemptProofToken|accepted`**—reusing byte-identical literals from that issuance—meaning **`respond`** without a truthful prior **`pending`** cannot align with verifier math.
 
 ## Suggested traversal of `steps.jsonl`
 
 1. `admin.enrollment_create` → `admin.enrollment_get` (expose proof token for bind).
 2. `mobile.enrollment_bind` with `crypto.enrollment_bind_*` (bind canonical + Ed25519 check).
 3. `crypto.device_keypair` → verify-device canonical ECDSA chain → `mobile.enrollment_verify` → `crypto.enrollment_verify_result_*`.
-4. `admin.auth_attempt_create` (**TTL** informs pending/respond timing).
-5. `crypto.device_proof_token` → `mobile.auth_pending` → pending reconstruction + verification → **`respond`** flow closing with `crypto.respond_result_*`.
+4. `admin.auth_attempt_create` (**TTL** informs pending/respond timing) → `admin.auth_attempt_create_second` (coexistence).
+5. `crypto.device_proof_token` → `crypto.pending_request_payload` → `mobile.auth_pending` → pending reconstruction + verification → **`respond`** flow closing with `crypto.respond_result_*`.
 6. Optional **`admin.auth_attempt_wait`** synchronous terminal polling.

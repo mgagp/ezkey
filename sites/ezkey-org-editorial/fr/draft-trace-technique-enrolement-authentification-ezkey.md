@@ -9,7 +9,7 @@ published_html_en: /technical-trace-ezkey-enrollment-authentication.html
 published_html_fr: /fr/technical-trace-ezkey-enrollment-authentication.html
 published_date: 2026-10-05
 html_amended_post_publish: true
-source_of_truth: html
+source_of_truth: draft     # ahead of the HTML until the trace is regenerated (#1654)
 ---
 
 # Trace technique d’un flux Ezkey complet
@@ -64,12 +64,14 @@ Le scénario est volontairement sobre.
 
 Un opérateur authentifié côté **Admin API** crée un enrôlement rattaché à une intégration. Un appareil simulé exécute ensuite les appels **bind**, **verify**, **pending** et **respond** contre l’**Auth API**, avec la **Crypto API** utilisée seulement comme oracle de laboratoire pour reconstruire les chaînes canoniques et vérifier les signatures.
 
-Le cas d’usage retenu est lui aussi simple: **un utilisateur approuve l'accès à une intégration**. Pas de message métier riche, pas de validation de paiement, pas de storytelling supplémentaire. Le but est de laisser le protocole parler de lui-même.
+Le cas d’usage retenu est lui aussi simple: **un utilisateur approuve l'accès à une intégration**. Pas de storytelling supplémentaire. Le but est de laisser le protocole parler de lui-même.
+
+L’écran de connexion affiche un code, et la personne le saisit sur l’appareil avant que l’appareil ne demande quoi que ce soit au serveur : le code sélectionne la tentative. Le parcours ouvre aussi une seconde tentative pour le même enrôlement, pour montrer qu’elle ne remplace pas la première.
 
 Ne sont pas montrés ici:
 
 - le bootstrap de connexion administrateur par login passwordless;
-- les variantes `deny`, `challengeRequired=true`, ou posture pilotée principalement par clé d’API d’intégration.
+- la variante `deny`, ou une posture pilotée principalement par clé d’API d’intégration.
 
 ## Vue d’ensemble du flux
 
@@ -80,8 +82,8 @@ Le chemin complet tient en huit mouvements:
 3. l’appareil appelle `bind` et vérifie la signature Ed25519 fournie par l’intégration;
 4. l’appareil génère sa paire de clés, signe la chaîne canonique de `verify`, puis active l’enrôlement;
 5. l’appareil récupère ensuite l’`instance-info` signé pour ne pas dépendre d’un branding non authentifié;
-6. l’opérateur crée une tentative d’authentification pour cet enrôlement;
-7. l’appareil réclame une fois le pending, vérifie la signature intégration, puis signe sa réponse;
+6. l’opérateur crée une tentative d’authentification, qui porte un code, puis une seconde pour montrer qu’elles coexistent;
+7. la personne saisit le code; l’appareil réclame une fois la tentative qui le détient, vérifie la signature intégration, puis signe sa réponse;
 8. le backend confirme le résultat côté mobile et côté attente opérateur.
 
 Le point important n’est pas seulement l’ordre des appels. C’est la **continuité** entre eux.
@@ -139,21 +141,27 @@ La charge canonique ressemble à ceci:
 
 Ce point mérite d’être souligné car il est facilement négligé dans d’autres systèmes: l’habillage ou le branding ne sont pas forcément “de simples détails UI”. Dès lors qu’un client enrôlé s’appuie sur ces valeurs, Ezkey choisit de leur donner aussi une voie d’authenticité.
 
-## 5. `pending`: la demande d’authentification est elle aussi signée
+## 5. `pending`: le code choisit la demande, et la réponse est signée
 
-Le backend crée ensuite une tentative d’authentification. Dans le scénario retenu ici, il s’agit d’un cas de base: l’utilisateur approuve l’accès à l’intégration, sans message métier complémentaire.
+Le backend crée ensuite une tentative d’authentification. Elle porte un code, que l’écran de connexion affiche. La demande n’a ni titre ni message : la personne approuve la connexion qu’elle vient elle-même de lancer.
 
-L’appareil ne reçoit pas directement la décision à signer. Il doit d’abord réclamer le `pending` avec un `deviceProofToken` frais, lui-même signé côté appareil. Si la requête est valide, l’Auth API renvoie le `authAttemptProofToken` ainsi qu’une signature d’intégration.
-
-La charge canonique associée au `pending` reste simple:
+Rien n’est poussé vers le téléphone. La personne saisit le code, puis l’appareil réclame le `pending` avec un `deviceProofToken` frais. Il signe le jeton et le code ensemble :
 
 ```text
-<authAttemptProofToken>|<challengeRequired>|<contextTitle>|<contextMessage>
+<deviceProofToken>|<code>
 ```
 
-Dans le cas validé ici, `contextTitle` et `contextMessage` sont absents. C’est voulu. Le lecteur voit ainsi la forme la plus nue du protocole, sans emphase sur un décor métier qui n’est pas nécessaire pour comprendre la chaîne de confiance.
+L’Auth API retourne la tentative en attente de cet enrôlement qui détient ce code, ou `204` si aucune ne le détient. La réponse contient l’identifiant de la tentative, le `authAttemptProofToken` et une signature d’intégration sur :
 
-Le point clé est ailleurs: **le pending est consommé une fois**. Une lecture réussie fait passer la tentative dans un état qui empêche de traiter indéfiniment la même demande comme si elle était nouvelle. Le `respond` qui suit s’ancre donc sur un matériau déjà lié à cette réclamation précise.
+```text
+<authAttemptProofToken>|<authAttemptId>|<code>
+```
+
+Les tentatives coexistent : une seconde création, la vôtre ou celle d’un tiers, ne remplace pas la première et reçoit un autre code. Un enrôlement en porte au plus trois à la fois (valeur par défaut).
+
+Le code a des limites. Une faute de frappe ou un code périmé peut sélectionner une autre tentative en attente, et il n’arrête pas un proxy d’hameçonnage en temps réel : il ne lie pas la demande à un site Web.
+
+Enfin, **le pending est consommé une fois**. Une lecture réussie fait passer la tentative dans un état qui empêche de traiter indéfiniment la même demande comme si elle était nouvelle. Le `respond` qui suit s’ancre donc sur un matériau déjà lié à cette réclamation précise.
 
 ## 6. `respond`: une décision minimale, mais liée exactement au bon flux
 
@@ -189,7 +197,6 @@ Autrement dit, Ezkey reste fidèle à son intention produit: une MFA moderne, ex
 Cette trace n’est probablement pas le dernier mot sur le sujet. Si elle remplit bien son rôle, plusieurs suites deviennent naturelles:
 
 - publier une variante `deny` pour montrer ce qui change, et ce qui ne change pas;
-- montrer une branche avec challenge supplémentaire;
 - publier une version orientée **clé d’API d’intégration** plutôt que création pilotée par Admin API;
 - relier cet article à une explication plus courte sur ce qu’Ezkey cherche à rendre plus simple, ou au contraire plus explicite, que d’autres approches.
 
