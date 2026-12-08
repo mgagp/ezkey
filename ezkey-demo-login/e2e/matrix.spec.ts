@@ -159,19 +159,40 @@ test.describe('account and enrollment errors', () => {
     await expectError(page, 'enrollment-unavailable', '13-enrollment-other-integration');
   });
 
-  test('14 a second request while one already waits on the device', async ({ browser, page }) => {
+  test('14 requests for one account coexist up to the cap', async ({ browser, page }) => {
+    // Attempts coexist (ADR-0021): each request waits with its own code, none ends another.
+    const pages = [page];
+    const codes: string[] = [];
     await startLogin(page, 'alice');
     await expect(page.getByTestId('login-waiting')).toBeVisible();
-    const second = await (await browser.newContext({ viewport: { width: 900, height: 760 } })).newPage();
-    await startLogin(second, 'alice');
-    // Integration policy REPLACE (the default): the new request supersedes the one waiting.
-    await expect(second.getByTestId('login-waiting')).toBeVisible();
-    await shot(second, '14a-second-request-waits');
-    await expect(page.getByTestId('login-expired')).toBeVisible();
-    await shot(page, '14b-first-request-superseded');
-    await second.waitForTimeout(1500);
-    await second.getByTestId('login-cancel').click();
-    await expect(second.getByTestId('login-cancelled')).toBeVisible();
+    codes.push((await page.getByTestId('login-challenge').locator('p').nth(1).innerText()).trim());
+    for (let i = 1; i < 3; i++) {
+      const next = await (await browser.newContext({ viewport: { width: 900, height: 760 } })).newPage();
+      await startLogin(next, 'alice');
+      await expect(next.getByTestId('login-waiting')).toBeVisible();
+      codes.push((await next.getByTestId('login-challenge').locator('p').nth(1).innerText()).trim());
+      pages.push(next);
+    }
+    expect(new Set(codes).size, 'live codes of one account are distinct').toBe(3);
+    await shot(pages[2], '14a-third-request-waits');
+    await expect(page.getByTestId('login-waiting'), 'the first request is still waiting').toBeVisible();
+
+    // The cap (3) is reached: a fourth request is refused, visibly.
+    const fourth = await (await browser.newContext({ viewport: { width: 900, height: 760 } })).newPage();
+    await startLogin(fourth, 'alice');
+    await expect(fourth.getByTestId('login-error')).toBeVisible();
+    await expect(fourth.getByTestId('login-error-code')).toContainText('attempt-pending');
+    await shot(fourth, '14b-cap-reached');
+
+    // The code typed on the device selects the attempt: the first request signs in, the others wait on.
+    await openOnDevice(device, e.alice.enrollmentId, codes[0]);
+    await answerOnDevice(device, true);
+    await expect(page.getByTestId('home')).toBeVisible();
+    await expect(pages[1].getByTestId('login-waiting')).toBeVisible();
+    for (const other of pages.slice(1)) {
+      await other.getByTestId('login-cancel').click();
+      await expect(other.getByTestId('login-cancelled')).toBeVisible();
+    }
   });
 });
 

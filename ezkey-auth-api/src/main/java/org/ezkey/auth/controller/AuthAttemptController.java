@@ -283,12 +283,13 @@ public class AuthAttemptController {
       description =
           "Submits mobile device's response to an authentication request. The authAttemptId is"
               + " provided in the request body for uniform API design. HTTP 200 bodies"
-              + " (APPROVED/DENIED/FAILED) are always integration-signed; the server never emits"
-              + " an unsigned 200 (#844). Not-found, PENDING, and terminal / cancelled / superseded"
-              + " map to 409 auth-attempt-state-conflict (#844 Marc m1). Wall-clock expiry after"
-              + " expiresAt maps to 409 auth-attempt-expired (#895). Missing per-enrollment"
-              + " integration signing key → runtime 503 integration-signing-unavailable"
-              + " (transaction rolls back; no JVM startup gate).")
+              + " (APPROVED/DENIED/FAILED) are always integration-signed; the server never emits an"
+              + " unsigned 200 (#844). Not-found, PENDING, and terminal / cancelled map to 409"
+              + " auth-attempt-state-conflict (#844 Marc m1). Wall-clock expiry after expiresAt"
+              + " maps to 409 auth-attempt-expired for the verified device, including an attempt"
+              + " already stored EXPIRED by the expiry job or a cancel (#895, #1706). Missing"
+              + " per-enrollment integration signing key → runtime 503"
+              + " integration-signing-unavailable (transaction rolls back; no JVM startup gate).")
   @ApiResponses(
       value = {
         @ApiResponse(
@@ -312,8 +313,8 @@ public class AuthAttemptController {
         @ApiResponse(
             responseCode = "409",
             description =
-                "auth-attempt-state-conflict (not found, PENDING, terminal / cancelled /"
-                    + " superseded — #844) or auth-attempt-expired (wall-clock expiry — #895)",
+                "auth-attempt-state-conflict (not found, PENDING, terminal / cancelled"
+                    + " — #844) or auth-attempt-expired (wall-clock expiry — #895)",
             content =
                 @io.swagger.v3.oas.annotations.media.Content(
                     schema =

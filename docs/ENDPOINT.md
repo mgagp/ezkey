@@ -133,18 +133,19 @@ HTTP-level outcomes for respond (RFC 9457 Problem Details unless noted):
 
 | Condition | Status | `type` (suffix under `https://ezkey.io/problems/auth/`) |
 | --- | --- | --- |
-| Attempt or enrollment not found, still `PENDING`, or terminal (`ACCEPTED`, `REJECTED`, `EXPIRED`, `INVALID`) / cancel-win / superseded | **409** | `auth-attempt-state-conflict` (unified client surface; distinction only in server logs — #844 Marc m1) |
-| Invalid device signature or missing device public key (before proof of possession) | **409** | `auth-attempt-state-conflict` (no status transition; audit `AUTH_ATTEMPT_RESPOND_SIGNATURE_REJECTED` for invalid signature — #912) |
-| Wall-clock expiry after ownership proof (`expiresAt` reached; conditional UPDATE refused) | **409** | `auth-attempt-expired` (#895; only after device-signature verification — Christophe) |
+| Attempt or enrollment not found, still `PENDING`, or terminal (`ACCEPTED`, `REJECTED`, `INVALID`, or `EXPIRED` before `expiresAt`) / cancel-win before `expiresAt` | **409** | `auth-attempt-state-conflict` (unified client surface; distinction only in server logs — #844 Marc m1) |
+| Invalid device signature or missing device public key (before proof of possession) | **409** | `auth-attempt-state-conflict` (no status transition; audit `AUTH_ATTEMPT_RESPOND_SIGNATURE_REJECTED` for invalid signature — #912; not for an attempt already stored `EXPIRED`, #1706) |
+| Wall-clock expiry after ownership proof (`expiresAt` reached, whether the attempt is still `READ` or already stored `EXPIRED` (#1706); conditional UPDATE refused) | **409** | `auth-attempt-expired` (#895; only after device-signature verification — Christophe) |
 | Per-enrollment integration private key missing/blank when signing is required (runtime; the request transaction rolls back — except FAILED on a wrong challenge: INVALID is already committed after that transaction, a retry gets a 409; no JVM startup gate) | **503** | `integration-signing-unavailable` |
 
 A raw `IllegalArgumentException` or other uncaught exception from that flow is not converted to `FAILED` and is handled like other Auth API errors (typically Problem Details **400** for `IllegalArgumentException`).
 
 **Decision (#834 Question 8 + #844 Marc m1 / #833; amended #895):** Keep a **single** problem type
 `https://ezkey.io/problems/auth/auth-attempt-state-conflict` for respond not-found, still
-`PENDING`, and terminal / cancelled / superseded — do not split those causes (anti-enumeration of
+`PENDING`, and terminal / cancelled — do not split those causes (anti-enumeration of
 sequential ids; server logs keep the distinction). **Exception (#895):** wall-clock expiry after
-`expiresAt` uses `https://ezkey.io/problems/auth/auth-attempt-expired` so Demo Device / PAM /
+`expiresAt` uses `https://ezkey.io/problems/auth/auth-attempt-expired` (also for an attempt already
+stored `EXPIRED` by the expiry job or a cancel, #1706) so Demo Device / PAM /
 mobile can show an expired message; respond UPDATE is fail-closed (`status = READ AND expires_at >
 now`). **Ordering (#895 Christophe + Patrick M1/M2):** typed `auth-attempt-expired` is raised after
 enrollment load and device-signature (ownership) verification, and **before** challenge validation
@@ -481,7 +482,7 @@ ignored (#1649). The former `nonBlocking` field and the blocking single-call sha
 
 **Unknown or ineligible usernames** receive an indistinguishable pending response (a decoy) that never yields a session.
 
-**Failure Responses:** RFC 9457 Problem Details: 400 validation, 401 generic authentication failure, 409 `domain/auth-attempt-creation-cooldown` (enrollment cooldown, with `Retry-After`), 429 rate limit, 500.
+**Failure Responses:** RFC 9457 Problem Details: 400 validation, 401 generic authentication failure, 409 `domain/auth-attempt-pending-exists` (3 sign-ins already waiting, with `Retry-After`), 409 `domain/auth-attempt-creation-cooldown` (enrollment cooldown, with `Retry-After`), 429 rate limit, 500.
 
 **Browser session cookie mode (`ezkey.admin.auth.browser-session-cookie-enabled=true`):** the
 JSON body **omits** `token`. The session arrives in the HttpOnly cookie `EZKEY_ADMIN_SESSION`
@@ -924,10 +925,7 @@ Creates an integration in the caller's tenant: Tenant Admin → that tenant; Glo
 system tenant. There is no `tenantId` on the create body. `code` is required: 2–100 characters,
 slug `^[a-zA-Z0-9_-]+$`, unique per tenant. `name` is required; `description` is optional. There is
 no API to change `code` after create. Same `code` in a different tenant is allowed.
-Optional `pendingAttemptPolicy` is `REPLACE` (default) or `REFUSE`. Omit it to keep REPLACE.
-`POST /api/v1/integrations/{id}/pending-attempt-policy` changes it later (`{"pendingAttemptPolicy":"REFUSE"}`).
-The system integration stays REPLACE. Changing it returns **403** `system-integration-lifecycle`.
-REPLACE expires a live attempt and creates the new one. REFUSE returns **409** while a live attempt remains.
+There is no per-integration pending-attempt policy: attempts coexist up to a cap, for every integration (ADR-0021, see `POST /api/v1/auth-attempts`).
 
 **Request:**
 ```http
@@ -2176,14 +2174,16 @@ above 120 are clamped to 120. Absent field → server default (after the min/120
 `timeoutSeconds` is the **applied** TTL (field name unchanged for PAM); `expiresAt` is computed from
 it. Prefer `timeoutSeconds` over comparing wall clocks (PAM / Demo Device).
 
-**Pending attempt and cooldown (#992):** When the integration policy is `REFUSE` and a live
-`PENDING` or `READ` attempt remains, create returns **409** Problem Details type
-`https://ezkey.io/problems/domain/auth-attempt-pending-exists` with `Retry-After` set to the
-remaining lifetime of that attempt (seconds). A time-elapsed pending row is marked `EXPIRED` and
-does not block. Independently, 3 device-signed `REJECTED` or `INVALID` (wrong challenge digits)
+**Coexistence and the cap (ADR-0021, #1652):** attempts of one enrollment coexist. A create never
+ends another attempt, and every live attempt holds a distinct challenge code (so the code the person
+types selects the attempt). At most `ezkey.core.auth-attempt.max-live-per-enrollment` (default 3) live
+(`PENDING` or `READ`) attempts exist per enrollment: beyond it, create returns **409** Problem Details
+type `https://ezkey.io/problems/domain/auth-attempt-pending-exists` with `Retry-After` set to the
+seconds until the soonest live attempt expires. A time-elapsed pending row is marked `EXPIRED` and
+does not count. Reaching the cap raises the operator alert `AUTH_ATTEMPT_CAP_REACHED`. Independently, 3 device-signed `REJECTED` or `INVALID` (wrong challenge digits)
 attempts in 10 minutes on the same enrollment suspend further creates for 5 minutes (**409** type
 `https://ezkey.io/problems/domain/auth-attempt-creation-cooldown`, `Retry-After` remaining
-suspension). This set is the same for every integration. `EXPIRED` (supersession, cancel, or
+suspension). This set is the same for every integration. `EXPIRED` (cancel or
 timeout) does not arm the cooldown. Those defaults are `ezkey.core.auth-attempt.cooldown-*`. **429** stays the per-API-key
 bucket; its limit and window come from `ezkey.api-key.rate-limit`, and `Retry-After` is that window.
 
@@ -2354,8 +2354,8 @@ Authorization: Bearer ezkey_admin_token...
 ```
 
 **Notes:**
-- **Wait `status` vs clock expiry:** The wait `status` field reports a calculated outcome. Persisted final statuses (`ACCEPTED`, `REJECTED`, `INVALID`) take precedence over `expiresAt` — a deny (or accept / invalid) after the TTL clock has passed still returns that final status, not `EXPIRED`. Clock expiry applies only to `PENDING`/`READ`. Wait may also report `EXPIRED` for explicit cancel or supersession. Implementation: `AuthAttemptWaitService`.
-- **2026-10-14 (#727):** Supersession lookup (`findNewerAttemptByEnrollmentId`) always returns at most one row (latest `createdAt`, then highest `authAttemptId`). Reason: several auth attempts created on the same enrollment within ~1 s made Hibernate raise `NonUniqueResultException` and Integration API wait returned HTTP 500.
+- **Wait `status` vs clock expiry:** The wait `status` field reports a calculated outcome. Persisted final statuses (`ACCEPTED`, `REJECTED`, `INVALID`) take precedence over `expiresAt` — a deny (or accept / invalid) after the TTL clock has passed still returns that final status, not `EXPIRED`. Clock expiry applies only to `PENDING`/`READ`. Wait may also report `EXPIRED` for explicit cancel. Implementation: `AuthAttemptWaitService`.
+- **2026-12-07 (#1652):** Supersession is gone: no create ends another attempt, so wait and respond no longer look for a newer attempt (`findNewerAttemptByEnrollmentId` and the #727 tie-break went with it).
 
 **Status Codes:**
 - 200: Authentication completed (or timeout reached)

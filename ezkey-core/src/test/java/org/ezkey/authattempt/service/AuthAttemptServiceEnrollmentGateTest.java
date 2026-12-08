@@ -83,7 +83,6 @@ class AuthAttemptServiceEnrollmentGateTest {
             pendingService,
             respondService,
             waitService,
-            integrationRepository,
             createLock,
             Clock.systemUTC());
   }

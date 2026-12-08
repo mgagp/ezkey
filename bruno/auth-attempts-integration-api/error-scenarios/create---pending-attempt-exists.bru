@@ -1,5 +1,5 @@
 meta {
-  name: create - pending attempt exists
+  name: create - live attempt cap reached
   type: http
   seq: 7
 }
@@ -17,7 +17,7 @@ body:json {
 }
 
 script:post-response {
-  test("Status code is 409 - live attempt exists", function () {
+  test("Status code is 409 - the enrollment holds the maximum of live attempts", function () {
       expect(res.getStatus()).to.equal(409);
   });
 
@@ -37,19 +37,19 @@ settings {
 }
 
 docs {
-  Creates an auth attempt while a live PENDING or READ attempt already exists and the integration
-  pending-attempt policy is REFUSE.
+  Creates an auth attempt while the enrollment already holds the maximum number of live
+  (`PENDING` or `READ`) attempts (`ezkey.core.auth-attempt.max-live-per-enrollment`, default 3). Attempts
+  coexist up to that cap and each holds a distinct code; no create ends another one.
 
-  Prerequisite: set `{{pendingEnrollmentId}}` to a VERIFIED enrollment whose integration policy is
-  REFUSE and that already has a live attempt. The default policy is REPLACE, which expires the
-  live attempt instead of returning 409.
+  Prerequisite: set `{{pendingEnrollmentId}}` to a VERIFIED enrollment that already holds the cap
+  (run the plain create request three times within the attempt lifetime).
 
   **Expected behavior:**
   - 409 Conflict
   - `type`: `https://ezkey.io/problems/domain/auth-attempt-pending-exists`
-  - `Retry-After`: remaining lifetime of the live attempt, in seconds
+  - `Retry-After`: seconds until the soonest live attempt expires (a slot frees)
 
-  Related, not this request: three REJECTED or EXPIRED attempts in 10 minutes return 409
+  Related, not this request: three REJECTED or INVALID attempts in 10 minutes return 409
   `https://ezkey.io/problems/domain/auth-attempt-creation-cooldown` with `Retry-After` set to the
   remaining suspension. HTTP 429 stays the per-API-key bucket.
 }

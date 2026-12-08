@@ -173,6 +173,7 @@
     "login_mfa_error": "MFA processing error",
     "login_session_issuance_refused": "Session refused at issuance",
     "login_refused_before_mfa": "Login refused before MFA",
+    "login_refused_attempt_cap": "Login refused: too many sign-ins waiting",
     "login_failure": "Login failed",
     "logout_success": "Logout success",
     "recovery_code_used": "Recovery code used",

@@ -45,6 +45,7 @@ class IntegrationApiStatelessSessionWebMvcTest {
 
   @Autowired private MockMvc mockMvc;
 
+  @MockitoBean private org.ezkey.authattempt.service.AuthAttemptCapAlert authAttemptCapAlert;
   @MockitoBean private AuthAttemptService authAttemptService;
   @MockitoBean private AuthAttemptIntegrationApiMapper authAttemptMapper;
   @MockitoBean private AuditLogService auditLogService;

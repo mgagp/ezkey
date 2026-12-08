@@ -192,7 +192,6 @@ class AuthAttemptAlertAfterCommitPostgresTest {
           mock(AuthAttemptPendingService.class),
           mock(AuthAttemptRespondService.class),
           mock(AuthAttemptWaitService.class),
-          mock(IntegrationRepository.class),
           createLock,
           java.time.Clock.systemUTC());
     }

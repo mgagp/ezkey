@@ -239,6 +239,9 @@ export default function AlertsPage() {
               <option value="AUTH_ATTEMPT_REJECTED">
                 {t('alerts:type.AUTH_ATTEMPT_REJECTED')}
               </option>
+              <option value="AUTH_ATTEMPT_CAP_REACHED">
+                {t('alerts:type.AUTH_ATTEMPT_CAP_REACHED')}
+              </option>
               <option value="PARTITION_CREATION_FAILED">
                 {t('alerts:type.PARTITION_CREATION_FAILED')}
               </option>

@@ -105,13 +105,12 @@ lint on the Admin UI. Dismissing would have hidden all of it.
 | Open alerts waiting on upstream (2026-11-06) | Closes when | Fallback |
 |---|---|---|
 | Bruno: `csv-parse` (still 5.x in `@usebruno/cli` 4.4.0; the fix is 7.0.2, a major, so no override). `axios`, `form-data` and `js-yaml` closed by the 4.4.0 bump on 2026-11-30 | Next `@usebruno/cli` release, through the weekly Dependabot PR | None needed: tooling, not shipped |
-| Bruno: `@faker-js/faker`, `uuid` | Upstream moves off `^9` and `^10` (still there on its default branch) | Re-decide if still open after the next release |
-| SDK JS: `minimatch` | `openapi-generator-cli` leaves `glob` 13 | Review with #1218 |
 | Mobile: `minimatch` | `typescript-estree` allows `^11` and tooling leaves `glob` 10 | Longest wait: tooling only, not in the release bundle |
 
 Delete a row when its alert closes.
 
 Admin UI `minimatch` (GHSA-g3hv-75wg-m249, alerts 260 and 289) was removed on 2026-11-30: both alerts are fixed, so the override fallback for this Monday is moot (#1597).
+SDK JS `minimatch` (alert 336) was removed on 2026-12-07: the alert is fixed after #1688 (2026-12-06). Bruno `@faker-js/faker` (alert 16, patched in 10.5.0) and `uuid` (alert 1, patched in 11.1.1) were removed the same day: both are dismissed (reassess 2027-02-11).
 
 **Maven dependency graph:** Dependabot PR updates are separate from GitHub’s Insights dependency
 graph. Ezkey submits the full transitive Maven graph via

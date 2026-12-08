@@ -410,7 +410,7 @@ class EzkeyAuthenticator {
   /// Returns the signed server outcome: [AuthAttemptResult.approved], or
   /// [AuthAttemptResult.failed] when the code was wrong (the attempt is then invalid). Throws
   /// [EzkeyApiException] with [EzkeyApiException.isAttemptNoLongerActionable] when the attempt was
-  /// cancelled, superseded, already answered or expired.
+  /// cancelled, already answered or expired.
   ///
   /// Decision lock (client behaviour contract §2): while the call runs, [attempt] is
   /// [AuthAttemptDecisionState.sending]; afterwards it is `locked` once the server answered, the

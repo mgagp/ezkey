@@ -25,7 +25,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param accepted user approved
  * @param rejected user explicitly denied
  * @param invalid cryptographic validation failed
- * @param expired timed out or superseded
+ * @param expired timed out or cancelled
  * @param terminalTotal accepted + rejected + invalid + expired (denominator for rate fields)
  * @param successRatePct accepted as % of terminal outcomes; null if terminalTotal is 0
  * @param invalidRatePct invalid as % of terminal outcomes; null if terminalTotal is 0
@@ -41,7 +41,7 @@ public record DashboardAuth24hStatsDto(
     @Schema(description = "User approved") long accepted,
     @Schema(description = "User explicitly denied") long rejected,
     @Schema(description = "Cryptographic validation failed") long invalid,
-    @Schema(description = "Timed out or superseded") long expired,
+    @Schema(description = "Timed out or cancelled") long expired,
     @Schema(
             description =
                 "Terminal outcomes: accepted + rejected + invalid + expired (denominator for rate"

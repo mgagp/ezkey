@@ -194,6 +194,7 @@ exports.ListAlertsAlertTypeEnum = {
     AuditChainHeartbeatStale: 'AUDIT_CHAIN_HEARTBEAT_STALE',
     AuditIntegrityRupture: 'AUDIT_INTEGRITY_RUPTURE',
     AuthAttemptRejected: 'AUTH_ATTEMPT_REJECTED',
+    AuthAttemptCapReached: 'AUTH_ATTEMPT_CAP_REACHED',
     PartitionCreationFailed: 'PARTITION_CREATION_FAILED'
 };
 /**

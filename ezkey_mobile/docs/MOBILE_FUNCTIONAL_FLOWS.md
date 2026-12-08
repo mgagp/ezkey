@@ -133,7 +133,7 @@ countdown finish on the integrating application, or cancels there. Decided in th
 (Question 4, #834).
 
 If `respond` returns **409** `auth-attempt-state-conflict`, the phone shows one sentence: the
-request is no longer active. Back only. That type covers cancellation, already decided, superseded,
+request is no longer active. Back only. That type covers cancellation, already decided,
 and related inactive causes (#844 m1). Wall-clock expiry after ownership proof returns **409**
 `auth-attempt-expired` (#895); the phone **MAY** use distinct “expired” copy and still offers Back
 only. Decided in the same note (Question 8, #834; amended #895).

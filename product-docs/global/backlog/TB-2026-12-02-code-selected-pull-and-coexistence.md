@@ -228,7 +228,9 @@ Under the existing `AuthAttemptCreateLock`:
    Startup fails closed if k ≥ M(d).
 
 The new property is `ezkey.core.auth-attempt.max-live-per-enrollment`: default 3, `@Min(1)`,
-documented in `ezkey-core/CONFIGURATION.md`.
+`@Max(10)`, documented in `ezkey-core/CONFIGURATION.md`. With `challenge-digits` at least 2 (90
+codes), the upper bound makes k < M(d) hold by construction, so there is no separate startup check
+(2026-12-07, #1652).
 
 Named residuals of the cap, which land in `SECURITY_POSTURE` with this phase. Neither goes away:
 - **Filling (targeted denial):** with today's limits a single IP can hold a public admin enrollment
@@ -276,6 +278,9 @@ The code-less pull and the v1 pending payload are not removed here: they left at
 - It is throttled in memory to once per enrollment per 60 s per replica, so a flood does not write
   one row per refusal.
 - Fail-open: an alert failure never changes the 409.
+- `AlertService.raiseOrTouch` audits a new alert in its own transaction while the upsert still holds
+  a connection. The cap alert uses `raiseOrTouchUnannounced`, then `announceRaised` after the commit
+  (2026-12-07, #1652).
 
 ## First executable slice
 
@@ -354,6 +359,16 @@ The proof ladder runs on PostgreSQL (Testcontainers) unless stated.
    - After phase 5 is deployed, a manual check on ezkey.online with the released app.
 
 Documentation updates are listed in #1651 and #1652.
+
+**Recorded 2026-12-07 (#1694, Rootbeer, clean-start stack from `dd1daf6fe`):**
+
+- **Bruno device flow:** admin login, `bruno/auth-attempts-auth` (pull with the code, approve, both
+  integration signatures verified), then `passwordless-wait`: 11/11 requests, 26/26 checks
+  (CLI 4.4.0).
+- **`EXPLAIN (ANALYZE)` of the pull query:** 250 000 synthetic rows (rolled back), including one
+  enrollment with 50 000 attempts. Custom plan: index scan on `expires_at`, 0.2 ms or less. Generic
+  plan, wrong code on the loaded enrollment: enrollment and status indexes, 0.9 ms. Sequential scans
+  only on the empty future partitions. **No index on `auth_attempt_challenge`.**
 
 ## Quality gates
 
