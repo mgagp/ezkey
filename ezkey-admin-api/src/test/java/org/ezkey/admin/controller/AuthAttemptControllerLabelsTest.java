@@ -111,7 +111,8 @@ class AuthAttemptControllerLabelsTest {
             enrollmentRepository,
             accessControlService,
             integrationRepository,
-            new AuditEntityFkResolver(integrationRepository, enrollmentRepository));
+            new AuditEntityFkResolver(integrationRepository, enrollmentRepository),
+            org.mockito.Mockito.mock(org.ezkey.authattempt.service.AuthAttemptCapAlert.class));
   }
 
   @Test

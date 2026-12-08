@@ -15,14 +15,19 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -30,6 +35,7 @@ import org.ezkey.authattempt.domain.AuthAttemptWaitRequest;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
 import org.ezkey.authattempt.service.AuthAttemptService;
 import org.ezkey.authattempt.service.WaitPacing;
+import org.ezkey.exception.auth.AuthAttemptPendingExistsException;
 import org.ezkey.util.Sleeper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,15 +50,16 @@ import org.springframework.stereotype.Component;
  * waiter secret seals the expiry and the challenge code under an HMAC key that every replica shares
  * ({@link AdminLoginDecoyKey}, #1586 R8), so {@code passwordless-wait} and {@code
  * passwordless-cancel} recognise the decoy and end it like an attempt nobody answers: same wait
- * window, same final status, same checks on the waiter secret and the challenge code. A new login
- * for the same username supersedes the live decoy, as a new attempt replaces the live one of a real
- * administrator: the waiting client sees it expire at its next poll (#1586 R3).
+ * window, same final status, same checks on the waiter secret and the challenge code. Logins for
+ * the same username coexist like real attempts (ADR-0021): up to the live-attempt cap, with
+ * distinct codes, and a login at the cap gets the same 409 with {@code Retry-After} as a real
+ * account.
  *
  * <p><b>Known limits</b> (recorded in {@code docs/SECURITY_POSTURE.md}): without a shared key the
  * key lives in one process, so a decoy issued by one replica answers 401 on another one and a
  * restart invalidates outstanding decoys; a cancelled or live decoy is remembered in the memory of
  * the replica that saw the cancel or the login, until it expires, and past 10,000 usernames with a
- * live decoy a new name is not tracked, so it cannot be superseded. — Coordination
+ * live decoy a new name is not tracked, so it is not capped. — Coordination
  *
  * @since 2026
  */
@@ -80,7 +87,8 @@ public class AdminLoginDecoy {
   private final Sleeper sleeper;
   private final SecretKeySpec key;
   private final Map<Integer, OffsetDateTime> cancelledUntil = new ConcurrentHashMap<>();
-  private final Map<String, Live> liveByName = new ConcurrentHashMap<>();
+  private final Map<String, List<Live>> liveByName = new ConcurrentHashMap<>();
+  private final Map<Integer, String> nameById = new ConcurrentHashMap<>();
 
   /**
    * Creates the decoy.
@@ -135,7 +143,27 @@ public class AdminLoginDecoy {
     }
   }
 
-  private record Live(Integer authAttemptId, OffsetDateTime expiresAt) {}
+  /** One live decoy of a username. The id is bound after the slot is claimed. */
+  private static final class Live {
+
+    private final OffsetDateTime expiresAt;
+    private final Integer challengeCode;
+    private Integer authAttemptId;
+
+    private Live(OffsetDateTime expiresAt, Integer challengeCode) {
+      this.expiresAt = expiresAt;
+      this.challengeCode = challengeCode;
+    }
+
+    @Override
+    public String toString() {
+      return "Live[authAttemptId="
+          + authAttemptId
+          + ", expiresAt="
+          + expiresAt
+          + ", challengeCode=[PROTECTED]]";
+    }
+  }
 
   private record Ticket(OffsetDateTime expiresAt, Integer challengeCode) {
 
@@ -146,19 +174,31 @@ public class AdminLoginDecoy {
   }
 
   /**
-   * Issues a decoy for a login refused before MFA, superseding the live decoy of the same username.
+   * Issues a decoy for a login refused before MFA, mirroring a real create: decoys of one username
+   * coexist up to the live-attempt cap, with distinct codes, and a create at the cap is refused
+   * with the same 409 and {@code Retry-After}.
    *
    * @param username username from the login request
    * @return the decoy to return to the client
    */
   public Issued issue(String username) {
-    int authAttemptId = Math.toIntExact(authAttemptRepository.reserveNextAuthAttemptId());
-    Integer challengeCode = authAttemptService.generateChallenge();
-    int ttlSeconds = authAttemptService.resolveAppliedTtlSeconds(null);
-    OffsetDateTime expiresAt = OffsetDateTime.now(clock).plusSeconds(ttlSeconds);
-    String waiterSecret = seal(authAttemptId, expiresAt, challengeCode);
-    supersede(username, new Live(authAttemptId, expiresAt));
-    return new Issued(authAttemptId, challengeCode, expiresAt, waiterSecret);
+    String name = username == null ? null : nameKey(username);
+    OffsetDateTime expiresAt =
+        OffsetDateTime.now(clock).plusSeconds(authAttemptService.resolveAppliedTtlSeconds(null));
+    // Same order as a real create: the cap is checked before an id is drawn, so a refused create
+    // consumes no id, on either path. The slot is claimed in the same step as the check, as the
+    // create lock does for a real attempt.
+    Live slot = claim(name, expiresAt);
+    int authAttemptId;
+    try {
+      authAttemptId = Math.toIntExact(authAttemptRepository.reserveNextAuthAttemptId());
+    } catch (RuntimeException ex) { // CHECKSTYLE IGNORE IllegalCatch
+      drop(name, slot);
+      throw ex;
+    }
+    bind(name, slot, authAttemptId);
+    String waiterSecret = seal(authAttemptId, expiresAt, slot.challengeCode);
+    return new Issued(authAttemptId, slot.challengeCode, expiresAt, waiterSecret);
   }
 
   /**
@@ -202,31 +242,91 @@ public class AdminLoginDecoy {
     }
     purgeExpired();
     cancelledUntil.put(authAttemptId, ticket.get().expiresAt());
+    release(authAttemptId);
     return true;
   }
 
-  private void supersede(String username, Live issued) {
-    if (username == null) {
-      return;
-    }
+  private String nameKey(String username) {
+    return Base64.getUrlEncoder()
+        .withoutPadding()
+        .encodeToString(hmac(NAME_LABEL, username.getBytes(StandardCharsets.UTF_8)));
+  }
+
+  /**
+   * Refuses at the cap, like a real create, or claims a slot with a code no live decoy of the
+   * username holds.
+   *
+   * @param name keyed username, or null when the login carries none
+   * @param expiresAt expiry of the decoy
+   * @return the claimed slot
+   * @throws AuthAttemptPendingExistsException when the username already holds the cap
+   */
+  private synchronized Live claim(String name, OffsetDateTime expiresAt) {
     purgeExpired();
-    String name =
-        Base64.getUrlEncoder()
-            .withoutPadding()
-            .encodeToString(hmac(NAME_LABEL, username.getBytes(StandardCharsets.UTF_8)));
-    if (liveByName.size() >= MAX_LIVE_NAMES && !liveByName.containsKey(name)) {
-      return;
+    List<Live> live = name == null ? List.of() : liveByName.getOrDefault(name, List.of());
+    if (live.size() >= authAttemptService.maxLivePerEnrollment()) {
+      OffsetDateTime now = OffsetDateTime.now(clock);
+      long retryAfter = Long.MAX_VALUE;
+      for (Live l : live) {
+        retryAfter = Math.min(retryAfter, Duration.between(now, l.expiresAt).getSeconds());
+      }
+      throw new AuthAttemptPendingExistsException(retryAfter);
     }
-    Live previous = liveByName.put(name, issued);
-    if (previous != null) {
-      cancelledUntil.put(previous.authAttemptId(), previous.expiresAt());
+    Set<Integer> codes = new HashSet<>();
+    for (Live l : live) {
+      codes.add(l.challengeCode);
+    }
+    Live slot = new Live(expiresAt, authAttemptService.generateChallengeDistinctFrom(codes));
+    if (name != null && (liveByName.size() < MAX_LIVE_NAMES || liveByName.containsKey(name))) {
+      liveByName.computeIfAbsent(name, _ -> new ArrayList<>()).add(slot);
+    }
+    return slot;
+  }
+
+  private synchronized void bind(String name, Live slot, Integer authAttemptId) {
+    slot.authAttemptId = authAttemptId;
+    // Only a tracked slot is indexed: purgeExpired cannot reach the others.
+    if (name != null && liveByName.getOrDefault(name, List.of()).contains(slot)) {
+      nameById.put(authAttemptId, name);
     }
   }
 
-  private void purgeExpired() {
+  private synchronized void drop(String name, Live slot) {
+    List<Live> live = name == null ? null : liveByName.get(name);
+    if (live != null) {
+      live.remove(slot);
+      if (live.isEmpty()) {
+        liveByName.remove(name);
+      }
+    }
+  }
+
+  /** A cancelled decoy frees its slot, as a cancelled real attempt does. */
+  private synchronized void release(Integer authAttemptId) {
+    String name = nameById.remove(authAttemptId);
+    List<Live> live = name == null ? null : liveByName.get(name);
+    if (live != null) {
+      live.removeIf(l -> authAttemptId.equals(l.authAttemptId));
+      if (live.isEmpty()) {
+        liveByName.remove(name);
+      }
+    }
+  }
+
+  private synchronized void purgeExpired() {
     OffsetDateTime now = OffsetDateTime.now(clock);
     cancelledUntil.values().removeIf(expiresAt -> expiresAt.isBefore(now));
-    liveByName.values().removeIf(live -> live.expiresAt().isBefore(now));
+    liveByName
+        .values()
+        .forEach(lives ->
+            lives.removeIf(l -> {
+              boolean expired = l.expiresAt.isBefore(now);
+              if (expired && l.authAttemptId != null) {
+                nameById.remove(l.authAttemptId);
+              }
+              return expired;
+            }));
+    liveByName.values().removeIf(List::isEmpty);
   }
 
   private Outcome awaitLikeAttempt(

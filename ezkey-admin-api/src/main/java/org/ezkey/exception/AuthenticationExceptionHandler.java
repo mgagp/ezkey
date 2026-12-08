@@ -220,8 +220,8 @@ public class AuthenticationExceptionHandler extends ExceptionHandlerBase {
   /**
    * Handles AdminAuthenticationExpiredException and returns HTTP 400 Bad Request.
    *
-   * <p>Triggered when an authentication attempt expires (timeout exceeded or superseded by a newer
-   * attempt).
+   * <p>Triggered when an authentication attempt expires (timeout exceeded or the attempt was
+   * cancelled).
    *
    * <p><b>HTTP Status:</b> 400 Bad Request (Request is stale)
    *

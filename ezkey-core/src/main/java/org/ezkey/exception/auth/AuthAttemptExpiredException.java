@@ -12,9 +12,9 @@ import java.io.Serial;
 /**
  * Thrown when a device responds to an authentication attempt after {@code expiresAt}.
  *
- * <p>Mapped to HTTP 409 with problem type {@code auth-attempt-expired}, distinct from superseded /
- * terminal state conflicts ({@link AuthAttemptStateConflictException}). Message text is for server
- * logs only.
+ * <p>Mapped to HTTP 409 with problem type {@code auth-attempt-expired}, distinct from terminal
+ * state conflicts ({@link AuthAttemptStateConflictException}). Message text is for server logs
+ * only.
  *
  * <p><b>Ordering (#895 Christophe):</b> raised only after enrollment load and device-signature
  * (ownership) verification. Non-owner or unverified callers must not observe this type.

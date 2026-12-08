@@ -40,8 +40,10 @@ import org.ezkey.authattempt.domain.AuthAttemptWaitRequest;
 import org.ezkey.authattempt.domain.AuthAttemptWaitResponse;
 import org.ezkey.authattempt.domain.entity.AuthAttempt;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
+import org.ezkey.authattempt.service.AuthAttemptCapAlert;
 import org.ezkey.authattempt.service.AuthAttemptService;
 import org.ezkey.enrollment.domain.entity.Enrollment;
+import org.ezkey.exception.auth.AuthAttemptPendingExistsException;
 import org.ezkey.exception.auth.AuthAttemptStateConflictException;
 import org.ezkey.integration.domain.AdminTokenPurpose;
 import org.ezkey.integration.domain.entity.AdminToken;
@@ -105,6 +107,7 @@ public class AdminAuthService {
   private final AdminTokenRepository tokenRepository;
   private final AdminTokenRotationProperties rotationProperties;
   private final AuthAttemptService authAttemptService;
+  private final AuthAttemptCapAlert capAlert;
   private final AuthAttemptRepository authAttemptRepository;
   private final AdminAuthAttemptTxHelper authAttemptTxHelper;
   private final AdminLoginDecoy loginDecoy;
@@ -125,6 +128,7 @@ public class AdminAuthService {
    * @param eligibilityService operational checks for session issuance
    * @param entityManager used for the locking refresh before session issuance
    * @param transactionManager opens the short transactions around each wait
+   * @param capAlert operator alert for a create refused at the live-attempt cap
    */
   public AdminAuthService(
       EzkeyAdminRepository adminRepository,
@@ -136,7 +140,9 @@ public class AdminAuthService {
       AdminLoginDecoy loginDecoy,
       EntityEligibilityService eligibilityService,
       EntityManager entityManager,
-      PlatformTransactionManager transactionManager) {
+      PlatformTransactionManager transactionManager,
+      AuthAttemptCapAlert capAlert) {
+    this.capAlert = capAlert;
     this.adminRepository = adminRepository;
     this.tokenRepository = tokenRepository;
     this.rotationProperties = rotationProperties;
@@ -277,7 +283,14 @@ public class AdminAuthService {
     attemptReq.setEnrollmentId(enrollmentId);
     attemptReq.setWaiterSecretHash(SensitiveDataHasher.sha256Hex(waiterSecret));
 
-    AuthAttemptCreateResponse attemptResponse = authAttemptTxHelper.createAuthAttempt(attemptReq);
+    AuthAttemptCreateResponse attemptResponse;
+    try {
+      attemptResponse = authAttemptTxHelper.createAuthAttempt(attemptReq);
+    } catch (AuthAttemptPendingExistsException e) {
+      // The create transaction has ended: the alert asks for no second connection (#1603).
+      capAlert.raiseOrTouch(enrollmentId);
+      throw e;
+    }
     Integer challengeCode = attemptResponse.getAuthAttemptChallenge();
     if (challengeCode == null) {
       logger.error(
@@ -312,7 +325,7 @@ public class AdminAuthService {
    * @return authentication response with token on success
    * @throws AdminAuthenticationException if auth attempt is not found, already consumed, waiter
    *     secret is missing or invalid, or challenge code does not match
-   * @throws AdminAuthenticationExpiredException if the attempt was superseded or expired (HTTP 400)
+   * @throws AdminAuthenticationExpiredException if the attempt expired or was cancelled (HTTP 400)
    * @throws AdminAuthenticationRejectedException if the device rejected (HTTP 400)
    * @throws AdminChallengeMismatchException if the code entered on the device did not match (HTTP
    *     400)
@@ -429,7 +442,7 @@ public class AdminAuthService {
    * @return the login response with the bearer token
    * @throws AdminAuthenticationRejectedException if the device rejected (HTTP 400)
    * @throws AdminChallengeMismatchException if the code entered on the device did not match
-   * @throws AdminAuthenticationExpiredException if the attempt was superseded or expired
+   * @throws AdminAuthenticationExpiredException if the attempt expired or was cancelled
    * @throws AdminAuthenticationTimeoutException if no device response within the window
    * @throws AdminAuthenticationException if the session cannot be issued
    */
@@ -457,7 +470,7 @@ public class AdminAuthService {
       throw new AdminChallengeMismatchException();
     } else if ("EXPIRED".equals(status)) {
       logger.warn(
-          "⏱️ Passwordless auth expired for admin: {} after {}s (superseded or expired)",
+          "⏱️ Passwordless auth expired for admin: {} after {}s (expired or cancelled)",
           admin.getUsername(),
           waitResp.getWaitDuration());
       throw new AdminAuthenticationExpiredException(EXPIRED_MESSAGE);
@@ -865,13 +878,16 @@ public class AdminAuthService {
    * @param reason internal refusal reason, for the audit log only
    * @return the rest of the login, which the caller runs after its transaction has ended, like the
    *     real one: the listener (the refusal audit writes in its own transaction), the decoy id
-   *     reserved in a short transaction, then the pending decoy response
+   *     reserved by a single query, then the pending decoy response
    */
   private Supplier<AdminLoginResponseDto> decoy(
       AdminLoginRequestDto request, Consumer<String> decoyListener, String reason) {
     return () -> {
       decoyListener.accept(reason);
-      AdminLoginDecoy.Issued issued = inTransaction(() -> loginDecoy.issue(request.username()));
+      // No surrounding transaction: the id reservation takes a connection for its one query, and
+      // the
+      // decoy's in-memory claim runs without one (#1603).
+      AdminLoginDecoy.Issued issued = loginDecoy.issue(request.username());
       return pendingResponse(
           issued.authAttemptId(),
           issued.challengeCode(),

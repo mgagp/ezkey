@@ -51,6 +51,13 @@ public enum AlertType {
   AUTH_ATTEMPT_REJECTED,
 
   /**
+   * An enrollment reached its cap of live authentication attempts and a create was refused (409).
+   * Deduped per enrollment. Payload is the enrollment id only. Closes itself when resolved by an
+   * administrator; there is no automatic resolution.
+   */
+  AUTH_ATTEMPT_CAP_REACHED,
+
+  /**
    * Monthly partition creation for {@code ezkey_auth_attempt} or {@code ezkey_audit_log} failed.
    * One open alert for the instance. Resolved when a later run creates the horizon.
    */
@@ -62,6 +69,6 @@ public enum AlertType {
    * @return true when manual resolution is allowed
    */
   public boolean supportsManualResolution() {
-    return this == AUTH_ATTEMPT_REJECTED;
+    return this == AUTH_ATTEMPT_REJECTED || this == AUTH_ATTEMPT_CAP_REACHED;
   }
 }

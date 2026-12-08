@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.RetroactiveIntegrityValidationRunResponseTriggerSourceEnum = exports.IntegrityRuptureReconciliationResultCategoryEnum = exports.IntegrityRuptureReconciliationRequestCategoryEnum = exports.IntegrityBootstrapResponseDtoRuntimeProfileEnum = exports.IntegrityAsyncJobStartRequestTriggerEnum = exports.IntegrityAsyncJobStartRequestTypeEnum = exports.IntegrityAsyncJobResponseBusyHolderEnum = exports.IntegrityAsyncJobResponseChainStatusEnum = exports.IntegrityAsyncJobResponseTriggerEnum = exports.IntegrityAsyncJobResponseStatusEnum = exports.IntegrityAsyncJobResponseTypeEnum = exports.IntegrationResponseDtoPendingAttemptPolicyEnum = exports.IntegrationResponseDtoLifecycleStatusEnum = exports.IntegrationPendingAttemptPolicyRequestDtoPendingAttemptPolicyEnum = exports.IntegrationCreateRequestDtoPendingAttemptPolicyEnum = exports.EntryIntegrityViolationConciliationStatusEnum = exports.EntryIntegrityConciliationSummaryCategoryEnum = exports.EnrollmentResponseDtoDevicePrivateKeyStorageTierEnum = exports.EnrollmentResponseDtoEnrollmentStatusEnum = exports.DeclareAuditChainIncidentRequestRootCauseEnum = exports.DashboardScheduledJobRowDtoLastStatusEnum = exports.DashboardScheduledJobRowDtoJobKeyEnum = exports.DashboardAlertItemDtoStatusEnum = exports.DashboardAlertItemDtoSeverityEnum = exports.DashboardAlertItemDtoAlertTypeEnum = exports.AuthAttemptWaitResponseDtoStatusEnum = exports.AuthAttemptDtoAuthAttemptStatusEnum = exports.AuditLogResponseDtoApiNameEnum = exports.AuditLogResponseDtoEventStatusEnum = exports.AuditLogResponseDtoEventTypeEnum = exports.AuditChainIncidentResponseDtoRootCauseEnum = exports.AuditChainIncidentResponseDtoStatusEnum = exports.AuditChainCheckpointResponseDtoCheckpointTypeEnum = exports.AuditChainCheckpointResponseDtoLifecycleStateEnum = exports.AlertResponseDtoResolutionReasonEnum = exports.AlertResponseDtoStatusEnum = exports.AlertResponseDtoSeverityEnum = exports.AlertResponseDtoAlertTypeEnum = exports.AdminSessionResponseDtoAdminTypeEnum = exports.AdminResponseDtoLifecycleStatusEnum = exports.AdminResponseDtoEnrollmentStatusEnum = exports.AdminResponseDtoAdminTypeEnum = exports.AdminLoginResponseDtoAdminTypeEnum = exports.AdminLoginResponseDtoStatusEnum = exports.AdminCreateRequestDtoOnboardingModeEnum = void 0;
+exports.RetroactiveIntegrityValidationRunResponseTriggerSourceEnum = exports.IntegrityRuptureReconciliationResultCategoryEnum = exports.IntegrityRuptureReconciliationRequestCategoryEnum = exports.IntegrityBootstrapResponseDtoRuntimeProfileEnum = exports.IntegrityAsyncJobStartRequestTriggerEnum = exports.IntegrityAsyncJobStartRequestTypeEnum = exports.IntegrityAsyncJobResponseBusyHolderEnum = exports.IntegrityAsyncJobResponseChainStatusEnum = exports.IntegrityAsyncJobResponseTriggerEnum = exports.IntegrityAsyncJobResponseStatusEnum = exports.IntegrityAsyncJobResponseTypeEnum = exports.IntegrationResponseDtoLifecycleStatusEnum = exports.EntryIntegrityViolationConciliationStatusEnum = exports.EntryIntegrityConciliationSummaryCategoryEnum = exports.EnrollmentResponseDtoDevicePrivateKeyStorageTierEnum = exports.EnrollmentResponseDtoEnrollmentStatusEnum = exports.DeclareAuditChainIncidentRequestRootCauseEnum = exports.DashboardScheduledJobRowDtoLastStatusEnum = exports.DashboardScheduledJobRowDtoJobKeyEnum = exports.DashboardAlertItemDtoStatusEnum = exports.DashboardAlertItemDtoSeverityEnum = exports.DashboardAlertItemDtoAlertTypeEnum = exports.AuthAttemptWaitResponseDtoStatusEnum = exports.AuthAttemptDtoAuthAttemptStatusEnum = exports.AuditLogResponseDtoApiNameEnum = exports.AuditLogResponseDtoEventStatusEnum = exports.AuditLogResponseDtoEventTypeEnum = exports.AuditChainIncidentResponseDtoRootCauseEnum = exports.AuditChainIncidentResponseDtoStatusEnum = exports.AuditChainCheckpointResponseDtoCheckpointTypeEnum = exports.AuditChainCheckpointResponseDtoLifecycleStateEnum = exports.AlertResponseDtoResolutionReasonEnum = exports.AlertResponseDtoStatusEnum = exports.AlertResponseDtoSeverityEnum = exports.AlertResponseDtoAlertTypeEnum = exports.AdminSessionResponseDtoAdminTypeEnum = exports.AdminResponseDtoLifecycleStatusEnum = exports.AdminResponseDtoEnrollmentStatusEnum = exports.AdminResponseDtoAdminTypeEnum = exports.AdminLoginResponseDtoAdminTypeEnum = exports.AdminLoginResponseDtoStatusEnum = exports.AdminCreateRequestDtoOnboardingModeEnum = void 0;
 /**
  * @export
  */
@@ -67,6 +67,7 @@ exports.AlertResponseDtoAlertTypeEnum = {
     AuditChainHeartbeatStale: 'AUDIT_CHAIN_HEARTBEAT_STALE',
     AuditIntegrityRupture: 'AUDIT_INTEGRITY_RUPTURE',
     AuthAttemptRejected: 'AUTH_ATTEMPT_REJECTED',
+    AuthAttemptCapReached: 'AUTH_ATTEMPT_CAP_REACHED',
     PartitionCreationFailed: 'PARTITION_CREATION_FAILED'
 };
 /**
@@ -255,6 +256,7 @@ exports.DashboardAlertItemDtoAlertTypeEnum = {
     AuditChainHeartbeatStale: 'AUDIT_CHAIN_HEARTBEAT_STALE',
     AuditIntegrityRupture: 'AUDIT_INTEGRITY_RUPTURE',
     AuthAttemptRejected: 'AUTH_ATTEMPT_REJECTED',
+    AuthAttemptCapReached: 'AUTH_ATTEMPT_CAP_REACHED',
     PartitionCreationFailed: 'PARTITION_CREATION_FAILED'
 };
 /**
@@ -340,30 +342,9 @@ exports.EntryIntegrityViolationConciliationStatusEnum = {
 /**
  * @export
  */
-exports.IntegrationCreateRequestDtoPendingAttemptPolicyEnum = {
-    Replace: 'REPLACE',
-    Refuse: 'REFUSE'
-};
-/**
- * @export
- */
-exports.IntegrationPendingAttemptPolicyRequestDtoPendingAttemptPolicyEnum = {
-    Replace: 'REPLACE',
-    Refuse: 'REFUSE'
-};
-/**
- * @export
- */
 exports.IntegrationResponseDtoLifecycleStatusEnum = {
     Active: 'ACTIVE',
     Retired: 'RETIRED'
-};
-/**
- * @export
- */
-exports.IntegrationResponseDtoPendingAttemptPolicyEnum = {
-    Replace: 'REPLACE',
-    Refuse: 'REFUSE'
 };
 /**
  * @export

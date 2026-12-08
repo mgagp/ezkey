@@ -2463,27 +2463,27 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@orval/angular@npm:8.51.0":
-  version: 8.51.0
-  resolution: "@orval/angular@npm:8.51.0"
+"@orval/angular@npm:8.52.0":
+  version: 8.52.0
+  resolution: "@orval/angular@npm:8.52.0"
   dependencies:
-    "@orval/core": "npm:8.51.0"
-  checksum: 10c0/8ff73d29a8003154d855a513d95c4eb684466b69af9882b88cad8586575b8575782d5cabe4ef6ceff5a10d99725d831a811372fbfbfc358ed20186ed8ab52c69
+    "@orval/core": "npm:8.52.0"
+  checksum: 10c0/5852c147dd4ba436d83fcd7df433bfc98507063d65f6a345988ca93b9c1bbff1a1c7182beb0f55892388ad9b1a8677522e4406387751567913b79b2c8b54ecd1
   languageName: node
   linkType: hard
 
-"@orval/axios@npm:8.51.0":
-  version: 8.51.0
-  resolution: "@orval/axios@npm:8.51.0"
+"@orval/axios@npm:8.52.0":
+  version: 8.52.0
+  resolution: "@orval/axios@npm:8.52.0"
   dependencies:
-    "@orval/core": "npm:8.51.0"
-  checksum: 10c0/385fb988df6be3742d7eea1fccaf16093d6794c3b49ac4e64246fc32c791b2c1fd45fc85861baed06601f992daaeae0eaa4e42a794eb60257f5248fe7b3336a7
+    "@orval/core": "npm:8.52.0"
+  checksum: 10c0/d2db6adadc2ce442d40826c97ed852d07796de648f19330b1fe50b2ebec98b03f1762e2991b8f066a0c1dbe8e62778282a20a0bc4fe3812182d01fb177619283
   languageName: node
   linkType: hard
 
-"@orval/core@npm:8.51.0":
-  version: 8.51.0
-  resolution: "@orval/core@npm:8.51.0"
+"@orval/core@npm:8.52.0":
+  version: 8.52.0
+  resolution: "@orval/core@npm:8.52.0"
   dependencies:
     "@scalar/openapi-types": "npm:0.9.8"
     acorn: "npm:^8.15.0"
@@ -2492,6 +2492,7 @@ __metadata:
     esutils: "npm:2.0.3"
     jiti: "npm:^2.6.1"
     jsesc: "npm:^3.0.0"
+    oxc-parser: "npm:^0.159.0"
     tinyglobby: "npm:^0.2.16"
   peerDependencies:
     "@faker-js/faker": ">=8"
@@ -2501,65 +2502,65 @@ __metadata:
       optional: true
     "@modelcontextprotocol/server":
       optional: true
-  checksum: 10c0/bb7faa93a8a4e8daccaf280dcba08f7d18c80ef9d4e4dbe47d993244b89af152e35835308f7681d96e5de7dee03ebf930420e7efc60c9597ff8655a1ebd2734b
+  checksum: 10c0/6e8624fe48f3d638a9cd24d4c571a85b16abb80fb28b1a28a1823b25da312849b8060f832496bfa78fa53f0126c0f042b900bc81343b587cbe8f553af86f56d1
   languageName: node
   linkType: hard
 
-"@orval/effect@npm:8.51.0":
-  version: 8.51.0
-  resolution: "@orval/effect@npm:8.51.0"
+"@orval/effect@npm:8.52.0":
+  version: 8.52.0
+  resolution: "@orval/effect@npm:8.52.0"
   dependencies:
-    "@orval/core": "npm:8.51.0"
+    "@orval/core": "npm:8.52.0"
   peerDependencies:
     effect: ">=3"
   peerDependenciesMeta:
     effect:
       optional: true
-  checksum: 10c0/889abcd25f15cc84e49c63a17ed79fc4d5b592ff67cbc4fb0dd691f3c8b5ecde40c70a62d1821a12c9d5d7bdfcf9b620e05e8932fb23f7fdcb691d16b5d55ade
+  checksum: 10c0/646d66b6aa71816db3f4e32226fdb47ee60545fbf0188960c776ef2e132b9c37606b37a07b2301c822b7e8894e2cb573196e7122ff25bb77aebb21b24e33066a
   languageName: node
   linkType: hard
 
-"@orval/fetch@npm:8.51.0":
-  version: 8.51.0
-  resolution: "@orval/fetch@npm:8.51.0"
+"@orval/fetch@npm:8.52.0":
+  version: 8.52.0
+  resolution: "@orval/fetch@npm:8.52.0"
   dependencies:
-    "@orval/core": "npm:8.51.0"
-  checksum: 10c0/7ea69deee8c4932dbf2386ac0cf0ef66709ef89f7851bd0e60990b71ef1e0888839884de7395e14b7e17cebe2a5ceb36350469253da3bc30701b665d777f805d
+    "@orval/core": "npm:8.52.0"
+  checksum: 10c0/7179a03bb94c9444af16cfbf48f8041b8b184da1147b28355ce8a1202f6c66a389824cc43586134620ee1311d136cc8139f6ab358dea90a1d093abd6b2b7f8db
   languageName: node
   linkType: hard
 
-"@orval/hono@npm:8.51.0":
-  version: 8.51.0
-  resolution: "@orval/hono@npm:8.51.0"
+"@orval/hono@npm:8.52.0":
+  version: 8.52.0
+  resolution: "@orval/hono@npm:8.52.0"
   dependencies:
-    "@orval/core": "npm:8.51.0"
-    "@orval/zod": "npm:8.51.0"
+    "@orval/core": "npm:8.52.0"
+    "@orval/zod": "npm:8.52.0"
     oxc-parser: "npm:^0.159.0"
-  checksum: 10c0/dfe304071eb5c72175304e1f8e6dde4b5b0ddf645c2ffd2e094e4cfc673c8a85b4562524fbc807d03be0ef2033ed3c1306dae05f1520eb0b1cb4d5da051ee7b6
+  checksum: 10c0/e8267b861d773ebd4d2b394a67a03560a2c9e7d19f43097fb55546801e3f0289a1c8330b7f7f6619532369ac4400b1247a736a2ef0977d80e79ab5843798a7f0
   languageName: node
   linkType: hard
 
-"@orval/mcp@npm:8.51.0":
-  version: 8.51.0
-  resolution: "@orval/mcp@npm:8.51.0"
+"@orval/mcp@npm:8.52.0":
+  version: 8.52.0
+  resolution: "@orval/mcp@npm:8.52.0"
   dependencies:
-    "@orval/core": "npm:8.51.0"
-    "@orval/fetch": "npm:8.51.0"
-    "@orval/zod": "npm:8.51.0"
+    "@orval/core": "npm:8.52.0"
+    "@orval/fetch": "npm:8.52.0"
+    "@orval/zod": "npm:8.52.0"
   peerDependencies:
     "@modelcontextprotocol/server": ">=2"
   peerDependenciesMeta:
     "@modelcontextprotocol/server":
       optional: true
-  checksum: 10c0/5465a138ada6f8a9ce5a067c7130162bc7616afa7f8b8496dce8b82daa63a1e176870e5e8ca00493d13641b62ac168d7a6f29595835c2272078cc102ad00b710
+  checksum: 10c0/dc9527af946a8d17df5875dd3446d31361afd1c0348f3c5e8dc4faaa4a4f1ddad48bc020bd64218b42c511e69bb5b6c635bdc1b5c1aeaac9d66696be9d6ae9e7
   languageName: node
   linkType: hard
 
-"@orval/mock@npm:8.51.0":
-  version: 8.51.0
-  resolution: "@orval/mock@npm:8.51.0"
+"@orval/mock@npm:8.52.0":
+  version: 8.52.0
+  resolution: "@orval/mock@npm:8.52.0"
   dependencies:
-    "@orval/core": "npm:8.51.0"
+    "@orval/core": "npm:8.52.0"
   peerDependencies:
     "@faker-js/faker": ">=8"
     msw: ">=2"
@@ -2568,32 +2569,32 @@ __metadata:
       optional: true
     msw:
       optional: true
-  checksum: 10c0/7be7854d060588a434d8c90c34574a9200eb5c0cda78ec0cc211d16ff21bd277626ee1c81a4c8e73f1b483c30831be5047537e5a5a42813648b1673a3826ceba
+  checksum: 10c0/0c3035e51beee77a3a9c2424aaf798a52c42f08d343db8e6a1deeb97c9e14b550fca69c5de69cf32456a664be39aaf1b3b0105dc3c586ebe8a8cfc34eb5f44b1
   languageName: node
   linkType: hard
 
-"@orval/pinia-colada@npm:8.51.0":
-  version: 8.51.0
-  resolution: "@orval/pinia-colada@npm:8.51.0"
+"@orval/pinia-colada@npm:8.52.0":
+  version: 8.52.0
+  resolution: "@orval/pinia-colada@npm:8.52.0"
   dependencies:
-    "@orval/axios": "npm:8.51.0"
-    "@orval/core": "npm:8.51.0"
-    "@orval/fetch": "npm:8.51.0"
+    "@orval/axios": "npm:8.52.0"
+    "@orval/core": "npm:8.52.0"
+    "@orval/fetch": "npm:8.52.0"
   peerDependencies:
     "@pinia/colada": ^1.4.4
   peerDependenciesMeta:
     "@pinia/colada":
       optional: true
-  checksum: 10c0/eca8eadc99013565399c534a2c20ab82285cbecd9b55ea36be6f0dbd45907ae8c9de80d1b282beb6b14772e263ee073789b8fa4b8e6614342f657afef2a8cc82
+  checksum: 10c0/827537e63e9c4721814f9722801e34e9c6026c8ed279635fbbcbe028fbac8b41a9a59ef2567601b46477cccdab3d258b0290ef83a8e4b1688dc243a19e4ce1da
   languageName: node
   linkType: hard
 
-"@orval/query@npm:8.51.0":
-  version: 8.51.0
-  resolution: "@orval/query@npm:8.51.0"
+"@orval/query@npm:8.52.0":
+  version: 8.52.0
+  resolution: "@orval/query@npm:8.52.0"
   dependencies:
-    "@orval/core": "npm:8.51.0"
-    "@orval/fetch": "npm:8.51.0"
+    "@orval/core": "npm:8.52.0"
+    "@orval/fetch": "npm:8.52.0"
   peerDependencies:
     "@tanstack/angular-query": ">=5"
     "@tanstack/angular-query-experimental": ">=5"
@@ -2614,53 +2615,53 @@ __metadata:
       optional: true
     "@tanstack/vue-query":
       optional: true
-  checksum: 10c0/00b1d0e6762d564d796faefcf33df658ef2ad57e43f5db43250b1b54f72bc0d466cc94f1885127df24ede54668217bfd25b55028cf8fbfdd73bd4cd43fcd0776
+  checksum: 10c0/73addfd9bc429ee8ef392209df39b4d26adddc28687d755c427c25cd03f29869c1a54b374233b65db48739e6f71c78ca6e018eea0d35d54d99810bbc67385ac8
   languageName: node
   linkType: hard
 
-"@orval/solid-start@npm:8.51.0":
-  version: 8.51.0
-  resolution: "@orval/solid-start@npm:8.51.0"
+"@orval/solid-start@npm:8.52.0":
+  version: 8.52.0
+  resolution: "@orval/solid-start@npm:8.52.0"
   dependencies:
-    "@orval/core": "npm:8.51.0"
-  checksum: 10c0/5a042ce126fe8dc859e8fc872e154870dc29a4e569081f1ce7bfe3b07fa4070ae08862e1848259a49740df79d48a6924567777c63ededf627519db30e4c36ed8
+    "@orval/core": "npm:8.52.0"
+  checksum: 10c0/11ede1d3932a057098790cfa89e873c3dae971562b409662de57a4897a04e6b0bce5a1379a868ea304fd5715a8334cb790f6f4ad5e07bf4b29ebb35bd9c0755a
   languageName: node
   linkType: hard
 
-"@orval/swr@npm:8.51.0":
-  version: 8.51.0
-  resolution: "@orval/swr@npm:8.51.0"
+"@orval/swr@npm:8.52.0":
+  version: 8.52.0
+  resolution: "@orval/swr@npm:8.52.0"
   dependencies:
-    "@orval/core": "npm:8.51.0"
-    "@orval/fetch": "npm:8.51.0"
+    "@orval/core": "npm:8.52.0"
+    "@orval/fetch": "npm:8.52.0"
   peerDependencies:
     swr: ">=2"
   peerDependenciesMeta:
     swr:
       optional: true
-  checksum: 10c0/20895516f971a8563332ce417346e139335c97aa56ab598eab73ce06dd6d1b663b609577014f42123d8d5f0d60eb227a4d24dc6da30416bea23ad40a23adfa29
+  checksum: 10c0/72895ef0a4d4f87c6efddf728388b0ec995d7be2057a0a376f740cfb57599f19fe16b38c5b5fd7c009c29d4e7dc2e3ac684da081077933a7c24d6ac80fca55c6
   languageName: node
   linkType: hard
 
-"@orval/valibot@npm:8.51.0":
-  version: 8.51.0
-  resolution: "@orval/valibot@npm:8.51.0"
+"@orval/valibot@npm:8.52.0":
+  version: 8.52.0
+  resolution: "@orval/valibot@npm:8.52.0"
   dependencies:
-    "@orval/core": "npm:8.51.0"
+    "@orval/core": "npm:8.52.0"
   peerDependencies:
     valibot: ">=1"
   peerDependenciesMeta:
     valibot:
       optional: true
-  checksum: 10c0/8880aea77788f45f505364474335f54c7f612d7c90aca9af4bfa5a71b5b3028d4aab6d9703a1b3eca2a75c503966b2af53604d9ed81d3984e619d264b24139a1
+  checksum: 10c0/919306842a2584fada11085ab8f2313afd57d68b085bb27497e299af3ff19f4352da84d40ffa9822050c133a412d36efa032b32faead5fea81792a17ef332bb9
   languageName: node
   linkType: hard
 
-"@orval/zod@npm:8.51.0":
-  version: 8.51.0
-  resolution: "@orval/zod@npm:8.51.0"
+"@orval/zod@npm:8.52.0":
+  version: 8.52.0
+  resolution: "@orval/zod@npm:8.52.0"
   dependencies:
-    "@orval/core": "npm:8.51.0"
+    "@orval/core": "npm:8.52.0"
     acorn: "npm:^8.15.0"
     eslint-scope: "npm:^9.1.2"
     globals: "npm:^17.0.0"
@@ -2670,7 +2671,7 @@ __metadata:
   peerDependenciesMeta:
     zod:
       optional: true
-  checksum: 10c0/def160d6a585bf8ecb7a05e60b6ba8e11a32dfb1323e93647ca93d3d0bcb5aa3296af49c27d66096718abd26f0b900986208e167044aef9b808a13eb41fc4147
+  checksum: 10c0/893926a3c2c329f982fc86c316252aa898b8f1dddd22b74ced6cde3ebb0c4024cb546d1bd24a5731df345c482a6b45fa149b1691011b7b0aeac669608ac3ccb4
   languageName: node
   linkType: hard
 
@@ -3169,19 +3170,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@react-native/babel-plugin-codegen@npm:0.88.1":
-  version: 0.88.1
-  resolution: "@react-native/babel-plugin-codegen@npm:0.88.1"
+"@react-native/babel-plugin-codegen@npm:0.88.2":
+  version: 0.88.2
+  resolution: "@react-native/babel-plugin-codegen@npm:0.88.2"
   dependencies:
     "@babel/traverse": "npm:^7.29.0"
-    "@react-native/codegen": "npm:0.88.1"
-  checksum: 10c0/32a170bc81fc7786c6b32495f6f4290287c14ac4d9edc03969a9aad35cb6281c40c75b3d74b691ee242ee852e2a47bacb3b03511c542f28a6ed3c5b4af02b2ba
+    "@react-native/codegen": "npm:0.88.2"
+  checksum: 10c0/5d96db4919c1bf96b2e422979eaa63547eba06bc1e5477614b6f3432014b01d2f817c79934b7861e8daa4f28011941be13916f7fdf5acfc03afd5ef4a1c41cd9
   languageName: node
   linkType: hard
 
-"@react-native/babel-preset@npm:0.88.1":
-  version: 0.88.1
-  resolution: "@react-native/babel-preset@npm:0.88.1"
+"@react-native/babel-preset@npm:0.88.2":
+  version: 0.88.2
+  resolution: "@react-native/babel-preset@npm:0.88.2"
   dependencies:
     "@babel/core": "npm:^7.25.2"
     "@babel/plugin-proposal-export-default-from": "npm:^7.24.7"
@@ -3212,13 +3213,13 @@ __metadata:
     "@babel/plugin-transform-runtime": "npm:^7.24.7"
     "@babel/plugin-transform-typescript": "npm:^7.25.2"
     "@babel/plugin-transform-unicode-regex": "npm:^7.24.7"
-    "@react-native/babel-plugin-codegen": "npm:0.88.1"
+    "@react-native/babel-plugin-codegen": "npm:0.88.2"
     babel-plugin-transform-flow-enums: "npm:^0.0.2"
     flow-parser: "npm:0.327.0"
     react-refresh: "npm:^0.14.0"
   peerDependencies:
     "@babel/core": "*"
-  checksum: 10c0/c5eafaa1df33c8231cb381b6464f8aaf949899a5419c5c93eb9f14d058221368db242f9efb21381d8cc2fdd389cf09f6ea6c35164a408ddc8773c94a3e93b750
+  checksum: 10c0/d1a9fc2db7aeb94a292f3baf6290d700124d1cde57a713f9c10075a1a325246f38c5ba768a3bf0720895875b85f7fd27a5baa09dd5021479c79039ce03eb23d2
   languageName: node
   linkType: hard
 
@@ -3236,6 +3237,23 @@ __metadata:
   peerDependencies:
     "@babel/core": "*"
   checksum: 10c0/33f3ef562dcfede10b39e3d68d5be0539314a2737421d385d334a18c96507ba00c430f1c99fad69a9e3c94c3e01c2f07b55fa0b95f8cf18623d32a7e984133cd
+  languageName: node
+  linkType: hard
+
+"@react-native/codegen@npm:0.88.2":
+  version: 0.88.2
+  resolution: "@react-native/codegen@npm:0.88.2"
+  dependencies:
+    "@babel/core": "npm:^7.25.2"
+    "@babel/parser": "npm:^7.29.0"
+    flow-parser: "npm:0.327.0"
+    invariant: "npm:^2.2.4"
+    nullthrows: "npm:^1.1.1"
+    tinyglobby: "npm:^0.2.15"
+    yargs: "npm:^17.6.2"
+  peerDependencies:
+    "@babel/core": "*"
+  checksum: 10c0/80d0d1f39dd04df241a4a15e36fcd95973d3b0553d33a49db760af2e5809a60bccc98eb099a534db0198f1ba7038950035b09bc6b4120993b8e5225880e4be8d
   languageName: node
   linkType: hard
 
@@ -3298,13 +3316,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@react-native/eslint-config@npm:0.88.1":
-  version: 0.88.1
-  resolution: "@react-native/eslint-config@npm:0.88.1"
+"@react-native/eslint-config@npm:0.88.2":
+  version: 0.88.2
+  resolution: "@react-native/eslint-config@npm:0.88.2"
   dependencies:
     "@babel/core": "npm:^7.25.2"
     "@babel/eslint-parser": "npm:^7.25.1"
-    "@react-native/eslint-plugin": "npm:0.88.1"
+    "@react-native/eslint-plugin": "npm:0.88.2"
     "@typescript-eslint/eslint-plugin": "npm:^8.59.2"
     "@typescript-eslint/parser": "npm:^8.59.2"
     eslint-config-prettier: "npm:^8.5.0"
@@ -3317,14 +3335,14 @@ __metadata:
   peerDependencies:
     eslint: ^8.0.0 || ^9.0.0
     prettier: ">=2"
-  checksum: 10c0/70728d9b072f50ba0bba7f0da50fb0ba717f4a639927bd9f0d8238c7f4d402d6bc4cb0de3f8a9a1468c4222011c202aa5a0247e26d2d2fff3018f7dcadc7237c
+  checksum: 10c0/d4e2d846fce057ca6d2574ab29fc190488dced3d23db8358f3e10e1cada935408b2de6a61ab51b595405f5d4d0478648e38aa0bd08e00b0f9b08aceac820371e
   languageName: node
   linkType: hard
 
-"@react-native/eslint-plugin@npm:0.88.1":
-  version: 0.88.1
-  resolution: "@react-native/eslint-plugin@npm:0.88.1"
-  checksum: 10c0/2b83c9cc9559fc0b1bdd72e9a4facbc6c0c16b2eed22434b6639937da2a9ab525f33a4dcb2f0b060fe4217d21301fca186ed329658417e05d7296a2b0be1d703
+"@react-native/eslint-plugin@npm:0.88.2":
+  version: 0.88.2
+  resolution: "@react-native/eslint-plugin@npm:0.88.2"
+  checksum: 10c0/41586e241b7a906752749263ad55a333aa3e33eebbcec5079ff84af0001ba63ce83663826e298f5c7a960e3376d855a1f714c43c270f4b6e9a1266fea51ca976
   languageName: node
   linkType: hard
 
@@ -3335,51 +3353,51 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@react-native/jest-preset@npm:0.88.1":
-  version: 0.88.1
-  resolution: "@react-native/jest-preset@npm:0.88.1"
+"@react-native/jest-preset@npm:0.88.2":
+  version: 0.88.2
+  resolution: "@react-native/jest-preset@npm:0.88.2"
   dependencies:
     "@jest/create-cache-key-function": "npm:^29.7.0"
-    "@react-native/js-polyfills": "npm:0.88.1"
+    "@react-native/js-polyfills": "npm:0.88.2"
     babel-jest: "npm:^29.7.0"
     jest-environment-node: "npm:^29.7.0"
     regenerator-runtime: "npm:^0.13.2"
   peerDependencies:
     react: ^19.2.3
-  checksum: 10c0/ccc82f5faaae56b3e9fce5d8112dbaef30d87a9bc905d199813c3620ee4aad5ef87eeafa20aae099d1d9740b2989c00f5dd6e182af71ac8864178b150ab1b873
+  checksum: 10c0/bcf303fe12e47f9643dcaa147a2c6fa20ae652e4cdd946b8dfcdb8222c7c6407c62106c90a1a8776b3a5c982045faf21571dc3aa10d57336b17f5db261f41ab1
   languageName: node
   linkType: hard
 
-"@react-native/js-polyfills@npm:0.88.1":
-  version: 0.88.1
-  resolution: "@react-native/js-polyfills@npm:0.88.1"
-  checksum: 10c0/b31ab4db95dbbc3d89fbd7d489cdede3a153f8091d918b8394b753424c12902c4e8d498385a28e749fc6bd449550757f4e28a6ed766fed1fdbf0d2aab0a44502
+"@react-native/js-polyfills@npm:0.88.2":
+  version: 0.88.2
+  resolution: "@react-native/js-polyfills@npm:0.88.2"
+  checksum: 10c0/3716c5404a883eb4249d06260b11f790646799ea93bd4844ba2e3c7601f9f051cf647912f4770bf8eabbfab6e2225815199d1efabd2dc197640b6ae1bc20740c
   languageName: node
   linkType: hard
 
-"@react-native/metro-babel-transformer@npm:0.88.1":
-  version: 0.88.1
-  resolution: "@react-native/metro-babel-transformer@npm:0.88.1"
+"@react-native/metro-babel-transformer@npm:0.88.2":
+  version: 0.88.2
+  resolution: "@react-native/metro-babel-transformer@npm:0.88.2"
   dependencies:
     "@babel/core": "npm:^7.25.2"
-    "@react-native/babel-preset": "npm:0.88.1"
+    "@react-native/babel-preset": "npm:0.88.2"
     flow-parser: "npm:0.327.0"
     nullthrows: "npm:^1.1.1"
   peerDependencies:
     "@babel/core": "*"
-  checksum: 10c0/08fbf56efada3cc0dd5263f774f73f3aef5d9fd403df9cc62d3a801e18774ee6906a11a21d2ec7e7d0e0428c306302692f94a97c2f786db6ea82dd59115c9ef9
+  checksum: 10c0/86b37e579d000e7387922e73736f9b945fafc2c1e9a83c5589b66cd2d6dd1419fbde9aabbb10400ba4d8db1f5b3744d3c2e9bd0633122b35bc009e168248c1ad
   languageName: node
   linkType: hard
 
-"@react-native/metro-config@npm:0.88.1":
-  version: 0.88.1
-  resolution: "@react-native/metro-config@npm:0.88.1"
+"@react-native/metro-config@npm:0.88.2":
+  version: 0.88.2
+  resolution: "@react-native/metro-config@npm:0.88.2"
   dependencies:
-    "@react-native/js-polyfills": "npm:0.88.1"
-    "@react-native/metro-babel-transformer": "npm:0.88.1"
+    "@react-native/js-polyfills": "npm:0.88.2"
+    "@react-native/metro-babel-transformer": "npm:0.88.2"
     metro-config: "npm:^0.87.1"
     metro-runtime: "npm:^0.87.1"
-  checksum: 10c0/070e2f8ef26688a87bc67206cf4a989745e2afe63c475b6890dffed75ee76fa28f7d301b7fa1e7f56cfee1a2480cbb2a31450cb27666f98c338ef59f1d5a66c8
+  checksum: 10c0/7f65541de6339a912b71d71a72e8f9d6c9c087b9668bb86c43e7f51c0b4485ab96f5fd7927bee2c701e9a05d32bbb501649f01c597d1b312750b368b7e65d780
   languageName: node
   linkType: hard
 
@@ -3390,10 +3408,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@react-native/typescript-config@npm:0.88.1":
-  version: 0.88.1
-  resolution: "@react-native/typescript-config@npm:0.88.1"
-  checksum: 10c0/a15eb36861842dbe699ac282e8254304b3f1ae929d91f742aa9a2177438d29ebb9e95a3f7eddba64e6ac5550bb8bb0da6fab6b77e4ebe17561fcb9cf9c678c5b
+"@react-native/typescript-config@npm:0.88.2":
+  version: 0.88.2
+  resolution: "@react-native/typescript-config@npm:0.88.2"
+  checksum: 10c0/a50ff6a360498977e07e0d31f57d41ab5fe32717a5c30ad33e9248214ee0784e3c15b551efbb30f791d6f316f8c5cd6d423492534830361438c2850495ec98ce
   languageName: node
   linkType: hard
 
@@ -3414,9 +3432,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@react-navigation/core@npm:^7.25.0":
-  version: 7.25.0
-  resolution: "@react-navigation/core@npm:7.25.0"
+"@react-navigation/core@npm:^7.25.1":
+  version: 7.25.1
+  resolution: "@react-navigation/core@npm:7.25.1"
   dependencies:
     "@react-navigation/routers": "npm:^7.6.6"
     escape-string-regexp: "npm:^4.0.0"
@@ -3425,52 +3443,52 @@ __metadata:
     use-latest-callback: "npm:^0.2.4"
   peerDependencies:
     react: ">= 18.2.0"
-  checksum: 10c0/a24fb36ad3b28286e3ad1527772ab251ea5a074b05112b85806cfc41ed256ef5177f15b3c0c6443d612798c227bbf5a5a64658b9615cc651df75c20cc100ae41
+  checksum: 10c0/878008b6449c4fbbcf49567569d45cbfe46bede01273b785d5700be56ff81975e697b779edbae8864b21f3863c596aa013a6ac0b8fda180270dfe7987c64c5e7
   languageName: node
   linkType: hard
 
-"@react-navigation/elements@npm:2.9.46, @react-navigation/elements@npm:^2.9.46":
-  version: 2.9.46
-  resolution: "@react-navigation/elements@npm:2.9.46"
+"@react-navigation/elements@npm:2.9.47, @react-navigation/elements@npm:^2.9.47":
+  version: 2.9.47
+  resolution: "@react-navigation/elements@npm:2.9.47"
   dependencies:
     color: "npm:^4.2.3"
     use-latest-callback: "npm:^0.2.4"
     use-sync-external-store: "npm:^1.7.0"
   peerDependencies:
     "@react-native-masked-view/masked-view": ">= 0.2.0"
-    "@react-navigation/native": ^7.5.2
+    "@react-navigation/native": ^7.5.3
     react: ">= 18.2.0"
     react-native: "*"
     react-native-safe-area-context: ">= 4.0.0"
   peerDependenciesMeta:
     "@react-native-masked-view/masked-view":
       optional: true
-  checksum: 10c0/a43f48b92c9bf540d28c579c8f6e6926828428deb6cb71886613bb30a471cb8583a2ecb1efb70bfe56b4c97236fac1d9c78a052f5d9c1ad60150223a24346db2
+  checksum: 10c0/5ae435292d18c53e5f5c288691c3928b842fc440b72073e11bfb9361788ce1685bf6d23d1f97699c8bfca0e5bc5c897e4bac252ac3064c4d6af81b0238cf4f00
   languageName: node
   linkType: hard
 
-"@react-navigation/native-stack@npm:7.21.1":
-  version: 7.21.1
-  resolution: "@react-navigation/native-stack@npm:7.21.1"
+"@react-navigation/native-stack@npm:7.21.2":
+  version: 7.21.2
+  resolution: "@react-navigation/native-stack@npm:7.21.2"
   dependencies:
-    "@react-navigation/elements": "npm:^2.9.46"
+    "@react-navigation/elements": "npm:^2.9.47"
     color: "npm:^4.2.3"
     sf-symbols-typescript: "npm:^2.1.0"
   peerDependencies:
-    "@react-navigation/native": ^7.5.2
+    "@react-navigation/native": ^7.5.3
     react: ">= 18.2.0"
     react-native: "*"
     react-native-safe-area-context: ">= 4.0.0"
     react-native-screens: ">= 4.0.0"
-  checksum: 10c0/35cb040ad2bb23935c01094ccdb6b4d3245c9fbfa6d8561d3f8ce8aafe6f22e3d8c19bd3afa5b7425085d97716e48d139210c3d50a0b8c95dcadf91f9e15056e
+  checksum: 10c0/c892c672b05a9ef49e5796c5fe71d5e4ab1c0991fa56e97837a2f65914127a41b0dfa749db86a1d0846f419eaa3c2d8eb830c2f498c477f85ae6649c2edddca2
   languageName: node
   linkType: hard
 
-"@react-navigation/native@npm:7.5.2":
-  version: 7.5.2
-  resolution: "@react-navigation/native@npm:7.5.2"
+"@react-navigation/native@npm:7.5.3":
+  version: 7.5.3
+  resolution: "@react-navigation/native@npm:7.5.3"
   dependencies:
-    "@react-navigation/core": "npm:^7.25.0"
+    "@react-navigation/core": "npm:^7.25.1"
     escape-string-regexp: "npm:^4.0.0"
     fast-deep-equal: "npm:^3.1.3"
     nanoid: "npm:^3.3.20"
@@ -3479,7 +3497,7 @@ __metadata:
   peerDependencies:
     react: ">= 18.2.0"
     react-native: "*"
-  checksum: 10c0/03bc303926904093069d773de9a5fd378d2178f66787eb3f7b240dd30a18d2a7da22f3badfb7b1dda385601fa8fe91166ccd22d13e54803a6b640206c9418c82
+  checksum: 10c0/e43bdfff4ab2a46524c1d45eb72d8fb3ea2e2e4a803709928d62b9a085eb7138ffae2a2017e1e62bb2f6769ce87dc3d4f8a19967986d08c537bd24b2694bf608
   languageName: node
   linkType: hard
 
@@ -3492,21 +3510,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@react-navigation/stack@npm:7.12.2":
-  version: 7.12.2
-  resolution: "@react-navigation/stack@npm:7.12.2"
+"@react-navigation/stack@npm:7.12.3":
+  version: 7.12.3
+  resolution: "@react-navigation/stack@npm:7.12.3"
   dependencies:
-    "@react-navigation/elements": "npm:^2.9.46"
+    "@react-navigation/elements": "npm:^2.9.47"
     color: "npm:^4.2.3"
     use-latest-callback: "npm:^0.2.4"
   peerDependencies:
-    "@react-navigation/native": ^7.5.2
+    "@react-navigation/native": ^7.5.3
     react: ">= 18.2.0"
     react-native: "*"
     react-native-gesture-handler: ">= 2.0.0"
     react-native-safe-area-context: ">= 4.0.0"
     react-native-screens: ">= 4.0.0"
-  checksum: 10c0/f1f4548b847c8865e670b47b1753562155f33aa4bf678113bcba830f970650f90851f255eebc0fc35dd9322d31ff82d7e04ca957ef105b59da89c6b7784ee626
+  checksum: 10c0/7311c66b3c5ee468432a17e2bc2fa0f071505ca8fd405220e03da37a32816bfe636f7377383c784b79628e90a4d2b26faa0104a52d4185ac0f9acc6797e1efa7
   languageName: node
   linkType: hard
 
@@ -3922,25 +3940,25 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/query-core@npm:5.108.4":
-  version: 5.108.4
-  resolution: "@tanstack/query-core@npm:5.108.4"
-  checksum: 10c0/3ea20c613e0800b82ccee872a3946b8030156003b8cc15a9c6615b6ce1bd49e4c77935585353f7409a2168c52fc2c02f2d0b619637e77d4f0028f270fb64f17e
+"@tanstack/query-core@npm:5.108.6":
+  version: 5.108.6
+  resolution: "@tanstack/query-core@npm:5.108.6"
+  checksum: 10c0/5daf8b0b041c0abc37887a93f3e4ecaac02b3edad628ff35dfce25dda9a0dc7a8629181c49bd16df85b19ed4f6c178ad8c360f8b024ab0140a9c10083b8ec4d6
   languageName: node
   linkType: hard
 
-"@tanstack/react-query@npm:5.108.4":
-  version: 5.108.4
-  resolution: "@tanstack/react-query@npm:5.108.4"
+"@tanstack/react-query@npm:5.108.6":
+  version: 5.108.6
+  resolution: "@tanstack/react-query@npm:5.108.6"
   dependencies:
-    "@tanstack/query-core": "npm:5.108.4"
+    "@tanstack/query-core": "npm:5.108.6"
   peerDependencies:
     "@types/react": ^18 || ^19
     react: ^18 || ^19
   peerDependenciesMeta:
     "@types/react":
       optional: true
-  checksum: 10c0/63c2f6c4f99b0c023c26b4b851b25170c402d15001cb6d4c5821dd389a108ea7c1d7ffd91d8d833fde6d8ce011ef01a2dcd3f00a3b8a8870db4b933279a7756b
+  checksum: 10c0/588b6c20bca36b3a94489bfb40925ca2b41bcbc336601c2b36e4b7b6de7c7fdec69038e9c933fdc6483fa8331adb93136fe25db8ba4f05d4dfd9e5688ec2f96e
   languageName: node
   linkType: hard
 
@@ -6763,17 +6781,17 @@ __metadata:
     "@react-native-community/cli-platform-android": "npm:20.2.0"
     "@react-native-community/cli-platform-ios": "npm:20.2.0"
     "@react-native-masked-view/masked-view": "npm:0.3.2"
-    "@react-native/babel-preset": "npm:0.88.1"
-    "@react-native/eslint-config": "npm:0.88.1"
-    "@react-native/jest-preset": "npm:0.88.1"
-    "@react-native/metro-config": "npm:0.88.1"
-    "@react-native/typescript-config": "npm:0.88.1"
-    "@react-navigation/elements": "npm:2.9.46"
-    "@react-navigation/native": "npm:7.5.2"
-    "@react-navigation/native-stack": "npm:7.21.1"
-    "@react-navigation/stack": "npm:7.12.2"
+    "@react-native/babel-preset": "npm:0.88.2"
+    "@react-native/eslint-config": "npm:0.88.2"
+    "@react-native/jest-preset": "npm:0.88.2"
+    "@react-native/metro-config": "npm:0.88.2"
+    "@react-native/typescript-config": "npm:0.88.2"
+    "@react-navigation/elements": "npm:2.9.47"
+    "@react-navigation/native": "npm:7.5.3"
+    "@react-navigation/native-stack": "npm:7.21.2"
+    "@react-navigation/stack": "npm:7.12.3"
     "@rnx-kit/third-party-notices": "npm:3.0.4"
-    "@tanstack/react-query": "npm:5.108.4"
+    "@tanstack/react-query": "npm:5.108.6"
     "@types/jest": "npm:30.0.0"
     "@types/react": "npm:19.3.3"
     "@types/react-test-renderer": "npm:19.3.1"
@@ -6784,9 +6802,9 @@ __metadata:
     i18next: "npm:27.2.11"
     jest: "npm:30.5.2"
     js-sha256: "npm:1.1.0"
-    lint-staged: "npm:17.6.3"
-    orval: "npm:8.51.0"
-    prettier: "npm:3.10.1"
+    lint-staged: "npm:17.7.0"
+    orval: "npm:8.52.0"
+    prettier: "npm:3.10.2"
     react: "npm:19.3.1"
     react-i18next: "npm:18.0.3"
     react-native: "npm:0.88.1"
@@ -6796,7 +6814,7 @@ __metadata:
     react-native-nitro-image: "npm:0.15.2"
     react-native-nitro-modules: "npm:0.37.2"
     react-native-safe-area-context: "npm:5.11.1"
-    react-native-screens: "npm:4.30.1"
+    react-native-screens: "npm:4.31.0"
     react-native-svg: "npm:15.16.2"
     react-native-svg-transformer: "npm:1.5.3"
     react-native-vision-camera: "npm:5.2.5"
@@ -8879,9 +8897,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"lint-staged@npm:17.6.3":
-  version: 17.6.3
-  resolution: "lint-staged@npm:17.6.3"
+"lint-staged@npm:17.7.0":
+  version: 17.7.0
+  resolution: "lint-staged@npm:17.7.0"
   dependencies:
     picomatch: "npm:^4.0.7"
     string-argv: "npm:^0.4.0"
@@ -8892,7 +8910,7 @@ __metadata:
       optional: true
   bin:
     lint-staged: bin/lint-staged.js
-  checksum: 10c0/0e80bedea1aa080fbf57eaf82541201a1f181467fccf047f12b7245c082ac47bcc565adac9839f4fb3b0f19e0313b3b635b9cebbf83bd0ad74d7d58910ac020b
+  checksum: 10c0/dec222c7de410e3c5c365e95f2697406368a08184251cee59ba28ac9f0b7d52e35391a3083425f141da8402e85f3d12084cc4e0986a989545b84bc6c2f2c9434
   languageName: node
   linkType: hard
 
@@ -9865,25 +9883,25 @@ __metadata:
   languageName: node
   linkType: hard
 
-"orval@npm:8.51.0":
-  version: 8.51.0
-  resolution: "orval@npm:8.51.0"
+"orval@npm:8.52.0":
+  version: 8.52.0
+  resolution: "orval@npm:8.52.0"
   dependencies:
     "@commander-js/extra-typings": "npm:^15.0.0"
-    "@orval/angular": "npm:8.51.0"
-    "@orval/axios": "npm:8.51.0"
-    "@orval/core": "npm:8.51.0"
-    "@orval/effect": "npm:8.51.0"
-    "@orval/fetch": "npm:8.51.0"
-    "@orval/hono": "npm:8.51.0"
-    "@orval/mcp": "npm:8.51.0"
-    "@orval/mock": "npm:8.51.0"
-    "@orval/pinia-colada": "npm:8.51.0"
-    "@orval/query": "npm:8.51.0"
-    "@orval/solid-start": "npm:8.51.0"
-    "@orval/swr": "npm:8.51.0"
-    "@orval/valibot": "npm:8.51.0"
-    "@orval/zod": "npm:8.51.0"
+    "@orval/angular": "npm:8.52.0"
+    "@orval/axios": "npm:8.52.0"
+    "@orval/core": "npm:8.52.0"
+    "@orval/effect": "npm:8.52.0"
+    "@orval/fetch": "npm:8.52.0"
+    "@orval/hono": "npm:8.52.0"
+    "@orval/mcp": "npm:8.52.0"
+    "@orval/mock": "npm:8.52.0"
+    "@orval/pinia-colada": "npm:8.52.0"
+    "@orval/query": "npm:8.52.0"
+    "@orval/solid-start": "npm:8.52.0"
+    "@orval/swr": "npm:8.52.0"
+    "@orval/valibot": "npm:8.52.0"
+    "@orval/zod": "npm:8.52.0"
     "@scalar/json-magic": "npm:^0.16.1"
     "@scalar/openapi-parser": "npm:^0.29.15"
     "@scalar/openapi-types": "npm:0.9.8"
@@ -9908,7 +9926,7 @@ __metadata:
       optional: true
   bin:
     orval: dist/bin/orval.mjs
-  checksum: 10c0/ee7b63c7bf8fde682bc6a416cf862848bf33e807a70e4cae986631555dc1b036e3544c1f91b477575a347aa250f4a8922d372a51971d82bfdd43bc3ca5a2a871
+  checksum: 10c0/9f293e1ab6d34dec289f467af7cfaccb7d2108b267cbba93f35721377eefcf185fbe1a600c82f126526762638dbef965bb68804dc46e6fd1f2138d164aeaaf55
   languageName: node
   linkType: hard
 
@@ -10216,12 +10234,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prettier@npm:3.10.1":
-  version: 3.10.1
-  resolution: "prettier@npm:3.10.1"
+"prettier@npm:3.10.2":
+  version: 3.10.2
+  resolution: "prettier@npm:3.10.2"
   bin:
     prettier: bin/prettier.cjs
-  checksum: 10c0/e8c03ea575a30e15afa75a3700e94609050502980d7c906374aea4cf623eef4dce0816100126207e675cc1ed54b7dfce60f02dbee8d61ec27dc69ce5df6c3723
+  checksum: 10c0/827f6f739cf44e9fda5ac2da2cb7da16687c236d92faefa6a4b7d655a6785b5f9d73b319567c4ef8c4626778a8b6a773f2324731b8f1391db83fdb808034b1dc
   languageName: node
   linkType: hard
 
@@ -10472,16 +10490,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-screens@npm:4.30.1":
-  version: 4.30.1
-  resolution: "react-native-screens@npm:4.30.1"
+"react-native-screens@npm:4.31.0":
+  version: 4.31.0
+  resolution: "react-native-screens@npm:4.31.0"
   dependencies:
     react-freeze: "npm:^1.0.0"
     warn-once: "npm:^0.1.0"
   peerDependencies:
     react: "*"
     react-native: "*"
-  checksum: 10c0/e5ded425ece1819d56fa84dacffa30178a9b9af1e9350ae99f3b78a9cb21795886c6f74ca1fe1b89e7bb65a56733246c40bf57d5b470d9d7bbf10ad0fa117690
+  checksum: 10c0/ef07f465effe2317cc35ea7061a7e2a266f3c6adf06b294cb1c4cfdd1694c5a23a91a85f87fa985de7a57f0452b341c0b5b11ea91109d1ef7085d91bef131977
   languageName: node
   linkType: hard
 

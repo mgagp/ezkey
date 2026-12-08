@@ -73,7 +73,6 @@ class AuthAttemptServiceTtlTest {
             pendingService,
             respondService,
             waitService,
-            integrationRepository,
             createLock,
             Clock.systemUTC());
   }

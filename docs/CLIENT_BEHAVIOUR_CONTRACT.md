@@ -145,12 +145,12 @@ Rules 2.3–2.4:
 
 1. **MUST** treat HTTP **409** `auth-attempt-state-conflict` as final for that attempt: one
    “no longer active” (or equivalent) sentence, Back only, no Retry that sends another decision.
-   Covers not-found, still `PENDING`, terminal, cancelled, superseded, and non-owner signature
+   Covers not-found, still `PENDING`, terminal, cancelled, and non-owner signature
    cases per server catalog. **Basis: server (finality) / client invariant (no Retry)**
    (`AuthAttemptRespondService` state gates / conditional update). State machine: `NoLongerActive`.
    **Q8** (+ #844 m1).
 2. **MUST** treat HTTP **409** `auth-attempt-expired` as final (wall-clock expiry after ownership
-   proof; #895). Clients **MAY** use distinct “expired” copy; they **MUST NOT** offer a Retry that
+   proof; #895, including an attempt cancelled earlier and answered after `expiresAt`, #1706). Clients **MAY** use distinct “expired” copy; they **MUST NOT** offer a Retry that
    re-sends a decision for that id. **Basis: server (finality) / client invariant (no Retry)**.
    **Q8** amended by #895.
 3. Presentation note (not a separate protocol obligation): the server already collapses many

@@ -11,7 +11,7 @@ import java.io.Serial;
 
 /**
  * Thrown when an authentication attempt is in a state that does not allow the requested operation
- * (e.g. superseded, expired).
+ * (e.g. cancelled, expired).
  *
  * <p>Message text is for server logs only.
  */

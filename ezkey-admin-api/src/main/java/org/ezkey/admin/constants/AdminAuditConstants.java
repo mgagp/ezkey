@@ -63,7 +63,7 @@ public final class AdminAuditConstants {
   /** Audit action when /passwordless-wait completed and a bearer session was issued. */
   public static final String LOGIN_MFA_SESSION_ISSUED = "login_mfa_session_issued";
 
-  /** Audit action when the auth attempt expired before approval (including superseded). */
+  /** Audit action when the auth attempt expired before approval (including cancelled). */
   public static final String LOGIN_MFA_EXPIRED = "login_mfa_expired";
 
   /** Audit action when the device explicitly rejected the authentication request. */
@@ -101,6 +101,12 @@ public final class AdminAuditConstants {
    * the internal reason is in {@code error_message} only (#1586 A10).
    */
   public static final String LOGIN_REFUSED_BEFORE_MFA = "login_refused_before_mfa";
+
+  /**
+   * Audit action when {@code /login} of an eligible administrator is refused because the enrollment
+   * holds the maximum number of live attempts (ADR-0021, 409).
+   */
+  public static final String LOGIN_REFUSED_ATTEMPT_CAP = "login_refused_attempt_cap";
 
   /** Audit action for failed admin login (invalid credentials, etc.). */
   public static final String LOGIN_FAILURE = "login_failure";

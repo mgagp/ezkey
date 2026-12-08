@@ -211,14 +211,14 @@ describe('getTranslatedApiError', () => {
     const t = i18n.t.bind(i18n);
     const pending = new ApiError(409, {}, 'fallback detail', {
       type: `${EZKEY_PROBLEM_TYPE_BASE}/domain/auth-attempt-pending-exists`,
-      detail: 'A pending authentication attempt already exists for this enrollment.',
+      detail: 'This enrollment has reached its limit of pending authentication attempts.',
     });
     const cooldown = new ApiError(409, {}, 'fallback detail', {
       type: `${EZKEY_PROBLEM_TYPE_BASE}/domain/auth-attempt-creation-cooldown`,
       detail: 'Authentication attempt creation is temporarily suspended for this enrollment.',
     });
     expect(getTranslatedApiError(pending, t, 'generic')).toBe(
-      "Une demande attend déjà sur l'appareil. Acceptez-la ou refusez-la sur l'appareil, ou attendez qu'elle expire, puis réessayez.",
+      "Plusieurs demandes attendent déjà sur l'appareil. Attendez que l'une d'elles expire, puis réessayez.",
     );
     expect(getTranslatedApiError(cooldown, t, 'generic')).toBe(
       'Les nouvelles demandes sont suspendues quelques minutes après plusieurs demandes refusées ou codes erronés. Réessayez plus tard.',

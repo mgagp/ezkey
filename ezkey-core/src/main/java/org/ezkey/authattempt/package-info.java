@@ -20,8 +20,8 @@
  *       READ}).
  *   <li><b>Anti-replay:</b> device proof tokens must not be reusable (enforced via hashing and
  *       uniqueness checks).
- *   <li><b>Supersession:</b> when a newer attempt exists for the same enrollment, older attempts
- *       are treated as conceptually invalid/expired to prevent responding to stale requests.
+ *   <li><b>Coexistence:</b> attempts of one enrollment coexist up to a cap, each with a distinct
+ *       code; no create ends another attempt (ADR-0021).
  *   <li><b>Expiration:</b> attempts are time-bound and must not be claimable/respondable after
  *       {@code expiresAt}.
  * </ul>

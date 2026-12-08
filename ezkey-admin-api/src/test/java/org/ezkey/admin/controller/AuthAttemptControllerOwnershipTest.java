@@ -79,7 +79,8 @@ class AuthAttemptControllerOwnershipTest {
             enrollmentRepository,
             accessControlService,
             integrationRepository,
-            auditEntityFkResolver);
+            auditEntityFkResolver,
+            org.mockito.Mockito.mock(org.ezkey.authattempt.service.AuthAttemptCapAlert.class));
   }
 
   @AfterEach

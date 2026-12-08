@@ -365,7 +365,7 @@ public class GlobalExceptionHandler {
   }
 
   /**
-   * Live attempt already exists under the integration REFUSE policy.
+   * The enrollment holds the maximum number of live attempts (ADR-0021).
    *
    * @param ex refusal carrying the remaining attempt lifetime
    * @param request HTTP servlet request for path extraction

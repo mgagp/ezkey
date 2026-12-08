@@ -96,6 +96,35 @@ public class AlertService {
   @Transactional
   public Alert raiseOrTouch(
       AlertType alertType, AlertSeverity severity, String dedupeKey, String payload) {
+    Raise raise = upsertOpen(alertType, severity, dedupeKey, payload);
+    if (raise.created()) {
+      announceRaised(raise.alert());
+    }
+    return raise.alert();
+  }
+
+  /**
+   * Same upsert as {@link #raiseOrTouch}, without the audit entry of a new alert. The caller passes
+   * a returned alert to {@link #announceRaised} after this transaction has committed, so the audit
+   * write (its own transaction) never asks for a second connection while one is held (#1603).
+   *
+   * @param alertType type of the alert
+   * @param severity severity of the alert
+   * @param dedupeKey stable key of the condition
+   * @param payload JSON payload
+   * @return the alert when this call opened it, empty when an open one was touched
+   */
+  @Transactional
+  public Optional<Alert> raiseOrTouchUnannounced(
+      AlertType alertType, AlertSeverity severity, String dedupeKey, String payload) {
+    Raise raise = upsertOpen(alertType, severity, dedupeKey, payload);
+    return raise.created() ? Optional.of(raise.alert()) : Optional.empty();
+  }
+
+  private record Raise(Alert alert, boolean created) {}
+
+  private Raise upsertOpen(
+      AlertType alertType, AlertSeverity severity, String dedupeKey, String payload) {
     if (alertType == null || severity == null || dedupeKey == null || dedupeKey.isBlank()) {
       throw new IllegalArgumentException(
           "alertType, severity and a non-blank dedupeKey are required");
@@ -109,7 +138,7 @@ public class AlertService {
       Optional<Alert> existing =
           alertRepository.findByDedupeKeyAndStatus(dedupeKey, AlertStatus.OPEN);
       if (existing.isPresent()) {
-        return touch(existing.get(), now, payload);
+        return new Raise(touch(existing.get(), now, payload), false);
       }
       // No catch-and-reread: a unique violation would abort the transaction on PostgreSQL
       // (#1267). ON CONFLICT settles a concurrent first raise in SQL instead.
@@ -117,9 +146,7 @@ public class AlertService {
           alertRepository.insertOpenIfAbsent(
               alertType.name(), severity.name(), dedupeKey, payload, now);
       if (insertedId.isPresent()) {
-        Alert saved = alertRepository.findById(insertedId.get()).orElseThrow();
-        announceRaised(saved);
-        return saved;
+        return new Raise(alertRepository.findById(insertedId.get()).orElseThrow(), true);
       }
       logger.debug("Concurrent raise detected for dedupeKey={}, touching the open row", dedupeKey);
     }
@@ -136,7 +163,12 @@ public class AlertService {
     return alertRepository.save(alert);
   }
 
-  private void announceRaised(Alert saved) {
+  /**
+   * Writes the audit entry and log line of a newly opened alert.
+   *
+   * @param saved the alert just opened
+   */
+  public void announceRaised(Alert saved) {
     emitAuditEntry(EventType.ALERT_RAISED, saved, null, null);
     logger.info(
         "Alert raised: id={} type={} severity={} dedupeKey={}",

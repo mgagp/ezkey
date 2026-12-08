@@ -843,7 +843,7 @@ void main() {
       });
     });
 
-    group('cancel, supersede, expiry', () {
+    group('cancel, coexistence, expiry', () {
       test('cancel after claim -> state conflict', () async {
         final created = server.createAttempt(invitation.id);
         final attempt =
@@ -864,23 +864,24 @@ void main() {
         );
       });
 
-      test('newer attempt supersedes an older claimed one', () async {
-        server.createAttempt(invitation.id);
-        final older =
-            (await auth.checkPending(enrollment, server.lastChallenge))!;
-        final newer = server.createAttempt(invitation.id);
-        await expectLater(
-          auth.approve(enrollment, older),
-          _api(EzkeyProblemKind.authAttemptStateConflict),
-        );
-        expect(
-          (await auth.checkPending(
-            enrollment,
-            server.lastChallenge,
-          ))!.authAttemptId,
-          newer.id,
-        );
-      });
+      test(
+        'attempts coexist: a newer attempt does not end an older claimed one',
+        () async {
+          server.createAttempt(invitation.id);
+          final olderCode = server.lastChallenge;
+          final older = (await auth.checkPending(enrollment, olderCode))!;
+          final newer = server.createAttempt(invitation.id);
+          final outcome = await auth.approve(enrollment, older);
+          expect(outcome.result, AuthAttemptResult.approved);
+          expect(
+            (await auth.checkPending(
+              enrollment,
+              server.lastChallenge,
+            ))!.authAttemptId,
+            newer.id,
+          );
+        },
+      );
 
       test(
         'expired attempt -> auth-attempt-expired; local advisory bound',

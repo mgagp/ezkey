@@ -193,7 +193,7 @@ wait on the wording.
 The person checks for a pending request. The integration signature on that payload is missing or
 invalid, so the phone does not show it. There is no loaded attempt, so leaving does not send a
 refusal. The server row may stay `READ` until the attempt expires (default 120 seconds). Nothing
-else can approve it: approval needs the device signature. A newer attempt supersedes this one.
+else can approve it: approval needs the device signature. A newer attempt does not end this one: attempts coexist, each with its own code (ADR-0021).
 
 On the integrating application the countdown is still running. The person lets it finish or cancels
 there. The phone says, in plain words, that the request was not shown and will expire. It does not

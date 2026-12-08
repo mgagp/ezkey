@@ -51,12 +51,12 @@ class FakeAttempt {
   final int challenge;
   final DateTime expiresAt;
 
-  /// PENDING, READ, ACCEPTED, REJECTED, INVALID (wrong code / superseded), CANCELLED.
+  /// PENDING, READ, ACCEPTED, REJECTED, INVALID (wrong code), CANCELLED.
   String state = 'PENDING';
 }
 
 /// In-memory Auth API with real crypto, mirroring the server state machine (one-shot claim,
-/// supersede, cancel, TTL, challenge validation on approve only, device proof token replay).
+/// cancel, TTL, challenge validation on approve only, device proof token replay).
 ///
 /// Tamper hooks let tests prove the SDK fails closed on every signed answer.
 class FakeEzkeyServer {
@@ -129,18 +129,11 @@ class FakeEzkeyServer {
     if (authUrl != null) 'authUrl': authUrl,
   });
 
-  /// Integration API "create auth attempt". Supersedes older open attempts of the enrollment.
+  /// Integration API "create auth attempt". Attempts coexist: no create ends another one.
   FakeAttempt createAttempt(
     int enrollmentId, {
     Duration ttl = const Duration(seconds: 120),
   }) {
-    for (final open in attempts.values.where(
-      (a) =>
-          a.enrollmentId == enrollmentId &&
-          (a.state == 'PENDING' || a.state == 'READ'),
-    )) {
-      open.state = 'INVALID';
-    }
     final id = _nextAttemptId++;
     final attempt = FakeAttempt(
       id: id,
