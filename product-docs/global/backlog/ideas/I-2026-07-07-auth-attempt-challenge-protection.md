@@ -3,28 +3,26 @@
 ## Metadata
 
 - **ID:** `I-2026-07-07-auth-attempt-challenge-protection`
-- **Status:** `done` (disputed, see the 2026-12-08 note below)
+- **Status:** `archived` (not implemented)
 - **Priority:** `P1`
 - **Created at:** `2026-07-07`
-- **Updated at:** `2026-11-30`
-- **Last reviewed at:** `2026-11-30`
+- **Updated at:** `2026-12-08`
+- **Last reviewed at:** `2026-12-08`
+- **Archived at:** `2026-12-08`
 - **Progression markers:** `P1-alpha-stability`, `P2-security-readiness`
 - **Component tags:** `ezkey-core`, `ezkey-auth-api`
 - **Lane:** `B`
 - **Captured by:** `GitHub Copilot`
 - **GitHub issue:** 
 
-## Note (2026-12-08, #1653)
+## Archived (2026-12-08)
 
-- **Not implemented:** no code on `main` clears `auth_attempt_challenge` when an attempt reaches a
-  final status, and the requirement-source column was never added. The 2026-11-30 canon sync that
-  said otherwise was wrong. Reopen or archive: owner decision.
-- **The code has a second role since
-  [ADR-0021](../../architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist):**
-  while an attempt is live, the code also selects it. Any future cleanup applies to final statuses
-  only. The Admin API sign-in wait still compares the stored code.
-- Related: [`I-2026-10-21-inverted-challenge-code-mode`](I-2026-10-21-inverted-challenge-code-mode.md)
-  (archived: codes travel in one direction only).
+**Not implemented** (Marc, #1653): a 2-digit code of a finished attempt is of no use to an attacker,
+so no cleanup code is added. Nothing on `main` clears `auth_attempt_challenge`; the 2026-11-30 canon
+sync that marked this idea `done` was wrong. While an attempt is live, the code also selects it
+([ADR-0021](../../architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist)).
+Related: [`I-2026-10-21-inverted-challenge-code-mode`](I-2026-10-21-inverted-challenge-code-mode.md).
+The text below is kept as the historical record.
 
 ## Intent
 
@@ -60,7 +58,7 @@ Implement a pragmatic protection strategy for the `auth_attempt_challenge` field
 
 ## Promotion notes
 
-Ready for implementation. See `TB-2026-07-07-auth-attempt-challenge-protection-phase-b` for Phase B execution slice.
+Archived before implementation, with its Phase B slice `TB-2026-07-07-auth-attempt-challenge-protection-phase-b`.
 
 ## Links
 

@@ -117,27 +117,6 @@ client.admin().createIntegration(
 });
 ```
 
-## Complete Integration Example
-
-The SDK includes a comprehensive demo application that showcases the complete Ezkey integration workflow:
-
-```bash
-# Build first
-./build.sh
-
-# Run the demo
-node dist/demo/demo.js
-```
-
-The demo demonstrates:
-
-1. **Creating an Integration** - Set up a new application integration
-2. **Creating an Enrollment** - Generate enrollment for a user device
-3. **Binding & Verifying** - Complete device enrollment process
-4. **Creating Auth Attempt** - Request user authentication
-5. **Checking Pending** - Poll for pending authentication requests
-6. **Accepting/Denying** - Handle authentication responses
-
 ## API Reference
 
 ### EzkeyClient
@@ -252,29 +231,6 @@ try {
 ```
 
 ## Security Considerations
-
-### Cryptographic Operations
-
-The demo application includes examples of:
-- RSA key pair generation using Node.js crypto module
-- Digital signature creation and verification
-- Base64 encoding for key transport
-
-```typescript
-import * as crypto from 'crypto';
-
-// Generate device key pair
-const deviceKeys = crypto.generateKeyPairSync('rsa', {
-  modulusLength: 2048,
-  publicKeyEncoding: { type: 'spki', format: 'pem' },
-  privateKeyEncoding: { type: 'pkcs8', format: 'pem' }
-});
-
-// Sign data
-const sign = crypto.createSign('SHA256');
-sign.update(data, 'utf8');
-const signature = sign.sign(privateKey, 'base64');
-```
 
 ### Production Recommendations
 
