@@ -9,7 +9,7 @@ published_html_en: /technical-trace-ezkey-enrollment-authentication.html
 published_html_fr: /fr/technical-trace-ezkey-enrollment-authentication.html
 published_date: 2026-10-05
 html_amended_post_publish: true
-source_of_truth: html
+source_of_truth: draft     # ahead of the HTML until the trace is regenerated (#1654)
 ---
 
 # A technical trace of one complete Ezkey flow
@@ -55,13 +55,14 @@ The scenario is intentionally plain.
 
 An authenticated operator uses the **Admin API** to create an enrollment tied to one integration. A simulated device then performs **bind**, **verify**, **pending**, and **respond** against the **Auth API**, with the **Crypto API** used only as a lab oracle to rebuild canonical strings and verify signatures.
 
-The use case is equally simple: **a user approves access to an integration**. No business-heavy message, no payment approval, no extra storytelling layer. The point is to let the protocol speak for itself.
+The use case is equally simple: **a user approves access to an integration**. No extra storytelling layer. The point is to let the protocol speak for itself.
+
+The sign-in screen shows a code, and the person types it on the device before the device asks the server anything: the code selects the attempt. The run also opens a second attempt for the same enrollment, to show that it does not replace the first.
 
 Not shown here:
 
 - the bootstrap of the administrative passwordless login;
 - the `deny` branch;
-- a `challengeRequired=true` branch;
 - or an integration-API-key-led issuance posture.
 
 ## Why publish the secrets at all?

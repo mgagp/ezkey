@@ -244,6 +244,28 @@
             .nav-top, footer.doc-footer, .doc-link-sibling { display: none; }
             article { box-shadow: none; border-radius: 0; }
         }
+        .amendment-note {
+            margin: 0 0 24px;
+            padding: 16px 18px;
+            background: #fffbf0;
+            border-left: 4px solid #e0a83a;
+            border-radius: 10px;
+            font-size: 0.95rem;
+        }
+
+        .amendment-note p,
+        .amendment-note ul {
+            margin-bottom: 10px;
+        }
+
+        .amendment-note > :last-child {
+            margin-bottom: 0;
+        }
+
+        .amendment-note code {
+            overflow-wrap: anywhere;
+        }
+
     </style>
 </head>
 <body>
@@ -261,6 +283,15 @@
                 <p class="label">Vue d’ensemble</p>
                 <h1>Ezkey en un coup d’œil — zone de confiance, mobile et flux essentiels</h1>
             </header>
+
+            <aside class="amendment-note" aria-label="Mise à jour">
+                <p><strong>Mise à jour, décembre 2026.</strong> L’article ci-dessous est conservé tel que publié à l’origine (avril 2026). Deux points sur l’authentification doivent être corrigés (<a href="https://github.com/mgagp/ezkey/issues/1646" rel="noopener noreferrer">#1646</a>).</p>
+                <ul>
+                    <li><strong>Le serveur ne notifie pas le téléphone.</strong> Ezkey n’envoie aucune notification push : c’est le téléphone qui interroge le serveur, lorsque vous le lui demandez.</li>
+                    <li><strong>Vous saisissez maintenant un code d’abord.</strong> L’écran de connexion affiche un code ; vous le saisissez sur le téléphone, <code>pending</code> retourne la tentative qui le détient, et <code>respond</code> envoie votre décision signée. Les tentatives ne se remplacent plus.</li>
+                </ul>
+                <p>Ce code n’est pas un mot de passe à usage unique et ne prouve rien à lui seul : il désigne la tentative lancée sur l’écran devant vous. La preuve reste la signature faite avec la clé de votre appareil. Un code mal saisi, ou réutilisé après l’expiration de votre propre tentative, peut sélectionner la tentative en attente de quelqu’un d’autre : comparez le code affiché sur la demande avec votre écran de connexion avant d’approuver. Le code n’arrête pas un proxy d’hameçonnage en temps réel.</p>
+            </aside>
 
             <h2>Mise en contexte</h2>
             <p>Ezkey est une plateforme MFA cryptographique <strong>open source</strong>, pensée pour les équipes qui veulent une authentification forte <strong>sans la réduire à une histoire de navigateur ni à l’empilement de protocoles généralistes complexes</strong>. La proposition est volontairement <strong>backend-first</strong> : la confiance repose sur des APIs claires, un état serveur explicite et une <strong>continuité cryptographique</strong> entre les acteurs — avec un mobile qui participe à la chaîne de manière <strong>concrète et vérifiable</strong>.</p>

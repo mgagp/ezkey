@@ -224,7 +224,7 @@
     </div>
 
     <article>
-        <div class="doc-meta">Last updated: November 18, 2026</div>
+        <div class="doc-meta">Last updated: December 8, 2026</div>
 
         <div class="hero-title">
             <div class="label">Legal</div>
@@ -331,12 +331,9 @@
                 This value is stored through the device&rsquo;s secure credential storage rather
                 than in the app&rsquo;s ordinary enrollment metadata store.</li>
             <li><strong>Pending authentication state</strong> &mdash; Temporary data held in memory
-                while you are responding to an authentication challenge. This may include
-                contextual information provided by your organization&rsquo;s backend about the
-                action to approve (e.g. a title such as &ldquo;Document Signature Request&rdquo;
-                and a message describing the specific action). This data originates from your
-                organization, not from the Ezkey project, and is not retained after the session
-                completes.</li>
+                while you are responding to an authentication request: the code you typed, and the
+                request identifier, proof token, and signature received from your
+                organization&rsquo;s backend. It is not retained after the session completes.</li>
         </ul>
         <p>
             <strong>Uninstalling the app removes all of the above data from your device.</strong>
@@ -357,21 +354,21 @@
                 private key, and a device security capability label indicating the hardware
                 protection tier of the key storage (e.g. <code>STANDARD</code> or
                 <code>STRONG</code>), as reported by the device.</li>
-            <li><strong>During each authentication poll:</strong> a stable enrollment
-                identifier, the enrollment proof token associated with that enrollment, and a
-                freshly generated signed one-time device proof token &mdash; together identifying
-                the enrollment and proving device participation for that specific request.</li>
-            <li><strong>When approving or denying:</strong> the decision (approved or denied)
-                and a cryptographic signature over it. No personal or contextual data originates
-                from the device.</li>
+            <li><strong>Each time you check for a request:</strong> a stable enrollment
+                identifier, the enrollment proof token associated with that enrollment, the code
+                you typed from the sign-in screen, and a freshly generated one-time device proof
+                token with a signature over that token and the code &mdash; together identifying
+                the enrollment, selecting the request, and proving device participation.</li>
+            <li><strong>When approving or denying:</strong> the request identifier, the decision
+                (approved or denied), a cryptographic signature over it and, when approving, the
+                same code.</li>
         </ul>
         <p>
-            The app also <strong>receives</strong> data from that backend. When a contextual
-            approval request is initiated, the pending response may include a title and message
-            describing the action to approve (for example: &ldquo;Document Signature Request
-            &mdash; Please approve the signing of the NDA with partner Acme Corp.&rdquo;). This
-            data originates from the backend operator, is displayed to you after the app verifies
-            its cryptographic signature, and is not stored beyond the authentication session.
+            The app also <strong>receives</strong> data from that backend: for the request that
+            holds your code, an identifier and a proof token signed by the integration; after your
+            decision, a signed result with a short status message. The app verifies these
+            signatures before relying on them and does not store this data beyond the
+            authentication session.
         </p>
         <p>
             For a <strong>third-party self-hosted</strong> backend, the Ezkey project does not
@@ -528,6 +525,12 @@
                 </tr>
             </thead>
             <tbody>
+                <tr>
+                    <td>December 8, 2026</td>
+                    <td>Authentication protocol update: the code typed on the device is sent to the
+                        backend to select the request; contextual approval titles and messages no
+                        longer exist.</td>
+                </tr>
                 <tr>
                     <td>September 23, 2026</td>
                     <td>Community instance (ezkey.online) disclosure; public MIT repository;

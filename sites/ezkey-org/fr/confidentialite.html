@@ -224,7 +224,7 @@
     </div>
 
     <article>
-        <div class="doc-meta">Dernière mise à jour&nbsp;: 18 novembre 2026</div>
+        <div class="doc-meta">Dernière mise à jour&nbsp;: 8 décembre 2026</div>
 
         <div class="hero-title">
             <div class="label">Légal</div>
@@ -346,13 +346,11 @@
                 stockage sécurisé des identifiants de l&rsquo;appareil plutôt que dans le magasin
                 ordinaire de métadonnées d&rsquo;inscription de l&rsquo;application.</li>
             <li><strong>État d&rsquo;authentification en attente</strong> &mdash; Données
-                temporaires conservées en mémoire pendant que vous répondez à un défi
-                d&rsquo;authentification. Cela peut inclure des informations contextuelles
-                fournies par le serveur de votre organisation sur l&rsquo;action à approuver
-                (p.&nbsp;ex. un titre tel que &laquo;&nbsp;Demande de signature de document&nbsp;&raquo;
-                et un message décrivant l&rsquo;action spécifique). Ces données proviennent de
-                votre organisation, non du projet Ezkey, et ne sont pas conservées après la fin
-                de la session.</li>
+                temporaires conservées en mémoire pendant que vous répondez à une demande
+                d&rsquo;authentification&nbsp;: le code que vous avez saisi, ainsi que
+                l&rsquo;identifiant de la demande, le jeton de preuve et la signature reçus du
+                serveur de votre organisation. Elles ne sont pas conservées après la fin de la
+                session.</li>
         </ul>
         <p>
             <strong>La désinstallation de l&rsquo;application supprime toutes les données
@@ -376,24 +374,23 @@
                 protection matérielle indiquant le niveau de sécurité du stockage de la clé
                 (p.&nbsp;ex. <code>STANDARD</code> ou <code>STRONG</code>), telle que rapportée
                 par l&rsquo;appareil.</li>
-            <li><strong>Lors de chaque sondage d&rsquo;authentification&nbsp;:</strong> un
+            <li><strong>Chaque fois que vous vérifiez s&rsquo;il y a une demande&nbsp;:</strong> un
                 identifiant d&rsquo;inscription stable, le jeton de preuve d&rsquo;inscription
-                associé à cette inscription, et un jeton de preuve d&rsquo;appareil signé unique
-                généré à la volée &mdash; identifiant conjointement l&rsquo;inscription et
-                attestant la participation de l&rsquo;appareil pour cette requête spécifique.</li>
-            <li><strong>Lors de l&rsquo;approbation ou du refus&nbsp;:</strong> la décision
-                (approuvé ou refusé) et une signature cryptographique sur celle-ci. Aucune donnée
-                personnelle ni contextuelle ne provient de l&rsquo;appareil.</li>
+                associé à cette inscription, le code que vous avez saisi depuis l&rsquo;écran de
+                connexion, et un jeton de preuve d&rsquo;appareil unique généré à la volée avec une
+                signature sur ce jeton et le code &mdash; identifiant l&rsquo;inscription,
+                sélectionnant la demande et attestant la participation de l&rsquo;appareil.</li>
+            <li><strong>Lors de l&rsquo;approbation ou du refus&nbsp;:</strong> l&rsquo;identifiant
+                de la demande, la décision (approuvé ou refusé), une signature cryptographique sur
+                celle-ci et, lors d&rsquo;une approbation, le même code.</li>
         </ul>
         <p>
-            L&rsquo;application <strong>reçoit</strong> également des données de ce backend.
-            Lorsqu&rsquo;une demande d&rsquo;approbation contextuelle est initiée, la réponse
-            peut inclure un titre et un message décrivant l&rsquo;action à approuver (par
-            exemple&nbsp;: &laquo;&nbsp;Demande de signature de document &mdash; Veuillez
-            approuver la signature du NDA avec le partenaire Acme Corp.&nbsp;&raquo;). Ces
-            données proviennent de l&rsquo;opérateur du backend, sont affichées après
-            vérification de leur signature cryptographique par l&rsquo;application, et ne sont
-            pas conservées au-delà de la session d&rsquo;authentification.
+            L&rsquo;application <strong>reçoit</strong> également des données de ce backend&nbsp;:
+            pour la demande qui détient votre code, un identifiant et un jeton de preuve signé par
+            l&rsquo;intégration&nbsp;; après votre décision, un résultat signé accompagné
+            d&rsquo;un court message d&rsquo;état. L&rsquo;application vérifie ces signatures avant
+            de s&rsquo;y fier et ne conserve pas ces données au-delà de la session
+            d&rsquo;authentification.
         </p>
         <p>
             Pour un backend <strong>auto-hébergé par un tiers</strong>, le projet Ezkey ne reçoit
@@ -564,6 +561,13 @@
                 </tr>
             </thead>
             <tbody>
+                <tr>
+                    <td>8 décembre 2026</td>
+                    <td>Mise à jour du protocole d&rsquo;authentification&nbsp;: le code saisi sur
+                        l&rsquo;appareil est transmis au serveur pour sélectionner la demande&nbsp;;
+                        les titres et messages d&rsquo;approbation contextuelle n&rsquo;existent
+                        plus.</td>
+                </tr>
                 <tr>
                     <td>23 septembre 2026</td>
                     <td>Divulgation de l&rsquo;instance communautaire (ezkey.online)&nbsp;; dépôt MIT

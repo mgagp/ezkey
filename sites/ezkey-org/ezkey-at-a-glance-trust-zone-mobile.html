@@ -244,6 +244,28 @@
             .nav-top, footer.doc-footer, .doc-link-sibling { display: none; }
             article { box-shadow: none; border-radius: 0; }
         }
+        .amendment-note {
+            margin: 0 0 24px;
+            padding: 16px 18px;
+            background: #fffbf0;
+            border-left: 4px solid #e0a83a;
+            border-radius: 10px;
+            font-size: 0.95rem;
+        }
+
+        .amendment-note p,
+        .amendment-note ul {
+            margin-bottom: 10px;
+        }
+
+        .amendment-note > :last-child {
+            margin-bottom: 0;
+        }
+
+        .amendment-note code {
+            overflow-wrap: anywhere;
+        }
+
     </style>
 </head>
 <body>
@@ -260,6 +282,15 @@
                 <p class="label">Overview</p>
                 <h1>Ezkey at a glance — trust zone, mobile, and core flows</h1>
             </header>
+
+            <aside class="amendment-note" aria-label="Update">
+                <p><strong>Update, December 2026.</strong> The article below is kept as first published (April 2026). Two points about authentication need correcting (<a href="https://github.com/mgagp/ezkey/issues/1646" rel="noopener noreferrer">#1646</a>).</p>
+                <ul>
+                    <li><strong>The server does not notify the phone.</strong> Ezkey sends no push notification: the phone asks the server, when you tell it to.</li>
+                    <li><strong>You now type a code first.</strong> The sign-in screen shows a code; you type it on the phone, <code>pending</code> returns the attempt that holds it, and <code>respond</code> sends your signed decision. Attempts no longer replace one another.</li>
+                </ul>
+                <p>That code is not a one-time password and proves nothing on its own: it picks the attempt started on the screen in front of you. The proof is still the signature made with the key on your device. A mistyped code, or one reused after your own attempt expired, can select someone else’s waiting attempt: compare the code shown on the request with your sign-in screen before approving. The code does not stop a real-time phishing proxy.</p>
+            </aside>
 
             <h2>Context</h2>
             <p>Ezkey is an <strong>open-source</strong> cryptographic MFA platform for teams that want strong authentication <strong>without reducing it to a browser-centric story or a stack of complex, general-purpose protocols</strong>. The product is deliberately <strong>backend-first</strong>: trust rests on clear APIs, explicit server-side state, and <strong>cryptographic continuity</strong> across participants — with a mobile client that joins the chain in a <strong>concrete, verifiable</strong> way.</p>

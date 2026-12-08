@@ -362,7 +362,7 @@
                 <li><a class="step-link" href="#step-3">Create an API key for it</a><span class="step-desc">Keep the id and secret outside the browser.</span></li>
                 <li><a class="step-link" href="#step-4">Enroll the phone</a><span class="step-desc">QR scan plus six-digit challenge; User ID = the username you will sign in with.</span></li>
                 <li><a class="step-link" href="#step-5">Run Demo Login with your API key</a><span class="step-desc">Your application's back end, on your computer.</span></li>
-                <li><a class="step-link" href="#step-6">Sign in and approve on the phone</a><span class="step-desc">Pick the 2-digit code on the phone, approve within the countdown.</span></li>
+                <li><a class="step-link" href="#step-6">Sign in and approve on the phone</a><span class="step-desc">Type the 2-digit code on the phone, then approve within the countdown.</span></li>
                 <li><a class="step-link" href="#step-7">Session established</a><span class="step-desc">Demo Login shows a signed-in page: the full path worked.</span></li>
             </ol>
 
@@ -380,6 +380,7 @@
                 <li>Enter the <strong>activation code</strong> you received.</li>
                 <li>Follow the flow to associate the phone: scan the QR with the Ezkey mobile app or the Demo Device (<code>localhost:3080</code>) and complete the on-screen steps.</li>
             </ol>
+            <p>Every later Admin UI sign-in shows a code: type it on the phone first, as in <a href="#step-6">step 6</a>.</p>
             <figure class="guide-figure">
                 <img src="/community-guided-tour/community-tour-01-admin-login-activation.webp" alt="Admin UI: sign-in screen with activation code and QR region for the mobile app" width="960" height="540" loading="lazy" decoding="async">
                 <figcaption>Sign-in with activation code and QR flow to associate the mobile app.</figcaption>
@@ -428,7 +429,11 @@ docker compose -f ezkey-demo-login/docker-compose.yml exec demo-login \
 
             <h2 id="step-6" class="step-h"><span class="step-num">6</span>Sign in and approve on the phone</h2>
             <p>Enter the username (the User ID value, not the Name) and choose <strong>Sign in with Ezkey</strong>.</p>
-            <p>Demo Login shows a 2-digit code and a countdown. On the mobile app or Demo Device, open the pending request, enter that same code, then approve before the countdown ends.</p>
+            <p>Demo Login shows a 2-digit code and a countdown. The phone receives no notification: you type the code, and the code finds your request.</p>
+            <ol>
+                <li>In the mobile app, open the enrollment, choose <strong>Check pending</strong>, type the code, then <strong>Continue</strong>. On the Demo Device, type the code under <strong>Code shown on the sign-in screen</strong>, then choose <strong>Check for Authentication Requests</strong>.</li>
+                <li>Check that the code on the request is the one on your screen, then <strong>Approve</strong> before the countdown ends.</li>
+            </ol>
             <figure class="guide-figure">
                 <img src="/community-guided-tour/community-tour-06-demo-login-waiting.webp" alt="Demo Login: waiting screen with the 2-digit code and the countdown" width="960" height="540" loading="lazy" decoding="async">
                 <figcaption>Demo Login waiting for the approval on the phone.</figcaption>

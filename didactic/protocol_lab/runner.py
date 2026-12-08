@@ -100,7 +100,9 @@ def run_scenario(
       "crypto.enrollment_instance_info_payload",
       "crypto.enrollment_instance_info_verify",
       "admin.auth_attempt_create",
+      "admin.auth_attempt_create_second",
       "crypto.device_proof_token",
+      "crypto.pending_request_payload",
       "crypto.device_proof_token_sign",
       "mobile.auth_pending",
       "crypto.pending_payload",
@@ -303,6 +305,15 @@ def run_scenario(
   )
   ledger.save_state()
 
+  # A second attempt for the same enrollment: it does not replace the first, and holds another
+  # code (#1652). The pull below must still return the first one. It is left to expire.
+  aa2 = admin_client.request("POST", "/api/v1/auth-attempts", json_body=aa_body)
+  ledger.emit(_http_step("admin.auth_attempt_create_second", "admin", aa2))
+  _require_ok(aa2.status_code, "admin.auth_attempt_create_second", allowed=[201])
+  assert isinstance(aa2.response_body, dict)
+  if int(aa2.response_body["authAttemptChallenge"]) == challenge_response:
+    raise RuntimeError("admin.auth_attempt_create_second: same code as the live first attempt")
+
   pt, pt_hr = crypto.get_json("/api/v1/crypto/prooftoken")
   ledger.emit(_crypto_http_step("crypto.device_proof_token", pt_hr))
   _require_ok(pt_hr.status_code, "crypto.device_proof_token")
@@ -338,6 +349,8 @@ def run_scenario(
     )
   _require_ok(pr.status_code, "mobile.auth_pending", allowed=[200])
   assert isinstance(pr.response_body, dict)
+  if int(pr.response_body["authAttemptId"]) != auth_attempt_id:
+    raise RuntimeError("mobile.auth_pending: the code did not select the attempt that holds it")
   auth_proof = pr.response_body["authAttemptProofToken"]
   pending_signed = pr.response_body["authAttemptProofTokenSignedByIntegration"]
 
