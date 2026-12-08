@@ -135,7 +135,7 @@ Allow the user to explicitly check whether the backend has a pending authenticat
 ### Postconditions
 
 - If a pending attempt exists, it is displayed on the Pending Auth screen.
-- If not, a friendly "no pending" state is shown.
+- If no live attempt holds the typed code (`204`), the app says so and stays on Enrollment Detail.
 
 ### Nominal Flow
 
@@ -172,7 +172,7 @@ Allow the user to explicitly check whether the backend has a pending authenticat
 ### Acceptance Criteria
 
 - No background polling.
-- The request body is always signed by the device with a fresh signature.
+- Every pull is signed by the device over `deviceProofToken\|code`. A token is not reused once a request is claimed; after a `204` it may be resent ([`ENDPOINT.md`](../../../docs/ENDPOINT.md) § Retrieve pending request).
 - Integration-signed `authAttemptProofToken` is verified before showing the attempt.
 
 ### Related Documents
@@ -215,7 +215,8 @@ Allow the user to approve or deny a pending authentication attempt, producing a 
 
 | Decision | Condition | Branch |
 |----------|-----------|--------|
-| Result value | `APPROVED`, `DENIED`, `FAILED`, `EXPIRED` | Display appropriate UI state. |
+| Result value (`200`) | `APPROVED`, `DENIED`, `FAILED` | Display appropriate UI state. |
+| Expired | `409` problem `auth-attempt-expired` (RFC 9457), not a result value | Say that the request expired. |
 
 ### Exception Paths
 

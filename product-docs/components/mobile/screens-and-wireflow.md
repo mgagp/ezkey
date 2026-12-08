@@ -14,7 +14,7 @@ flowchart LR
     home --> enrollmentDetail[Enrollment Detail]
     home --> settings[Settings]
     enrollmentDetail -->|code typed| pending[Pending Auth]
-    pending --> respondResult[Respond Result]
+    pending -->|approve or deny| enrollmentDetail
     enrollmentWizard --> home
 ```
 
@@ -53,9 +53,11 @@ flowchart LR
 
 ### Respond Result
 
+Not a separate screen: Enrollment Detail shows it as the latest response.
+
 - **Primary actor.** End user.
 - **Purpose.** Present the integration-signed outcome returned by the Auth API, with explicit fail-closed behavior on signature mismatch.
-- **Primary actions.** Return to Home.
+- **Primary actions.** None; after responding, the user is back on Enrollment Detail.
 - **Displayed data.** Integration-signed result string; no speculative success.
 
 ### Settings
@@ -68,7 +70,7 @@ flowchart LR
 
 - **QR-first with manual fallback.** Enrollment always offers a scan affordance; manual entry is reachable from the same flow.
 - **Explicit pending check.** The user must tap to check; no automatic surface of authentication requests.
-- **Integration-signed outcome.** The Respond Result screen never claims success without a verified integration signature.
+- **Integration-signed outcome.** The latest response never claims success without a verified integration signature.
 - **Code before the pull.** The code is typed once, on Enrollment Detail; it selects the request.
 
 ## Accessibility and Internationalization

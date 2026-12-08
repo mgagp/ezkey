@@ -139,7 +139,7 @@ Translate pending and respond DTOs between the Auth API and the mobile UI, produ
 
 | Response field | UI state | Notes |
 |----------------|----------|-------|
-| `authAttemptResult` | outcome display | `APPROVED`, `DENIED`, `FAILED`, `EXPIRED`. |
+| `authAttemptResult` | outcome display | `APPROVED`, `DENIED`, `FAILED`. |
 | `authAttemptMessage` | human hint | Not used for branching. |
 | `authAttemptProofTokenResultSignedByIntegration` | verification input | Fail-closed on signature mismatch. |
 
@@ -160,7 +160,7 @@ Translate pending and respond DTOs between the Auth API and the mobile UI, produ
 
 ### Error Mapping
 
-- RFC 9457 Problem Details for 4xx/5xx.
+- RFC 9457 Problem Details for 4xx/5xx. Expiry on respond is the `409` problem `auth-attempt-expired`.
 - Business-level `FAILED` inside a 200 body is not an error at the HTTP level; the UI treats it as a structured failure and does not retry.
 
 ### Related Documents
