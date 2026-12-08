@@ -146,7 +146,7 @@ exposes the single primary action `Check pending`, which opens the code step. Vo
 | Meta lines | Created and last verification timestamps | Persisted enrollment timestamps |
 | Server zone | Custom Auth API URL when present | Persisted `authUrl` |
 | Primary button | `Check pending`, then an inline code step (2 to 6 digits, number pad, `Continue`, `Cancel`) | Static action, user input (code kept in component state only) |
-| Latest response card | Most recent verified local response summary for this enrollment, when available | Volatile local UI state |
+| Latest response card | Most recent verified local response summary for this enrollment, when available; hidden while the code step is open | Volatile local UI state |
 
 | User action | Effect | Next state/navigation |
 | --- | --- | --- |

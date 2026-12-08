@@ -10,10 +10,22 @@
  * @since 2025
  */
 
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
-import {ActivityIndicator, Alert, Button, Text, TextInput, TouchableOpacity, View} from 'react-native';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Button,
+  Keyboard,
+  Platform,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useTranslation} from 'react-i18next';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {formatDateTime} from '../../utils/formatDateTime';
 import {
   useDeleteEnrollment,
@@ -45,6 +57,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'EnrollmentDetail'>;
 export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => {
   const styles = useStyles();
   const {t, i18n} = useTranslation();
+  const insets = useSafeAreaInsets();
   const {enrollmentId} = route.params;
   const {data, isLoading} = useEnrollments();
   const deleteEnrollment = useDeleteEnrollment();
@@ -59,6 +72,8 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
   // the attempt. Kept in component state only, then in navigation params; never stored.
   const [isEnteringCode, setIsEnteringCode] = useState(false);
   const [codeInput, setCodeInput] = useState('');
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const layout = useRef({viewport: 0, content: 0, panelTop: 0, inputTop: 0});
   const codeReady = /^[1-9][0-9]{1,5}$/.test(codeInput);
   const [inlineFeedback, setInlineFeedback] = useState<string | undefined>();
   // Set when the last pending check got auth-attempt-binding-failed: the server no longer accepts
@@ -115,6 +130,24 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
       navigation.setOptions({title: identity.navTitle});
     }
   }, [identity, navigation]);
+
+  // The iOS number pad has no dismiss key and covers Continue on a small screen: scroll the code
+  // panel, last on the screen while open, above the keyboard. With large text the panel does not
+  // fit: stop at the input so the typed digits stay visible.
+  useEffect(() => {
+    if (!isEnteringCode) {
+      return undefined;
+    }
+    const subscription = Keyboard.addListener('keyboardDidShow', event => {
+      const {viewport, content, panelTop, inputTop} = layout.current;
+      // iOS draws the keyboard over the view. On Android, Back closes it, so nothing is added.
+      const covered = Platform.OS === 'ios' ? event.endCoordinates.height : 0;
+      const end = content - viewport + covered;
+      const y = Math.max(0, Math.min(end, panelTop + inputTop - 12));
+      scrollRef.current?.scrollTo({y, animated: true});
+    });
+    return () => subscription.remove();
+  }, [isEnteringCode]);
 
   const extractErrorMessage = useCallback(
     (error: unknown) => {
@@ -307,7 +340,19 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
     : undefined;
 
   return (
-    <View style={styles.container} testID="ezkey.e2e.enrollmentDetail.screen">
+    <ScrollView
+      ref={scrollRef}
+      onLayout={event => {
+        layout.current.viewport = event.nativeEvent.layout.height;
+      }}
+      onContentSizeChange={(_width, height) => {
+        layout.current.content = height;
+      }}
+      style={styles.scroll}
+      contentContainerStyle={[styles.scrollContent, {paddingBottom: insets.bottom + 20}]}
+      automaticallyAdjustKeyboardInsets
+      keyboardShouldPersistTaps="handled"
+      testID="ezkey.e2e.enrollmentDetail.screen">
       <View style={styles.identityZone}>
         <Text style={styles.integrationName} testID="ezkey.e2e.enrollmentDetail.hero">
           {resolvedIdentity.heroTitle}
@@ -391,10 +436,18 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
       ) : null}
 
       {isEnteringCode ? (
-        <View style={styles.codePanel} testID="ezkey.e2e.enrollmentDetail.codePanel">
+        <View
+          style={styles.codePanel}
+          onLayout={event => {
+            layout.current.panelTop = event.nativeEvent.layout.y;
+          }}
+          testID="ezkey.e2e.enrollmentDetail.codePanel">
           <Text style={styles.codeTitle}>{t('enrollmentDetail.enterCodeTitle')}</Text>
           <TextInput
             testID="ezkey.e2e.enrollmentDetail.codeInput"
+            onLayout={event => {
+              layout.current.inputTop = event.nativeEvent.layout.y;
+            }}
             style={styles.codeInput}
             value={codeInput}
             onChangeText={text => {
@@ -443,7 +496,7 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
         </TouchableOpacity>
       )}
 
-      {recentAuthResult ? (
+      {recentAuthResult && !isEnteringCode ? (
         <View style={styles.recentActionCard}>
           <Text style={styles.recentActionEyebrow}>{t('enrollmentDetail.recentActionLabel')}</Text>
           <Text
@@ -461,7 +514,7 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
           ) : null}
         </View>
       ) : null}
-    </View>
+    </ScrollView>
   );
 };
 
@@ -471,6 +524,14 @@ const useStyles = createThemedStyles(colors => ({
     padding: 20,
     gap: 16,
     backgroundColor: colors.background,
+  },
+  scroll: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  scrollContent: {
+    padding: 20,
+    gap: 16,
   },
   identityZone: {
     backgroundColor: colors.surface,
