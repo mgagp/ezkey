@@ -110,7 +110,7 @@ Align from the monorepo parent POM (strips Maven `-SNAPSHOT` for `versionName`):
 ```
 
 `versionCode` must be **strictly greater than the highest `versionCode` already on Play**
-(vc7 shipped 2026-12-02; next is **8**). Confirm against App bundle explorer (or a
+(vc7 shipped 2026-12-02; the workspace carries **8**). Confirm against App bundle explorer (or a
 `play-upload-internal.sh --dry-run`) before each upload; bump in `android/app/build.gradle`
 when the workspace is not ahead.
 
@@ -120,7 +120,7 @@ Before each Play upload:
 
 1. Open Play Console → the Ezkey app → **App bundle explorer**. Note the highest published `versionCode`.
 2. Run `./scripts/sync-version.sh` so `package.json` / `versionName` match the parent POM product SemVer.
-3. If the workspace `versionCode` is **not** greater than the Console high-water mark, bump it in `android/app/build.gradle` (must stay strictly greater than the highest code already on Play; as of 2026-12-02 that means **≥ 8**).
+3. If the workspace `versionCode` is **not** greater than the Console high-water mark, bump it in `android/app/build.gradle` (must stay strictly greater than the highest code already on Play; as of 2026-12-02 that means **≥ 8**, already set for the vc8 cut).
 4. If dependencies changed, run `yarn license:app-data` and commit the JSON snapshot.
 5. Build the signed AAB with `yarn android:bundle:release` (JDK 17). Do **not** use `build-install-release-clean.sh` for a Play upload (it uninstalls `org.ezkey.mobile` and wipes enrollments).
 6. Draft EN/FR Play release notes from the inventory (see [Release notes](#release-notes)), archive them under
@@ -132,6 +132,8 @@ PR [#1083](https://github.com/mgagp/ezkey/pull/1083) (issue [#1082](https://gith
 RN 0.88.1); the Play binary also included [#1110](https://github.com/mgagp/ezkey/pull/1110)
 (`fadea529b63bb10ec8b941e86714397a49814dd3`). Product line `0.2.0` starts at **vc7** (shipped
 2026-12-02 on internal). Do not reuse a `versionCode`.
+**vc8** is the first build for the code-selected pull (#1651): it works only with a server that has
+it, and vc7 stops working against that server. Deploy the server first, then publish vc8.
 
 ## Release notes
 

@@ -360,6 +360,16 @@ The proof ladder runs on PostgreSQL (Testcontainers) unless stated.
 
 Documentation updates are listed in #1651 and #1652.
 
+**Recorded 2026-12-07 (#1694, Rootbeer, clean-start stack from `dd1daf6fe`):**
+
+- **Bruno device flow:** admin login, `bruno/auth-attempts-auth` (pull with the code, approve, both
+  integration signatures verified), then `passwordless-wait`: 11/11 requests, 26/26 checks
+  (CLI 4.4.0).
+- **`EXPLAIN (ANALYZE)` of the pull query:** 250 000 synthetic rows (rolled back), including one
+  enrollment with 50 000 attempts. Custom plan: index scan on `expires_at`, 0.2 ms or less. Generic
+  plan, wrong code on the loaded enrollment: enrollment and status indexes, 0.9 ms. Sequential scans
+  only on the empty future partitions. **No index on `auth_attempt_challenge`.**
+
 ## Quality gates
 
 - **Analysis gate:** critical review by a different model family, closed 2026-12-03 (Grok; author

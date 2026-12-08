@@ -2,13 +2,13 @@
 
 Status of the iOS rebuild (issue #152, ADR-MOB-0005) against the Android reference app, area by
 area. Written for phase 7 (`plans/mobile_ios_phase_7_auth_flow_parity_and_hardening.plan.md`),
-recorded 2026-11-03, last synced 2026-12-01 (see *Sync with Android*). Parity is judged on **trust boundaries** (keys, secrets, signatures, wipe),
+recorded 2026-11-03, last synced 2026-12-06 (see *Sync with Android*). Parity is judged on **trust boundaries** (keys, secrets, signatures, wipe),
 not on screens: all TypeScript (screens, flows, protocol, signed-payload checks) is shared, so
 behavior differs only where the native layer or the OS differs.
 
 ## Sync with Android
 
-**iOS synced through:** `e4fe80f33` (main, 2026-12-01; sync PR for #152, previous sync #1236 `7308d9d90`)
+**iOS synced through:** `79f6b422e` (main, 2026-12-06; sync PR for #152, previous sync #1627 `e4fe80f33`)
 
 Android is the reference: features land there first, and iOS catches up in a periodic sync. The line
 above is the last `main` commit an iOS sync reviewed; a sync PR moves it to the `main` commit its
@@ -35,7 +35,12 @@ PR, never by hand elsewhere. Procedure:
 Sync log: 2026-11-06 #1236 (language, sensitive screens); 2026-12-01 #1627, `7308d9d90` → `e4fe80f33`
 (Keychain 11 upgrade, proof-token-only bind, Debug identity, app icon, #1353, #1530, Maestro fixes). Its `⚠`
 commits: #1330 ported (Debug identity); #1288 and #1544 (conscrypt, Ed25519 on old Android) need
-nothing, iOS verifies with CryptoKit; #1345 (Gradle wrapper pin) is Android build tooling.
+nothing, iOS verifies with CryptoKit; #1345 (Gradle wrapper pin) is Android build tooling. 2026-12-06,
+`e4fe80f33` → `79f6b422e` (code-selected pull #1651, contextual authentication retired #1650, code on
+every attempt #1649). Its `⚠` commits need nothing on iOS: #1650 and #1651 change only the Kotlin
+verifier test and its fixture notes (the signed strings are built in shared TypeScript), #1613 and
+#1639 only `build.gradle`. Found on iOS and fixed in the sync: on iPhone SE the number pad hid
+*Continue* on the code step, with no way to dismiss it.
 
 Legend: **=** same behavior · **≈** equivalent by a different mechanism (reason given) · **—** not
 applicable on this platform · **≠** accepted, intentional difference · **open** not proven yet.
@@ -48,6 +53,7 @@ applicable on this platform · **≠** accepted, intentional difference · **ope
 | Signature format (SHA256withECDSA, DER, low-S) | Kotlin | Swift / CryptoKit, normalized to low-S | **=** | XCTest `EzkeyCryptoCodecTests`; the Auth API rejects high-S, and the e2e run passed |
 | Signed-result trust checks (Ed25519 verify, fail-closed algorithm checks, ADR-MOB-0003) | Shared TypeScript + native `verify` | Shared TypeScript + native `verify` | **=** | XCTest bridge tests (`EZK_*` codes), Jest |
 | Proof token (CSPRNG) | `SecureRandom` | `SecRandomCopyBytes` | **=** | Same wire format, XCTest |
+| Code step before the pull (#1651) | Shared TypeScript; Back closes the keyboard | Shared TypeScript; the number pad has no dismiss key, so the screen scrolls *Continue* above it, stopping at the input when large text does not fit | **≈** | Simulators, 2026-12-07: approve and deny on iPhone 18 Pro and SE (3rd gen); wrong, replaced and time-expired codes select nothing on SE; largest accessibility text on SE keeps the input visible and reaches *Approve*. Android emulator: approve and deny |
 | Leave-as-deny, pending TTL, no background polling (ADR-MOB-0001) | Shared TypeScript | Shared TypeScript | **=** | Jest (FSM) |
 
 ## Keys and local secrets
