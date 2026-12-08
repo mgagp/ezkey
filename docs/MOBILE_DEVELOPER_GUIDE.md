@@ -712,7 +712,7 @@ Request body:
   "authAttemptId": 123,
   "authAttemptAccepted": true,
   "authAttemptProofTokenSignedByDevice": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-  "authAttemptChallengeResponse": 123456
+  "authAttemptChallengeResponse": 57
 }
 ```
 
@@ -723,7 +723,7 @@ Field semantics:
 | `authAttemptId` | number | Yes | Attempt being answered |
 | `authAttemptAccepted` | boolean | Yes | User decision |
 | `authAttemptProofTokenSignedByDevice` | string | Yes | Device ECDSA signature over `{proofToken}|{accepted}` |
-| `authAttemptChallengeResponse` | number | Conditionally | Required when challenge mode is in force |
+| `authAttemptChallengeResponse` | number | On approval | Every approval sends the code that selected the attempt; a denial needs none |
 
 Successful response:
 

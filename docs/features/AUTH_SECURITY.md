@@ -4,6 +4,10 @@
 > RSA-2048. Device proof token uniqueness applies on **claim** (HTTP 200), not empty **204** polls
 > (`docs/ENDPOINT.md` § Retrieve pending request). Rate-limit defaults evolve with configuration —
 > prefer module `CONFIGURATION.md` / rate-limit policy over narrative in this file.
+>
+> **Wire format is not owned here.** Fields and status codes of pending and respond:
+> [`ENDPOINT.md`](../ENDPOINT.md); signed strings:
+> [`AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`](../AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md).
 
 ## Overview
 
@@ -26,7 +30,9 @@ This document provides a comprehensive security analysis of the authentication f
 
 ### PENDING API - `/api/v1/auth-attempts/pending`
 
-**Purpose**: Mobile devices poll this endpoint to retrieve pending authentication requests.
+**Purpose**: The device retrieves one pending authentication request. The person types the code shown
+on the initiating screen first; the code selects the request among those that coexist for the
+enrollment (3 at most by default, [ADR-0021](../../product-docs/global/architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist)).
 
 **Current Implementation** (✅ **SECURE**):
 ```java
@@ -51,17 +57,17 @@ POST /api/v1/auth-attempts/pending
 
 **Security Enhancement**: ✅ **IMPLEMENTED** - Enrollment identification moved from URL path to request body using cryptographic `enrollmentProofToken`, eliminating enumeration attacks.
 
-### RESPOND API - `/api/v1/auth-attempts/respond/{authAttemptId}`
+### RESPOND API - `/api/v1/auth-attempts/respond`
 
 **Purpose**: Mobile devices submit authentication responses (approve/deny) with cryptographic proof.
 
 **Request Flow**:
 ```java
-POST /api/v1/auth-attempts/respond/456
+POST /api/v1/auth-attempts/respond
 {
   "authAttemptId": 456,
   "authAttemptProofTokenSignedByDevice": "device-signature",
-  "authAttemptChallengeResponse": 123456,
+  "authAttemptChallengeResponse": 57,
   "authAttemptAccepted": true
 }
 ```
@@ -165,14 +171,8 @@ if (authAttempt.getAuthAttemptStatus() != AuthAttemptStatus.PENDING){
 
 **Current Status**: 🟡 **LOW RISK** - Timing attack vulnerability exists but presents minimal risk in current deployment context.
 
-**Implementation Analysis**:
-```java
-boolean isValid = signatureService.validateSignature(
-    request.getDeviceProofToken(),
-    request.getDeviceProofTokenSigned(), 
-    devicePublicKey
-);
-```
+**Implementation Analysis**: the device signature is verified by `AuthAttemptPendingService`; the
+signed string is in [`AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`](../AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md).
 
 **Attack Vector**:
 - Measure response times for signature validation
@@ -293,15 +293,7 @@ public ResponseEntity<AuthAttemptPendingResponseDto> pending(@Valid @RequestBody
 }
 ```
 
-**Request Format**:
-```json
-{
-  "enrollmentId": 456,
-  "enrollmentProofToken": "EZK-ABC123-DEF456",
-  "deviceProofToken": "eyJhbGciOiJSUzI1NiJ9...",
-  "deviceProofTokenSigned": "eyJhbGciOiJSUzI1NiJ9..."
-}
-```
+**Request format**: see [`ENDPOINT.md`](../ENDPOINT.md) § Retrieve pending request.
 
 **Impact**: ✅ **COMPLETED** - Eliminates enumeration attacks by using cryptographic proof tokens instead of predictable integer IDs
 
@@ -469,82 +461,9 @@ public class AdaptiveSecurityService {
 
 ### Security Test Cases
 
-#### Enumeration Attack Test
-```bash
-#!/bin/bash
-# Test enumeration protection
-echo "Testing enrollment enumeration protection..."
-for i in {1..100}; do
-    response=$(curl -s -o /dev/null -w "%{http_code}" \
-        -X POST "http://localhost:8080/api/v1/auth-attempts/pending" \
-        -H "Content-Type: application/json" \
-        -d '{"enrollmentId":'$i',"enrollmentProofToken":"test","deviceProofToken":"test","deviceProofTokenSigned":"test"}')
-    
-    if [ "$response" = "200" ]; then
-        echo "VULNERABILITY: Enrollment $i exists and responded"
-    fi
-done
-```
-
-#### Rate Limiting Test
-```bash
-#!/bin/bash
-# Test rate limiting effectiveness
-echo "Testing rate limiting..."
-for i in {1..20}; do
-    response=$(curl -s -o /dev/null -w "%{http_code}" \
-        -X POST "http://localhost:8080/api/v1/auth-attempts/pending" \
-        -H "Content-Type: application/json" \
-        -d '{"enrollmentId":"test-uuid","enrollmentProofToken":"test","deviceProofToken":"test","deviceProofTokenSigned":"test"}')
-    
-    echo "Request $i: HTTP $response"
-    if [ "$response" = "429" ]; then
-        echo "SUCCESS: Rate limiting active after $i requests"
-        break
-    fi
-done
-```
-
-#### Timing Attack Test
-```python
-import time
-import requests
-import statistics
-
-def timing_attack_test():
-    """Test for timing attack vulnerability in signature validation"""
-    valid_times = []
-    invalid_times = []
-    
-    for _ in range(100):
-        # Test with valid-looking signature
-        start = time.perf_counter()
-        requests.post('/api/v1/auth-attempts/pending', 
-                     json={
-                         'enrollmentId': 'test-uuid',
-                         'enrollmentProofToken': 'test',
-                         'deviceProofTokenSigned': 'valid-looking-signature'
-                     })
-        valid_times.append(time.perf_counter() - start)
-        
-        # Test with obviously invalid signature
-        start = time.perf_counter()
-        requests.post('/api/v1/auth-attempts/pending',
-                     json={
-                         'enrollmentId': 'test-uuid',
-                         'enrollmentProofToken': 'test',
-                         'deviceProofTokenSigned': 'invalid'
-                     })
-        invalid_times.append(time.perf_counter() - start)
-    
-    valid_avg = statistics.mean(valid_times)
-    invalid_avg = statistics.mean(invalid_times)
-    
-    if abs(valid_avg - invalid_avg) > 0.001:  # 1ms threshold
-        print(f"VULNERABILITY: Timing difference detected: {abs(valid_avg - invalid_avg)*1000:.2f}ms")
-    else:
-        print("SUCCESS: No significant timing difference detected")
-```
+Build any enumeration, rate-limit or timing probe from the current request shape in
+[`ENDPOINT.md`](../ENDPOINT.md) § Retrieve pending request: a body without the typed code is refused
+before the control under test runs.
 
 ## Monitoring and Alerting
 

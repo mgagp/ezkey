@@ -55,7 +55,7 @@
     "helpRead": "Demande reçue par l'appareil ; en attente de la décision de l'utilisateur.",
     "helpAccepted": "L'utilisateur a approuvé la demande d'authentification.",
     "helpRejected": "L'utilisateur a refusé la demande d'authentification.",
-    "helpExpired": "Aucune réponse dans le délai imparti.",
-    "helpInvalid": "Le code défi saisi sur l'appareil ne correspondait pas."
+    "helpExpired": "Aucune réponse dans le délai imparti, ou demande annulée.",
+    "helpInvalid": "Une approbation est arrivée avec le mauvais code. La demande est close."
   }
 }

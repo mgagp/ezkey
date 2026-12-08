@@ -225,6 +225,10 @@ Invalid or unknown proof tokens return RFC 9457 Problem Details **400**
 
 ### a) Retrieve pending request
 
+This section and § b are the canonical description of the pull wire (fields, statuses); signed
+strings are in [`AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`](AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md). Link here
+instead of copying a request transcript (#1693).
+
 **POST /api/v1/auth-attempts/pending**
 
 - **Description**: The person reads a code on the initiating screen (the integrating application's login dialog) and types it into the mobile app. The device sends that code, signed, and the backend returns the live `PENDING` attempt of the enrollment that holds it (`FOR NO KEY UPDATE`), or **204**. The code selects the attempt: there is no code-less pull. The body contains the device signature over `deviceProofToken|code`, the code, and an enrollment proof token for secure enrollment identification. Canonical strings: [`AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`](AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md).
@@ -284,7 +288,7 @@ Content-Type: application/json
   "authAttemptId": 123,
   "authAttemptAccepted": true,
   "authAttemptProofTokenSignedByDevice": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-  "authAttemptChallengeResponse": 123456
+  "authAttemptChallengeResponse": 57
 }
 ```
 

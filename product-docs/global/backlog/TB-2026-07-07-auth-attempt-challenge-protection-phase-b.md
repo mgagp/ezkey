@@ -3,7 +3,7 @@
 ## Metadata
 
 - **ID:** `TB-2026-07-07-auth-attempt-challenge-protection-phase-b`
-- **Status:** `promoted`
+- **Status:** `archived` (2026-12-08, not implemented; see the related idea, #1653)
 - **Related idea:** `I-2026-07-07-auth-attempt-challenge-protection`
 - **Lane:** `B`
 - **Posture:** `single-pass`
@@ -11,7 +11,7 @@
 - **GitHub branch:** 
 - **GitHub PR:** 
 - **Created at:** `2026-07-07`
-- **Updated at:** `2026-07-07`
+- **Updated at:** `2026-12-08`
 - **Captured by:** `GitHub Copilot`
 
 ## Objective

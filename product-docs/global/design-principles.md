@@ -97,6 +97,10 @@ When judging pragmatism and complexity for a feature, ask whether a future probl
 - If yes: treat it as a **beautiful problem**. Let it manifest in production evidence before adding sophistication (adaptive windows, record caps, sharded validators, and similar). Document the cut line explicitly.
 - If no: limit accidental complexity now. Accept a simpler cut line even if a hypothetical edge case remains unoptimized.
 
+**A feature without a lived, written use case is a liability** when it sits on the protocol surface:
+it must still be signed, displayed, tested and defended. Retire it, and let it come back with its use
+case. Contextual authentication was retired for this reason (#1650).
+
 This principle pairs with **#1** (simplicity) and **#2** (essential vs accidental complexity). It does not justify deferring security holes or undefined behavior; it governs **performance and scale refinements** that would otherwise be speculative.
 
 ### 15. Simple cases stay simple
@@ -168,7 +172,9 @@ come back. Design every surface for that person in that moment:
 - What they carry from one surface to the other is the binding. The code read on the screen and
   typed on the phone selects the attempt, so an attempt someone else started cannot be approved by
   mistake ([ADR-0021](architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist)).
-  Codes travel in one direction only.
+  So let such a short secret route the request, not only confirm it afterwards.
+- Codes travel in one direction only: never ask the person to carry codes both ways (this rejected
+  the inverted mode and the presence-code idea, #1605).
 - Approval by someone who did not initiate (a manager approving a colleague's request) is outside
   the model. It would need its own interaction design and threat model, not a flag on a sign-in
   ([`I-2026-12-02-third-party-approval`](backlog/ideas/I-2026-12-02-third-party-approval.md)).

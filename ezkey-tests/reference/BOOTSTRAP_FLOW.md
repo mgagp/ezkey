@@ -9,6 +9,12 @@ This document explains step-by-step the complete flow for admin enrollment and t
 
 This separation enables efficient, idempotent test execution.
 
+This page describes the **test harness** (order of calls, cache files, RestAssured switches). It does
+not own the wire: request and response fields are in [`ENDPOINT.md`](../../docs/ENDPOINT.md), signed
+strings in [`ENROLLMENT_SIGNATURE_PAYLOAD.md`](../../docs/ENROLLMENT_SIGNATURE_PAYLOAD.md) and
+[`AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`](../../docs/AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md). Source of truth
+for the harness: `AdminBootstrapService`.
+
 ## Flow Diagram
 
 ```
@@ -85,30 +91,11 @@ never present in Admin API logs; they come from the volume credentials file.
 
 ### Step 2: Generate Device Key Pair
 
-**Method**: `CryptoApiClient.generateKeyPair()`
+**Method**: `CryptoApiClient.generateKeyPair()` calls `GET /api/v1/crypto/keypair` (Crypto API) and
+returns a Base64 EC P-256 pair (PKCS#8 private, X.509 public). No file is created.
 
-**API Call**:
-- **Endpoint**: `GET http://localhost:9090/api/v1/crypto/keypair?keySize=2048`
-- **Service**: Crypto API
-- **Method**: GET
-- **Query Parameters**: `keySize=2048` (default)
-
-**Request**: None (GET request)
-
-**Response**:
-```json
-{
-  "privateKey": "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC...",
-  "publicKey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA...",
-  "keySize": 2048
-}
-```
-
-**RestAssured Configuration**: Configured for Crypto API (`http://localhost:9090`, basePath `/api/v1/crypto`)
-
-**File Created**: None
-
-**Note**: This configures RestAssured for Crypto API. Must reconfigure for Auth API before next Auth API call.
+**Note**: This configures RestAssured for Crypto API. Must reconfigure for Auth API before the next
+Auth API call.
 
 ---
 
@@ -122,26 +109,8 @@ never present in Admin API logs; they come from the volume credentials file.
 - **Method**: POST
 - **Content-Type**: `application/json`
 
-**Request Body**:
-```json
-{
-  "enrollmentId": 1,
-  "enrollmentProofToken": "nNbHsGDI5xCFuKX_OcCxkgC1__ndyHYztAUcLAQtpgI.1763832282158.xZC44CaCF7lE38x4t_nKWg"
-}
-```
-
-**Response (200 OK)**:
-```json
-{
-  "enrollmentId": 1,
-  "enrollmentProofToken": "eyJhbGciOiJSUzI1NiJ9...",
-  "integrationPublicKey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA...",
-  "integrationName": "Ezkey System Admin",
-  "integrationDescription": "System integration for admin authentication",
-  "integrationLogo": null,
-  "enrollmentName": "John Doe"
-}
-```
+**Request and response**: [`ENDPOINT.md`](../../docs/ENDPOINT.md) (enrollment bind). The request
+carries the bootstrap `enrollmentProofToken`.
 
 **RestAssured Configuration**: Configured for Auth API (`http://localhost:8080`, basePath `/api/v1`)
 
@@ -157,53 +126,12 @@ never present in Admin API logs; they come from the volume credentials file.
 
 **Method**: `AdminBootstrapService.verifyEnrollment()`
 
-**Sub-step 4a: Sign Bind Proof Token**
+**Sub-step 4a**: sign the canonical verify payload (`EnrollmentVerifyDevicePayload`, see
+[`ENROLLMENT_SIGNATURE_PAYLOAD.md`](../../docs/ENROLLMENT_SIGNATURE_PAYLOAD.md)) with
+`POST /api/v1/crypto/sign` (Crypto API).
 
-**API Call**:
-- **Endpoint**: `POST http://localhost:9090/api/v1/crypto/sign`
-- **Service**: Crypto API
-- **Method**: POST
-
-**Request Body**:
-```json
-{
-  "data": "eyJhbGciOiJSUzI1NiJ9...",
-  "privateKey": "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC..."
-}
-```
-
-**Response**:
-```json
-{
-  "signature": "U3Q2V59GRCwdoLnn/wu2CS1Gy0EyPrwE1tur/hW7/L1B5nFRj7RWhZ2OMorxHu09RbSAhiixRUVqo1wXXT9apD9hE8wHPjbbKJHzfb29fcbYapDDd+uqP8z2TLa7JxKy1GEoxFMmOnext3zbEct+jcl8iKRBLx93Zz4zkcC/lbBppTwAevzTd3uV9y9MIX/50iplHwBeEtT8dMW4Xdr7bEsoZinyYY7nrUJA02osQLqb5G9XUoJPEsaMpJfLG9WmXKfWDruXrQo4wYUg7y5JExnyyH4pkkGKhs2EtVvL/4oa7UVRIkjkCB7SWLDghr6CuauDYnK7xTCGKA8Fkmy1Ew=="
-}
-```
-
-**RestAssured Configuration**: Configured for Crypto API (after signData call)
-
-**Sub-step 4b: Verify Enrollment**
-
-**API Call**:
-- **Endpoint**: `POST http://localhost:8080/api/v1/enrollments/verify`
-- **Service**: Auth API
-- **Method**: POST
-
-**Request Body**:
-```json
-{
-  "enrollmentId": 1,
-  "challengeResponse": 284878,
-  "devicePublicKey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA...",
-  "enrollmentProofTokenSigned": "U3Q2V59GRCwdoLnn/wu2CS1Gy0EyPrwE1tur/hW7/L1B5nFRj7RWhZ2OMorxHu09RbSAhiixRUVqo1wXXT9apD9hE8wHPjbbKJHzfb29fcbYapDDd+uqP8z2TLa7JxKy1GEoxFMmOnext3zbEct+jcl8iKRBLx93Zz4zkcC/lbBppTwAevzTd3uV9y9MIX/50iplHwBeEtT8dMW4Xdr7bEsoZinyYY7nrUJA02osQLqb5G9XUoJPEsaMpJfLG9WmXKfWDruXrQo4wYUg7y5JExnyyH4pkkGKhs2EtVvL/4oa7UVRIkjkCB7SWLDghr6CuauDYnK7xTCGKA8Fkmy1Ew=="
-}
-```
-
-**Response (200 OK)**:
-```json
-{
-  "active": true
-}
-```
+**Sub-step 4b**: `POST /api/v1/enrollments/verify` (Auth API) with the 6-digit binding code, the
+device public key and the signature; the test keys declare storage tier `NONE`.
 
 **RestAssured Configuration**: **MUST reconfigure for Auth API** after Crypto API call (done in code)
 
@@ -213,9 +141,9 @@ never present in Admin API logs; they come from the volume credentials file.
 ```json
 {
   "enrollmentId": 1,
-  "privateKey": "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC...",
-  "publicKey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA...",
-  "keySize": 2048
+  "privateKey": "<base64 PKCS#8>",
+  "publicKey": "<base64 X.509>",
+  "keySize": 256
 }
 ```
 
@@ -246,6 +174,7 @@ never present in Admin API logs; they come from the volume credentials file.
   "status": "pending",
   "authAttemptId": 1,
   "challengeCode": 85,
+  "waiterSecret": "xK8_j9L2mNp...",
   "username": "admin.docker",
   "adminType": "GLOBAL_ADMIN",
   "expiresAt": "2025-11-22T17:30:55Z",
@@ -265,84 +194,13 @@ never present in Admin API logs; they come from the volume credentials file.
 
 **Method**: `AdminBootstrapService.respondToAuthAttempt()` (first part)
 
-**Sub-step 6a: Generate Device Proof Token**
-
-**API Call**:
-- **Endpoint**: `GET http://localhost:9090/api/v1/crypto/prooftoken`
-- **Service**: Crypto API
-- **Method**: GET
-
-**Request**: None (GET request)
-
-**Response**:
-```json
-{
-  "proofToken": "eyJhbGciOiJSUzI1NiJ9..."
-}
-```
-
-**RestAssured Configuration**: Configured for Crypto API
-
-**Sub-step 6b: Sign Device Proof Token**
-
-**API Call**:
-- **Endpoint**: `POST http://localhost:9090/api/v1/crypto/sign`
-- **Service**: Crypto API
-- **Method**: POST
-
-**Request Body**:
-```json
-{
-  "data": "eyJhbGciOiJSUzI1NiJ9...",
-  "privateKey": "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC..."
-}
-```
-
-**Response**:
-```json
-{
-  "signature": "abc123..."
-}
-```
-
-**RestAssured Configuration**: Configured for Crypto API
-
-**Sub-step 6c: Get Pending Auth Attempt**
-
-**API Call**:
-- **Endpoint**: `POST http://localhost:8080/api/v1/auth-attempts/pending`
-- **Service**: Auth API
-- **Method**: POST
-
-**Request Body**:
-```json
-{
-  "enrollmentId": 1,
-  "enrollmentProofToken": "nNbHsGDI5xCFuKX_OcCxkgC1__ndyHYztAUcLAQtpgI.1763832282158.xZC44CaCF7lE38x4t_nKWg",
-  "deviceProofToken": "eyJhbGciOiJSUzI1NiJ9...",
-  "deviceProofTokenSigned": "abc123...",
-  "authAttemptChallengeResponse": 42
-}
-```
-
-The device signs `<deviceProofToken>|<code>`, where the code is the one shown on the initiating
-screen. No live attempt holding that code answers `204`.
-
-**Response (200 OK)**:
-```json
-{
-  "authAttemptId": 1,
-  "authAttemptProofToken": "eyJhbGciOiJSUzI1NiJ9...",
-  "authAttemptProofTokenSignedByIntegration": "xyz789..."
-}
-```
+1. **6a**: `GET /api/v1/crypto/prooftoken` (Crypto API) for a device proof token.
+2. **6b**: sign `<deviceProofToken>|<code>` with `POST /api/v1/crypto/sign`, where `<code>` is the
+   `challengeCode` of Step 5.
+3. **6c**: `POST /api/v1/auth-attempts/pending` (Auth API) with the code as
+   `authAttemptChallengeResponse`. No live attempt holding that code answers `204`.
 
 **RestAssured Configuration**: **MUST reconfigure for Auth API** after Crypto API calls (done in code)
-
-**File Created**: None
-
-**Important**: The `authAttemptProofToken` must be signed with the device private key for the respond call. The
-integration signs `<authAttemptProofToken>|<authAttemptId>|<code>`.
 
 ---
 
@@ -350,58 +208,11 @@ integration signs `<authAttemptProofToken>|<authAttemptId>|<code>`.
 
 **Method**: `AdminBootstrapService.respondToAuthAttempt()` (second part)
 
-**Sub-step 7a: Sign Auth Attempt Proof Token**
-
-**API Call**:
-- **Endpoint**: `POST http://localhost:9090/api/v1/crypto/sign`
-- **Service**: Crypto API
-- **Method**: POST
-
-**Request Body**:
-```json
-{
-  "data": "eyJhbGciOiJSUzI1NiJ9...",
-  "privateKey": "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC..."
-}
-```
-
-**Response**:
-```json
-{
-  "signature": "h1PSlQeQgDP6+IHtuO5WFusiF4Eq0bi7R6aMakAFFw/zsrALwhcqYqa0zR5elwzVZBiZMAfi/tcf2cd99yod+Ohh4PkKx+EPbKbuVt5+LihojGb4PNzy/D0K0myrIRKw5p/bEZdsx4VZigVt6Xlff9w9GY5k7xO7MlZpl8Z36VCdgpUgTlMeojPWOdWzregZWFlw+vF/njpmSVdT9Z8IX42K/nhtAR6ccMb4SN04fzcDVvIzNs78hkgwnkQzECS0UNlJZY00SOSsDyyihsDbLf6Smv60tmiJtXqRLREmZjcgUEuzjuPklcVZiQ6FMvP9szCxblB6LUkvpqlA9djcZA=="
-}
-```
-
-**RestAssured Configuration**: Configured for Crypto API
-
-**Sub-step 7b: Respond to Auth Attempt**
-
-**API Call**:
-- **Endpoint**: `POST http://localhost:8080/api/v1/auth-attempts/respond`
-- **Service**: Auth API
-- **Method**: POST
-
-**Request Body**:
-```json
-{
-  "authAttemptId": 1,
-  "authAttemptAccepted": true,
-  "authAttemptProofTokenSignedByDevice": "h1PSlQeQgDP6+IHtuO5WFusiF4Eq0bi7R6aMakAFFw/zsrALwhcqYqa0zR5elwzVZBiZMAfi/tcf2cd99yod+Ohh4PkKx+EPbKbuVt5+LihojGb4PNzy/D0K0myrIRKw5p/bEZdsx4VZigVt6Xlff9w9GY5k7xO7MlZpl8Z36VCdgpUgTlMeojPWOdWzregZWFlw+vF/njpmSVdT9Z8IX42K/nhtAR6ccMb4SN04fzcDVvIzNs78hkgwnkQzECS0UNlJZY00SOSsDyyihsDbLf6Smv60tmiJtXqRLREmZjcgUEuzjuPklcVZiQ6FMvP9szCxblB6LUkvpqlA9djcZA==",
-  "authAttemptChallengeResponse": 85
-}
-```
-
-**Response (200 OK)**:
-```json
-{
-  "result": "APPROVED",
-  "message": "Authentication approved"
-}
-```
+1. **7a**: sign `<authAttemptProofToken>|true` with `POST /api/v1/crypto/sign`.
+2. **7b**: `POST /api/v1/auth-attempts/respond` (Auth API) with the signature and the same code; the
+   test asserts `200` and reads `authAttemptResult`.
 
 **RestAssured Configuration**: **MUST reconfigure for Auth API** after Crypto API call (done in code)
-
-**File Created**: None
 
 ---
 
@@ -418,7 +229,8 @@ integration signs `<authAttemptProofToken>|<authAttemptId>|<code>`.
 ```json
 {
   "authAttemptId": 1,
-  "challengeCode": 85
+  "challengeCode": 85,
+  "waiterSecret": "xK8_j9L2mNp..."
 }
 ```
 
@@ -475,12 +287,6 @@ integration signs `<authAttemptProofToken>|<authAttemptId>|<code>`.
 2. **After Step 4a** (signData for verify) → Before Step 4b (verifyEnrollment) → Reconfigure for Auth API
 3. **After Step 6a/6b** (generateProofToken + signData for pending) → Before Step 6c (pending) → Reconfigure for Auth API
 4. **After Step 7a** (signData for respond) → Before Step 7b (respond) → Reconfigure for Auth API
-
-### Current Code Status:
-- ✅ Step 2 → Step 3: Reconfiguration done in `bindDeviceOrSkip()` (line 159)
-- ✅ Step 4a → Step 4b: Reconfiguration done in `verifyEnrollment()` (line 208)
-- ✅ Step 6a/6b → Step 6c: Reconfiguration done in `respondToAuthAttempt()` (line 292)
-- ✅ Step 7a → Step 7b: Reconfiguration done in `respondToAuthAttempt()` (line 318) - **FIXED**
 
 ---
 

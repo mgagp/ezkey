@@ -115,7 +115,8 @@ Translate pending and respond DTOs between the Auth API and the mobile UI, produ
 |--------|---------------|-------|
 | Local enrollment | `enrollmentId`, `enrollmentProofToken` | `enrollmentProofToken` is rehydrated from the secure secret delegate into the runtime record before the call. |
 | Generated via `generateProofToken` | `deviceProofToken` | One-time material. |
-| Signed by device (native module) | `deviceProofTokenSigned` | ECDSA-SHA256 over canonical payload. |
+| Signed by device (native module) | `deviceProofTokenSigned` | ECDSA-SHA256 over `deviceProofToken\|code`. |
+| Typed on Enrollment Detail | `authAttemptChallengeResponse` | The code that selects the attempt. |
 
 ### Field Mapping — Pending Response
 
@@ -123,8 +124,7 @@ Translate pending and respond DTOs between the Auth API and the mobile UI, produ
 |----------------|----------|-------|
 | `authAttemptId`, `authAttemptProofToken` | pending state | Verified via integration signature before displaying. |
 | `authAttemptProofTokenSignedByIntegration` | verification input | If verification fails, UI refuses to display the request. |
-| `authAttemptChallengeRequired` | UI toggle | Shows challenge input when `true` (every attempt since #1649). |
-| HTTP 204 | "no pending" UI | Same signed `deviceProofToken` may be reused until a pending claim happens. |
+| HTTP 204 | "no request matches this code" UI | Same signed `deviceProofToken\|code` may be reused until a pending claim happens. |
 
 ### Field Mapping — Respond Request
 
@@ -133,13 +133,13 @@ Translate pending and respond DTOs between the Auth API and the mobile UI, produ
 | Pending attempt id | `authAttemptId` | — |
 | User decision | `authAttemptAccepted` | boolean. |
 | Device signature | `authAttemptProofTokenSignedByDevice` | Signs canonical `authAttemptProofToken|accepted`. |
-| User input | `authAttemptChallengeResponse` | Only when challenge required. |
+| Code typed before the pull | `authAttemptChallengeResponse` | Sent with an approval; not typed again. |
 
 ### Field Mapping — Respond Response
 
 | Response field | UI state | Notes |
 |----------------|----------|-------|
-| `authAttemptResult` | outcome display | `APPROVED`, `REJECTED`, `FAILED`. |
+| `authAttemptResult` | outcome display | `APPROVED`, `DENIED`, `FAILED`. |
 | `authAttemptMessage` | human hint | Not used for branching. |
 | `authAttemptProofTokenResultSignedByIntegration` | verification input | Fail-closed on signature mismatch. |
 
@@ -149,7 +149,7 @@ Translate pending and respond DTOs between the Auth API and the mobile UI, produ
 |-----------------|--------------------|-------------|
 | `APPROVED` | yes | Show approved state. |
 | `APPROVED` | no | Show "outcome not verifiable" fail-closed state. |
-| `REJECTED` | yes | Show rejected state. |
+| `DENIED` | yes | Show denied state. |
 | `FAILED` | yes | Show structured failure explanation. |
 
 ### Constraints and Invariants
@@ -160,7 +160,7 @@ Translate pending and respond DTOs between the Auth API and the mobile UI, produ
 
 ### Error Mapping
 
-- RFC 9457 Problem Details for 4xx/5xx.
+- RFC 9457 Problem Details for 4xx/5xx. Expiry on respond is the `409` problem `auth-attempt-expired`.
 - Business-level `FAILED` inside a 200 body is not an error at the HTTP level; the UI treats it as a structured failure and does not retry.
 
 ### Related Documents
