@@ -286,7 +286,9 @@ public class AuthAttemptController {
               + " (APPROVED/DENIED/FAILED) are always integration-signed; the server never emits"
               + " an unsigned 200 (#844). Not-found, PENDING, and terminal / cancelled"
               + " map to 409 auth-attempt-state-conflict (#844 Marc m1). Wall-clock expiry after"
-              + " expiresAt maps to 409 auth-attempt-expired (#895). Missing per-enrollment"
+              + " expiresAt maps to 409 auth-attempt-expired for the verified device, whether or"
+              + " not the expiry job has already stored EXPIRED (#895, #1706). Missing"
+              + " per-enrollment"
               + " integration signing key → runtime 503 integration-signing-unavailable"
               + " (transaction rolls back; no JVM startup gate).")
   @ApiResponses(

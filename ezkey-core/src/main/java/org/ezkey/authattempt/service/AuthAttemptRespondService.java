@@ -75,6 +75,12 @@ import org.springframework.transaction.support.TransactionTemplate;
  * signature) keep the generic {@code auth-attempt-state-conflict} surface (no {@code INVALID} flip)
  * so sequential ids do not reveal expiry or READ state before the caller is verified (#912).
  *
+ * <p><b>Stored expiry (#1706):</b> {@link AuthAttemptExpiryScheduler} writes {@code EXPIRED} on
+ * attempts past {@code expiresAt}. That write does not change the answer: past {@code expiresAt}, a
+ * stored {@code EXPIRED} attempt follows the same ownership checks and gives the verified owner
+ * {@code auth-attempt-expired}. A caller without a valid signature gets the generic conflict and
+ * nothing is audited, as for any terminal attempt.
+ *
  * <p><b>Invalid signature / missing device key (#912):</b> Before proof of possession, never
  * transition the attempt and return generic 409. Emit audit {@code
  * AUTH_ATTEMPT_RESPOND_SIGNATURE_REJECTED} (attempt id, enrollment id, sanitized IP/UA — never the
@@ -200,6 +206,10 @@ public class AuthAttemptRespondService {
     AuthAttempt authAttempt = validateAndGetAttempt(request);
     Enrollment enrollment = validateEnrollment(authAttempt);
     if (!deviceSignatureValid(request, authAttempt, enrollment)) {
+      if (authAttempt.getAuthAttemptStatus() == AuthAttemptStatus.EXPIRED) {
+        // Terminal row: refuse without a signature-rejected audit (#1706).
+        throw terminalConflict(authAttempt);
+      }
       logger.warn(
           "Respond refused: invalid device signature on auth attempt {}"
               + " (client → 409 state-conflict)",
@@ -285,17 +295,29 @@ public class AuthAttemptRespondService {
       throw new AuthAttemptStateConflictException(
           "Cannot respond to authentication attempt: status is PENDING");
     }
-    if (status != AuthAttemptStatus.READ) {
-      // Terminal: ACCEPTED, REJECTED, EXPIRED, INVALID → 409 (#844).
-      logger.warn(
-          "Respond refused: auth attempt {} status {} (client → 409 state-conflict)",
-          authAttempt.getAuthAttemptId(),
-          status);
-      throw new AuthAttemptStateConflictException(
-          "Cannot respond to authentication attempt: status is " + status);
+    boolean storedExpiry = status == AuthAttemptStatus.EXPIRED && isWallClockExpired(authAttempt);
+    if (status != AuthAttemptStatus.READ && !storedExpiry) {
+      // Terminal: ACCEPTED, REJECTED, INVALID, EXPIRED before expiresAt (cancel) → 409 (#844).
+      throw terminalConflict(authAttempt);
     }
     // Wall-clock expiry is checked only after device-signature ownership (#895 Christophe).
     return authAttempt;
+  }
+
+  /**
+   * Logs and builds the generic conflict for an attempt that is already terminal.
+   *
+   * @param authAttempt the terminal attempt
+   * @return the exception to throw
+   */
+  private static AuthAttemptStateConflictException terminalConflict(AuthAttempt authAttempt) {
+    AuthAttemptStatus status = authAttempt.getAuthAttemptStatus();
+    logger.warn(
+        "Respond refused: auth attempt {} status {} (client → 409 state-conflict)",
+        authAttempt.getAuthAttemptId(),
+        status);
+    return new AuthAttemptStateConflictException(
+        "Cannot respond to authentication attempt: status is " + status);
   }
 
   /**

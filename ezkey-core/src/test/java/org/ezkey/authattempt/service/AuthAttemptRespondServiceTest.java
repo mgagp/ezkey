@@ -51,6 +51,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -514,6 +515,50 @@ class AuthAttemptRespondServiceTest {
     verify(authAttemptRepository, never()).updateStatusIfCurrent(any(), any(), any(), any());
     verify(signatureService, never()).signIntegrationPayload(any(), any());
     verify(authAttemptTxHelper, never()).markAsInvalid(any());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  @DisplayName(
+      "Owner approve or deny after expiresAt → AuthAttemptExpiredException even when the expiry job"
+          + " already wrote EXPIRED (#1706)")
+  void respond_afterExpiryJobWroteExpired_raisesExpired(boolean accepted) {
+    AuthAttempt attempt = readAttempt();
+    attempt.setAuthAttemptStatus(AuthAttemptStatus.EXPIRED);
+    attempt.setExpiresAt(OffsetDateTime.now().minusSeconds(1));
+    Enrollment enrollment = enrollmentWithKeys();
+
+    when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
+    when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
+    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
+    AuthAttemptRespondRequest request = approveRequest();
+    request.setAuthAttemptAccepted(accepted);
+
+    assertThatThrownBy(() -> respondService.respond(request, null))
+        .isInstanceOf(AuthAttemptExpiredException.class);
+    verify(authAttemptRepository, never()).updateStatusIfCurrent(any(), any(), any(), any());
+    verify(signatureService, never()).signIntegrationPayload(any(), any());
+    verify(authAttemptTxHelper, never()).markAsInvalid(any());
+  }
+
+  @Test
+  @DisplayName(
+      "Invalid signature on an attempt stored EXPIRED → state-conflict, nothing written (#1706)")
+  void respond_storedExpiredInvalidSignature_raisesStateConflictWithoutAudit() {
+    AuthAttempt attempt = readAttempt();
+    attempt.setAuthAttemptStatus(AuthAttemptStatus.EXPIRED);
+    attempt.setExpiresAt(OffsetDateTime.now().minusSeconds(1));
+    Enrollment enrollment = enrollmentWithKeys();
+
+    when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
+    when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
+    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(false);
+
+    assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
+        .isInstanceOf(AuthAttemptStateConflictException.class);
+    verify(auditLogService, never()).log(any(AuditLog.class));
+    verify(authAttemptRepository, never()).updateStatusIfCurrent(any(), any(), any(), any());
+    verify(signatureService, never()).signIntegrationPayload(any(), any());
   }
 
   @Test
