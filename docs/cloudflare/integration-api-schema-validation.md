@@ -99,6 +99,29 @@ Dashboard remains valid for the first bind and for Set action. Labels move; look
    mitigation. Re-upload the packaged schema whenever the API contract changes. A stale schema
    under **Block** rejects legitimate new shapes at the edge (the request never reaches origin).
 
+### Replace a schema (upload new, then delete old)
+
+When the Integration contract changes on a kept-DB community window:
+
+1. Use **only** `CLOUDFLARE_API_SHIELD_TOKEN`. Unset `CLOUDFLARE_API_TOKEN` (Pages),
+   `CLOUDFLARE_ZONE_ID`, and `CLOUDFLARE_ACCOUNT_ID` for the call. Set
+   `EZKEY_CLOUDFLARE_SKIP_ENV_FILE=1` and `CLOUDFLARE_ZONE_NAME=ezkey.online`. Never mix the
+   Pages token and the Shield token in the same shell invocation.
+2. `--list` and record the current Integration schema id (Auth id must remain present).
+3. `--upload --package`. `--list` again and record the **new** Integration id. Mitigation stays
+   **Block** — do not change WAF mitigation silently.
+4. Run the functional checks below. Confirm each Integration operation appears **once** under
+   `integration-api.ezkey.online`, and that the Auth schema is still listed. Leave the previous
+   Integration schema id in place for now. Demo Login calls integration-api on the Docker
+   network, so the Integration Shield schema does not affect it; it affects external integrators.
+5. **Delete the old Integration schema id** only as a **separate step**, after the new format is
+   deployed **and** Marc has confirmed in the Deploy thread a successful **Global Admin** access
+   to the community instance. Deletion is not automatic at the end of the window. Then
+   `--delete <old-id>`, `--list`, and re-check “each operation once.”
+6. If two active schemas disagree on a required field (for example an old required
+   `challengeRequested`), do not silently change mitigation to **None**. Prefer completing
+   Marc's Global Admin confirmation and then deleting the stale schema.
+
 ### Set action (community / ezkey.online)
 
 **Mitigation is Block** on zone `ezkey.online`. That is the current state and the recommended

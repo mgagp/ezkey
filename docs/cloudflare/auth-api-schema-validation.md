@@ -93,6 +93,28 @@ Dashboard remains valid for the first bind and for Set action. Labels move; look
 3. Re-upload the packaged schema whenever the API contract changes. A stale schema under
    **Block** rejects legitimate new shapes at the edge (the request never reaches origin).
 
+### Replace a schema (upload new, then delete old)
+
+When the Auth contract changes on a kept-DB community window:
+
+1. Use **only** `CLOUDFLARE_API_SHIELD_TOKEN`. Unset `CLOUDFLARE_API_TOKEN` (Pages),
+   `CLOUDFLARE_ZONE_ID`, and `CLOUDFLARE_ACCOUNT_ID` for the call. Set
+   `EZKEY_CLOUDFLARE_SKIP_ENV_FILE=1` and `CLOUDFLARE_ZONE_NAME=ezkey.online`. Never mix the
+   Pages token and the Shield token in the same shell invocation.
+2. `--list` and record the current schema id(s).
+3. `--upload --package` (regenerates the community artifact first). `--list` again and record
+   the **new** id. Mitigation stays **Block** — the upload scripts do **not** change WAF
+   mitigation; do not change it silently.
+4. Run the functional checks below (and the window Guards). Confirm each Auth operation appears
+   **once** under `auth-api.ezkey.online`. Leave the previous schema id in place for now.
+5. **Delete the old schema id** only as a **separate step**, after the new format is deployed
+   **and** Marc has confirmed in the Deploy thread a successful **Global Admin** access to the
+   community instance. Deletion is not automatic at the end of the window. Then
+   `--delete <old-id>`, `--list`, and re-check “each operation once.”
+6. If an external client sees Cloudflare 403/1020 while both schemas are active because they
+   disagree on a required field, do not silently change mitigation to **None**. Prefer completing
+   Marc's Global Admin confirmation and then deleting the stale schema.
+
 ### Set action (community / ezkey.online)
 
 **Mitigation is Block** on zone `ezkey.online`. That is the current state and the recommended

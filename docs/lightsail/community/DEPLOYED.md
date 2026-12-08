@@ -19,6 +19,10 @@ actuator/health with no version string are **not** deploy identity.
 tenant integrations, Admin UI publish order, Admin UI revocation, manual DNS):
 [`../community-host.md`](../community-host.md) § *Window rules*.
 
+**Upgrade playbook** (cold-agent executable window: one go, three guards, commands, rollback):
+[`UPGRADE-PLAYBOOK.md`](UPGRADE-PLAYBOOK.md). Scripts:
+[`../../../scripts/lightsail/window/`](../../../scripts/lightsail/window/).
+
 ## Current
 
 | Field | Value |
@@ -95,18 +99,27 @@ Major line change 18 → 19 ([#1421](https://github.com/mgagp/ezkey/issues/1421)
 
 Host OS hygiene lane: [`product-docs/global/hygiene/host-os/README.md`](../../../product-docs/global/hygiene/host-os/README.md)
 (#909). Update these fields after each H1/H2/H3 campaign (not on app-only deploys). Signal:
-`./scripts/lightsail/os-patch-check.sh --target community` (rootbeer-local only).
+`./scripts/lightsail/os-patch-check.sh --target community` (rootbeer-local only). Campaign notes:
+[`campaigns/`](../../../product-docs/global/hygiene/host-os/campaigns/).
 
 | Field | Value |
 |-------|-------|
 | **Blueprint / line** | Amazon Linux 2023 (`amazon_linux_2023`) |
-| **releasever (locked)** | `2023.12.20261120` |
-| **Kernel (`uname -r`)** | `6.1.190-237.442` |
-| **Last H1 (security patch)** | 2026-11-23 |
+| **releasever (locked)** | `2023.12.20261204` |
+| **Kernel (`uname -r`)** | `6.1.192-240.417` |
+| **Last H1 (security patch)** | 2026-12-07 (also 2026-12-02, 2026-11-23) |
 | **Last H2 (AL2023 minor + reboot)** | never |
 | **Last H3 (major / new instance)** | never |
-| **Last pre-intervention snapshot** | `pre-h1-20261123` (manual, before the 2026-11-23 H1; automatic snapshots off). A separate snapshot preceded the 2026-11-24 PostgreSQL 19 window (§ PostgreSQL). |
-| **Host OS note** | H1 done 2026-11-02: AL2023.12.20261102, kernel 6.1.189. 2026-11-15 #1177 applied: hybrid PQ key exchange on the operator SSH channel; authentication still classical. 2026-11-22 app window did not patch the OS (releasever unchanged). H1 done 2026-11-23: AL2023.12.20261102 / kernel 6.1.189-236.400 → AL2023.12.20261120 / kernel 6.1.190-237.442, outage 11:08:52–11:12:03 America/Toronto (2026-11-23T16:08:52Z–16:12:03Z, **3 min 11 s**), snapshot `pre-h1-20261123`. |
+| **Last pre-intervention snapshot** | `pre-al-2023.12.20261204-20261207-1901` (manual; automatic snapshots off). Prior: `pre-al-2023.12.20261127-20261202-0941`, `pre-h1-20261123`. A separate snapshot preceded the 2026-11-24 PostgreSQL 19 window (§ PostgreSQL). |
+| **Host OS note** | H1 done 2026-11-02: AL2023.12.20261102, kernel 6.1.189. 2026-11-15 #1177 applied: hybrid PQ key exchange on the operator SSH channel; authentication still classical. 2026-11-22 app window did not patch the OS (releasever unchanged). H1 done 2026-11-23: AL2023.12.20261102 / kernel 6.1.189-236.400 → AL2023.12.20261120 / kernel 6.1.190-237.442, outage 11:08:52–11:12:03 America/Toronto (2026-11-23T16:08:52Z–16:12:03Z, **3 min 11 s**), snapshot `pre-h1-20261123`. H1 done 2026-12-02: `2023.12.20261120` → `2023.12.20261127`, kernel `.442` → `.446`, snapshot `pre-al-2023.12.20261127-20261202-0941`, outage **1 min 53 s**, `BEHIND=0` after — see campaign note. H1 done 2026-12-07: `2023.12.20261127` → `2023.12.20261204`, kernel `.446` → `6.1.192-240.417` (glibc 2.34-231, openssl-libs 3.5.8 among 43 packages), snapshot `pre-al-2023.12.20261204-20261207-1901`, outage **1 min 55 s** (19:05:17–19:07:12 America/Toronto), `BEHIND=0` after — see campaign note. |
+
+## Historical note — admin `challenge_required` (2–3 Dec 2026)
+
+Targeted SQL on the live community database set `ezkey_admin.challenge_required = true` on
+**nine** admin accounts (ED-16 immediate measure; dump taken first; no container restart). Ledger
+style only: account identities stay in operator notes, not here. Flyway **V34** (target window
+`ef3bff15`) drops that column; after V34 this note is history only — the product rule is
+challenge-required for every admin login. Do not run ED-16 rollback SQL after V34.
 
 ## Transport TLS (post-quantum key exchange)
 
