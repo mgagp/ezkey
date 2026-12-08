@@ -133,6 +133,36 @@ describe('EnrollmentDetailScreen', () => {
     } as never);
   });
 
+  it('places Continue above the code input, disabled until the code is well formed (#1730)', async () => {
+    const {navigation, route} = renderDetail();
+    const tree = await renderScreen(navigation, route);
+    const byId = (id: string) => tree.root.find(node => node.props.testID === id);
+    await renderer.act(async () => {
+      byId('ezkey.e2e.enrollmentDetail.checkPending').props.onPress();
+    });
+
+    const order = tree.root
+      .findAll(node => /enrollmentDetail\.code(Continue|Input|Cancel)$/.test(node.props.testID))
+      .map(node => node.props.testID.split('.').pop());
+    expect([...new Set(order)]).toEqual(['codeContinue', 'codeInput', 'codeCancel']);
+
+    for (const [code, disabled] of [
+      ['', true],
+      ['4', true],
+      ['04', true],
+      ['42', false],
+      ['123456', false],
+    ] as const) {
+      await renderer.act(async () => {
+        byId('ezkey.e2e.enrollmentDetail.codeInput').props.onChangeText(code);
+      });
+      expect(byId('ezkey.e2e.enrollmentDetail.codeContinue').props.disabled).toBe(disabled);
+    }
+    expect(mockClaimPendingAttempt).not.toHaveBeenCalled();
+    // Capped so that six digits stay visible at the largest text size.
+    expect(byId('ezkey.e2e.enrollmentDetail.codeInput').props.maxFontSizeMultiplier).toBe(1.8);
+  });
+
   it('shows Check pending for a healthy enrollment', async () => {
     const {navigation, route} = renderDetail();
     const tree = await renderScreen(navigation, route);
