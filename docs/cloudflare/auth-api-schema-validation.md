@@ -105,12 +105,14 @@ When the Auth contract changes on a kept-DB community window:
 3. `--upload --package` (regenerates the community artifact first). `--list` again and record
    the **new** id. Mitigation stays **Block** — the upload scripts do **not** change WAF
    mitigation; do not change it silently.
-4. Run the functional checks below (and the window Guards). Confirm each Auth operation appears
-   **once** under `auth-api.ezkey.online`. Leave the previous schema id in place for now.
+4. Run the functional checks below (and the window Guards). Leave the previous schema id in
+   place for now. While both schemas are listed, do **not** require “each operation once” —
+   that check belongs only after the old schema is deleted (step 5).
 5. **Delete the old schema id** only as a **separate step**, after the new format is deployed
    **and** Marc has confirmed in the Deploy thread a successful **Global Admin** access to the
    community instance. Deletion is not automatic at the end of the window. Then
-   `--delete <old-id>`, `--list`, and re-check “each operation once.”
+   `--delete <old-id>`, `--list`, and **only then** confirm each Auth operation appears **once**
+   under `auth-api.ezkey.online`.
 6. If an external client sees Cloudflare 403/1020 while both schemas are active because they
    disagree on a required field, do not silently change mitigation to **None**. Prefer completing
    Marc's Global Admin confirmation and then deleting the stale schema.

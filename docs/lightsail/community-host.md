@@ -224,7 +224,7 @@ Canon overlay: [`.env.ezkey-online.example`](../../experimental-hybrid/lightsail
 
 **Access log scope and RCAs (#832, Marc 2026-11-25):** the proxy access log stays limited to admin auth (`/api/v1/admin/auth/*`, the #833 C1 block above). An RCA on that path relies on it; any other path still has no proxy access log, so say so in the RCA. Wider logging and the rest of #832 phase 2 (HSTS, timeouts, health checks, Authenticated Origin Pulls, metrics) wait for a decision with Cloudflare. HSTS and Authenticated Origin Pulls are now tracked in [`edge-posture.md`](../cloudflare/edge-posture.md) (zone owns HSTS; AOP is lot C).
 
-**Guard 2 (trusted proxies):** compare only admin-api events — the Caddy `client_ip` set for `/api/v1/admin/auth/*` against the audit IP set for `ADMIN_API` — because Caddy logs only those routes (`log_skip` on every other path; auth-api, integration-api and demo-login have no access log). Exclude `INTEGRATION_API` `AUTH_ATTEMPT_CREATED` rows from an internal creator (expected private/Docker IP). Script: [`scripts/lightsail/window/g2b-trusted-proxies.sh`](../../scripts/lightsail/window/g2b-trusted-proxies.sh). Full window procedure: [`community/UPGRADE-PLAYBOOK.md`](community/UPGRADE-PLAYBOOK.md).
+**Guard 2 (trusted proxies):** compare only admin-api events — the Caddy `client_ip` set for `/api/v1/admin/auth/*` against the audit IP set for `ADMIN_API` — because Caddy logs only those routes (`log_skip` on every other path; auth-api, integration-api and demo-login have no access log). Exclude `INTEGRATION_API` `AUTH_ATTEMPT_CREATED` rows from an internal creator (expected private/Docker IP). Generate the two client IPs with **two Admin UI browser logins**, each from a **different egress network**. Auth-api / mobile traffic is informational only and does not satisfy the guard. Script: [`scripts/lightsail/window/g2b-trusted-proxies.sh`](../../scripts/lightsail/window/g2b-trusted-proxies.sh). Full window procedure: [`community/UPGRADE-PLAYBOOK.md`](community/UPGRADE-PLAYBOOK.md).
 
 **API response headers (2026-11-26, #1553):** each API site's `header` block uses `defer`, so Caddy replaces the copies Spring Security already sends instead of adding a second `X-Frame-Options`. Caddy's own error responses (502/504) carry none of these headers, with or without `defer` (checked with the pinned image). Header ownership per hostname: [`edge-posture.md`](../cloudflare/edge-posture.md).
 
@@ -883,9 +883,11 @@ Executable step-by-step for a cold collaborator agent:
   automatic at window close.
 - **Three guards only** (no extra gates): (1) fresh DB backup before any change (`pg_dump -Fc`
   verified, off-VM copy + SHA-256, separate key archive, Lightsail snapshot `available`,
-  `:rollback-pre-<short>` tags); (2) trusted proxies once after deploy — two egress networks,
-  two distinct client IPs, **scoped to admin-api** (see G); (3) final smoke — Admin UI
-  `admin.community` + MFA by a human, plus the Demo Login / app path in the plan.
+  `:rollback-pre-<short>` tags); (2) trusted proxies once after deploy — **two Admin UI
+  browser logins** from two egress networks so two distinct client IPs appear on
+  **admin-api** (see G; auth-api / mobile dual-network traffic does not count); (3) final
+  smoke — Admin UI `admin.community` + MFA by a human, plus the Demo Login / app path in
+  the plan.
 - Stop only when a guard fails or a hard check fails (migration non-zero, new keyset, API never
   healthy). Do not invent step-by-step approval gates on a no-SLA community instance.
 
@@ -1126,15 +1128,18 @@ Final login/MFA: **human on their device** (not a bot). Success is recorded in *
    | `https://admin-ui.ezkey.online/login` | **200** |
 
    Helper: [`scripts/lightsail/window/sm-public.sh`](../../scripts/lightsail/window/sm-public.sh).
-6. **Trusted proxies (Guard 2):** two distinct egress networks must yield two distinct client IPs
-   in the Caddy access log for `admin-api.ezkey.online` `/api/v1/admin/auth/*` **and** in the
-   audit log for `api_name='ADMIN_API'`, same set, none private, Docker, or Cloudflare edge.
-   Scope is admin-api only because Caddy `log_skip` drops every other path; auth-api,
-   integration-api, and demo-login have no access log. Exclude `INTEGRATION_API`
+6. **Trusted proxies (Guard 2):** perform **two Admin UI browser logins** (paths under
+   `/api/v1/admin/auth/*`), each from a **different egress network**, so two distinct client IPs
+   appear in the Caddy access log for `admin-api.ezkey.online` **and** in the audit log for
+   `api_name='ADMIN_API'`, same set, none private, Docker, or Cloudflare edge. Scope is
+   admin-api only because Caddy `log_skip` drops every other path; auth-api, integration-api,
+   and demo-login have no access log — a mobile path that already saw two networks while the
+   Admin UI browser stayed on one does **not** count. Exclude `INTEGRATION_API`
    `AUTH_ATTEMPT_CREATED` rows from an internal creator (expected private/Docker IP). Counts and
    classes only — never print the IPs. Helper:
    [`scripts/lightsail/window/g2b-trusted-proxies.sh`](../../scripts/lightsail/window/g2b-trusted-proxies.sh).
-   The 2026-12-01 window's first Guard 2 attempt was a NO-GO until this scope was applied.
+   The 2026-12-01 window's first Guard 2 attempt was a NO-GO until this scope was applied;
+   the 2026-12-08 window reconfirmed that Admin UI browser dual-network logins are required.
 7. Admin UI login + MFA completed by a human (proves database-reading paths). Demo Login / app
    path as named in the window plan (Guard 3).
 

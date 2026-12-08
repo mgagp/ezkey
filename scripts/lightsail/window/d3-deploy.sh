@@ -90,7 +90,9 @@ if [ "$WITH_GRANTS" = 1 ]; then
   echo "db-grants recreate $(date -u +%T) (after migration when both run)"
   C up --no-deps --no-build --force-recreate db-grants 2>&1 | tail -3
   [ "$(docker inspect --format '{{.State.ExitCode}}' ezkey-exp-db-grants)" = 0 ] || die "db-grants exit non-zero"
-  docker logs ezkey-exp-db-grants 2>&1 | grep -c 'Grants applied' | sed 's/^/Grants applied lines: /'
+  # grep -c exits 1 when there are zero matches; under pipefail that aborts the deploy.
+  grants_lines=$(docker logs ezkey-exp-db-grants 2>&1 | grep -c 'Grants applied' || true)
+  echo "Grants applied lines: ${grants_lines}"
 fi
 
 IFS=',' read -r -a SVC_ARR <<<"$SERVICES"

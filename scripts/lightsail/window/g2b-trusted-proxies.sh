@@ -7,6 +7,10 @@
 # audit IP set for api_name='ADMIN_API'. INTEGRATION_API AUTH_ATTEMPT_CREATED
 # rows from an internal creator are excluded.
 #
+# Generate the two client IPs with two Admin UI browser logins, each from a
+# different egress network. Auth-api / mobile dual-network traffic is
+# informational only and does not satisfy this guard.
+#
 # usage: g2b-trusted-proxies.sh <WINDOW_START iso UTC> <epoch>
 # counts and classes only — never print IPs, usernames, or hostnames
 set -euo pipefail
@@ -53,9 +57,12 @@ P "select ip_address from ezkey_audit_log
 
 echo "audit ADMIN_API rows since start: $(P "select count(*) from ezkey_audit_log where created_at >= timestamptz '$WS' and api_name='ADMIN_API'") ; distinct ip: $(wc -l < /tmp/g2b-a.txt)"
 echo "audit ADMIN_API by event_type|event_status|count:"
+# One select-list expression only — ORDER BY 1,2 failed under Postgres
+# ("ORDER BY position 2 is not in select list") and aborted before the verdict.
 P "select event_type||'|'||event_status||'|'||count(*) from ezkey_audit_log
      where created_at >= timestamptz '$WS' and api_name='ADMIN_API'
-     group by 1,2,3 order by 1,2" | sed 's/^/  /'
+     group by event_type, event_status
+     order by event_type, event_status" | sed 's/^/  /'
 
 awk -v p="$priv" -v c="$cf" '
   $0 ~ p {pr++; next}
