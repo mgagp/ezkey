@@ -73,7 +73,17 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
   const [isEnteringCode, setIsEnteringCode] = useState(false);
   const [codeInput, setCodeInput] = useState('');
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const layout = useRef({viewport: 0, content: 0, panelTop: 0, inputTop: 0});
+  const layout = useRef({
+    viewport: 0,
+    content: 0,
+    panelTop: 0,
+    continueTop: 0,
+    inputTop: 0,
+    inputHeight: 0,
+    covered: 0,
+  });
+  // Android only: bottom space to add so the screen can scroll above the keyboard.
+  const [androidCover, setAndroidCover] = useState(0);
   const codeReady = /^[1-9][0-9]{1,5}$/.test(codeInput);
   const [inlineFeedback, setInlineFeedback] = useState<string | undefined>();
   // Set when the last pending check got auth-attempt-binding-failed: the server no longer accepts
@@ -134,23 +144,50 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
     }
   }, [identity, navigation]);
 
-  // The iOS number pad has no dismiss key and covers Continue on a small screen: scroll the code
-  // panel, last on the screen while open, above the keyboard. With large text the panel does not
-  // fit: stop at the input so the typed digits stay visible.
+  // Brings the code panel above the keyboard, Continue first. With large text Continue and the
+  // input do not both fit: the input wins, so the typed digits stay visible.
+  const scrollToCode = useCallback(() => {
+    const {viewport, content, panelTop, continueTop, inputTop, inputHeight, covered} =
+      layout.current;
+    // On Android the covered height is already part of the content, as bottom padding.
+    const end = content - viewport + (Platform.OS === 'ios' ? covered : 0);
+    const continueAtTop = panelTop + continueTop - 12;
+    const inputAtBottom = panelTop + inputTop + inputHeight + 12 - (viewport - covered);
+    const y = Math.max(0, Math.min(end, Math.max(continueAtTop, inputAtBottom)));
+    scrollRef.current?.scrollTo({y, animated: true});
+  }, []);
+
   useEffect(() => {
     if (!isEnteringCode) {
       return undefined;
     }
-    const subscription = Keyboard.addListener('keyboardDidShow', event => {
-      const {viewport, content, panelTop, inputTop} = layout.current;
-      // iOS draws the keyboard over the view. On Android, Back closes it, so nothing is added.
-      const covered = Platform.OS === 'ios' ? event.endCoordinates.height : 0;
-      const end = content - viewport + covered;
-      const y = Math.max(0, Math.min(end, panelTop + inputTop - 12));
-      scrollRef.current?.scrollTo({y, animated: true});
+    const metrics = layout.current;
+    const shown = Keyboard.addListener('keyboardDidShow', event => {
+      if (Platform.OS === 'ios') {
+        layout.current.covered = event.endCoordinates.height;
+        scrollToCode();
+        return;
+      }
+      // Edge-to-edge: the window is not resized despite adjustResize. Measure the overlap rather
+      // than trust the keyboard height: it is zero if the window did resize, and it includes the
+      // navigation bar, which the reported height does not.
+      scrollRef.current?.getNativeScrollRef()?.measureInWindow((_x, top, _width, height) => {
+        layout.current.covered = Math.max(0, top + height - event.endCoordinates.screenY);
+        setAndroidCover(layout.current.covered);
+        scrollToCode();
+      });
     });
-    return () => subscription.remove();
-  }, [isEnteringCode]);
+    const hidden = Keyboard.addListener('keyboardDidHide', () => {
+      layout.current.covered = 0;
+      setAndroidCover(0);
+    });
+    return () => {
+      shown.remove();
+      hidden.remove();
+      metrics.covered = 0;
+      setAndroidCover(0);
+    };
+  }, [isEnteringCode, scrollToCode]);
 
   const extractErrorMessage = useCallback(
     (error: unknown) => {
@@ -350,9 +387,16 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
       }}
       onContentSizeChange={(_width, height) => {
         layout.current.content = height;
+        // Android clamps a scroll to the current content: scroll again once the padding is in.
+        if (Platform.OS === 'android' && layout.current.covered > 0) {
+          scrollToCode();
+        }
       }}
       style={styles.scroll}
-      contentContainerStyle={[styles.scrollContent, {paddingBottom: insets.bottom + 20}]}
+      contentContainerStyle={[
+        styles.scrollContent,
+        {paddingBottom: Math.max(insets.bottom, androidCover) + 20},
+      ]}
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
       testID="ezkey.e2e.enrollmentDetail.screen">
@@ -446,10 +490,31 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
           }}
           testID="ezkey.e2e.enrollmentDetail.codePanel">
           <Text style={styles.codeTitle}>{t('enrollmentDetail.enterCodeTitle')}</Text>
+          {/* Above the input (#1730): stays in view when the keyboard covers the lower screen. */}
+          <TouchableOpacity
+            testID="ezkey.e2e.enrollmentDetail.codeContinue"
+            onLayout={event => {
+              layout.current.continueTop = event.nativeEvent.layout.y;
+            }}
+            style={[
+              styles.primaryButton,
+              !codeReady || isCheckingPending ? styles.disabledButton : undefined,
+            ]}
+            onPress={() => handleCheckPending(Number(codeInput))}
+            disabled={!codeReady || isCheckingPending}
+            accessibilityRole="button"
+            accessibilityState={{disabled: !codeReady || isCheckingPending, busy: isCheckingPending}}>
+            <Text style={styles.primaryLabel}>
+              {isCheckingPending
+                ? t('enrollmentDetail.checkingPending')
+                : t('enrollmentDetail.enterCodeContinue')}
+            </Text>
+          </TouchableOpacity>
           <TextInput
             testID="ezkey.e2e.enrollmentDetail.codeInput"
             onLayout={event => {
               layout.current.inputTop = event.nativeEvent.layout.y;
+              layout.current.inputHeight = event.nativeEvent.layout.height;
             }}
             style={styles.codeInput}
             value={codeInput}
@@ -465,22 +530,6 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
             accessibilityHint={t('enrollmentDetail.enterCodeHint')}
           />
           <Text style={styles.codeHint}>{t('enrollmentDetail.enterCodeHint')}</Text>
-          <TouchableOpacity
-            testID="ezkey.e2e.enrollmentDetail.codeContinue"
-            style={[
-              styles.primaryButton,
-              !codeReady || isCheckingPending ? styles.disabledButton : undefined,
-            ]}
-            onPress={() => handleCheckPending(Number(codeInput))}
-            disabled={!codeReady || isCheckingPending}
-            accessibilityRole="button"
-            accessibilityState={{disabled: !codeReady || isCheckingPending, busy: isCheckingPending}}>
-            <Text style={styles.primaryLabel}>
-              {isCheckingPending
-                ? t('enrollmentDetail.checkingPending')
-                : t('enrollmentDetail.enterCodeContinue')}
-            </Text>
-          </TouchableOpacity>
           <TouchableOpacity
             testID="ezkey.e2e.enrollmentDetail.codeCancel"
             onPress={handleCancelCodeEntry}

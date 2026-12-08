@@ -171,7 +171,7 @@ attempt (ADR-0021, #1651): the user taps **Check pending**, types the code (2 to
 | State | Recognition | Notes |
 | --- | --- | --- |
 | `DetailIdle` | Enrollment loaded, not checking, not entering | Shows identity + Check pending |
-| `EnterCode` | `isEnteringCode` | Code field (number pad), Continue (enabled for 2 to 6 digits), Cancel |
+| `EnterCode` | `isEnteringCode` | Continue (enabled for 2 to 6 digits) above the code field (number pad), Cancel; the screen scrolls them above the keyboard |
 | `DetailChecking` | `isCheckingPending` | Continue busy |
 | `DetailFeedback` | `inlineFeedback` set | No sign-in request matches this code / fail-closed / network message |
 | `DetailUnusable` | Broken enrollment (MOB-015) | No Check pending |

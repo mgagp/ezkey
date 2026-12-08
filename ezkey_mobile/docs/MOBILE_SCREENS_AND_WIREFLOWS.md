@@ -145,7 +145,7 @@ exposes the single primary action `Check pending`, which opens the code step. Vo
 | Identity zone | Account hero, Purpose, Role (admin MFA), installation only when distinct; host hint when branding equals host | Persisted enrollment via `enrollmentDisplay` |
 | Meta lines | Created and last verification timestamps | Persisted enrollment timestamps |
 | Server zone | Custom Auth API URL when present | Persisted `authUrl` |
-| Primary button | `Check pending`, then an inline code step (2 to 6 digits, number pad, `Continue`, `Cancel`) | Static action, user input (code kept in component state only) |
+| Primary button | `Check pending`, then an inline code step (top to bottom: `Continue`, 2 to 6 digit field on a number pad, hint, `Cancel`; `Continue` is above the field so the keyboard does not hide it, #1730; no auto-submit) | Static action, user input (code kept in component state only) |
 | Latest response card | Most recent verified local response summary for this enrollment, when available; hidden while the code step is open | Volatile local UI state |
 
 | User action | Effect | Next state/navigation |

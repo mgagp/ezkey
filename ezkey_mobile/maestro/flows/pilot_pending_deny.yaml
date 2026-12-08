@@ -37,23 +37,11 @@ appId: org.ezkey.mobile.debug
     visible:
       id: "ezkey.e2e.enrollmentDetail.codeInput"
     timeout: 20000
-# The input is auto-focused. On iOS the screen scrolls as the keyboard opens, so a tap on the input
-# can land on Cancel: tap it on Android only.
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - tapOn:
-          id: "ezkey.e2e.enrollmentDetail.codeInput"
+# The input is auto-focused. Continue sits above it and stays visible with the keyboard open
+# (#1730): never hide the keyboard before tapping it.
 - waitForAnimationToEnd:
     timeout: 3000
 - inputText: "${CHALLENGE_CODE}"
-# hideKeyboard fails on iOS (Maestro). The number pad leaves Continue visible: tap it directly there.
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - hideKeyboard
 - tapOn:
     id: "ezkey.e2e.enrollmentDetail.codeContinue"
 - extendedWaitUntil:
