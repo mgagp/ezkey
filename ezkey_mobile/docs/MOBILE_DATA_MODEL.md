@@ -283,7 +283,7 @@ The response side is split between what the user chooses locally and what the se
 | Canonical respond payload | Built locally from `authAttemptProofToken` and decision | Signed, not sent raw | No | Device signs this payload. |
 | `authAttemptProofTokenSignedByDevice` | Local device signature | Yes | No | Cryptographic proof of the decision. |
 | `authAttemptResult` | `respond` response | No further | Yes | Drives the latest approved, rejected, or failed summary. |
-| `authAttemptMessage` | `respond` response | No further | Yes in failed summaries or error states | Human-readable server message. |
+| `authAttemptMessage` | `respond` response | No further | No | Server message in English; input to the result-signature check. Failed summaries show local copy (#1685). |
 | `authAttemptProofTokenResultSignedByIntegration` | `respond` response | No further | No | Must verify before the result is trusted. |
 
 The current implementation treats respond results as a volatile latest-response summary on Enrollment Detail, not as durable local history.
