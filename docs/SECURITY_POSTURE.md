@@ -92,6 +92,10 @@ meant to be linked from trust-facing material without inflating the top-level pi
   non-owner caller, a missing device public key, an unknown attempt, or a still-`PENDING` /
   terminal attempt keeps the generic **409** `auth-attempt-state-conflict` (no `INVALID` flip) so
   sequential ids do not reveal expiry or READ state before the caller is verified.
+  **Amended #1706:** past `expiresAt`, an attempt already stored `EXPIRED` by the expiry job (or
+  cancelled earlier) answers the verified device the same way. A caller without a valid signature
+  still gets the generic conflict, with no signature-rejected audit row. That path takes no row lock
+  and refunds no rate-limit token, so the IP ceiling still bounds replays on old attempts.
 ### Challenge-code direction (Decision #960)
 
 - **Decision (#960, extended by #1649):** every authentication attempt carries a challenge code. The
