@@ -162,7 +162,7 @@ The activity class keeps the namespace: `adb shell am start -n org.ezkey.mobile.
 | Script | Use |
 |--------|-----|
 | `scripts/build-install-debug-clean.sh` | **Default** — clean debug build + install on device (`--build-only`, `--metro-port`, `--with-metro-reverse`) |
-| `scripts/build-install-release-clean.sh` | Clean **release** build + install (offline-capable; no Metro); runs 16 KB gate on APK |
+| `scripts/build-install-release-clean.sh` | Clean **release** build + install (offline-capable; no Metro); runs 16 KB gate on APK. **Warning:** uninstalls `org.ezkey.mobile` and wipes enrollments — not the Play upload path (use `bundle-release.sh` / `yarn android:bundle:release`) |
 | `scripts/bundle-release.sh` | `yarn android:bundle:release` — `bundleRelease` + 16 KB gate on AAB |
 | `scripts/check-16kb-alignment.sh` | ELF PT_LOAD + GNU_RELRO (+ APK zipalign -P 16) gate; see docs § 16 KB |
 | `scripts/resolve-android-jdk.sh` | Source to export `JAVA_HOME` for any Gradle command |

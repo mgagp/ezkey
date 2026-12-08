@@ -43,7 +43,7 @@ Single-flow inventory still uses `scripts/run-real-device-pilot-maestro.sh` belo
 ## Prerequisites
 
 - **JDK / Android**: debug APK installed on the device. The Android `pilot_*` flows target the debug package `org.ezkey.mobile.debug` (#1330); to run one against a release install, change its `appId` to `org.ezkey.mobile` locally. The iOS Debug build carries the same identity (`org.ezkey.mobile.debug`, "Ezkey Dev"), so the `ios_*` flows and the shared `pilot_*` flows target it too.
-- **`adb`**: one device in `device` state (`adb devices`).
+- **`adb`**: one device in `device` state (`adb devices -l`).
 - **Maestro CLI**: [Maestro installation](https://docs.maestro.dev/getting-started/installing-maestro).
 - **Shell**: Git Bash on Windows (repo convention), bash on macOS; use `scripts/run-real-device-pilot-maestro.sh`.
 - **Screen stay-awake**: campaigns and the Maestro wrapper keep the display on for the run, then restore the previous settings on `EXIT` / `INT` / `TERM`. See **Screen stay-awake** below.

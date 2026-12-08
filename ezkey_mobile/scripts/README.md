@@ -296,7 +296,7 @@ Run one phase:
 
 Notes:
 
-- Phase 3 fails fast if no Android device is visible via `adb devices`.
+- Phase 3 fails fast if no Android device is visible via `adb devices -l`.
 - Phase 3 fails fast if the campaign enrollment tile is not visible on the phone home screen.
 - Demo Device is used for token bootstrap only; churn execution remains on real phone.
 

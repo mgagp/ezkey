@@ -71,10 +71,14 @@ Verify the signature:
 jarsigner -verify -verbose -certs app-release.aab
 ```
 
-The output should contain `jar verified` and the certificate CN you set above.
-A **PKIX path building** error and a **missing timestamp** are normal for this
-self-signed upload key — they do not mean the AAB is unsigned. Record the AAB
-SHA-256 (for dry-run / real-upload reconciliation) before leaving the build host.
+The output should contain `jar verified` and the certificate CN you set above
+(`CN=Ezkey`). A **PKIX path building** error and a **missing timestamp** are
+normal for this self-signed upload key — they do not mean the AAB is unsigned.
+Verbose jarsigner also prints many lines of the form
+`Entry … is signed in JarFile but is not signed in JarInputStream`; those lines
+are **normal** for an AAB and can be ignored — only `jar verified` and the
+certificate matter. Record the AAB SHA-256 (for dry-run / real-upload
+reconciliation) before leaving the build host.
 
 ## 4. Test the signed AAB on a device
 
