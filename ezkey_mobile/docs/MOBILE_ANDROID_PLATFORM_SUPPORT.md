@@ -66,7 +66,8 @@ Ezkey’s cryptographic-device posture.
 | --- | --- |
 | Product / docs | This document — Android 12+ / API 31 |
 | Gradle `minSdkVersion` | **31** (aligned with policy) |
-| `targetSdkVersion` / `compileSdkVersion` | **36** (Play publish requirements) |
+| `targetSdkVersion` | **36** (Play publish requirements) |
+| `compileSdkVersion` | **37** (build only; `androidx.biometric` 1.4.0 needs 36.1 or later, #1724) |
 | NDK | **28.1.13356709** (r28+; 16 KB ELF / RELRO defaults) |
 
 Debug, sideload, and Play builds from this tree refuse install on API &lt; 31. **Play device-catalog

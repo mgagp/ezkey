@@ -460,15 +460,17 @@
   component: AndroidX Biometric
   owner: fred
   eol_slug: null
-  current: "1.1"
+  current: "1.4"
   sources:
-    - { file: ezkey_mobile/android/app/build.gradle, expect: "androidx.biometric:biometric:1.1." }
+    - { file: ezkey_mobile/android/app/build.gradle, expect: "androidx.biometric:biometric:1.4." }
   eol: null
   target: "latest stable (à confirmer)"
   decision: keep
   security: true
   issue: null
-  last_review: 2026-10-19
+  last_review: 2026-12-08
   notes: >
     In register because Gradle majors ignored per #712. Oct 2026 quarterly: no line
     pressure; security opinion if a semver major appears.
+    Dec 2026: 1.1.0 to 1.4.0 with compileSdk 37 (#1724); biometric prompt needs a check on a
+    physical phone before merge.

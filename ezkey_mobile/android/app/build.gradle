@@ -252,7 +252,7 @@ dependencies {
     implementation("com.facebook.react:react-android")
     // Backports the Android 12+ splash screen API to older devices for a consistent first launch.
     implementation "androidx.core:core-splashscreen:1.2.0"
-    implementation "androidx.biometric:biometric:1.1.0"
+    implementation "androidx.biometric:biometric:1.4.0"
     // Official Play In-App Updates (flexible / soft prompt). Not an RN wrapper.
     implementation "com.google.android.play:app-update:2.1.0"
 
