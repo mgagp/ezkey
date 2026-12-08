@@ -173,6 +173,8 @@ La chaîne canonique est volontairement minimale:
 <authAttemptProofToken>|true
 ```
 
+Une approbation envoie aussi le code, dans le champ `authAttemptChallengeResponse` du corps de la requête, hors de la chaîne signée; la personne ne le saisit pas une seconde fois. Un refus n’a pas besoin de code.
+
 Dans le cas d’approbation, le backend reconstruit exactement cette ligne, vérifie la signature ECDSA de l’appareil, puis enregistre le résultat. La réponse HTTP du backend ne s’arrête pas à “ok, c’est approuvé”. Elle transporte à son tour un résultat signé par l’intégration.
 
 Le résultat mobile exposé par l’Auth API est `APPROVED`. La surface d’attente côté opérateur, elle, résout le même cycle sous l’étiquette `ACCEPTED`.

@@ -362,12 +362,12 @@
             <aside class="amendment-note" aria-label="Update">
                 <p><strong>Update, December 2026: the typed code now selects the request.</strong> The article below is kept as written in April 2026. Its description of <code>pending</code> (sections 04 and 05) has changed (<a href="https://github.com/mgagp/ezkey/issues/1646" rel="noopener noreferrer">#1646</a>).</p>
                 <p><strong>Why.</strong> The server used to hand the phone one waiting attempt, the newest. Someone who knew a username could start an attempt that silently replaced yours, and you could approve their sign-in. The signatures held; what was missing was the link between you and the attempt.</p>
-                <p><strong>Now.</strong> Every attempt carries a code, shown on the sign-in screen. You type it on the phone <em>before</em> the app asks the server, and the server returns the attempt that holds that code. Attempts no longer replace one another: an enrollment can have up to three waiting, each with a different code.</p>
+                <p><strong>Now.</strong> Every attempt carries a code, shown on the sign-in screen. You type it on the phone <em>before</em> the app asks the server, and the server returns the attempt that holds that code. Attempts no longer replace one another: by default an enrollment can have up to three waiting, each with a different code.</p>
                 <p><strong>Signed strings today:</strong></p>
                 <ul>
                     <li><code>pending</code> request, signed by the device: <code>deviceProofToken|code</code></li>
                     <li><code>pending</code> response, signed by the integration: <code>authAttemptProofToken|authAttemptId|code</code></li>
-                    <li><code>respond</code> request, signed by the device (unchanged): <code>authAttemptProofToken|true</code> or <code>false</code></li>
+                    <li><code>respond</code> request, signed by the device (unchanged): <code>authAttemptProofToken|true</code> or <code>false</code>. An approval also sends the code, as <code>authAttemptChallengeResponse</code> in the request body, outside the signed string; a denial needs none</li>
                     <li><code>respond</code> response, signed by the integration: <code>authAttemptProofToken|authAttemptId|result|message</code></li>
                 </ul>
                 <p><strong>What the code does not do.</strong> A typing mistake, or a code reused after your own attempt expired, can select someone else’s waiting attempt: compare the code on the request with your screen before approving. The code does not bind the request to a website, so it does not stop a real-time phishing proxy.</p>

@@ -289,7 +289,7 @@
                     <li><strong>The server does not notify the phone.</strong> Ezkey sends no push notification: the phone asks the server, when you tell it to.</li>
                     <li><strong>You now type a code first.</strong> The sign-in screen shows a code; you type it on the phone, <code>pending</code> returns the attempt that holds it, and <code>respond</code> sends your signed decision. Attempts no longer replace one another.</li>
                 </ul>
-                <p>That code is not a one-time password and proves nothing on its own: it picks the attempt started on the screen in front of you. The proof is still the signature made with the key on your device. The code does not stop a real-time phishing proxy.</p>
+                <p>That code is not a one-time password and proves nothing on its own: it picks the attempt started on the screen in front of you. The proof is still the signature made with the key on your device. A mistyped code, or one reused after your own attempt expired, can select someone else’s waiting attempt: compare the code shown on the request with your sign-in screen before approving. The code does not stop a real-time phishing proxy.</p>
             </aside>
 
             <h2>Context</h2>

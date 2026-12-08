@@ -290,7 +290,7 @@
                     <li><strong>Le serveur ne notifie pas le téléphone.</strong> Ezkey n’envoie aucune notification push : c’est le téléphone qui interroge le serveur, lorsque vous le lui demandez.</li>
                     <li><strong>Vous saisissez maintenant un code d’abord.</strong> L’écran de connexion affiche un code ; vous le saisissez sur le téléphone, <code>pending</code> retourne la tentative qui le détient, et <code>respond</code> envoie votre décision signée. Les tentatives ne se remplacent plus.</li>
                 </ul>
-                <p>Ce code n’est pas un mot de passe à usage unique et ne prouve rien à lui seul : il désigne la tentative lancée sur l’écran devant vous. La preuve reste la signature faite avec la clé de votre appareil. Le code n’arrête pas un proxy d’hameçonnage en temps réel.</p>
+                <p>Ce code n’est pas un mot de passe à usage unique et ne prouve rien à lui seul : il désigne la tentative lancée sur l’écran devant vous. La preuve reste la signature faite avec la clé de votre appareil. Un code mal saisi, ou réutilisé après l’expiration de votre propre tentative, peut sélectionner la tentative en attente de quelqu’un d’autre : comparez le code affiché sur la demande avec votre écran de connexion avant d’approuver. Le code n’arrête pas un proxy d’hameçonnage en temps réel.</p>
             </aside>
 
             <h2>Mise en contexte</h2>
