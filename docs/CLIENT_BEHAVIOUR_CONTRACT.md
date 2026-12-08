@@ -150,7 +150,7 @@ Rules 2.3–2.4:
    (`AuthAttemptRespondService` state gates / conditional update). State machine: `NoLongerActive`.
    **Q8** (+ #844 m1).
 2. **MUST** treat HTTP **409** `auth-attempt-expired` as final (wall-clock expiry after ownership
-   proof; #895). Clients **MAY** use distinct “expired” copy; they **MUST NOT** offer a Retry that
+   proof; #895, including an attempt cancelled earlier and answered after `expiresAt`, #1706). Clients **MAY** use distinct “expired” copy; they **MUST NOT** offer a Retry that
    re-sends a decision for that id. **Basis: server (finality) / client invariant (no Retry)**.
    **Q8** amended by #895.
 3. Presentation note (not a separate protocol obligation): the server already collapses many

@@ -71,15 +71,17 @@ import org.springframework.transaction.support.TransactionTemplate;
  * raised only <em>after</em> enrollment load and device-signature (ownership) verification succeed,
  * and <em>before</em> challenge validation — so an owner with a valid signature on an expired
  * attempt gets typed expiry even when the challenge is wrong. An unknown attempt, a still-{@code
- * PENDING} or terminal attempt, a missing device public key, or a non-owner device (invalid
- * signature) keep the generic {@code auth-attempt-state-conflict} surface (no {@code INVALID} flip)
- * so sequential ids do not reveal expiry or READ state before the caller is verified (#912).
+ * PENDING} or terminal attempt (except the stored expiry below), a missing device public key, or a
+ * non-owner device (invalid signature) keep the generic {@code auth-attempt-state-conflict} surface
+ * (no {@code INVALID} flip) so sequential ids do not reveal expiry or READ state before the caller
+ * is verified (#912).
  *
  * <p><b>Stored expiry (#1706):</b> {@link AuthAttemptExpiryScheduler} writes {@code EXPIRED} on
- * attempts past {@code expiresAt}. That write does not change the answer: past {@code expiresAt}, a
- * stored {@code EXPIRED} attempt follows the same ownership checks and gives the verified owner
- * {@code auth-attempt-expired}. A caller without a valid signature gets the generic conflict and
- * nothing is audited, as for any terminal attempt.
+ * attempts past {@code expiresAt}. That write does not change what the owner is told: past {@code
+ * expiresAt}, a stored {@code EXPIRED} attempt (expired or cancelled) answers {@code
+ * auth-attempt-expired} to a valid device signature on an operational enrollment, and the generic
+ * conflict to anyone else. This path only reads: no row lock, no rate-limit refund or per-id debit,
+ * and no signature-rejected audit.
  *
  * <p><b>Invalid signature / missing device key (#912):</b> Before proof of possession, never
  * transition the attempt and return generic 409. Emit audit {@code
@@ -204,12 +206,11 @@ public class AuthAttemptRespondService {
   private Supplier<AuthAttemptRespondResponse> prepare(
       AuthAttemptRespondRequest request, ClientContext clientContext) {
     AuthAttempt authAttempt = validateAndGetAttempt(request);
+    if (authAttempt.getAuthAttemptStatus() == AuthAttemptStatus.EXPIRED) {
+      throw storedExpiryRefusal(request, authAttempt);
+    }
     Enrollment enrollment = validateEnrollment(authAttempt);
     if (!deviceSignatureValid(request, authAttempt, enrollment)) {
-      if (authAttempt.getAuthAttemptStatus() == AuthAttemptStatus.EXPIRED) {
-        // Terminal row: refuse without a signature-rejected audit (#1706).
-        throw terminalConflict(authAttempt);
-      }
       logger.warn(
           "Respond refused: invalid device signature on auth attempt {}"
               + " (client → 409 state-conflict)",
@@ -321,6 +322,47 @@ public class AuthAttemptRespondService {
   }
 
   /**
+   * Chooses the refusal for an attempt stored {@code EXPIRED} past its {@code expiresAt}: typed
+   * expiry for the owning device, the generic conflict otherwise (#1706).
+   *
+   * <p>Reads only. The enrollment row is not locked and the rate-limit budgets are not touched, so
+   * the IP ceiling keeps bounding repeated responds on old attempts.
+   *
+   * @param request the authentication response request
+   * @param authAttempt the stored {@code EXPIRED} attempt
+   * @return the exception to throw
+   */
+  private RuntimeException storedExpiryRefusal(
+      AuthAttemptRespondRequest request, AuthAttempt authAttempt) {
+    boolean owner =
+        enrollmentRepository
+            .findById(authAttempt.getEnrollmentId())
+            .filter(this::isOperational)
+            .filter(enrollment -> enrollment.getDevicePublicKey() != null)
+            .map(enrollment -> deviceSignatureValid(request, authAttempt, enrollment))
+            .orElse(false);
+    return owner
+        ? new AuthAttemptExpiredException("Authentication attempt expired (stored EXPIRED)")
+        : terminalConflict(authAttempt);
+  }
+
+  /**
+   * Returns whether the enrollment, its integration and its tenant still allow a respond.
+   *
+   * @param enrollment the enrollment of the attempt
+   * @return {@code true} when all three are operational
+   */
+  private boolean isOperational(Enrollment enrollment) {
+    var integration = integrationRepository.findById(enrollment.getIntegrationId()).orElse(null);
+    return enrollment.getStatus() == org.ezkey.enrollment.domain.EnrollmentStatus.VERIFIED
+        && Boolean.TRUE.equals(enrollment.getActive())
+        && integration != null
+        && integration.isOperational()
+        && integration.getTenant() != null
+        && Boolean.TRUE.equals(integration.getTenant().getActive());
+  }
+
+  /**
    * Returns whether the attempt's wall-clock {@code expiresAt} has been reached (fail-closed:
    * refuse at {@code expiresAt}, not only after).
    *
@@ -412,15 +454,7 @@ public class AuthAttemptRespondService {
           "Cannot respond to authentication attempt: enrollment not found");
     }
     Enrollment enrollment = enrollmentOpt.get();
-    var integration = integrationRepository.findById(enrollment.getIntegrationId()).orElse(null);
-    boolean operational =
-        enrollment.getStatus() == org.ezkey.enrollment.domain.EnrollmentStatus.VERIFIED
-            && Boolean.TRUE.equals(enrollment.getActive())
-            && integration != null
-            && integration.isOperational()
-            && integration.getTenant() != null
-            && Boolean.TRUE.equals(integration.getTenant().getActive());
-    if (!operational) {
+    if (!isOperational(enrollment)) {
       logger.warn(
           "Respond refused: enrollment or integration is no longer operational for auth attempt {}",
           authAttempt.getAuthAttemptId());

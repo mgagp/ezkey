@@ -133,8 +133,8 @@ HTTP-level outcomes for respond (RFC 9457 Problem Details unless noted):
 
 | Condition | Status | `type` (suffix under `https://ezkey.io/problems/auth/`) |
 | --- | --- | --- |
-| Attempt or enrollment not found, still `PENDING`, or terminal (`ACCEPTED`, `REJECTED`, `INVALID`, or `EXPIRED` before `expiresAt`) / cancel-win | **409** | `auth-attempt-state-conflict` (unified client surface; distinction only in server logs — #844 Marc m1) |
-| Invalid device signature or missing device public key (before proof of possession) | **409** | `auth-attempt-state-conflict` (no status transition; audit `AUTH_ATTEMPT_RESPOND_SIGNATURE_REJECTED` for invalid signature — #912) |
+| Attempt or enrollment not found, still `PENDING`, or terminal (`ACCEPTED`, `REJECTED`, `INVALID`, or `EXPIRED` before `expiresAt`) / cancel-win before `expiresAt` | **409** | `auth-attempt-state-conflict` (unified client surface; distinction only in server logs — #844 Marc m1) |
+| Invalid device signature or missing device public key (before proof of possession) | **409** | `auth-attempt-state-conflict` (no status transition; audit `AUTH_ATTEMPT_RESPOND_SIGNATURE_REJECTED` for invalid signature — #912; not for an attempt already stored `EXPIRED`, #1706) |
 | Wall-clock expiry after ownership proof (`expiresAt` reached, whether the attempt is still `READ` or already stored `EXPIRED` (#1706); conditional UPDATE refused) | **409** | `auth-attempt-expired` (#895; only after device-signature verification — Christophe) |
 | Per-enrollment integration private key missing/blank when signing is required (runtime; the request transaction rolls back — except FAILED on a wrong challenge: INVALID is already committed after that transaction, a retry gets a 409; no JVM startup gate) | **503** | `integration-signing-unavailable` |
 
@@ -144,8 +144,8 @@ A raw `IllegalArgumentException` or other uncaught exception from that flow is n
 `https://ezkey.io/problems/auth/auth-attempt-state-conflict` for respond not-found, still
 `PENDING`, and terminal / cancelled — do not split those causes (anti-enumeration of
 sequential ids; server logs keep the distinction). **Exception (#895):** wall-clock expiry after
-`expiresAt` uses `https://ezkey.io/problems/auth/auth-attempt-expired` (the expiry job storing
-`EXPIRED` does not change it, #1706) so Demo Device / PAM /
+`expiresAt` uses `https://ezkey.io/problems/auth/auth-attempt-expired` (also for an attempt already
+stored `EXPIRED` by the expiry job or a cancel, #1706) so Demo Device / PAM /
 mobile can show an expired message; respond UPDATE is fail-closed (`status = READ AND expires_at >
 now`). **Ordering (#895 Christophe + Patrick M1/M2):** typed `auth-attempt-expired` is raised after
 enrollment load and device-signature (ownership) verification, and **before** challenge validation

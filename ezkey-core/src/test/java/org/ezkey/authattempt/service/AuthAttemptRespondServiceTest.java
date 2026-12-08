@@ -543,7 +543,7 @@ class AuthAttemptRespondServiceTest {
 
   @Test
   @DisplayName(
-      "Invalid signature on an attempt stored EXPIRED → state-conflict, nothing written (#1706)")
+      "Invalid signature on an attempt stored EXPIRED → state-conflict, no lock, no audit (#1706)")
   void respond_storedExpiredInvalidSignature_raisesStateConflictWithoutAudit() {
     AuthAttempt attempt = readAttempt();
     attempt.setAuthAttemptStatus(AuthAttemptStatus.EXPIRED);
@@ -557,8 +557,29 @@ class AuthAttemptRespondServiceTest {
     assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
         .isInstanceOf(AuthAttemptStateConflictException.class);
     verify(auditLogService, never()).log(any(AuditLog.class));
+    verify(enrollmentRepository, never()).findByIdForRespondUpdate(any());
     verify(authAttemptRepository, never()).updateStatusIfCurrent(any(), any(), any(), any());
     verify(signatureService, never()).signIntegrationPayload(any(), any());
+  }
+
+  @Test
+  @DisplayName("Owner on an attempt stored EXPIRED: no lock, no rate-limit refund or debit (#1706)")
+  void respond_storedExpiredOwner_leavesLockAndBudgetsAlone() {
+    AuthAttempt attempt = readAttempt();
+    attempt.setAuthAttemptStatus(AuthAttemptStatus.EXPIRED);
+    attempt.setExpiresAt(OffsetDateTime.now().minusSeconds(1));
+    Enrollment enrollment = enrollmentWithKeys();
+
+    when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
+    when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
+    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
+
+    assertThatThrownBy(() ->
+            respondService.respond(
+                approveRequest(), new ClientContext("203.0.113.5", "test-agent")))
+        .isInstanceOf(AuthAttemptExpiredException.class);
+    verify(enrollmentRepository, never()).findByIdForRespondUpdate(any());
+    verify(ownershipRateLimiter, never()).getIfAvailable();
   }
 
   @Test
