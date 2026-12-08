@@ -159,6 +159,8 @@ describe('EnrollmentDetailScreen', () => {
       expect(byId('ezkey.e2e.enrollmentDetail.codeContinue').props.disabled).toBe(disabled);
     }
     expect(mockClaimPendingAttempt).not.toHaveBeenCalled();
+    // Capped so that six digits stay visible at the largest text size.
+    expect(byId('ezkey.e2e.enrollmentDetail.codeInput').props.maxFontSizeMultiplier).toBe(1.8);
   });
 
   it('shows Check pending for a healthy enrollment', async () => {

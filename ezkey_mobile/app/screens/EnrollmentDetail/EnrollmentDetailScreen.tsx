@@ -517,6 +517,8 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
               layout.current.inputHeight = event.nativeEvent.layout.height;
             }}
             style={styles.codeInput}
+            // Six digits must fit the narrowest iPhone: uncapped, the largest text hid the first two.
+            maxFontSizeMultiplier={1.8}
             value={codeInput}
             onChangeText={text => {
               setInlineFeedback(undefined);
