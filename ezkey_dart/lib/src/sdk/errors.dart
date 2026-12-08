@@ -114,7 +114,7 @@ final class EzkeyRespondOutcomeUnknownException extends EzkeyException {
 /// Stable classification of Auth API RFC 9457 problem types (`https://ezkey.io/problems/...`).
 enum EzkeyProblemKind {
   /// Respond refused: attempt unknown, not yet claimed, already decided, cancelled by the
-  /// integration, or superseded by a newer attempt. The decision is final — show "no longer
+  /// integration. The decision is final — show "no longer
   /// active" and offer Back only.
   authAttemptStateConflict,
 
@@ -287,7 +287,7 @@ final class EzkeyApiException extends EzkeyException {
   final EzkeyProblem? problem;
   final EzkeyProblemKind kind;
 
-  /// `true` for respond outcomes that are final: the attempt is gone (cancelled, superseded,
+  /// `true` for respond outcomes that are final: the attempt is gone (cancelled,
   /// already answered) or expired. UI: show a neutral message and offer Back only.
   bool get isAttemptNoLongerActionable =>
       kind == EzkeyProblemKind.authAttemptStateConflict ||

@@ -146,7 +146,6 @@ class AuthAttemptRespondConcurrencyPostgresTest {
           mock(AuthAttemptPendingService.class),
           mock(AuthAttemptRespondService.class),
           mock(AuthAttemptWaitService.class),
-          integrationRepository,
           new AuthAttemptCreateLock(),
           Clock.systemUTC());
     }

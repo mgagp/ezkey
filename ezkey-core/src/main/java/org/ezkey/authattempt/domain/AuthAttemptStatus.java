@@ -27,14 +27,14 @@ package org.ezkey.authattempt.domain;
  *       never changes the status, #912)
  *   <li><b>REJECTED:</b> User explicitly denied the authentication request
  *   <li><b>ACCEPTED:</b> User approved the authentication request
- *   <li><b>EXPIRED:</b> Attempt expired due to timeout or supersession by newer attempt
+ *   <li><b>EXPIRED:</b> Attempt expired due to timeout or cancellation
  * </ul>
  *
  * <p><b>Transitions:</b>
  *
  * <ul>
  *   <li>PENDING → READ → INVALID/REJECTED/ACCEPTED
- *   <li>Any status → EXPIRED (due to timeout or supersession)
+ *   <li>Any status → EXPIRED (due to timeout or cancellation)
  * </ul>
  *
  * <p><b>Project:</b> Ezkey - Open Source Cryptographic MFA Platform
@@ -77,9 +77,6 @@ public enum AuthAttemptStatus {
    */
   ACCEPTED,
 
-  /**
-   * Authentication attempt expired. Either the timeout was reached or a newer attempt superseded
-   * this one.
-   */
+  /** Authentication attempt expired. The timeout was reached, or the attempt was cancelled. */
   EXPIRED
 }

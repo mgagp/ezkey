@@ -574,7 +574,9 @@ export default function AlertDetailPage() {
     });
   }, [canDeepLinkReconcile, id, rupturePayload?.ruptureId]);
 
-  const canManualResolve = alert?.status === 'OPEN' && alert.alertType === 'AUTH_ATTEMPT_REJECTED';
+  const canManualResolve =
+    alert?.status === 'OPEN' &&
+    (alert.alertType === 'AUTH_ATTEMPT_REJECTED' || alert.alertType === 'AUTH_ATTEMPT_CAP_REACHED');
 
   const manualResolveMutation = useMutation({
     mutationFn: async () =>

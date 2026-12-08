@@ -709,6 +709,7 @@ export declare const AlertResponseDtoAlertTypeEnum: {
     readonly AuditChainHeartbeatStale: "AUDIT_CHAIN_HEARTBEAT_STALE";
     readonly AuditIntegrityRupture: "AUDIT_INTEGRITY_RUPTURE";
     readonly AuthAttemptRejected: "AUTH_ATTEMPT_REJECTED";
+    readonly AuthAttemptCapReached: "AUTH_ATTEMPT_CAP_REACHED";
     readonly PartitionCreationFailed: "PARTITION_CREATION_FAILED";
 };
 export type AlertResponseDtoAlertTypeEnum = typeof AlertResponseDtoAlertTypeEnum[keyof typeof AlertResponseDtoAlertTypeEnum];
@@ -2066,6 +2067,7 @@ export declare const DashboardAlertItemDtoAlertTypeEnum: {
     readonly AuditChainHeartbeatStale: "AUDIT_CHAIN_HEARTBEAT_STALE";
     readonly AuditIntegrityRupture: "AUDIT_INTEGRITY_RUPTURE";
     readonly AuthAttemptRejected: "AUTH_ATTEMPT_REJECTED";
+    readonly AuthAttemptCapReached: "AUTH_ATTEMPT_CAP_REACHED";
     readonly PartitionCreationFailed: "PARTITION_CREATION_FAILED";
 };
 export type DashboardAlertItemDtoAlertTypeEnum = typeof DashboardAlertItemDtoAlertTypeEnum[keyof typeof DashboardAlertItemDtoAlertTypeEnum];
@@ -2129,7 +2131,7 @@ export interface DashboardAuth24hStatsDto {
      */
     invalid?: number;
     /**
-     * Timed out or superseded
+     * Timed out or cancelled
      * @type {number}
      * @memberof DashboardAuth24hStatsDto
      */
@@ -3241,21 +3243,7 @@ export interface IntegrationCreateRequestDto {
      * @memberof IntegrationCreateRequestDto
      */
     description?: string;
-    /**
-     * What to do when a live authentication attempt already exists. Omit for REPLACE.
-     * @type {string}
-     * @memberof IntegrationCreateRequestDto
-     */
-    pendingAttemptPolicy?: IntegrationCreateRequestDtoPendingAttemptPolicyEnum;
 }
-/**
- * @export
- */
-export declare const IntegrationCreateRequestDtoPendingAttemptPolicyEnum: {
-    readonly Replace: "REPLACE";
-    readonly Refuse: "REFUSE";
-};
-export type IntegrationCreateRequestDtoPendingAttemptPolicyEnum = typeof IntegrationCreateRequestDtoPendingAttemptPolicyEnum[keyof typeof IntegrationCreateRequestDtoPendingAttemptPolicyEnum];
 /**
  * Response DTO containing created integration details
  * @export
@@ -3275,27 +3263,6 @@ export interface IntegrationCreateResponseDto {
      */
     id?: number;
 }
-/**
- * Request to change the pending-attempt policy of an integration
- * @export
- * @interface IntegrationPendingAttemptPolicyRequestDto
- */
-export interface IntegrationPendingAttemptPolicyRequestDto {
-    /**
-     * REPLACE or REFUSE
-     * @type {string}
-     * @memberof IntegrationPendingAttemptPolicyRequestDto
-     */
-    pendingAttemptPolicy: IntegrationPendingAttemptPolicyRequestDtoPendingAttemptPolicyEnum;
-}
-/**
- * @export
- */
-export declare const IntegrationPendingAttemptPolicyRequestDtoPendingAttemptPolicyEnum: {
-    readonly Replace: "REPLACE";
-    readonly Refuse: "REFUSE";
-};
-export type IntegrationPendingAttemptPolicyRequestDtoPendingAttemptPolicyEnum = typeof IntegrationPendingAttemptPolicyRequestDtoPendingAttemptPolicyEnum[keyof typeof IntegrationPendingAttemptPolicyRequestDtoPendingAttemptPolicyEnum];
 /**
  * Response DTO containing complete integration details
  * @export
@@ -3362,12 +3329,6 @@ export interface IntegrationResponseDto {
      * @memberof IntegrationResponseDto
      */
     isSystemIntegration?: boolean;
-    /**
-     * What happens when a live authentication attempt already exists for an enrollment
-     * @type {string}
-     * @memberof IntegrationResponseDto
-     */
-    pendingAttemptPolicy?: IntegrationResponseDtoPendingAttemptPolicyEnum;
 }
 /**
  * @export
@@ -3377,14 +3338,6 @@ export declare const IntegrationResponseDtoLifecycleStatusEnum: {
     readonly Retired: "RETIRED";
 };
 export type IntegrationResponseDtoLifecycleStatusEnum = typeof IntegrationResponseDtoLifecycleStatusEnum[keyof typeof IntegrationResponseDtoLifecycleStatusEnum];
-/**
- * @export
- */
-export declare const IntegrationResponseDtoPendingAttemptPolicyEnum: {
-    readonly Replace: "REPLACE";
-    readonly Refuse: "REFUSE";
-};
-export type IntegrationResponseDtoPendingAttemptPolicyEnum = typeof IntegrationResponseDtoPendingAttemptPolicyEnum[keyof typeof IntegrationResponseDtoPendingAttemptPolicyEnum];
 /**
  * Accepted Integrity async job (minimal body).
  * @export

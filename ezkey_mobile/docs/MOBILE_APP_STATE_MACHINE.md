@@ -261,7 +261,7 @@ send). There is no self-load, empty state or debug panel.
 
 API: `POST /api/v1/auth-attempts/respond` (Auth API). **Not** Admin cancel / passwordless-cancel.
 Problem types: `…/auth-attempt-state-conflict` (**409**) for not-found / PENDING / terminal /
-cancelled / superseded / non-owner signature; `…/auth-attempt-expired` (**409**) for wall-clock
+cancelled / non-owner signature; `…/auth-attempt-expired` (**409**) for wall-clock
 expiry after ownership proof (#895). **Decided (Question 8 + #844 m1; amended #895):** mobile shows
 “no longer active” (and **MAY** use distinct expired copy for `auth-attempt-expired`) and Back only.
 It does not split `auth-attempt-state-conflict` into multiple causes. **503**
