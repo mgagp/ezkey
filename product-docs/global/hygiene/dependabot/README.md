@@ -110,7 +110,8 @@ lint on the Admin UI. Dismissing would have hidden all of it.
 | Mobile `minimatch` (306) | `typescript-estree` releases its `^11` range (on `main`) and tooling leaves `glob` 10 and 13 | **2027-01-30** |
 | SDK JS `glob` (301, 335) | `@openapitools/openapi-generator-cli` releases `glob` 14.0.8 (merged, [#1307](https://github.com/OpenAPITools/openapi-generator-cli/pull/1307)). 335 also covers `glob` 7 under `license-checker`, with no fix announced | **2027-01-30** |
 | Bruno `glob`, `minimatch` (298, 304, 333), under `google-gax` 5 | A `@usebruno/cli` release takes `@google-cloud/secret-manager` past 6.x | **2027-01-29** |
-| Bruno `csv-parse` (23): the fix is 7.0.2, a major; [bruno#9440](https://github.com/usebruno/bruno/issues/9440) open | A `@usebruno/cli` release leaves 5.x | **2026-12-06, passed**: maintainer decision (dated `tolerable_risk` or wait) |
+
+Bruno `csv-parse` (alert 23) left this table on 2026-12-08: dismissed `tolerable_risk` by maintainer decision (#1732), reassess by **2027-03-08**. The fix is a major, and Bruno CLI is test tooling that is not shipped.
 
 The date is the dev-tooling SLA counted from the oldest alert of the row
 ([`SECURITY_POSTURE.md`](../../../../docs/SECURITY_POSTURE.md) § *Remediation SLAs*). The published
