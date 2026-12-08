@@ -396,8 +396,8 @@ export function usePendingAuth(
         setRecentAuthResult(enrollment.id, {
           status,
           title,
-          message:
-            status === 'failed' ? message ?? t('pendingAuth.challengeDidNotMatch') : message,
+          // The signed server message is English only: a failure shows local copy (#1685).
+          message: status === 'failed' ? t('pendingAuth.respondRefused') : message,
           completedAt: new Date().toISOString(),
         });
         tracePendingAuthRespond('handleRespond_navigate_back', {recentAuthStatus: status});

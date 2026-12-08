@@ -254,7 +254,7 @@ send). There is no self-load, empty state or debug panel.
 | Approve | The code that selected the attempt (`attempt.challengeCode`) goes in `authAttemptChallengeResponse` | No second entry |
 | Deny | No code sent (#1466) | Same `respond` path with `accepted=false` |
 | Protected mode | `requiresProtectedApproval` (enrollment policy **or** device preference) | **Decided ([#834](https://github.com/mgagp/ezkey/issues/834) Question 11):** biometric or device credential on **Approve only**, then `signForRespond`. Deny and leave-as-deny **SHOULD** sign without that prompt (**not yet shipped in the app code** — Deny may still prompt). |
-| HTTP `respond` 200 | — | Set `serverDecisionAttemptIdRef` **before** the result-signature check (**decided**, [#834](https://github.com/mgagp/ezkey/issues/834) Question 2); on success `setRecentAuthResult` + navigate. Body outcome may be `APPROVED` / `DENIED` / **`FAILED`**. |
+| HTTP `respond` 200 | — | Set `serverDecisionAttemptIdRef` **before** the result-signature check (**decided**, [#834](https://github.com/mgagp/ezkey/issues/834) Question 2); on success `setRecentAuthResult` + navigate. Body outcome may be `APPROVED` / `DENIED` / **`FAILED`**. A verified `FAILED` shows local EN/FR copy on Detail (response refused, start again from the sign-in screen, no cause claimed), never the English `authAttemptMessage`, which is only an input to the signature check ([#1685](https://github.com/mgagp/ezkey/issues/1685)). |
 | Timeout / transport cut after send (no HTTP response) | — | **`UncertainDecision` (Q10):** lock id; Back only; no leave-as-deny. HTTP **400**/**429** with a body keep catalog retryability (not UncertainDecision). Pre-send failures (e.g. biometric cancel) stay retryable without lock. **503** `integration-signing-unavailable` stays catalog-retryable (#844); a retry may return terminal **409**. Try again dismisses error and keeps the loaded attempt (does not re-claim pending → empty). Ambiguous other **5xx** after send: contract **SHOULD** treat as UNKNOWN (extension of Q10; not yet locked in app/SDK). |
 | Result sig fail after HTTP 200 | — | **Decided (Questions 2 and 9):** stay; do not display approved or denied; hide Approve/Deny; leave will **not** re-deny. Sentence: response sent, confirmation could not be verified, check the sign-in where it was started. No tenant name. Back only. |
 | Buttons while processing | `disabled={isProcessing}` | UI lock; refs close the sync gap before re-render |
@@ -321,8 +321,8 @@ stateDiagram-v2
   EnrollmentLoading --> Ready: initialAttempt (selected by the typed code)
   GlobalError --> Ready: Try again (retryable respond error)
   Ready --> Responding: Approve / Deny / Leave-as-deny
-  Responding --> Completed: result sig OK (APPROVED/DENIED)
-  Responding --> GlobalError: FAILED body / result sig fail
+  Responding --> Completed: result sig OK (APPROVED/DENIED/FAILED)
+  Responding --> GlobalError: result sig fail
   Responding --> UncertainDecision: transport lost after process
   UncertainDecision --> NoLongerActive: 409 / already decided
   Responding --> NoLongerActive: 409 cancel/expiry/conflict

@@ -76,6 +76,7 @@ import {securityPreferenceStorage} from '../../services/storage/securityPreferen
 import {generateProofToken} from '../../utils/generateProofToken';
 import {sha256HexUtf8} from '../../utils/sha256HexUtf8';
 import {useEnrollmentStore} from '../../state/enrollmentStore';
+import {resources} from '../../i18n/resources';
 import {usePendingAuth} from '../usePendingAuth';
 import type {PendingAuthState} from '../usePendingAuth';
 import type {PendingAttempt} from '../../services/pendingAuth/types';
@@ -292,6 +293,39 @@ describe('handleRespond', () => {
       await result.current.handleRespond(false);
     });
     expect(mockAuthAttemptsApi.respond).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows local copy, not the server message, for a verified FAILED result (#1685)', async () => {
+    const serverMessage = 'The response could not be processed.';
+    mockAuthAttemptsApi.respond.mockResolvedValue({
+      authAttemptId: 1,
+      authAttemptResult: 'FAILED',
+      authAttemptMessage: serverMessage,
+      authAttemptProofTokenResultSignedByIntegration: 'respond-result-sig',
+    });
+    const {result} = renderHook('enr-1', sampleAttempt);
+
+    await act(async () => {
+      await result.current.handleRespond(true);
+    });
+
+    // The signature is still verified over the server message as received.
+    expect(mockBuildRespondResultPayload).toHaveBeenCalledWith(
+      'attempt-token',
+      1,
+      'FAILED',
+      serverMessage,
+    );
+    expect(mockSetRecentAuthResult).toHaveBeenCalledWith(
+      'enr-1',
+      expect.objectContaining({
+        status: 'failed',
+        message: resources.en.translation.pendingAuth.respondRefused,
+      }),
+    );
+    expect(resources.fr.translation.pendingAuth.respondRefused).not.toBe(
+      resources.en.translation.pendingAuth.respondRefused,
+    );
   });
 
   it('sends the typed code with an approval and none with a denial (#1466, #1651)', async () => {
