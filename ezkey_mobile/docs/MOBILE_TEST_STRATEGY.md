@@ -34,7 +34,7 @@ flowchart TD
 Detox is not in the stack. There is no `collectCoverage` threshold.
 
 Local runs use `maxWorkers: '25%'`: with the default, a cold cache failed screen
-suites on the 5 s timeout, and fewer workers are also faster. CI runs `--runInBand` with no Jest cache.
+suites on the 5 s timeout, and fewer workers are also faster (#1717). CI runs `--runInBand` with no Jest cache.
 The first test of a rendering suite carries the React Native load cost: a slow first test is not by
 itself a slow test.
 
