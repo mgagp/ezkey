@@ -1632,8 +1632,9 @@ the create side only. Variations weighed: [`TB-2026-12-02-code-selected-pull-and
 
 Apple asks the export-compliance question for every TestFlight and App Store build; Google and the
 US rules put the same duties on the publisher without a form. The publisher is an individual in
-Quebec, Canada, running a solo lab project with no market, no adopter and no certification sponsor
-([product-intent.md](product-intent.md) § Maintainer posture). The analysis finds that the rules look
+Canada, running a solo lab project with no market, no adopter and no certification sponsor
+([product-intent.md](product-intent.md#nature-and-ambition), [Reach and platform floor](product-intent.md#reach-and-platform-floor)).
+The analysis finds that the rules look
 at what the app itself provides: authentication, signature and integrity are largely carved out;
 transport and data confidentiality are not. The iOS app calls only operating-system cryptography.
 The Android app also ships Conscrypt, a general-purpose TLS and AES library, as the first
@@ -1652,9 +1653,10 @@ provider, which is the one Android-only trigger.
    bundled Conscrypt, if Ed25519 validates on API 33 without it (#1744). The AES/GCM seal of the
    stored secrets stays; the cipher is the platform's and the secret it protects is a credential.
    No move past Play closed testing until #1744 is settled.
-4. **Distribution reach.** Availability is limited, in App Store Connect and Play, to Western allied
-   countries chosen by the maintainer. This is a distribution choice the stores can enforce; it is
-   not a licence restriction on the MIT source.
+4. **Distribution reach.** Availability of our own store listings is limited, in App Store Connect
+   and Play, to the countries the maintainer lists: initially Canada, the United States, the
+   European Union and the United Kingdom, extended case by case. The stores can enforce it. It does
+   not limit self-hosting by an adopter and is not a licence restriction on the MIT source.
 5. **No counsel for now.** The bounded questions in section 8 of the analysis are kept and are asked
    only when a re-check trigger fires.
 
