@@ -23,6 +23,7 @@ import org.ezkey.audit.util.ClientIpResolver;
 import org.ezkey.integration.api.config.TrustedProxyProperties;
 import org.ezkey.integration.domain.entity.Integration;
 import org.ezkey.integration.service.ApiKeyService;
+import org.ezkey.util.LogIpTruncator;
 import org.ezkey.util.LogSanitizer;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
@@ -117,7 +118,7 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
                     request,
                     trustedProxyProperties.getCidrs(),
                     trustedProxyProperties.isTrustCloudflareConnectingIp());
-            String clientIpForLog = LogSanitizer.sanitizeForLog(clientIp);
+            String clientIpForLog = LogIpTruncator.truncateForLog(clientIp);
 
             logger.debug(
                 "API key authentication attempt - Integration Key: {}, Client IP: {}",

@@ -430,7 +430,7 @@ class AdminRateLimitFilterTest {
   }
 
   @Test
-  @DisplayName("Rate-limit WARN logs sanitize CR/LF in client IP (LogSanitizer)")
+  @DisplayName("Rate-limit WARN logs never echo CR/LF from the client IP (#801)")
   void rateLimitWarnDoesNotEchoCrLfFromClientIp() throws Exception {
     MockHttpServletRequest first = new MockHttpServletRequest("POST", LOGIN_PATH);
     first.setRemoteAddr("203.0.113.9\r\ninjected");
@@ -451,7 +451,7 @@ class AdminRateLimitFilterTest {
     assertThat(joined).contains("Rate limit exceeded");
     assertThat(joined).doesNotContain("\rinjected");
     assertThat(joined).doesNotContain("\ninjected");
-    assertThat(joined).contains("203.0.113.9__injected");
+    assertThat(joined).contains("for IP: invalid").doesNotContain("203.0.113.9");
   }
 
   /**
@@ -483,5 +483,42 @@ class AdminRateLimitFilterTest {
     MockHttpServletResponse response = new MockHttpServletResponse();
     filter.doFilter(request, response, filterChain);
     return response;
+  }
+
+  @Test
+  @DisplayName("Every rate-limit filter log line carries the truncated client IP (#1722)")
+  void logLinesCarryTruncatedClientIp() throws Exception {
+    filterLogger.setLevel(Level.DEBUG);
+    properties.getLogin().setBlockAfterFailures(1);
+    String ip = "203.0.113.77";
+
+    for (int i = 0; i < 2; i++) {
+      MockHttpServletRequest login = new MockHttpServletRequest("POST", LOGIN_PATH);
+      login.setRemoteAddr(ip);
+      filter.doFilter(login, new MockHttpServletResponse(), filterChain);
+    }
+    filterWait(ip, "{\"authAttemptId\":42}");
+    filterWait(ip, "{\"authAttemptId\":42}");
+    filterWait(ip, "x".repeat(100_000));
+    filter.recordFailedAttempt(ip);
+    MockHttpServletRequest blocked = new MockHttpServletRequest("POST", LOGIN_PATH);
+    blocked.setRemoteAddr(ip);
+    filter.doFilter(blocked, new MockHttpServletResponse(), filterChain);
+    filter.recordSuccessfulAttempt(ip);
+
+    String joined =
+        logAppender.list.stream()
+            .map(ILoggingEvent::getFormattedMessage)
+            .reduce("", (a, b) -> a + "\n" + b);
+    assertThat(joined)
+        .contains(
+            "Rate limit exceeded for IP: 203.0.113.0/24 path=login",
+            "Rate limit exceeded for IP: 203.0.113.0/24 path=passwordless-wait",
+            "bytes from IP 203.0.113.0/24",
+            "Failed login attempt 1 for IP: 203.0.113.0/24",
+            "IP BLOCKED due to 1 failed attempts: 203.0.113.0/24",
+            "Blocked IP attempting login: 203.0.113.0/24",
+            "Successful login for IP: 203.0.113.0/24")
+        .doesNotContain(ip);
   }
 }

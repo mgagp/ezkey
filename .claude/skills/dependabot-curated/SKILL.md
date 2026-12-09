@@ -182,6 +182,39 @@ not a mandatory top-level sort.
     `product-docs/global/hygiene/dependabot/YYYY-MM-DD-pass-N.md` from the template.
     **Weekday light with activity:** append a short dated section to `daily-log.md`.
 
+## Alert pass (#1732)
+
+Alerts are a separate queue from Dependabot PRs. Policy (deadlines, overrides, dismissal line) is
+owned by [`SECURITY_POSTURE.md`](../../../docs/SECURITY_POSTURE.md) § *Code scanning policy*; the
+upstream check and the **waiting-upstream table with fallback dates** by the
+[lane README](../../../product-docs/global/hygiene/dependabot/README.md) § *Check upstream before
+dismissing a vulnerability*.
+
+**Cadence:** every open alert gets one disposition on Monday full; weekday light looks only at new
+high or critical alerts.
+
+| What the alert is | Disposition |
+|---|---|
+| Parent ranges allow the fix | Lockfile-only refresh (`package.json` unchanged), through a PR |
+| In something shipped or deployed, or doubtful | Leave open and report; posture deadlines apply |
+| Upstream is fixing it, or has not answered | Leave open; add or update its waiting row |
+| Waiting row past its date | Report: the maintainer decides |
+| Not shipped, no reachable fix, none coming | The agent may dismiss it alone (below) |
+| Code scanning, Scorecard included | Never dismissed in this pass; follow the posture triage |
+
+**An agent may dismiss a Dependabot alert alone only when all three hold:**
+
+1. Proven absent from everything shipped or deployed (mobile: Android and iOS release bundle source
+   maps), not inferred from GitHub's `runtime` / `development` label.
+2. No fix is reachable and none is coming, after reading the upstream default branch, open PRs and
+   issues, and the published manifest. Silence is not a refusal.
+3. The comment follows the posture's dismissal line (GitHub limits it to 280 characters).
+
+**Fine-grained token for a cloud agent**, limited to the repository `mgagp/ezkey`: Metadata (read),
+Dependabot alerts (read and write), Code scanning alerts (read), Contents (read and write), Pull
+requests (read and write), Issues (read and write), Actions (read), Commit statuses (read). No
+administration, secrets or workflows permission. Merging still needs the owner's go.
+
 ## Orval risk grid (canonical)
 
 Admin UI and mobile Orval bumps are evaluated **separately** — never batched together.

@@ -61,6 +61,7 @@ import org.ezkey.audit.util.ClientContext;
 import org.ezkey.exception.auth.AuthAttemptPendingExistsException;
 import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
+import org.ezkey.util.LogIpTruncator;
 import org.ezkey.util.LogSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -402,7 +403,7 @@ public class AdminAuthController {
     logger.info(
         "⏳ Login pending (challenge code) for username: {} from IP: {}",
         LogSanitizer.sanitizeForLog(request.username()),
-        LogSanitizer.sanitizeForLog(context.clientIp()));
+        LogIpTruncator.truncateForLog(context.clientIp()));
 
     rateLimitFilter.recordSuccessfulAttempt(context.clientIp());
 
@@ -858,7 +859,7 @@ public class AdminAuthController {
       logger.warn(
           "🔑 Recovery attempt for admin: {} from IP: {}",
           LogSanitizer.sanitizeForLog(request.username()),
-          LogSanitizer.sanitizeForLog(context.clientIp()));
+          LogIpTruncator.truncateForLog(context.clientIp()));
 
       String recoveryToken =
           recoveryService.validateRecoveryCode(request.username(), request.recoveryCode());
@@ -921,7 +922,7 @@ public class AdminAuthController {
       logger.warn(
           "❌ Recovery failed for admin: {} from IP: {} - Reason: {}",
           LogSanitizer.sanitizeForLog(request.username()),
-          LogSanitizer.sanitizeForLog(context.clientIp()),
+          LogIpTruncator.truncateForLog(context.clientIp()),
           LogSanitizer.sanitizeForLog(internalDetail));
 
       rateLimitFilter.recordFailedAttempt(context.clientIp());

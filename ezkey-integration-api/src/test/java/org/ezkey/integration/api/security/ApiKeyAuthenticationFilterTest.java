@@ -18,6 +18,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Optional;
@@ -31,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -119,6 +124,39 @@ class ApiKeyAuthenticationFilterTest {
     verify(apiKeyService, never()).recordUsage(any());
     assertThat(chain.getRequest()).isSameAs(request);
     assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+  }
+
+  @Test
+  @DisplayName("Authentication log lines carry the truncated client IP, not the address (#1722)")
+  void logLinesCarryTruncatedClientIp() throws Exception {
+    Logger logger = (Logger) LoggerFactory.getLogger(ApiKeyAuthenticationFilter.class);
+    Level previousLevel = logger.getLevel();
+    logger.setLevel(Level.DEBUG);
+    ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    logger.addAppender(appender);
+    try {
+      when(apiKeyService.validateApiKey(eq(INTEGRATION_KEY), eq(SECRET), eq("203.0.113.9")))
+          .thenReturn(Optional.of(integration()), Optional.empty());
+      for (int i = 0; i < 2; i++) {
+        MockHttpServletRequest request = basicAuthRequest();
+        request.setRemoteAddr("203.0.113.9");
+        filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+      }
+
+      String joined =
+          appender.list.stream()
+              .map(ILoggingEvent::getFormattedMessage)
+              .reduce("", (a, b) -> a + "\n" + b);
+      assertThat(joined)
+          .contains("Client IP: 203.0.113.0/24")
+          .containsPattern("authentication successful .*IP: 203\\.0\\.113\\.0/24")
+          .containsPattern("authentication failed .*IP: 203\\.0\\.113\\.0/24")
+          .doesNotContain("203.0.113.9");
+    } finally {
+      logger.detachAppender(appender);
+      logger.setLevel(previousLevel);
+    }
   }
 
   private static Integration integration() {

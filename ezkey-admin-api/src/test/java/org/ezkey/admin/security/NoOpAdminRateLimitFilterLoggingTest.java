@@ -5,7 +5,7 @@
  * Licensed under the MIT License. See LICENSE file in the project root for full license information.
  *
  * Test: NoOpAdminRateLimitFilterLoggingTest
- * Description: clientId CR/LF must be neutralized in no-op rate-limit TRACE logs (#801).
+ * Description: clientId is truncated and injection-safe in no-op TRACE logs (#801, #1722).
  */
 
 package org.ezkey.admin.security;
@@ -24,8 +24,8 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
 /**
- * Output-capture tests: caller-controlled {@code clientId} in no-op rate-limit TRACE logs go
- * through {@code LogSanitizer} (CodeQL #78, #79 / issue #801).
+ * Output-capture tests: caller-controlled {@code clientId} in no-op rate-limit TRACE logs is
+ * truncated through {@code LogIpTruncator} and never forges a line (issues #801, #1722).
  *
  * @since 2026
  */
@@ -55,7 +55,7 @@ class NoOpAdminRateLimitFilterLoggingTest {
   }
 
   @Test
-  @DisplayName("recordFailedAttempt TRACE does not echo CR/LF from clientId (LogSanitizer)")
+  @DisplayName("recordFailedAttempt TRACE does not echo CR/LF from clientId (#801)")
   void recordFailedAttemptSanitizesClientId() {
     filter.recordFailedAttempt("203.0.113.9\r\ninjected");
 
@@ -63,11 +63,11 @@ class NoOpAdminRateLimitFilterLoggingTest {
     assertThat(joined).contains("recordFailedAttempt");
     assertThat(joined).doesNotContain("\r");
     assertThat(joined).doesNotContain("\ninjected");
-    assertThat(joined).contains("203.0.113.9__injected");
+    assertThat(joined).contains("clientId: invalid").doesNotContain("203.0.113.9");
   }
 
   @Test
-  @DisplayName("recordSuccessfulAttempt TRACE does not echo CR/LF from clientId (LogSanitizer)")
+  @DisplayName("recordSuccessfulAttempt TRACE does not echo CR/LF from clientId (#801)")
   void recordSuccessfulAttemptSanitizesClientId() {
     filter.recordSuccessfulAttempt("203.0.113.9\r\ninjected");
 
@@ -75,7 +75,18 @@ class NoOpAdminRateLimitFilterLoggingTest {
     assertThat(joined).contains("recordSuccessfulAttempt");
     assertThat(joined).doesNotContain("\r");
     assertThat(joined).doesNotContain("\ninjected");
-    assertThat(joined).contains("203.0.113.9__injected");
+    assertThat(joined).contains("clientId: invalid").doesNotContain("203.0.113.9");
+  }
+
+  @Test
+  @DisplayName("TRACE lines carry the truncated network, not the client IP (#1722)")
+  void traceLinesCarryTruncatedIp() {
+    filter.recordFailedAttempt("203.0.113.9");
+    filter.recordSuccessfulAttempt("2001:db8:abcd:12::9");
+
+    assertThat(joinedMessages())
+        .contains("clientId: 203.0.113.0/24", "clientId: 2001:db8:abcd::/48")
+        .doesNotContain("203.0.113.9", "2001:db8:abcd:12::9");
   }
 
   private String joinedMessages() {
