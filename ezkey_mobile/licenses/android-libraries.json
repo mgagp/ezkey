@@ -2,20 +2,20 @@
     "libraries": [
         {
             "uniqueId": "androidx.activity:activity",
-            "artifactVersion": "1.8.1",
+            "artifactVersion": "1.9.0",
             "name": "Activity",
             "description": "Provides the base Activity subclass and the relevant hooks to build a composable structure on top.",
-            "website": "https://developer.android.com/jetpack/androidx/releases/activity#1.8.1",
+            "website": "https://developer.android.com/jetpack/androidx/releases/activity#1.9.0",
             "licenses": [
                 "Apache-2.0"
             ]
         },
         {
             "uniqueId": "androidx.activity:activity-ktx",
-            "artifactVersion": "1.8.1",
+            "artifactVersion": "1.9.0",
             "name": "Activity Kotlin Extensions",
             "description": "Kotlin extensions for 'activity' artifact",
-            "website": "https://developer.android.com/jetpack/androidx/releases/activity#1.8.1",
+            "website": "https://developer.android.com/jetpack/androidx/releases/activity#1.9.0",
             "licenses": [
                 "Apache-2.0"
             ]
@@ -102,10 +102,10 @@
         },
         {
             "uniqueId": "androidx.biometric:biometric",
-            "artifactVersion": "1.1.0",
+            "artifactVersion": "1.4.0",
             "name": "Biometric",
-            "description": "The Biometric library is a static library that you can add to your Android application. It invokes BiometricPrompt on devices running P and greater, and on older devices will show a compat dialog. Compatible on devices running API 14 or later.",
-            "website": "https://developer.android.com/jetpack/androidx/releases/biometric#1.1.0",
+            "description": "The Biometric library is a static library that you can add to your Android application. It invokes BiometricPrompt on devices running P and greater, and on older devices will show a compat dialog.",
+            "website": "https://developer.android.com/jetpack/androidx/releases/biometric#1.4.0",
             "licenses": [
                 "Apache-2.0"
             ]
@@ -563,100 +563,110 @@
         },
         {
             "uniqueId": "androidx.lifecycle:lifecycle-common",
-            "artifactVersion": "2.6.2",
-            "name": "Android Lifecycle-Common",
+            "artifactVersion": "2.8.7",
+            "name": "Lifecycle-Common",
             "description": "Android Lifecycle-Common",
-            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.6.2",
+            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.8.7",
+            "licenses": [
+                "Apache-2.0"
+            ]
+        },
+        {
+            "uniqueId": "androidx.lifecycle:lifecycle-common-java8",
+            "artifactVersion": "2.8.7",
+            "name": "Lifecycle-Common for Java 8",
+            "description": "Android Lifecycle-Common for Java 8 Language",
+            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.8.7",
             "licenses": [
                 "Apache-2.0"
             ]
         },
         {
             "uniqueId": "androidx.lifecycle:lifecycle-livedata",
-            "artifactVersion": "2.6.2",
-            "name": "Android Lifecycle LiveData",
+            "artifactVersion": "2.8.7",
+            "name": "Lifecycle LiveData",
             "description": "Android Lifecycle LiveData",
-            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.6.2",
+            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.8.7",
             "licenses": [
                 "Apache-2.0"
             ]
         },
         {
             "uniqueId": "androidx.lifecycle:lifecycle-livedata-core",
-            "artifactVersion": "2.6.2",
-            "name": "Android Lifecycle LiveData Core",
+            "artifactVersion": "2.8.7",
+            "name": "Lifecycle LiveData Core",
             "description": "Android Lifecycle LiveData Core",
-            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.6.2",
+            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.8.7",
             "licenses": [
                 "Apache-2.0"
             ]
         },
         {
             "uniqueId": "androidx.lifecycle:lifecycle-livedata-core-ktx",
-            "artifactVersion": "2.6.2",
+            "artifactVersion": "2.8.7",
             "name": "LiveData Core Kotlin Extensions",
             "description": "Kotlin extensions for 'livedata-core' artifact",
-            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.6.2",
+            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.8.7",
             "licenses": [
                 "Apache-2.0"
             ]
         },
         {
             "uniqueId": "androidx.lifecycle:lifecycle-process",
-            "artifactVersion": "2.6.2",
-            "name": "Android Lifecycle Process",
+            "artifactVersion": "2.8.7",
+            "name": "Lifecycle Process",
             "description": "Android Lifecycle Process",
-            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.6.2",
+            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.8.7",
             "licenses": [
                 "Apache-2.0"
             ]
         },
         {
             "uniqueId": "androidx.lifecycle:lifecycle-runtime",
-            "artifactVersion": "2.6.2",
-            "name": "Android Lifecycle Runtime",
+            "artifactVersion": "2.8.7",
+            "name": "Lifecycle Runtime",
             "description": "Android Lifecycle Runtime",
-            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.6.2",
+            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.8.7",
             "licenses": [
                 "Apache-2.0"
             ]
         },
         {
             "uniqueId": "androidx.lifecycle:lifecycle-runtime-ktx",
-            "artifactVersion": "2.6.2",
-            "name": "Android Lifecycle Kotlin Extensions",
+            "artifactVersion": "2.8.7",
+            "name": "Lifecycle Kotlin Extensions",
             "description": "Kotlin extensions for 'lifecycle' artifact",
-            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.6.2",
+            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.8.7",
             "licenses": [
                 "Apache-2.0"
             ]
         },
         {
             "uniqueId": "androidx.lifecycle:lifecycle-viewmodel",
-            "artifactVersion": "2.6.2",
-            "name": "Android Lifecycle ViewModel",
+            "artifactVersion": "2.8.7",
+            "name": "Lifecycle ViewModel",
             "description": "Android Lifecycle ViewModel",
-            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.6.2",
+            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.8.7",
             "licenses": [
                 "Apache-2.0"
             ]
         },
         {
             "uniqueId": "androidx.lifecycle:lifecycle-viewmodel-ktx",
-            "artifactVersion": "2.6.2",
-            "name": "Android Lifecycle ViewModel Kotlin Extensions",
+            "artifactVersion": "2.8.7",
+            "name": "Lifecycle ViewModel Kotlin Extensions",
             "description": "Kotlin extensions for 'viewmodel' artifact",
-            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.6.2",
+            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.8.7",
             "licenses": [
                 "Apache-2.0"
             ]
         },
         {
             "uniqueId": "androidx.lifecycle:lifecycle-viewmodel-savedstate",
-            "artifactVersion": "2.6.2",
-            "name": "Android Lifecycle ViewModel with SavedState",
+            "artifactVersion": "2.8.7",
+            "name": "Lifecycle ViewModel with SavedState",
             "description": "Android Lifecycle ViewModel",
-            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.6.2",
+            "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.8.7",
             "licenses": [
                 "Apache-2.0"
             ]
