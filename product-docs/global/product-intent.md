@@ -19,8 +19,8 @@ inspection: the code, the protocol, claims kept honest (tamper-evident, not tamp
 recurring security and hygiene passes recorded in the repository.
 
 **What it aims for.** A free agent in authentication, off the beaten path rather than in tow of
-the herd. Its security envelope is capped on purpose: clearly above passwords and TOTP, deliberately
-below the ceremony of passkeys and WebAuthn. Within that envelope, it takes the strict, modern
+the herd. Its security envelope is capped on purpose: for the applications an adopter owns, aim higher
+than TOTP, deliberately below the ceremony of passkeys and WebAuthn. Within that envelope, it takes the strict, modern
 choice every time (TLS 1.3 only, hybrid post-quantum key exchange where the stack offers it, every
 step of every flow signed). Voluntary simplicity, not a short cut: few moving parts, a modest
 container host with PostgreSQL, and a stack kept close to the frontier.
@@ -91,11 +91,17 @@ For structural analogies (Global Admin ≈ IT/platform ops; Tenant Admin ≈ Dev
 
 ### Scale and positioning compass
 
-Ezkey is the middle path for SMEs: stronger than passwords and TOTP, and not built for large-enterprise
-scale. Large enterprises have the means and the need to meet much stricter standards, and they are not
+Ezkey is the middle path for SMEs: for their own applications, aim higher than TOTP, and not built for
+large-enterprise scale. Large enterprises have the means and the need to meet much stricter standards, and they are not
 the target market. Weigh designs against SME volumes: directory changes, for example, typically involve
 a handful of people at a time, even where the user base is much larger. Do not size a decision on bulk
 scenarios unless a real adopter signal calls for it (Marc, 2026-11-05, #1206).
+
+**How Ezkey speaks about TOTP.** TOTP is today's market norm and a sound baseline, not a foil. Do not
+put it in the same bag as passwords. The claim is scoped: *for your own applications, aim higher than
+TOTP* (no shared secret held by the server, every step signed, no push channel). TOTP for services an
+adopter does not control stays legitimate, and TOTP managers such as 2FAuth are complementary, not
+rivals (Marc, 2026-12-09).
 
 ### Reach and platform floor
 

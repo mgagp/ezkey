@@ -169,7 +169,7 @@ essential, per principles #1 / #2 / #14.
 |---|---|
 | "Tamper-**evident** audit chain with off-host verifiable export." | "Tamper-proof" / "immutable" while the export is unbuilt. |
 | "Detects accidental corruption and DB-level tampering via nightly cryptographic validation." | "Detects any tampering, including by a compromised host." |
-| "Pragmatic, opinionated, self-hosted; stronger than passwords and classic TOTP for backend-oriented contexts." | Formal attestation chains, SOC 2 equivalence, or certification-grade assurance. |
+| "Pragmatic, opinionated, self-hosted; for your own backend-oriented applications, aims higher than TOTP (today's common baseline)." | Formal attestation chains, SOC 2 equivalence, or certification-grade assurance. |
 
 This mirrors the public-site editorial posture: *do not overstate security assurance; treat
 complexity judgments as the project's perception, not objective claims.*
