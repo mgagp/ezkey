@@ -1,7 +1,7 @@
 # Mobile encryption export and import position (iOS, Android, France)
 
 **Issue:** [#1260](https://github.com/mgagp/ezkey/issues/1260) (owner of the decision: the maintainer)
-**Status:** analysis for decision, **nothing decided**. Written 2026-12-09 against `origin/main` at `66712692c`.
+**Status:** analysis. The decision is recorded in ADR-0022 (provisional, PR #1746, owner: `product-docs/global/architecture-decisions.md`); this document keeps the sources and the reasoning. Written 2026-12-09 against `origin/main` at `66712692c`; Q1 answered the same day.
 **Not legal advice.** This is a sourced reading by an engineering agent. Where the sources leave real doubt it
 says so (see [§8](#8-open-questions-for-the-maintainer-and-counsel)). A reader from another model family is invited to
 attack every row of [§3](#3-claims-and-sources) and [§4](#4-hypotheses-h1-to-h10-and-verdicts).
@@ -93,9 +93,9 @@ code answer `true` and document. Ezkey iOS sits with the first group today.
   only relays a document ([C13](#3-claims-and-sources)). EU Regulation 2021/821 could not be read (§9), so nothing
   here asserts its content; ANSSI's own table treats intra-EU transfer and supply as declaration cases unless
   exempt ([C18](#3-claims-and-sources)).
-- **Publisher jurisdiction (light, H8).** Not recorded in the corpus. The repository suggests a Québec-based
-  natural person (en-CA/fr-CA Play notes, Law 25 work, "no legal entity", personal Apple and Play accounts). That is
-  an inference, and Canadian export rules were **not** read. Question [Q1](#8-open-questions-for-the-maintainer-and-counsel).
+- **Publisher jurisdiction (light, H8).** The maintainer confirmed on 2026-12-09 that the publisher is a natural
+  person resident in Canada, with no legal entity (answer to [Q1](#8-open-questions-for-the-maintainer-and-counsel)). Canadian export
+  rules were **not** read, so the home-country half of H8 is still open.
 
 ### 1.6 Consistency across the two apps
 
@@ -234,7 +234,7 @@ No Play Console questionnaire was found in public documentation, and the Console
 | **H5** Android seal and Conscrypt call for 5D992 and perhaps the annual report | **Route confirmed; obligation not established; the seal is the weaker trigger, Conscrypt the stronger.** | 5D992.c and (e)(3) are the right route **if** classified ([C1](#3-claims-and-sources), [C2](#3-claims-and-sources), [C7](#3-claims-and-sources)). The seal uses a platform cipher and protects a credential, plausibly inside "authentication" ([C4](#3-claims-and-sources)). Conscrypt ships a general TLS/AES library in the app | Whether an export has happened (testers abroad, [C22](#3-claims-and-sources)) and whether the report is due before public release is unresolved | M |
 | **H6** Apple's French path needs a declaration for a standard-crypto app, attachable in ASC | **Refuted for the current iOS app; confirmed as the path if it ships own standard crypto.** | Declaration is demanded for "industry standard algorithm, not provided within the OS" and attachable in ASC; not for OS-limited ([C13](#3-claims-and-sources), [C15](#3-claims-and-sources)) | Delay and cost: ANSSI one month by rule, about two months in 2016, no fee found; online form status unverified ([C17](#3-claims-and-sources), [C20](#3-claims-and-sources)) | M-H |
 | **H7** Play has no questionnaire, same publisher duties | **Confirmed for the duties; no form found.** | Export page and DDA §4.6 ([C22](#3-claims-and-sources), [C23](#3-claims-and-sources)) | Play Console not opened; a declaration may exist in the Console flow | M |
-| **H8** Publisher jurisdiction adds export rules; EU 2021/821 applies into France | **US reach confirmed; the rest not verified (light depth).** | US reach through store servers regardless of entity ([C12](#3-claims-and-sources), [C22](#3-claims-and-sources)) | EU 2021/821 and Canadian rules were **not read**; publisher jurisdiction not recorded ([Q1](#8-open-questions-for-the-maintainer-and-counsel)) | L |
+| **H8** Publisher jurisdiction adds export rules; EU 2021/821 applies into France | **US reach confirmed; the rest not verified (light depth).** | US reach through store servers regardless of entity ([C12](#3-claims-and-sources), [C22](#3-claims-and-sources)) | EU 2021/821 and Canadian rules were **not read**; publisher jurisdiction answered by the maintainer, Canada ([Q1](#8-open-questions-for-the-maintainer-and-counsel)) | L |
 | **H9** Public MIT source is treated apart from store binaries | **Confirmed in part (light depth).** | Public encryption source classified 5D002 is outside the EAR, notification only for non-standard cryptography ([C9](#3-claims-and-sources)). The note under 740.17(b) and the object-code rule mean a **store binary is not covered by the source's status** | Whether Ezkey's own protocol is "non-standard cryptography": the definition excludes published protocols ([C10](#3-claims-and-sources)), but that is a question for counsel; backend AES/HMAC are standard | M |
 | **H10** New crypto can change the answer, so a trigger is needed | **Confirmed**, see [§7](#7-re-check-triggers-h10). | A position is conditional on what the app provides ([C3](#3-claims-and-sources), [C13](#3-claims-and-sources)) | None | H |
 
@@ -263,7 +263,7 @@ Decision table, store by jurisdiction. "Position" is the **supported reading**, 
 | Play | France | The seal is platform crypto protecting a credential; Conscrypt is the sticking point for "exclusively" ([C17](#3-claims-and-sources)) | Open | ANSSI declaration possible | On functional change | As above |
 | **Sideload / self-built APK** | any | The community walkthrough builds from MIT source; the builder is the supplier | Theirs | Theirs | Theirs | This document is the starting point |
 | **Public source repository** | US | Publicly available, standard crypto: outside the EAR if 5D002 ([C9](#3-claims-and-sources)) | None, notification only for non-standard crypto | None | None | The public URL itself |
-| Publisher's home | Canada (inferred, Q1) | **Not analysed** | Unknown | Unknown | Unknown | Q1 |
+| Publisher's home | Canada (confirmed by the maintainer, Q1) | **Not analysed** | Unknown | Unknown | Unknown | Q1 |
 
 **What triggers an "export" while still testing.** Google and Apple both say a download from their US servers by
 someone outside the US is an export ([C12](#3-claims-and-sources), [C22](#3-claims-and-sources)). Internal tracks and
@@ -362,7 +362,7 @@ unzip -l app-release.aab | grep -E "\.so$"
 
 | # | Question | Why only you or counsel can answer | Blocks |
 |---|---|---|---|
-| Q1 | What is the publisher's legal status and country (natural person, Québec or elsewhere)? Is Canada the home jurisdiction? | Not recorded; inferred only. Decides who is "exporter" and "supplier" and which national rules apply (H8) | The home-jurisdiction row |
+| Q1 | What is the publisher's legal status and country (natural person, Québec or elsewhere)? Is Canada the home jurisdiction? | **Answered 2026-12-09:** natural person, Canada. Decides who is "exporter" and "supplier" and which national rules apply (H8) | The home-jurisdiction row |
 | Q2 | Who receives the first TestFlight build: you alone, internal testers, external testers, which countries? | Decides when an export begins in practice | Timing |
 | Q3 | Do you want to file the **annual self-classification report** (740.17(e)(3)) as a precaution, or rely on the "outside 5D002" reading? | The text does not say whether an app that only **calls** OS TLS "performs" 5A002.a functions (C6); Apple itself says a report "might" be required (C12) | iOS paperwork |
 | Q4 | Android floor: scope Conscrypt (G) and keep API 31, or raise `minSdk` to 33 and delete it (H)? | Reverses the 2026 product floor | Android position, Play beyond closed |
