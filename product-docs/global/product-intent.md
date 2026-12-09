@@ -4,6 +4,45 @@
 
 This document defines the product intent, positioning, core requirements, and design principles for Ezkey. It is the global truth about what Ezkey is, why it exists, and what "working well" looks like. Detailed endpoint semantics, operational runbooks, and component-specific behavior belong in the [component packs](../components/README.md) and the legacy [`../../docs/`](../../docs/) hub.
 
+## Nature and Ambition
+
+**What Ezkey is.** A lab project: built solo and AI-first, requested by no one, promised to no one,
+and done seriously anyway. It is opinionated on purpose, and says so. It is not a company in the
+making: no funding sought, no customers to manage. It is built to learn, to experiment and to stay
+current where the frontier moves fastest: agentic AI, and cryptography on its way to post-quantum.
+
+**Who builds it, and what that implies.** One maintainer, with thirty-five years of transactional
+back-end work in enterprise systems and OAuth 2 in daily practice, but no specialist training in
+security engineering. No sponsor has commissioned a formal audit or penetration test, so none has
+been done. Ezkey would welcome one; it does not chase one. In their place, everything is open to
+inspection: the code, the protocol, claims kept honest (tamper-evident, not tamper-proof), and
+recurring security and hygiene passes recorded in the repository.
+
+**What it aims for.** A free agent in authentication, off the beaten path rather than in tow of
+the herd. Its security envelope is capped on purpose: clearly above passwords and TOTP, deliberately
+below the ceremony of passkeys and WebAuthn. Within that envelope, it takes the strict, modern
+choice every time (TLS 1.3 only, hybrid post-quantum key exchange where the stack offers it, every
+step of every flow signed). Voluntary simplicity, not a short cut: few moving parts, a modest
+container host with PostgreSQL, and a stack kept close to the frontier.
+
+**Data sovereignty, and what it costs.** Ezkey is built so that an adopter can run it anywhere (any
+cloud, a data centre, a well-kept office server) and stay in control of its keys and records. That
+is why it manages its own encryption at rest and signs its audit trail as a chain, rather than
+relying on a platform's key service or log store. This is not a claim to do better than those
+services, built by large specialist teams; it is a choice not to depend on them. That choice
+carries responsibilities a provider would otherwise shoulder, and Ezkey takes them on knowingly.
+
+**Why it stays discreet.** Carrying those responsibilities with one maintainer is ambitious, and the
+posture follows from it: a public alpha that seeks neither customers nor attention, and lets its
+code and evidence speak first. The discretion is deliberate, sized to the risk, not modesty for
+show.
+
+**How to read it.** A security lead should get the straight answer here: public alpha, no SLA, no
+formal audit, judged on what can be verified rather than on what is claimed. An SME that wants to
+own its MFA, understand it end to end and run it without a vendor will find a serious option. An
+organization that needs formal assurance or certification should look elsewhere, and Ezkey says so
+first.
+
 ## Product Position
 
 Ezkey is an open-source cryptographic MFA platform created as a distinct alternative to browser-centric authentication models. It is not a FIDO2 implementation, not a WebAuthn layer, and not a simplified passkey variant. Ezkey follows its own protocol, its own trust boundaries, and its own product logic.

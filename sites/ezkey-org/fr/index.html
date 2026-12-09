@@ -2,9 +2,9 @@
 <html lang="fr"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="MFA open source pour développeurs — auto-hébergé, pragmatique, en développement actif.">
+    <meta name="description" content="MFA cryptographique que vous opérez vous-même : plus fort que les mots de passe et le TOTP, volontairement plus simple que les passkeys. Un projet laboratoire sérieux, en alpha publique.">
     <meta property="og:title" content="Ezkey — MFA open source pour développeurs">
-    <meta property="og:description" content="MFA open source pour développeurs — auto-hébergé, pragmatique, en développement actif.">
+    <meta property="og:description" content="MFA cryptographique que vous opérez vous-même : plus fort que les mots de passe et le TOTP, volontairement plus simple que les passkeys. Un projet laboratoire sérieux, en alpha publique.">
     <meta property="og:url" content="https://ezkey.org/fr/index.html">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Ezkey">
@@ -12,7 +12,7 @@
     <meta property="og:locale" content="fr_FR">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Ezkey — MFA open source pour développeurs">
-    <meta name="twitter:description" content="MFA open source pour développeurs — auto-hébergé, pragmatique, en développement actif.">
+    <meta name="twitter:description" content="MFA cryptographique que vous opérez vous-même : plus fort que les mots de passe et le TOTP, volontairement plus simple que les passkeys. Un projet laboratoire sérieux, en alpha publique.">
     <meta name="twitter:image" content="https://ezkey.org/logo.svg">
 
     <link rel="alternate" hreflang="en" href="https://ezkey.org/">
@@ -449,6 +449,7 @@ div.logo-container div.logo img {
             margin: 0;
         }
 
+        .description a,
         .positioning-card a {
             color: white;
             font-weight: 600;
@@ -456,6 +457,7 @@ div.logo-container div.logo img {
             border-bottom: 1px solid rgba(255, 255, 255, 0.35);
         }
 
+        .description a:hover,
         .positioning-card a:hover {
             border-bottom-color: white;
         }
@@ -622,10 +624,10 @@ div.logo-container div.logo img {
                 </span>
             </a>
         </div>
-        <p class="subtitle">MFA open source pour développeurs — auto-hébergé, pragmatique, en développement actif</p>
+        <p class="subtitle">MFA cryptographique que vous opérez vous-même — plus fort que les mots de passe et le TOTP, volontairement plus simple que les passkeys</p>
         <p class="description">
-            MFA cryptographique avec une chaîne claire : votre backend, vos appareils.
-            Un MFA simple, sécurisé et auto-hébergé qui tient la route.
+            Un projet laboratoire : solo, AI-first, demandé par personne, mené sérieusement.
+            Alpha publique, pas encore d’audit formel. <a href="/fr/why-ezkey-exists.html">Pourquoi Ezkey existe</a>.
         </p>
 
         <div class="features">
@@ -636,8 +638,8 @@ div.logo-container div.logo img {
             </div>
             <div class="feature">
                 <span class="feature-icon">🔒</span>
-                <h3 class="feature-title">Souverain</h3>
-                <p class="feature-desc">MFA cryptographique sur votre infrastructure : le backend reste la source de vérité ; l’app mobile complète la chaîne de confiance</p>
+                <h3 class="feature-title">Souveraineté des données</h3>
+                <p class="feature-desc">Opérez-le où vous voulez ; vos clés et votre piste d’audit restent à vous. Chiffrement et chaîne d’audit signée intégrés, par conception</p>
             </div>
             <div class="feature">
                 <span class="feature-icon">🛡️</span>
@@ -652,7 +654,7 @@ div.logo-container div.logo img {
         </div>
 
         <div class="positioning-card">
-            <p>Ezkey est né comme une réponse backend-first à une vraie frustration face à l’authentification forte browser-centric. C’est un projet opinionated et AI-first qui explore une voie médiane pragmatique : plus forte que les mots de passe et le TOTP classique, possiblement plus simple à opérer du point de vue du projet que toute la cérémonie WebAuthn, et explicite sur ses compromis. <a href="/fr/why-ezkey-exists.html">Lire pourquoi Ezkey existe</a>.</p>
+            <p>Indépendant par conception : aucun fournisseur, aucun nuage d’identité, vos données restent à vous. Volontairement minimal et strict là où ça compte (TLS 1.3 seulement, chaque étape de chaque flux signée), construit AI-first et tenu près de la frontière, alors que la cryptographie avance vers le post-quantique. Ezkey porte lui-même son chiffrement et l’intégrité de ses audits, des responsabilités qu’un nuage prendrait autrement en charge ; c’est pourquoi il reste une alpha publique discrète.</p>
         </div>
 
         <div class="home-cta-grid">
