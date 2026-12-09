@@ -1691,7 +1691,15 @@ Google's questionnaire.
 
 ### Validation
 
-- Pre-upload `.ipa` inventory above (iOS).
+- Pre-upload `.ipa` inventory above (iOS). **Passed 2026-12-09** on build 0.2.0 (202612091600), archived
+  from `main` at `c0be4baf6`, signed export: `ITSAppUsesNonExemptEncryption` absent; no `.dylib` or `.a`;
+  three frameworks only (`hermesvm`, `React`, `ReactNativeDependencies`); no OpenSSL, BoringSSL, mbedTLS,
+  wolfSSL, libsodium or libgcrypt symbol in any Mach-O; the only OS cryptography imports are
+  `SecItem*` and `SecRandomCopyBytes` (app) and `CC_SHA1`, `SecRandomCopyBytes` (React Native
+  dependencies); the app's own cryptography is CryptoKit and Security. Repeatable with
+  `ezkey_mobile/scripts/ios-ipa-crypto-inventory.sh <ipa>` (run it on every build until ADR-0022 is final).
+  Limit: the JavaScript bundle is Hermes bytecode, so it was checked by dependency list (no
+  cryptography package in `package.json`) and string markers, not by decompilation.
 - Ed25519 on API 33 with no bundled provider, and an APK/AAB inventory with no Conscrypt `.so` (#1744).
 
 ### Related Decisions

@@ -56,6 +56,12 @@ The script builds with an **empty env file** (checked by
 TestFlight build; the enrollment QR carries the Auth API URL. Output goes to
 `build/testflight/<build-number>/` (git-ignored).
 
+**Before the first upload, and on every build until ADR-0022 is final:** inspect the exported
+.ipa with `./scripts/ios-ipa-crypto-inventory.sh build/testflight/<build>/export/EzkeyMobile.ipa`.
+It fails if the export-compliance key is present, a library is bundled, or any binary carries its
+own cryptography library. Result of the first run (2026-12-09, 202612091600): pass
+([ADR-0022](../../product-docs/global/architecture-decisions.md) § Validation).
+
 Two things the script does on purpose:
 
 - **Unsigned archive, signed export.** Automatic signing would sign the archive for development
