@@ -12,7 +12,7 @@ beta testers through TestFlight. App Store production is out of scope (#152).
 | Bundle ID (Release) | `org.ezkey.mobile` (Debug: `org.ezkey.mobile.debug`, never uploaded) |
 | App Store Connect name | **Ezkey Authenticator** (launcher name stays **Ezkey**) |
 | Signing | Xcode automatic signing; `DEVELOPMENT_TEAM` set in the project |
-| Export compliance | `ITSAppUsesNonExemptEncryption = NO` in `Info.plist`: system crypto (P-256 signatures, HTTPS) used for authentication only, which is exempt. Revisit if the app adds its own encryption of user content. |
+| Export compliance | **No declaration in the app (decision pending, #1260).** `ITSAppUsesNonExemptEncryption` is absent on purpose: the position is analysed and decided first (maintainer lock on #1260), so App Store Connect asks the question for each build until then. Added by #1640 on 2026-12-03 without that decision, removed on 2026-12-09. Analysis: [`mobile-encryption-export-position-2026-12.md`](../../docs/security/mobile-encryption-export-position-2026-12.md); decision: ADR-0022 (provisional). |
 
 The uploading Mac must have Xcode signed in to the team (Xcode > Settings > Accounts). The first
 archive creates the Apple Distribution certificate and registers the App ID through
