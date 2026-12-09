@@ -186,6 +186,7 @@ export function usePendingAuth(
       if (nativeCode === 'EZK_AUTH_UNAVAILABLE') {
         return {message: t('pendingAuth.localAuthUnavailable'), retryable: true};
       }
+      // Reserved: no native layer emits EZK_KEY_INVALIDATED yet (MQ-02, MOB-001 Track B).
       if (nativeCode === 'EZK_KEY_INVALIDATED') {
         return {message: t('pendingAuth.localAuthReenroll'), retryable: true};
       }

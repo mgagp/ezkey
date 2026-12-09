@@ -11,8 +11,9 @@ package org.ezkey.enrollment.domain;
  * Client-reported tier describing how the device private key material is protected on the client.
  *
  * <p>Asserted by the device at enrollment verification time (not cryptographically attested by the
- * server in the current model). Maps naturally to Android Keystore with optional StrongBox; iOS can
- * map Keychain vs Secure Enclave to {@link #STANDARD} vs {@link #STRONG}.
+ * server in the current model). Android Keystore reports all three tiers; iOS reports {@link
+ * #STRONG} for a Secure Enclave key and {@link #NONE} for the simulator's software key, never
+ * {@link #STANDARD}.
  */
 public enum DevicePrivateKeyStorageTier {
 
@@ -29,8 +30,8 @@ public enum DevicePrivateKeyStorageTier {
   STANDARD,
 
   /**
-   * Private key in StrongBox (Android) or equivalent strongly isolated hardware (e.g. Secure
-   * Enclave on iOS when mapped here).
+   * Private key in StrongBox (Android) or equivalent strongly isolated hardware (Secure Enclave on
+   * iOS).
    */
   STRONG
 }

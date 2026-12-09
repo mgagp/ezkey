@@ -5,7 +5,7 @@
  * Licensed under the MIT License. See LICENSE file in the project root for full license information.
  */
 
-import {DEFAULT_LOCALE} from '../services/storage/localeStorage';
+import {DEFAULT_LOCALE} from '../i18n/locales';
 
 /** Phone language tags, refreshed when the app language is resolved. */
 let deviceLocales: readonly string[] = [];

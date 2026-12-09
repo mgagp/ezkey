@@ -12,7 +12,6 @@
 
 package org.ezkey.mobile.crypto
 
-import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
@@ -68,9 +67,6 @@ private fun keyInfoIsStrongBoxBySecurityLevel(keyInfo: KeyInfo): Boolean {
  * StrongBox flag exists from API 28; call reflectively so Kotlin resolves against all compile SDKs.
  */
 private fun keyInfoIsStrongBoxBacked(keyInfo: KeyInfo): Boolean {
-  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-    return false
-  }
   return try {
     val method = KeyInfo::class.java.getMethod("isStrongBoxBacked")
     method.invoke(keyInfo) as Boolean
@@ -104,11 +100,7 @@ class EzkeyCryptoModule(reactContext: ReactApplicationContext) :
     val builder =
         BiometricPrompt.PromptInfo.Builder().setTitle(title).setSubtitle(subtitle)
 
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-      builder.setAllowedAuthenticators(protectedAuthenticators())
-    } else {
-      builder.setDeviceCredentialAllowed(true)
-    }
+    builder.setAllowedAuthenticators(protectedAuthenticators())
 
     return builder.build()
   }
@@ -150,8 +142,8 @@ class EzkeyCryptoModule(reactContext: ReactApplicationContext) :
    * Each enrollment gets its own key pair through the platform keystore.
    *
    * @param enrollmentId The enrollment ID to generate the key pair for.
-  * @param securityLevel Optional app-selected protection level. Unknown or null values fall back
-  *     to the current behavior.
+   * @param securityLevel Reserved (MOB-001 Track B): accepted and ignored today; null is what the
+   *     JS layer passes.
    * @param promise Promise resolved with true when the key pair already exists or after generation.
    * @since 2025
    */
@@ -208,7 +200,7 @@ class EzkeyCryptoModule(reactContext: ReactApplicationContext) :
     // API 37, so it is always safe to set. Existing keys are not rewritten (forward-only).
     builder.setUnlockedDeviceRequired(true)
 
-    if (requestStrongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+    if (requestStrongBox) {
       builder.setIsStrongBoxBacked(true)
     }
 
@@ -748,7 +740,7 @@ class EzkeyCryptoModule(reactContext: ReactApplicationContext) :
     // API 37, so it is always safe to set. Existing keys are not rewritten (forward-only).
     builder.setUnlockedDeviceRequired(true)
 
-    if (requestStrongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+    if (requestStrongBox) {
       builder.setIsStrongBoxBacked(true)
     }
 
@@ -774,17 +766,7 @@ class EzkeyCryptoModule(reactContext: ReactApplicationContext) :
 
   /** Base64 URL-safe encoding without padding (parity with JDK {@code Base64.getUrlEncoder().withoutPadding()}). */
   private fun base64UrlEncodeNoPadding(bytes: ByteArray): String {
-    var flags = Base64.URL_SAFE or Base64.NO_WRAP
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      flags = flags or Base64.NO_PADDING
-    }
-    var encoded = Base64.encodeToString(bytes, flags)
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-      while (encoded.endsWith("=")) {
-        encoded = encoded.substring(0, encoded.length - 1)
-      }
-    }
-    return encoded
+    return Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
   }
 
   /**

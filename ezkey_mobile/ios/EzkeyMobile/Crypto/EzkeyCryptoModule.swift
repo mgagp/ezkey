@@ -78,7 +78,7 @@ final class EzkeyCryptoModule: NSObject {
     _ enrollmentId: String, securityLevel: String?,
     resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock
   ) {
-    // securityLevel is accepted and unused, as on Android.
+    // securityLevel is reserved (MOB-001 Track B): accepted and unused, as on Android.
     do {
       try store.generateIfAbsent(enrollmentId: enrollmentId)
       resolve(true)

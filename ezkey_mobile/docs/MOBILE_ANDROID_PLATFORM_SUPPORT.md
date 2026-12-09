@@ -185,8 +185,8 @@ maintenance or removes a compliance trigger (project posture:
 | --- | --- | --- | --- |
 | `org.conscrypt:conscrypt-android` 2.10.0 (one file, `IntegrationKeyVerifier.kt`) | Ed25519 `KeyFactory` and `Signature`, plus a first-in-line JCA provider inserted process-wide; ships a native TLS/AES library; export-position trigger ([ADR-0022](../../product-docs/global/architecture-decisions.md)). Measured 2026-12-09: the platform has `Signature` Ed25519 from 33 but `KeyFactory` Ed25519 only at 37 (33, 34, 37 tested) | platform Ed25519 `KeyFactory` (API 37 or later) | **Done ([#1744](https://github.com/mgagp/ezkey/issues/1744), PR #1756)** |
 | `Build.VERSION_CODES.S` guards in `EzkeyCryptoModule.kt` | `KeyInfo.getSecurityLevel()` | API 31 | Done (#1756) |
-| `TIRAMISU` check in `EzkeyLocaleModule.kt`, `>= 33` in `appLanguage.ts` | per-app language | API 33 | Kotlin done (#1756); `appLanguage.ts` fallback: [#1754](https://github.com/mgagp/ezkey/issues/1754) |
-| `O`, `P`, `R` guards in `EzkeyCryptoModule.kt` | StrongBox, device credential, `NO_PADDING` | API 26 to 30 | Already dead at 31: [#1749](https://github.com/mgagp/ezkey/issues/1749) |
+| `TIRAMISU` check in `EzkeyLocaleModule.kt`, `>= 33` in `appLanguage.ts` | per-app language | API 33 | Done (#1756 Kotlin; #1754 `appLanguage.ts` fallback and stored preference) |
+| `O`, `P`, `R` guards in `EzkeyCryptoModule.kt` | StrongBox, device credential, `NO_PADDING` | API 26 to 30 | Done ([#1749](https://github.com/mgagp/ezkey/issues/1749)) |
 | `androidx.core:core-splashscreen` 1.2.0 | post-splash theme switch (`installSplashScreen()`) | API 31 native splash; the library still carries the theme switch | No (kept) |
 | `androidx.biometric` 1.4.0 | `BiometricPrompt` wrapper, device-credential fallback | API 23 | No |
 | React Native 0.88.1, Hermes | runtime | API 24 | No (below our floor) |
