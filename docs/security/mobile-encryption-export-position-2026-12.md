@@ -296,7 +296,7 @@ TestFlight are not exempt by their name. Testers' countries decide it; the corpu
 - **Needed?** Ed25519 `Signature` exists from **API 33** ([C24](#3-claims-and-sources)); `minSdk` is 31 ([R4](#36-repository-facts-not-claims-about-law)).
   So Conscrypt is needed only on API 31 and 32. The project's own coverage table gives about 11 points of devices
   between floors 31 and 33. **Measured later the same day (#1744): this was wrong in practice.** `Signature` exists
-  from API 33, but `KeyFactory.getInstance("Ed25519")` is absent on API 33 and 34 (present on 37; 35 and 36 untested),
+  from API 33, but `KeyFactory.getInstance("Ed25519")` is absent on API 33 and 34 (on 35 and 36 the name resolves to the Android Keystore factory, which rejects an ordinary X.509 key; it works from 37),
   and the app's key parsing needs it, so Conscrypt is still needed on 33 and 34.
 - **The side effect is real.** `insertProviderAt(..., 1)` runs for the whole process the first time
   `IntegrationKeyVerifier` loads, even on API 33+ where the platform could answer. Android's own guidance says

@@ -21,7 +21,7 @@ Related:
 | --- | --- |
 | **Supported floor** | Android **12+** |
 | **Corresponding `minSdkVersion`** | **31** |
-| **Proposed then withdrawn 2026-12-09 (#1744)** | Raise to Android **13+** (`minSdk` **33**) and delete bundled Conscrypt. **Validation failed the same day:** the platform has no Ed25519 `KeyFactory` on API 33 or 34 (it has one on 37; 35 and 36 untested), so the app cannot read an integration key without a bundled provider. The floor stays **31** until Marc chooses among the options on #1744. |
+| **Proposed then withdrawn 2026-12-09 (#1744)** | Raise to Android **13+** (`minSdk` **33**) and delete bundled Conscrypt. **Validation failed the same day, then measured on every level:** API 33 and 34 have no Ed25519 `KeyFactory`; API 35 and 36 have one, but it is the Android Keystore factory and rejects an ordinary X.509 public key; **API 37 is the first level that works** with no bundled provider (0.9% of devices, Google data 2026-10-01). The floor stays **31** until Marc chooses among the options on #1744. |
 | **Not supported** | Android 11 and below (including Android 9) |
 | **Rejected as current floor** | `minSdk` **35** (Android 15+) — too small an addressable market for Ezkey’s adoption posture |
 
@@ -47,8 +47,10 @@ The December 2025 snapshot is in git history.
 | 30 | Android 11+ | 88.2% | 11.8% | Broad |
 | **31 (Gradle today)** | **Android 12+** | **77.7%** | **22.3%** | Current floor |
 | 33 (proposed, withdrawn #1744) | Android 13+ | 68.1% | 31.9% | Cost vs 31: 9.6 points; no longer justified, Conscrypt cannot be removed here |
-| 34 | Android 14+ | 56.3% | 43.7% | A further 11.8 points; the Ed25519 `KeyFactory` is still missing here (measured) |
-| 35 | Android 15+ | 41.0% | 59.0% | Not the floor |
+| 34 | Android 14+ | 56.3% | 43.7% | A further 11.8 points; no Ed25519 `KeyFactory` (measured) |
+| 35 | Android 15+ | 41.0% | 59.0% | Keystore-only Ed25519 `KeyFactory` (measured): Conscrypt still needed |
+| 36 | Android 16+ | 26.3% | 73.7% | Same as 35 (measured) |
+| 37 | Android 17+ | 0.9% | 99.1% | First level where the platform alone works (measured) |
 
 Version slices (same snapshot): Android 17 0.9%, 16 25.4%, 15 14.7%, 14 15.3%, 13 11.8%, 12 and 12L
 9.6%, 11 10.5%, 10 5.7%, 9 and older about 6.1%.
@@ -190,7 +192,7 @@ maintenance or removes a compliance trigger (project posture:
 | React Native 0.88.1, Hermes | runtime | API 24 | No (below our floor) |
 | `play:app-update` 2.1.0 | Play in-app update | Play only | No |
 
-**Conscrypt pins the floor to the platform's Ed25519 `KeyFactory`, which exists at 37 and not at 33 or 34.** A raise high enough to delete it (35 at the earliest, 41.0% coverage) is out of proportion for the posture, so the realistic options are a scoped Conscrypt or a single-purpose verifier (#1744). The `S` and `TIRAMISU` guards would only go with a floor raised for another reason.
+**Conscrypt pins the floor to the platform's Ed25519 `KeyFactory`, measured on emulators 2026-12-09 (RFC 8032 vectors through the real verifier):** absent at 33 and 34; at 35 and 36 `KeyFactory.getInstance("Ed25519")` resolves to the Android Keystore factory, which refuses an X.509 key spec; at 37 it resolves to the platform Conscrypt (`AndroidOpenSSL`) and the vectors pass. Deleting Conscrypt therefore needs API 37 (0.9% of devices today), so the realistic options are a scoped Conscrypt or a single-purpose verifier (#1744), with a dated re-check (next review) of when API 37 reaches a usable share. The `S` and `TIRAMISU` guards would only go with a floor raised for another reason.
 
 ### iOS (deployment target 15.5)
 

@@ -1680,8 +1680,9 @@ Google's questionnaire.
 - **Raise to 33 and delete Conscrypt.** Failed validation (above).
 - **Keep Conscrypt and scope it to Ed25519 (option a on #1744).** Now a leading candidate; costs some
   code and tests and keeps the library in the build.
-- **Raise the floor until the platform has the key factory.** First seen at 37 (35 and 36 untested);
-  41.0% coverage at 35: probably out of proportion for the posture.
+- **Raise the floor until the platform has a usable key factory.** Measured: first usable at API 37
+  (35 and 36 expose only the Keystore factory); 0.9% of devices today (Google data 2026-10-01).
+  Strict, reversible, but nobody but the newest phones could install the app.
 - **Single-purpose Ed25519 verifier (option c on #1744).** Not investigated beyond naming it.
 - **Remove the AES/GCM seal.** Rejected: weakens protection at rest without simplifying the position.
 - **Pay for legal advice now.** Rejected: disproportionate for a lab with no market; reconsidered at
