@@ -43,7 +43,7 @@ Revert the copy and tests. No data migration and no native contract.
 
 ## Critical flows
 
-- **Nominal:** Settings → What's new describes capabilities, Android 12+, no activation code.
+- **Nominal:** Settings → What's new describes capabilities, Android 17+, no activation code.
 - **Settings:** "What's new" subtitle no longer says "experimental."
 - **Coming Soon:** still reachable; still sets expectations for pinning and local-auth.
 

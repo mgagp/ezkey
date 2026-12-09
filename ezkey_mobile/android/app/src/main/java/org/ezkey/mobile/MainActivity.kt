@@ -30,7 +30,7 @@ import org.ezkey.mobile.appearance.EzkeyAppearanceModule
 class MainActivity : ReactActivity() {
 
   /**
-   * Installs the Android 12+ native splash screen (backported via androidx.core.splashscreen)
+   * Installs the native splash screen (through androidx.core.splashscreen, for the post-splash theme switch)
    * before the React Native surface attaches, then transitions to [AppTheme]. Keeps the splash
    * visible only while React Native bootstraps to avoid the default white/black flash.
    *

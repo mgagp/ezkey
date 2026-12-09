@@ -12,7 +12,6 @@
 
 package org.ezkey.mobile.crypto
 
-import android.os.Build
 import android.security.keystore.KeyInfo
 import android.util.Base64
 import android.util.Log
@@ -30,7 +29,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Assume
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -202,16 +200,10 @@ class EzkeyCryptoModuleInstrumentedTest {
   }
 
   /**
-   * MOB-012: with user-auth off, unlocked-device-required is only set on Android 15+ (API 35+).
-   * KeyInfo exposes the flag from API 31.
+   * MOB-012: new enrollment keys always set unlocked-device-required (the floor is API 37).
    */
   @Test
-  fun enrollmentKey_unlockedDeviceRequired_matchesAndroid15Gate() {
-    Assume.assumeTrue(
-        "KeyInfo.isUnlockedDeviceRequired requires API 31+",
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
-    )
-
+  fun enrollmentKey_unlockedDeviceRequired_isAlwaysSet() {
     val enrollmentId = newEnrollmentId()
     val generatePromise = CapturingPromise()
     module.generateEnrollmentKeyPair(enrollmentId, null, generatePromise)
@@ -222,11 +214,10 @@ class EzkeyCryptoModuleInstrumentedTest {
     val privateKey = keyStore.getKey(alias, null) as PrivateKey
     val factory = KeyFactory.getInstance(privateKey.algorithm, "AndroidKeyStore")
     val keyInfo = factory.getKeySpec(privateKey, KeyInfo::class.java)
-    val expected = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
 
     assertEquals(
-        "unlockedDeviceRequired should follow API 35+ gate (MOB-012)",
-        expected,
+        "unlockedDeviceRequired must be set on every new enrollment key (MOB-012)",
+        true,
         keyInfoIsUnlockedDeviceRequired(keyInfo),
     )
   }

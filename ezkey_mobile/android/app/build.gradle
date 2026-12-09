@@ -249,15 +249,11 @@ androidComponents {
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
-    // Backports the Android 12+ splash screen API to older devices for a consistent first launch.
+    // Carries the post-splash theme switch (installSplashScreen()); the platform splash API is native from API 31.
     implementation "androidx.core:core-splashscreen:1.2.0"
     implementation "androidx.biometric:biometric:1.4.0"
     // Official Play In-App Updates (flexible / soft prompt). Not an RN wrapper.
     implementation "com.google.android.play:app-update:2.1.0"
-
-    // Ed25519 integration signing verification on older API levels (JCA parity with Auth API JDK path).
-    // 2.8.0+ ships 16 KB GNU_RELRO-aligned libconscrypt_jni.so (2.5.3 fails; #659).
-    implementation 'org.conscrypt:conscrypt-android:2.10.0'
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")

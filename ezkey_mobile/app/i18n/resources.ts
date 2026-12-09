@@ -90,7 +90,7 @@ export const resources = {
         includedItem3: 'Local storage for enrollments and the keys used on this phone.',
         requirementsTitle: 'Requirements',
         requirementsBody:
-          'Android 12 or later. Camera access is used only to scan enrollment QR codes. Optional device confirmation (biometrics or screen lock) stays on this phone.',
+          'Android 17 or later. Camera access is used only to scan enrollment QR codes. Optional device confirmation (biometrics or screen lock) stays on this phone.',
       },
       comingSoon: {
         accessibilityLabel: 'Coming soon in Ezkey Mobile',
@@ -112,7 +112,7 @@ export const resources = {
         accessibilityLabel: 'Unsupported Android version',
         title: 'Android version not supported',
         body:
-          'Ezkey Authenticator requires Android 12 or newer (API {{minSdk}}+). This device runs an older version, so MFA on this phone is out of support.',
+          'Ezkey Authenticator requires Android 17 or newer (API {{minSdk}}+). This device runs an older version, so MFA on this phone is out of support.',
         nextStep:
           'Update Android on this device, or use another phone that meets the requirement.',
       },
@@ -492,7 +492,7 @@ export const resources = {
         includedItem3: 'Stockage local des enrôlements et des clés utilisées sur ce téléphone.',
         requirementsTitle: 'Prérequis',
         requirementsBody:
-          'Android 12 ou plus récent. L’accès à la caméra sert uniquement à scanner les QR d’enrôlement. La confirmation facultative sur l’appareil (biométrie ou verrouillage) reste sur ce téléphone.',
+          'Android 17 ou plus récent. L’accès à la caméra sert uniquement à scanner les QR d’enrôlement. La confirmation facultative sur l’appareil (biométrie ou verrouillage) reste sur ce téléphone.',
       },
       comingSoon: {
         accessibilityLabel: 'À venir dans Ezkey Mobile',
@@ -515,7 +515,7 @@ export const resources = {
         accessibilityLabel: 'Version Android non prise en charge',
         title: 'Version Android non prise en charge',
         body:
-          'Ezkey Authenticator nécessite Android 12 ou plus récent (API {{minSdk}}+). Cet appareil utilise une version plus ancienne ; la MFA n’est donc pas prise en charge sur ce téléphone.',
+          'Ezkey Authenticator nécessite Android 17 ou plus récent (API {{minSdk}}+). Cet appareil utilise une version plus ancienne ; la MFA n’est donc pas prise en charge sur ce téléphone.',
         nextStep:
           'Mettez à jour Android sur cet appareil, ou utilisez un autre téléphone qui répond à cette exigence.',
       },

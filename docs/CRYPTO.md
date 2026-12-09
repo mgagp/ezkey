@@ -9,7 +9,7 @@ Ezkey uses **two** distinct signing contexts:
 | **Device** (per enrollment, platform-keystore-backed) | **EC P-256 (secp256r1)**, **ECDSA-SHA256** | PKCS#8 private, X.509 SPKI public (standard Base64); signatures **ASN.1 DER** (standard Base64) | JDK `java.security` |
 | **Integration** (per enrollment, server-held) | **Ed25519** | PKCS#8 private (standard Base64); public key **raw 32 bytes**; signature **raw 64 bytes**; JSON fields use **Base64URL without padding** for public key and signatures | JDK `java.security` only (no Bouncy Castle) |
 
-The mobile app verifies **integration** signatures with **Ed25519** (`IntegrationKeyVerifier` on Android uses JCA `Signature.getInstance("Ed25519")` with **Conscrypt** registered for consistent behaviour across API levels). **Device** signing and verification remain **EC P-256** via Android Keystore / platform APIs.
+The mobile app verifies **integration** signatures with **Ed25519** (`IntegrationKeyVerifier` on Android uses JCA `Signature.getInstance("Ed25519")` from the platform provider, API 37 and later, with no bundled provider, #1744). **Device** signing and verification remain **EC P-256** via Android Keystore / platform APIs.
 
 **Decision record:** [ADR-0006](../product-docs/global/architecture-decisions.md#adr-0006-dual-signing-algorithms-device-ec-p256-integration-ed25519) (why device and integration use different algorithms).
 

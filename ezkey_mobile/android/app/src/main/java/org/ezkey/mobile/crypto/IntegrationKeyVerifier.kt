@@ -4,7 +4,7 @@
  * Copyright (c) 2025 Ezkey contributors
  * Licensed under the MIT License. See LICENSE file in the project root for full license information.
  *
- * Integration public key parsing and Ed25519 signature verification (JDK / Conscrypt).
+ * Integration public key parsing and Ed25519 signature verification (platform JCA provider, API 33+).
  * Matches {@code SignatureService.verifyIntegrationSignature} on the Auth API: raw 32-byte public
  * key and raw 64-byte signature, Base64URL or standard Base64 (see server
  * {@code decodeFlexibleBase64ToBytes}).
@@ -17,11 +17,9 @@ package org.ezkey.mobile.crypto
 import java.nio.charset.StandardCharsets
 import java.security.KeyFactory
 import java.security.PublicKey
-import java.security.Security
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
-import org.conscrypt.Conscrypt
 
 /**
  * Parses integration public keys (raw Ed25519, 32 bytes after Base64 decode) and verifies Ed25519
@@ -31,17 +29,6 @@ object IntegrationKeyVerifier {
 
   private val SPKI_PREFIX_44 =
       byteArrayOf(0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00)
-
-  init {
-    try {
-      val p = Conscrypt.newProvider()
-      if (Security.getProvider(p.name) == null) {
-        Security.insertProviderAt(p, 1)
-      }
-    } catch (_: Throwable) {
-      // Platform may already expose Ed25519; Conscrypt is best-effort for older API levels.
-    }
-  }
 
   /**
    * Strips PEM-style wrappers and whitespace from a Base64-ish string (same idea as server
@@ -118,20 +105,12 @@ object IntegrationKeyVerifier {
       }
       val spki = rawPublicKeyToSpki(pubRaw)
       val publicKey = KeyFactory.getInstance("Ed25519").generatePublic(X509EncodedKeySpec(spki))
-      val signature = newEd25519Signature()
+      val signature = Signature.getInstance("Ed25519")
       signature.initVerify(publicKey)
       signature.update(data.toByteArray(StandardCharsets.UTF_8))
       signature.verify(sigRaw)
     } catch (_: Exception) {
       false
-    }
-  }
-
-  private fun newEd25519Signature(): Signature {
-    return try {
-      Signature.getInstance("Ed25519")
-    } catch (_: Exception) {
-      Signature.getInstance("Ed25519", Conscrypt.newProvider())
     }
   }
 }

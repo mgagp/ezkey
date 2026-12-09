@@ -19,7 +19,7 @@ Coming Soon stays in the app as a sober roadmap (local-auth / auth policy + cert
 ## Current Workspace Facts
 
 - React Native `0.86.2` and React `19.2.7` in `ezkey_mobile/package.json` (Active 0.86 line).
-- `compileSdkVersion` **37**; `targetSdkVersion` **36**; `minSdkVersion` **31**.
+- `compileSdkVersion` **37**; `targetSdkVersion` **37**; `minSdkVersion` **37**.
 - Release signing via external `EZKEY_UPLOAD_*` Gradle properties.
 - `package.json` `"version": "1.0.0"` is Android `versionName`; `versionCode` is **2** (confirm against Play Console before upload).
 - Permission surface: `INTERNET`, `CAMERA`, `USE_BIOMETRIC`.

@@ -19,18 +19,21 @@ Related:
 
 | Field | Value |
 | --- | --- |
-| **Supported floor** | Android **12+** |
-| **Corresponding `minSdkVersion`** | **31** |
-| **Decided 2026-12-09 (Marc, #1744)** | Raise the floor to Android **17+** (`minSdk` **37**) and delete bundled Conscrypt. API 37 is the first level where the platform Ed25519 works alone (measured; 33 and 34 have no `KeyFactory`, 35 and 36 expose only the Keystore one). **Accepted cost: about 0.9% of devices today** (Google data 2026-10-01). Reasons: strict by choice for a lab with no adopter on Android for the coming months; reverting is cheap (restore Conscrypt, scoped); adoption of API 37 is expected to grow on its own. **Gradle stays 31 until the #1744 implementation merges.** |
-| **Not supported** | Android 11 and below (including Android 9) |
-| **Rejected as current floor** | `minSdk` **35** (Android 15+) — too small an addressable market for Ezkey’s adoption posture |
+| **Supported floor** | Android **17+** (decided 2026-12-09, Marc, #1744) |
+| **Corresponding `minSdkVersion`** | **37** |
+| **Not supported** | Android 16 and below |
+| **Accepted cost** | About **0.9%** of devices today (Google data 2026-10-01); see the market snapshot |
+| **Previous floor** | Android 12+ (`minSdk` 31, ~77.7% of devices in the same data), from #407 until #1744 |
 
-**Rationale (short):** Ezkey is a self-hosted cryptographic MFA client we control. We may set a
-security-vs-market line and move it over time. Android 12 is the 2026 balance: credible relative to
-platform security support timelines, while still covering roughly **~69%** of active Play devices
-(and excluding roughly **~31%**) on the December 2025 Google Play distribution snapshot. Android 15+
-as a hard install floor would exclude roughly **~73%** of that same snapshot — disproportionate for
-an open-source, self-hosted MFA product.
+**Rationale (short):** Ezkey is a self-hosted cryptographic MFA client we control, run as a lab with no
+Android adopter in the coming months. API 37 is the first level where the platform verifies
+Ed25519 on its own, so it lets the app delete the bundled Conscrypt library (and the export-position
+trigger it carries, ADR-0022). Measured on emulators with RFC 8032 vectors through the real verifier:
+API 33 and 34 have no Ed25519 `KeyFactory`; API 35 and 36 expose only the Android Keystore one; API 37
+works. Cost and reversibility: reverting is a small change (restore Conscrypt, scoped to Ed25519), and
+adoption of API 37 is expected to grow on its own. A raise to 33 was proposed first and withdrawn when
+validation failed. The quarterly review tracks the API 37+ share; **about 25% is a soft signal**
+that the floor suits a wider audience (see the checklist below).
 
 ---
 
@@ -45,12 +48,12 @@ The December 2025 snapshot is in git history.
 | --- | --- | --- | --- | --- |
 | 29 | Android 10+ | 93.9% | 6.1% | Broad |
 | 30 | Android 11+ | 88.2% | 11.8% | Broad |
-| **31 (Gradle today)** | **Android 12+** | **77.7%** | **22.3%** | Current floor |
-| 33 (proposed, withdrawn #1744) | Android 13+ | 68.1% | 31.9% | Cost vs 31: 9.6 points; no longer justified, Conscrypt cannot be removed here |
+| 31 (previous floor) | Android 12+ | 77.7% | 22.3% | Floor until #1744 |
+| 33 (proposed, withdrawn) | Android 13+ | 68.1% | 31.9% | Would have cost 9.6 points; Conscrypt cannot be removed here |
 | 34 | Android 14+ | 56.3% | 43.7% | A further 11.8 points; no Ed25519 `KeyFactory` (measured) |
 | 35 | Android 15+ | 41.0% | 59.0% | Keystore-only Ed25519 `KeyFactory` (measured): Conscrypt still needed |
 | 36 | Android 16+ | 26.3% | 73.7% | Same as 35 (measured) |
-| **37 (decided, #1744)** | **Android 17+** | **0.9%** | **99.1%** | **First level where the platform alone works (measured); accepted cost** |
+| **37 (floor, #1744)** | **Android 17+** | **0.9%** | **99.1%** | **First level where the platform alone works (measured); accepted cost** |
 
 Version slices (same snapshot): Android 17 0.9%, 16 25.4%, 15 14.7%, 14 15.3%, 13 11.8%, 12 and 12L
 9.6%, 11 10.5%, 10 5.7%, 9 and older about 6.1%.
@@ -68,14 +71,14 @@ Ezkey’s cryptographic-device posture.
 
 | Layer | Value |
 | --- | --- |
-| Product / docs | This document — Android 12+ / API 31 |
-| Gradle `minSdkVersion` | **31** (aligned with policy) |
-| `targetSdkVersion` | **36** (Play publish requirements) |
-| `compileSdkVersion` | **37** (build only; `androidx.biometric` 1.4.0 needs 36.1 or later, #1724) |
-| NDK | **28.1.13356709** (r28+; 16 KB ELF / RELRO defaults) |
+| Product / docs | This document: Android 17+ / API 37 |
+| Gradle `minSdkVersion` | **37** (aligned with policy) |
+| `targetSdkVersion` | **37** (AGP warns when `minSdk` exceeds `targetSdk`; Play publish requirements are met above 36) |
+| `compileSdkVersion` | **37** (`androidx.biometric` 1.4.0 needs 36.1 or later, #1724) |
+| NDK | **28.1.13356709** (r28+; 16 KB ELF / RELRO defaults). Known: it warns that platform 37 is beyond its maximum (35) and builds native code against 35. |
 
-Debug, sideload, and Play builds from this tree refuse install on API &lt; 31. **Play device-catalog
-filtering for end users applies after a published AAB that declares `minSdk` 31.**
+Debug, sideload, and Play builds from this tree refuse install on API &lt; 37. **Play device-catalog
+filtering for end users applies after a published AAB that declares `minSdk` 37.**
 
 ---
 
@@ -91,8 +94,7 @@ Play requires 16 KB page-size support for 64-bit devices when targeting Android 
 2. `ndkVersion` is **r28+**, and all CMake native builds get
    `-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384` (NDK r28 alone pads LOAD to 16 KB
    but LLD still pads `GNU_RELRO` with 4 KB `common-page-size` unless raised).
-3. Force **`androidx.datastore*` → 1.2.1**; pin **`conscrypt-android` → 2.7.0** (both fix RELRO
-   vs their previous pins).
+3. Force **`androidx.datastore*` → 1.2.1** (fixes RELRO vs its previous pin). Conscrypt was removed in #1744.
 4. Do **not** set `packagingOptions.jniLibs.useLegacyPackaging = true` — it does not fix RELRO.
 5. After every release APK/AAB: run `./scripts/check-16kb-alignment.sh <artifact>`.
    - Fails on `PT_LOAD p_align < 0x4000` or `GNU_RELRO` end not 16 KB aligned.
@@ -136,7 +138,7 @@ Upload AAB --> minSdk baked in manifest/metadata
 
 - **`minSdk`**: who may **install** (and receive updates of that binary).
 - **`targetSdk` / `compileSdk`**: modern behavior and Play **publish** requirements for new uploads.
-  Ezkey already uses a modern target (36). That does **not** define the support floor.
+  Ezkey targets 37, equal to `minSdk`. That does **not** by itself define the support floor.
 
 ---
 
@@ -148,8 +150,8 @@ gate so operators never enroll or authenticate from an out-of-support OS without
 
 | Condition | Behavior |
 | --- | --- |
-| API level ≥ **31** | Normal app: navigation and Auth API flows mount |
-| API level &lt; **31** | `UnsupportedOsScreen` replaces the whole app shell; no navigation, no enroll/pending calls |
+| API level ≥ **37** | Normal app: navigation and Auth API flows mount |
+| API level &lt; **37** | `UnsupportedOsScreen` replaces the whole app shell; no navigation, no enroll/pending calls |
 | API level unresolvable, or non-Android | Treated as supported (fail-open; iOS is out of scope for this gate) |
 
 - Floor constant and predicate: [`app/utils/androidOsSupport.ts`](../app/utils/androidOsSupport.ts)
@@ -165,10 +167,8 @@ gate so operators never enroll or authenticate from an out-of-support OS without
 
 | Topic | Mechanism | Change set |
 | --- | --- | --- |
-| **This policy** | Who we support / `minSdk` 31 | Docs + Gradle aligned |
-| **MOB-012** | Runtime: enable `setUnlockedDeviceRequired(true)` only on API **35+** (avoid Android 12–14 platform bugs) | **Fixed** 2026-07-23 — do **not** “solve” by setting `minSdk` 35 |
-
-An app with `minSdk` 31 still runs on Android 12–14; MOB-012 remains relevant on those OS versions.
+| **This policy** | Who we support / `minSdk` 37 | Docs + Gradle aligned |
+| **MOB-012** | Runtime: `setUnlockedDeviceRequired(true)` is set on every new key. It was gated to API 35+ to avoid Android 12–14 platform bugs; with a floor of 37 the gate is always true and was removed (#1744). | **Fixed** 2026-07-23; gate removed with the floor raise |
 
 ---
 
