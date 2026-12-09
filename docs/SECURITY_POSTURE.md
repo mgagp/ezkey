@@ -301,7 +301,7 @@ accepts the host-boundary limit described above.
 | "Tamper-**evident** audit chain with a planned off-box verifiable export." | "Tamper-proof" / "immutable" (while export is unbuilt). |
 | "Detects accidental corruption and DB-level tampering via nightly cryptographic validation." | "Detects any tampering, including by a compromised host." |
 | "Audit rows that were stored are sealed and tamper-evident; write failures are logged and do not block business operations." | "Guaranteed audit delivery for every security-relevant operation" / "comprehensive audit trail with no omissions." |
-| "Self-hosted, opinionated, stronger than passwords and classic TOTP for backend-oriented contexts." | Formal attestation chains, SOC 2 equivalence, or certification-grade assurance. |
+| "Self-hosted, opinionated; for your own backend-oriented applications, aims higher than TOTP (today's common baseline)." | Formal attestation chains, SOC 2 equivalence, or certification-grade assurance. |
 | "Proof tokens and at-rest AES-256/HMAC-SHA256 are symmetric and do not rely on elliptic-curve hardness." | "Post-quantum MFA" / "quantum-resistant" signatures, recovery codes, or protocol (device P-256 and integration Ed25519 are pre-quantum). |
 | "The mobile apps sign and verify; see the export analysis for what they ship." | Any export-compliance, encryption-law or ANSSI claim in public copy (position is undecided, [#1260](https://github.com/mgagp/ezkey/issues/1260); [analysis](security/mobile-encryption-export-position-2026-12.md)). |
 

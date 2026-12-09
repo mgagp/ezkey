@@ -207,7 +207,7 @@
 
             <h2>02 &mdash; Why stronger authentication still mattered</h2>
             <p>I do not reject strong cryptographic authentication. I believe it is one of the right ways to reduce long-term dependence on passwords.</p>
-            <p>What I wanted was not to reproduce every layer of formal assurance found elsewhere. What I wanted was a different path to a meaningful level of protection: stronger than passwords, stronger than classic TOTP-style code generators, and more natural from a backend point of view.</p>
+            <p>What I wanted was not to reproduce every layer of formal assurance found elsewhere. What I wanted was a different path to a meaningful level of protection: for the applications I own, a step above TOTP, today&rsquo;s common baseline, and more natural from a backend point of view.</p>
 
             <div class="pull-quote">
                 The starting conviction was simple: if stronger authentication is valuable, there should also be a backend-first way to think about it.
@@ -235,7 +235,7 @@
             <p>In practice, that means Ezkey is opinionated not only about architecture, but also about how much security complexity it is willing to carry. Some of those choices may evolve over time. Some may remain intentionally simpler than what a standards-maximal system would do.</p>
 
             <h2>07 &mdash; Security ambition, without overclaiming</h2>
-            <p>Ezkey is still a security project. It aims to be materially better than passwords and materially better than classic TOTP-style authenticators for certain backend-oriented use cases.</p>
+            <p>Ezkey is still a security project. TOTP remains a sound, widespread baseline, and still the right tool for services you do not control. For the applications you own, Ezkey aims higher: no shared secret on the server, every step signed.</p>
             <p>But it should not be read as a claim of formal completeness. It is a pragmatic and experimental middle voice: stronger than the low end, and, in my view, hopefully simpler than the high-ceremony end, while still potentially useful for some enterprise contexts and clearly not matching every security requirement or assurance expectation.</p>
             <p>That nuance matters, because there was no market study that forced this exact position into existence. Ezkey is an opinionated project built from perceived need, technical conviction, and my own sense of where the trade-offs become worthwhile.</p>
 

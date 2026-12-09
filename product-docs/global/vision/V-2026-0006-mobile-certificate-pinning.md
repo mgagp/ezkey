@@ -35,7 +35,7 @@ Ezkey keeps an explicit complexity boundary:
   metadata.
 
 This is intentional and opinionated: Ezkey is a proportionate middle path for backend-first teams.
-It aims to be stronger than passwords and classic TOTP/SMS flows for relevant contexts, without
+For the applications an adopter owns, it aims higher than TOTP or SMS codes, without
 claiming top-tier formal assurance equivalence.
 
 Adopters retain the final risk decision for their organization: if they require stronger formal

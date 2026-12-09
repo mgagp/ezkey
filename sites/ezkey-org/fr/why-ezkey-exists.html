@@ -207,7 +207,7 @@
 
             <h2>02 &mdash; Pourquoi une authentification plus forte comptait quand m&ecirc;me</h2>
             <p>Je ne rejette pas l'authentification cryptographique forte. Je crois qu'elle fait partie des bonnes voies pour r&eacute;duire la d&eacute;pendance &agrave; long terme aux mots de passe.</p>
-            <p>Ce que je cherchais, ce n'&eacute;tait pas de reproduire chaque couche d'assurance formelle qu'on trouve ailleurs. Ce que je cherchais, c'&eacute;tait un autre chemin vers un niveau de protection significatif : plus fort que les mots de passe, plus fort que les g&eacute;n&eacute;rateurs TOTP classiques, et plus naturel du point de vue d'un d&eacute;veloppeur backend.</p>
+            <p>Ce que je cherchais, ce n'&eacute;tait pas de reproduire chaque couche d'assurance formelle qu'on trouve ailleurs. Ce que je cherchais, c'&eacute;tait un autre chemin vers un niveau de protection significatif : pour les applications que je poss&egrave;de, une marche au-dessus du TOTP, la norme d&rsquo;aujourd&rsquo;hui, et plus naturel du point de vue d'un d&eacute;veloppeur backend.</p>
 
             <div class="pull-quote">
                 La conviction de d&eacute;part &eacute;tait simple : si une authentification plus forte a de la valeur, il doit aussi exister une mani&egrave;re backend-first de la penser.
@@ -235,7 +235,7 @@
             <p>Dans la pratique, cela veut dire qu'Ezkey est opinionated non seulement sur l'architecture, mais aussi sur la quantit&eacute; de complexit&eacute; s&eacute;curit&eacute; qu'il accepte de porter. Certains de ces choix pourront &eacute;voluer. D'autres resteront peut-&ecirc;tre volontairement plus simples que ce qu'un syst&egrave;me maximaliste vis-&agrave;-vis des standards ferait.</p>
 
             <h2>07 &mdash; Ambition s&eacute;curit&eacute;, sans surpromesse</h2>
-            <p>Ezkey reste un projet de s&eacute;curit&eacute;. Il vise &agrave; &ecirc;tre nettement meilleur que les mots de passe et nettement meilleur que les authenticators TOTP classiques pour certains cas d'usage orient&eacute;s backend.</p>
+            <p>Ezkey reste un projet de s&eacute;curit&eacute;. Le TOTP reste une base solide et r&eacute;pandue, et le bon outil pour les services que vous ne contr&ocirc;lez pas. Pour vos propres applications, Ezkey vise plus haut : aucun secret partag&eacute; sur le serveur, chaque &eacute;tape sign&eacute;e.</p>
             <p>Mais il ne faut pas le lire comme une revendication de compl&eacute;tude formelle. C'est une voix m&eacute;diane pragmatique et exp&eacute;rimentale : plus forte que le bas de gamme, et, &agrave; mes yeux, peut-&ecirc;tre plus simple que l'extr&eacute;mit&eacute; haute &agrave; forte c&eacute;r&eacute;monie, tout en pouvant &ecirc;tre utile dans certains contextes d'entreprise sans pour autant r&eacute;pondre &agrave; toutes les exigences de s&eacute;curit&eacute; ou d'assurance.</p>
             <p>Cette nuance est importante, parce qu'aucune &eacute;tude de march&eacute; n'est venue imposer exactement ce positionnement. Ezkey est un projet d'opinion construit &agrave; partir d'un besoin per&ccedil;u, d'une conviction technique et de mon propre jugement sur l'endroit o&ugrave; les compromis deviennent pertinents.</p>
 

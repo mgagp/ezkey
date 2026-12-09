@@ -9,7 +9,8 @@ module's `AGENTS.md` (for example `ezkey-admin-ui/`, `ezkey-core/`, `ezkey_mobil
 
 Ezkey is an open-source **cryptographic MFA platform**: backend-first, its own protocol (not FIDO2,
 not WebAuthn), self-hosted, with a mobile app as the secure device. It is the middle path for SMEs:
-stronger than passwords and TOTP, not sized for large enterprises. A **public alpha** community
+for their own applications, aim higher than TOTP (today's common baseline, not a foil), not sized
+for large enterprises. A **public alpha** community
 instance runs (lab · discreet · alpha ≠ production · no SLA). Canon:
 [`product-intent.md`](product-docs/global/product-intent.md).
 
