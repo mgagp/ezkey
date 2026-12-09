@@ -3,11 +3,11 @@
 ## Metadata
 
 - **ID:** `I-2026-08-02-mobile-play-official-compliance-gate`
-- **Status:** `active`
-- **Priority:** `P1`, see `#1580`: the issue label is the source of truth (re-triaged 2026-11-30; was `P2`)
+- **Status:** `parked`
+- **Priority:** `P3`, see `#1580`: the issue label is the source of truth (re-triaged 2026-12-09 by Marc: Play production no longer targeted, Android floor API 37, no adopter; was `P1` from 2026-11-30)
 - **Created at:** `2026-08-02`
-- **Updated at:** `2026-11-30`
-- **Last reviewed at:** `2026-11-30`
+- **Updated at:** `2026-12-09`
+- **Last reviewed at:** `2026-12-09`
 - **Progression markers:** `P3-distribution`
 - **Component tags:** `mobile`, `docs`
 - **Lane:** `D`

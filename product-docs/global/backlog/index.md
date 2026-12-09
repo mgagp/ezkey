@@ -88,7 +88,7 @@ remains orthogonal to the closed September operability program. Wave B closeout:
 | `I-2026-07-25-mobile-certificate-pinning-middle-path` | Mobile certificate pinning middle path | `incubating` | `P2` | `mobile`, `auth-api`, `admin-api`, `docs`, `security` | `2026-07-25` |
 | `I-2026-07-25-reencryption-batch-resilience-and-ops` | Re-encryption batch resilience and ops hardening | `incubating` | `P2` (#1550, #791) | `core`, `admin-api`, `admin-ui`, `infra`, `docs`, `security` | `2026-11-30` |
 | `I-2026-07-26-tink-native-keyset-blob-envelope` | Tink-native keyset blob envelope | `done` | `P2` | `core-security`, `core`, `admin-api`, `auth-api`, `integration-api`, `infra`, `docs`, `crypto` | `2026-08-02` |
-| `I-2026-08-02-mobile-play-official-compliance-gate` | Mobile: Play official release compliance gate | `active` | `P1` (#1580) | `mobile`, `docs` | `2026-11-30` |
+| `I-2026-08-02-mobile-play-official-compliance-gate` | Mobile: Play official release compliance gate | `parked` | `P3` (#1580) | `mobile`, `docs` | `2026-12-09` |
 | `I-2026-11-24-mobile-android-release-pipeline` | Mobile: automated Android build and Play internal upload pipeline | `captured` | `P2` (#1584) | `mobile`, `ci`, `docs`, `security` | `2026-11-30` |
 | `I-2026-08-02-mobile-client-update-mechanism` | Mobile: client app-update mechanism | `parked` | `P3` | `mobile`, `docs` | `2026-11-30` |
 | `I-2026-08-02-mobile-installation-version-and-compat-discovery` | Mobile: installation product-version and compatibility discovery | `incubating` | `P2` (#1582) | `mobile`, `auth-api`, `admin-api`, `core`, `docs`, `security` | `2026-11-30` |
