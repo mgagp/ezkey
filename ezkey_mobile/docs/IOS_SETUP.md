@@ -64,7 +64,7 @@ Catching up with Android: [IOS_ANDROID_PARITY.md](IOS_ANDROID_PARITY.md) § *Syn
 library floors. Set in `ios/Podfile` (`platform :ios`) and the Xcode project
 (`IPHONEOS_DEPLOYMENT_TARGET`). The Podfile `post_install` raises any pod below 15.5 to 15.5,
 because Xcode 27 rejects targets below iOS 15.0 (e.g. AsyncStorage's resource bundle declares 13.0).
-Review alongside the Android floor (annual, next 2027-07).
+Reviewed with the Android floor every quarter (next 2027-03); the first review (2026-12-09, #1745) kept 15.5 because no code or library is pinned by it above React Native's own 15.1. Inventory: [`MOBILE_ANDROID_PLATFORM_SUPPORT.md`](MOBILE_ANDROID_PLATFORM_SUPPORT.md) § Floor pins and removals.
 
 ## Enrollment QR decoding: native AVFoundation on iOS
 

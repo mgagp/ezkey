@@ -1,8 +1,8 @@
 # Ezkey Mobile — Android platform support floor
 
-**Status:** Product policy (documented 2026-07-22)  
-**Next review due:** **2027-07** (annual)  
-**Keyword / habit:** Platform support floor — annual review
+**Status:** Product policy (documented 2026-07-22; reviewed 2026-12-09, #1745)  
+**Next review due:** **2027-03** (quarterly, every 3 months)  
+**Keyword / habit:** Platform support floor — quarterly review
 
 This document makes the Android OS support floor for the Ezkey **reference** mobile app an
 **explicit product decision**. It is not an accidental leftover from a React Native compile default.
@@ -21,6 +21,7 @@ Related:
 | --- | --- |
 | **Supported floor** | Android **12+** |
 | **Corresponding `minSdkVersion`** | **31** |
+| **Decided 2026-12-09 (#1744)** | Raise to Android **13+** (`minSdk` **33**) and delete bundled Conscrypt, **after** Ed25519 validates on API 33 without it. Until that change lands, Gradle and the table above stay at 31. |
 | **Not supported** | Android 11 and below (including Android 9) |
 | **Rejected as current floor** | `minSdk` **35** (Android 15+) — too small an addressable market for Ezkey’s adoption posture |
 
@@ -33,28 +34,29 @@ an open-source, self-hosted MFA product.
 
 ---
 
-## Market snapshot (Play distribution, ~1 Dec 2025)
+## Market snapshot (Google distribution data, 2026-10-01)
 
-Source class: Google Play / Android Studio cumulative distribution (devices that contacted Play in a
-7-day window). Figures move; refresh them at the annual review.
+Source class: Google Android Studio distribution data (devices that contacted Play in a 7-day
+window), read through the [composables.com mirror](https://composables.com/android-distribution-chart.md)
+on 2026-12-09 (Google's JSON was not fetched directly). Figures move; refresh them at each review.
+The December 2025 snapshot is in git history.
 
 | Floor `minSdk` | OS | Approx. coverage | Approx. excluded | Reading |
 | --- | --- | --- | --- | --- |
-| 24 (historical Gradle default) | Android 7+ | ~99% | ~1% | Too low for MFA posture |
-| 29 | Android 10+ | ~91% | ~9% | Drops Android 9-; possible interim bump |
-| 30 | Android 11+ | ~83% | ~17% | Still broad |
-| **31 (policy)** | **Android 12+** | **~69%** | **~31%** | **2026 product floor** |
-| 33 | Android 13+ | ~58% | ~42% | Stricter variant |
-| 34 | Android 14+ | ~44% | ~56% | Aggressive for OSS adoption |
-| 35 | Android 15+ | ~27% | ~73% | Not the current floor |
+| 29 | Android 10+ | 93.9% | 6.1% | Broad |
+| 30 | Android 11+ | 88.2% | 11.8% | Broad |
+| **31 (Gradle today)** | **Android 12+** | **77.7%** | **22.3%** | Current floor |
+| **33 (decided, #1744)** | **Android 13+** | **68.1%** | **31.9%** | **Cost vs 31: 9.6 points (Android 12 and 12L)** |
+| 34 | Android 14+ | 56.3% | 43.7% | A further 11.8 points for nothing found to delete |
+| 35 | Android 15+ | 41.0% | 59.0% | Not the floor |
 
-Illustrative version slices (same snapshot): Android 16 ~7.5%, 15 ~19.3%, 14 ~17.2%, 13 ~13.9%,
-12 ~11.4%, 11 ~13.7%, ≤10 remainder.
+Version slices (same snapshot): Android 17 0.9%, 16 25.4%, 15 14.7%, 14 15.3%, 13 11.8%, 12 and 12L
+9.6%, 11 10.5%, 10 5.7%, 9 and older about 6.1%.
 
-### Security note (as of mid-2026)
+### Security note (as of mid-2026; not re-verified 2026-12-09)
 
 Platform security bulletins eventually drop older major versions (OEM patches may continue on some
-devices). Treat “Google platform bulletin coverage” as one input to the annual review, not the only
+devices). Treat “Google platform bulletin coverage” as one input to the quarterly review, not the only
 one. Supporting Android 11 and below as a **promised** MFA client floor is no longer aligned with
 Ezkey’s cryptographic-device posture.
 
@@ -168,26 +170,69 @@ An app with `minSdk` 31 still runs on Android 12–14; MOB-012 remains relevant 
 
 ---
 
-## Platform support floor — annual review
+## Floor pins and removals (inventory, 2026-12-09)
 
-**Next review due: 2027-07**
+The question each quarter: **what pins the floor, and what would a one-level raise let us delete?**
+A raise is worth it when the cost to the device pool is low **and** it improves posture, simplifies
+maintenance or removes a compliance trigger (project posture:
+[`product-intent.md`](../../product-docs/global/product-intent.md) § Reach and platform floor).
+
+### Android (Gradle floor 31, decided 33)
+
+| Item | What it needs or provides | Pinned to | Delete at 33? |
+| --- | --- | --- | --- |
+| `org.conscrypt:conscrypt-android` 2.10.0 (one file, `IntegrationKeyVerifier.kt`) | Ed25519 and a first-in-line JCA provider for API below 33; ships a native TLS/AES library; export-position trigger ([ADR-0022](../../product-docs/global/architecture-decisions.md)) | API 31-32 | **Yes, after validation (#1744)** |
+| `Build.VERSION_CODES.S` guards in `EzkeyCryptoModule.kt` | `KeyInfo.getSecurityLevel()` | API 31 | **Yes (#1744)** |
+| `TIRAMISU` check in `EzkeyLocaleModule.kt`, `>= 33` in `appLanguage.ts` | per-app language | API 33 | **Yes (#1744)** |
+| `O`, `P`, `R` guards in `EzkeyCryptoModule.kt` | StrongBox, device credential, `NO_PADDING` | API 26 to 30 | Already dead at 31: [#1749](https://github.com/mgagp/ezkey/issues/1749) |
+| `androidx.core:core-splashscreen` 1.2.0 | post-splash theme switch (`installSplashScreen()`) | API 31 native splash; the library still carries the theme switch | No (kept) |
+| `androidx.biometric` 1.4.0 | `BiometricPrompt` wrapper, device-credential fallback | API 23 | No |
+| React Native 0.88.1, Hermes | runtime | API 24 | No (below our floor) |
+| `play:app-update` 2.1.0 | Play in-app update | Play only | No |
+
+Nothing found pins the floor above 33. **API 34 would cost 11.8 more points and delete nothing**, so it is not proposed.
+
+### iOS (deployment target 15.5)
+
+| Item | What it needs | Pinned to | Delete at 16 or 17? |
+| --- | --- | --- | --- |
+| React Native 0.88.1 | `min_ios_version_supported` | iOS 15.1 | No |
+| `react-native-vision-camera-barcode-scanner` podspec | ML Kit floor; **not linked on iOS** (`react-native.config.js`) | iOS 15.5 | No (the 15.5 is inherited, costs nothing) |
+| Swift/Objective-C code | no `#available` or version check in `ios/EzkeyMobile` | none | Nothing to delete |
+| Xcode | rejects targets below iOS 15.0; Podfile `post_install` lifts pods to 15.5 | iOS 15.0 | No |
+
+Reading: no code or library is pinned above React Native's own 15.1, so a raise would delete nothing.
+Cost data is thin: Apple reported (June 2026) that 7% of iPhones able to run iOS 26 were on a version
+earlier than iOS 18; a third-party counter (StatCounter, January 2026) showed iOS 16.7 at 2.2% and
+iOS 15.8 at 1.8%. Decision: **keep 15.5**; raise when something becomes deletable or a library
+raises its own floor.
+
+## Review log
+
+| Date | Floors | Decision | Next review |
+| --- | --- | --- | --- |
+| 2026-12-09 (#1745) | Android 31, iOS 15.5 | Android: raise to 33 and delete Conscrypt after Ed25519 validation (#1744); remove dead pre-31 branches (#1749); no raise to 34. iOS: keep 15.5, nothing deletable. Drift found: § 16 KB below says Conscrypt 2.7.0, Gradle has 2.10.0 (fixed in #1744). Not verified: Android Security Bulletin coverage by version. | 2027-03 |
+
+## Platform support floor — quarterly review
+
+**Next review due: 2027-03**, then every 3 months.
 
 Checklist:
 
-1. Refresh Google Play / Android Studio distribution numbers (cumulative by API).
-2. Check which majors still appear in Android Security Bulletins / accepted EOL tables.
-3. Re-check React Native / dependency constraints on `minSdk`.
-4. Decide: keep 31, raise (e.g. 33/34), or document a staged bump — update this file and Gradle in the same product conversation.
+1. Refresh Google distribution numbers (cumulative by API) and Apple's iOS adoption figures.
+2. Check which majors still appear in Android Security Bulletins and Apple security notes.
+3. Re-run the inventory above: what pins each floor, what a one-level raise would delete.
+4. Decide per floor: keep, raise, or stage. A raise or a removal is its own issue and PR; the
+   review only decides and records (add a row to the review log, update **Next review due**).
 5. If publishing a `minSdk` bump: release notes + Play listing honesty; smoke on the new floor API.
 
 **Discoverability (no new methodology skill):**
 
-- This file’s **Next review due** line
+- This file's **Next review due** line and review log
 - `ezkey_mobile/AGENTS.md` (platform support floor directive)
+- [`product-docs/global/hygiene/README.md`](../../product-docs/global/hygiene/README.md) lanes table
+- [`HANDOFF-mobile-platform-support-quarterly-review.md`](../../product-docs/global/backlog/handoffs/HANDOFF-mobile-platform-support-quarterly-review.md)
 - `MOBILE_PLAY_RELEASE_READINESS_AUDIT.md` release checklist item
-
-The same “Platform support floor — annual review” habit can later cover an iOS minimum version
-without inventing a separate workflow lane.
 
 ---
 
@@ -197,11 +242,11 @@ without inventing a separate workflow lane.
 | --- | --- | --- | --- |
 | 1 | Raise Gradle `minSdk` **24 → 31** + Play ship checklist | Completed in [PR #407](https://github.com/mgagp/ezkey/pull/407) | **Done** (Gradle + in-repo ship notes) |
 | 2 | In-app unsupported-OS UX | Completed in [PR #408](https://github.com/mgagp/ezkey/pull/408); contract in *In-app unsupported-OS gate* above | **Done** (gate + EN/FR screen; Play still blocks fresh installs &lt; 31) |
-| 3 | Annual floor review | [`HANDOFF-mobile-platform-support-annual-review.md`](../../product-docs/global/backlog/handoffs/HANDOFF-mobile-platform-support-annual-review.md) | Dormant until **2027-07** (or earlier if asked) |
+| 3 | Quarterly floor review | [`HANDOFF-mobile-platform-support-quarterly-review.md`](../../product-docs/global/backlog/handoffs/HANDOFF-mobile-platform-support-quarterly-review.md) | First run **2026-12-09** (#1745); next **2027-03** |
 
 MOB-012 (unlocked-device Keystore gate) is **done** — see campaign pass-2 / assessment §14.2.
 
-Suggested session order: **minSdk 31 → unsupported-OS UX**. Annual review is calendar-driven.
+Suggested session order: **minSdk 31 → unsupported-OS UX**. Quarterly review is calendar-driven.
 
 Do **not** create `I-*` / `TB-*` solely for this policy document. Promote to methodology backlog only
 if a future floor change becomes a multi-sprint program.
