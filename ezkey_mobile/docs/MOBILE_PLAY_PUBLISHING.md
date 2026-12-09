@@ -165,9 +165,14 @@ Align from the monorepo parent POM (strips Maven `-SNAPSHOT` for `versionName`):
 ```
 
 `versionCode` must be **strictly greater than the highest `versionCode` already on Play**
-(vc8 uploaded as internal **draft** 2026-12-08; the workspace carries **9**). Confirm against App
+(highest on Play = **9**, internal draft; the workspace carries **10**). Confirm against App
 bundle explorer (or a `play-upload-internal.sh --dry-run`) before each upload; bump in
 `android/app/build.gradle` when the workspace is not ahead.
+
+**Trace:** Raising `minSdk` to **37** means Play offers **vc10** only to Android **17** (API 37) or
+newer devices; the internal tester's own phone must be on API 37 to receive it
+([#1744](https://github.com/mgagp/ezkey/issues/1744),
+[#1756](https://github.com/mgagp/ezkey/pull/1756)).
 
 ### Version bump recipe
 
@@ -175,7 +180,7 @@ Before each Play upload:
 
 1. Open Play Console → the Ezkey app → **App bundle explorer**. Note the highest published `versionCode`.
 2. Run `./scripts/sync-version.sh` so `package.json` / `versionName` match the parent POM product SemVer.
-3. If the workspace `versionCode` is **not** greater than the Console high-water mark, bump it in `android/app/build.gradle` (must stay strictly greater than the highest code already on Play; as of 2026-12-09 that means **≥ 9**, already set for the vc9 cut).
+3. If the workspace `versionCode` is **not** greater than the Console high-water mark, bump it in `android/app/build.gradle` (must stay strictly greater than the highest code already on Play; as of 2026-12-09 that means **≥ 10**, already set for the vc10 cut).
 4. If dependencies changed, run `yarn license:app-data` and commit the JSON snapshot.
 5. Build the signed AAB with `yarn android:bundle:release` (JDK 17) after a [Cold build](#cold-build). Do **not** use `build-install-release-clean.sh` for a Play upload (it uninstalls `org.ezkey.mobile` and wipes enrollments).
 6. Draft EN/FR Play release notes from the inventory (see [Release notes](#release-notes)), archive them under
@@ -187,12 +192,16 @@ PR [#1083](https://github.com/mgagp/ezkey/pull/1083) (issue [#1082](https://gith
 RN 0.88.1); the Play binary also included [#1110](https://github.com/mgagp/ezkey/pull/1110)
 (`fadea529b63bb10ec8b941e86714397a49814dd3`). Product line `0.2.0` starts at **vc7** (shipped
 2026-12-02 on internal). **vc8** = `0.2.0` uploaded as internal **draft** on 2026-12-08
-(`ef3bff1571a46ea8bbff412320d05a10e1dfaf9a`; archive [`play-release-notes/vc8-0.2.0.md`](play-release-notes/vc8-0.2.0.md)) — not published yet. **vc9** = `0.2.0` prepared for the next
-upload (archive [`play-release-notes/vc9-0.2.0.md`](play-release-notes/vc9-0.2.0.md)) — not built or
+(`ef3bff1571a46ea8bbff412320d05a10e1dfaf9a`; archive [`play-release-notes/vc8-0.2.0.md`](play-release-notes/vc8-0.2.0.md)) — never published. **vc9** = `0.2.0` uploaded as internal **draft** on 2026-12-09
+(`9f46e2761cf6cbb8b78b42e4e6c5c44ba1c7da6d`; AAB SHA-256
+`6907B1A452EAB9C6BD42BC0278B7505DF8BEA1099E22B230446F167E1621DE9E`; archive
+[`play-release-notes/vc9-0.2.0.md`](play-release-notes/vc9-0.2.0.md)) — never published; burnt /
+superseded by vc10 (Marc, 2026-12-09: leave vc9 as it is). **vc10** = `0.2.0` prepared for the next
+upload (archive [`play-release-notes/vc10-0.2.0.md`](play-release-notes/vc10-0.2.0.md)) — not built or
 uploaded yet. Do not reuse a `versionCode`.
 **vc8** is the first build for the code-selected pull (#1651): it works only with a server that has
-it, and vc7 stops working against that server. **vc9** keeps that same server gate. Deploy the
-server and the edge schemas first (community:
+it, and vc7 stops working against that server. **vc9** and **vc10** keep that same server gate.
+Deploy the server and the edge schemas first (community:
 [`UPGRADE-PLAYBOOK.md`](../../docs/lightsail/community/UPGRADE-PLAYBOOK.md)), then **publish** the
 chosen internal cut. Draft upload before that deploy is safe.
 
@@ -294,7 +303,7 @@ Optional flags: `--dry-run` (parse/validate release notes when given, then auth 
 
 Expected landmark lines: [Expected CLI output (landmarks)](#expected-cli-output-landmarks).
 
-**Trace:** Marc, 2026-12-02 — notes generated EN/FR and uploaded with the build from vc8 on (vc7 notes were pasted manually in Console because the script had no notes support yet; archive: [`play-release-notes/vc7-0.2.0.md`](play-release-notes/vc7-0.2.0.md)). vc8 draft upload 2026-12-08: [`play-release-notes/vc8-0.2.0.md`](play-release-notes/vc8-0.2.0.md).
+**Trace:** Marc, 2026-12-02 — notes generated EN/FR and uploaded with the build from vc8 on (vc7 notes were pasted manually in Console because the script had no notes support yet; archive: [`play-release-notes/vc7-0.2.0.md`](play-release-notes/vc7-0.2.0.md)). vc8 draft upload 2026-12-08: [`play-release-notes/vc8-0.2.0.md`](play-release-notes/vc8-0.2.0.md). vc9 draft upload 2026-12-09 (burnt): [`play-release-notes/vc9-0.2.0.md`](play-release-notes/vc9-0.2.0.md). vc10 prep: [`play-release-notes/vc10-0.2.0.md`](play-release-notes/vc10-0.2.0.md).
 
 **Automation direction:** moving this build-and-upload sequence to a GitHub Actions workflow
 (internal track only, promotion stays human) is captured in
@@ -303,7 +312,7 @@ Until it lands, the commands above on Rootbeer are the release path.
 
 ### Track hygiene
 
-Each track has one active release; a new upload on that track replaces the previous active release. Older bundles remain in Console history and cannot be deleted — that is normal. **As of 2026-12-08:** **alpha** (closed testing) still serves **vc5**; **internal** has completed **vc7** and a **draft** **vc8** (not published). Keep tracks tidy on purpose — either promote the current internal build to alpha or pause/stop alpha when it is unused (Marc’s call). Promotion is **not** automated by `play-upload-internal.sh` (internal-only by design).
+Each track has one active release; a new upload on that track replaces the previous active release. Older bundles remain in Console history and cannot be deleted — that is normal. **As of 2026-12-09:** **alpha** (closed testing) still has **vc5** (draft + completed); **internal** has completed **vc7** and a **draft** **vc9** (not published; vc8 draft replaced; vc9 burnt / to be replaced by vc10). Keep tracks tidy on purpose — either promote the current internal build to alpha or pause/stop alpha when it is unused (Marc’s call). Promotion is **not** automated by `play-upload-internal.sh` (internal-only by design).
 
 ## In-app third-party licenses snapshot
 
