@@ -39,7 +39,7 @@ Clients must build this exact string, then verify the integration signature over
 - **Algorithm**: **Ed25519** (`Signature.getInstance("Ed25519")` on the JVM; same logical contract on mobile).
 - **Public key (wire)**: **Raw 32 bytes** after Base64 decode. JSON typically uses **Base64URL without padding** (canonical on the wire). The server also accepts standard Base64 when decoding (`SignatureService.decodeFlexibleBase64ToBytes`).
 - **Signature (wire)**: **Raw 64 bytes** after Base64 decode. JSON typically uses **Base64URL without padding**. Not DER / ASN.1.
-- **Mobile verification (Android)**: `IntegrationKeyVerifier` decodes flexible Base64, checks lengths **32** / **64**, builds RFC 8410-style Ed25519 SPKI from the raw public key, and verifies with JCA **Ed25519**. **Conscrypt** is registered as a provider so behaviour is consistent across Android API levels (Bouncy Castle is not used).
+- **Mobile verification (Android)**: `IntegrationKeyVerifier` decodes flexible Base64, checks lengths **32** / **64**, builds RFC 8410-style Ed25519 SPKI from the raw public key, and verifies with the platform's JCA **Ed25519** (API 37 and later; no bundled provider, Bouncy Castle is not used, #1744).
 
 ## Respond (device signs)
 

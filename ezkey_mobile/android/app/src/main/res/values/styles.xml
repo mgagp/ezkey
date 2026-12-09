@@ -13,7 +13,7 @@
     </style>
 
     <!--
-      Android 12+ native splash screen, backported via androidx.core:core-splashscreen.
+      Native splash screen (platform API), driven through androidx.core:core-splashscreen for the post-splash theme switch.
       Renders the launcher icon foreground centered on the app shell background, then transitions
       to AppTheme via installSplashScreen() in MainActivity.
     -->

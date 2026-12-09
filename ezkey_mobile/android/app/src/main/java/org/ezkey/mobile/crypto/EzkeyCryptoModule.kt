@@ -43,9 +43,6 @@ import javax.crypto.SecretKey
 
 /** API 31+ {@link KeyInfo#getSecurityLevel()} (reflective). */
 private fun keyInfoSecurityLevel(keyInfo: KeyInfo): Int? {
-  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-    return null
-  }
   return try {
     val m = KeyInfo::class.java.getMethod("getSecurityLevel")
     m.invoke(keyInfo) as Int
@@ -63,9 +60,6 @@ private const val SECURITY_LEVEL_STRONG_BOX = 2
  * reflects false via reflection — use both for tier classification.
  */
 private fun keyInfoIsStrongBoxBySecurityLevel(keyInfo: KeyInfo): Boolean {
-  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-    return false
-  }
   val sl = keyInfoSecurityLevel(keyInfo) ?: return false
   return sl == SECURITY_LEVEL_STRONG_BOX
 }
@@ -83,18 +77,6 @@ private fun keyInfoIsStrongBoxBacked(keyInfo: KeyInfo): Boolean {
   } catch (_: ReflectiveOperationException) {
     false
   }
-}
-
-/**
- * Whether new Keystore keys should set {@code setUnlockedDeviceRequired(true)}.
- *
- * Android documents critical bugs on API 31–34 when this flag is used without
- * {@code setUserAuthenticationRequired(true)}. Ezkey keeps user-auth off today (MOB-001 Track B
- * deferred), so enable the flag only on Android 15+ (API 35+). Existing keys are not rewritten
- * (MOB-012 forward-only).
- */
-private fun shouldRequireUnlockedDevice(): Boolean {
-  return Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
 }
 
 /**
@@ -222,9 +204,9 @@ class EzkeyCryptoModule(reactContext: ReactApplicationContext) :
             .setDigests(KeyProperties.DIGEST_SHA256)
             .setUserAuthenticationRequired(false)
 
-    if (shouldRequireUnlockedDevice()) {
-      builder.setUnlockedDeviceRequired(true)
-    }
+    // MOB-012: with user-auth off this flag had critical platform bugs on API 31-34; the floor is
+    // API 37, so it is always safe to set. Existing keys are not rewritten (forward-only).
+    builder.setUnlockedDeviceRequired(true)
 
     if (requestStrongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
       builder.setIsStrongBoxBacked(true)
@@ -762,9 +744,9 @@ class EzkeyCryptoModule(reactContext: ReactApplicationContext) :
             .setKeySize(256)
             .setUserAuthenticationRequired(false)
 
-    if (shouldRequireUnlockedDevice()) {
-      builder.setUnlockedDeviceRequired(true)
-    }
+    // MOB-012: with user-auth off this flag had critical platform bugs on API 31-34; the floor is
+    // API 37, so it is always safe to set. Existing keys are not rewritten (forward-only).
+    builder.setUnlockedDeviceRequired(true)
 
     if (requestStrongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
       builder.setIsStrongBoxBacked(true)

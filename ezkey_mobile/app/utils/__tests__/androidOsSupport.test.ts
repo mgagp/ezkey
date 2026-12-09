@@ -5,8 +5,8 @@ import {
 } from '../androidOsSupport';
 
 describe('androidOsSupport', () => {
-  it('exports the product floor aligned with minSdk 31', () => {
-    expect(ANDROID_PRODUCT_MIN_SDK).toBe(31);
+  it('exports the product floor aligned with minSdk 37', () => {
+    expect(ANDROID_PRODUCT_MIN_SDK).toBe(37);
   });
 
   describe('resolveAndroidApiLevel', () => {
@@ -35,13 +35,14 @@ describe('androidOsSupport', () => {
     });
 
     it('blocks Android below the product floor', () => {
-      expect(isAndroidOsSupported('android', 30)).toBe(false);
+      expect(isAndroidOsSupported('android', 36)).toBe(false);
+      expect(isAndroidOsSupported('android', 33)).toBe(false);
       expect(isAndroidOsSupported('android', 24)).toBe(false);
     });
 
     it('allows Android at or above the product floor', () => {
-      expect(isAndroidOsSupported('android', 31)).toBe(true);
-      expect(isAndroidOsSupported('android', 35)).toBe(true);
+      expect(isAndroidOsSupported('android', 37)).toBe(true);
+      expect(isAndroidOsSupported('android', 38)).toBe(true);
     });
 
     it('fails open when Android API level cannot be parsed', () => {

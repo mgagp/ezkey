@@ -151,7 +151,7 @@ Consequences:
   - Dependabot cannot move a floating tag.
   - The community deploy ledger does not record the running Caddy version.
 - **Clients decide too:**
-  - Android app (OkHttp/Conscrypt, minSdk 31);
+  - Android app (OkHttp; minSdk 37 and no bundled Conscrypt since #1744);
   - iOS app;
   - PIA and SDK JVM clients;
   - the Cloudflare → origin hop.
@@ -198,7 +198,7 @@ Consequences:
 | --- | --- | --- |
 | Auth API signing, Crypto API, Demo Device | JDK 25 native ML-DSA (JDK 24+, JEP 497) | Ready. No new dependency, consistent with ADR-0006 "JDK-native". Keys fit existing `TEXT` columns and Tink encryption. |
 | iOS verify / sign | CryptoKit `MLDSA65`, Secure Enclave support | iOS **26+** only. App target is 15.5, so a fallback library or a minimum-OS raise is needed. |
-| Android verify (minSdk 31) | No platform verifier below API 37. Candidates: Bouncy Castle, a JS library in React Native, a native library. | **Most sensitive choice.** No independent audit of `@noble/post-quantum` was found. |
+| Android verify (minSdk 37) | No platform verifier below API 37, which is now the floor (#1744). Candidates: Bouncy Castle, a JS library in React Native, a native library. | **Most sensitive choice.** No independent audit of `@noble/post-quantum` was found. |
 | Android device signing | Keystore `KEY_ALGORITHM_ML_DSA_65` | API **37** (Android 17)+ only; hardware-backed availability per device unconfirmed |
 | Dart SDK | `pqcrypto` (pure Dart, official KAT vectors pass, no FIPS validation) or `mldsa_native` (FFI) | Lab-grade feasible |
 | Python CLI | pyca `cryptography` 48+ (OpenSSL 3.5+ or AWS-LC) | Ready |

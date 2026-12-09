@@ -15,7 +15,7 @@ until this matrix exists — it now does).
 
 ## Reference floor
 
-Ezkey's mobile platform floor is Android 12 (API 31) — see
+Ezkey's mobile platform floor is Android 17 (API 37) — see
 [`MOBILE_ANDROID_PLATFORM_SUPPORT.md`](MOBILE_ANDROID_PLATFORM_SUPPORT.md). All Android Keystore
 APIs discussed below (`setUserAuthenticationParameters`, `setUnlockedDeviceRequired`,
 `BiometricManager.Authenticators` bitmask) require API 30 (Android 11) or lower, so **Ezkey's own
@@ -37,7 +37,7 @@ key on file with the backend no longer matches, i.e. a re-enrollment-shaped even
 | `setUserAuthenticationRequired` | `false` (Level 2 posture) | Yes | No |
 | `setUserAuthenticationParameters(timeout, type)` | Not set (n/a while auth not required) | Yes | No |
 | `setInvalidatedByBiometricEnrollment` | Default (`true`); irrelevant while auth not required | Yes | No |
-| `setUnlockedDeviceRequired` | `true` on API 35+ only (MOB-012) | Yes | No |
+| `setUnlockedDeviceRequired` | `true` on every new key (MOB-012; floor API 37) | Yes | No |
 
 **What is genuinely runtime-configurable today, without touching key generation:**
 

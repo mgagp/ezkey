@@ -15,7 +15,6 @@
 # The rules below cover Ezkey-specific concerns:
 #   - The native EzkeyCryptoModule is invoked from JS via @ReactMethod reflection,
 #     so its public surface must survive shrinking.
-#   - Conscrypt registers Ed25519 providers at runtime through reflection.
 #
 # When you add a new native module or a new reflective dependency, add a -keep
 # rule here, then re-run `bundletool install-apks` and exercise the affected
@@ -23,9 +22,6 @@
 
 -keep class org.ezkey.mobile.crypto.** { *; }
 -keep class org.ezkey.mobile.play.** { *; }
-
--keep class org.conscrypt.** { *; }
--dontwarn org.conscrypt.**
 
 # RN 0.80 can still initialize inspector flags on startup; R8 must not strip
 # or rename the native bridge class loaded from libreact_devsupportjni.

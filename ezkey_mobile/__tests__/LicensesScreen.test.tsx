@@ -63,8 +63,11 @@ describe('LicensesScreen (#1109)', () => {
       expect.arrayContaining(['react-native', 'axios', '@react-navigation/core']),
     );
     expect(groups.app.every(entry => (entry.textIds ?? []).length > 0)).toBe(true);
-    expect(groups.native.some(entry => entry.id === 'android:org.conscrypt:conscrypt-android')).toBe(
+    expect(groups.native.some(entry => entry.id === 'android:androidx.biometric:biometric')).toBe(
       true,
+    );
+    expect(groups.native.some(entry => entry.id === 'android:org.conscrypt:conscrypt-android')).toBe(
+      false,
     );
     expect(groups.native.every(entry => !entry.proprietary)).toBe(true);
     expect(groups.vendor.length).toBeGreaterThan(0);

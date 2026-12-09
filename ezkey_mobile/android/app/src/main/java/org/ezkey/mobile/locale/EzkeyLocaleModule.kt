@@ -13,7 +13,6 @@ package org.ezkey.mobile.locale
 
 import android.app.LocaleManager
 import android.content.res.Resources
-import android.os.Build
 import android.os.LocaleList
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -38,11 +37,7 @@ class EzkeyLocaleModule(private val reactContext: ReactApplicationContext) :
   override fun getName(): String = NAME
 
   private fun localeManager(): LocaleManager? =
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        reactContext.getSystemService(LocaleManager::class.java)
-      } else {
-        null
-      }
+      reactContext.getSystemService(LocaleManager::class.java)
 
   /**
    * Resolves the first per-app language tag, `""` when Android follows the system default, or

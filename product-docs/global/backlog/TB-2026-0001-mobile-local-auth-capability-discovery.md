@@ -62,7 +62,7 @@ Full detail in the capability matrix doc linked above. Headline findings that ma
   quantified cost, not a hypothetical edge case.
 - StrongBox and auth-binding are independent, compatible flags — no new fallback shape needed beyond
   the existing `StrongBoxUnavailableException` retry pattern.
-- Ezkey's Android 12+ (API 31) floor already exceeds every API level these Keystore features
+- Ezkey's Android 17+ (API 37, #1744) floor already exceeds every API level these Keystore features
   require, so there is no additional OS-fragmentation risk beyond what MOB-012 already handles.
 - A biometric-only strict tier (no device-credential fallback) is expressible but would fail key
   generation outright on devices with no strong biometric enrolled — any future strict tier needs an

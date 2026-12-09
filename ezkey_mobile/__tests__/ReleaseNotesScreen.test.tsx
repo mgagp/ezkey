@@ -16,7 +16,7 @@ describe('ReleaseNotesScreen', () => {
     expect(textContent).toContain('Ezkey Mobile for Android');
     expect(textContent).toContain('ezkey.org');
     expect(textContent).toContain('Requirements');
-    expect(textContent).toContain('Android 12');
+    expect(textContent).toContain('Android 17');
     expect(textContent).toContain('keys used on this phone');
     expect(textContent).not.toContain('Coming next');
     expect(textContent).not.toContain('Certificate pinning');

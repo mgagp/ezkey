@@ -119,7 +119,7 @@ Exact track lists vary; these lines must appear (from `play_upload_internal.py` 
 
 - [x] **Release signing** path exists (upload key outside the repo). Repeat for the **final GA AAB** before submit.
 - [x] **Version policy** documented below (`versionCode` bumps every Play upload; `versionName` stays on the product cut until that SemVer moves; release name `'<code> (<name>)'`). In-app chrome says Public alpha (plus git short SHA on About), not `v1.0.0`.
-- [x] **Target API level** — `targetSdkVersion` **36**, `compileSdkVersion` **37**. `minSdkVersion` **31** (Android 12+).
+- [x] **Target API level** — `targetSdkVersion` **37**, `compileSdkVersion` **37**. `minSdkVersion` **37** (Android 17+; about 0.9% of devices, accepted, #1744).
 - [x] **16 KB page-size** — NDK r28+, datastore 1.2.1 force, `yarn android:bundle:release` runs
   `scripts/check-16kb-alignment.sh` (see [`MOBILE_ANDROID_PLATFORM_SUPPORT.md`](MOBILE_ANDROID_PLATFORM_SUPPORT.md)).
   Do not use `useLegacyPackaging`. RN 0.87.1 prebuilt RELRO residuals are an explicit Decision A
@@ -361,4 +361,4 @@ Release builds include a **fail-open** Google Play **flexible** in-app update ch
 ## Notes
 
 - This app follows a **pull-based** model for pending authentication; do not imply background tracking in the listing unless you add it and disclose it.
-- Listing copy must say **Android 12+**. Do not claim older OS support.
+- Listing copy must say **Android 17+**. Do not claim older OS support.

@@ -135,6 +135,24 @@ class IntegrationKeyVerifierTest {
     }
 
     @Test
+    @DisplayName("verifies RFC 8032 vectors 1 and 2 (same vectors as the on-device test, #1744)")
+    fun verifiesRfc8032Vectors() {
+      fun b64(hex: String): String =
+          Base64.getUrlEncoder().withoutPadding().encodeToString(
+              ByteArray(hex.length / 2) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() })
+      assertTrue(
+          IntegrationKeyVerifier.verify(
+              "",
+              b64("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"),
+              b64("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")))
+      assertTrue(
+          IntegrationKeyVerifier.verify(
+              "r",
+              b64("92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00"),
+              b64("3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c")))
+    }
+
+    @Test
     @DisplayName("returns false for tampered payload")
     fun returnsFalseForTamperedPayload() {
       val (publicKeyBase64, privateKey) = generateEd25519KeyPair()
