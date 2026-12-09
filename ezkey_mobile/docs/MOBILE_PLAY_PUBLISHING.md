@@ -25,6 +25,10 @@ Recommended path: **Internal → Closed → Production**. Open testing (public e
 
 Delivery is **AAB** (not APK). Play App Signing holds the app-signing key; you keep the **upload key** — see [`MOBILE_RELEASE_SIGNING.md`](MOBILE_RELEASE_SIGNING.md).
 
+## Export compliance (open, #1260)
+
+Google Play shows no export questionnaire, but the publisher carries the US export duties all the same. The position, sources and open questions are owned by [`docs/security/mobile-encryption-export-position-2026-12.md`](../../docs/security/mobile-encryption-export-position-2026-12.md). **Not decided:** do not open Play beyond closed testing before the maintainer has decided it (Android ships Conscrypt, which iOS does not).
+
 ## Prerequisites and who provides what
 
 | Item | Who | Notes |

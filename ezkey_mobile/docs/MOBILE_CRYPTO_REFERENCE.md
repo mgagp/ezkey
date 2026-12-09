@@ -53,6 +53,10 @@ Avoid these phrases unless a future implementation and verification justify them
 - `passkey-equivalent security`
 - `FIDO2/WebAuthn-level guarantees`
 
+## Export position
+
+What this app provides itself versus what the OS provides decides its encryption export position (US, France, stores). Owner and sources: [`docs/security/mobile-encryption-export-position-2026-12.md`](../../docs/security/mobile-encryption-export-position-2026-12.md) (#1260, not decided). Reopen it when a crypto dependency or the at-rest model changes.
+
 ## Android Summary
 
 The current Android implementation:
