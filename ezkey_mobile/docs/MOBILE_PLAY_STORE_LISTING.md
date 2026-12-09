@@ -14,7 +14,7 @@ Paste-ready listing text aligned with in-app Release Notes after
 | Category | Productivity (or Tools) — confirm in Console |
 | Privacy policy | https://ezkey.org/privacy.html |
 | Support email | support@ezkey.org |
-| OS | Android 12 or later (`minSdk` 31) |
+| OS | Android 17 or later (`minSdk` 37) |
 
 Do not use "Ezkey Authenticator" as the launcher name. It may appear in the **short description**
 if search clarity needs it.
@@ -27,7 +27,7 @@ Scan an enrollment QR from your organization's Ezkey installation, then approve 
 authentication requests on this phone. Signing keys stay in Android Keystore (StrongBox when
 the device provides it). The app does not collect analytics or advertising identifiers.
 
-Requires Android 12 or later. Camera access is used only to scan enrollment QR codes.
+Requires Android 17 or later. Camera access is used only to scan enrollment QR codes.
 
 Learn more: https://ezkey.org
 
@@ -41,7 +41,7 @@ refusez les demandes d’authentification sur ce téléphone. Les clés de signa
 Android Keystore (StrongBox lorsque l’appareil le fournit). L’application ne collecte pas
 d’analytique ni d’identifiants publicitaires.
 
-Android 12 ou plus récent. L’accès à la caméra sert uniquement à scanner les QR d’enrôlement.
+Android 17 ou plus récent. L’accès à la caméra sert uniquement à scanner les QR d’enrôlement.
 
 En savoir plus : https://ezkey.org/fr/
 
@@ -58,7 +58,7 @@ Ezkey Mobile 1.0 for Android.
 • Enroll a trusted device by scanning a QR code
 • Approve or deny authentication requests on this phone
 • Keys stay in Android Keystore (StrongBox when available)
-• Android 12 or later
+• Android 17 or later
 
 This app does not collect analytics.
 ```
@@ -71,7 +71,7 @@ Ezkey Mobile 1.0 pour Android.
 • Enrôlez un appareil de confiance en scannant un code QR
 • Approuvez ou refusez les demandes d’authentification sur ce téléphone
 • Les clés restent dans Android Keystore (StrongBox si disponible)
-• Android 12 ou plus récent
+• Android 17 ou plus récent
 
 Cette application ne collecte pas d’analytique.
 ```
@@ -82,7 +82,7 @@ Play requires **1024 × 500** PNG or JPEG. Produce from the existing Ezkey logo 
 surface used in the app (`colors.background`). No "experimental" or "invite only" wording.
 
 Suggested layout: Ezkey wordmark left, short line "Approve sign-ins from a trusted device" right,
-Android 12+ in small type.
+Android 17+ in small type.
 
 Store this asset in Play Console only (do not commit enrollment screenshots that show real QR
 payloads or proof material). Working files may live under a gitignored maintainer folder.
@@ -98,7 +98,7 @@ customer enrollments (use a clean-start Demo Device / lab installation).
    it would leak a real enrollment).
 4. **Pending authentication** — approve/deny (lab attempt).
 5. **Settings** — What's new, Coming soon, version footer `Ezkey · Public alpha`.
-6. **Release notes** — Public alpha / requirements Android 12+.
+6. **Release notes** — Public alpha / requirements Android 17+.
 
 Tablet screenshots: optional unless Play asks for them.
 

@@ -27,7 +27,7 @@ Delivery is **AAB** (not APK). Play App Signing holds the app-signing key; you k
 
 ## Export compliance (open, #1260)
 
-Google Play shows no export questionnaire, but the publisher carries the US export duties all the same. The position, sources and open questions are owned by [`docs/security/mobile-encryption-export-position-2026-12.md`](../../docs/security/mobile-encryption-export-position-2026-12.md). **Not decided:** do not open Play beyond closed testing before the maintainer has decided it (Android ships Conscrypt, which iOS does not).
+Google Play shows no export questionnaire, but the publisher carries the US export duties all the same. The position, sources and open questions are owned by [`docs/security/mobile-encryption-export-position-2026-12.md`](../../docs/security/mobile-encryption-export-position-2026-12.md). **Not decided:** do not open Play beyond closed testing before the maintainer has decided it. Android no longer ships a bundled crypto library (Conscrypt left with #1756), as on iOS; the Android floor is API 37, so a Play listing reaches about 1% of devices today.
 
 ## Prerequisites and who provides what
 

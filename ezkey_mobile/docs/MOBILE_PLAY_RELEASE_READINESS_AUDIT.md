@@ -25,7 +25,7 @@ React Native **0.86.2** is the accepted first-listing baseline; 0.87 is post-lis
 ### Android target and build posture
 
 - `compileSdkVersion = 37` / `targetSdkVersion = 37` / `minSdkVersion = 37` in `ezkey_mobile/android/build.gradle`
-- Matches product floor (Android 12+; [`MOBILE_ANDROID_PLATFORM_SUPPORT.md`](MOBILE_ANDROID_PLATFORM_SUPPORT.md))
+- Matches product floor (Android 17+; [`MOBILE_ANDROID_PLATFORM_SUPPORT.md`](MOBILE_ANDROID_PLATFORM_SUPPORT.md))
 - Android Gradle Plugin `8.12.0` and Kotlin `2.1.20`
 
 ### Version identifiers
@@ -115,7 +115,7 @@ Until screenshots/feature graphic are in Console and the signed candidate is smo
 - [x] Data Safety answers prepared from the real permission/data behavior
 - [x] Product name for the Play listing finalized (**Ezkey**)
 - [x] Explicit decision taken on release-now versus upgrade-first (**release now**, RN 0.86.2)
-- [x] Confirm [`MOBILE_ANDROID_PLATFORM_SUPPORT.md`](MOBILE_ANDROID_PLATFORM_SUPPORT.md) (floor API 31)
+- [x] Confirm [`MOBILE_ANDROID_PLATFORM_SUPPORT.md`](MOBILE_ANDROID_PLATFORM_SUPPORT.md) (floor API 37)
 - [x] In-app experimental messaging retired
 - [x] Flexible Play in-app update check present in release builds
 - [ ] Screenshots + feature graphic uploaded

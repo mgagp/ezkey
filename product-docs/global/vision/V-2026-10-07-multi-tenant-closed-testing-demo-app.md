@@ -68,7 +68,7 @@ implementation in this PR.
   [`V-2026-09-27-operator-and-mobile-feedback-channel`](V-2026-09-27-operator-and-mobile-feedback-channel.md));
   App access demo credentials for Google reviewers decided at M1.
 - **S2-4 — Amend:** one-page tester mission sheet EN/FR is a **mandatory** pilot deliverable
-  (Android 12+, opt-in, camera scan from a second screen in release builds, never opt out, open app
+  (Android 17+ since #1744, opt-in, camera scan from a second screen in release builds, never opt out, open app
   within 120 s after Sign in, 3–4 actions).
 - **S2-5 — Amend:** three named oracles below; Reine enrolled in both tenants.
 - **S2-6 — Amend:** challenge always on; named secure channel for QR + enrollment code. **Remove**
@@ -188,7 +188,7 @@ developer account and satisfy the 12×14 continuous opt-in rule.
 
 Must state clearly:
 
-1. **Android 12+** required (iPhone excluded for this cohort).
+1. **Android 17+** required since #1744 (was 12+; iPhone excluded for this cohort).
 2. Join the Play **closed test** (Google account + opt-in link); **never opt out**.
 3. Enrollment: **camera scan of the QR from a second screen** (release builds have no manual entry).
 4. Bookmark `demo-acme/t/{code}` (host retired, #1430); Sign in with username only.
@@ -220,7 +220,7 @@ named secure channel; tester installs closed-test app, scans from a second scree
 | Risk | Note |
 | ---- | ---- |
 | **Engagement / App access** | Opt-ins open now; mission sheet + feedback channel; App access credentials decided at M1. |
-| **Non-developer logistics** | Second screen for QR; Android 12+; 120 s pull window — mission sheet owns this. |
+| **Non-developer logistics** | Second screen for QR; Android 17+; 120 s pull window — mission sheet owns this. |
 | **Switch-code session** | Acme currently keeps keys after logout — must fix when adding `/t/{code}`. |
 | **Enumeration / abuse** | Residual `/t/{code}` risk accepted for alpha; per-IP rate limit; generic errors. |
 | **Secret channels** | QR + enrollment code and optional own-tenant key transfer — named secure channels only. |

@@ -40,7 +40,7 @@ class EzkeyWindowSecurityModule(private val reactContext: ReactApplicationContex
      * Applies or clears the protections on [window]. Must run on the UI thread.
      *
      * `FLAG_SECURE` blocks screenshots, screen recording and the Recents thumbnail.
-     * `setHideOverlayWindows` (API 31, our `minSdk`) hides non-system overlay windows.
+     * `setHideOverlayWindows` (API 31; present on every supported device, `minSdk` is 37) hides non-system overlay windows.
      * `filterTouchesWhenObscured` on the decor view drops every touch that reaches the window
      * through another visible window, so it covers Approve and Deny without per-button wiring.
      *

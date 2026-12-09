@@ -103,7 +103,7 @@ save semantics, no silent pending/respond ensure (MOB-013), orphan cleanup after
 
 ## Residual risks
 
-- MOB-012 (unlocked-device gate) can still destroy Keystore material on Android 12–14; fail-closed
+- MOB-012 (unlocked-device gate) could destroy Keystore material on Android 12–14 (moot since #1756: the floor is API 37 and the flag is set on every new key); fail-closed
   pending/respond (MOB-013 fix) surfaces that as missing key rather than silent regen.
 - MOB-015 still collapses some storage failures to empty list — separate hygiene handoff.
 

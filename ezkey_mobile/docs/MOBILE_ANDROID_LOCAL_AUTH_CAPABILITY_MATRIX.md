@@ -116,7 +116,7 @@ than silently fall back to a weaker posture).
 | 5 | What is the exact failure mode when a key doesn't satisfy a new policy? | `KeyPermanentlyInvalidatedException` at next use, for auth-bound keys under the triggers in §2; for a policy tier change with no matching key (Level 2→3), the failure is a generation-time re-key, not a Keystore exception on an existing key. |
 | 6 | What happens on devices with no `BIOMETRIC_STRONG` but with device credential? | `BIOMETRIC_STRONG \| DEVICE_CREDENTIAL` (current posture) accepts device credential; a biometric-only posture (§4) would fail key generation outright on such a device. |
 | 7 | What migration behavior is acceptable for enrollments created under a weaker policy? | Consistent with the MOB-011/MOB-017 precedent already set in this codebase (greenfield cutover, no migration path, forward-only) — no production fleet exists yet, so the same posture applies if/when Level 3 ships. |
-| 8 | Which behavior differences are Android-version dependent? | None of the APIs in this matrix are version-fragmented above Ezkey's own API 31 floor (see Reference floor above). The only remaining version-dependent flag in this codebase is `setUnlockedDeviceRequired` (MOB-012, gated to API 35+), which is orthogonal to auth-binding. |
+| 8 | Which behavior differences are Android-version dependent? | None of the APIs in this matrix are version-fragmented above Ezkey's own API 37 floor (see Reference floor above). No version gate remains: `setUnlockedDeviceRequired` (MOB-012) is set on every new key, and it is orthogonal to auth-binding. |
 
 ## 6. What this matrix does *not* cover (explicitly out of scope)
 
