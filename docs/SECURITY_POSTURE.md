@@ -98,6 +98,8 @@ meant to be linked from trust-facing material without inflating the top-level pi
   and refunds no rate-limit token, so the IP ceiling still bounds replays on old attempts.
 ### Challenge-code direction (Decision #960)
 
+- **2026-12-09 (Marc): where the local biometric prompt sits.** Kept on Approve, not on the `pending` read: it confirms a decision the person has seen, and a prompt on the read would not stop someone holding the unlocked phone from denying. Reasons and the attacker walk-through: [`MOBILE_APP_STATE_MACHINE.md`](../ezkey_mobile/docs/MOBILE_APP_STATE_MACHINE.md) (Protected mode row); the revisit trigger is MOB-001 Track B ([assessment](security/mobile-protocol-crypto-assessment-2026-07.md)).
+
 - **Decision (#960, extended by #1649):** every authentication attempt carries a challenge code. The
   initiating screen shows a two-digit code; the person enters it in the mobile app to approve.
   Approving without a code no longer exists: no enrollment setting, create request, admin setting or

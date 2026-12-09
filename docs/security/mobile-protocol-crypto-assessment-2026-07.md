@@ -167,6 +167,8 @@ Confidence: **Confirmed** = source-evident; **Hypothesis** = needs dynamic/devic
 - [`cryptoService.ts`](../../ezkey_mobile/app/services/crypto/cryptoService.ts) — `signForRespond` branches to `signWithAuthentication` only in JS
 - Docs already warn of declarative local confirmation: [`MOBILE_CRYPTO_REFERENCE.md`](../../ezkey_mobile/docs/MOBILE_CRYPTO_REFERENCE.md)
 
+**Track B design hint (2026-12-09, Marc).** If Track B is built, make the authorization window cover the code-selected `pending` read and the `respond` of the same attempt, so one prompt serves both (`setUserAuthenticationParameters` with a 30 to 60 second timeout on Android; an equivalent reuse window on iOS). Then the question "prompt at the read or at Approve" disappears, and a guess at the two-digit code needs the owner's biometric. Until then the prompt stays on Approve (decision in [`MOBILE_APP_STATE_MACHINE.md`](../../ezkey_mobile/docs/MOBILE_APP_STATE_MACHINE.md), Question 11 row).
+
 **Attack path.** Malware / accessibility abuse / compromised RN bridge on unlocked device → call `sign(enrollmentId, respondPayload)` → valid Auth API respond.
 
 **Impact.** Local confirmation can be marketed stronger than the crypto guarantee. Does not break remote protocol integrity against an uncompromised device.
