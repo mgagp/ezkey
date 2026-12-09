@@ -154,8 +154,7 @@ android {
         // Strictly increasing Play upload integer. Confirm against Play Console App bundle
         // explorer before each official upload; bump when the Console already has this value.
         // Next Play upload: versionCode 9 / versionName 0.2.0 (see MOBILE_PLAY_PUBLISHING.md).
-        // versionCode 8 is the 2026-12-08 internal draft; do not bump here without Marc's go.
-        versionCode 8
+        versionCode 9
         versionName appVersionName
         def buildTimeUtc = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US)
         buildTimeUtc.setTimeZone(java.util.TimeZone.getTimeZone("UTC"))
