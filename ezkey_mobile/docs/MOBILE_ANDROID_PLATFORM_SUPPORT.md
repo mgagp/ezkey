@@ -21,7 +21,7 @@ Related:
 | --- | --- |
 | **Supported floor** | Android **12+** |
 | **Corresponding `minSdkVersion`** | **31** |
-| **Decided 2026-12-09 (#1744)** | Raise to Android **13+** (`minSdk` **33**) and delete bundled Conscrypt, **after** Ed25519 validates on API 33 without it. Until that change lands, Gradle and the table above stay at 31. |
+| **Proposed then withdrawn 2026-12-09 (#1744)** | Raise to Android **13+** (`minSdk` **33**) and delete bundled Conscrypt. **Validation failed the same day:** the platform has no Ed25519 `KeyFactory` on API 33 or 34 (it has one on 37; 35 and 36 untested), so the app cannot read an integration key without a bundled provider. The floor stays **31** until Marc chooses among the options on #1744. |
 | **Not supported** | Android 11 and below (including Android 9) |
 | **Rejected as current floor** | `minSdk` **35** (Android 15+) — too small an addressable market for Ezkey’s adoption posture |
 
@@ -46,8 +46,8 @@ The December 2025 snapshot is in git history.
 | 29 | Android 10+ | 93.9% | 6.1% | Broad |
 | 30 | Android 11+ | 88.2% | 11.8% | Broad |
 | **31 (Gradle today)** | **Android 12+** | **77.7%** | **22.3%** | Current floor |
-| **33 (decided, #1744)** | **Android 13+** | **68.1%** | **31.9%** | **Cost vs 31: 9.6 points (Android 12 and 12L)** |
-| 34 | Android 14+ | 56.3% | 43.7% | A further 11.8 points for nothing found to delete |
+| 33 (proposed, withdrawn #1744) | Android 13+ | 68.1% | 31.9% | Cost vs 31: 9.6 points; no longer justified, Conscrypt cannot be removed here |
+| 34 | Android 14+ | 56.3% | 43.7% | A further 11.8 points; the Ed25519 `KeyFactory` is still missing here (measured) |
 | 35 | Android 15+ | 41.0% | 59.0% | Not the floor |
 
 Version slices (same snapshot): Android 17 0.9%, 16 25.4%, 15 14.7%, 14 15.3%, 13 11.8%, 12 and 12L
@@ -181,16 +181,16 @@ maintenance or removes a compliance trigger (project posture:
 
 | Item | What it needs or provides | Pinned to | Delete at 33? |
 | --- | --- | --- | --- |
-| `org.conscrypt:conscrypt-android` 2.10.0 (one file, `IntegrationKeyVerifier.kt`) | Ed25519 and a first-in-line JCA provider for API below 33; ships a native TLS/AES library; export-position trigger ([ADR-0022](../../product-docs/global/architecture-decisions.md)) | API 31-32 | **Yes, after validation (#1744)** |
-| `Build.VERSION_CODES.S` guards in `EzkeyCryptoModule.kt` | `KeyInfo.getSecurityLevel()` | API 31 | **Yes (#1744)** |
-| `TIRAMISU` check in `EzkeyLocaleModule.kt`, `>= 33` in `appLanguage.ts` | per-app language | API 33 | **Yes (#1744)** |
+| `org.conscrypt:conscrypt-android` 2.10.0 (one file, `IntegrationKeyVerifier.kt`) | Ed25519 `KeyFactory` and `Signature`, plus a first-in-line JCA provider inserted process-wide; ships a native TLS/AES library; export-position trigger ([ADR-0022](../../product-docs/global/architecture-decisions.md)). Measured 2026-12-09: the platform has `Signature` Ed25519 from 33 but `KeyFactory` Ed25519 only at 37 (33, 34, 37 tested) | platform Ed25519 `KeyFactory` (API 37 or later) | **No: validation failed ([#1744](https://github.com/mgagp/ezkey/issues/1744))** |
+| `Build.VERSION_CODES.S` guards in `EzkeyCryptoModule.kt` | `KeyInfo.getSecurityLevel()` | API 31 | Only if the floor is raised for another reason |
+| `TIRAMISU` check in `EzkeyLocaleModule.kt`, `>= 33` in `appLanguage.ts` | per-app language | API 33 | Only if the floor is raised for another reason |
 | `O`, `P`, `R` guards in `EzkeyCryptoModule.kt` | StrongBox, device credential, `NO_PADDING` | API 26 to 30 | Already dead at 31: [#1749](https://github.com/mgagp/ezkey/issues/1749) |
 | `androidx.core:core-splashscreen` 1.2.0 | post-splash theme switch (`installSplashScreen()`) | API 31 native splash; the library still carries the theme switch | No (kept) |
 | `androidx.biometric` 1.4.0 | `BiometricPrompt` wrapper, device-credential fallback | API 23 | No |
 | React Native 0.88.1, Hermes | runtime | API 24 | No (below our floor) |
 | `play:app-update` 2.1.0 | Play in-app update | Play only | No |
 
-Nothing found pins the floor above 33. **API 34 would cost 11.8 more points and delete nothing**, so it is not proposed.
+**Conscrypt pins the floor to the platform's Ed25519 `KeyFactory`, which exists at 37 and not at 33 or 34.** A raise high enough to delete it (35 at the earliest, 41.0% coverage) is out of proportion for the posture, so the realistic options are a scoped Conscrypt or a single-purpose verifier (#1744). The `S` and `TIRAMISU` guards would only go with a floor raised for another reason.
 
 ### iOS (deployment target 15.5)
 
@@ -211,7 +211,7 @@ raises its own floor.
 
 | Date | Floors | Decision | Next review |
 | --- | --- | --- | --- |
-| 2026-12-09 (#1745) | Android 31, iOS 15.5 | Android: raise to 33 and delete Conscrypt after Ed25519 validation (#1744); remove dead pre-31 branches (#1749); no raise to 34. iOS: keep 15.5, nothing deletable. Drift found: § 16 KB below says Conscrypt 2.7.0, Gradle has 2.10.0 (fixed in #1744). Not verified: Android Security Bulletin coverage by version. | 2027-03 |
+| 2026-12-09 (#1745) | Android 31, iOS 15.5 | Android: proposed 33 without Conscrypt, **withdrawn after validation failed** (no platform Ed25519 `KeyFactory` at 33 or 34, #1744); floor stays 31 pending Marc's choice; remove dead pre-31 branches (#1749). iOS: keep 15.5, nothing deletable. Drift found: § 16 KB below says Conscrypt 2.7.0, Gradle has 2.10.0 (to fix with the Conscrypt decision, #1744). Not verified: Android Security Bulletin coverage by version. | 2027-03 |
 
 ## Platform support floor — quarterly review
 

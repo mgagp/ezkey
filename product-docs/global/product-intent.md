@@ -110,8 +110,8 @@ document owns them (Marc, 2026-12-09, #1260).
   distribution choice, not a licence term. Owner of the detail: [ADR-0022](architecture-decisions.md).
 - **Minimum platform level.** It is a deliberate product choice, reviewed every quarter (#1745), and
   raised when the cost to the usable device pool is low and posture, maintenance or a compliance
-  trigger improves. Precedents: TLS 1.3 required for every Admin UI browser (2026-12) and Android
-  API 33 to remove Conscrypt (#1744).
+  trigger improves. Precedents: TLS 1.3 required for every Admin UI browser (2026-12); the Android floor and the
+  Conscrypt question (#1744), where a measured platform gap withdrew a proposed raise.
 
 ## Core Product Requirements
 
