@@ -38,6 +38,7 @@ Each decision is recorded with enough context to be understood years later: why 
 | [ADR-0019](#adr-0019--enrollment-invitation-is-the-proof-token) | Enrollment invitation is the proof token | accepted | 2026-11-08 |
 | [ADR-0020](#adr-0020--database-errors-reach-the-api-through-three-paths-not-a-code-table) | Database errors reach the API through three paths, not a code table | accepted | 2026-11-26 |
 | [ADR-0021](#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist) | The challenge code selects the attempt; attempts coexist | accepted | 2026-12-02 |
+| [ADR-0022](#adr-0022--mobile-encryption-export-position-no-own-confidentiality-cryptography-in-the-apps) | Mobile encryption export position: no own confidentiality cryptography in the apps | provisional | 2026-12-09 |
 
 ## ADR-0001 — Backend-first cryptographic protocol
 
@@ -1613,3 +1614,88 @@ the create side only. Variations weighed: [`TB-2026-12-02-code-selected-pull-and
 - `docs/SECURITY_POSTURE.md` § Challenge-code direction (Decision #960), amended by this ADR.
 - #1642 (finding), #1646 (program), #992 and #1311 (pending-attempt policy, removed), #834
   (countdown on the initiating screen, an earlier application of the invariant).
+
+## ADR-0022 — Mobile encryption export position: no own confidentiality cryptography in the apps
+
+### Metadata
+
+- **ID:** ADR-0022.
+- **Date:** 2026-12-09.
+- **Status:** provisional. Accepted by Marc in #1260 on the strength of the analysis in
+  [`docs/security/mobile-encryption-export-position-2026-12.md`](../../docs/security/mobile-encryption-export-position-2026-12.md)
+  (an engineering reading, not legal advice). It becomes final when the pre-upload check below
+  passes and the Android work in #1744 lands.
+- **Scope:** global (iOS app, Android app, App Store Connect and Play Console answers, public source).
+- **Owners:** Mobile, Platform architecture.
+
+### Context
+
+Apple asks the export-compliance question for every TestFlight and App Store build; Google and the
+US rules put the same duties on the publisher without a form. The publisher is an individual in
+Canada, running a solo lab project with no market, no adopter and no certification sponsor
+([product-intent.md](product-intent.md#nature-and-ambition), [Reach and platform floor](product-intent.md#reach-and-platform-floor)).
+The analysis finds that the rules look
+at what the app itself provides: authentication, signature and integrity are largely carved out;
+transport and data confidentiality are not. The iOS app calls only operating-system cryptography.
+The Android app also ships Conscrypt, a general-purpose TLS and AES library, as the first
+provider, which is the one Android-only trigger.
+
+### Decision
+
+1. **Posture.** The apps provide authentication, signature and integrity cryptography only, and
+   rely on the operating system for everything else. We do not add our own confidentiality
+   cryptography (for example end-to-end encrypted sync) to the apps without reopening this ADR.
+2. **iOS.** The `ITSAppUsesNonExemptEncryption` key stays **absent** from `Info.plist` (a durable
+   declaration baked into each build must not be set ahead of this decision). The answer in App
+   Store Connect is given per build: encryption limited to the Apple operating system, no
+   documentation, no French declaration.
+3. **Android.** Remove the one trigger instead of documenting it: raise `minSdk` to 33 and delete
+   bundled Conscrypt, if Ed25519 validates on API 33 without it (#1744). The AES/GCM seal of the
+   stored secrets stays; the cipher is the platform's and the secret it protects is a credential.
+   No move past Play closed testing until #1744 is settled.
+4. **Distribution reach.** Availability of our own store listings is limited, in App Store Connect
+   and Play, to the countries the maintainer lists: initially Canada, the United States, the
+   European Union and the United Kingdom, extended case by case. The stores can enforce it. It does
+   not limit self-hosting by an adopter and is not a licence restriction on the MIT source.
+5. **No counsel for now.** The bounded questions in section 8 of the analysis are kept and are asked
+   only when a re-check trigger fires.
+
+### Pre-upload check (condition for the first TestFlight upload)
+
+Inventory the archived `.ipa`: no third-party cryptography library is linked (the analysis did not
+inspect the binary). If one is found, stop and reopen this ADR.
+
+### Re-check triggers
+
+A first adopter; a public store listing; commercial use; any new confidentiality cryptography in an
+app; a new availability country outside the chosen list; a change in the rules or in Apple's or
+Google's questionnaire.
+
+### Alternatives Considered
+
+- **Set the plist key to `false` now.** Rejected: it is a durable declaration embedded in each
+  build, and #1640 had set it against the #1260 lock (removed in #1740).
+- **Keep Conscrypt and scope it to Ed25519 (option a).** Kept as the fallback if API 33 fails the
+  Ed25519 validation; costs more code and tests and keeps the trigger in the build.
+- **Remove the AES/GCM seal.** Rejected: weakens protection at rest without simplifying the position.
+- **Pay for legal advice now.** Rejected: disproportionate for a lab with no market; reconsidered at
+  the triggers above.
+
+### Consequences
+
+- **Positive.** The iOS and Android positions match and are simple to state; a hostile reader finds
+  one owner document and a list of what was not verified.
+- **Negative.** About 11 points of Android phones lost at API 33. Unverified: Canadian rules,
+  LCEN text, ANSSI live pages, Apple's questionnaire wording, the binary inventory.
+- **Neutral.** The public source stays MIT and open; distribution reach is the lever.
+
+### Validation
+
+- Pre-upload `.ipa` inventory above (iOS).
+- Ed25519 on API 33 with no bundled provider, and an APK/AAB inventory with no Conscrypt `.so` (#1744).
+
+### Related Decisions
+
+- #1260 (owner issue), #1740 (plist key removed), #1741 (analysis), #1744 (Android floor and
+  Conscrypt), #1745 (quarterly API-floor review), #1724 (compileSdk and biometric).
+- [`design-principles.md`](design-principles.md) §1 simplicity, §12 modern baseline.

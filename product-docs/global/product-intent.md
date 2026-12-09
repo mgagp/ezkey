@@ -97,6 +97,22 @@ the target market. Weigh designs against SME volumes: directory changes, for exa
 a handful of people at a time, even where the user base is much larger. Do not size a decision on bulk
 scenarios unless a real adopter signal calls for it (Marc, 2026-11-05, #1206).
 
+### Reach and platform floor
+
+Two choices follow from [Nature and Ambition](#nature-and-ambition) and are recorded here so one
+document owns them (Marc, 2026-12-09, #1260).
+
+- **Reach of our own store listings.** The publisher is an individual in Canada, so Canadian rules
+  apply, plus the US rules through the stores' servers. The project is Western-aligned by choice:
+  the App Store and Play availability of the Ezkey apps is limited to countries the maintainer
+  lists (initially Canada, the United States, the European Union and the United Kingdom, to be
+  extended case by case). Self-hosting is unrestricted, and the open source stays open: this is a
+  distribution choice, not a licence term. Owner of the detail: [ADR-0022](architecture-decisions.md).
+- **Minimum platform level.** It is a deliberate product choice, reviewed every quarter (#1745), and
+  raised when the cost to the usable device pool is low and posture, maintenance or a compliance
+  trigger improves. Precedents: TLS 1.3 required for every Admin UI browser (2026-12) and Android
+  API 33 to remove Conscrypt (#1744).
+
 ## Core Product Requirements
 
 ### 1. Distinct protocol identity
