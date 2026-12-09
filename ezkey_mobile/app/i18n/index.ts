@@ -1,16 +1,9 @@
 import i18n from 'i18next';
 import {initReactI18next} from 'react-i18next';
-import {
-  DEFAULT_LOCALE,
-  LanguagePreference,
-  localeStorage,
-  pickSupportedLocale,
-  SupportedLocale,
-} from '../services/storage/localeStorage';
+import {DEFAULT_LOCALE, LanguagePreference, pickSupportedLocale, SupportedLocale} from './locales';
 import {
   readDeviceLanguages,
   readSystemAppLanguage,
-  supportsSystemAppLanguage,
   writeSystemAppLanguage,
 } from '../services/locale/appLanguage';
 import {setFormattingDeviceLocales} from '../utils/formatDateTime';
@@ -19,35 +12,20 @@ import {resources} from './resources';
 let initialized = false;
 
 /**
- * Current language setting. On iOS and Android 13+ the system per-app language wins, so a change
- * made in system settings shows up here; an older in-app choice is pushed to the system once, then the
- * in-app store is cleared. Elsewhere the in-app store is used. Unset means follow the phone.
+ * Current language setting, read from the system per-app language (iOS Settings, Android
+ * Settings → App languages), so a change made there shows up here. Unset means follow the phone.
  *
- * Fail-open: a native failure falls back to the in-app store.
+ * Fail-open: a native failure follows the phone.
  *
  * @returns the language preference
  */
 export const getLanguagePreference = async (): Promise<LanguagePreference> => {
-  const stored = await localeStorage.getPreference();
-  if (!supportsSystemAppLanguage()) {
-    return stored ?? 'system';
-  }
-
   try {
     const system = await readSystemAppLanguage();
-    if (system != null) {
-      return pickSupportedLocale([system]);
-    }
-    if (stored != null && stored !== 'system') {
-      await writeSystemAppLanguage(stored);
-    }
-    if (stored != null) {
-      await localeStorage.clearPreference();
-    }
-    return stored ?? 'system';
+    return system != null ? pickSupportedLocale([system]) : 'system';
   } catch (error) {
     console.warn('[i18n] Failed to read the system app language:', error);
-    return stored ?? 'system';
+    return 'system';
   }
 };
 
@@ -103,8 +81,10 @@ export const syncAppLanguage = async (): Promise<SupportedLocale> => {
 };
 
 /**
- * Saves and applies a language chosen in the app. On iOS and Android 13+ it is written to the
- * system per-app language, so system settings show the same choice.
+ * Applies a language chosen in the app and writes it to the system per-app language, so system
+ * settings show the same choice.
+ *
+ * Fail-open: if the system write fails, the choice still applies for this session and is not saved.
  *
  * @param preference `system`, `en` or `fr`
  * @returns the rendered locale
@@ -112,17 +92,10 @@ export const syncAppLanguage = async (): Promise<SupportedLocale> => {
 export const changeAppLanguage = async (
   preference: LanguagePreference,
 ): Promise<SupportedLocale> => {
-  let savedToSystem = false;
-  if (supportsSystemAppLanguage()) {
-    try {
-      await writeSystemAppLanguage(preference);
-      savedToSystem = true;
-    } catch (error) {
-      console.warn('[i18n] Failed to set the system app language:', error);
-    }
-  }
-  if (!savedToSystem) {
-    await localeStorage.setPreference(preference);
+  try {
+    await writeSystemAppLanguage(preference);
+  } catch (error) {
+    console.warn('[i18n] Failed to set the system app language:', error);
   }
 
   const nextLocale = await resolveLocale(preference);

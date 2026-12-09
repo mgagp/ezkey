@@ -8,7 +8,8 @@
 // Description: iOS counterpart of the Android EzkeyLocaleModule (#1157): same module and method
 //              names. iOS Settings → Ezkey → Language stores the per-app language as AppleLanguages
 //              in the app's own defaults, so reading and writing that key keeps Settings and the
-//              in-app picker in sync. iOS relaunches the app when the choice changes in Settings.
+//              in-app picker in sync (the app keeps no copy of its own, #1754). iOS relaunches
+//              the app when the choice changes in Settings.
 //              Native text (permission prompts) follows an in-app change at the next launch.
 //
 

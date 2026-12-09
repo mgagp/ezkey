@@ -3,7 +3,7 @@ import {Pressable, ScrollView, Text, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
 import {changeAppLanguage, getLanguagePreference, LanguagePreference} from '../../i18n';
-import {SUPPORTED_LOCALES} from '../../services/storage/localeStorage';
+import {SUPPORTED_LOCALES} from '../../i18n/locales';
 import {borderRadius, spacing, typography} from '../../config/theme';
 import {createThemedStyles} from '../../theme';
 
@@ -18,8 +18,8 @@ const optionLabels: Record<LanguagePreference, string> = {
 /**
  * Manual language picker for the app.
  *
- * The choice is saved and applied immediately via i18next; on iOS and Android 13+ it is also
- * the system per-app language, kept in sync both ways (#1157).
+ * The choice is applied immediately via i18next and is the system per-app language (iOS Settings →
+ * Ezkey → Language, Android Settings → App languages), kept in sync both ways (#1157, #1754).
  *
  * @since 2025
  */

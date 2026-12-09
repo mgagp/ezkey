@@ -14,6 +14,9 @@ import {Platform} from 'react-native';
 import type {DevicePrivateKeyStorageTier} from '../api/types';
 import {isNativeCryptoLinked, nativeCrypto} from './nativeCrypto';
 
+/** Native rejection code (Android and iOS) when no key pair exists for the enrollment alias. */
+const NATIVE_KEY_NOT_FOUND = 'EZK_KEY_NOT_FOUND';
+
 /**
  * Provides a uniform cryptographic interface across platforms.
  *
@@ -74,6 +77,10 @@ class CryptoService {
    * Pending/respond must fail closed when the alias is missing; the Auth API is
    * already bound to the public key submitted at verify.
    *
+   * Only the native {@code EZK_KEY_NOT_FOUND} code means the key is gone. Any other native failure
+   * (for example a locked iOS Keychain, {@code EZK_PUBLIC_KEY_ERROR}) is rethrown as is, so a
+   * temporary condition is not shown to the person as a lost key.
+   *
    * @param localEnrollmentId Local enrollment handle (Keystore alias suffix).
    * @throws Error with message {@code ENROLLMENT_KEY_MISSING} when the key is absent.
    * @since 2026
@@ -81,7 +88,14 @@ class CryptoService {
   async requireEnrollmentKeyPair(localEnrollmentId: string): Promise<void> {
     try {
       await nativeCrypto.getPublicKey(localEnrollmentId);
-    } catch {
+    } catch (nativeError) {
+      const code =
+        typeof nativeError === 'object' && nativeError != null && 'code' in nativeError
+          ? nativeError.code
+          : undefined;
+      if (code !== NATIVE_KEY_NOT_FOUND) {
+        throw nativeError;
+      }
       const error = new Error('ENROLLMENT_KEY_MISSING');
       error.name = 'ENROLLMENT_KEY_MISSING';
       throw error;

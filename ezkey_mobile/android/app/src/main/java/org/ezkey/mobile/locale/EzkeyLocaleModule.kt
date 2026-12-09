@@ -5,7 +5,7 @@
  * Licensed under the MIT License. See LICENSE file in the project root for full license information.
  *
  * File: EzkeyLocaleModule.kt
- * Description: Per-app language (Android 13+ Settings → App languages) and device language list.
+ * Description: Per-app language (Settings → App languages) and device language list.
  * @since 2026
  */
 
@@ -41,7 +41,7 @@ class EzkeyLocaleModule(private val reactContext: ReactApplicationContext) :
 
   /**
    * Resolves the first per-app language tag, `""` when Android follows the system default, or
-   * null below Android 13.
+   * null if the system service is unavailable.
    *
    * @param promise receives the tag
    * @since 2026
@@ -58,7 +58,7 @@ class EzkeyLocaleModule(private val reactContext: ReactApplicationContext) :
   }
 
   /**
-   * Sets the per-app language; `""` returns Ezkey to the system default. No-op below Android 13.
+   * Sets the per-app language; `""` returns Ezkey to the system default. No-op if the system service is unavailable.
    *
    * @param tag BCP 47 language tag, or empty
    * @param promise resolved once applied

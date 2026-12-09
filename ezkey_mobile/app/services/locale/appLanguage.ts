@@ -5,13 +5,14 @@
  * Licensed under the MIT License. See LICENSE file in the project root for full license information.
  *
  * Module: appLanguage
- * Description: Bridge to the system per-app language (Android 13+ Settings → App languages, iOS
- *              Settings → Ezkey → Language) and to the phone's own language list (#1157).
+ * Description: Bridge to the system per-app language (Android Settings → App languages, iOS
+ *              Settings → Ezkey → Language) and to the phone's own language list (#1157). Every
+ *              supported platform has it (iOS, Android 17), so there is no in-app fallback (#1754).
  * @since 2026
  */
 
-import {NativeModules, Platform} from 'react-native';
-import {LanguagePreference} from '../storage/localeStorage';
+import {NativeModules} from 'react-native';
+import {LanguagePreference} from '../../i18n/locales';
 
 type NativeShape = {
   getApplicationLanguage(): Promise<string | null>;
@@ -20,15 +21,6 @@ type NativeShape = {
 };
 
 const native = NativeModules.EzkeyLocaleModule as NativeShape | undefined;
-
-/**
- * Whether the system exposes a per-app language for Ezkey (iOS, Android 13 / API 33 and later).
- *
- * @returns true when the system setting can be read and written
- * @since 2026
- */
-export const supportsSystemAppLanguage = (): boolean =>
-  native != null && (Platform.OS === 'ios' || Number(Platform.Version) >= 33);
 
 /**
  * Reads the per-app language chosen in system settings.

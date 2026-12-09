@@ -14,11 +14,19 @@ import {NativeModules} from 'react-native';
 import type {SecurityLevel} from '../storage/securityPreferenceStorage';
 
 type NativeModuleShape = {
+  /**
+   * `securityLevel` is reserved (MOB-001 Track B, app-selected protection): both native modules accept
+   * it and ignore it today, and no caller passes it.
+   */
   generateEnrollmentKeyPair(enrollmentId: string, securityLevel?: SecurityLevel): Promise<boolean>;
   canUseProtectedSigning(): Promise<boolean>;
   authenticateSecurityPreferenceDowngrade(): Promise<boolean>;
   getPublicKey(enrollmentId: string): Promise<string>;
-  /** NONE | STANDARD | STRONG — matches Auth API DevicePrivateKeyStorageTier */
+  /**
+   * NONE | STANDARD | STRONG — matches Auth API DevicePrivateKeyStorageTier. Android reports all
+   * three; iOS reports STRONG (Secure Enclave) or NONE (the simulator's software key), never STANDARD.
+   * Client-reported: the server cannot verify it.
+   */
   getEnrollmentPrivateKeyStorageTier(enrollmentId: string): Promise<string>;
   sign(enrollmentId: string, data: string): Promise<string>;
   signWithAuthentication(enrollmentId: string, data: string): Promise<string>;
