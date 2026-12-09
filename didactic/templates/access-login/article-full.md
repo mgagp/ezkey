@@ -233,7 +233,7 @@ The request carries the signed token and **`authAttemptChallengeResponse`**, the
 
 ---
 
-### Respond canonical line (`authAttemptProofToken|true|false`)
+### Respond canonical line (`authAttemptProofToken|accepted`)
 
 The accept/deny decision reduces to an ECDSA commitment over **`authAttemptProofToken|accepted`**. On the acceptance branch, that means the handset signs **`authAttemptProofToken|true`** and the server recomputes the exact same two-segment line before recording the result. On approval the request also repeats **`authAttemptChallengeResponse`**, which the server checks against the attempt; the code is not part of this signed line, and the person does not type it again.
 
