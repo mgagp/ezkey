@@ -1,7 +1,7 @@
 # Mobile encryption export and import position (iOS, Android, France)
 
 **Issue:** [#1260](https://github.com/mgagp/ezkey/issues/1260) (owner of the decision: the maintainer)
-**Status:** analysis. The decision is recorded in ADR-0022 (provisional, PR #1746, owner: `product-docs/global/architecture-decisions.md`); this document keeps the sources and the reasoning. Written 2026-12-09 against `origin/main` at `66712692c`; Q1 answered the same day.
+**Status:** analysis (one conclusion corrected by measurement, see §6.2). The decision is recorded in ADR-0022 (provisional, PR #1746, owner: `product-docs/global/architecture-decisions.md`); this document keeps the sources and the reasoning. Written 2026-12-09 against `origin/main` at `66712692c`; Q1 answered the same day.
 **Not legal advice.** This is a sourced reading by an engineering agent. Where the sources leave real doubt it
 says so (see [§8](#8-open-questions-for-the-maintainer-and-counsel)). A reader from another model family is invited to
 attack every row of [§3](#3-claims-and-sources) and [§4](#4-hypotheses-h1-to-h10-and-verdicts).
@@ -295,7 +295,9 @@ TestFlight are not exempt by their name. Testers' countries decide it; the corpu
 
 - **Needed?** Ed25519 `Signature` exists from **API 33** ([C24](#3-claims-and-sources)); `minSdk` is 31 ([R4](#36-repository-facts-not-claims-about-law)).
   So Conscrypt is needed only on API 31 and 32. The project's own coverage table gives about 11 points of devices
-  between floors 31 and 33.
+  between floors 31 and 33. **Measured later the same day (#1744): this was wrong in practice.** `Signature` exists
+  from API 33, but `KeyFactory.getInstance("Ed25519")` is absent on API 33 and 34 (on 35 and 36 the name resolves to the Android Keystore factory, which rejects an ordinary X.509 key; it works from 37),
+  and the app's key parsing needs it, so Conscrypt is still needed on 33 and 34.
 - **The side effect is real.** `insertProviderAt(..., 1)` runs for the whole process the first time
   `IntegrationKeyVerifier` loads, even on API 33+ where the platform could answer. Android's own guidance says
   specifying a provider without Keystore can cause compatibility problems ([C25](#3-claims-and-sources)). Whether the

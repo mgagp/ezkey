@@ -1649,10 +1649,16 @@ provider, which is the one Android-only trigger.
    declaration baked into each build must not be set ahead of this decision). The answer in App
    Store Connect is given per build: encryption limited to the Apple operating system, no
    documentation, no French declaration.
-3. **Android.** Remove the one trigger instead of documenting it: raise `minSdk` to 33 and delete
-   bundled Conscrypt, if Ed25519 validates on API 33 without it (#1744). The AES/GCM seal of the
-   stored secrets stays; the cipher is the platform's and the secret it protects is a credential.
-   No move past Play closed testing until #1744 is settled.
+3. **Android.** The one trigger is the bundled Conscrypt. The first plan (raise `minSdk` to 33 and
+   delete it) **failed validation on 2026-12-09**: the platform has no usable Ed25519 `KeyFactory`
+   below API 37 (absent on 33 and 34; Keystore-only on 35 and 36), so the app cannot read an
+   integration key without a bundled provider. **Decided by Marc the same day: raise `minSdk` to 37
+   (Android 17) and delete Conscrypt (#1744)**, accepting about 0.9% device coverage (Google data
+   2026-10-01): no Android adopter is expected in the coming months, reverting is a small change
+   (restore Conscrypt, scoped to Ed25519), and adoption of API 37 is expected to grow. The quarterly
+   floor review tracks the API 37 share; about 25% is the soft signal that the floor suits a wider
+   audience. The AES/GCM seal of the stored secrets stays; the cipher is the platform's and the
+   secret it protects is a credential. Implementation: #1744. No move past Play closed testing before it lands.
 4. **Distribution reach.** Availability of our own store listings is limited, in App Store Connect
    and Play, to the countries the maintainer lists: initially Canada, the United States, the
    European Union and the United Kingdom, extended case by case. The stores can enforce it. It does
@@ -1675,8 +1681,12 @@ Google's questionnaire.
 
 - **Set the plist key to `false` now.** Rejected: it is a durable declaration embedded in each
   build, and #1640 had set it against the #1260 lock (removed in #1740).
-- **Keep Conscrypt and scope it to Ed25519 (option a).** Kept as the fallback if API 33 fails the
-  Ed25519 validation; costs more code and tests and keeps the trigger in the build.
+- **Raise to 33 and delete Conscrypt.** Failed validation (above).
+- **Keep Conscrypt and scope it to Ed25519 (option a on #1744).** The recommended fallback and the
+  way back if the floor is lowered; costs some code and tests and keeps the library in the build.
+- **Raise the floor until the platform has a usable key factory (chosen).** Measured: first usable
+  at API 37 (35 and 36 expose only the Keystore factory); 0.9% of devices today.
+- **Single-purpose Ed25519 verifier (option c on #1744).** Not investigated beyond naming it.
 - **Remove the AES/GCM seal.** Rejected: weakens protection at rest without simplifying the position.
 - **Pay for legal advice now.** Rejected: disproportionate for a lab with no market; reconsidered at
   the triggers above.
@@ -1685,7 +1695,7 @@ Google's questionnaire.
 
 - **Positive.** The iOS and Android positions match and are simple to state; a hostile reader finds
   one owner document and a list of what was not verified.
-- **Negative.** About 11 points of Android phones lost at API 33. Unverified: Canadian rules,
+- **Negative.** About 99% of Android devices cannot install the app until API 37 spreads; accepted while there is no Android adopter. Unverified: Canadian rules,
   LCEN text, ANSSI live pages, Apple's questionnaire wording, the binary inventory.
 - **Neutral.** The public source stays MIT and open; distribution reach is the lever.
 
@@ -1700,7 +1710,7 @@ Google's questionnaire.
   `ezkey_mobile/scripts/ios-ipa-crypto-inventory.sh <ipa>` (run it on every build until ADR-0022 is final).
   Limit: the JavaScript bundle is Hermes bytecode, so it was checked by dependency list (no
   cryptography package in `package.json`) and string markers, not by decompilation.
-- Ed25519 on API 33 with no bundled provider, and an APK/AAB inventory with no Conscrypt `.so` (#1744).
+- Ed25519 with no bundled provider: **failed on API 33 and 34, failed on 35 and 36 (Keystore-only factory), passed on 37** (instrumented test, RFC 8032 vectors, emulators, 2026-12-09, #1744). The implementation adds that test permanently and an APK/AAB inventory with no Conscrypt `.so`.
 
 ### Related Decisions
 
