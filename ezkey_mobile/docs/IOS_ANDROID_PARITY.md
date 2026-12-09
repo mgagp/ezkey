@@ -2,13 +2,13 @@
 
 Status of the iOS rebuild (issue #152, ADR-MOB-0005) against the Android reference app, area by
 area. Written for phase 7 (`plans/mobile_ios_phase_7_auth_flow_parity_and_hardening.plan.md`),
-recorded 2026-11-03, last synced 2026-12-06 (see *Sync with Android*). Parity is judged on **trust boundaries** (keys, secrets, signatures, wipe),
+recorded 2026-11-03, last synced 2026-12-09 (see *Sync with Android*). Parity is judged on **trust boundaries** (keys, secrets, signatures, wipe),
 not on screens: all TypeScript (screens, flows, protocol, signed-payload checks) is shared, so
 behavior differs only where the native layer or the OS differs.
 
 ## Sync with Android
 
-**iOS synced through:** `79f6b422e` (main, 2026-12-06; sync PR for #152, previous sync #1627 `e4fe80f33`)
+**iOS synced through:** `66712692c` (main, 2026-12-09; sync PR for #152, previous sync `79f6b422e`)
 
 Android is the reference: features land there first, and iOS catches up in a periodic sync. The line
 above is the last `main` commit an iOS sync reviewed; a sync PR moves it to the `main` commit its
@@ -40,7 +40,14 @@ nothing, iOS verifies with CryptoKit; #1345 (Gradle wrapper pin) is Android buil
 every attempt #1649). Its `⚠` commits need nothing on iOS: #1650 and #1651 change only the Kotlin
 verifier test and its fixture notes (the signed strings are built in shared TypeScript), #1613 and
 #1639 only `build.gradle`. Found on iOS and fixed in the sync: on iPhone SE the number pad hid
-*Continue* on the code step, with no way to dismiss it.
+*Continue* on the code step, with no way to dismiss it. 2026-12-09, `79f6b422e` → `66712692c` (17 mobile
+commits: attempts coexist up to a cap #1652, localized failed-respond message #1685, keyboard fix on the
+code step #1736, JavaScript dependency lots, `compileSdk` 37). Its `⚠` commits need nothing on iOS: #1711
+and #1731 change only Android Gradle files (`versionCode`, `compileSdk`, `androidx.biometric`; iOS uses
+LocalAuthentication), #1719 is Android documentation. Checked on `66712692c`: `yarn lint`, `typecheck`,
+`test` (531), `ios:test` (XCTest), and a signed Release archive exported with `ios-testflight-upload.sh
+--dry-run` (not uploaded). Runtime on simulators for this range is the #1736 evidence of 2026-12-08
+(iPhone 18 Pro and SE size, approve and deny); this sync did not rerun the Maestro flows.
 
 Legend: **=** same behavior · **≈** equivalent by a different mechanism (reason given) · **—** not
 applicable on this platform · **≠** accepted, intentional difference · **open** not proven yet.
