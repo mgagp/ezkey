@@ -21,8 +21,8 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 
 /**
- * Reads and writes the per-app language through the framework [LocaleManager] (API 33). The
- * app's own picker stays the only control on Android 12, our `minSdk`. `locale` is in the
+ * Reads and writes the per-app language through the framework [LocaleManager] (API 33, present on every supported
+ * device since `minSdk` is 37). `locale` is in the
  * manifest `configChanges`, so a change does not recreate the activity (#1157).
  *
  * @since 2026

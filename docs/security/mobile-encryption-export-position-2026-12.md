@@ -1,7 +1,7 @@
 # Mobile encryption export and import position (iOS, Android, France)
 
 **Issue:** [#1260](https://github.com/mgagp/ezkey/issues/1260) (owner of the decision: the maintainer)
-**Status:** analysis (one conclusion corrected by measurement, see §6.2). The decision is recorded in ADR-0022 (provisional, PR #1746, owner: `product-docs/global/architecture-decisions.md`); this document keeps the sources and the reasoning. Written 2026-12-09 against `origin/main` at `66712692c`; Q1 answered the same day.
+**Status:** analysis (one conclusion corrected by measurement, see §6.2). **Update 2026-12-09 (#1744, PR #1756):** Android `minSdk` is 37 and the bundled Conscrypt is deleted; the Android rows below (R4, §5, §6.2, §7, Q4) describe the state before that change and are kept as the record. The decision is recorded in ADR-0022 (provisional, PR #1746, owner: `product-docs/global/architecture-decisions.md`); this document keeps the sources and the reasoning. Written 2026-12-09 against `origin/main` at `66712692c`; Q1 answered the same day.
 **Not legal advice.** This is a sourced reading by an engineering agent. Where the sources leave real doubt it
 says so (see [§8](#8-open-questions-for-the-maintainer-and-counsel)). A reader from another model family is invited to
 attack every row of [§3](#3-claims-and-sources) and [§4](#4-hypotheses-h1-to-h10-and-verdicts).
