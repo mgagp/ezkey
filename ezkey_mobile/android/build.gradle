@@ -1,9 +1,9 @@
 buildscript {
     ext {
         buildToolsVersion = "36.0.0"
-        minSdkVersion = 31
+        minSdkVersion = 37
         compileSdkVersion = 37
-        targetSdkVersion = 36
+        targetSdkVersion = 37
         // NDK r28+ defaults LOAD segments to 16 KB. GNU_RELRO still needs common-page-size
         // raised via android/cmake/ezkey-16kb-page-size.cmake (#659).
         // See https://developer.android.com/guide/practices/page-sizes

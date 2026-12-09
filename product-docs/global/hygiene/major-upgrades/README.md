@@ -34,7 +34,7 @@ Maven (for example `js-sha256`, Boot-managed Spring Security, `nimbus-jose-jwt`)
 `registry.yaml`.
 
 **Exception:** libraries whose **majors Dependabot ignores** because they sit in the Gradle
-ecosystem ignore set (#712) — today **Conscrypt** and **AndroidX Biometric** — stay in this
+ecosystem ignore set (#712) — today **AndroidX Biometric** (Conscrypt left with #1744) — stay in this
 register so the line is not forgotten.
 
 Also out of scope here: Playwright test images, the Jenkins lab Maven image (JDK 21

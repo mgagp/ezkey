@@ -62,7 +62,7 @@ order is:
 - Until the first adopter, an algorithm change is a flag day: clean start + re-enrollment + one
   mobile release.
 - Server-side ML-DSA is JDK-native (JDK 24+). Mobile ML-DSA is platform-native only on iOS 26+ and
-  Android API 37+. Ezkey targets iOS 15.5 and minSdk 31.
+  Android API 37+. Ezkey targets iOS 15.5 and minSdk 37 (#1744).
 
 ## Risks and exceptions
 

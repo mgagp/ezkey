@@ -8,11 +8,11 @@
 import {Platform} from 'react-native';
 
 /**
- * Product floor for Android (Android 12+). Keep aligned with
+ * Product floor for Android (Android 17+). Keep aligned with
  * `android/build.gradle` `minSdkVersion` and
  * `docs/MOBILE_ANDROID_PLATFORM_SUPPORT.md`.
  */
-export const ANDROID_PRODUCT_MIN_SDK = 31;
+export const ANDROID_PRODUCT_MIN_SDK = 37;
 
 /**
  * Resolves the Android API level from React Native platform values.

@@ -44,7 +44,7 @@ describe('app language', () => {
     jest.restoreAllMocks();
   });
 
-  describe('without a system per-app language (Android 12)', () => {
+  describe('without a system per-app language (older platform)', () => {
     beforeEach(() => setPlatform('android', 31));
 
     it('persists the choice in the app and applies it in-process', async () => {

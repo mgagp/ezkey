@@ -16,7 +16,7 @@ This audit is intentionally practical. It focuses on the current repository stat
 
 Status: **listing-close remaining; in-app official copy and version policy are in the workspace.**
 
-The Android project has a Play-oriented foundation (`targetSdk` 36, `minSdk` 31, upload signing hooks, aligned `versionName`). Experimental in-app messaging is retired. Flexible Play in-app updates ship in release builds (fail-open). Remaining blockers are **Console assets and a final signed GA AAB**, not product-copy or stack-baseline indecision.
+The Android project has a Play-oriented foundation (`targetSdk` 37, `minSdk` 37, upload signing hooks, aligned `versionName`). Experimental in-app messaging is retired. Flexible Play in-app updates ship in release builds (fail-open). Remaining blockers are **Console assets and a final signed GA AAB**, not product-copy or stack-baseline indecision.
 
 React Native **0.86.2** is the accepted first-listing baseline; 0.87 is post-listing debt. See [`MOBILE_RELEASE_DECISION_MEMO.md`](MOBILE_RELEASE_DECISION_MEMO.md).
 
@@ -24,7 +24,7 @@ React Native **0.86.2** is the accepted first-listing baseline; 0.87 is post-lis
 
 ### Android target and build posture
 
-- `compileSdkVersion = 36` / `targetSdkVersion = 36` / `minSdkVersion = 31` in `ezkey_mobile/android/build.gradle`
+- `compileSdkVersion = 37` / `targetSdkVersion = 37` / `minSdkVersion = 37` in `ezkey_mobile/android/build.gradle`
 - Matches product floor (Android 12+; [`MOBILE_ANDROID_PLATFORM_SUPPORT.md`](MOBILE_ANDROID_PLATFORM_SUPPORT.md))
 - Android Gradle Plugin `8.12.0` and Kotlin `2.1.20`
 
@@ -42,7 +42,7 @@ React Native **0.86.2** is the accepted first-listing baseline; 0.87 is post-lis
   `ezkey_mobile/android/app/build/outputs/bundle/release/app-release.aab` (~48 MB, gitignored).
   `jarsigner -verify` reported `jar verified` (upload key is self-signed, as expected; Play App
   Signing re-signs on upload). Matching release APK dumps `versionCode=2` `versionName=1.0.0`
-  `minSdk=31` `targetSdk=36` label **Ezkey**.
+  `minSdk=37` `targetSdk=37` label **Ezkey**.
 - Wireless adb dropped before `adb install -r` of that APK. Re-run
   `./scripts/build-install-release-clean.sh` (or `adb install -r` of the APK) when the Pixel is
   connected for on-device smoke of Home / Release Notes / Settings / Coming Soon.

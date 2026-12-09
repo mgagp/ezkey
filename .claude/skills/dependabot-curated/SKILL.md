@@ -582,7 +582,7 @@ engineering review on build/mobile plans; Marc decides).
 - **Dedicated issue with test plan before the PR:** semver major, PostgreSQL data migration, or
   React Native line only. Security opinion in that issue when `security: true`.
 - Crypto/auth **library** majors on npm/Maven stay T4 here. Exception in the register: libs whose
-  majors Dependabot ignores (Gradle ecosystem, #712) — e.g. Conscrypt, AndroidX Biometric.
+  majors Dependabot ignores (Gradle ecosystem, #712) — e.g. AndroidX Biometric.
 - Monthly endoflife.date check workflow:
   [`.github/workflows/endoflife-check.yml`](../../../.github/workflows/endoflife-check.yml)
   (first Monday ~14:30 UTC; standing `hygiene` issue).

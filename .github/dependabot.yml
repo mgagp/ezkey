@@ -315,7 +315,7 @@ updates:
           - "minor"
           - "patch"
 
-  # Android native deps (conscrypt-android, androidx.biometric, play app-update).
+  # Android native deps (androidx.biometric, play app-update; conscrypt-android was removed in #1744).
   # settings.gradle uses includeBuild("../node_modules/@react-native/gradle-plugin"),
   # so Dependabot Gradle resolution may be partial. Version updates only.
   # Known gap: native Android CVE alerts are not produced — the dependency graph
