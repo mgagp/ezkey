@@ -108,10 +108,12 @@ document owns them (Marc, 2026-12-09, #1260).
   lists (initially Canada, the United States, the European Union and the United Kingdom, to be
   extended case by case). Self-hosting is unrestricted, and the open source stays open: this is a
   distribution choice, not a licence term. Owner of the detail: [ADR-0022](architecture-decisions.md).
-- **Minimum platform level.** It is a deliberate product choice, reviewed every quarter (#1745), and
-  raised when the cost to the usable device pool is low and posture, maintenance or a compliance
-  trigger improves. Precedents: TLS 1.3 required for every Admin UI browser (2026-12); the Android floor and the
-  Conscrypt question (#1744), where a measured platform gap withdrew a proposed raise.
+- **Minimum platform level.** It is a deliberate product choice, reviewed every quarter (#1745). It is
+  raised when posture, maintenance or a compliance trigger improves and the cost to the usable device
+  pool is either low or consciously accepted, which is legitimate while no adopter depends on it. Ask
+  what it costs to do it now versus later, and what it costs to go back. Precedents: TLS 1.3 required
+  for every Admin UI browser (2026-12); Android API 37 to delete Conscrypt, accepting about 0.9%
+  coverage because reverting is cheap (#1744, 2026-12-09).
 
 ## Core Product Requirements
 
