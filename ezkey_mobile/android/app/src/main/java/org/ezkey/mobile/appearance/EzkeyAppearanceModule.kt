@@ -22,7 +22,7 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 
 /**
- * Sets the per-app night mode (API 31, our `minSdk`). The system persists it, so the splash
+ * Sets the per-app night mode (API 31; present on every supported device, `minSdk` is 37). The system persists it, so the splash
  * screen and system dialogs match the chosen theme from the next cold start, before JavaScript
  * runs. React Native's `Appearance.setColorScheme` handles the in-session switch.
  *

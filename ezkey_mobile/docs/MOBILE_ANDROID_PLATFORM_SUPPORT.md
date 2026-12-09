@@ -183,9 +183,9 @@ maintenance or removes a compliance trigger (project posture:
 
 | Item | What it needs or provides | Pinned to | Delete at 37? |
 | --- | --- | --- | --- |
-| `org.conscrypt:conscrypt-android` 2.10.0 (one file, `IntegrationKeyVerifier.kt`) | Ed25519 `KeyFactory` and `Signature`, plus a first-in-line JCA provider inserted process-wide; ships a native TLS/AES library; export-position trigger ([ADR-0022](../../product-docs/global/architecture-decisions.md)). Measured 2026-12-09: the platform has `Signature` Ed25519 from 33 but `KeyFactory` Ed25519 only at 37 (33, 34, 37 tested) | platform Ed25519 `KeyFactory` (API 37 or later) | **Yes, decided ([#1744](https://github.com/mgagp/ezkey/issues/1744))** |
-| `Build.VERSION_CODES.S` guards in `EzkeyCryptoModule.kt` | `KeyInfo.getSecurityLevel()` | API 31 | Yes (#1744) |
-| `TIRAMISU` check in `EzkeyLocaleModule.kt`, `>= 33` in `appLanguage.ts` | per-app language | API 33 | Yes (#1744) |
+| `org.conscrypt:conscrypt-android` 2.10.0 (one file, `IntegrationKeyVerifier.kt`) | Ed25519 `KeyFactory` and `Signature`, plus a first-in-line JCA provider inserted process-wide; ships a native TLS/AES library; export-position trigger ([ADR-0022](../../product-docs/global/architecture-decisions.md)). Measured 2026-12-09: the platform has `Signature` Ed25519 from 33 but `KeyFactory` Ed25519 only at 37 (33, 34, 37 tested) | platform Ed25519 `KeyFactory` (API 37 or later) | **Done ([#1744](https://github.com/mgagp/ezkey/issues/1744), PR #1756)** |
+| `Build.VERSION_CODES.S` guards in `EzkeyCryptoModule.kt` | `KeyInfo.getSecurityLevel()` | API 31 | Done (#1756) |
+| `TIRAMISU` check in `EzkeyLocaleModule.kt`, `>= 33` in `appLanguage.ts` | per-app language | API 33 | Kotlin done (#1756); `appLanguage.ts` fallback: [#1754](https://github.com/mgagp/ezkey/issues/1754) |
 | `O`, `P`, `R` guards in `EzkeyCryptoModule.kt` | StrongBox, device credential, `NO_PADDING` | API 26 to 30 | Already dead at 31: [#1749](https://github.com/mgagp/ezkey/issues/1749) |
 | `androidx.core:core-splashscreen` 1.2.0 | post-splash theme switch (`installSplashScreen()`) | API 31 native splash; the library still carries the theme switch | No (kept) |
 | `androidx.biometric` 1.4.0 | `BiometricPrompt` wrapper, device-credential fallback | API 23 | No |
@@ -248,7 +248,7 @@ Checklist:
 
 MOB-012 (unlocked-device Keystore gate) is **done** — see campaign pass-2 / assessment §14.2.
 
-Suggested session order: **minSdk 31 → unsupported-OS UX**. Quarterly review is calendar-driven.
+Next: dead guards ([#1749](https://github.com/mgagp/ezkey/issues/1749)), the in-app language fallback ([#1754](https://github.com/mgagp/ezkey/issues/1754)). The quarterly review is calendar-driven (next 2027-03).
 
 Do **not** create `I-*` / `TB-*` solely for this policy document. Promote to methodology backlog only
 if a future floor change becomes a multi-sprint program.

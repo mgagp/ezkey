@@ -47,6 +47,11 @@ Public product vocabulary for runtime presets is **`base`** and **`integrity`**
    the Authentication API is judged stable enough for the mobile app to reach Play production. The
    **rest of the platform** (backends / community instance) remains **alpha / laboratory** — not a
    production claim. Closed testing remains the required Play track before production.
+   **Amended 2026-12-09 (Marc, #1580):** Play production is no longer targeted for now. The Android
+   floor is API 37 (#1744, about 1% of devices), no Android adopter is in view, and a production
+   listing would need a closed-testing cohort that pool cannot supply. Android ships through the Play
+   internal track and iOS through TestFlight; revisit at the quarterly platform review (#1745) when
+   the API 37+ share nears 25%, or when an adopter asks.
 4. **Intention-first collaboration** — New work starts from maintainer intention; do not invent
    P0 gates from historical September compass text.
 5. **No remaining P0 on the active backlog** — Waves A–C closed; Wave D closed as attention freeze
