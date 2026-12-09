@@ -4,6 +4,30 @@
 
 This document defines the product intent, positioning, core requirements, and design principles for Ezkey. It is the global truth about what Ezkey is, why it exists, and what "working well" looks like. Detailed endpoint semantics, operational runbooks, and component-specific behavior belong in the [component packs](../components/README.md) and the legacy [`../../docs/`](../../docs/) hub.
 
+## Nature and Ambition
+
+**What Ezkey is.** A lab project: built solo and AI-first, requested by no one, promised to no one,
+and done seriously anyway. It is opinionated on purpose, and says so.
+
+**Who builds it, and what that implies.** One maintainer, with thirty-five years of transactional
+back-end work in enterprise systems and OAuth 2 in daily practice, but no specialist training in
+security engineering. No sponsor has commissioned a formal audit or penetration test, so none has
+been done. Ezkey would welcome one; it does not chase one. In their place, everything is open to
+inspection: the code, the protocol, claims kept honest (tamper-evident, not tamper-proof), and
+recurring security and hygiene passes recorded in the repository.
+
+**What it aims for.** A free agent in authentication. Ezkey depends on no vendor and no identity
+cloud for its trust: the adopter installs it on a modest container host with PostgreSQL and keeps
+its keys, its data and its uptime. Its security envelope is capped on purpose: clearly above
+passwords and TOTP, deliberately below the ceremony of passkeys and WebAuthn. Within that envelope, it takes the strict, modern choice every time (TLS 1.3
+only, hybrid post-quantum key exchange where the stack offers it, every step of every flow signed).
+Voluntary simplicity, not a short cut: fewer moving parts, kept close to the frontier.
+
+**How an adopter should read it.** As a public alpha with no SLA, judged on what can be verified
+rather than on what is claimed. An SME that wants to own its MFA, understand it end to end and run
+it without a vendor will find a serious option here. An organization that needs formal assurance or
+certification should look elsewhere, and Ezkey says so first.
+
 ## Product Position
 
 Ezkey is an open-source cryptographic MFA platform created as a distinct alternative to browser-centric authentication models. It is not a FIDO2 implementation, not a WebAuthn layer, and not a simplified passkey variant. Ezkey follows its own protocol, its own trust boundaries, and its own product logic.
