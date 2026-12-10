@@ -85,10 +85,16 @@ class PartitionBoundsTimeZonePostgresTest {
     registry.add("spring.datasource.hikari.minimum-idle", () -> "1");
   }
 
-  @Autowired private PartitionSchedulerService scheduler;
-  @Autowired private JdbcTemplate jdbc;
+  private final PartitionSchedulerService scheduler;
+  private final JdbcTemplate jdbc;
 
   private final TimeZone jvmZone = TimeZone.getDefault();
+
+  @Autowired
+  PartitionBoundsTimeZonePostgresTest(PartitionSchedulerService scheduler, JdbcTemplate jdbc) {
+    this.scheduler = scheduler;
+    this.jdbc = jdbc;
+  }
 
   @BeforeEach
   void resetHorizon() throws IOException {
@@ -250,5 +256,12 @@ class PartitionBoundsTimeZonePostgresTest {
     }
   }
 
+  /**
+   * One month partition with its bounds at UTC.
+   *
+   * @param name month partition
+   * @param from lower bound at UTC
+   * @param to upper bound at UTC
+   */
   private record Bound(String name, LocalDateTime from, LocalDateTime to) {}
 }

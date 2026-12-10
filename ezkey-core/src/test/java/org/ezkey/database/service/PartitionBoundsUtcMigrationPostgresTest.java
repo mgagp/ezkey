@@ -11,7 +11,6 @@
 package org.ezkey.database.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -20,12 +19,15 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -33,9 +35,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /**
  * Runs Flyway up to V38 in a non-UTC session, so V4 creates local months, then applies V39 in UTC.
  *
- * <p>Empty misaligned months are rebuilt on their UTC month. A misaligned month with rows stops the
- * migration and names the partition: rows are not moved silently. V4 creates the current and next
- * month of the real clock, so the assertions read bounds rather than fixed dates.
+ * <p>Empty misaligned months are rebuilt on their UTC month. A misaligned month with rows is kept
+ * on its local bounds (rows are never moved) and the month after it starts where it ends. V4
+ * creates the current and next month of the real clock, so the assertions read bounds rather than
+ * fixed dates.
  *
  * @since 2026
  */
@@ -71,6 +74,7 @@ class PartitionBoundsUtcMigrationPostgresTest {
 
     List<Bound> bounds = bounds("ezkey_tz_west");
     assertThat(bounds).hasSize(4).allMatch(Bound::utcMonth);
+    assertContiguousAndCoversNow(bounds);
     assertThat(bounds).filteredOn(b -> b.parent().equals("ezkey_audit_log")).hasSize(2);
     for (Bound bound : bounds) {
       if (bound.parent().equals("ezkey_audit_log")) {
@@ -79,37 +83,64 @@ class PartitionBoundsUtcMigrationPostgresTest {
     }
   }
 
-  @Test
-  @DisplayName("a month with rows created east of UTC stops the migration and names it")
-  void localMonthWithRows_stopsMigration() throws SQLException {
-    createDatabase("ezkey_tz_east");
-    migrate("ezkey_tz_east", "38", "Asia/Tokyo");
-    String month = bounds("ezkey_tz_east").get(0).name();
-    try (Connection connection = connect("ezkey_tz_east");
-        Statement statement = connection.createStatement()) {
-      // Midday of the first day of the month in the partition: inside the local bounds.
-      statement.execute(
-          "INSERT INTO ezkey_audit_log (event_type, event_action, event_status, api_name,"
-              + " created_at) VALUES ('ADMIN_LOGIN', 'partition_probe', 'SUCCESS', 'ADMIN_API',"
-              + " date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Tokyo')"
-              + " AT TIME ZONE 'Asia/Tokyo' + INTERVAL '12 hours')");
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"America/Toronto", "Asia/Tokyo"})
+  @DisplayName("a local month with rows is kept and the next month starts where it ends")
+  void localMonthWithRows_isKeptAndNextMonthAbutsIt(String zone) throws SQLException {
+    String database = zone.startsWith("America") ? "ezkey_tz_west_rows" : "ezkey_tz_east_rows";
+    createDatabase(database);
+    migrate(database, "38", zone);
+    Bound kept =
+        bounds(database).stream()
+            .filter(b -> b.parent().equals("ezkey_audit_log"))
+            .findFirst()
+            .orElseThrow();
+    try (Connection connection = connect(database);
+        PreparedStatement statement =
+            connection.prepareStatement(
+                "INSERT INTO ezkey_audit_log (event_type, event_action, event_status, api_name,"
+                    + " created_at) VALUES ('ADMIN_LOGIN', 'partition_probe', 'SUCCESS',"
+                    + " 'ADMIN_API', (CAST(? AS timestamp) AT TIME ZONE 'UTC') + INTERVAL '12"
+                    + " hours')")) {
+      statement.setObject(1, kept.from());
+      statement.executeUpdate();
     }
 
-    Throwable error = catchThrowable(() -> migrate("ezkey_tz_east", null, "UTC"));
+    migrate(database, null, "UTC");
 
-    assertThat(error).isNotNull();
-    assertThat(rootMessage(error)).contains(month).contains("not aligned on UTC months");
-    assertThat(latestVersion("ezkey_tz_east")).isEqualTo("38");
+    assertThat(latestVersion(database)).isEqualTo("39");
+    List<Bound> after = bounds(database);
+    assertThat(after).contains(kept);
+    assertThat(after)
+        .filteredOn(b -> !b.equals(kept))
+        .filteredOn(b -> b.parent().equals("ezkey_audit_log"))
+        .first()
+        .satisfies(next -> assertThat(next.from()).isEqualTo(kept.to()));
+    assertContiguousAndCoversNow(after);
+    assertThat(auditRows(database)).isEqualTo(1);
   }
 
-  private static String rootMessage(Throwable error) {
-    StringBuilder text = new StringBuilder();
-    Throwable current = error;
-    while (current != null) {
-      text.append(current.getMessage()).append('\n');
-      current = current.getCause() == current ? null : current.getCause();
+  private static void assertContiguousAndCoversNow(List<Bound> bounds) {
+    LocalDateTime month =
+        LocalDateTime.now(ZoneOffset.UTC).withDayOfMonth(1).toLocalDate().atStartOfDay();
+    for (String parent : List.of("ezkey_auth_attempt", "ezkey_audit_log")) {
+      List<Bound> own = bounds.stream().filter(b -> b.parent().equals(parent)).toList();
+      for (int i = 1; i < own.size(); i++) {
+        assertThat(own.get(i).from()).as(own.get(i).name()).isEqualTo(own.get(i - 1).to());
+      }
+      // From now, not from the month start: before its install a database has no rows to keep.
+      assertThat(own.get(0).from()).as(parent).isBeforeOrEqualTo(LocalDateTime.now(ZoneOffset.UTC));
+      assertThat(own.get(own.size() - 1).to()).as(parent).isAfterOrEqualTo(month.plusMonths(2));
     }
-    return text.toString();
+  }
+
+  private static int auditRows(String database) throws SQLException {
+    try (Connection connection = connect(database);
+        Statement statement = connection.createStatement();
+        ResultSet rs = statement.executeQuery("SELECT count(*) FROM ezkey_audit_log")) {
+      assertThat(rs.next()).isTrue();
+      return rs.getInt(1);
+    }
   }
 
   private static List<Bound> bounds(String database) throws SQLException {
@@ -155,7 +186,7 @@ class PartitionBoundsUtcMigrationPostgresTest {
   }
 
   private static void createDatabase(String name) throws SQLException {
-    if (!name.matches("ezkey_tz_(west|east)")) {
+    if (!name.matches("ezkey_tz_(west|east)(_rows)?")) {
       throw new IllegalArgumentException("unexpected database name");
     }
     try (Connection connection = connect(postgres.getDatabaseName());

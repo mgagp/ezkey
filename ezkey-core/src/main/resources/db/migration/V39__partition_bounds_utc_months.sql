@@ -20,15 +20,19 @@
 --              Fail-closed: a wrong bound must not be created silently.
 --              Signature, return values and locking are unchanged.
 --
---              Audit: a month partition with any other bounds was created
---              under a non-UTC session (V4 under a non-UTC Flyway session, or
---              the scheduler under a non-UTC JVM). An empty one is detached,
---              dropped and recreated with the UTC bounds of the month in its
---              name. One that holds rows stops this migration with the list of
---              names: moving MFA and audit rows between months is an operator
---              decision, not a silent side effect. The Docker images set no TZ
---              and run in UTC, so a database that only ever ran them is
---              expected to have nothing to fix.
+--              Audit and repair: a month partition with other bounds was
+--              created under a non-UTC session (V4 under a non-UTC Flyway
+--              session, or the scheduler under a non-UTC JVM, for example with
+--              the documented docker/.env TZ). An empty one is dropped and
+--              rebuilt on its UTC month. One that holds rows is kept on its
+--              local bounds (rows are never moved) and the month after it is
+--              created from its upper bound to the end of that UTC month, so
+--              the next scheduler month (exact UTC) abuts it. The current and
+--              next UTC months are ensured as well, so a fresh install
+--              migrated east of UTC near a month end is not left without the
+--              current month. The block takes the function's advisory lock
+--              first, so a scheduler cannot hold it between the DETACH and the
+--              rebuild.
 --
 -- Author: Ezkey contributors
 -- Date: 2026-12
@@ -211,74 +215,111 @@ COMMENT ON FUNCTION create_monthly_partition IS
 'statement_timeout is set by the caller, in the same transaction, before this statement. A SET LOCAL inside this body would not bound the call. '
 'The table is created standalone then ATTACH PARTITION.';
 
--- Audit of existing month partitions (#1359). Reads each direct child's bounds
--- back as instants; the literals in pg_get_expr carry their offset.
+-- Audit and repair of existing month partitions (#1359). Rows are never moved.
 DO $$
 DECLARE
+    parent_name text;
     part record;
-    utc_month timestamp;
+    month_start timestamp;
+    month_end timestamp;
+    lo timestamptz;
+    hi timestamptz;
     has_rows boolean;
-    with_rows text[] := ARRAY[]::text[];
-    to_rebuild text[] := ARRAY[]::text[];
-    parents text[] := ARRAY[]::text[];
-    i integer;
-    created boolean;
+    months timestamp[];
+    m timestamp;
+    month_name text;
+    spec record;
 BEGIN
-    FOR part IN
-        SELECT p.relname AS parent,
-               c.relname AS name,
-               (regexp_match(pg_get_expr(c.relpartbound, c.oid), 'FROM \(''([^'']+)''\) TO'))[1]::timestamptz AS lo,
-               (regexp_match(pg_get_expr(c.relpartbound, c.oid), 'TO \(''([^'']+)''\)'))[1]::timestamptz AS hi
+    -- Same key as create_monthly_partition, taken before any DETACH: a
+    -- scheduler that already holds it and waits on a parent would otherwise
+    -- close a lock cycle with this block.
+    PERFORM pg_advisory_xact_lock(hashtext('ezkey.create_monthly_partition')::bigint);
+
+    CREATE TEMP TABLE v39_bounds (parent text, name text, lo timestamptz, hi timestamptz) ON COMMIT DROP;
+
+    FOREACH parent_name IN ARRAY ARRAY['ezkey_auth_attempt', 'ezkey_audit_log'] LOOP
+        -- Current and next UTC month: a fresh install migrated east of UTC
+        -- near a month end would otherwise start without the current month.
+        months := ARRAY[
+            date_trunc('month', now() AT TIME ZONE 'UTC'),
+            date_trunc('month', now() AT TIME ZONE 'UTC') + INTERVAL '1 month'];
+
+        TRUNCATE v39_bounds;
+        INSERT INTO v39_bounds
+        SELECT parent_name, c.relname,
+               (regexp_match(pg_get_expr(c.relpartbound, c.oid), 'FROM \(''([^'']+)''\) TO'))[1]::timestamptz,
+               (regexp_match(pg_get_expr(c.relpartbound, c.oid), 'TO \(''([^'']+)''\)'))[1]::timestamptz
         FROM pg_inherits i
         JOIN pg_class c ON c.oid = i.inhrelid
-        JOIN pg_class p ON p.oid = i.inhparent
-        JOIN pg_namespace n ON n.oid = p.relnamespace
-        WHERE n.nspname = 'public'
-          AND p.relname IN ('ezkey_auth_attempt', 'ezkey_audit_log')
-        ORDER BY p.relname, c.relname
-    LOOP
-        IF part.name !~ '^ezkey_(auth_attempt|audit_log)_\d{4}_\d{2}$' OR part.lo IS NULL OR part.hi IS NULL THEN
-            RAISE EXCEPTION 'Partition % of % is not a named month partition; check it by hand (#1359)', part.name, part.parent
-                USING ERRCODE = '22023';
-        END IF;
-        utc_month := make_timestamp(substr(part.name, length(part.name) - 6, 4)::integer, right(part.name, 2)::integer, 1, 0, 0, 0);
-        IF (part.lo AT TIME ZONE 'UTC') = utc_month
-            AND (part.hi AT TIME ZONE 'UTC') = utc_month + INTERVAL '1 month' THEN
-            CONTINUE;
-        END IF;
-        EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I)', part.name) INTO has_rows;
-        IF has_rows THEN
-            with_rows := with_rows || part.name;
-        ELSE
-            to_rebuild := to_rebuild || part.name;
-            parents := parents || part.parent::text;
-        END IF;
-    END LOOP;
+        WHERE i.inhparent = format('public.%I', parent_name)::regclass;
 
-    IF cardinality(with_rows) > 0 THEN
-        RAISE EXCEPTION 'Month partitions with rows are not aligned on UTC months: %', array_to_string(with_rows, ', ')
-            USING ERRCODE = '22023',
-                  HINT = 'They were created under a non-UTC session. Move their rows to UTC-aligned partitions by hand, then rerun the migration (docs/DATABASE_PARTITIONING_IMPLEMENTATION.md, #1359).';
-    END IF;
+        FOR part IN SELECT * FROM v39_bounds ORDER BY lo LOOP
+            IF part.name !~ '^ezkey_(auth_attempt|audit_log)_\d{4}_\d{2}$' OR part.lo IS NULL OR part.hi IS NULL THEN
+                RAISE EXCEPTION 'Partition % of % is not a named month partition; check it by hand (#1359)', part.name, parent_name
+                    USING ERRCODE = '22023';
+            END IF;
+            month_start := make_timestamp(substr(part.name, length(part.name) - 6, 4)::integer, right(part.name, 2)::integer, 1, 0, 0, 0);
+            IF (part.lo AT TIME ZONE 'UTC') = month_start
+                AND (part.hi AT TIME ZONE 'UTC') = month_start + INTERVAL '1 month' THEN
+                CONTINUE;
+            END IF;
+            EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I)', part.name) INTO has_rows;
+            IF has_rows THEN
+                -- Kept on its local bounds. The month after it is rebuilt
+                -- from its upper bound, so there is no gap and no overlap.
+                months := months || (month_start + INTERVAL '1 month');
+                RAISE NOTICE 'Kept partition % with rows on its non-UTC bounds (#1359)', part.name;
+            ELSE
+                months := months || month_start;
+                EXECUTE format('ALTER TABLE %I DETACH PARTITION %I', parent_name, part.name);
+                EXECUTE format('DROP TABLE %I', part.name);
+                DELETE FROM v39_bounds WHERE name = part.name;
+                RAISE NOTICE 'Dropped empty partition % to rebuild it on its UTC month (#1359)', part.name;
+            END IF;
+        END LOOP;
 
-    -- Drop every misaligned month first: a rebuilt month could overlap a
-    -- neighbour that is not dropped yet.
-    FOR i IN 1 .. cardinality(to_rebuild) LOOP
-        EXECUTE format('ALTER TABLE %I DETACH PARTITION %I', parents[i], to_rebuild[i]);
-        EXECUTE format('DROP TABLE %I', to_rebuild[i]);
-    END LOOP;
-
-    FOR i IN 1 .. cardinality(to_rebuild) LOOP
-        utc_month := make_timestamp(substr(to_rebuild[i], length(to_rebuild[i]) - 6, 4)::integer, right(to_rebuild[i], 2)::integer, 1, 0, 0, 0);
-        created := create_monthly_partition(
-            parents[i],
-            to_rebuild[i],
-            utc_month AT TIME ZONE 'UTC',
-            (utc_month + INTERVAL '1 month') AT TIME ZONE 'UTC');
-        IF created IS NOT TRUE THEN
-            RAISE EXCEPTION 'Could not recreate partition % on its UTC month (result %)', to_rebuild[i], created;
-        END IF;
-        RAISE NOTICE 'Recreated empty partition % on its UTC month (#1359)', to_rebuild[i];
+        FOREACH m IN ARRAY (SELECT array_agg(DISTINCT x ORDER BY x) FROM unnest(months) AS x) LOOP
+            month_name := parent_name || '_' || to_char(m, 'YYYY_MM');
+            CONTINUE WHEN EXISTS (SELECT 1 FROM v39_bounds WHERE name = month_name);
+            month_end := m + INTERVAL '1 month';
+            -- The UTC month, stretched or clipped by at most a day so it
+            -- meets a kept neighbour exactly. With no kept neighbour it is
+            -- the exact UTC month the scheduler would create.
+            lo := COALESCE(
+                (SELECT max(b.hi) FROM v39_bounds b
+                 WHERE b.hi > (m - INTERVAL '1 day') AT TIME ZONE 'UTC'
+                   AND b.hi <= (m + INTERVAL '1 day') AT TIME ZONE 'UTC'),
+                m AT TIME ZONE 'UTC');
+            hi := COALESCE(
+                (SELECT min(b.lo) FROM v39_bounds b
+                 WHERE b.lo >= (month_end - INTERVAL '1 day') AT TIME ZONE 'UTC'
+                   AND b.lo < (month_end + INTERVAL '1 day') AT TIME ZONE 'UTC'),
+                month_end AT TIME ZONE 'UTC');
+            IF lo >= hi THEN
+                CONTINUE;
+            END IF;
+            -- Owner DDL, not create_monthly_partition: a stretched or clipped
+            -- month is exactly what the function refuses.
+            IF parent_name = 'ezkey_audit_log' THEN
+                EXECUTE format('CREATE TABLE %I PARTITION OF ezkey_audit_log FOR VALUES FROM (%L) TO (%L) PARTITION BY LIST (api_name)',
+                    month_name, lo, hi);
+                FOR spec IN
+                    SELECT * FROM (VALUES
+                        ('ADMIN_API'::text, '_admin'::text),
+                        ('AUTH_API', '_auth'),
+                        ('INTEGRATION_API', '_integration')
+                    ) AS t(api_value, suffix)
+                LOOP
+                    EXECUTE format('CREATE TABLE %I PARTITION OF %I FOR VALUES IN (%L)',
+                        month_name || spec.suffix, month_name, spec.api_value);
+                END LOOP;
+            ELSE
+                EXECUTE format('CREATE TABLE %I PARTITION OF ezkey_auth_attempt FOR VALUES FROM (%L) TO (%L)',
+                    month_name, lo, hi);
+            END IF;
+            INSERT INTO v39_bounds VALUES (parent_name, month_name, lo, hi);
+            RAISE NOTICE 'Created partition % [%, %) at UTC (#1359)', month_name, lo AT TIME ZONE 'UTC', hi AT TIME ZONE 'UTC';
+        END LOOP;
     END LOOP;
 END;
 $$;
