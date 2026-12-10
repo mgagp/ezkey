@@ -724,7 +724,8 @@ public class EnrollmentController {
         | EnrollmentCreateValidationException
         | IntegrationLifecycleStateException
         | TenantInactiveException e) {
-      auditReenrollFailure(context, principal, null, id, null, e.getMessage());
+      auditReenrollFailure(
+          context, principal, resolveTenantIdFromEnrollment(id), id, null, e.getMessage());
       throw e;
     } catch (DataIntegrityViolationException e) {
       if (isDeletedSourceViolation(e)) {

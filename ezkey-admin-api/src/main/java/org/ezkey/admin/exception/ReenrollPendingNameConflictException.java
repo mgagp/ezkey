@@ -18,7 +18,10 @@ import java.io.Serial;
  *
  * <p>This check is not atomic. A concurrent plain create, or a re-enrollment of a different source,
  * can still leave two invitations. The unique VERIFIED name refuses the second verify, so the
- * system stays fail-closed. An advisory lock on (integration, name) is deferred (#1788).
+ * system stays fail-closed. An advisory lock on (integration, name) stays in Later until a count of
+ * {@code enrollment/reenroll-pending-name-conflict} 409s plus {@code enrollment_verify_failed} rows
+ * whose detail says a VERIFIED enrollment already exists shows the best-effort check is not enough
+ * (#1788).
  *
  * <p>The API answers 409 with problem type {@code
  * https://ezkey.io/problems/enrollment/reenroll-pending-name-conflict} and {@code

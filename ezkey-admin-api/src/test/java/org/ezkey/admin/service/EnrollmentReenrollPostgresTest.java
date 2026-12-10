@@ -12,6 +12,8 @@ package org.ezkey.admin.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -20,8 +22,12 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.zaxxer.hikari.HikariDataSource;
 import com.zaxxer.hikari.HikariPoolMXBean;
+import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.HttpServletRequest;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -34,15 +40,21 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
+import org.ezkey.admin.controller.EnrollmentController;
 import org.ezkey.admin.exception.ReenrollPendingNameConflictException;
 import org.ezkey.admin.exception.ReenrollReplacementPendingException;
+import org.ezkey.admin.security.AccessControlService;
 import org.ezkey.admin.security.AdminPrincipal;
+import org.ezkey.audit.domain.entity.AuditLog;
+import org.ezkey.audit.service.AuditLogService;
+import org.ezkey.audit.support.AuditEntityFkResolver;
 import org.ezkey.config.EnrollmentProperties;
 import org.ezkey.config.EzkeyCoreProperties;
 import org.ezkey.enrollment.domain.EnrollmentStatus;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
 import org.ezkey.enrollment.dto.EnrollmentReenrollRequestDto;
+import org.ezkey.enrollment.mapper.EnrollmentAdminMapper;
 import org.ezkey.enrollment.service.EnrollmentBindService;
 import org.ezkey.enrollment.service.EnrollmentService;
 import org.ezkey.enrollment.service.EnrollmentVerifyService;
@@ -70,9 +82,13 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -113,6 +129,10 @@ class EnrollmentReenrollPostgresTest {
   @Autowired private IntegrationRepository integrationRepository;
   @Autowired private DataSource dataSource;
   @Autowired private PlatformTransactionManager transactionManager;
+  @Autowired private EntityManager entityManager;
+  @Autowired private EnrollmentController controller;
+  @Autowired private AuditLogService auditLogService;
+  @Autowired private AccessControlService accessControlService;
 
   private final AdminPrincipal principal = new AdminPrincipal(9, AdminType.TENANT_ADMIN, 3, null);
   private final EnrollmentExceptionHandler handler = new EnrollmentExceptionHandler();
@@ -234,6 +254,70 @@ class EnrollmentReenrollPostgresTest {
                 source.getEnrollmentId(), OffsetDateTime.now()))
         .isPresent();
     assertPoolIdle();
+  }
+
+  @Test
+  @DisplayName("The success audit runs after commit: no transaction, and the new row is visible")
+  void successAuditSeesNoTransactionAndTheCommittedRow() {
+    Enrollment source = save("Ada phone", EnrollmentStatus.REVOKED, false, null, null);
+    when(accessControlService.canAccessEnrollment(any(), any())).thenReturn(true);
+    doAnswer(
+            invocation -> {
+              assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+              AuditLog audit = invocation.getArgument(0);
+              assertThat(audit.getEnrollmentId()).isNotNull();
+              try (Connection connection = dataSource.getConnection();
+                  PreparedStatement statement =
+                      connection.prepareStatement(
+                          "SELECT enrollment_status FROM ezkey_enrollment WHERE enrollment_id ="
+                              + " ?")) {
+                statement.setInt(1, audit.getEnrollmentId());
+                try (ResultSet rows = statement.executeQuery()) {
+                  assertThat(rows.next()).as("new enrollment committed before the audit").isTrue();
+                  assertThat(rows.getString(1)).isEqualTo("CREATED");
+                }
+              }
+              return null;
+            })
+        .when(auditLogService)
+        .log(any());
+    SecurityContextHolder.getContext()
+        .setAuthentication(new UsernamePasswordAuthenticationToken(principal, null));
+    HttpServletRequest http = mock(HttpServletRequest.class);
+    when(http.getRemoteAddr()).thenReturn("127.0.0.1");
+    when(http.getHeader("User-Agent")).thenReturn("test-agent");
+    try {
+      var response = controller.reenroll(source.getEnrollmentId(), request("Ada phone"), http);
+      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    } finally {
+      SecurityContextHolder.clearContext();
+    }
+  }
+
+  @Test
+  @DisplayName("A row loaded earlier is re-read under the lock, so a committed REVOKED is 201")
+  void reenrollUsesTheCommittedStatusWhenTheRowWasLoadedEarlier() {
+    Enrollment source = save("Ada phone", EnrollmentStatus.CREATED, false, null, null);
+    Integer sourceId = source.getEnrollmentId();
+    TransactionTemplate template = new TransactionTemplate(transactionManager);
+    EnrollmentReenrollResult result =
+        template.execute(status -> {
+          assertThat(entityManager.find(Enrollment.class, sourceId).getStatus())
+              .isEqualTo(EnrollmentStatus.CREATED);
+          try (Connection connection = dataSource.getConnection();
+              Statement statement = connection.createStatement()) {
+            connection.setAutoCommit(true);
+            statement.executeUpdate(
+                "UPDATE ezkey_enrollment SET enrollment_status = 'REVOKED' WHERE enrollment_id = "
+                    + sourceId);
+          } catch (SQLException exception) {
+            throw new IllegalStateException(exception);
+          }
+          return service.reenroll(sourceId, request("Ada phone"), principal);
+        });
+    assertThat(result).isNotNull();
+    assertThat(result.response().getEnrollmentId()).isNotNull();
+    assertThat(result.response().getEnrollmentId()).isNotEqualTo(sourceId);
   }
 
   @Test
@@ -386,6 +470,40 @@ class EnrollmentReenrollPostgresTest {
       when(repository.findByEnrollmentId(org.mockito.ArgumentMatchers.any()))
           .thenReturn(Optional.empty());
       return repository;
+    }
+
+    @Bean
+    AuditLogService auditLogService() {
+      return mock(AuditLogService.class);
+    }
+
+    @Bean
+    AccessControlService accessControlService() {
+      return mock(AccessControlService.class);
+    }
+
+    @Bean
+    EnrollmentController enrollmentController(
+        EnrollmentReenrollService enrollmentReenrollService,
+        EnrollmentRepository enrollmentRepository,
+        IntegrationRepository integrationRepository,
+        EzkeyAdminRepository adminRepository,
+        AuditLogService auditLogService,
+        AccessControlService accessControlService) {
+      return new EnrollmentController(
+          mock(EnrollmentService.class),
+          mock(EnrollmentAdminMapper.class),
+          auditLogService,
+          mock(QrCodeGeneratorService.class),
+          mock(QrCodePayloadService.class),
+          accessControlService,
+          enrollmentRepository,
+          integrationRepository,
+          adminRepository,
+          mock(EnrollmentRevocationService.class),
+          mock(EnrollmentUpdateService.class),
+          new AuditEntityFkResolver(integrationRepository, enrollmentRepository),
+          enrollmentReenrollService);
     }
 
     @Bean

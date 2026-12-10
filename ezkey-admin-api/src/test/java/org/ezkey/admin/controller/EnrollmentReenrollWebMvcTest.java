@@ -182,15 +182,35 @@ class EnrollmentReenrollWebMvcTest {
   }
 
   @Test
-  @DisplayName("T9: domain errors stay 404, 409 and 403")
+  @DisplayName("T9: domain errors stay 404, 409 and 403 with their problem types")
   void domainErrorsAreNotInternal() throws Exception {
     when(accessControlService.canAccessEnrollment(any(), any())).thenReturn(true);
-    expectStatus(new ResourceNotFoundException("Enrollment", 41), 404);
-    expectStatus(new ReenrollSourceNotRevokedException("not revoked"), 409);
-    expectStatus(new ReenrollReplacementPendingException(88, "pending"), 409);
-    expectStatus(new ReenrollPendingNameConflictException(77, "name"), 409);
-    expectStatus(new EnrollmentLinkedAsAdminException("linked"), 409);
-    expectStatus(new SystemIntegrationEnrollmentCreationException("system"), 403);
+    expectProblem(new ResourceNotFoundException("Enrollment", 41), 404, NOT_FOUND, null);
+    expectProblem(
+        new ReenrollSourceNotRevokedException("not revoked"),
+        409,
+        "https://ezkey.io/problems/enrollment/reenroll-source-not-revoked",
+        null);
+    expectProblem(
+        new ReenrollReplacementPendingException(88, "pending"),
+        409,
+        "https://ezkey.io/problems/enrollment/reenroll-replacement-pending",
+        88);
+    expectProblem(
+        new ReenrollPendingNameConflictException(77, "name"),
+        409,
+        "https://ezkey.io/problems/enrollment/reenroll-pending-name-conflict",
+        77);
+    expectProblem(
+        new EnrollmentLinkedAsAdminException("linked"),
+        409,
+        "https://ezkey.io/problems/enrollment/cannot-delete-linked-as-admin",
+        null);
+    expectProblem(
+        new SystemIntegrationEnrollmentCreationException("system"),
+        403,
+        "https://ezkey.io/problems/enrollment/system-integration-create-not-allowed",
+        null);
   }
 
   @Test
@@ -260,15 +280,24 @@ class EnrollmentReenrollWebMvcTest {
     verifyNoInteractions(enrollmentQrDeliveryService);
   }
 
-  private void expectStatus(RuntimeException exception, int status) throws Exception {
+  private void expectProblem(
+      RuntimeException exception, int status, String type, Integer existingEnrollmentId)
+      throws Exception {
     doThrow(exception).when(enrollmentReenrollService).reenroll(any(), any(), any());
-    mockMvc
-        .perform(
-            post("/api/v1/enrollments/41/reenroll")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(validBody())
-                .with(tenantAdmin()))
-        .andExpect(status().is(status));
+    var result =
+        mockMvc
+            .perform(
+                post("/api/v1/enrollments/41/reenroll")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(validBody())
+                    .with(tenantAdmin()))
+            .andExpect(status().is(status))
+            .andExpect(jsonPath("$.type").value(type));
+    if (existingEnrollmentId == null) {
+      result.andExpect(jsonPath("$.parameters").doesNotExist());
+    } else {
+      result.andExpect(jsonPath("$.parameters.existingEnrollmentId").value(existingEnrollmentId));
+    }
   }
 
   private String bodyOf(int id) throws Exception {
@@ -296,6 +325,7 @@ class EnrollmentReenrollWebMvcTest {
         "\"line\\u2028break\"",
         "\"zero\\u200Bwidth1\"",
         "\"bidi\\u202Aover1\"",
+        "\"tag" + new String(Character.toChars(0xE0041)) + "xxxxx\"",
         "\"" + "a".repeat(501) + "\"");
   }
 

@@ -19,6 +19,7 @@ import static org.mockito.Mockito.when;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.sql.SQLException;
+import java.util.Optional;
 import org.ezkey.admin.constants.AdminAuditConstants;
 import org.ezkey.admin.exception.ReenrollSourceNotRevokedException;
 import org.ezkey.admin.security.AccessControlService;
@@ -35,12 +36,16 @@ import org.ezkey.audit.domain.entity.AuditLog;
 import org.ezkey.audit.service.AuditLogService;
 import org.ezkey.audit.support.AuditEntityFkResolver;
 import org.ezkey.enrollment.domain.EnrollmentCreateResponse;
+import org.ezkey.enrollment.domain.EnrollmentStatus;
+import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
 import org.ezkey.enrollment.dto.EnrollmentCreateResponseDto;
 import org.ezkey.enrollment.dto.EnrollmentReenrollRequestDto;
 import org.ezkey.enrollment.mapper.EnrollmentAdminMapper;
 import org.ezkey.exception.ResourceNotFoundException;
 import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminType;
+import org.ezkey.integration.domain.entity.Integration;
+import org.ezkey.integration.domain.entity.Tenant;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
 import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -151,6 +156,7 @@ class EnrollmentReenrollAuditTest {
         .thenReturn(true);
     when(enrollmentReenrollService.reenroll(any(), any(), any()))
         .thenThrow(new ReenrollSourceNotRevokedException("not revoked"));
+    stubVisibleSourceTenant(3);
 
     assertThatThrownBy(() -> controller.reenroll(41, request(), httpRequest))
         .isInstanceOf(ReenrollSourceNotRevokedException.class);
@@ -159,6 +165,7 @@ class EnrollmentReenrollAuditTest {
     assertThat(audit.getEventAction()).isEqualTo(AdminAuditConstants.ENROLLMENT_REENROLL_FAILED);
     assertThat(audit.getEventStatus()).isEqualTo(EventStatus.FAILURE);
     assertThat(audit.getEnrollmentId()).isEqualTo(41);
+    assertThat(audit.getTenantId()).isEqualTo(3);
   }
 
   @Test
@@ -173,6 +180,7 @@ class EnrollmentReenrollAuditTest {
     AuditLog audit = capturedAudit();
     assertThat(audit.getEventAction()).isEqualTo(AdminAuditConstants.ENROLLMENT_REENROLL_FAILED);
     assertThat(audit.getEnrollmentId()).isNull();
+    assertThat(audit.getTenantId()).isNull();
     verify(enrollmentReenrollService, org.mockito.Mockito.never()).reenroll(any(), any(), any());
   }
 
@@ -203,6 +211,20 @@ class EnrollmentReenrollAuditTest {
     when(enrollmentReenrollService.reenroll(any(), any(), any())).thenThrow(violation);
 
     assertThatThrownBy(() -> controller.reenroll(41, request(), httpRequest)).isSameAs(violation);
+  }
+
+  private void stubVisibleSourceTenant(int tenantId) {
+    Enrollment source = new Enrollment();
+    source.setEnrollmentId(41);
+    source.setIntegrationId(7);
+    source.setStatus(EnrollmentStatus.REVOKED);
+    when(enrollmentRepository.findById(41)).thenReturn(Optional.of(source));
+    Tenant tenant = new Tenant("Acme", "tests");
+    tenant.setTenantId(tenantId);
+    Integration integration = new Integration();
+    integration.setId(7);
+    integration.setTenant(tenant);
+    when(integrationRepository.findById(7)).thenReturn(Optional.of(integration));
   }
 
   private AuditLog capturedAudit() {

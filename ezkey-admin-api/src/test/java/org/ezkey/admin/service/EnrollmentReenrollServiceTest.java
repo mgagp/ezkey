@@ -21,6 +21,7 @@ import static org.mockito.Mockito.when;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import jakarta.persistence.EntityManager;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -71,6 +72,7 @@ class EnrollmentReenrollServiceTest {
   @Mock private IntegrationRepository integrationRepository;
   @Mock private EzkeyAdminRepository adminRepository;
   @Mock private EnrollmentService enrollmentService;
+  @Mock private EntityManager entityManager;
 
   private EnrollmentReenrollService service;
   private AdminPrincipal principal;
@@ -79,7 +81,11 @@ class EnrollmentReenrollServiceTest {
   void setUp() {
     service =
         new EnrollmentReenrollService(
-            enrollmentRepository, integrationRepository, adminRepository, enrollmentService);
+            enrollmentRepository,
+            integrationRepository,
+            adminRepository,
+            enrollmentService,
+            entityManager);
     principal = new AdminPrincipal(9, EzkeyAdmin.AdminType.TENANT_ADMIN, 3, null);
   }
 

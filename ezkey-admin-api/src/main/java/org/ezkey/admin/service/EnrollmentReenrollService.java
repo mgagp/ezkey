@@ -10,6 +10,7 @@
 
 package org.ezkey.admin.service;
 
+import jakarta.persistence.EntityManager;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import org.ezkey.admin.exception.EnrollmentLinkedAsAdminException;
@@ -58,6 +59,7 @@ public class EnrollmentReenrollService {
   private final IntegrationRepository integrationRepository;
   private final EzkeyAdminRepository adminRepository;
   private final EnrollmentService enrollmentService;
+  private final EntityManager entityManager;
 
   /**
    * Creates the service.
@@ -66,16 +68,19 @@ public class EnrollmentReenrollService {
    * @param integrationRepository integration lookup for the system-integration guard
    * @param adminRepository administrator lookup for the admin-linked guard
    * @param enrollmentService enrollment creation, joined to this transaction
+   * @param entityManager persistence context, used to re-read a row the caller already loaded
    */
   public EnrollmentReenrollService(
       EnrollmentRepository enrollmentRepository,
       IntegrationRepository integrationRepository,
       EzkeyAdminRepository adminRepository,
-      EnrollmentService enrollmentService) {
+      EnrollmentService enrollmentService,
+      EntityManager entityManager) {
     this.enrollmentRepository = enrollmentRepository;
     this.integrationRepository = integrationRepository;
     this.adminRepository = adminRepository;
     this.enrollmentService = enrollmentService;
+    this.entityManager = entityManager;
   }
 
   /**
@@ -83,7 +88,9 @@ public class EnrollmentReenrollService {
    *
    * <p>The caller has already checked {@code canAccessEnrollment}. This method re-reads the source
    * under the row lock and refuses anything that is not a revoked, non-system, non-admin enrollment
-   * without a live replacement.
+   * without a live replacement. The status is the committed value: when this persistence context
+   * already holds the row, {@link EntityManager#refresh} reloads it after the lock so an earlier
+   * read cannot keep a stale status (#1793 tracks the same pattern on other paths).
    *
    * @param sourceId the revoked enrollment
    * @param request edited identity fields and the mandatory reason (the reason is audited by the
@@ -106,6 +113,9 @@ public class EnrollmentReenrollService {
         enrollmentRepository
             .findAndLockById(sourceId)
             .orElseThrow(() -> new ResourceNotFoundException("Enrollment", sourceId));
+    if (entityManager.contains(source)) {
+      entityManager.refresh(source);
+    }
 
     Integration integration =
         integrationRepository
