@@ -76,6 +76,21 @@ Repo-is-memory decisions (one line + reason):
   leaves the open stock growing; security/crypto fixes need a security review, behavior changes
   need Marc's go, no deploy (Marc 2026-10-19). A 2026-11-13 proposal to also cover Scorecard
   and Dependabot as one grouped issue per rule was **not adopted**. Monday 10:15 stays CodeQL.
+- **Vulnerability register is the inventory** —
+  [`vulnerability-register.yaml`](vulnerability-register.yaml) is the only list of alert groups,
+  deadlines and triggers. The Dependabot README no longer keeps a second waiting table (it had
+  drifted: mobile `tar` still said "waiting" after node-gyp 13.2.0). Reason: one owner per fact
+  (2026-12-10, #1770).
+- **Weekday vulnerability recheck** — [`vuln-recheck.yml`](../../../.github/workflows/vuln-recheck.yml)
+  at 17:14 UTC on weekdays polls registries with no secret and compares Dependabot alerts only
+  when `VULN_RECHECK_TOKEN` is set. The clock stays clear of Dependabot at 09:14 ET and of
+  code-scanning on Monday at 10:15 ET. Reason: new medium alerts were seen only on Mondays
+  (2026-12-10, #1770).
+- **Scorecard #218 won't-fix stays a proposal** — the recheck prints `BLOCKING GHSA: n / total`
+  and a positive count is informational. A won't-fix still needs the owner's go. A new GHSA, or
+  a GHSA in a shipped artifact, reopens the question. Reason: a rollup dismissal would hide a
+  GHSA that is still open without a recorded deadline, dismissed without a revisit date, or
+  present in a shipped artifact (2026-12-10, #1770).
 - **Doctors biweekly Java → mobile → React** — one surface per window keeps HITL cheap; campaign
   notes only when new P1/P2 appear.
 - **Quality-gate Wednesday 19:00 ET** — weekly full-suite signal without weekday merge noise;
@@ -91,8 +106,8 @@ Repo-is-memory decisions (one line + reason):
   proof the stack is current; strict monitor feeds the Mobile RN pulse.
 - **Admin UI advisory pulse on Monday full** — `npm audit --json` in `ezkey-admin-ui/`, reduced to
   distinct GHSA. An empty Dependabot PR queue is not proof the lockfile is free of advisories.
-  `package-lock.json` and `yarn.lock` for the same GHSA count once. A row already waiting on
-  upstream, with its fallback date still ahead, stays waiting (Marc 2026-11-13).
+  `package-lock.json` and `yarn.lock` for the same GHSA count once. A GHSA already in the
+  vulnerability register, with its `next_recheck` still ahead, stays waiting (Marc 2026-11-13).
 - **Host OS weekly read-only check (hygiene pass)** — `os-patch-check.sh --target community` reports
   only when a newer dated AL2023 release has Important or Critical advisories (or the probe
   is `unknown`). Plain `dnf update` on the locked releasever is a no-op and hides those
@@ -113,7 +128,10 @@ Repo-is-memory decisions (one line + reason):
 |-----------|------------|---------|---------|--------|---------------------|------------|
 | **Dependabot curated** (skill [`.claude/skills/dependabot-curated`](../../../.claude/skills/dependabot-curated/SKILL.md); docs [`dependabot/`](dependabot/)) | `dependabot-curated` | Cloud agent / operator keyword | **Weekdays 09:14 ET** light; **Monday** full | Open Dependabot PRs + Java BOM + Mobile RN + Admin UI advisory pulses | **T1–T4**; Orval **O0–O3** (Admin UI ≠ mobile) | Weekday light: autonomous T1–T3 + O0/O1; Monday full HITL default; Marc on T4 / O3 / crypto majors |
 | **Mobile `deps:monitor --strict`** (`ezkey_mobile` `yarn deps:monitor --strict`) | `dependabot-curated` (Monday full) | Part of Monday full Mobile RN pulse | **Monday** with full pass | Actionable vs ecosystem-gated deferred | Feeds mobile lots (T1–T4 / Orval grid) | Same as Dependabot curated |
-| **Admin UI advisory pulse** (`ezkey-admin-ui` `npm audit --json`, reduced to distinct GHSA) | `dependabot-curated` (Monday full) | Part of Monday full | **Monday** with full pass | Distinct GHSA vs waiting-upstream table; duplicate lockfile manifests count once | A lot only when the GHSA is new or the fallback date is due | Same as Dependabot curated |
+| **Admin UI advisory pulse** (`ezkey-admin-ui` `npm audit --json`, reduced to distinct GHSA) | `dependabot-curated` (Monday full) | Part of Monday full | **Monday** with full pass | Distinct GHSA vs the vulnerability register; duplicate lockfile manifests count once | A lot only when the GHSA is new or the register date is due | Same as Dependabot curated |
+| **Dependabot alert pass** (open alerts vs [`vulnerability-register.yaml`](vulnerability-register.yaml)) | `dependabot-curated` | Weekday `vuln-recheck` when the token is set; Monday full dispositions every open alert | **Weekdays 17:14 UTC**; **Monday** full | An open alert missing from the register, including a new medium | Medium alerts are not held until Monday | Hygiene pass dispositions; Security review on a dismissal; owner go when the path is shipped or doubtful |
+| **Dismissed-alert check** (template `revisit` date, or a realized register trigger) | `dependabot-curated` and `vuln-recheck` | A comment dated `revisit YYYY-MM-DD`, or a published version that satisfies the trigger | **Weekdays 17:14 UTC**; **Monday** full | The date is due that UTC day, or the trigger is realized | `first_patched_version` moving from none to a version is not the signal | Hygiene pass updates the row or opens the fix. A new dismissal still uses the validated template |
+| **Upstream-wait recheck** ([`vuln-recheck.yml`](../../../.github/workflows/vuln-recheck.yml); `scripts/vuln-recheck.py`) | Hygiene pass | Schedule and `workflow_dispatch` | **Weekdays 17:14 UTC** | A `wait_upstream` trigger a published version already satisfies, or a `next_recheck` date that has arrived | Realized `fix_underway` is a note. Realized `wait_upstream`, `dismissed` or `not_used` is actionable. `BLOCKING GHSA: n / total` is informational | Owner creates `VULN_RECHECK_TOKEN` (Dependabot alerts: read) for the alert half. Job permission is `contents: read`. Owner go to dismiss Scorecard #218 |
 | **Dependabot opens PRs** ([`.github/dependabot.yml`](../../../.github/dependabot.yml)) | Dependabot app | Schedule | **Daily** Maven + npm; **weekly** Actions + pip (cooldown ~3d patch/minor, ~7d major) | New upgrade PRs | N/A (feeds curated) | None — curation owns merge |
 | **Maven dependency submission** ([`.github/workflows/maven-dependency-submission.yml`](../../../.github/workflows/maven-dependency-submission.yml)) | CI / Insights | Push to `main` (pom paths) + `workflow_dispatch` | On change | GitHub dependency graph | N/A | Maintainer: Automatic Dependency Submission stays **Disabled** |
 | **Code scanning triage + remediation** ([`code-scanning/`](code-scanning/); policy [`docs/SECURITY_POSTURE.md`](../../../docs/SECURITY_POSTURE.md)) | `code-scanning` | Hygiene pass proposes; security review executes; a cloud session opens fix PRs | **Monday 10:15 ET** full; **weekday light** for new high/critical | Open CodeQL alerts | Exposure-aware **SLAs** (critical/high deployed → 24h triage / 14d fix; medium 60d; low 180d; KEV 3d; dev tooling 30/60/180d). Remediates **≤3 real alerts/week** (severity first, then nearest deadline); **one fix PR per alert** via cloud agent | Security review decides/executes dismissals and reviews security/crypto fix PRs; **Marc** for high-impact dismissals and any behavior-change fix; **no deploy** |

@@ -1,0 +1,68 @@
+# Weekday recheck of the vulnerability register.
+#
+# Not part of ci-gate. contents: read only. No write steps.
+# Registry polling and due dates need no secret. Dependabot alert comparison
+# and Scorecard GHSA classification run only when the repository secret
+# VULN_RECHECK_TOKEN is set (fine-grained, Dependabot alerts: read).
+# GITHUB_TOKEN cannot read those alerts; this workflow does not pass it.
+#
+# BLOCKING GHSA: n / total is informational. The job fails when another
+# finding is actionable (a realized wait or a due date).
+# Schedule: 17:14 UTC weekdays, clear of the 09:14 ET Dependabot slot and
+# the Monday 10:15 ET code-scanning slot.
+name: Vulnerability recheck
+
+on:
+  schedule:
+    - cron: "14 17 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vuln-recheck
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  vuln-recheck:
+    name: vuln-recheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Self-test the recheck
+        run: python3 scripts/vuln-recheck.py --self-test
+
+      - name: Recheck the vulnerability register
+        env:
+          VULN_RECHECK_TOKEN: ${{ secrets.VULN_RECHECK_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set +e
+          python3 scripts/vuln-recheck.py --summary "$RUNNER_TEMP/vuln-recheck.txt"
+          code=$?
+          set -e
+          {
+            echo '## Vulnerability recheck'
+            echo
+            if [ -f "$RUNNER_TEMP/vuln-recheck.txt" ]; then
+              cat "$RUNNER_TEMP/vuln-recheck.txt"
+            else
+              echo 'The recheck exited before writing a report.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"

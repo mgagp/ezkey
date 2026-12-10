@@ -520,6 +520,15 @@ itself, or via `workflow_dispatch`. It uses **JDK 25** and installs the unpublis
 `checkstyle-config` reactor module first — the same bootstrap as the `backend` job — so
 resolution succeeds. It is **not** part of `ci-gate`.
 
+**Vulnerability recheck (not a PR check):** workflow
+[`.github/workflows/vuln-recheck.yml`](../.github/workflows/vuln-recheck.yml) runs weekdays at
+17:14 UTC and on `workflow_dispatch`. It is **not** part of `ci-gate`. Polling npm, Maven
+Central and RubyGems, and checking `next_recheck` dates, needs no secret. Comparing open
+Dependabot alerts with the register, and classifying the GHSAs Scorecard cites, run only when
+the repository secret `VULN_RECHECK_TOKEN` is set (fine-grained, Dependabot alerts: read).
+`GITHUB_TOKEN` cannot read those alerts. The job permission is `contents: read`. A positive
+`BLOCKING GHSA` count is informational. The job fails when another finding is actionable.
+
 Keep the repository **Dependency graph** setting **enabled**. When it is off, this workflow
 fails with `HttpError: The Dependency graph is disabled for this repository` (runs 38298454193
 and 38447903477, Oct 2026). GitHub’s **Automatic dependency submission** is a separate
