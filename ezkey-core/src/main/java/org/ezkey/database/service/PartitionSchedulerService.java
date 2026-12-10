@@ -302,20 +302,18 @@ public class PartitionSchedulerService {
       ensurePartitionHorizon();
       return;
     }
-    Optional<SimpleLock> acquired = tryLock(provider);
-    if (acquired == null) {
-      ensurePartitionHorizon();
-      return;
-    }
-    if (acquired.isEmpty()) {
-      logger.info("Skipping partition creation at startup; another instance holds {}", LOCK_NAME);
-      return;
-    }
-    SimpleLock held = acquired.get();
-    try {
-      ensurePartitionHorizon();
-    } finally {
-      held.unlock();
+    switch (tryLock(provider)) {
+      case Acquired(SimpleLock held) -> {
+        try {
+          ensurePartitionHorizon();
+        } finally {
+          held.unlock();
+        }
+      }
+      case HeldByOther() ->
+          logger.info(
+              "Skipping partition creation at startup; another instance holds {}", LOCK_NAME);
+      case StoreFailed() -> ensurePartitionHorizon();
     }
   }
 
@@ -536,22 +534,31 @@ public class PartitionSchedulerService {
   /**
    * Tries to take {@value #LOCK_NAME}.
    *
+   * <p>Three outcomes, and no null. An empty {@code Optional} from ShedLock means another instance
+   * holds the lock. A failure of the lock store is a different outcome: startup still creates the
+   * horizon, because the partition function already serializes nodes (#1656). Returning null from
+   * an {@code Optional} would let a later {@code orElse} treat a store outage as "someone else
+   * holds it" and skip the horizon.
+   *
    * @param provider ShedLock provider
-   * @return the lock when acquired, empty when another instance holds it, or null when the lock
-   *     store failed and the caller should run without a lock
+   * @return which of the three startup paths to take
    */
-  private Optional<SimpleLock> tryLock(LockProvider provider) {
+  private StartupLock tryLock(LockProvider provider) {
     LockConfiguration configuration =
         new LockConfiguration(Instant.now(), LOCK_NAME, LOCK_AT_MOST, Duration.ZERO);
     try {
-      return provider.lock(configuration);
+      Optional<SimpleLock> acquired = provider.lock(configuration);
+      if (acquired.isEmpty()) {
+        return new HeldByOther();
+      }
+      return new Acquired(acquired.get());
     } catch (Exception ex) { // CHECKSTYLE IGNORE IllegalCatch
       logger.error(
           "Could not acquire {} at startup; creating partitions without the ShedLock because the"
               + " function takes its own advisory lock (#1656)",
           LOCK_NAME,
           ex);
-      return null;
+      return new StoreFailed();
     }
   }
 
@@ -711,4 +718,19 @@ public class PartitionSchedulerService {
     }
     return name;
   }
+
+  /** Startup lock outcome. The held lock exists only when this instance acquired it. */
+  private sealed interface StartupLock permits Acquired, HeldByOther, StoreFailed {}
+
+  /** This instance holds {@code DB_PARTITION_CREATION}. */
+  private record Acquired(SimpleLock lock) implements StartupLock {}
+
+  /**
+   * Another instance holds the lock. Startup must not create partitions and must not record a
+   * failure.
+   */
+  private record HeldByOther() implements StartupLock {}
+
+  /** The lock store threw. Startup still creates the horizon. */
+  private record StoreFailed() implements StartupLock {}
 }
