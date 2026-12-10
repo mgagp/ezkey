@@ -297,6 +297,44 @@ class EnrollmentsApi extends runtime.BaseAPI {
         await this.reactivateRaw(requestParameters, initOverrides);
     }
     /**
+     * Creates a new invitation from a REVOKED enrollment. The integration is taken from the source. The reason is mandatory and recorded on the audit row. The new enrollment does not reuse the source proof token, key pair or challenge, and no QR is sent.
+     * Re-enroll from a revoked enrollment
+     */
+    async reenrollRaw(requestParameters, initOverrides) {
+        if (requestParameters['id'] == null) {
+            throw new runtime.RequiredError('id', 'Required parameter "id" was null or undefined when calling reenroll().');
+        }
+        if (requestParameters['enrollmentReenrollRequestDto'] == null) {
+            throw new runtime.RequiredError('enrollmentReenrollRequestDto', 'Required parameter "enrollmentReenrollRequestDto" was null or undefined when calling reenroll().');
+        }
+        const queryParameters = {};
+        const headerParameters = {};
+        headerParameters['Content-Type'] = 'application/json';
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("bearerAuth", []);
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/v1/enrollments/{id}/reenroll`.replace(`{${"id"}}`, encodeURIComponent(String(requestParameters['id']))),
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: requestParameters['enrollmentReenrollRequestDto'],
+        }, initOverrides);
+        return new runtime.JSONApiResponse(response);
+    }
+    /**
+     * Creates a new invitation from a REVOKED enrollment. The integration is taken from the source. The reason is mandatory and recorded on the audit row. The new enrollment does not reuse the source proof token, key pair or challenge, and no QR is sent.
+     * Re-enroll from a revoked enrollment
+     */
+    async reenroll(requestParameters, initOverrides) {
+        const response = await this.reenrollRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+    /**
      * Irrevocably revokes an enrollment. Sets status to REVOKED and active=false. If the enrollment belongs to an admin, their active bearer tokens are immediately invalidated. Self-revocation is not allowed.
      * Permanently revoke an enrollment
      */

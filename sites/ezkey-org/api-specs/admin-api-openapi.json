@@ -1280,6 +1280,94 @@
         }
       }
     },
+    "/api/v1/enrollments/{id}/reenroll": {
+      "post": {
+        "tags": [
+          "Enrollments"
+        ],
+        "summary": "Re-enroll from a revoked enrollment",
+        "description": "Creates a new invitation from a REVOKED enrollment. The integration is taken from the source. The reason is mandatory and recorded on the audit row. The new enrollment does not reuse the source proof token, key pair or challenge, and no QR is sent.",
+        "operationId": "reenroll",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Revoked enrollment to replace",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "example": 41
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollmentReenrollRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "New enrollment created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentCreateResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid reason or identity fields (https://ezkey.io/problems/admin/validation-failed)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentCreateResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Source belongs to the system integration (https://ezkey.io/problems/enrollment/system-integration-create-not-allowed)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentCreateResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Enrollment not found or not visible to this admin (https://ezkey.io/problems/admin/resource-not-found)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentCreateResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Source is not REVOKED (https://ezkey.io/problems/enrollment/reenroll-source-not-revoked), is linked to an administrator (https://ezkey.io/problems/enrollment/cannot-delete-linked-as-admin), already has a live replacement (https://ezkey.io/problems/enrollment/reenroll-replacement-pending), a pending invitation holds the name (https://ezkey.io/problems/enrollment/reenroll-pending-name-conflict), or a VERIFIED enrollment holds the name (https://ezkey.io/problems/enrollment/active-verified-enrollment-exists or deactivated-enrollment-holds-name)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentCreateResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          }
+        }
+      }
+    },
     "/api/v1/enrollments/{id}/reactivate": {
       "post": {
         "tags": [
@@ -7574,6 +7662,49 @@
           }
         }
       },
+      "EnrollmentReenrollRequestDto": {
+        "type": "object",
+        "description": "Request body for re-enrolling from a revoked enrollment",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Human-readable name for the new enrollment",
+            "example": "Ada's phone",
+            "maxLength": 64,
+            "minLength": 1
+          },
+          "contactEmail": {
+            "type": "string",
+            "description": "Optional contact email for the end-user"
+          },
+          "contactPhoneNumber": {
+            "type": "string",
+            "description": "Optional contact phone number for the end-user"
+          },
+          "userIdentifier": {
+            "type": "string",
+            "description": "Optional user identifier from the integrating application",
+            "maxLength": 255,
+            "minLength": 0
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Optional invitation expiry (UTC instant). Omit to use ezkey.enrollment.pending-expiration-days."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why this person is being re-enrolled. Required for the audit log. 10 to 500 characters after trim.",
+            "example": "New phone after a loss",
+            "maxLength": 500,
+            "minLength": 10
+          }
+        },
+        "required": [
+          "name",
+          "reason"
+        ]
+      },
       "QrDeliveryRequestDto": {
         "type": "object",
         "properties": {
@@ -9202,6 +9333,15 @@
               "null"
             ],
             "description": "Enrollment code: the exact JSON the enrollment QR code holds ({enrollmentProofToken, authUrl}), for an authenticator that cannot scan. Set only on detail responses (GET and PATCH by ID), while the proof token is returned and ezkey.qr.auth-base-url is configured; null otherwise. It never contains the challenge code (#1494)"
+          },
+          "replacesEnrollmentId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Source enrollment this row replaces, when it was created by re-enrollment from a revoked record. Null for a plain create, and null after the source is deleted. Only the server sets it (#1788).",
+            "example": 41
           }
         }
       },

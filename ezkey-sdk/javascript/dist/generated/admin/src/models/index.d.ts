@@ -2710,6 +2710,49 @@ export interface EnrollmentCreateResponseDto {
     expiresAt?: string;
 }
 /**
+ * Request body for re-enrolling from a revoked enrollment
+ * @export
+ * @interface EnrollmentReenrollRequestDto
+ */
+export interface EnrollmentReenrollRequestDto {
+    /**
+     * Human-readable name for the new enrollment
+     * @type {string}
+     * @memberof EnrollmentReenrollRequestDto
+     */
+    name: string;
+    /**
+     * Optional contact email for the end-user
+     * @type {string}
+     * @memberof EnrollmentReenrollRequestDto
+     */
+    contactEmail?: string;
+    /**
+     * Optional contact phone number for the end-user
+     * @type {string}
+     * @memberof EnrollmentReenrollRequestDto
+     */
+    contactPhoneNumber?: string;
+    /**
+     * Optional user identifier from the integrating application
+     * @type {string}
+     * @memberof EnrollmentReenrollRequestDto
+     */
+    userIdentifier?: string;
+    /**
+     * Optional invitation expiry (UTC instant). Omit to use ezkey.enrollment.pending-expiration-days.
+     * @type {string}
+     * @memberof EnrollmentReenrollRequestDto
+     */
+    expiresAt?: string;
+    /**
+     * Why this person is being re-enrolled. Required for the audit log. 10 to 500 characters after trim.
+     * @type {string}
+     * @memberof EnrollmentReenrollRequestDto
+     */
+    reason: string;
+}
+/**
  *
  * @export
  * @interface EnrollmentResetRequestDto
@@ -2969,6 +3012,12 @@ export interface EnrollmentResponseDto {
      * @memberof EnrollmentResponseDto
      */
     enrollmentCode?: string | null;
+    /**
+     * Source enrollment this row replaces, when it was created by re-enrollment from a revoked record. Null for a plain create, and null after the source is deleted. Only the server sets it (#1788).
+     * @type {number}
+     * @memberof EnrollmentResponseDto
+     */
+    replacesEnrollmentId?: number | null;
 }
 /**
  * @export

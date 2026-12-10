@@ -18,7 +18,7 @@ import { useDemoModeSession } from '@/context/use-demo-mode-session';
 import { useToast } from '@/context/use-toast';
 import { useIntegrations } from '@/hooks/use-integrations';
 import { orvalPagedBody } from '@/hooks/use-paginated-orval';
-import { ApiError, fetchApi } from '@/lib/api-client';
+import { ApiError } from '@/lib/api-client';
 import { getTranslatedApiError, parseProblemParameters } from '@/lib/api-error-i18n';
 import { enrollmentDemoPresets, isDemoMode } from '@/lib/demo-mode';
 import {
@@ -31,7 +31,7 @@ import {
 } from '@/lib/enrollment-identity';
 import { reenrollInitialValues, type ReenrollSource } from '@/lib/enrollment-reenroll';
 import { isPhoneNumberInputValid, normalizePhoneNumberInput } from '@/lib/phone-number';
-import { create1, search1, useCapability } from '@/generated/admin-api/enrollments/enrollments';
+import { create1, reenroll as reenrollEnrollment, search1, useCapability } from '@/generated/admin-api/enrollments/enrollments';
 import type {
   EnrollmentCreateRequestDto,
   EnrollmentCreateResponseDto,
@@ -218,17 +218,15 @@ export function EnrollmentCreateDialog({
   const createMutation = useMutation({
     mutationFn: async (payload: EnrollmentCreateRequestDto & { reason?: string }) => {
       if (reenroll && source) {
-        return fetchApi<EnrollmentCreateResponseDto>(`/api/v1/enrollments/${source.enrollmentId}/reenroll`, {
-          method: 'POST',
-          body: JSON.stringify({
-            name: payload.name,
-            contactEmail: payload.contactEmail,
-            contactPhoneNumber: payload.contactPhoneNumber,
-            userIdentifier: payload.userIdentifier,
-            expiresAt: payload.expiresAt,
-            reason: payload.reason,
-          }),
+        const res = await reenrollEnrollment(source.enrollmentId, {
+          name: payload.name,
+          reason: payload.reason ?? '',
+          ...(payload.contactEmail ? { contactEmail: payload.contactEmail } : {}),
+          ...(payload.contactPhoneNumber ? { contactPhoneNumber: payload.contactPhoneNumber } : {}),
+          ...(payload.userIdentifier ? { userIdentifier: payload.userIdentifier } : {}),
+          ...(payload.expiresAt ? { expiresAt: payload.expiresAt } : {}),
         });
+        return res as unknown as EnrollmentCreateResponseDto;
       }
       const res = await create1(payload);
       return res as unknown as EnrollmentCreateResponseDto;

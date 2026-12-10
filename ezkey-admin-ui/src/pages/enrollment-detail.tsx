@@ -385,9 +385,7 @@ export default function EnrollmentDetailPage() {
     isNaN(enrollmentId) ? 0 : enrollmentId,
     { query: { enabled: !isNaN(enrollmentId) } },
   );
-  const replacesEnrollmentId =
-    (enrollment as (EnrollmentResponseDto & { replacesEnrollmentId?: number | null }) | undefined)
-      ?.replacesEnrollmentId ?? null;
+  const replacesEnrollmentId = enrollment?.replacesEnrollmentId ?? null;
   const { data: replacedSource } = useGetById<EnrollmentResponseDto>(replacesEnrollmentId ?? 0, {
     query: { enabled: replacesEnrollmentId != null },
   });

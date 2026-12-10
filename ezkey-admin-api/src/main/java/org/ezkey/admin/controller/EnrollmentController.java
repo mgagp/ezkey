@@ -643,19 +643,34 @@ public class EnrollmentController {
   @ApiResponses(
       value = {
         @ApiResponse(responseCode = "201", description = "New enrollment created"),
-        @ApiResponse(responseCode = "400", description = "Invalid reason or identity fields"),
+        @ApiResponse(
+            responseCode = "400",
+            description =
+                "Invalid reason or identity fields (https://ezkey.io/problems/admin/validation-failed)"),
         @ApiResponse(
             responseCode = "403",
-            description = "Source belongs to the system integration"),
+            description =
+                "Source belongs to the system integration"
+                    + " (https://ezkey.io/problems/enrollment/system-integration-create-not-allowed)"),
         @ApiResponse(
             responseCode = "404",
-            description = "Enrollment not found or not visible to this admin"),
+            description =
+                "Enrollment not found or not visible to this admin"
+                    + " (https://ezkey.io/problems/admin/resource-not-found)"),
         @ApiResponse(
             responseCode = "409",
             description =
-                "Source is not REVOKED, is linked to an administrator, already has a live"
-                    + " replacement, or the name is held by a verified enrollment or a pending"
-                    + " invitation")
+                "Source is not REVOKED"
+                    + " (https://ezkey.io/problems/enrollment/reenroll-source-not-revoked), is linked"
+                    + " to an administrator"
+                    + " (https://ezkey.io/problems/enrollment/cannot-delete-linked-as-admin), already"
+                    + " has a live replacement"
+                    + " (https://ezkey.io/problems/enrollment/reenroll-replacement-pending), a pending"
+                    + " invitation holds the name"
+                    + " (https://ezkey.io/problems/enrollment/reenroll-pending-name-conflict), or a"
+                    + " VERIFIED enrollment holds the name"
+                    + " (https://ezkey.io/problems/enrollment/active-verified-enrollment-exists or"
+                    + " deactivated-enrollment-holds-name)")
       })
   @PreAuthorize("hasRole('ADMIN')")
   @PostMapping("/{id}/reenroll")

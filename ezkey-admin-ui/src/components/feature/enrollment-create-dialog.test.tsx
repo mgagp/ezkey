@@ -14,7 +14,7 @@ import { canReenroll, reenrollInitialValues, type ReenrollSource } from '@/lib/e
 import { EnrollmentCreateDialog } from './enrollment-create-dialog';
 
 const create1 = vi.fn();
-const fetchApi = vi.fn();
+const reenroll = vi.fn();
 
 vi.mock('@/hooks/use-integrations', () => ({
   useIntegrations: () => ({
@@ -38,13 +38,10 @@ vi.mock('@/lib/demo-mode', () => ({
 }));
 vi.mock('@/generated/admin-api/enrollments/enrollments', () => ({
   create1: (...args: unknown[]) => create1(...args),
+  reenroll: (...args: unknown[]) => reenroll(...args),
   search1: () => Promise.resolve({ content: [] }),
   useCapability: () => ({ data: { available: false } }),
 }));
-vi.mock('@/lib/api-client', async () => {
-  const actual = await vi.importActual<typeof import('@/lib/api-client')>('@/lib/api-client');
-  return { ...actual, fetchApi: (...args: unknown[]) => fetchApi(...args) };
-});
 
 const source: ReenrollSource = {
   enrollmentId: 41,
@@ -86,7 +83,7 @@ describe('re-enroll dialog (#1788)', () => {
   afterEach(() => {
     cleanup();
     create1.mockReset();
-    fetchApi.mockReset();
+    reenroll.mockReset();
   });
 
   it('canReenroll is true only for a revoked non-system enrollment', () => {
@@ -162,7 +159,7 @@ describe('re-enroll dialog (#1788)', () => {
     });
     expect(payload).not.toHaveProperty('replacesEnrollmentId');
     expect(payload).not.toHaveProperty('reason');
-    expect(fetchApi).not.toHaveBeenCalled();
+    expect(reenroll).not.toHaveBeenCalled();
   });
 
   it('U7: a 409 keeps the dialog and fields; a 404 closes it', async () => {
@@ -173,10 +170,10 @@ describe('re-enroll dialog (#1788)', () => {
       type: 'https://ezkey.io/problems/enrollment/reenroll-replacement-pending',
       parameters: { existingEnrollmentId: 88 },
     };
-    fetchApi.mockRejectedValueOnce(new ApiError(409, problem, 'conflict', problem));
+    reenroll.mockRejectedValueOnce(new ApiError(409, problem, 'conflict', problem));
     fireEvent.click(screen.getByRole('button', { name: 'Re-enroll' }));
-    await waitFor(() => expect(fetchApi).toHaveBeenCalled());
-    const body = JSON.parse(String((fetchApi.mock.calls[0][1] as { body: string }).body)) as Record<string, unknown>;
+    await waitFor(() => expect(reenroll).toHaveBeenCalled());
+    const body = reenroll.mock.calls[0][1] as Record<string, unknown>;
     expect(body).not.toHaveProperty('integrationId');
     expect(body).toMatchObject({ name: 'Ada phone', reason: 'New phone after a loss' });
     expect(body).not.toHaveProperty('expiresAt');
