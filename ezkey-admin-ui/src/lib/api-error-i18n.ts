@@ -27,6 +27,9 @@ const PREFER_I18N_OVER_DETAIL_RELS = new Set<string>([
   'enrollment.deactivated-enrollment-holds-name',
   'enrollment.cannot-delete-with-history',
   'enrollment.cannot-delete-linked-as-admin',
+  'enrollment.reenroll-source-not-revoked',
+  'enrollment.reenroll-replacement-pending',
+  'enrollment.reenroll-pending-name-conflict',
 ]);
 
 function shouldPreferI18nOverDetail(rel: string): boolean {

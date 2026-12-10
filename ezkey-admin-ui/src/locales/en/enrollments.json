@@ -116,7 +116,8 @@
     "errorGeneric": "Re-enrollment failed. Please try again.",
     "reminder": "Ask the person to remove the old enrollment from their phone: open it, tap \"Check pending\", then \"Remove from this device\".",
     "replacesLabel": "Replaces",
-    "replacesLink": "Replaces #{{id}}",
+    "replacesLink": "#{{id}}",
+    "replacesLinkNamed": "#{{id}} · {{name}}",
     "integrationInactive": "This integration is not active, so a new invitation cannot be created.",
     "openIntegration": "Open the integration",
     "sameUserWarning": "Another active enrollment on this integration already uses this User ID. A person may have more than one device."
@@ -147,7 +148,7 @@
     "infoByAdmin": "(admin {{id}})",
     "editMetadata": "Edit metadata",
     "editContactEmailOnly": "Edit contact email",
-    "editContactEmailOnlyHint": "Before the device binds, only the contact email can change. If an invitation already went to a wrong address, revoke this enrollment and create a new one.",
+    "editContactEmailOnlyHint": "Before the device binds, only the contact email can change. If an invitation already went to a wrong address, revoke this enrollment, then re-enroll.",
     "viewRelatedAudits": "View related audits",
     "editDialogTitle": "Edit enrollment metadata",
     "editSave": "Save changes",
@@ -223,7 +224,7 @@
       },
       "send": "Send the QR to {{email}}",
       "noContactEmail": "Add a contact email to send this QR by email. The QR stays available on screen.",
-      "accepted": "Email sent to {{email}}. Next: give the person their 6-digit code through another channel, since it is not in the email. They scan the QR, then enter the code right away. If the address was wrong, revoke this enrollment and create a new one.",
+      "accepted": "Email sent to {{email}}. Next: give the person their 6-digit code through another channel, since it is not in the email. They scan the QR, then enter the code right away. If the address was wrong, revoke this enrollment, then re-enroll.",
       "unknown": "The email may have left for {{email}}, but the provider did not confirm it. Check with the person before sending again. The QR stays on screen.",
       "rejected": "The email did not leave ({{code}}). Nothing was sent. You can show the QR on screen instead, or try again later.",
       "refused": {

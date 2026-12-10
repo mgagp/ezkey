@@ -186,8 +186,23 @@ export function EnrollmentCreateDialog({
   }, [open, reenroll, reset]);
 
   const integrationId = reenroll ? source?.integrationId : Number(watch('integrationId'));
-  const integration = integrations.find((item) => item.id === integrationId);
-  const integrationInactive = reenroll && integration?.operational === false;
+  const listedIntegration = integrations.find((item) => item.id === integrationId);
+  const integration =
+    listedIntegration
+    ?? (reenroll && source?.integrationId != null
+      ? {
+          id: source.integrationId,
+          name: source.integrationName ?? undefined,
+          code: source.integrationName ?? undefined,
+          operational: source.integrationOperational !== false,
+          isSystemIntegration: false,
+        }
+      : undefined);
+  const integrationInactive =
+    reenroll
+    && (listedIntegration != null
+      ? listedIntegration.operational === false
+      : source?.integrationOperational === false);
   const reason = watch('reason') ?? '';
   const reasonReady = !reenroll || reason.trim().length >= 10;
 
@@ -334,7 +349,10 @@ export function EnrollmentCreateDialog({
             <div className="space-y-1">
               <Label>{t('create.integration')}</Label>
               <p className="text-sm font-medium" data-testid="reenroll-integration">
-                {integration?.name ?? integration?.code ?? (source?.integrationId != null ? `#${source.integrationId}` : '—')}
+                {listedIntegration?.name
+                  ?? listedIntegration?.code
+                  ?? source?.integrationName
+                  ?? (source?.integrationId != null ? `#${source.integrationId}` : '—')}
               </p>
             </div>
           ) : (
@@ -380,8 +398,8 @@ export function EnrollmentCreateDialog({
             }}
             userIdentifier={watch('userIdentifier') ?? ''}
             integrationKind={enrollmentIntegrationKind(integration)}
+            nameHelpExtra={reenroll ? t('reenroll.nameExtra') : undefined}
           />
-          {reenroll && <p className="text-xs text-fg-muted -mt-2">{t('reenroll.nameExtra')}</p>}
           {sameUserWarning && <Alert variant="warning">{t('reenroll.sameUserWarning')}</Alert>}
 
           <div className="space-y-1">
@@ -407,6 +425,23 @@ export function EnrollmentCreateDialog({
               {...register('contactPhoneNumber')}
             />
           </div>
+
+          {reenroll && (
+            <div className="space-y-1">
+              <ReasonFieldRow
+                presetGroup="enrollment_reenroll"
+                idPrefix={idPrefix}
+                inputId={field('reason')}
+                value={reason}
+                onChange={(value) => setValue('reason', value, { shouldValidate: true, shouldDirty: true })}
+                label={t('detail.revokeReasonLabel')}
+                placeholder={t('reenroll.reasonPlaceholder')}
+                showMinLengthError={reason.trim().length > 0 && reason.trim().length < 10}
+                minLengthErrorTone="required"
+              />
+              <p className="text-xs text-fg-muted">{t('reenroll.reasonHelp', { id: source?.enrollmentId })}</p>
+            </div>
+          )}
 
           <div className="space-y-2 border-2 border-fg/20 p-3">
             <label className="flex items-start gap-3 cursor-pointer select-none">
@@ -434,23 +469,6 @@ export function EnrollmentCreateDialog({
             )}
           </div>
 
-          {reenroll && (
-            <div className="space-y-1">
-              <ReasonFieldRow
-                presetGroup="enrollment_reenroll"
-                idPrefix={idPrefix}
-                inputId={field('reason')}
-                value={reason}
-                onChange={(value) => setValue('reason', value, { shouldValidate: true, shouldDirty: true })}
-                label={t('detail.revokeReasonLabel')}
-                placeholder={t('reenroll.reasonPlaceholder')}
-                showMinLengthError={reason.trim().length > 0 && reason.trim().length < 10}
-                minLengthErrorTone="required"
-              />
-              <p className="text-xs text-fg-muted">{t('reenroll.reasonHelp', { id: source?.enrollmentId })}</p>
-            </div>
-          )}
-
           {createMutation.isError && !(reenroll && createMutation.error instanceof ApiError && createMutation.error.status === 404) && (
             <Alert variant="error">
               {getTranslatedApiError(createMutation.error, t, reenroll ? t('reenroll.errorGeneric') : t('create.errorCreate'))}
@@ -469,7 +487,11 @@ export function EnrollmentCreateDialog({
             <Button type="button" variant="ghost" onClick={handleClose}>
               {t('create.cancel')}
             </Button>
-            <Button type="submit" isLoading={createMutation.isPending} disabled={!reasonReady || integrationInactive}>
+            <Button
+              type="submit"
+              isLoading={createMutation.isPending}
+              disabled={createMutation.isPending || !reasonReady || integrationInactive}
+            >
               {reenroll ? t('reenroll.submit') : t('create.submit')}
             </Button>
           </div>

@@ -737,7 +737,12 @@ export default function EnrollmentDetailPage() {
                     <InfoRow label={t('reenroll.replacesLabel')}>
                       <span className="inline-flex items-center gap-2">
                         <Link to={`/enrollments/${replacesEnrollmentId}`} className="font-medium text-accent hover:underline">
-                          {t('reenroll.replacesLink', { id: replacesEnrollmentId })}
+                          {replacedSource?.enrollmentName
+                            ? t('reenroll.replacesLinkNamed', {
+                                id: replacesEnrollmentId,
+                                name: replacedSource.enrollmentName,
+                              })
+                            : t('reenroll.replacesLink', { id: replacesEnrollmentId })}
                         </Link>
                         {replacedSource?.enrollmentStatus && (
                           <EnrollmentStatusBadge status={replacedSource.enrollmentStatus} />
@@ -1378,6 +1383,8 @@ export default function EnrollmentDetailPage() {
             contactEmail: enrollment.contactEmail,
             contactPhoneNumber: enrollment.contactPhoneNumber,
             integrationId: enrollment.integrationId,
+            integrationName: enrollment.integrationName,
+            integrationOperational: enrollment.operational,
           }}
         />
       )}

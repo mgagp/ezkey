@@ -15,6 +15,7 @@ import { EnrollmentCreateDialog } from './enrollment-create-dialog';
 
 const create1 = vi.fn();
 const reenroll = vi.fn();
+const toast = vi.hoisted(() => vi.fn());
 
 vi.mock('@/hooks/use-integrations', () => ({
   useIntegrations: () => ({
@@ -24,7 +25,7 @@ vi.mock('@/hooks/use-integrations', () => ({
   }),
 }));
 
-vi.mock('@/context/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
+vi.mock('@/context/use-toast', () => ({ useToast: () => ({ toast }) }));
 vi.mock('@/context/use-demo-mode-session', () => ({ useDemoModeSession: () => ({ sessionDemoOn: true }) }));
 vi.mock('@/lib/demo-mode', () => ({
   isDemoMode: true,
@@ -52,7 +53,7 @@ const source: ReenrollSource = {
   integrationId: 7,
 };
 
-function renderDialog(mode: 'create' | 'reenroll' = 'reenroll') {
+function i18nInstance() {
   const instance = i18n.createInstance();
   void instance.use(initReactI18next).init({
     lng: 'en',
@@ -60,22 +61,46 @@ function renderDialog(mode: 'create' | 'reenroll' = 'reenroll') {
       en: { enrollments: enEnrollments, errors: enErrors, reasonPresets: enReasonPresets },
     },
   });
+  return instance;
+}
+
+function renderDialog(
+  mode: 'create' | 'reenroll' = 'reenroll',
+  onClose: () => void = () => undefined,
+) {
+  const instance = i18nInstance();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  return render(wrap(instance, client, dialogElement(mode, source, onClose)));
+}
+
+function dialogElement(
+  mode: 'create' | 'reenroll',
+  dialogSource: ReenrollSource | null,
+  onClose: () => void,
+) {
+  return (
+    <EnrollmentCreateDialog
+      open
+      onClose={onClose}
+      idPrefix={mode === 'create' ? 'enr' : 'reenroll'}
+      mode={mode}
+      source={mode === 'reenroll' ? dialogSource : null}
+      initialIntegrationId="7"
+    />
+  );
+}
+
+function wrap(
+  instance: ReturnType<typeof i18n.createInstance>,
+  client: QueryClient,
+  node: ReturnType<typeof dialogElement>,
+) {
+  return (
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <I18nextProvider i18n={instance}>
-          <EnrollmentCreateDialog
-            open
-            onClose={() => undefined}
-            idPrefix={mode === 'create' ? 'enr' : 'reenroll'}
-            mode={mode}
-            source={mode === 'reenroll' ? source : null}
-            initialIntegrationId="7"
-          />
-        </I18nextProvider>
+        <I18nextProvider i18n={instance}>{node}</I18nextProvider>
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 
@@ -84,6 +109,7 @@ describe('re-enroll dialog (#1788)', () => {
     cleanup();
     create1.mockReset();
     reenroll.mockReset();
+    toast.mockReset();
   });
 
   it('canReenroll is true only for a revoked non-system enrollment', () => {
@@ -124,23 +150,18 @@ describe('re-enroll dialog (#1788)', () => {
   });
 
   it('U3: a later source object does not reset a typed name', () => {
-    const view = renderDialog('reenroll');
+    const instance = i18nInstance();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(wrap(instance, client, dialogElement('reenroll', source, () => undefined)));
     fireEvent.change(screen.getByLabelText(/Name/i), { target: { value: 'X' } });
     view.rerender(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter>
-          <I18nextProvider i18n={i18n}>
-            <EnrollmentCreateDialog
-              open
-              onClose={() => undefined}
-              idPrefix="reenroll"
-              mode="reenroll"
-              source={{ ...source, enrollmentName: 'Other phone' }}
-            />
-          </I18nextProvider>
-        </MemoryRouter>
-      </QueryClientProvider>,
+      wrap(
+        instance,
+        client,
+        dialogElement('reenroll', { ...source, enrollmentName: 'Other phone' }, () => undefined),
+      ),
     );
+    expect(screen.getByText(/Other phone/)).toBeTruthy();
     expect((screen.getByLabelText(/Name/i) as HTMLInputElement).value).toBe('X');
   });
 
@@ -179,5 +200,36 @@ describe('re-enroll dialog (#1788)', () => {
     expect(body).not.toHaveProperty('expiresAt');
     expect(screen.getByRole('button', { name: 'Re-enroll' })).toBeTruthy();
     expect((screen.getByLabelText(/Reason/i) as HTMLInputElement).value).toBe('New phone after a loss');
+  });
+
+  it('U7: a 404 closes the dialog and shows a toast', async () => {
+    const onClose = vi.fn();
+    renderDialog('reenroll', onClose);
+    fireEvent.change(screen.getByLabelText(/Reason/i), { target: { value: 'New phone after a loss' } });
+    const problem = { status: 404, type: 'https://ezkey.io/problems/admin/resource-not-found' };
+    reenroll.mockRejectedValueOnce(new ApiError(404, problem, 'missing', problem));
+    fireEvent.click(screen.getByRole('button', { name: 'Re-enroll' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(toast).toHaveBeenCalledWith(expect.any(String), 'error');
+  });
+
+  it('disables submit while the re-enroll request is pending', async () => {
+    reenroll.mockImplementation(() => new Promise(() => undefined));
+    renderDialog('reenroll');
+    fireEvent.change(screen.getByLabelText(/Reason/i), { target: { value: 'New phone after a loss' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Re-enroll' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Re-enroll' })).toHaveProperty('disabled', true),
+    );
+  });
+
+  it('disables submit while the create request is pending', async () => {
+    create1.mockImplementation(() => new Promise(() => undefined));
+    renderDialog('create');
+    fireEvent.change(screen.getByLabelText(/Name/i), { target: { value: 'Ada phone' } });
+    fireEvent.click(screen.getByRole('button', { name: /create enrollment/i }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /create enrollment/i })).toHaveProperty('disabled', true),
+    );
   });
 });

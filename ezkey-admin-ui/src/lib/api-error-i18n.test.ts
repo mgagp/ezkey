@@ -187,6 +187,25 @@ describe('getTranslatedApiError', () => {
     expect(parseProblemParameters(err.problemDetail)?.existingEnrollmentId).toBe(16);
   });
 
+  it('prefers the curated re-enroll copy over an English detail that names a status', async () => {
+    const detail = 'Only a revoked enrollment can be re-enrolled. Current status: CREATED';
+    const err = new ApiError(409, {}, detail, {
+      type: `${EZKEY_PROBLEM_TYPE_BASE}/enrollment/reenroll-source-not-revoked`,
+      detail,
+    });
+    const t = i18n.t.bind(i18n);
+    await i18n.changeLanguage('en');
+    expect(getTranslatedApiError(err, t, 'fallback')).toBe(
+      'Only a revoked enrollment can be re-enrolled. Refresh the page.',
+    );
+    expect(getTranslatedApiError(err, t, 'fallback')).not.toContain('CREATED');
+    await i18n.changeLanguage('fr');
+    expect(getTranslatedApiError(err, t, 'fallback')).toBe(
+      'Seul un enrôlement révoqué peut être ré-enrôlé. Actualisez la page.',
+    );
+    expect(getTranslatedApiError(err, t, 'fallback')).not.toContain('CREATED');
+  });
+
   it('prefers locale copy over a Retry-After detail for admin.rate-limit-exceeded (#1621)', async () => {
     const detail = 'Too many requests. Retry after the delay given in Retry-After.';
     const err = new ApiError(429, {}, detail, {
