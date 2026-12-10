@@ -527,7 +527,7 @@ without a green `ci-gate`, and a CHANGELOG section without Security fixes. Then 
 backend JARs and their CycloneDX SBOMs from the tag, writes `SHA256SUMS`, attests every file (SLSA
 build provenance, #1220) and opens a draft pre-release. The build job has `contents: read` and
 `checks: read`; only the draft job, which runs no build code, has `contents: write`, `id-token:
-write` and `attestations: write`. Runbook:
+write` and `attestations: write` (no `artifact-metadata`: storage records are for registry pushes). Runbook:
 [`RELEASING.md`](../RELEASING.md) (#1211).
 
 **Vulnerability recheck (not a PR check):** workflow

@@ -121,8 +121,8 @@ migration; the repository is public, so the SHA discloses nothing new — Marc, 
 |-------|------|
 | **Public / operator claim** | **Public alpha** (French: **Alpha publique**). Honest pre-release language. |
 | **Technical identity (live deploy)** | **Git commit SHA** of the deployed tree (full SHA in the ledger; short SHA in UI chrome). Complements a product tag when one exists for that cut. |
-| **Product version** | SemVer for the monorepo per ADR-0017 (`0.2.0` start). A release is an annotated `v*` tag plus a GitHub Release built from it by CI ([`RELEASING.md`](../RELEASING.md)); notes in [`CHANGELOG.md`](../CHANGELOG.md). |
-| **Not yet** | No container images, no packages on public registries. Release assets are the four backend JARs, one CycloneDX SBOM per JAR, `SHA256SUMS` and a Sigstore attestation bundle; every file carries a GitHub build provenance attestation ([#1220](https://github.com/mgagp/ezkey/issues/1220), verification: [`RUN_RELEASE_JARS.md`](RUN_RELEASE_JARS.md) § 0). Do not imply a “stable release” from a bare `v1.x` style claim while the line is `0.x`. |
+| **Product version** | SemVer for the monorepo per ADR-0017 (`0.2.0` start). A release is an annotated `v*` tag plus a GitHub Release built from it by CI ([`RELEASING.md`](../RELEASING.md)); notes in [`CHANGELOG.md`](../CHANGELOG.md). Assets: the four backend JARs, one CycloneDX SBOM per JAR, `SHA256SUMS` and a Sigstore bundle; every file carries a GitHub build provenance attestation ([#1220](https://github.com/mgagp/ezkey/issues/1220), verification: [`RUN_RELEASE_JARS.md`](RUN_RELEASE_JARS.md) § 0). |
+| **Not yet** | No container images, no packages on public registries. Do not imply a “stable release” from a bare `v1.x` style claim while the line is `0.x`. |
 
 ### Forbidden / discouraged chrome
 

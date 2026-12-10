@@ -38,11 +38,13 @@ sha256sum -c SHA256SUMS
 for f in ezkey-*-"$V".jar ezkey-*-"$V".cdx.json SHA256SUMS; do
   gh attestation verify "$f" --repo mgagp/ezkey \
     --signer-workflow mgagp/ezkey/.github/workflows/release.yml \
-    --source-ref "refs/tags/v$V" --deny-self-hosted-runners
+    --source-ref "refs/tags/v$V" --deny-self-hosted-runners \
+    || { echo "FAILED: $f (do not run it)"; break; }
 done
 ```
 
-Each file must print `✓ Verification succeeded!`; any other result means: do not run it. The
+Each file must print `✓ Verification succeeded!`; the loop stops at the first failure, and a
+failure means: do not run that release. The
 command fetches the attestation from GitHub; to check against the copy shipped with the release
 instead, add `--bundle "ezkey-$V.sigstore.json"`.
 
