@@ -38,7 +38,7 @@ full pass (keep, tune, or roll back).
 **2026-10-19:** clock fixed at **09:14 ET** and Monday full requires `yarn deps:monitor --strict`
 (Marc hygiene-cadence approval; avoids collision with code-scanning triage at **10:15 ET**).
 **2026-11-13:** Monday full adds the **Admin UI advisory pulse**. `npm install` had reported 10
-moderate for one `minimatch` advisory already on the waiting-upstream table
+moderate for one `minimatch` advisory already recorded as waiting
 (GHSA-g3hv-75wg-m249, alerts 260 and 289). An empty PR queue had hidden it.
 Authority: [`product-docs/global/hygiene/README.md`](../../../product-docs/global/hygiene/README.md)
 § *Cadence & automation*.
@@ -143,19 +143,22 @@ not a mandatory top-level sort.
    Dependabot queue is not proof that the Boot line is current.
 4. **Mobile RN pulse** — **Monday full only** (same weight as Java BOM pulse). Weekday light
    skips. Empty Dependabot mobile queue ≠ stack current.
-   - **Dismissed-alert check** — **Monday full only.** List manually dismissed alerts; a manual
-     dismissal stays silent, so this is the only reminder:
-     ```bash
-     gh api --paginate 'repos/mgagp/ezkey/dependabot/alerts?state=dismissed&per_page=100'        --jq '.[]|[.number,.dependency.package.name,(.security_vulnerability.first_patched_version.identifier//"none"),.dismissed_comment]|@tsv'
-     ```
-     A package whose fix moved from `none` to a version needs a new decision. Also review the table
-     of alerts waiting on upstream and its fallback dates. Before any new dismissal, follow
-     hygiene README § *Check upstream before dismissing a vulnerability*.
+   - **Dismissed-alert check** — **Monday full**, and any weekday the recheck is red. A manual
+     dismissal stays silent. Read each dismissal comment for the template token
+     `revisit YYYY-MM-DD` (that spelling; "reassess" and "re-evaluate" do not count) and read the
+     group's trigger in
+     [`vulnerability-register.yaml`](../../../product-docs/global/hygiene/vulnerability-register.yaml).
+     Flag a group whose date is due (due on that UTC day, `next_recheck` <= today) or whose
+     trigger a published version already satisfies. Do not key this on
+     `first_patched_version` moving from none to a version: current dismissals already name a
+     patched version, so that check never fires. Before any new dismissal, follow hygiene README
+     § *Check upstream before dismissing a vulnerability*. If the register trigger is already
+     realized, do not dismiss.
 5. **Admin UI advisory pulse** — **Monday full only** (same weight as the Mobile RN pulse).
    Weekday light skips. An empty Dependabot PR queue does not prove the Admin UI lockfile is
    free of advisories. Run `npm audit --json` in `ezkey-admin-ui/` and apply **npm audit
    reduction**. Record the distinct rows. Propose a lot only for a GHSA absent from the
-   waiting-upstream table, or for a row whose fallback date is this Monday.
+   vulnerability register, or for a group whose `next_recheck` date is this Monday.
 6. Classify each **remaining** PR **T1–T4** from the title SemVer digits and ecosystem path.
    Orval / OpenAPI-generator PRs: classify with the **Orval risk grid** (Admin UI and mobile
    **separately**, never batched together). Surface ambiguity to the operator (e.g. icon library
@@ -186,21 +189,26 @@ not a mandatory top-level sort.
 
 Alerts are a separate queue from Dependabot PRs. Policy (deadlines, overrides, dismissal line) is
 owned by [`SECURITY_POSTURE.md`](../../../docs/SECURITY_POSTURE.md) § *Code scanning policy*; the
-upstream check and the **waiting-upstream table with fallback dates** by the
+upstream check by the
 [lane README](../../../product-docs/global/hygiene/dependabot/README.md) § *Check upstream before
-dismissing a vulnerability*.
+dismissing a vulnerability*; the inventory by
+[`vulnerability-register.yaml`](../../../product-docs/global/hygiene/vulnerability-register.yaml).
 
-**Cadence:** every open alert gets one disposition on Monday full; weekday light looks only at new
-high or critical alerts.
+**Cadence:** every open alert gets one disposition on Monday full. Weekday light still looks at
+new high or critical alerts. New medium alerts are reported on weekdays by
+[`vuln-recheck.yml`](../../../.github/workflows/vuln-recheck.yml) when `VULN_RECHECK_TOKEN` is
+set (an open alert missing from the register is a finding). An open alert whose register
+disposition is `dismissed` still needs the GitHub dismissal; once GitHub shows it dismissed,
+the register row is the record.
 
 | What the alert is | Disposition |
 |---|---|
 | Parent ranges allow the fix | Lockfile-only refresh (`package.json` unchanged), through a PR |
 | In something shipped or deployed, or doubtful | Leave open and report; posture deadlines apply |
-| Upstream is fixing it, or has not answered | Leave open; add or update its waiting row |
-| Waiting row past its date | Report: the maintainer decides |
-| Not shipped, no reachable fix, none coming | The agent may dismiss it alone (below) |
-| Code scanning, Scorecard included | Never dismissed in this pass; follow the posture triage |
+| Upstream is fixing it, or has not answered | Leave open; add or update its register group |
+| Register `next_recheck` has arrived | Report: the maintainer decides |
+| Not shipped, no reachable fix, none coming, trigger not realized | The agent may dismiss it alone (below) |
+| Code scanning, Scorecard included | Never dismissed in this pass. The recheck prints `BLOCKING GHSA: n / total` for alert 218. A positive count is informational. A won't-fix proposal still needs the owner's go |
 
 **An agent may dismiss a Dependabot alert alone only when all three hold:**
 
@@ -208,7 +216,12 @@ high or critical alerts.
    maps), not inferred from GitHub's `runtime` / `development` label.
 2. No fix is reachable and none is coming, after reading the upstream default branch, open PRs and
    issues, and the published manifest. Silence is not a refusal.
-3. The comment follows the posture's dismissal line (GitHub limits it to 280 characters).
+3. The comment follows the posture's dismissal line, validated by Security review 2026-12-10:
+   `<Reason>: <fact path:line>; <why not exploitable or not shipped>; proof <sha256 sourcemap/bundle | commit | n/a>; revisit <YYYY-MM-DD>[ or <machine-observable condition>]; ref <triage YYYY-MM-DD / #NNN>`.
+   The date is mandatory and is the deadline. A condition is machine-observable. For `not_used`,
+   proof is the sha256 of the release bundle or sourcemap plus the commit. When the line would
+   pass 280 characters, the condition moves to the register and the date stays in the comment.
+   The upstream check is blocking: a realized register trigger stops the dismissal.
 
 **Fine-grained token for a cloud agent**, limited to the repository `mgagp/ezkey`: Metadata (read),
 Dependabot alerts (read and write), Code scanning alerts (read), Contents (read and write), Pull
@@ -375,13 +388,13 @@ Apply this reduction whenever an audit count is on the table (an operator report
    Drop rows whose `via` is only other package names: those are ancestors, not separate advisories.
 3. One row per GHSA + package. Name every manifest GitHub already alerts on for that GHSA.
    `package-lock.json` and `yarn.lock` for the same GHSA are one advisory and two manifests.
-4. Match each row to the waiting-upstream table in the dependabot hygiene README. A row already in
-   that table, with its fallback date still ahead, is **waiting**. A row whose fallback date is
-   this Monday, or a GHSA absent from the table, is the only thing that becomes a lot.
+4. Match each row to a group in the vulnerability register. A group whose `next_recheck` is still
+   ahead is **waiting**. A group whose date is this Monday, or a GHSA absent from the register,
+   is the only thing that becomes a lot.
 5. The ancestor count is not the work queue. Do not run `npm audit fix --force` from this reduction.
 
 Weekday light does not run the pulse. If the operator brings an `npm audit` count mid-week, apply
-this reduction and answer from the waiting-upstream table. Leave the Monday pulse for Monday.
+this reduction and answer from the register. Leave the Monday pulse for Monday.
 
 ## Admin UI advisory pulse
 
@@ -395,13 +408,13 @@ On every Monday `dependabot-curated` full pass, before proposing lots:
 
 1. From `ezkey-admin-ui/`, run `npm audit --json` and apply **npm audit reduction**.
 2. Record each distinct row in the campaign note: GHSA, package, manifests, severity, and either
-   the waiting-table match (including the fallback date) or **new**.
-3. Propose a lot only for a **new** GHSA or a waiting-table row whose fallback date is due. Leave
-   written fallback dates in place until that Monday.
+   the register group (including `next_recheck`) or **new**.
+3. Propose a lot only for a **new** GHSA or a register group whose `next_recheck` is due. Leave
+   a later date in place until that Monday.
 
 Triage by **what ships**, the same rule as the alerts section of the dependabot hygiene README.
-A moderate advisory that exists only on the lint toolchain stays a recorded row until its fallback
-date. It does not become a CI gate.
+A moderate advisory that exists only on the lint toolchain stays a recorded register row until
+its `next_recheck` date. It does not become a CI gate.
 
 Authority: lane
 [`product-docs/global/hygiene/dependabot/README.md`](../../../product-docs/global/hygiene/dependabot/README.md)
