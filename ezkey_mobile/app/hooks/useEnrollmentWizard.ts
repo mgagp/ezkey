@@ -14,7 +14,7 @@
  * @since 2025
  */
 
-import {useCallback, useState} from 'react';
+import {useCallback, useRef, useState} from 'react';
 import {Alert} from 'react-native';
 import {useTranslation} from 'react-i18next';
 import {useSaveEnrollment} from './useEnrollments';
@@ -197,6 +197,9 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
   const [seedSource, setSeedSource] = useState<EnrollmentSeedSource | undefined>();
   const [controlledBypassSeedInput, setControlledBypassSeedInput] = useState('');
   const [pastedCode, setPastedCode] = useState('');
+  // Synchronous in-flight guard: a double tap (or Go key + tap) runs before React re-renders,
+  // so the `isBinding` state alone would let a second bind through with the same token.
+  const bindInFlightRef = useRef(false);
 
   // F2a: native debug build type + env enable + ack. Do not use __DEV__ alone — offline debug
   // APKs can ship with __DEV__ false while remaining BuildConfig.DEBUG=true.
@@ -260,7 +263,7 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
 
   const performBinding = useCallback(
     async (override?: {enrollmentProofToken: string; authUrl?: string}) => {
-      if (isBinding) {
+      if (isBinding || bindInFlightRef.current) {
         return;
       }
       const enrollmentProofToken = (
@@ -280,6 +283,7 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
         return;
       }
       setBindError(undefined);
+      bindInFlightRef.current = true;
       setIsBinding(true);
       setDraft(undefined);
       setEnrollmentChallenge('');
@@ -320,6 +324,7 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
         setBindError(extractErrorMessage(error));
         setScannerVisible(false);
       } finally {
+        bindInFlightRef.current = false;
         setIsBinding(false);
       }
     },
@@ -440,7 +445,19 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
   }, [authUrl, draft, enrollmentChallenge, extractErrorMessage, popToTop, saveEnrollment, t]);
 
   const localizeQrError = useCallback(
-    (message: string) => {
+    (message: string, source: EnrollmentSeedSource) => {
+      if (source === 'paste') {
+        // Pasted text never came from a QR: keep the details free of QR wording (#1185).
+        switch (message) {
+          case 'Invalid Auth API URL in QR payload.':
+            return t('enrollmentWizard.pastedCodeInvalidAuthUrl');
+          case 'Unsupported QR format':
+          case 'Empty payload':
+            return t('enrollmentWizard.pastedCodeUnsupportedFormat');
+          default:
+            return message;
+        }
+      }
       switch (message) {
         case 'Empty payload':
           return t('enrollmentWizard.qrEmptyPayload');
@@ -540,8 +557,12 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
         performBinding(parsed);
       } catch (error) {
         const rawMessage = error instanceof Error ? error.message : String(error);
-        const message = localizeQrError(rawMessage);
+        const message = localizeQrError(rawMessage, source);
         setScannerVisible(false);
+        // Nothing from an earlier attempt may stand in for the refused code.
+        setAuthUrl(undefined);
+        setSeedSource(undefined);
+        setBindForm({enrollmentProofToken: ''});
         logEnrollmentSeedIngest({
           source,
           rawValue: value,
@@ -590,7 +611,7 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
   }, [controlledBypassAvailable, controlledBypassSeedInput, ingestSeedPayload, t]);
 
   const handlePastedCode = useCallback(() => {
-    if (isBinding) {
+    if (isBinding || bindInFlightRef.current) {
       return;
     }
     const payload = pastedCode.trim();

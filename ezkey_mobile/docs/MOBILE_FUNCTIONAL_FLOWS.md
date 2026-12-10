@@ -42,7 +42,7 @@ flowchart TD
 | Step | Screen | User/system action | API call | Data mutation | Trust check | Result |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Home | User taps `+` | None | None | None | Enrollment Wizard opens |
-| 2 | Enrollment Wizard | User scans QR or enters bind payload | None | Bind form values captured | None | Enrollment payload available |
+| 2 | Enrollment Wizard | User scans QR, or pastes the enrollment code in the "Can't scan?" field (every build, #1185; the field is cleared once read) | None | Bind form values captured | None | Enrollment payload available |
 | 3 | Enrollment Wizard | Wizard starts bind | `POST /api/v1/enrollments/bind` | None yet | None before response | Bind response received |
 | 4 | Enrollment Wizard | App validates bind result | None | `EnrollmentDraft` created in memory after validation | `integrationKeyAlgorithm == ed25519`; bind payload signature verified | Draft becomes trustworthy enough to display and replaces scan guidance with the verify step |
 | 5 | Enrollment Wizard | User enters 6-digit challenge | None | Challenge input held in component state | Local length check | Verify can start |
@@ -55,7 +55,8 @@ flowchart TD
 
 | Exception case | Where it occurs | Technical meaning | User-visible handling | Recovery path |
 | --- | --- | --- | --- | --- |
-| Missing enrollment ID or proof token | Enrollment Wizard before bind | QR/manual payload incomplete | Bind error shown | Re-scan or re-enter payload |
+| Missing proof token | Enrollment Wizard before bind | QR or pasted payload incomplete | Bind error shown | Re-scan or paste again |
+| Pasted text is not an enrollment code, or its `authUrl` is refused | Enrollment Wizard before bind | Parse failure on the `paste` source (#1185) | *Invalid enrollment code* alert, no bind | Copy the code again from the Admin UI, or scan |
 | Missing Auth API URL | Enrollment Wizard before bind | No per-enrollment or global base URL available | Bind error shown | Use QR with `authUrl` or configure `EZKEY_API_BASE_URL` |
 | Bind request failure | Enrollment Wizard | Backend or transport failure | Bind error shown | Retry bind |
 | Unsupported `integrationKeyAlgorithm` | Enrollment Wizard after bind | App cannot trust the integration key semantics | Bind error shown; flow stops | None until contract aligns |

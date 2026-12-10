@@ -32,7 +32,7 @@ Establish a cryptographic binding between a mobile device and an Ezkey integrati
 
 ### Preconditions
 
-- The user has an enrollment invitation (a QR payload, or `enrollmentId` + `enrollmentProofToken`).
+- The user has an enrollment invitation: the QR, or the enrollment code (the same JSON as text, copied in the Admin UI).
 - The device has a functioning secure storage/keystore.
 
 ### Postconditions
@@ -43,7 +43,7 @@ Establish a cryptographic binding between a mobile device and an Ezkey integrati
 
 ### Nominal Flow
 
-1. User opens the Enrollment Wizard and scans the QR or enters credentials manually.
+1. User opens the Enrollment Wizard and scans the QR, or pastes the enrollment code (#1185).
 2. App calls `POST /api/v1/enrollments/bind` to retrieve integration public key and bind payload signature.
 3. App verifies the bind payload signature against the integration public key (fail-closed on algorithm mismatch).
 4. App generates an EC P-256 key pair via the native crypto module.
@@ -57,7 +57,7 @@ sequenceDiagram
     participant mob as Mobile App
     participant api as Auth API
     participant crypto as Native Crypto
-    user->>mob: Scan QR or enter credentials
+    user->>mob: Scan QR or paste the enrollment code
     mob->>api: POST /enrollments/bind
     api-->>mob: Integration key + bind payload signed
     mob->>mob: Verify signature

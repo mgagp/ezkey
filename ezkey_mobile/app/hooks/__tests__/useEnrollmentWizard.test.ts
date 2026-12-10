@@ -663,6 +663,7 @@ describe('handlePastedCode (#1185)', () => {
       'Invalid enrollment code',
       expect.stringContaining('The pasted text is not a valid Ezkey enrollment code.'),
     );
+    expect(alertSpy.mock.calls[0][1]).not.toContain('QR');
     expect(mockEnrollmentsApi.bind).not.toHaveBeenCalled();
     expect(result.current.hasDraft).toBe(false);
     expect(result.current.pastedCode).toBe('');
@@ -683,9 +684,41 @@ describe('handlePastedCode (#1185)', () => {
 
     expect(alertSpy).toHaveBeenCalledWith(
       'Invalid enrollment code',
-      expect.stringContaining('Invalid Auth API URL in QR payload.'),
+      expect.stringContaining('The server address in this code is not allowed.'),
     );
     expect(mockEnrollmentsApi.bind).not.toHaveBeenCalled();
+  });
+
+  it('sends one bind when the code is submitted twice before a re-render', async () => {
+    stubBindSuccess();
+    let resolveBind: (value: unknown) => void = () => {};
+    mockEnrollmentsApi.bind.mockImplementation(
+      () => new Promise(resolve => (resolveBind = resolve)) as never,
+    );
+    const {result} = renderHook();
+    act(() => {
+      result.current.setPastedCode(PASTED);
+    });
+
+    await act(async () => {
+      const submit = result.current.handlePastedCode;
+      submit();
+      submit();
+    });
+    expect(mockEnrollmentsApi.bind).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveBind({
+        enrollmentId: 1,
+        enrollmentProofToken: 'pasted-secret-0123456789',
+        integrationPublicKey: 'pubkey',
+        integrationKeyAlgorithm: 'ed25519',
+        integrationName: 'Acme',
+        isSystemIntegration: false,
+        enrollmentBindPayloadSignedByIntegration: 'bind-sig',
+      });
+    });
+    expect(result.current.hasDraft).toBe(true);
   });
 
   it('never logs the pasted code in clear (MOB-004)', async () => {

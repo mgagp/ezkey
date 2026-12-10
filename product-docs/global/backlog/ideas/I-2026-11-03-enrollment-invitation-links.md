@@ -197,16 +197,11 @@ field and FSM entry that slice 1 extends. Tracked as
 [#1185](https://github.com/mgagp/ezkey/issues/1185) (Marc, 2026-11-03).
 
 - **Mobile side done (#1185, 2026-12-10):** a "Can't scan?" field on the wizard scan stage, in
-  every build, feeds `ingestSeedPayload` with the `paste` source. F2a is unchanged (its Maestro
-  flows keep their IDs); folding it into the product field can follow the device walk. The
-  bullets below describe the state before this lot.
-
-- **Today:** the only text entry is the F2a controlled seed bypass (#254): a text field on the
-  wizard, shown only when the native build is debug **and** `EZKEY_ENROLLMENT_SEED_BYPASS_ENABLED`
-  **and** ack `F2A_TEST_ONLY` (`app/utils/controlledEnrollmentBypass.ts`; release preflight
-  `scripts/assert-release-production-clean-env.sh`). #254 put "permanent product path" out of
-  scope: deferred, not rejected. Its pipeline is already the product one: `normalizeSeedPayload`
-  → `parseQrPayload` → `performBinding`, with redacted logging (`logEnrollmentSeedIngest`).
+  every build, feeds `ingestSeedPayload` with the `paste` source: `normalizeSeedPayload` →
+  `parseQrPayload` → `performBinding`, redacted logging (`logEnrollmentSeedIngest`). It accepts
+  what the camera accepts. Before it, the only text entry was the F2a debug bypass (#254), which
+  is unchanged (its Maestro flows keep their IDs); folding F2a's input into the product field can
+  follow the device walk.
 - **Admin UI side done ([#1494](https://github.com/mgagp/ezkey/issues/1494), 2026-11-25):** the
   Admin API composes the enrollment code (`enrollmentCode`, the exact QR JSON, from
   `QrCodePayloadService`) on the four responses that carry the proof token, and the Admin UI

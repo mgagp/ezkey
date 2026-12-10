@@ -287,6 +287,8 @@ export const resources = {
         invalidPastedCodeTitle: 'Invalid enrollment code',
         invalidPastedCodeBody:
           'The pasted text is not a valid Ezkey enrollment code.\n\nDetails: {{details}}',
+        pastedCodeUnsupportedFormat: 'Not an enrollment code. Copy it again from the invitation.',
+        pastedCodeInvalidAuthUrl: 'The server address in this code is not allowed.',
         controlledBypassAction: 'Use controlled test seed',
         controlledBypassInputPlaceholder:
           'Optional: paste runtime enrollment seed payload (JSON or proofToken|authUrl)',
@@ -703,6 +705,8 @@ export const resources = {
         invalidPastedCodeTitle: 'Code d’enrôlement invalide',
         invalidPastedCodeBody:
           'Le texte collé n’est pas un code d’enrôlement Ezkey valide.\n\nDétails : {{details}}',
+        pastedCodeUnsupportedFormat: 'Ce n’est pas un code d’enrôlement. Copiez-le de nouveau depuis l’invitation.',
+        pastedCodeInvalidAuthUrl: 'L’adresse du serveur dans ce code n’est pas autorisée.',
         controlledBypassAction: 'Utiliser la seed de test contrôlée',
         controlledBypassInputPlaceholder:
           'Optionnel : collez la charge seed runtime (JSON ou proofToken|authUrl)',
