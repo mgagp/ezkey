@@ -80,17 +80,17 @@ Repo-is-memory decisions (one line + reason):
   [`vulnerability-register.yaml`](vulnerability-register.yaml) is the only list of alert groups,
   deadlines and triggers. The Dependabot README no longer keeps a second waiting table (it had
   drifted: mobile `tar` still said "waiting" after node-gyp 13.2.0). Reason: one owner per fact
-  (2026-12-10, vulnerability register PR).
+  (2026-12-10, #1770).
 - **Weekday vulnerability recheck** — [`vuln-recheck.yml`](../../../.github/workflows/vuln-recheck.yml)
   at 17:14 UTC on weekdays polls registries with no secret and compares Dependabot alerts only
   when `VULN_RECHECK_TOKEN` is set. The clock stays clear of Dependabot at 09:14 ET and of
   code-scanning on Monday at 10:15 ET. Reason: new medium alerts were seen only on Mondays
-  (2026-12-10, vulnerability register PR).
+  (2026-12-10, #1770).
 - **Scorecard #218 won't-fix stays a proposal** — the recheck prints `BLOCKING GHSA: n / total`
   and a positive count is informational. A won't-fix still needs the owner's go. A new GHSA, or
   a GHSA in a shipped artifact, reopens the question. Reason: a rollup dismissal would hide a
   GHSA that is still open without a recorded deadline, dismissed without a revisit date, or
-  present in a shipped artifact (2026-12-10, vulnerability register PR).
+  present in a shipped artifact (2026-12-10, #1770).
 - **Doctors biweekly Java → mobile → React** — one surface per window keeps HITL cheap; campaign
   notes only when new P1/P2 appear.
 - **Quality-gate Wednesday 19:00 ET** — weekly full-suite signal without weekday merge noise;

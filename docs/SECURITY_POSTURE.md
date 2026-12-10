@@ -761,7 +761,7 @@ there; direct XLSX URL 404 as of 2026-10-14);
   a positive count is informational and the job fails only when another finding exists.
   Reason: a won't-fix on the rollup would hide a GHSA that is still open without a recorded
   deadline, dismissed without a revisit date, only auto-dismissed, or present in a shipped
-  artifact. Ref: vulnerability register PR.
+  artifact. Ref: #1770.
 - **2026-10-14 13:16 ET (Marc):** high-impact dismissals require Marc's explicit go;
   high-impact = critical/high on deployed exposed code. All other alerts: Fred
   proposes, Christophe decides and executes alone with a one-line reason
