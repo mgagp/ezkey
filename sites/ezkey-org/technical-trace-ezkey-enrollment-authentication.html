@@ -157,7 +157,6 @@
         <article>
 <h1>A technical trace of one complete Ezkey flow</h1>
 <p><em>Technical note · October 5, 2026</em></p>
-<blockquote><p><strong>Update, December 2026.</strong> This trace was captured before the authentication protocol changed (<a href="https://github.com/mgagp/ezkey/issues/1646" rel="noopener noreferrer">#1646</a>) and its <code>pending</code> exchange no longer matches Ezkey. Today every attempt carries a code, the person types it on the phone before the phone pulls, attempts no longer replace one another, and contextual authentication (title and message) is gone. The device signs <code>deviceProofToken|code</code>; the integration signs <code>authAttemptProofToken|authAttemptId|code</code>. An approval also sends the code, as <code>authAttemptChallengeResponse</code> in the <code>respond</code> request body, outside the signed string; a denial needs none. A new capture will replace this page.</p></blockquote>
 <p>Many strong-authentication texts promise cryptography. Fewer show, in a readable way, <strong>where cryptography actually enters the flow</strong>, <strong>what is signed</strong>, <strong>which key verifies it</strong>, and <strong>when the backend or the mobile client should decide to trust what they just received</strong>.</p>
 <p>Ezkey lends itself unusually well to that kind of article because the product is deliberately <strong>backend-first</strong>. Useful state remains on the server, meaningful transitions are exposed through APIs, and the mobile client does not merely display an approval request: it participates in an explicit cryptographic chain.</p>
 <p>What follows is not a general product tour. It is a <strong>commented technical trace</strong> of one fully validated local-stack run: enrollment issuance, device binding, signed instance branding, and a completed authentication request. The goal is not to publish raw JSON for its own sake. The goal is to make the protocol legible without flattening away the details that actually matter.</p>
@@ -173,12 +172,12 @@
 <h2>What this trace shows, and what it does not</h2>
 <p>The scenario is intentionally plain.</p>
 <p>An authenticated operator uses the <strong>Admin API</strong> to create an enrollment tied to one integration. A simulated device then performs <strong>bind</strong>, <strong>verify</strong>, <strong>pending</strong>, and <strong>respond</strong> against the <strong>Auth API</strong>, with the <strong>Crypto API</strong> used only as a lab oracle to rebuild canonical strings and verify signatures.</p>
-<p>The use case is equally simple: <strong>a user approves access to an integration</strong>. No business-heavy message, no payment approval, no extra storytelling layer. The point is to let the protocol speak for itself.</p>
+<p>The use case is equally simple: <strong>a user approves access to an integration</strong>. No extra storytelling layer. The point is to let the protocol speak for itself.</p>
+<p>The sign-in screen shows a code, and the person types it on the device before the device asks the server anything: the code selects the attempt. The run also opens a second attempt for the same enrollment, to show that it does not replace the first.</p>
 <p>Not shown here:</p>
 <ul>
 <li>the bootstrap of the administrative passwordless login;</li>
 <li>the <code>deny</code> branch;</li>
-<li>a <code>challengeRequired=true</code> branch;</li>
 <li>or an integration-API-key-led issuance posture.</li>
 </ul>
 <h2>Why publish the secrets at all?</h2>
@@ -205,18 +204,17 @@
   &quot;method&quot;: &quot;POST&quot;,
   &quot;url&quot;: &quot;http://localhost:9080/api/v1/enrollments&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;,
-    &quot;Authorization&quot;: &quot;Bearer ezkey_14c52717ab34444bb1cebcca5db71140&quot;,
+    &quot;Authorization&quot;: &quot;Bearer ezkey_496cae71534a4183b4da838bd9bab546&quot;,
     &quot;Content-Type&quot;: &quot;application/json&quot;,
-    &quot;Content-Length&quot;: &quot;81&quot;
+    &quot;Content-Length&quot;: &quot;42&quot;
   },
   &quot;request_body&quot;: {
     &quot;integrationId&quot;: 2,
-    &quot;name&quot;: &quot;Alice Chen&quot;,
-    &quot;authAttemptChallengeRequired&quot;: false
+    &quot;name&quot;: &quot;Alice Chen&quot;
   }
 }
 </code></pre>
@@ -224,23 +222,23 @@
   &quot;status_code&quot;: 201,
   &quot;response_body&quot;: {
     &quot;enrollmentId&quot;: 2,
-    &quot;enrollmentChallenge&quot;: 436767,
-    &quot;expiresAt&quot;: &quot;2026-10-12T12:19:24.965206608Z&quot;
+    &quot;enrollmentChallenge&quot;: 964412,
+    &quot;expiresAt&quot;: &quot;2026-12-16T20:15:15.374205775Z&quot;
   }
 }
 </code></pre>
-<p>In <strong>create</strong>, <strong><code>integrationId</code></strong> scopes issuance to exactly one integration record; <strong><code>name</code></strong> survives into signed payloads with integration-facing title strings; <strong><code>authAttemptChallengeRequired</code></strong> pins whether MFA attempts may escalate to auxiliary short challenges downstream.</p>
-<hr>
+<p>In <strong>create</strong>, <strong><code>integrationId</code></strong> scopes issuance to exactly one integration record; <strong><code>name</code></strong> survives into signed payloads with integration-facing title strings. Every MFA attempt carries a short challenge code.</p>
+
 <h3>GET <code>/api/v1/enrollments/:id</code></h3>
 <pre><code class="language-json">{
   &quot;method&quot;: &quot;GET&quot;,
   &quot;url&quot;: &quot;http://localhost:9080/api/v1/enrollments/2&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;,
-    &quot;Authorization&quot;: &quot;Bearer ezkey_14c52717ab34444bb1cebcca5db71140&quot;
+    &quot;Authorization&quot;: &quot;Bearer ezkey_496cae71534a4183b4da838bd9bab546&quot;
   },
   &quot;request_body&quot;: null
 }
@@ -254,15 +252,12 @@
     &quot;enrollmentName&quot;: &quot;Alice Chen&quot;,
     &quot;enrollmentStatus&quot;: &quot;CREATED&quot;,
     &quot;enrollmentActive&quot;: false,
-    &quot;enrollmentChallenge&quot;: 436767,
-    &quot;enrollmentProofToken&quot;: &quot;zcVVTLjqNlftuLroSLK3UtM-YaUMf5qyc3G5GZkI8zA.dPiUqyB5iQGh6y9x1rgcXw&quot;,
-    &quot;authAttemptChallengeRequired&quot;: false,
-    &quot;integrationPublicKey&quot;: &quot;o_g1NmS1Gm95e2Ftiq9e2UG31cZtE-sJYjn486I4g_o&quot;,
-    &quot;devicePublicKey&quot;: null,
+    &quot;enrollmentChallenge&quot;: 964412,
+    &quot;enrollmentProofToken&quot;: &quot;08_uUX5w_I8YVqZ3YMShHJByJ5e05p3NrSsChU7J4SE.4dVUWIckuoycPOLgFY7tGw&quot;,
     &quot;devicePrivateKeyStorageTier&quot;: null,
     &quot;verifiedAt&quot;: null,
-    &quot;expiresAt&quot;: &quot;2026-10-12T12:19:24.965207Z&quot;,
-    &quot;createdAt&quot;: &quot;2026-10-05T12:19:24.965207Z&quot;,
+    &quot;expiresAt&quot;: &quot;2026-12-16T20:15:15.374206Z&quot;,
+    &quot;createdAt&quot;: &quot;2026-12-09T20:15:15.374206Z&quot;,
     &quot;createdByAdminId&quot;: 1,
     &quot;createdByAdminUsername&quot;: &quot;admin.docker&quot;,
     &quot;lastUsedAt&quot;: null,
@@ -275,16 +270,18 @@
     &quot;revokedAt&quot;: null,
     &quot;revokedByAdminId&quot;: null,
     &quot;revokedByAdminUsername&quot;: null,
-    &quot;integrationName&quot;: &quot;Orbit Console&quot;,
+    &quot;integrationName&quot;: &quot;Europa relay console&quot;,
     &quot;tenantId&quot;: 1,
     &quot;tenantName&quot;: &quot;Ezkey System&quot;,
     &quot;isSystemIntegration&quot;: false,
-    &quot;operational&quot;: false
+    &quot;operational&quot;: false,
+    &quot;ownerAdminId&quot;: null,
+    &quot;enrollmentCode&quot;: null
   }
 }
 </code></pre>
 <p><strong>Bind</strong> prerequisite: <strong><code>enrollmentProofToken</code></strong> is mandatory. Many stacks omit returning it verbatim on <strong>POST create</strong> responses; authoritative retrieval for operators feeding QR or copy channels is <strong><code>GET</code></strong> on the enrollment identifier.</p>
-<hr>
+
 <h2>Device posture — bind, verify, then fetch signed instance branding</h2>
 <p>On <strong>bind</strong>, possessing <strong><code>enrollmentProofToken</code></strong> earns the handset integration-backed metadata bundles plus <strong><code>enrollmentBindPayloadSignedByIntegration</code></strong>. Clients rebuild the deterministic <strong>canonical bind line</strong>: a single UTF‑8 row with <strong><code>|</code></strong> between enrollment proof fragments, hashing aids, <strong><code>ed25519</code></strong>, integration and tenant copy, the <strong><code>isSystemIntegration</code></strong> boolean, and the optional <strong><code>adminType</code></strong> literal when the enrollment is administrator-linked. Ed25519 must validate against <strong><code>integrationPublicKey</code></strong> from the same envelope before any field becomes authoritative.</p>
 <h3>POST <code>/api/v1/enrollments/bind</code></h3>
@@ -298,7 +295,7 @@
   },
   &quot;request_body&quot;: {
     &quot;enrollmentId&quot;: 2,
-    &quot;enrollmentProofToken&quot;: &quot;zcVVTLjqNlftuLroSLK3UtM-YaUMf5qyc3G5GZkI8zA.dPiUqyB5iQGh6y9x1rgcXw&quot;
+    &quot;enrollmentProofToken&quot;: &quot;08_uUX5w_I8YVqZ3YMShHJByJ5e05p3NrSsChU7J4SE.4dVUWIckuoycPOLgFY7tGw&quot;
   }
 }
 </code></pre>
@@ -306,18 +303,18 @@
   &quot;status_code&quot;: 200,
   &quot;response_body&quot;: {
     &quot;enrollmentId&quot;: 2,
-    &quot;integrationPublicKey&quot;: &quot;o_g1NmS1Gm95e2Ftiq9e2UG31cZtE-sJYjn486I4g_o&quot;,
+    &quot;integrationPublicKey&quot;: &quot;41nYyYMFsiepHeiLFv2JS18mB1XNmogj5A8S5YXD-yI&quot;,
     &quot;integrationKeyAlgorithm&quot;: &quot;ed25519&quot;,
-    &quot;enrollmentProofToken&quot;: &quot;zcVVTLjqNlftuLroSLK3UtM-YaUMf5qyc3G5GZkI8zA.dPiUqyB5iQGh6y9x1rgcXw&quot;,
-    &quot;integrationName&quot;: &quot;Orbit Console&quot;,
-    &quot;integrationDescription&quot;: &quot;Operator sign-in portal for the Europa relay team.&quot;,
+    &quot;enrollmentProofToken&quot;: &quot;08_uUX5w_I8YVqZ3YMShHJByJ5e05p3NrSsChU7J4SE.4dVUWIckuoycPOLgFY7tGw&quot;,
+    &quot;integrationName&quot;: &quot;Europa relay console&quot;,
+    &quot;integrationDescription&quot;: &quot;Relay console for the ops team managing the Europa rollout&quot;,
     &quot;enrollmentName&quot;: &quot;Alice Chen&quot;,
     &quot;tenantId&quot;: 1,
     &quot;tenantName&quot;: &quot;Ezkey System&quot;,
     &quot;tenantDescription&quot;: &quot;Ezkey MFA instance for your organization&quot;,
     &quot;isSystemIntegration&quot;: false,
     &quot;adminType&quot;: null,
-    &quot;enrollmentBindPayloadSignedByIntegration&quot;: &quot;PCEpS7EHPl15MmVIJBoxBCwiivMg-xVMrEqd_6yArFUuSkj3ty1okCkXRc0Snq6oXUrMAkjkOQvLkIyhJB9dAw&quot;
+    &quot;enrollmentBindPayloadSignedByIntegration&quot;: &quot;m2cfNFvbDv4syCDX3HVSiv7YlR_m-ydpIDZrPWMe3LG_rfquYl2VI_-jblFsKWDsPo__NKsjWJPBmaiYpkbQDA&quot;
   }
 }
 </code></pre>
@@ -328,21 +325,21 @@
   &quot;method&quot;: &quot;POST&quot;,
   &quot;url&quot;: &quot;http://localhost:9090/api/v1/crypto/payload-helper&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;,
     &quot;Content-Type&quot;: &quot;application/json&quot;,
-    &quot;Content-Length&quot;: &quot;546&quot;
+    &quot;Content-Length&quot;: &quot;561&quot;
   },
   &quot;request_body&quot;: {
     &quot;type&quot;: &quot;enrollment-bind&quot;,
-    &quot;proofToken&quot;: &quot;zcVVTLjqNlftuLroSLK3UtM-YaUMf5qyc3G5GZkI8zA.dPiUqyB5iQGh6y9x1rgcXw&quot;,
+    &quot;proofToken&quot;: &quot;08_uUX5w_I8YVqZ3YMShHJByJ5e05p3NrSsChU7J4SE.4dVUWIckuoycPOLgFY7tGw&quot;,
     &quot;enrollmentId&quot;: 2,
-    &quot;integrationPublicKey&quot;: &quot;o_g1NmS1Gm95e2Ftiq9e2UG31cZtE-sJYjn486I4g_o&quot;,
+    &quot;integrationPublicKey&quot;: &quot;41nYyYMFsiepHeiLFv2JS18mB1XNmogj5A8S5YXD-yI&quot;,
     &quot;integrationKeyAlgorithm&quot;: &quot;ed25519&quot;,
-    &quot;integrationName&quot;: &quot;Orbit Console&quot;,
-    &quot;integrationDescription&quot;: &quot;Operator sign-in portal for the Europa relay team.&quot;,
+    &quot;integrationName&quot;: &quot;Europa relay console&quot;,
+    &quot;integrationDescription&quot;: &quot;Relay console for the ops team managing the Europa rollout&quot;,
     &quot;enrollmentName&quot;: &quot;Alice Chen&quot;,
     &quot;tenantId&quot;: 1,
     &quot;tenantName&quot;: &quot;Ezkey System&quot;,
@@ -356,7 +353,7 @@
   &quot;status_code&quot;: 200,
   &quot;response_body&quot;: {
     &quot;type&quot;: &quot;enrollment-bind&quot;,
-    &quot;payload&quot;: &quot;zcVVTLjqNlftuLroSLK3UtM-YaUMf5qyc3G5GZkI8zA.dPiUqyB5iQGh6y9x1rgcXw|2|o_g1NmS1Gm95e2Ftiq9e2UG31cZtE-sJYjn486I4g_o|ed25519|Orbit Console|Operator sign-in portal for the Europa relay team.|Alice Chen|1|Ezkey System|Ezkey MFA instance for your organization|false|&quot;,
+    &quot;payload&quot;: &quot;08_uUX5w_I8YVqZ3YMShHJByJ5e05p3NrSsChU7J4SE.4dVUWIckuoycPOLgFY7tGw|2|41nYyYMFsiepHeiLFv2JS18mB1XNmogj5A8S5YXD-yI|ed25519|Europa relay console|Relay console for the ops team managing the Europa rollout|Alice Chen|1|Ezkey System|Ezkey MFA instance for your organization|false|&quot;,
     &quot;encoding&quot;: &quot;UTF-8 + NFC where applicable&quot;
   }
 }
@@ -365,17 +362,17 @@
   &quot;method&quot;: &quot;POST&quot;,
   &quot;url&quot;: &quot;http://localhost:9090/api/v1/crypto/verify-ed25519&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;,
     &quot;Content-Type&quot;: &quot;application/json&quot;,
-    &quot;Content-Length&quot;: &quot;434&quot;
+    &quot;Content-Length&quot;: &quot;449&quot;
   },
   &quot;request_body&quot;: {
-    &quot;data&quot;: &quot;zcVVTLjqNlftuLroSLK3UtM-YaUMf5qyc3G5GZkI8zA.dPiUqyB5iQGh6y9x1rgcXw|2|o_g1NmS1Gm95e2Ftiq9e2UG31cZtE-sJYjn486I4g_o|ed25519|Orbit Console|Operator sign-in portal for the Europa relay team.|Alice Chen|1|Ezkey System|Ezkey MFA instance for your organization|false|&quot;,
-    &quot;signature&quot;: &quot;PCEpS7EHPl15MmVIJBoxBCwiivMg-xVMrEqd_6yArFUuSkj3ty1okCkXRc0Snq6oXUrMAkjkOQvLkIyhJB9dAw&quot;,
-    &quot;publicKey&quot;: &quot;o_g1NmS1Gm95e2Ftiq9e2UG31cZtE-sJYjn486I4g_o&quot;
+    &quot;data&quot;: &quot;08_uUX5w_I8YVqZ3YMShHJByJ5e05p3NrSsChU7J4SE.4dVUWIckuoycPOLgFY7tGw|2|41nYyYMFsiepHeiLFv2JS18mB1XNmogj5A8S5YXD-yI|ed25519|Europa relay console|Relay console for the ops team managing the Europa rollout|Alice Chen|1|Ezkey System|Ezkey MFA instance for your organization|false|&quot;,
+    &quot;signature&quot;: &quot;m2cfNFvbDv4syCDX3HVSiv7YlR_m-ydpIDZrPWMe3LG_rfquYl2VI_-jblFsKWDsPo__NKsjWJPBmaiYpkbQDA&quot;,
+    &quot;publicKey&quot;: &quot;41nYyYMFsiepHeiLFv2JS18mB1XNmogj5A8S5YXD-yI&quot;
   }
 }
 </code></pre>
@@ -388,14 +385,14 @@
   }
 }
 </code></pre>
-<hr>
+
 <h3>Device keys and verify-device canonical line (<code>enrollment-verify-device</code>)</h3>
 <p>The handset provisions an <strong>EC P‑256</strong> keypair (here via Crypto API <code>GET /keypair</code>; shipping apps use keystore / secure enclave surfaces). <code>payload-helper</code> type <code>enrollment-verify-device</code> concatenates <code>enrollmentProofToken|enrollmentId|challengeResponse|devicePublicKey</code> as one canonical UTF‑8 line. <strong><code>POST /crypto/sign</code></strong> produces ECDSA over that exact string; the signature populates <strong><code>enrollmentProofTokenSigned</code></strong> on <strong>POST <code>/api/v1/enrollments/verify</code></strong>.</p>
 <pre><code class="language-json">{
   &quot;method&quot;: &quot;GET&quot;,
   &quot;url&quot;: &quot;http://localhost:9090/api/v1/crypto/keypair&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;
@@ -406,8 +403,8 @@
 <pre><code class="language-json">{
   &quot;status_code&quot;: 200,
   &quot;response_body&quot;: {
-    &quot;privateKey&quot;: &quot;MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCCfICmLZC9zocqwPE131NZ0dtwptE1xMOYLGeIHlahLgQ==&quot;,
-    &quot;publicKey&quot;: &quot;MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEqyRodVYHgW5WgeXGhFRivOdQhLMEnIevjm9Q7HIi5+hD3EZJTUpUDr6ZMAhS/PGWivFOpuhxzaSJQhRH0gAzA==&quot;
+    &quot;privateKey&quot;: &quot;MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCA2MZdDg+T+uWxQ6vR2ugqS4TjI5908jCVPjckHBI+OUw==&quot;,
+    &quot;publicKey&quot;: &quot;MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEotf0zYnUXp23a/dQNtPZa69JPbku9eMop4jq/UG8gNMpGR3IFYRY2pOfhC0cuHI6p8CLj9kS9r5zL0bibpugsg==&quot;
   }
 }
 </code></pre>
@@ -415,7 +412,7 @@
   &quot;method&quot;: &quot;POST&quot;,
   &quot;url&quot;: &quot;http://localhost:9090/api/v1/crypto/payload-helper&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;,
@@ -424,10 +421,10 @@
   },
   &quot;request_body&quot;: {
     &quot;type&quot;: &quot;enrollment-verify-device&quot;,
-    &quot;proofToken&quot;: &quot;zcVVTLjqNlftuLroSLK3UtM-YaUMf5qyc3G5GZkI8zA.dPiUqyB5iQGh6y9x1rgcXw&quot;,
+    &quot;proofToken&quot;: &quot;08_uUX5w_I8YVqZ3YMShHJByJ5e05p3NrSsChU7J4SE.4dVUWIckuoycPOLgFY7tGw&quot;,
     &quot;enrollmentId&quot;: 2,
-    &quot;challengeResponse&quot;: 436767,
-    &quot;devicePublicKey&quot;: &quot;MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEqyRodVYHgW5WgeXGhFRivOdQhLMEnIevjm9Q7HIi5+hD3EZJTUpUDr6ZMAhS/PGWivFOpuhxzaSJQhRH0gAzA==&quot;
+    &quot;challengeResponse&quot;: 964412,
+    &quot;devicePublicKey&quot;: &quot;MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEotf0zYnUXp23a/dQNtPZa69JPbku9eMop4jq/UG8gNMpGR3IFYRY2pOfhC0cuHI6p8CLj9kS9r5zL0bibpugsg==&quot;
   }
 }
 </code></pre>
@@ -435,7 +432,7 @@
   &quot;status_code&quot;: 200,
   &quot;response_body&quot;: {
     &quot;type&quot;: &quot;enrollment-verify-device&quot;,
-    &quot;payload&quot;: &quot;zcVVTLjqNlftuLroSLK3UtM-YaUMf5qyc3G5GZkI8zA.dPiUqyB5iQGh6y9x1rgcXw|2|436767|MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEqyRodVYHgW5WgeXGhFRivOdQhLMEnIevjm9Q7HIi5+hD3EZJTUpUDr6ZMAhS/PGWivFOpuhxzaSJQhRH0gAzA==&quot;,
+    &quot;payload&quot;: &quot;08_uUX5w_I8YVqZ3YMShHJByJ5e05p3NrSsChU7J4SE.4dVUWIckuoycPOLgFY7tGw|2|964412|MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEotf0zYnUXp23a/dQNtPZa69JPbku9eMop4jq/UG8gNMpGR3IFYRY2pOfhC0cuHI6p8CLj9kS9r5zL0bibpugsg==&quot;,
     &quot;encoding&quot;: &quot;UTF-8 + NFC where applicable&quot;
   }
 }
@@ -444,7 +441,7 @@
   &quot;method&quot;: &quot;POST&quot;,
   &quot;url&quot;: &quot;http://localhost:9090/api/v1/crypto/sign&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;,
@@ -452,21 +449,21 @@
     &quot;Content-Length&quot;: &quot;322&quot;
   },
   &quot;request_body&quot;: {
-    &quot;data&quot;: &quot;zcVVTLjqNlftuLroSLK3UtM-YaUMf5qyc3G5GZkI8zA.dPiUqyB5iQGh6y9x1rgcXw|2|436767|MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEqyRodVYHgW5WgeXGhFRivOdQhLMEnIevjm9Q7HIi5+hD3EZJTUpUDr6ZMAhS/PGWivFOpuhxzaSJQhRH0gAzA==&quot;,
-    &quot;privateKey&quot;: &quot;MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCCfICmLZC9zocqwPE131NZ0dtwptE1xMOYLGeIHlahLgQ==&quot;
+    &quot;data&quot;: &quot;08_uUX5w_I8YVqZ3YMShHJByJ5e05p3NrSsChU7J4SE.4dVUWIckuoycPOLgFY7tGw|2|964412|MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEotf0zYnUXp23a/dQNtPZa69JPbku9eMop4jq/UG8gNMpGR3IFYRY2pOfhC0cuHI6p8CLj9kS9r5zL0bibpugsg==&quot;,
+    &quot;privateKey&quot;: &quot;MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCA2MZdDg+T+uWxQ6vR2ugqS4TjI5908jCVPjckHBI+OUw==&quot;
   }
 }
 </code></pre>
 <pre><code class="language-json">{
   &quot;status_code&quot;: 200,
   &quot;response_body&quot;: {
-    &quot;signature&quot;: &quot;MEUCIQDcJKYpIHKWNSw6Flp680DM6Qb988aENBSaLOn8D4cO9gIgehoHaKib88FLmhYrDz3kWh0f15piMR4DAR9W99EFVvQ=&quot;,
-    &quot;originalData&quot;: &quot;zcVVTLjqNlftuLroSLK3UtM-YaUMf5qyc3G5GZkI8zA.dPiUqyB5iQGh6y9x1rgcXw|2|436767|MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEqyRodVYHgW5WgeXGhFRivOdQhLMEnIevjm9Q7HIi5+hD3EZJTUpUDr6ZMAhS/PGWivFOpuhxzaSJQhRH0gAzA==&quot;,
+    &quot;signature&quot;: &quot;MEQCIGGNtswQLVguVbva5lzn1SHF5Ex8jbsH9h7Em9ObNkdsAiA4p6gxOdX1ubtR5s60M/9oFu3dJk//wuXbcJTQCE2scg==&quot;,
+    &quot;originalData&quot;: &quot;08_uUX5w_I8YVqZ3YMShHJByJ5e05p3NrSsChU7J4SE.4dVUWIckuoycPOLgFY7tGw|2|964412|MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEotf0zYnUXp23a/dQNtPZa69JPbku9eMop4jq/UG8gNMpGR3IFYRY2pOfhC0cuHI6p8CLj9kS9r5zL0bibpugsg==&quot;,
     &quot;algorithm&quot;: &quot;EC_P256&quot;
   }
 }
 </code></pre>
-<hr>
+
 <h3>POST <code>/api/v1/enrollments/verify</code></h3>
 <p>Auth API validates ECDSA device evidence, activates enrollment consistent with tenancy policy, then returns <strong><code>enrollmentVerifyPayloadSignedByIntegration</code></strong> attesting integration approval over the canonical <strong>verify-result</strong> line.</p>
 <pre><code class="language-json">{
@@ -479,9 +476,9 @@
   },
   &quot;request_body&quot;: {
     &quot;enrollmentId&quot;: 2,
-    &quot;challengeResponse&quot;: 436767,
-    &quot;devicePublicKey&quot;: &quot;MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEEqyRodVYHgW5WgeXGhFRivOdQhLMEnIevjm9Q7HIi5+hD3EZJTUpUDr6ZMAhS/PGWivFOpuhxzaSJQhRH0gAzA==&quot;,
-    &quot;enrollmentProofTokenSigned&quot;: &quot;MEUCIQDcJKYpIHKWNSw6Flp680DM6Qb988aENBSaLOn8D4cO9gIgehoHaKib88FLmhYrDz3kWh0f15piMR4DAR9W99EFVvQ=&quot;,
+    &quot;challengeResponse&quot;: 964412,
+    &quot;devicePublicKey&quot;: &quot;MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEotf0zYnUXp23a/dQNtPZa69JPbku9eMop4jq/UG8gNMpGR3IFYRY2pOfhC0cuHI6p8CLj9kS9r5zL0bibpugsg==&quot;,
+    &quot;enrollmentProofTokenSigned&quot;: &quot;MEQCIGGNtswQLVguVbva5lzn1SHF5Ex8jbsH9h7Em9ObNkdsAiA4p6gxOdX1ubtR5s60M/9oFu3dJk//wuXbcJTQCE2scg==&quot;,
     &quot;devicePrivateKeyStorageTier&quot;: &quot;STANDARD&quot;
   }
 }
@@ -491,7 +488,7 @@
   &quot;response_body&quot;: {
     &quot;active&quot;: true,
     &quot;enrollmentVerifyMessage&quot;: &quot;Enrollment verified successfully&quot;,
-    &quot;enrollmentVerifyPayloadSignedByIntegration&quot;: &quot;EOmqg9APSLR7o9YxL3WWZzwAY400AkP94gSCjLeirpyFEWx67G_JHrQhRHsgPoUPNLvjxIsvbNT5P6vO8UdODA&quot;
+    &quot;enrollmentVerifyPayloadSignedByIntegration&quot;: &quot;snQHkmdulSD0ril16j2vokBCyS4fUV5QePwiC2t5NOM7q7G7uMEUZSH67LXVapnNKxQk-Lwzh_HDhSg8Y16eBg&quot;
   }
 }
 </code></pre>
@@ -501,7 +498,7 @@
   &quot;method&quot;: &quot;POST&quot;,
   &quot;url&quot;: &quot;http://localhost:9090/api/v1/crypto/payload-helper&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;,
@@ -510,7 +507,7 @@
   },
   &quot;request_body&quot;: {
     &quot;type&quot;: &quot;enrollment-verify-result&quot;,
-    &quot;proofToken&quot;: &quot;zcVVTLjqNlftuLroSLK3UtM-YaUMf5qyc3G5GZkI8zA.dPiUqyB5iQGh6y9x1rgcXw&quot;,
+    &quot;proofToken&quot;: &quot;08_uUX5w_I8YVqZ3YMShHJByJ5e05p3NrSsChU7J4SE.4dVUWIckuoycPOLgFY7tGw&quot;,
     &quot;enrollmentId&quot;: 2,
     &quot;result&quot;: &quot;VERIFIED&quot;,
     &quot;message&quot;: &quot;Enrollment verified successfully&quot;
@@ -521,7 +518,7 @@
   &quot;status_code&quot;: 200,
   &quot;response_body&quot;: {
     &quot;type&quot;: &quot;enrollment-verify-result&quot;,
-    &quot;payload&quot;: &quot;zcVVTLjqNlftuLroSLK3UtM-YaUMf5qyc3G5GZkI8zA.dPiUqyB5iQGh6y9x1rgcXw|2|VERIFIED|Enrollment verified successfully&quot;,
+    &quot;payload&quot;: &quot;08_uUX5w_I8YVqZ3YMShHJByJ5e05p3NrSsChU7J4SE.4dVUWIckuoycPOLgFY7tGw|2|VERIFIED|Enrollment verified successfully&quot;,
     &quot;encoding&quot;: &quot;UTF-8 + NFC where applicable&quot;
   }
 }
@@ -530,7 +527,7 @@
   &quot;method&quot;: &quot;POST&quot;,
   &quot;url&quot;: &quot;http://localhost:9090/api/v1/crypto/verify-ed25519&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;,
@@ -538,9 +535,9 @@
     &quot;Content-Length&quot;: &quot;285&quot;
   },
   &quot;request_body&quot;: {
-    &quot;data&quot;: &quot;zcVVTLjqNlftuLroSLK3UtM-YaUMf5qyc3G5GZkI8zA.dPiUqyB5iQGh6y9x1rgcXw|2|VERIFIED|Enrollment verified successfully&quot;,
-    &quot;signature&quot;: &quot;EOmqg9APSLR7o9YxL3WWZzwAY400AkP94gSCjLeirpyFEWx67G_JHrQhRHsgPoUPNLvjxIsvbNT5P6vO8UdODA&quot;,
-    &quot;publicKey&quot;: &quot;o_g1NmS1Gm95e2Ftiq9e2UG31cZtE-sJYjn486I4g_o&quot;
+    &quot;data&quot;: &quot;08_uUX5w_I8YVqZ3YMShHJByJ5e05p3NrSsChU7J4SE.4dVUWIckuoycPOLgFY7tGw|2|VERIFIED|Enrollment verified successfully&quot;,
+    &quot;signature&quot;: &quot;snQHkmdulSD0ril16j2vokBCyS4fUV5QePwiC2t5NOM7q7G7uMEUZSH67LXVapnNKxQk-Lwzh_HDhSg8Y16eBg&quot;,
+    &quot;publicKey&quot;: &quot;41nYyYMFsiepHeiLFv2JS18mB1XNmogj5A8S5YXD-yI&quot;
   }
 }
 </code></pre>
@@ -553,7 +550,7 @@
   }
 }
 </code></pre>
-<hr>
+
 <h3>POST <code>/api/v1/enrollments/instance-info</code></h3>
 <p>Once enrollment is active, the official mobile path does <strong>not</strong> trust unsigned public branding. It calls enrolled <strong><code>instance-info</code></strong> with the same <strong><code>enrollmentProofToken</code></strong> used during bind/verify, receives deployment branding plus <strong><code>instanceInfoPayloadSignedByIntegration</code></strong>, and must verify that Ed25519 signature before applying <strong><code>authApiPublicBaseUrl</code></strong>, <strong><code>instanceName</code></strong>, <strong><code>instanceDescription</code></strong>, or <strong><code>aboutUrl</code></strong>.</p>
 <pre><code class="language-json">{
@@ -565,7 +562,7 @@
     &quot;Content-Length&quot;: &quot;94&quot;
   },
   &quot;request_body&quot;: {
-    &quot;enrollmentProofToken&quot;: &quot;zcVVTLjqNlftuLroSLK3UtM-YaUMf5qyc3G5GZkI8zA.dPiUqyB5iQGh6y9x1rgcXw&quot;
+    &quot;enrollmentProofToken&quot;: &quot;08_uUX5w_I8YVqZ3YMShHJByJ5e05p3NrSsChU7J4SE.4dVUWIckuoycPOLgFY7tGw&quot;
   }
 }
 </code></pre>
@@ -573,11 +570,11 @@
   &quot;status_code&quot;: 200,
   &quot;response_body&quot;: {
     &quot;enrollmentId&quot;: 2,
-    &quot;authApiPublicBaseUrl&quot;: &quot;https://goateed-katalina-monsoonal.ngrok-free.dev&quot;,
+    &quot;authApiPublicBaseUrl&quot;: null,
     &quot;instanceName&quot;: &quot;Ezkey System&quot;,
     &quot;instanceDescription&quot;: &quot;Ezkey MFA instance for your organization&quot;,
     &quot;aboutUrl&quot;: null,
-    &quot;instanceInfoPayloadSignedByIntegration&quot;: &quot;B2NEtVQrO4ZpCnNRjlv8zB0thN2v0O5G-pHSw9rNIiO6Dsv3OW_YGvh9Pe6tnt4Y_M8RH1K0eIn4KvWv7LeNCw&quot;
+    &quot;instanceInfoPayloadSignedByIntegration&quot;: &quot;UT-fYD2s0pxiSqschnkkWlxvt9occqb28hC234mh8LBGibsjrIMqWnvbIftcC_Eq5NfgTJb8d5phjcrhIsBKAg&quot;
   }
 }
 </code></pre>
@@ -587,18 +584,18 @@
   &quot;method&quot;: &quot;POST&quot;,
   &quot;url&quot;: &quot;http://localhost:9090/api/v1/crypto/payload-helper&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;,
     &quot;Content-Type&quot;: &quot;application/json&quot;,
-    &quot;Content-Length&quot;: &quot;333&quot;
+    &quot;Content-Length&quot;: &quot;286&quot;
   },
   &quot;request_body&quot;: {
     &quot;type&quot;: &quot;enrollment-instance-info&quot;,
-    &quot;proofToken&quot;: &quot;zcVVTLjqNlftuLroSLK3UtM-YaUMf5qyc3G5GZkI8zA.dPiUqyB5iQGh6y9x1rgcXw&quot;,
+    &quot;proofToken&quot;: &quot;08_uUX5w_I8YVqZ3YMShHJByJ5e05p3NrSsChU7J4SE.4dVUWIckuoycPOLgFY7tGw&quot;,
     &quot;enrollmentId&quot;: 2,
-    &quot;authApiPublicBaseUrl&quot;: &quot;https://goateed-katalina-monsoonal.ngrok-free.dev&quot;,
+    &quot;authApiPublicBaseUrl&quot;: null,
     &quot;instanceName&quot;: &quot;Ezkey System&quot;,
     &quot;instanceDescription&quot;: &quot;Ezkey MFA instance for your organization&quot;,
     &quot;aboutUrl&quot;: null
@@ -609,7 +606,7 @@
   &quot;status_code&quot;: 200,
   &quot;response_body&quot;: {
     &quot;type&quot;: &quot;enrollment-instance-info&quot;,
-    &quot;payload&quot;: &quot;zcVVTLjqNlftuLroSLK3UtM-YaUMf5qyc3G5GZkI8zA.dPiUqyB5iQGh6y9x1rgcXw|2|INSTANCE_INFO|https://goateed-katalina-monsoonal.ngrok-free.dev|Ezkey System|Ezkey MFA instance for your organization|&quot;,
+    &quot;payload&quot;: &quot;08_uUX5w_I8YVqZ3YMShHJByJ5e05p3NrSsChU7J4SE.4dVUWIckuoycPOLgFY7tGw|2|INSTANCE_INFO||Ezkey System|Ezkey MFA instance for your organization|&quot;,
     &quot;encoding&quot;: &quot;UTF-8 + NFC where applicable&quot;
   }
 }
@@ -618,17 +615,17 @@
   &quot;method&quot;: &quot;POST&quot;,
   &quot;url&quot;: &quot;http://localhost:9090/api/v1/crypto/verify-ed25519&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;,
     &quot;Content-Type&quot;: &quot;application/json&quot;,
-    &quot;Content-Length&quot;: &quot;362&quot;
+    &quot;Content-Length&quot;: &quot;313&quot;
   },
   &quot;request_body&quot;: {
-    &quot;data&quot;: &quot;zcVVTLjqNlftuLroSLK3UtM-YaUMf5qyc3G5GZkI8zA.dPiUqyB5iQGh6y9x1rgcXw|2|INSTANCE_INFO|https://goateed-katalina-monsoonal.ngrok-free.dev|Ezkey System|Ezkey MFA instance for your organization|&quot;,
-    &quot;signature&quot;: &quot;B2NEtVQrO4ZpCnNRjlv8zB0thN2v0O5G-pHSw9rNIiO6Dsv3OW_YGvh9Pe6tnt4Y_M8RH1K0eIn4KvWv7LeNCw&quot;,
-    &quot;publicKey&quot;: &quot;o_g1NmS1Gm95e2Ftiq9e2UG31cZtE-sJYjn486I4g_o&quot;
+    &quot;data&quot;: &quot;08_uUX5w_I8YVqZ3YMShHJByJ5e05p3NrSsChU7J4SE.4dVUWIckuoycPOLgFY7tGw|2|INSTANCE_INFO||Ezkey System|Ezkey MFA instance for your organization|&quot;,
+    &quot;signature&quot;: &quot;UT-fYD2s0pxiSqschnkkWlxvt9occqb28hC234mh8LBGibsjrIMqWnvbIftcC_Eq5NfgTJb8d5phjcrhIsBKAg&quot;,
+    &quot;publicKey&quot;: &quot;41nYyYMFsiepHeiLFv2JS18mB1XNmogj5A8S5YXD-yI&quot;
   }
 }
 </code></pre>
@@ -641,59 +638,86 @@
   }
 }
 </code></pre>
-<hr>
+
 <h2>Administration — opening an MFA attempt</h2>
 <h3>Authentication attempt TTL</h3>
 <p>After <strong>POST</strong> creating an MFA attempt the stack enforces <strong><code>timeoutSeconds</code></strong> with an absolute <strong><code>expiresAt</code></strong>. <strong><code>respond</code></strong> on the handset must conclude inside that horizon—TTL metadata for this capture fills the block below.</p>
 <pre><code class="language-json">{
   &quot;timeoutSeconds&quot;: 120,
-  &quot;expiresAt&quot;: &quot;2026-10-05T12:21:25.576731583Z&quot;
+  &quot;expiresAt&quot;: &quot;2026-12-09T20:17:17.754615668Z&quot;
 }
 </code></pre>
-<p>Opening an MFA <strong>authentication attempt</strong> for a verified enrollment yields attempt identifiers plus metadata echoed in transcripts. In this template the example remains intentionally plain: the handset is asked to approve access to the integration, not to authorize a richer business transaction. If <strong><code>contextTitle</code></strong> or <strong><code>contextMessage</code></strong> are present, they are still covered by the signed <strong>pending</strong> payload, but they should read as simple sign-in or access copy.</p>
+<p>Opening an MFA <strong>authentication attempt</strong> for a verified enrollment yields an attempt identifier and a code, <strong><code>authAttemptChallenge</code></strong>. The initiating screen shows that code; it is how the handset finds this attempt. The request carries no title or message: the person approves the sign-in they have just started.</p>
 <pre><code class="language-json">{
   &quot;method&quot;: &quot;POST&quot;,
   &quot;url&quot;: &quot;http://localhost:9080/api/v1/auth-attempts&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;,
-    &quot;Authorization&quot;: &quot;Bearer ezkey_14c52717ab34444bb1cebcca5db71140&quot;,
+    &quot;Authorization&quot;: &quot;Bearer ezkey_496cae71534a4183b4da838bd9bab546&quot;,
     &quot;Content-Type&quot;: &quot;application/json&quot;,
-    &quot;Content-Length&quot;: &quot;48&quot;
+    &quot;Content-Length&quot;: &quot;19&quot;
   },
   &quot;request_body&quot;: {
-    &quot;enrollmentId&quot;: 2,
-    &quot;challengeRequested&quot;: false
+    &quot;enrollmentId&quot;: 2
   }
 }
 </code></pre>
 <pre><code class="language-json">{
   &quot;status_code&quot;: 201,
   &quot;response_body&quot;: {
-    &quot;authAttemptId&quot;: 2,
-    &quot;authAttemptChallenge&quot;: null,
+    &quot;authAttemptId&quot;: 3,
+    &quot;authAttemptChallenge&quot;: 78,
     &quot;timeoutSeconds&quot;: 120,
-    &quot;expiresAt&quot;: &quot;2026-10-05T12:21:25.576731583Z&quot;,
-    &quot;contextTitle&quot;: null,
-    &quot;contextMessage&quot;: null
+    &quot;expiresAt&quot;: &quot;2026-12-09T20:17:17.754615668Z&quot;
   }
 }
 </code></pre>
-<hr>
+<h3>A second attempt does not replace the first</h3>
+<p>Anyone able to start a sign-in for the same enrollment gets an attempt of their own, with a different code. The first one stays <strong><code>PENDING</code></strong>. An enrollment holds at most three live attempts (the default); beyond that a create is refused with <strong><code>409</code></strong> and <strong><code>Retry-After</code></strong>.</p>
+<pre><code class="language-json">{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;http://localhost:9080/api/v1/auth-attempts&quot;,
+  &quot;request_headers&quot;: {
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
+    &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Connection&quot;: &quot;keep-alive&quot;,
+    &quot;Authorization&quot;: &quot;Bearer ezkey_496cae71534a4183b4da838bd9bab546&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;,
+    &quot;Content-Length&quot;: &quot;19&quot;
+  },
+  &quot;request_body&quot;: {
+    &quot;enrollmentId&quot;: 2
+  }
+}
+</code></pre>
+<pre><code class="language-json">{
+  &quot;status_code&quot;: 201,
+  &quot;response_body&quot;: {
+    &quot;authAttemptId&quot;: 4,
+    &quot;authAttemptChallenge&quot;: 89,
+    &quot;timeoutSeconds&quot;: 120,
+    &quot;expiresAt&quot;: &quot;2026-12-09T20:17:17.801625459Z&quot;
+  }
+}
+</code></pre>
+
 <h2>Device posture — pending then respond</h2>
-<p>MFA choreography reuses the disciplined pattern above: ECDSA-signed <strong>proof token</strong>, <strong>pending</strong> retrieval with <strong><code>authAttemptProofTokenSignedByIntegration</code></strong> requiring Ed25519 confirmation, ECDSA-signed <strong>respond</strong>, then <strong><code>authAttemptProofTokenResultSignedByIntegration</code></strong> validating the eventual integration stance over the <strong>respond-result</strong> canonical substrate.</p>
-<h3>Read-once <code>pending</code> and chaining <code>respond</code></h3>
-<p>While an MFA attempt sits <strong><code>PENDING</code></strong>, callers may probe with fresh ephemeral <strong><code>deviceProofToken</code></strong> payloads until Ezkey validates one complete poll. That successful poll flips the attempt from <strong><code>PENDING</code></strong> to <strong><code>READ</code></strong> and returns the one proof token the handset needs for the next step. From that moment, the mobile side must verify the integration Ed25519 signature over the reconstructed <strong>pending</strong> canonical line before trusting the displayed title, message, or challenge posture. Only then can it sign the follow-up <strong>respond</strong> payload with the exact <strong><code>authAttemptProofToken</code></strong> it just received.</p>
+<p>MFA choreography reuses the disciplined pattern above: ECDSA-signed <strong>proof token and typed code</strong>, <strong>pending</strong> retrieval with <strong><code>authAttemptProofTokenSignedByIntegration</code></strong> requiring Ed25519 confirmation, ECDSA-signed <strong>respond</strong>, then <strong><code>authAttemptProofTokenResultSignedByIntegration</code></strong> validating the eventual integration stance over the <strong>respond-result</strong> canonical substrate.</p>
+<h3>The code selects the attempt</h3>
+<p>The person types the code from the initiating screen before the handset contacts the server. The server returns the live <strong><code>PENDING</code></strong> attempt of this enrollment that holds that code, or <strong><code>204</code></strong> when none does. A successful pull moves that attempt, and only that one, from <strong><code>PENDING</code></strong> to <strong><code>READ</code></strong>. The handset verifies the integration Ed25519 signature before showing the request, which echoes the code so the person can compare it with their screen.</p>
+<p>The code narrows what a mistake or a third party can reach; it is not an origin binding. A mistyped or stale code can select another live attempt, and a real-time phishing proxy can show the person its own code.</p>
 <p>Cryptography snippets below occupy the same structural role handset firmware plays in deployment.</p>
-<h3>Crypto API — device proof token and ECDSA</h3>
-<p>Issue a fresh ephemeral <strong><code>deviceProofToken</code></strong>, ECDSA-signed with enrollment’s device private key—the signature rides <strong>pending</strong> as proof-of-handset.</p>
+<h3>Crypto API — device proof token, typed code, and ECDSA</h3>
+<p>Issue a fresh ephemeral <strong><code>deviceProofToken</code></strong>, join it to the typed code as <strong><code>deviceProofToken|code</code></strong>, and ECDSA-sign that line with the enrollment’s device private key. The code is therefore inside the device-signed data.</p>
 <pre><code class="language-json">{
   &quot;method&quot;: &quot;GET&quot;,
   &quot;url&quot;: &quot;http://localhost:9090/api/v1/crypto/prooftoken&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;
@@ -704,7 +728,34 @@
 <pre><code class="language-json">{
   &quot;status_code&quot;: 200,
   &quot;response_body&quot;: {
-    &quot;proofToken&quot;: &quot;ie7WkkJwjKvbsy36__yconTf69JGw42BU0tzufznfpk.OGdDNT5oJNwFuRocXVpW2A&quot;
+    &quot;proofToken&quot;: &quot;J4CGJQQRRiQrQ_OmTrebrr9xF5LOmvoGJSInUKtpVKc.eFRTXxKDn75SUMhDLCoJ8w&quot;
+  }
+}
+</code></pre>
+<pre><code class="language-json">{
+  &quot;method&quot;: &quot;POST&quot;,
+  &quot;url&quot;: &quot;http://localhost:9090/api/v1/crypto/payload-helper&quot;,
+  &quot;request_headers&quot;: {
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
+    &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
+    &quot;Accept&quot;: &quot;application/json&quot;,
+    &quot;Connection&quot;: &quot;keep-alive&quot;,
+    &quot;Content-Type&quot;: &quot;application/json&quot;,
+    &quot;Content-Length&quot;: &quot;136&quot;
+  },
+  &quot;request_body&quot;: {
+    &quot;type&quot;: &quot;pending-request&quot;,
+    &quot;proofToken&quot;: &quot;J4CGJQQRRiQrQ_OmTrebrr9xF5LOmvoGJSInUKtpVKc.eFRTXxKDn75SUMhDLCoJ8w&quot;,
+    &quot;challengeResponse&quot;: 78
+  }
+}
+</code></pre>
+<pre><code class="language-json">{
+  &quot;status_code&quot;: 200,
+  &quot;response_body&quot;: {
+    &quot;type&quot;: &quot;pending-request&quot;,
+    &quot;payload&quot;: &quot;J4CGJQQRRiQrQ_OmTrebrr9xF5LOmvoGJSInUKtpVKc.eFRTXxKDn75SUMhDLCoJ8w|78&quot;,
+    &quot;encoding&quot;: &quot;UTF-8 + NFC where applicable&quot;
   }
 }
 </code></pre>
@@ -712,56 +763,54 @@
   &quot;method&quot;: &quot;POST&quot;,
   &quot;url&quot;: &quot;http://localhost:9090/api/v1/crypto/sign&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;,
     &quot;Content-Type&quot;: &quot;application/json&quot;,
-    &quot;Content-Length&quot;: &quot;188&quot;
+    &quot;Content-Length&quot;: &quot;191&quot;
   },
   &quot;request_body&quot;: {
-    &quot;data&quot;: &quot;ie7WkkJwjKvbsy36__yconTf69JGw42BU0tzufznfpk.OGdDNT5oJNwFuRocXVpW2A&quot;,
-    &quot;privateKey&quot;: &quot;MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCCfICmLZC9zocqwPE131NZ0dtwptE1xMOYLGeIHlahLgQ==&quot;
+    &quot;data&quot;: &quot;J4CGJQQRRiQrQ_OmTrebrr9xF5LOmvoGJSInUKtpVKc.eFRTXxKDn75SUMhDLCoJ8w|78&quot;,
+    &quot;privateKey&quot;: &quot;MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCA2MZdDg+T+uWxQ6vR2ugqS4TjI5908jCVPjckHBI+OUw==&quot;
   }
 }
 </code></pre>
 <pre><code class="language-json">{
   &quot;status_code&quot;: 200,
   &quot;response_body&quot;: {
-    &quot;signature&quot;: &quot;MEUCIQCx065Msmz+0ks2kKZEAFsxkA3GZvr7ZhPBmgihmRlm8AIgCoFepRI6G7C9h6NncH/tZMRwc9pdpiqIwSkEG9imjRU=&quot;,
-    &quot;originalData&quot;: &quot;ie7WkkJwjKvbsy36__yconTf69JGw42BU0tzufznfpk.OGdDNT5oJNwFuRocXVpW2A&quot;,
+    &quot;signature&quot;: &quot;MEUCIQDU408z8hUMZBP6cvxvjX/IkpzdZpWnQz8BkMBvvI78mAIgNgrMrkPZjQuGzO6k8fPATwXrlcIeHAtDPomCGcv8LJ4=&quot;,
+    &quot;originalData&quot;: &quot;J4CGJQQRRiQrQ_OmTrebrr9xF5LOmvoGJSInUKtpVKc.eFRTXxKDn75SUMhDLCoJ8w|78&quot;,
     &quot;algorithm&quot;: &quot;EC_P256&quot;
   }
 }
 </code></pre>
-<hr>
+
 <h3>POST <code>/api/v1/auth-attempts/pending</code></h3>
-<p>Determine whether MFA state exists for handset plus enrollment linkage. <strong><code>200</code></strong> embeds <strong><code>authAttemptProofTokenSignedByIntegration</code></strong>; authenticate Ed25519 on the reconstructed <strong>pending</strong> canonical line exactly like bind before treating the MFA payload fields as authoritative. If the integration supplied a simple access title or short message, those strings are signed too; they are secondary to the protocol, but not outside it.</p>
+<p>The request carries the signed token and <strong><code>authAttemptChallengeResponse</code></strong>, the typed code. <strong><code>200</code></strong> returns <strong><code>authAttemptId</code></strong>, <strong><code>authAttemptProofToken</code></strong>, and <strong><code>authAttemptProofTokenSignedByIntegration</code></strong>. The id is the first attempt’s, not the second’s. Verify Ed25519 over <strong><code>authAttemptProofToken|authAttemptId|code</code></strong>, using the code the handset sent, before trusting any of it.</p>
 <pre><code class="language-json">{
   &quot;method&quot;: &quot;POST&quot;,
   &quot;url&quot;: &quot;http://localhost:8080/api/v1/auth-attempts/pending&quot;,
   &quot;request_headers&quot;: {
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Content-Type&quot;: &quot;application/json&quot;,
-    &quot;Content-Length&quot;: &quot;329&quot;
+    &quot;Content-Length&quot;: &quot;365&quot;
   },
   &quot;request_body&quot;: {
     &quot;enrollmentId&quot;: 2,
-    &quot;enrollmentProofToken&quot;: &quot;zcVVTLjqNlftuLroSLK3UtM-YaUMf5qyc3G5GZkI8zA.dPiUqyB5iQGh6y9x1rgcXw&quot;,
-    &quot;deviceProofToken&quot;: &quot;ie7WkkJwjKvbsy36__yconTf69JGw42BU0tzufznfpk.OGdDNT5oJNwFuRocXVpW2A&quot;,
-    &quot;deviceProofTokenSigned&quot;: &quot;MEUCIQCx065Msmz+0ks2kKZEAFsxkA3GZvr7ZhPBmgihmRlm8AIgCoFepRI6G7C9h6NncH/tZMRwc9pdpiqIwSkEG9imjRU=&quot;
+    &quot;enrollmentProofToken&quot;: &quot;08_uUX5w_I8YVqZ3YMShHJByJ5e05p3NrSsChU7J4SE.4dVUWIckuoycPOLgFY7tGw&quot;,
+    &quot;deviceProofToken&quot;: &quot;J4CGJQQRRiQrQ_OmTrebrr9xF5LOmvoGJSInUKtpVKc.eFRTXxKDn75SUMhDLCoJ8w&quot;,
+    &quot;deviceProofTokenSigned&quot;: &quot;MEUCIQDU408z8hUMZBP6cvxvjX/IkpzdZpWnQz8BkMBvvI78mAIgNgrMrkPZjQuGzO6k8fPATwXrlcIeHAtDPomCGcv8LJ4=&quot;,
+    &quot;authAttemptChallengeResponse&quot;: 78
   }
 }
 </code></pre>
 <pre><code class="language-json">{
   &quot;status_code&quot;: 200,
   &quot;response_body&quot;: {
-    &quot;authAttemptId&quot;: 2,
-    &quot;authAttemptProofToken&quot;: &quot;k0mbnhwIeXbrRyGvaLX_itHjUU9SmxTj-u4NxnDEe2M.-6miqe4VXXVkFibCksc3tA&quot;,
-    &quot;authAttemptProofTokenSignedByIntegration&quot;: &quot;wcA8__dnGLsL_Rrjoxq5vg8SMPDVeX58gIS58_bAEgLFUzl3RgaPIYa3OFyI0DU9-dl_fFsYBwkCajYaqYtCCA&quot;,
-    &quot;authAttemptChallengeRequired&quot;: false,
-    &quot;contextTitle&quot;: null,
-    &quot;contextMessage&quot;: null
+    &quot;authAttemptId&quot;: 3,
+    &quot;authAttemptProofToken&quot;: &quot;DL6wJlcyzZNO7k81mjBPTp2Lch6YseR5MCR4dH3JAjs.zdM9L2S9-mDrD9-wAR3rJA&quot;,
+    &quot;authAttemptProofTokenSignedByIntegration&quot;: &quot;0785QsbAHsjKirYN8a1AdOzNO9ubg6Ku5bWsYT8xC3M8zhXOG7ipbiEPW9eVBNRCOcDGHsKMAI8H6Yey4JJFCg&quot;
   }
 }
 </code></pre>
@@ -770,19 +819,18 @@
   &quot;method&quot;: &quot;POST&quot;,
   &quot;url&quot;: &quot;http://localhost:9090/api/v1/crypto/payload-helper&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;,
     &quot;Content-Type&quot;: &quot;application/json&quot;,
-    &quot;Content-Length&quot;: &quot;173&quot;
+    &quot;Content-Length&quot;: &quot;148&quot;
   },
   &quot;request_body&quot;: {
     &quot;type&quot;: &quot;pending&quot;,
-    &quot;proofToken&quot;: &quot;k0mbnhwIeXbrRyGvaLX_itHjUU9SmxTj-u4NxnDEe2M.-6miqe4VXXVkFibCksc3tA&quot;,
-    &quot;challengeRequired&quot;: false,
-    &quot;contextTitle&quot;: &quot;&quot;,
-    &quot;contextMessage&quot;: &quot;&quot;
+    &quot;proofToken&quot;: &quot;DL6wJlcyzZNO7k81mjBPTp2Lch6YseR5MCR4dH3JAjs.zdM9L2S9-mDrD9-wAR3rJA&quot;,
+    &quot;authAttemptId&quot;: 3,
+    &quot;challengeResponse&quot;: 78
   }
 }
 </code></pre>
@@ -790,7 +838,7 @@
   &quot;status_code&quot;: 200,
   &quot;response_body&quot;: {
     &quot;type&quot;: &quot;pending&quot;,
-    &quot;payload&quot;: &quot;k0mbnhwIeXbrRyGvaLX_itHjUU9SmxTj-u4NxnDEe2M.-6miqe4VXXVkFibCksc3tA|false||&quot;,
+    &quot;payload&quot;: &quot;DL6wJlcyzZNO7k81mjBPTp2Lch6YseR5MCR4dH3JAjs.zdM9L2S9-mDrD9-wAR3rJA|3|78&quot;,
     &quot;encoding&quot;: &quot;UTF-8 + NFC where applicable&quot;
   }
 }
@@ -799,17 +847,17 @@
   &quot;method&quot;: &quot;POST&quot;,
   &quot;url&quot;: &quot;http://localhost:9090/api/v1/crypto/verify-ed25519&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;,
     &quot;Content-Type&quot;: &quot;application/json&quot;,
-    &quot;Content-Length&quot;: &quot;249&quot;
+    &quot;Content-Length&quot;: &quot;246&quot;
   },
   &quot;request_body&quot;: {
-    &quot;data&quot;: &quot;k0mbnhwIeXbrRyGvaLX_itHjUU9SmxTj-u4NxnDEe2M.-6miqe4VXXVkFibCksc3tA|false||&quot;,
-    &quot;signature&quot;: &quot;wcA8__dnGLsL_Rrjoxq5vg8SMPDVeX58gIS58_bAEgLFUzl3RgaPIYa3OFyI0DU9-dl_fFsYBwkCajYaqYtCCA&quot;,
-    &quot;publicKey&quot;: &quot;o_g1NmS1Gm95e2Ftiq9e2UG31cZtE-sJYjn486I4g_o&quot;
+    &quot;data&quot;: &quot;DL6wJlcyzZNO7k81mjBPTp2Lch6YseR5MCR4dH3JAjs.zdM9L2S9-mDrD9-wAR3rJA|3|78&quot;,
+    &quot;signature&quot;: &quot;0785QsbAHsjKirYN8a1AdOzNO9ubg6Ku5bWsYT8xC3M8zhXOG7ipbiEPW9eVBNRCOcDGHsKMAI8H6Yey4JJFCg&quot;,
+    &quot;publicKey&quot;: &quot;41nYyYMFsiepHeiLFv2JS18mB1XNmogj5A8S5YXD-yI&quot;
   }
 }
 </code></pre>
@@ -822,14 +870,14 @@
   }
 }
 </code></pre>
-<hr>
-<h3>Respond canonical line (<code>authAttemptProofToken|true|false</code>)</h3>
-<p>The accept/deny decision reduces to an ECDSA commitment over <strong><code>authAttemptProofToken|accepted</code></strong>. On the acceptance branch, that means the handset signs <strong><code>authAttemptProofToken|true</code></strong> and the server recomputes the exact same two-segment line before recording the result.</p>
+
+<h3>Respond canonical line (<code>authAttemptProofToken|accepted</code>)</h3>
+<p>The accept/deny decision reduces to an ECDSA commitment over <strong><code>authAttemptProofToken|accepted</code></strong>. On the acceptance branch, that means the handset signs <strong><code>authAttemptProofToken|true</code></strong> and the server recomputes the exact same two-segment line before recording the result. On approval the request also repeats <strong><code>authAttemptChallengeResponse</code></strong>, which the server checks against the attempt; the code is not part of this signed line, and the person does not type it again.</p>
 <pre><code class="language-json">{
   &quot;method&quot;: &quot;POST&quot;,
   &quot;url&quot;: &quot;http://localhost:9090/api/v1/crypto/sign&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;,
@@ -837,21 +885,21 @@
     &quot;Content-Length&quot;: &quot;193&quot;
   },
   &quot;request_body&quot;: {
-    &quot;data&quot;: &quot;k0mbnhwIeXbrRyGvaLX_itHjUU9SmxTj-u4NxnDEe2M.-6miqe4VXXVkFibCksc3tA|true&quot;,
-    &quot;privateKey&quot;: &quot;MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCCfICmLZC9zocqwPE131NZ0dtwptE1xMOYLGeIHlahLgQ==&quot;
+    &quot;data&quot;: &quot;DL6wJlcyzZNO7k81mjBPTp2Lch6YseR5MCR4dH3JAjs.zdM9L2S9-mDrD9-wAR3rJA|true&quot;,
+    &quot;privateKey&quot;: &quot;MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCA2MZdDg+T+uWxQ6vR2ugqS4TjI5908jCVPjckHBI+OUw==&quot;
   }
 }
 </code></pre>
 <pre><code class="language-json">{
   &quot;status_code&quot;: 200,
   &quot;response_body&quot;: {
-    &quot;signature&quot;: &quot;MEUCIQD7KYOGpwtP6tH/yakKXA8tazMiHkDbHRPPt/3M8rxThAIgGgdx9kFNlPMJUlpC8aiZvDcvA7WQrSCIT7mRdFfFMmM=&quot;,
-    &quot;originalData&quot;: &quot;k0mbnhwIeXbrRyGvaLX_itHjUU9SmxTj-u4NxnDEe2M.-6miqe4VXXVkFibCksc3tA|true&quot;,
+    &quot;signature&quot;: &quot;MEUCIQC0VsY50xVD9o/6obibdF09k/95S2hJoq1L4w6PSNH7FwIgRUkPAR9LCPEPwr9zjr54DHNpR5HltuUeAV08e2cRbPM=&quot;,
+    &quot;originalData&quot;: &quot;DL6wJlcyzZNO7k81mjBPTp2Lch6YseR5MCR4dH3JAjs.zdM9L2S9-mDrD9-wAR3rJA|true&quot;,
     &quot;algorithm&quot;: &quot;EC_P256&quot;
   }
 }
 </code></pre>
-<hr>
+
 <h3>POST <code>/api/v1/auth-attempts/respond</code></h3>
 <pre><code class="language-json">{
   &quot;method&quot;: &quot;POST&quot;,
@@ -859,23 +907,23 @@
   &quot;request_headers&quot;: {
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Content-Type&quot;: &quot;application/json&quot;,
-    &quot;Content-Length&quot;: &quot;223&quot;
+    &quot;Content-Length&quot;: &quot;224&quot;
   },
   &quot;request_body&quot;: {
-    &quot;authAttemptId&quot;: 2,
+    &quot;authAttemptId&quot;: 3,
     &quot;authAttemptAccepted&quot;: true,
-    &quot;authAttemptProofTokenSignedByDevice&quot;: &quot;MEUCIQD7KYOGpwtP6tH/yakKXA8tazMiHkDbHRPPt/3M8rxThAIgGgdx9kFNlPMJUlpC8aiZvDcvA7WQrSCIT7mRdFfFMmM=&quot;,
-    &quot;authAttemptChallengeResponse&quot;: 0
+    &quot;authAttemptProofTokenSignedByDevice&quot;: &quot;MEUCIQC0VsY50xVD9o/6obibdF09k/95S2hJoq1L4w6PSNH7FwIgRUkPAR9LCPEPwr9zjr54DHNpR5HltuUeAV08e2cRbPM=&quot;,
+    &quot;authAttemptChallengeResponse&quot;: 78
   }
 }
 </code></pre>
 <pre><code class="language-json">{
   &quot;status_code&quot;: 200,
   &quot;response_body&quot;: {
-    &quot;authAttemptId&quot;: 2,
+    &quot;authAttemptId&quot;: 3,
     &quot;authAttemptResult&quot;: &quot;APPROVED&quot;,
     &quot;authAttemptMessage&quot;: &quot;Auth attempt completed&quot;,
-    &quot;authAttemptProofTokenResultSignedByIntegration&quot;: &quot;f0dwir7hNNs20Reso2sXNqftLB0CmpiODNPzkfe2E2msEdk7Aa8ugGBV0VEG5rwipJfzefazQv6_jTCqOVTzAw&quot;
+    &quot;authAttemptProofTokenResultSignedByIntegration&quot;: &quot;T5K2W7em8izYRHnrwtzZoBVeuvbtgmF2IIT9mrpcaTd9pTgU3VFSHWU8ouqXmx9X3j417vJ9_vyg4T43GZukDg&quot;
   }
 }
 </code></pre>
@@ -885,7 +933,7 @@
   &quot;method&quot;: &quot;POST&quot;,
   &quot;url&quot;: &quot;http://localhost:9090/api/v1/crypto/payload-helper&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;,
@@ -894,8 +942,8 @@
   },
   &quot;request_body&quot;: {
     &quot;type&quot;: &quot;respond-result&quot;,
-    &quot;proofToken&quot;: &quot;k0mbnhwIeXbrRyGvaLX_itHjUU9SmxTj-u4NxnDEe2M.-6miqe4VXXVkFibCksc3tA&quot;,
-    &quot;authAttemptId&quot;: 2,
+    &quot;proofToken&quot;: &quot;DL6wJlcyzZNO7k81mjBPTp2Lch6YseR5MCR4dH3JAjs.zdM9L2S9-mDrD9-wAR3rJA&quot;,
+    &quot;authAttemptId&quot;: 3,
     &quot;result&quot;: &quot;APPROVED&quot;,
     &quot;message&quot;: &quot;Auth attempt completed&quot;
   }
@@ -905,7 +953,7 @@
   &quot;status_code&quot;: 200,
   &quot;response_body&quot;: {
     &quot;type&quot;: &quot;respond-result&quot;,
-    &quot;payload&quot;: &quot;k0mbnhwIeXbrRyGvaLX_itHjUU9SmxTj-u4NxnDEe2M.-6miqe4VXXVkFibCksc3tA|2|APPROVED|Auth attempt completed&quot;,
+    &quot;payload&quot;: &quot;DL6wJlcyzZNO7k81mjBPTp2Lch6YseR5MCR4dH3JAjs.zdM9L2S9-mDrD9-wAR3rJA|3|APPROVED|Auth attempt completed&quot;,
     &quot;encoding&quot;: &quot;UTF-8 + NFC where applicable&quot;
   }
 }
@@ -914,7 +962,7 @@
   &quot;method&quot;: &quot;POST&quot;,
   &quot;url&quot;: &quot;http://localhost:9090/api/v1/crypto/verify-ed25519&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;,
@@ -922,9 +970,9 @@
     &quot;Content-Length&quot;: &quot;275&quot;
   },
   &quot;request_body&quot;: {
-    &quot;data&quot;: &quot;k0mbnhwIeXbrRyGvaLX_itHjUU9SmxTj-u4NxnDEe2M.-6miqe4VXXVkFibCksc3tA|2|APPROVED|Auth attempt completed&quot;,
-    &quot;signature&quot;: &quot;f0dwir7hNNs20Reso2sXNqftLB0CmpiODNPzkfe2E2msEdk7Aa8ugGBV0VEG5rwipJfzefazQv6_jTCqOVTzAw&quot;,
-    &quot;publicKey&quot;: &quot;o_g1NmS1Gm95e2Ftiq9e2UG31cZtE-sJYjn486I4g_o&quot;
+    &quot;data&quot;: &quot;DL6wJlcyzZNO7k81mjBPTp2Lch6YseR5MCR4dH3JAjs.zdM9L2S9-mDrD9-wAR3rJA|3|APPROVED|Auth attempt completed&quot;,
+    &quot;signature&quot;: &quot;T5K2W7em8izYRHnrwtzZoBVeuvbtgmF2IIT9mrpcaTd9pTgU3VFSHWU8ouqXmx9X3j417vJ9_vyg4T43GZukDg&quot;,
+    &quot;publicKey&quot;: &quot;41nYyYMFsiepHeiLFv2JS18mB1XNmogj5A8S5YXD-yI&quot;
   }
 }
 </code></pre>
@@ -937,18 +985,18 @@
   }
 }
 </code></pre>
-<hr>
+
 <h2>Administration — synchronous wait</h2>
 <p>When tooling chains <strong>admin <code>/wait</code></strong>, transcripts include the blocking poll that observes Auth API attempt convergence—useful symmetry for backends that hinge UX on deterministic completion cues.</p>
 <pre><code class="language-json">{
   &quot;method&quot;: &quot;GET&quot;,
-  &quot;url&quot;: &quot;http://localhost:9080/api/v1/auth-attempts/2/wait&quot;,
+  &quot;url&quot;: &quot;http://localhost:9080/api/v1/auth-attempts/3/wait&quot;,
   &quot;request_headers&quot;: {
-    &quot;User-Agent&quot;: &quot;python-requests/2.32.5&quot;,
+    &quot;User-Agent&quot;: &quot;python-requests/2.34.2&quot;,
     &quot;Accept-Encoding&quot;: &quot;gzip, deflate&quot;,
     &quot;Accept&quot;: &quot;application/json&quot;,
     &quot;Connection&quot;: &quot;keep-alive&quot;,
-    &quot;Authorization&quot;: &quot;Bearer ezkey_14c52717ab34444bb1cebcca5db71140&quot;
+    &quot;Authorization&quot;: &quot;Bearer ezkey_496cae71534a4183b4da838bd9bab546&quot;
   },
   &quot;request_body&quot;: null
 }
@@ -957,33 +1005,29 @@
   &quot;status_code&quot;: 200,
   &quot;response_body&quot;: {
     &quot;authAttempt&quot;: {
-      &quot;authAttemptId&quot;: 2,
+      &quot;authAttemptId&quot;: 3,
       &quot;enrollmentId&quot;: 2,
       &quot;authAttemptStatus&quot;: &quot;ACCEPTED&quot;,
-      &quot;authAttemptChallenge&quot;: null,
-      &quot;authAttemptProofToken&quot;: &quot;k0mbnhwIeXbrRyGvaLX_itHjUU9SmxTj-u4NxnDEe2M.-6miqe4VXXVkFibCksc3tA&quot;,
-      &quot;createdAt&quot;: &quot;2026-10-05T12:19:25.576731Z&quot;,
-      &quot;expiresAt&quot;: &quot;2026-10-05T12:21:25.576732Z&quot;,
-      &quot;contextTitle&quot;: null,
-      &quot;contextMessage&quot;: null,
-      &quot;integrationId&quot;: null,
-      &quot;integrationName&quot;: null,
-      &quot;enrollmentName&quot;: null,
-      &quot;tenantId&quot;: null,
-      &quot;tenantName&quot;: null
+      &quot;authAttemptChallenge&quot;: 78,
+      &quot;createdAt&quot;: &quot;2026-12-09T20:15:17.754616Z&quot;,
+      &quot;expiresAt&quot;: &quot;2026-12-09T20:17:17.754616Z&quot;,
+      &quot;integrationId&quot;: 2,
+      &quot;integrationName&quot;: &quot;Europa relay console&quot;,
+      &quot;enrollmentName&quot;: &quot;Alice Chen&quot;,
+      &quot;tenantId&quot;: 1,
+      &quot;tenantName&quot;: &quot;Ezkey System&quot;
     },
     &quot;status&quot;: &quot;ACCEPTED&quot;,
     &quot;completed&quot;: true,
     &quot;timeoutReached&quot;: false,
     &quot;waitDuration&quot;: 0,
-    &quot;completedAt&quot;: &quot;2026-10-05T12:19:26.059614264Z&quot;
+    &quot;completedAt&quot;: &quot;2026-12-09T20:15:18.039517288Z&quot;
   }
 }
 </code></pre>
-<hr>
-<h2>Closing</h2>
-<p>Ezkey concentrates trust in explicit <strong>canonical UTF‑8 scaffolding</strong>: integration Ed25519 for integration-issued payloads, ECDSA handset math for proofs and MFA decisions, and a read-once pending handshake that forces the device to bind its final decision to the exact attempt it claimed. In an access-login walkthrough like this one, any sign-in copy displayed to the user is inside the same signed envelope as the proof token and challenge posture. The Crypto API excerpts prove the strings <strong>mechanically</strong>; production mobiles implement the identical math locally without round-tripping through lab services.</p>
 
+<h2>Closing</h2>
+<p>Ezkey concentrates trust in explicit <strong>canonical UTF‑8 scaffolding</strong>: integration Ed25519 for integration-issued payloads, ECDSA handset math for proofs and MFA decisions, and a read-once pending handshake, selected by the code the person typed, that forces the device to bind its final decision to the exact attempt it claimed. The Crypto API excerpts prove the strings <strong>mechanically</strong>; production mobiles implement the identical math locally without round-tripping through lab services.</p>
         </article>
         <footer class="doc-footer"><p><a href="/articles.html">Articles</a> · <a href="/fr/articles.html">Articles (FR)</a></p></footer>
     </div>

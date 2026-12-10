@@ -9,7 +9,7 @@ published_html_en: /technical-trace-ezkey-enrollment-authentication.html
 published_html_fr: /fr/technical-trace-ezkey-enrollment-authentication.html
 published_date: 2026-10-05
 html_amended_post_publish: true
-source_of_truth: draft     # ahead of the HTML until the trace is regenerated (#1654)
+source_of_truth: html
 ---
 
 # Trace technique d’un flux Ezkey complet
