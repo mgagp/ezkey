@@ -11,6 +11,7 @@
 package org.ezkey.enrollment.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -20,6 +21,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -40,6 +44,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.slf4j.LoggerFactory;
 
 /**
  * Unit tests for enrollment verification uniqueness validation.
@@ -339,5 +344,49 @@ class EnrollmentVerifyUniquenessTest {
     assertTrue(
         errorMessage.contains("create a new invitation"),
         "Error message should direct the operator to create a new invitation");
+  }
+
+  @Test
+  @DisplayName("verify() - a name with CR/LF is not written raw when uniqueness rejects")
+  void verify_WhenNameHasCrLf_LogIsSanitized() {
+    String unsafe = "Ada\r\nphone";
+    enrollment.setEnrollmentName(unsafe);
+    Enrollment existingVerified = new Enrollment();
+    existingVerified.setEnrollmentId(100);
+    existingVerified.setIntegrationId(1);
+    existingVerified.setEnrollmentName(unsafe);
+    existingVerified.setStatus(EnrollmentStatus.VERIFIED);
+    existingVerified.setActive(true);
+
+    when(enrollmentRepository.findById(200)).thenReturn(Optional.of(enrollment));
+    when(signatureService.validateSignature(
+            eq(expectedVerifyDevicePayload()),
+            eq("proof-token-signature"),
+            eq("device-public-key")))
+        .thenReturn(true);
+    when(enrollmentRepository.existsByDevicePublicKeyHash(any(String.class))).thenReturn(false);
+    when(enrollmentRepository.findAndLockBoundById(200)).thenReturn(Optional.of(enrollment));
+    when(enrollmentRepository.findByIntegrationIdAndEnrollmentNameAndStatusAndEnrollmentIdNot(
+            eq(1), eq(unsafe), eq(EnrollmentStatus.VERIFIED), eq(200)))
+        .thenReturn(List.of(existingVerified));
+
+    Logger logger = (Logger) LoggerFactory.getLogger(EnrollmentVerifyService.class);
+    ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    logger.addAppender(appender);
+    try {
+      assertThrows(
+          EnrollmentVerifyStateConflictException.class,
+          () -> enrollmentVerifyService.verify(verifyRequest));
+    } finally {
+      logger.detachAppender(appender);
+    }
+
+    assertFalse(appender.list.isEmpty(), "the rejection must be logged");
+    for (ILoggingEvent event : appender.list) {
+      String message = event.getFormattedMessage();
+      assertFalse(message.contains("\r"), message);
+      assertFalse(message.contains("\n"), message);
+    }
   }
 }

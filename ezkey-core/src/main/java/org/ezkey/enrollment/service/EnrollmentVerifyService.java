@@ -446,7 +446,7 @@ public class EnrollmentVerifyService {
           "Enrollment verification rejected: VERIFIED enrollment {} (ID: {}) already exists for"
               + " integration {} and name '{}'. An administrator must revoke it or choose another"
               + " name, then create a new invitation.",
-          existing.getEnrollmentName(),
+          LogSanitizer.sanitizeForLog(existing.getEnrollmentName()),
           existing.getEnrollmentId(),
           enrollment.getIntegrationId(),
           LogSanitizer.sanitizeForLog(enrollment.getEnrollmentName()));

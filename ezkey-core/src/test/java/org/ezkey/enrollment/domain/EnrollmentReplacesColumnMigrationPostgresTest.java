@@ -127,7 +127,7 @@ class EnrollmentReplacesColumnMigrationPostgresTest {
       locker.setAutoCommit(false);
       locker.createStatement().execute("LOCK TABLE ezkey_enrollment IN SHARE ROW EXCLUSIVE MODE");
       try {
-        assertThatThrownBy(() -> executeInTransaction(readMigration()))
+        assertThatThrownBy(() -> executeInTransaction(readMigration(), 3_000))
             .isInstanceOf(SQLException.class)
             .hasMessageContaining("lock timeout");
       } finally {
@@ -208,9 +208,21 @@ class EnrollmentReplacesColumnMigrationPostgresTest {
   }
 
   private static void executeInTransaction(String sql) throws SQLException {
+    executeInTransaction(sql, 0);
+  }
+
+  /**
+   * {@code statementTimeoutMs} is a client backstop. V40 sets {@code lock_timeout} itself; if that
+   * line is removed, the statement still fails inside this budget instead of waiting on the lock
+   * (#1788).
+   */
+  private static void executeInTransaction(String sql, int statementTimeoutMs) throws SQLException {
     try (Connection connection = connect()) {
       connection.setAutoCommit(false);
       try (Statement statement = connection.createStatement()) {
+        if (statementTimeoutMs > 0) {
+          statement.execute("SET LOCAL statement_timeout = '" + statementTimeoutMs + "ms'");
+        }
         statement.execute(sql);
         connection.commit();
       } catch (SQLException e) {
