@@ -16,9 +16,9 @@ Ezkey is an open-source cryptographic MFA platform built as a distinct alternati
 > promised to no one, done seriously. No formal audit or penetration test yet, for lack of a sponsor;
 > welcome, not chased. The ambition is data sovereignty: strong MFA you run wherever you choose and
 > control end to end. Ezkey therefore carries responsibilities a cloud would otherwise take on, which
-> is why it stays a discreet public alpha. Deliberately simple, deliberately capped (for your own
-> applications, aim higher than TOTP, today's common baseline; stay below passkeys), and strict
-> wherever it counts. More in
+> is why it stays a discreet public alpha. A third path in security, deliberately simple and
+> deliberately capped (for your own applications, aim higher than TOTP, today's common baseline;
+> stay below passkeys), and strict wherever it counts. More in
 > [Nature and ambition](product-docs/global/product-intent.md#nature-and-ambition).
 
 It does not implement FIDO2 or WebAuthn, and it should not be understood as a simplified passkey variant. Ezkey follows its own protocol and trust model, built around a direct cryptographic relationship between a trusted backend and a mobile application.

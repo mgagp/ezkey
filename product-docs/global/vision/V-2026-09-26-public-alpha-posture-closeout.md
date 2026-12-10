@@ -6,7 +6,7 @@
 - **Status:** `promoted`
 - **Lane:** `D`
 - **Created at:** `2026-09-26`
-- **Updated at:** `2026-10-08`
+- **Updated at:** `2026-12-10`
 - **Captured by:** Marc / Alex (editorial lock: Audrey)
 - **Priority:** `P1` (cold-start compass; replaces live “next P0” use of the September operable-release note)
 - **Supersedes (as live next-P0 gate):** [`../operational-readiness-prioritization-2026-09.md`](../operational-readiness-prioritization-2026-09.md)
@@ -96,6 +96,14 @@ counter that never counted anyone.
 
 The other locks are unchanged. The community instance moves closer to an adopter's posture: the
 same single path runs locally, on the community host and at an adopter's.
+
+### Amendment 2026-12-10 — nature and niche have one owner
+
+The honesty bounds above now have a fuller statement: the nature and ambition of the project (solo
+AI-first lab, free agent, data sovereignty, third path, no audit or pentest for lack of a sponsor,
+discreet by design) and its most realistic fit (internal applications for a limited staff) are owned
+by [product intent](../product-intent.md#nature-and-ambition) (Marc, 2026-10-22 and 2026-12-09,
+#984). This note keeps the locks; it does not restate them.
 
 ## Session restart phrase (cold start)
 
