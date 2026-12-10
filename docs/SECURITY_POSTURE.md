@@ -257,6 +257,7 @@ challenge) and an activation code are each enough to become that administrator.
   operations are not blocked (**fail-open**). Tamper-evidence applies to rows that were stored;
   omission at the source is a separate concern (tracked in
   [`I-2026-07-18-audit-log-fail-open-exception-swallow`](../product-docs/global/backlog/ideas/I-2026-07-18-audit-log-fail-open-exception-swallow.md)).
+- **Re-enroll from a revoked enrollment does not make the reason durable, and its same-name check is best-effort.** (2026-12-10, #1788.) (a) The same-name pending check on `POST /enrollments/{id}/reenroll` is bypassable via `POST /enrollments` or a second revoked source; the unique VERIFIED name index refuses a second active enrollment. The signal that moves the deferred advisory lock on (integration, name) out of Later is a count of `enrollment/reenroll-pending-name-conflict` 409s plus `enrollment_verify_failed` rows whose detail says a VERIFIED enrollment already exists. (b) The re-enroll reason is best-effort at rest, because `AuditLogService.log` absorbs a failed write. (c) The link is durable in `replaces_enrollment_id` (V40) and does not depend on the audit row. See [`ENDPOINT.md`](ENDPOINT.md) (re-enroll) and [`LIFECYCLE_GOVERNANCE.md`](LIFECYCLE_GOVERNANCE.md) § 3.3.
 - **It does not rely on hiding Tink keyset metadata.** Key material is secret; key IDs (**kids**),
   primary-key status, and similar Tink envelope metadata are not treated as secrets. Ezkey
   deliberately avoids a second custom envelope whose only purpose would be to hide non-secret

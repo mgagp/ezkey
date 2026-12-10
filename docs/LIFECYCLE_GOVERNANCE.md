@@ -209,6 +209,8 @@ Existing enrollments and API keys retain their local state — if the design eve
 
 **Name and User ID.** The Name is the device label shown on the phone; the User ID is the username in the protected application. An integration can target an enrollment by its enrollment ID or by its User ID; only the second needs a User ID, so the Admin UI warns when it is empty but does not require it (Feb. 2026 intent, #940).
 
+**Re-enroll (Admin UI).** On a REVOKED application enrollment only (never the system integration), an "After revocation" card above the Danger Zone opens the create form prefilled from the source: integration shown read-only, Name, User ID and contacts editable, invitation deadline not carried, reason required, QR never sent automatically. The new record shows "Replaces #N" and a reminder to remove the old enrollment from the phone while it is CREATED or BOUND. A warning shows when another active enrollment on the integration already uses the same User ID, because a person may have several devices (#1788).
+
 **Lifecycle.** Enrollments have the most structured lifecycle in Ezkey, modeled as a finite-state machine with two independent dimensions: a **status** enum (the credential's lifecycle stage) and an **active** flag (the operator's on/off switch for verified enrollments).
 
 ```mermaid

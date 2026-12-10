@@ -1772,7 +1772,7 @@ Authorization: Bearer ezkey_admin_token...
 
 Creates a new `CREATED` invitation from a `REVOKED` enrollment. The integration is taken from the source. The new row gets a new proof token, key pair and challenge, and `replacesEnrollmentId` points at the source. No QR is sent. An unknown field on `POST /api/v1/enrollments` cannot forge this link. The audit row stays `ENROLLMENT_CREATED` with action `enrollment_reenrolled`; there is no new event type (#1788).
 
-The source is locked with `FOR NO KEY UPDATE`. A second live replacement of the same source is **409** `enrollment/reenroll-replacement-pending`. A same-name pending invitation on the integration is a best-effort **409** `enrollment/reenroll-pending-name-conflict`. The unique verified name remains the fail-closed backstop.
+The source is locked with `FOR NO KEY UPDATE`. A second live replacement of the same source is **409** `enrollment/reenroll-replacement-pending`. A same-name pending invitation on the integration is a best-effort **409** `enrollment/reenroll-pending-name-conflict`. The unique verified name remains the fail-closed backstop. The advisory lock on (integration, name) stays in Later until a count of those 409s plus `enrollment_verify_failed` rows whose detail says a VERIFIED enrollment already exists shows the best-effort check is not enough (#1788). An administrator-linked source reuses `enrollment/cannot-delete-linked-as-admin` (the same type as delete); there is no separate re-enroll type.
 
 **Request body:** `name` (required), `reason` (required, 10–500 after trim, a letter or digit, no control or format characters), optional `contactEmail`, `contactPhoneNumber`, `userIdentifier`, `expiresAt`. No `integrationId`.
 
