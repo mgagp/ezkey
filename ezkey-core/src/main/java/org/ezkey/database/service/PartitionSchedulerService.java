@@ -21,6 +21,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
 import net.javacrumbs.shedlock.core.LockConfiguration;
 import net.javacrumbs.shedlock.core.LockProvider;
 import net.javacrumbs.shedlock.core.SimpleLock;
@@ -31,6 +32,7 @@ import org.ezkey.alert.domain.AlertType;
 import org.ezkey.alert.service.AlertService;
 import org.ezkey.audit.integrity.ScheduledJobKey;
 import org.ezkey.audit.integrity.ScheduledJobLastRunService;
+import org.ezkey.util.Sleeper;
 import org.hibernate.JDBCException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -76,10 +78,12 @@ import org.springframework.transaction.support.TransactionTemplate;
  * the same lock through {@link LockProvider}. If another instance holds it, startup skips and does
  * not record a failure. If the lock store itself errors, startup still creates partitions.
  * Idempotent does not mean concurrency-safe: the function itself takes {@code
- * pg_advisory_xact_lock} and attaches a standalone table so a writer that holds a referenced table
- * and inserts into {@code ezkey_audit_log} does not deadlock ({@code 40P01}, #1656). {@code
- * lock_timeout} inside the function is 2s. This service retries SQLSTATE {@code 55P03} up to
- * {@value #LOCK_NOT_AVAILABLE_ATTEMPTS} attempts per target. Skipping the pass on a lock-store
+ * pg_advisory_xact_lock} and attaches a standalone table (#1656). {@code ATTACH PARTITION} still
+ * locks referenced tables one at a time, so MFA bootstrap (enrollment, then admin) can cycle with
+ * it. {@code lock_timeout} inside the function is 500ms, under PostgreSQL's default {@code
+ * deadlock_timeout} of 1s, so that cycle is {@code 55P03} rather than {@code 40P01}. This service
+ * retries {@code 55P03} up to {@value #LOCK_NOT_AVAILABLE_ATTEMPTS} attempts per target and pauses
+ * between attempts with no transaction and no connection held. Skipping the pass on a lock-store
  * error would recreate the outage the lock is meant to protect.
  *
  * <p><b>Configuration:</b>
@@ -124,8 +128,7 @@ public class PartitionSchedulerService {
 
   /**
    * Attempts per target when PostgreSQL cancels the call with {@code lock_not_available} ({@value
-   * #LOCK_NOT_AVAILABLE_SQL_STATE}). The function's {@code lock_timeout} is 2s, so three attempts
-   * bound the wait. One timeout must not leave the month missing (#1656).
+   * #LOCK_NOT_AVAILABLE_SQL_STATE}). One timeout must not leave the month missing (#1656).
    */
   static final int LOCK_NOT_AVAILABLE_ATTEMPTS = 3;
 
@@ -139,10 +142,28 @@ public class PartitionSchedulerService {
   static final Duration LOCK_AT_MOST = Duration.ofMinutes(10);
 
   /**
-   * Same ceiling as {@code set_config('lock_timeout', '2s', true)} in V33. One cancelled attempt
-   * waits at most this long; there is no backoff between attempts.
+   * PostgreSQL's default {@code deadlock_timeout}. Ezkey does not set it. {@link #LOCK_TIMEOUT}
+   * stays strictly under this value so a lock cycle is cancelled before the deadlock detector runs
+   * (#1656).
    */
-  static final int LOCK_TIMEOUT_SECONDS = 2;
+  static final Duration DEADLOCK_TIMEOUT = Duration.ofSeconds(1);
+
+  /**
+   * Same value as {@code set_config('lock_timeout', '500ms', true)} in V37. Strictly under {@link
+   * #DEADLOCK_TIMEOUT}.
+   */
+  static final Duration LOCK_TIMEOUT = Duration.ofMillis(500);
+
+  /**
+   * Base pause after a {@code 55P03}, before the next attempt. Attempt {@code n} (1-based) waits
+   * this base times two to the power of {@code n-1}, plus a jitter strictly below {@link
+   * #RETRY_JITTER_MAX}. The pause runs after the partition transaction has released its connection
+   * and locks.
+   */
+  static final Duration RETRY_BACKOFF_BASE = Duration.ofMillis(200);
+
+  /** Exclusive upper bound of the jitter added to {@link #RETRY_BACKOFF_BASE}. */
+  static final Duration RETRY_JITTER_MAX = Duration.ofMillis(200);
 
   private static final DateTimeFormatter PARTITION_SUFFIX = DateTimeFormatter.ofPattern("yyyy_MM");
 
@@ -165,6 +186,8 @@ public class PartitionSchedulerService {
 
   private final Clock clock;
 
+  private final Sleeper sleeper;
+
   private final int monthsAhead;
 
   private final boolean startupEnabled;
@@ -181,6 +204,7 @@ public class PartitionSchedulerService {
    * @param lockProvider ShedLock provider; absent only outside Admin API
    * @param clock clock that selects the current month; production supplies UTC. Bounds are not
    *     taken from this clock
+   * @param sleeper pause between {@code 55P03} attempts; production sleeps the calling thread
    * @param monthsAhead future months beyond the current one
    * @param startupEnabled when false, the ready event does not create partitions
    */
@@ -191,6 +215,7 @@ public class PartitionSchedulerService {
       PlatformTransactionManager transactionManager,
       ObjectProvider<LockProvider> lockProvider,
       Clock clock,
+      Sleeper sleeper,
       @Value("${ezkey.database.partition.scheduler.months-ahead:" + DEFAULT_MONTHS_AHEAD + "}")
           int monthsAhead,
       @Value("${ezkey.database.partition.scheduler.startup-enabled:true}") boolean startupEnabled) {
@@ -199,6 +224,7 @@ public class PartitionSchedulerService {
     this.alertService = alertService;
     this.lockProvider = lockProvider;
     this.clock = clock;
+    this.sleeper = sleeper;
     this.monthsAhead = clampMonthsAhead(monthsAhead);
     this.startupEnabled = startupEnabled;
     this.partitionTransaction = new TransactionTemplate(transactionManager);
@@ -336,6 +362,10 @@ public class PartitionSchedulerService {
               LOCK_NOT_AVAILABLE_SQL_STATE,
               attempt,
               LOCK_NOT_AVAILABLE_ATTEMPTS - 1);
+          if (!pauseBeforeRetry(attempt)) {
+            errorNames.add("InterruptedException");
+            return 1;
+          }
           continue;
         }
         errorNames.add(safeErrorName(ex));
@@ -446,6 +476,85 @@ public class PartitionSchedulerService {
       return MAX_MONTHS_AHEAD;
     }
     return configured;
+  }
+
+  /**
+   * Pauses before the next attempt. The partition transaction has already ended, so the pause holds
+   * no connection and no lock (#1656).
+   *
+   * @param failedAttempt 1-based count of failures so far for this target
+   * @return {@code false} when the wait is interrupted
+   */
+  private boolean pauseBeforeRetry(int failedAttempt) {
+    long jitter = ThreadLocalRandom.current().nextLong(RETRY_JITTER_MAX.toMillis());
+    try {
+      sleeper.sleep(retryDelay(failedAttempt, jitter).toMillis());
+      return true;
+    } catch (InterruptedException ex) {
+      Thread.currentThread().interrupt();
+      logger.warn("Partition retry wait interrupted");
+      return false;
+    }
+  }
+
+  /**
+   * Pause before the attempt that follows {@code failedAttempt} failures.
+   *
+   * @param failedAttempt 1-based failure count, at least 1 and below {@link
+   *     #LOCK_NOT_AVAILABLE_ATTEMPTS}
+   * @param jitterMillis jitter from 0 inclusive to {@link #RETRY_JITTER_MAX} exclusive
+   * @return the pause
+   */
+  static Duration retryDelay(int failedAttempt, long jitterMillis) {
+    if (failedAttempt < 1 || failedAttempt >= LOCK_NOT_AVAILABLE_ATTEMPTS) {
+      throw new IllegalArgumentException("failedAttempt out of range");
+    }
+    long jitterBound = RETRY_JITTER_MAX.toMillis();
+    if (jitterMillis < 0 || jitterMillis >= jitterBound) {
+      throw new IllegalArgumentException("jitterMillis out of range");
+    }
+    long exponential = RETRY_BACKOFF_BASE.toMillis() << (failedAttempt - 1);
+    return Duration.ofMillis(Math.addExact(exponential, jitterMillis));
+  }
+
+  /**
+   * Longest pause between attempts for one target, using the largest jitter on every wait.
+   *
+   * @return the sum of the pauses
+   */
+  static Duration maxRetryWaitPerTarget() {
+    Duration total = Duration.ZERO;
+    long maxJitter = RETRY_JITTER_MAX.toMillis() - 1;
+    for (int failed = 1; failed < LOCK_NOT_AVAILABLE_ATTEMPTS; failed++) {
+      total = total.plus(retryDelay(failed, maxJitter));
+    }
+    return total;
+  }
+
+  /**
+   * Worst case for one horizon at {@link #MAX_MONTHS_AHEAD}: every target hits {@code lock_timeout}
+   * on every attempt, and every pause uses the maximum jitter. Stays under {@link #LOCK_AT_MOST}.
+   *
+   * @return the bound
+   */
+  static Duration maxPartitionPass() {
+    int targets = (MAX_MONTHS_AHEAD + 1) * 2;
+    Duration oneTarget =
+        LOCK_TIMEOUT.multipliedBy(LOCK_NOT_AVAILABLE_ATTEMPTS).plus(maxRetryWaitPerTarget());
+    return oneTarget.multipliedBy(targets);
+  }
+
+  /**
+   * Literal passed to {@code set_config('lock_timeout', ..., true)} in V37.
+   *
+   * @return the PostgreSQL interval, for example {@code 500ms}
+   */
+  static String lockTimeoutLiteral() {
+    Duration oneSecond = Duration.ofSeconds(1);
+    if (LOCK_TIMEOUT.toNanos() % oneSecond.toNanos() == 0) {
+      return LOCK_TIMEOUT.dividedBy(oneSecond) + "s";
+    }
+    return LOCK_TIMEOUT.toMillis() + "ms";
   }
 
   /**

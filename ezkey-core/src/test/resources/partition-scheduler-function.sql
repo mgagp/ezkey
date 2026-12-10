@@ -1,4 +1,4 @@
--- Synced with V33__partition_attach_without_writer_deadlock.sql.
+-- Synced with V37__partition_lock_timeout_under_deadlock_timeout.sql.
 -- PartitionSchedulerPostgresTest re-applies this file before each test.
 -- The concurrency proof loads the Flyway migration, not this copy.
 CREATE OR REPLACE FUNCTION create_monthly_partition(
@@ -27,8 +27,10 @@ BEGIN
     END IF;
 
     -- Bound every lock this function takes, including the advisory lock.
-    -- 55P03 is retried by PartitionSchedulerService. 2s is the ceiling (#1656).
-    PERFORM set_config('lock_timeout', '2s', true);
+    -- 500ms is under PostgreSQL's default deadlock_timeout (1s), so a cycle
+    -- with MFA bootstrap becomes 55P03 instead of 40P01. The scheduler retries
+    -- 55P03. Both ezkey_audit_log and ezkey_auth_attempt use this setting (#1656).
+    PERFORM set_config('lock_timeout', '500ms', true);
 
     -- One transaction-scoped lock for every caller, before the exists-check,
     -- so two nodes cannot both decide the partition is missing. Constant key
