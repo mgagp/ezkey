@@ -126,7 +126,8 @@ class PartitionBoundsTimeZonePostgresTest {
    */
   private void runIn(String zone) {
     TimeZone.setDefault(TimeZone.getTimeZone(zone));
-    jdbc.execute("SET TIME ZONE '" + zone + "'");
+    // Bound, not concatenated: is_local false keeps the zone on the session, like SET TIME ZONE.
+    jdbc.queryForObject("SELECT set_config('TimeZone', ?, false)", String.class, zone);
   }
 
   @ParameterizedTest(name = "{0}")

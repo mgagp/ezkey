@@ -169,10 +169,20 @@ class PartitionBoundsUtcMigrationPostgresTest {
     Flyway.configure()
         .dataSource(urlFor(database), postgres.getUsername(), postgres.getPassword())
         .locations("classpath:db/migration")
-        .initSql("SET TIME ZONE '" + zone + "'")
+        .initSql(setTimeZone(zone))
         .target(target == null ? MigrationVersion.LATEST : MigrationVersion.fromVersion(target))
         .load()
         .migrate();
+  }
+
+  /** Flyway's init SQL takes no parameters, so only these literal statements are used. */
+  private static String setTimeZone(String zone) {
+    return switch (zone) {
+      case "UTC" -> "SET TIME ZONE 'UTC'";
+      case "America/Toronto" -> "SET TIME ZONE 'America/Toronto'";
+      case "Asia/Tokyo" -> "SET TIME ZONE 'Asia/Tokyo'";
+      default -> throw new IllegalArgumentException("unexpected zone");
+    };
   }
 
   private static Connection connect(String database) throws SQLException {
