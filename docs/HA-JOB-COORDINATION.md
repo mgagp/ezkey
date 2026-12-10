@@ -74,15 +74,17 @@ ShedLock's "lock per execution" model means:
 ## Heavy-action lease (#790)
 
 ShedLock coordinates **scheduled** jobs. Heavy **operator** actions (Integrity report GETs,
-seal-archive pre-verify, operator Integrity async jobs) and the nightly Integrity validation also
-need one slot across replicas: product principle *Heavy actions are asynchronous and exclusive*
+seal-archive pre-verify, operator Integrity async jobs, re-encryption triggers since #791) and the
+nightly Integrity validation and scheduled re-encryption batch creation also need one slot across
+replicas: product principle *Heavy actions are asynchronous and exclusive*
 ([`product-intent.md`](../product-docs/global/product-intent.md), umbrella #789).
 
 - **Store:** one-row table `ezkey_heavy_action_lease` (Flyway V39), read and written by
   `HeavyActionLeaseStore` behind `IntegrityHeavyCryptoGate`. Acquisition is
   `INSERT … ON CONFLICT (slot_key) DO NOTHING` in a short transaction of its own (ADR-0020), so the
   first replica wins and the others get **409** `integrity-async-job-busy` with the holder read from
-  the row (`busyHolder`, also on `GET …/integrity/jobs/current`).
+  the row (`busyHolder`, also on `GET …/integrity/jobs/current`). Re-encryption triggers answer
+  **409** `heavy-action-busy` with the same `busyHolder` (holder `REENCRYPTION`, V40).
 - **Liveness:** the holder refreshes `heartbeat_at` every 20 s on a daemon thread of its own (the
   Admin API runs one scheduler thread, which the nightly validation occupies). A lease without a
   heartbeat for 2 min is stale and can be taken over; a graceful shutdown releases it at once. At

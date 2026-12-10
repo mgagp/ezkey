@@ -218,8 +218,8 @@ Rotate the primary encryption key used for encryption at rest, without downtime,
 1. Operator triggers `POST /api/v1/encryption-keys/rotate` with an optional reason.
 2. Admin API invokes the core cryptography service.
 3. Service introduces a new key (often `PENDING`), scheduling promotion according to the policy window.
-4. Operator (or scheduled job) runs `POST /api/v1/encryption-keys/reencrypt/create-batches` to discover re-encryption work.
-5. Batches are processed by the scheduled job or by `POST /api/v1/encryption-keys/reencrypt/trigger`.
+4. Operator (or scheduled job) runs `POST /api/v1/encryption-keys/reencrypt/create-batches` to discover re-encryption work. The API answers 202 at once; discovery runs in the background under the heavy-action slot (409 `heavy-action-busy` when another heavy action runs, #791).
+5. Batches are processed by the scheduled job or by `POST /api/v1/encryption-keys/reencrypt/trigger` (also 202, background).
 
 ```mermaid
 sequenceDiagram
@@ -232,7 +232,8 @@ sequenceDiagram
     crypto-->>api: New key id
     api-->>operator: 200 OK with newPrimaryKeyId
     operator->>api: POST /reencrypt/create-batches
-    api->>crypto: Discover work
+    api-->>operator: 202 Accepted (heavy-action slot taken)
+    api->>crypto: Discover work (background)
     scheduler->>crypto: Process batches
     crypto-->>scheduler: Progress updates
 ```

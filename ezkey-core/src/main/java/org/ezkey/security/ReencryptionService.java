@@ -20,6 +20,7 @@ import org.ezkey.audit.domain.ApiName;
 import org.ezkey.audit.domain.EventStatus;
 import org.ezkey.audit.domain.EventType;
 import org.ezkey.audit.domain.entity.AuditLog;
+import org.ezkey.audit.integrity.IntegrityHeavyCryptoGate;
 import org.ezkey.audit.integrity.ScheduledJobKey;
 import org.ezkey.audit.integrity.ScheduledJobLastRunService;
 import org.ezkey.audit.service.AuditLogService;
@@ -97,7 +98,22 @@ public class ReencryptionService {
   private final ReencryptionBatchProcessingService batchProcessingService;
   private final ReencryptionBatchParallelRunner parallelRunner;
   private final ScheduledJobLastRunService jobLastRunService;
+  private final IntegrityHeavyCryptoGate heavyActionGate;
 
+  /**
+   * Constructs the service.
+   *
+   * @param encryptionOperations encryption availability
+   * @param keyRepository key lookup
+   * @param batchRepository batch persistence
+   * @param properties Tink / re-encryption settings
+   * @param auditLogService audit emission
+   * @param batchCreationService target discovery and batch creation
+   * @param batchProcessingService row work
+   * @param parallelRunner batch execution
+   * @param jobLastRunService scheduled-job dashboard registry
+   * @param heavyActionGate cross-replica heavy-action slot (scheduled batch creation, #791)
+   */
   public ReencryptionService(
       EncryptionOperations encryptionOperations,
       EncryptionKeyRepository keyRepository,
@@ -107,7 +123,8 @@ public class ReencryptionService {
       ReencryptionBatchCreationService batchCreationService,
       ReencryptionBatchProcessingService batchProcessingService,
       ReencryptionBatchParallelRunner parallelRunner,
-      ScheduledJobLastRunService jobLastRunService) {
+      ScheduledJobLastRunService jobLastRunService,
+      IntegrityHeavyCryptoGate heavyActionGate) {
     this.encryptionOperations = encryptionOperations;
     this.keyRepository = keyRepository;
     this.batchRepository = batchRepository;
@@ -117,6 +134,7 @@ public class ReencryptionService {
     this.batchProcessingService = batchProcessingService;
     this.parallelRunner = parallelRunner;
     this.jobLastRunService = jobLastRunService;
+    this.heavyActionGate = heavyActionGate;
   }
 
   /**
@@ -159,7 +177,7 @@ public class ReencryptionService {
       List<ReencryptionBatch> batchesToProcess = batchRepository.findBatchesEligibleForResume();
       batchesToProcess.addAll(batchRepository.findByStatus(BatchStatus.PENDING));
 
-      batchCreationService.createBatchesForOldKeys();
+      createBatchesUnderHeavyActionSlot();
 
       int batchesProcessed = 0;
       if (parallelWorkers <= 1) {
@@ -233,6 +251,25 @@ public class ReencryptionService {
                       .toJson())
               .errorMessage(failureReason)
               .build());
+    }
+  }
+
+  /**
+   * Scheduled batch creation under the heavy-action slot (#791), so it never races an operator
+   * trigger or another heavy action on any replica. When the slot is busy, this run skips creation
+   * and still processes the batches that exist; the next run creates the missing ones.
+   */
+  private void createBatchesUnderHeavyActionSlot() {
+    if (!heavyActionGate.tryEnter(IntegrityHeavyCryptoGate.Holder.REENCRYPTION)) {
+      logger.info(
+          "Heavy-action slot busy; scheduled re-encryption skips batch creation this run"
+              + " (existing batches still processed)");
+      return;
+    }
+    try {
+      batchCreationService.createBatchesForOldKeys();
+    } finally {
+      heavyActionGate.exit(IntegrityHeavyCryptoGate.Holder.REENCRYPTION);
     }
   }
 

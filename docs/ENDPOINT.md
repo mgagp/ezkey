@@ -2386,7 +2386,7 @@ Ezkey uses encryption at rest with Tink cryptographic library. Encryption keys a
 **POST   /api/v1/encryption-keys/rotate**            // Manually trigger key rotation — Global Admin
 **GET    /api/v1/encryption-keys/reencryption-batches** // List re-encryption batches (paginated, optional filters) — Global Admin
 **POST   /api/v1/encryption-keys/reencryption-batches/{batchId}/resume** // Resume failed batch — Global Admin
-**POST   /api/v1/encryption-keys/reencrypt/create-batches** // Create re-encryption batches without processing — Global Admin
+**POST   /api/v1/encryption-keys/reencrypt/create-batches** // Accept batch creation without processing (202, background, #791) — Global Admin
 
 #### Lifecycle enable flags
 
@@ -2480,121 +2480,44 @@ Example:
 
 ### Re-encryption Trigger Endpoints
 
-These endpoints allow manual triggering of re-encryption operations, useful for testing and emergency operations.
+Manual re-encryption triggers. Canonical behaviour: [REENCRYPTION_OPERATIONS.md](./REENCRYPTION_OPERATIONS.md) § 2.
+
+**Common contract (#791, heavy actions are asynchronous and exclusive, #789):** each trigger checks cheap preconditions in the request, takes the cross-replica heavy-action slot (holder `REENCRYPTION`), answers **202 Accepted** at once, and runs target discovery, row counting and batch creation on a background thread. Counts are not returned: follow the batches list (`GET /api/v1/encryption-keys/reencryption-batches`).
+
+**Response (202 Accepted)**, all three triggers (`ReencryptionAcceptedResponse`):
+```json
+{
+  "keyId": null,
+  "message": "Full re-encryption accepted; batches appear in the batches list as they are created"
+}
+```
+`keyId` is set only on the per-key trigger.
+
+**Error Responses (all three):**
+- **400 Bad Request**: encryption not available (full and per-key), key not found or PRIMARY (per-key)
+- **409 Conflict**: another heavy action holds the slot on any replica (Integrity verify, nightly validation, seal-archive, another re-encryption trigger): problem type `https://ezkey.io/problems/domain/heavy-action-busy`, extension `busyHolder`, header `Retry-After: 60`. Or re-encryption is inactive (`ezkey.encryption.reencryption.enabled=false`; typical on opt-in `--runtime=base`): `https://ezkey.io/problems/domain/encryption-reencryption-disabled` (same 409 on batch resume; the gate uses the config flag, not the runtime profile name).
+- **500 Internal Server Error**: the request could not be accepted. A failure after the 202 is audited as `REENCRYPTION_FAILED` (`event_action=manual_reencryption_background_failed`).
+
+**Security Considerations:**
+- Global Admin only (Tenant Admin / API key → 403)
+- Acceptance is audited (`REENCRYPTION_STARTED`) with acting adminId and client context
 
 #### a) Trigger Full Re-encryption
 
 **POST /api/v1/encryption-keys/reencrypt/trigger**
 
-Manually triggers the full re-encryption process. Creates batches for all old keys and processes them immediately.
-
-**Use Cases:**
-- Testing re-encryption functionality
-- Emergency re-encryption after security incident
-- Completing re-encryption faster than scheduled job
-
-**Request:**
-```http
-POST /api/v1/encryption-keys/reencrypt/trigger
-Authorization: Bearer ezkey_admin_token...
-```
-
-**Response (200 OK):**
-```json
-{
-  "batchesCreated": 8,
-  "batchesProcessed": 8,
-  "batchesFailed": 0,
-  "message": "Full re-encryption completed successfully"
-}
-```
-
-**Semantics note (QA):** `batchesCreated` is the **size of the batch set processed in this request** (pending and resumable batches after `createBatchesForOldKeys()` runs), not necessarily “only rows inserted in this call.” See `ReencryptionService.triggerFullReencryption()` and [REENCRYPTION_OPERATIONS.md](./REENCRYPTION_OPERATIONS.md).
-
-**Error Responses:**
-- **400 Bad Request**: Encryption not available or other rejected state
-- **409 Conflict**: Re-encryption is inactive (`ezkey.encryption.reencryption.enabled=false`; typical on opt-in `--runtime=base`). Problem type: `https://ezkey.io/problems/domain/encryption-reencryption-disabled`. Same 409 on create-batches, per-key re-encrypt, and batch resume. The gate uses the config flag, not the product runtime profile name.
-- **500 Internal Server Error**: Re-encryption processing failed
-
-**Security Considerations:**
-- Global Admin only (Tenant Admin / API key → 403)
-- All operations are audited with acting adminId and client context
-- May process large amounts of data - use with caution in production
-- Batches are enqueued for background processing (progress via batches list)
-
----
+Creates batches for all old keys in the background, then enqueues their processing. Use cases: emergency re-encryption after an incident, finishing sooner than the scheduled job, tests.
 
 #### b) Create re-encryption batches (no processing)
 
 **POST /api/v1/encryption-keys/reencrypt/create-batches**
 
-Creates re-encryption batch rows for all applicable old keys and targets (same discovery logic as the scheduled job’s `createBatchesForOldKeys`) but **does not** run cryptographic re-encryption. Use to prepare work for the next scheduler run or to inspect the queue without load.
-
-**Request:**
-```http
-POST /api/v1/encryption-keys/reencrypt/create-batches
-Authorization: Bearer ezkey_admin_token...
-```
-
-**Response (200 OK):**
-```json
-{
-  "batchesCreated": 3,
-  "message": "Created 3 re-encryption batches"
-}
-```
-
-The `batchesCreated` field is the **net new batch rows** created in this call (count after minus count before).
-
-**Error Responses:**
-- **500 Internal Server Error**: Batch creation failed
-
-**Security Considerations:**
-- Global Admin only (Tenant Admin / API key → 403)
-- Audited as manual batch creation with acting adminId and client context
-
----
+Creates batch rows for all applicable old keys and targets in the background (same discovery as the scheduled job's `createBatchesForOldKeys`) but **does not** run cryptographic re-encryption: the next scheduled run processes them.
 
 #### c) Trigger Re-encryption for Specific Key
 
 **POST /api/v1/encryption-keys/{keyId}/reencrypt**
 
-Creates and processes re-encryption batches for a specific old key. The key must not be PRIMARY.
-
-**Use Cases:**
-- Targeted re-encryption for a specific key
-- Testing re-encryption for a particular key
-- Re-encrypting data after key compromise
-
-**Request:**
-```http
-POST /api/v1/encryption-keys/12345/reencrypt
-Authorization: Bearer ezkey_admin_token...
-```
-
-**Path Parameters:**
-- `keyId` (Long): The old encryption key ID to re-encrypt (must be ENABLED, not PRIMARY)
-
-**Response (200 OK):**
-```json
-{
-  "keyId": 12345,
-  "batchesCreated": 4,
-  "batchesProcessed": 4,
-  "batchesFailed": 0,
-  "message": "Re-encryption for key 12345 completed successfully"
-}
-```
-
-**Error Responses:**
-- **400 Bad Request**: Key is PRIMARY (cannot re-encrypt PRIMARY key) or encryption not available
-- **404 Not Found**: Key not found
-- **500 Internal Server Error**: Re-encryption processing failed
-
-**Security Considerations:**
-- Global Admin only (Tenant Admin / API key → 403)
-- All operations are audited with acting adminId and client context
-- May process large amounts of data - use with caution in production
-- Batches are enqueued for background processing (progress via batches list)
+Path parameter `keyId` (Long): the old key (must exist and not be PRIMARY; checked in the request). In the background: creates that key's batches, resumes its `FAILED` batches and enqueues processing.
 
 ---

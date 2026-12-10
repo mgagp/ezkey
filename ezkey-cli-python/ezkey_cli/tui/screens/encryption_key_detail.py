@@ -156,18 +156,13 @@ class EncryptionKeyDetailScreen(Screen):
       self._show_error(f"Failed to re-encrypt key {self.key_id}")
       return
 
-    message = response.get("message", "Re-encryption triggered")
-    batches_created = response.get("batchesCreated")
-    batches_processed = response.get("batchesProcessed")
-    batches_failed = response.get("batchesFailed")
+    message = response.get("message", "Re-encryption accepted")
 
     detail_widget = self.query_one("#detail_content", Static)
     detail_widget.update(
         "✓ "
         f"{message}\n"
-        f"Batches created: {batches_created}\n"
-        f"Batches processed: {batches_processed}\n"
-        f"Batches failed: {batches_failed}"
+        "Batches are created in the background; see the batches list."
     )
 
   def action_quit(self) -> None:

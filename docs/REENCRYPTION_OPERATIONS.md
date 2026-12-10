@@ -78,9 +78,11 @@ demoted at least `auto-disable-days` ago; accepted.
 
 | Endpoint | Creates batch rows? | Processes crypto? | Scope |
 |----------|--------------------|-------------------|--------|
-| `POST /api/v1/encryption-keys/reencrypt/create-batches` | Yes (`createBatchesForOldKeys`) | No | All ENABLED non-PRIMARY keys × targets with data |
-| `POST /api/v1/encryption-keys/reencrypt/trigger` | Yes (same helper), then processes | Yes (`processBatch` per batch) | Pending + resumable batches after creation |
-| `POST /api/v1/encryption-keys/{keyId}/reencrypt` | Yes, then processes | Yes | One old key only |
+| `POST /api/v1/encryption-keys/reencrypt/create-batches` | Yes (`createBatchesForOldKeys`), in the background | No | All ENABLED non-PRIMARY keys × targets with data |
+| `POST /api/v1/encryption-keys/reencrypt/trigger` | Yes (same helper) in the background, then enqueues processing | Yes (`processBatch` per batch, batch executor) | Pending + resumable batches after creation |
+| `POST /api/v1/encryption-keys/{keyId}/reencrypt` | Yes in the background, then enqueues processing | Yes | One old key only |
+
+**Manual triggers are 202 and exclusive (#791).** The three triggers above answer **202** at once with `{keyId, message}` (`ReencryptionAcceptedResponse`; no counts: nothing is known yet). The request only checks cheap preconditions (re-encryption enabled, encryption available, key exists and is not PRIMARY → 400) and takes the cross-replica **heavy-action slot** as `REENCRYPTION` ([`HA-JOB-COORDINATION.md`](HA-JOB-COORDINATION.md) § *Heavy-action lease*). Busy (an Integrity verify, the nightly validation, seal-archive or another re-encryption trigger on any replica) → **409** `https://ezkey.io/problems/domain/heavy-action-busy` with `busyHolder` and `Retry-After: 60`. One background thread (`ManualReencryptionAcceptor`) then runs target discovery and row counting (data-volume-bound, the reason they left the request: Cloudflare Free cuts at 100 s, #789), creates the batches, enqueues processing for the full and per-key triggers, and releases the slot. A background failure is audited as `REENCRYPTION_FAILED` (`event_action=manual_reencryption_background_failed`, class name only). Progress: the batches list (the Admin UI polls it for a minute after a 202). The slot covers discovery and creation, not row work: row re-encryption runs on the batch executor and never in a request.
 | `GET /api/v1/encryption-keys/reencryption-batches` | — | — | Lists batch rows (monitoring); paginated with optional filters |
 | `POST /api/v1/encryption-keys/reencryption-batches/{batchId}/resume` | — | Yes (that batch) | One batch; `FAILED`, `PENDING` or `PAUSED` only, **409** for `COMPLETED` / `IN_PROGRESS` (#1431); retry budget not checked |
 
@@ -91,7 +93,7 @@ demoted at least `auto-disable-days` ago; accepted.
 The scheduled job (`processReencryptionBatches`, cron + ShedLock):
 
 1. Collects batches eligible for processing (resumable + `PENDING`) **before** creating new ones.
-2. Calls `createBatchesForOldKeys()` (may insert new `PENDING` rows).
+2. Calls `createBatchesForOldKeys()` (may insert new `PENDING` rows) under the heavy-action slot (#791); when the slot is busy it skips creation this run and still processes the existing batches.
 3. Processes up to configured **max batches per run** and **max duration**.
 
 Therefore, **batches created in step 2 are not necessarily processed in the same run**; they are picked up on a **later** run unless you use **Trigger full**, **Resume**, or **per-key re-encrypt** to process sooner.
@@ -143,14 +145,11 @@ Therefore, **batches created in step 2 are not necessarily processed in the same
 
 | Action | API | Expect |
 |--------|-----|--------|
-| Create batches only | `POST .../reencrypt/create-batches` | New `PENDING` rows possible; no ciphertext change until processing |
-| Full trigger | `POST .../reencrypt/trigger` | Batches created (where needed) and processed in one request |
-| Per-key | `POST .../{keyId}/reencrypt` | Batches for that key only; processed |
+| Create batches only | `POST .../reencrypt/create-batches` | 202; new `PENDING` rows appear shortly; no ciphertext change until processing |
+| Full trigger | `POST .../reencrypt/trigger` | 202; batches appear, then are processed in the background |
+| Per-key | `POST .../{keyId}/reencrypt` | 202; batches for that key only, processed in the background; 400 for PRIMARY or unknown key |
+| Second trigger while one runs | any of the three | 409 `heavy-action-busy`, `busyHolder=REENCRYPTION` |
 | Resume | `POST .../reencryption-batches/{id}/resume` | That batch runs `processBatch` |
-
-### Response field: `batchesCreated` on full trigger
-
-`ReencryptionTriggerResponse.batchesCreated` is the **count of batches in the processing set** after `createBatchesForOldKeys()` (pending + resumable), **not** strictly “rows inserted in this call only.” Use [`ReencryptionService.triggerFullReencryption()`](../ezkey-core/src/main/java/org/ezkey/security/ReencryptionService.java) when interpreting counts.
 
 ---
 

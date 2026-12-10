@@ -141,6 +141,7 @@ public class ReencryptionFullTriggerConcurrentActivityElectiveTest extends Abstr
 
     sleepQuiet(1500);
 
+    int batchesBefore = countAllReencryptionBatches();
     Response triggerResponse =
         given()
             .contentType(ContentType.JSON)
@@ -166,13 +167,11 @@ public class ReencryptionFullTriggerConcurrentActivityElectiveTest extends Abstr
     }
 
     assertThat(triggerResponse.getStatusCode())
-        .as("Full re-encryption trigger should return HTTP 202 Accepted (async enqueue)")
+        .as("Full re-encryption trigger should return HTTP 202 Accepted (background discovery)")
         .isEqualTo(202);
 
-    int batchesEnqueued = triggerResponse.jsonPath().getInt("batchesEnqueued");
-    assertThat(batchesEnqueued)
-        .as("At least one batch should be enqueued after rotation and enrollment churn")
-        .isGreaterThan(0);
+    // #791: discovery and batch creation run in the background; wait for the batches to appear.
+    waitForNewReencryptionBatch(batchesBefore, 120);
 
     waitForReencryptionBatchesToSettle(300);
 
@@ -180,6 +179,32 @@ public class ReencryptionFullTriggerConcurrentActivityElectiveTest extends Abstr
     assertThat(batchesFailed)
         .as("No re-encryption batches should fail (check admin-api logs if non-zero)")
         .isZero();
+  }
+
+  /**
+   * Polls until a batch newer than the trigger exists (background creation after the 202, #791).
+   *
+   * @param batchesBefore batch count taken just before the trigger
+   * @param timeoutSeconds maximum wait
+   */
+  private void waitForNewReencryptionBatch(int batchesBefore, int timeoutSeconds)
+      throws InterruptedException {
+    for (int waited = 0; waited < timeoutSeconds; waited++) {
+      if (countAllReencryptionBatches() > batchesBefore) {
+        log.info("New re-encryption batches present after {}s (background creation)", waited);
+        return;
+      }
+      Thread.sleep(1000);
+    }
+    throw new AssertionError(
+        "No new re-encryption batch was created within " + timeoutSeconds + "s after the 202");
+  }
+
+  private int countAllReencryptionBatches() {
+    String result =
+        databaseHelper.executeQuerySingleValue(
+            "SELECT COUNT(*)::text FROM ezkey_reencryption_batch");
+    return result != null ? Integer.parseInt(result.trim()) : 0;
   }
 
   /**

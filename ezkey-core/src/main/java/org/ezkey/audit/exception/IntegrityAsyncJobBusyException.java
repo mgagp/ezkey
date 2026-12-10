@@ -34,6 +34,10 @@ public class IntegrityAsyncJobBusyException extends RuntimeException {
   public static final String HEAVY_CRYPTO_BUSY_MESSAGE =
       "Integrity crypto path busy (scheduled or in-process heavy work)";
 
+  /** Operator one-liner when re-encryption batch preparation holds the heavy-action gate (#791). */
+  public static final String REENCRYPTION_BUSY_MESSAGE =
+      "Heavy-action slot busy: re-encryption batch preparation in progress";
+
   private final IntegrityAsyncJob currentJob;
   private final IntegrityHeavyCryptoGate.Holder busyHolder;
 
@@ -78,7 +82,11 @@ public class IntegrityAsyncJobBusyException extends RuntimeException {
    */
   public static IntegrityAsyncJobBusyException forHeavyCryptoBusy(
       IntegrityHeavyCryptoGate.Holder holder) {
-    return forHeavyCryptoBusy(HEAVY_CRYPTO_BUSY_MESSAGE, holder);
+    String message =
+        holder == IntegrityHeavyCryptoGate.Holder.REENCRYPTION
+            ? REENCRYPTION_BUSY_MESSAGE
+            : HEAVY_CRYPTO_BUSY_MESSAGE;
+    return forHeavyCryptoBusy(message, holder);
   }
 
   /**
