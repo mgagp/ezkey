@@ -12,6 +12,7 @@ package org.ezkey.database.service;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -94,8 +95,11 @@ class PartitionSchedulerServiceTest {
 
   private PartitionSchedulerService service;
 
+  private final List<String> statementTimeouts = new ArrayList<>();
+
   @BeforeEach
   void setUp() {
+    statementTimeouts.clear();
     lenient()
         .when(transactionManager.getTransaction(any()))
         .thenReturn(mock(TransactionStatus.class));
@@ -110,7 +114,11 @@ class PartitionSchedulerServiceTest {
 
     service.createNextMonthPartitions();
 
-    verify(entityManager, times(8)).createNativeQuery(anyString());
+    verify(entityManager, times(16)).createNativeQuery(anyString());
+    assertEquals(8, statementTimeouts.size());
+    assertTrue(
+        statementTimeouts.stream()
+            .allMatch(PartitionSchedulerService.statementTimeoutLiteral()::equals));
     ArgumentCaptor<String> tableCaptor = ArgumentCaptor.forClass(String.class);
     ArgumentCaptor<String> partitionCaptor = ArgumentCaptor.forClass(String.class);
     verify(nativeQuery, times(8)).setParameter(eq("tableName"), tableCaptor.capture());
@@ -155,7 +163,7 @@ class PartitionSchedulerServiceTest {
 
     assertDoesNotThrow(() -> service.createNextMonthPartitions());
 
-    verify(entityManager, times(8)).createNativeQuery(anyString());
+    verify(entityManager, times(16)).createNativeQuery(anyString());
     verify(jobLastRunService)
         .recordFailure(
             ScheduledJobKey.PARTITION_CREATION,
@@ -255,7 +263,7 @@ class PartitionSchedulerServiceTest {
 
     service.createNextMonthPartitions();
 
-    verify(entityManager, times(4)).createNativeQuery(anyString());
+    verify(entityManager, times(8)).createNativeQuery(anyString());
     verify(jobLastRunService)
         .recordSuccess(ScheduledJobKey.PARTITION_CREATION, "UTC 2026-11..2026-12 monthsAhead=1");
   }
@@ -268,7 +276,7 @@ class PartitionSchedulerServiceTest {
 
     service.createNextMonthPartitions();
 
-    verify(entityManager, times(26)).createNativeQuery(anyString());
+    verify(entityManager, times(52)).createNativeQuery(anyString());
   }
 
   @Test
@@ -301,12 +309,26 @@ class PartitionSchedulerServiceTest {
   }
 
   @Test
-  @DisplayName("lock_timeout is under deadlock_timeout and worst-case retries stay inside PT10M")
-  void lockTimeoutUnderDeadlockTimeoutAndInsideShedLock() throws Exception {
+  @DisplayName("worst case is attempts x (statement_timeout + backoff) x targets, inside PT10M")
+  void worstCaseLockTimeoutStaysInsideShedLock() throws Exception {
     assertTrue(
         PartitionSchedulerService.LOCK_TIMEOUT.compareTo(PartitionSchedulerService.DEADLOCK_TIMEOUT)
             < 0);
-    Duration worst = PartitionSchedulerService.maxPartitionPass();
+    Duration backoff = PartitionSchedulerService.maxBackoff();
+    int targets = (PartitionSchedulerService.MAX_MONTHS_AHEAD + 1) * 2;
+    Duration perAttempt = PartitionSchedulerService.STATEMENT_TIMEOUT.plus(backoff);
+    Duration worst =
+        perAttempt
+            .multipliedBy(PartitionSchedulerService.LOCK_NOT_AVAILABLE_ATTEMPTS)
+            .multipliedBy(targets);
+    assertEquals(worst, PartitionSchedulerService.maxPartitionPass());
+    Duration lockTimeoutOnly =
+        PartitionSchedulerService.LOCK_TIMEOUT
+            .multipliedBy(PartitionSchedulerService.LOCK_NOT_AVAILABLE_ATTEMPTS)
+            .multipliedBy(targets);
+    assertTrue(
+        worst.compareTo(lockTimeoutOnly) > 0,
+        () -> worst + " must be the statement_timeout bound, not " + lockTimeoutOnly);
     SchedulerLock lock =
         PartitionSchedulerService.class
             .getMethod("createNextMonthPartitions")
@@ -316,6 +338,19 @@ class PartitionSchedulerServiceTest {
     assertEquals(PartitionSchedulerService.LOCK_AT_MOST, atMost);
     assertEquals(Duration.ofMinutes(10), atMost);
     assertTrue(worst.compareTo(atMost) < 0, () -> worst + " is not under " + atMost);
+    System.out.println(
+        "PARTITION-1656 worstCase attempts="
+            + PartitionSchedulerService.LOCK_NOT_AVAILABLE_ATTEMPTS
+            + " statementTimeout="
+            + PartitionSchedulerService.STATEMENT_TIMEOUT
+            + " backoff="
+            + backoff
+            + " targets="
+            + targets
+            + " worst="
+            + worst
+            + " lockAtMostFor="
+            + atMost);
 
     String sql = migration("db/migration/V37__partition_lock_timeout_under_deadlock_timeout.sql");
     assertTrue(
@@ -325,6 +360,19 @@ class PartitionSchedulerServiceTest {
                 + "', true)"));
     assertTrue(sql.contains("ezkey_auth_attempt"));
     assertTrue(sql.contains("ezkey_audit_log"));
+
+    String v38 = migration("db/migration/V38__partition_attach_busy_instead_of_lock_timeout.sql");
+    assertTrue(v38.contains("WHEN lock_not_available"));
+    assertTrue(v38.contains("RETURN NULL"));
+    assertTrue(v38.contains("LEAST(" + PartitionSchedulerService.LOCK_TIMEOUT.toMillis()));
+    assertTrue(v38.contains("LEAST(500, deadlock_ms / 2)"));
+    assertTrue(v38.contains("deadlock_timeout"));
+    assertFalse(v38.contains("set_config('lock_timeout', '500ms', true)"));
+    assertFalse(v38.contains("SET LOCAL statement_timeout"));
+    assertTrue(v38.contains("set_config('statement_timeout'"));
+    assertTrue(v38.contains("under 2 ms"));
+    assertTrue(v38.contains("22023"));
+    assertTrue(v38.contains("fail-closed"));
   }
 
   @Test
@@ -384,6 +432,80 @@ class PartitionSchedulerServiceTest {
             .toMillis();
     assertTrue(pauses.get(0) >= min && pauses.get(0) <= max, () -> "pause " + pauses.get(0));
     verify(jobLastRunService).recordSuccess(ScheduledJobKey.PARTITION_CREATION, SUCCESS_SCOPE);
+  }
+
+  @Test
+  @DisplayName("NULL from the function is busy and backs off with no transaction held")
+  void nullResult_isBusyAndBacksOffOutsideTransaction() {
+    Object resourceKey = new Object();
+    org.mockito.stubbing.Answer<Object> release =
+        invocation -> {
+          TransactionSynchronizationManager.unbindResource(resourceKey);
+          TransactionSynchronizationManager.clearSynchronization();
+          TransactionSynchronizationManager.setActualTransactionActive(false);
+          return null;
+        };
+    when(transactionManager.getTransaction(any()))
+        .thenAnswer(invocation -> {
+          TransactionSynchronizationManager.setActualTransactionActive(true);
+          TransactionSynchronizationManager.initSynchronization();
+          TransactionSynchronizationManager.bindResource(resourceKey, Boolean.TRUE);
+          return mock(TransactionStatus.class);
+        });
+    doAnswer(release).when(transactionManager).commit(any());
+
+    List<Long> pauses = new ArrayList<>();
+    List<String> violations = new ArrayList<>();
+    Sleeper sleeper =
+        millis -> {
+          pauses.add(millis);
+          if (TransactionSynchronizationManager.isActualTransactionActive()
+              || TransactionSynchronizationManager.isSynchronizationActive()
+              || TransactionSynchronizationManager.hasResource(resourceKey)) {
+            violations.add("held");
+          }
+        };
+    service = newService(PartitionSchedulerService.DEFAULT_MONTHS_AHEAD, true, sleeper);
+    stubQuery();
+    when(nativeQuery.getSingleResult()).thenReturn(null).thenReturn(Boolean.TRUE);
+
+    try {
+      service.createNextMonthPartitions();
+    } finally {
+      TransactionSynchronizationManager.clear();
+    }
+
+    assertTrue(violations.isEmpty(), () -> String.join(",", violations));
+    assertEquals(1, pauses.size());
+    long min = PartitionSchedulerService.retryDelay(1, 0).toMillis();
+    long max =
+        PartitionSchedulerService.retryDelay(
+                1, PartitionSchedulerService.RETRY_JITTER_MAX.toMillis() - 1)
+            .toMillis();
+    assertTrue(pauses.get(0) >= min && pauses.get(0) <= max, () -> "pause " + pauses.get(0));
+    verify(jobLastRunService).recordSuccess(ScheduledJobKey.PARTITION_CREATION, SUCCESS_SCOPE);
+    verify(jobLastRunService, never()).recordFailure(any(), any(), eq("IllegalStateException"));
+  }
+
+  @Test
+  @DisplayName("NULL on all three attempts is recorded as busy, not an illegal state")
+  void nullResult_exhaustedAttempts_recordsBusy() {
+    stubQuery();
+    when(nativeQuery.getSingleResult())
+        .thenReturn(null)
+        .thenReturn(null)
+        .thenReturn(null)
+        .thenReturn(Boolean.TRUE);
+
+    service.createNextMonthPartitions();
+
+    verify(nativeQuery, times(10)).getSingleResult();
+    verify(jobLastRunService)
+        .recordFailure(
+            eq(ScheduledJobKey.PARTITION_CREATION),
+            eq("UTC 2026-11..2027-02 monthsAhead=3 failed=1/8"),
+            eq("busy"));
+    verify(jobLastRunService, never()).recordFailure(any(), any(), eq("IllegalStateException"));
   }
 
   private static String migration(String resource) throws IOException {
@@ -520,7 +642,22 @@ class PartitionSchedulerServiceTest {
   }
 
   private void stubQuery() {
-    when(entityManager.createNativeQuery(anyString())).thenReturn(nativeQuery);
+    when(entityManager.createNativeQuery(anyString()))
+        .thenAnswer(invocation -> {
+          String sql = invocation.getArgument(0);
+          if (sql.contains("set_config('statement_timeout'")) {
+            jakarta.persistence.Query timeoutQuery = mock(jakarta.persistence.Query.class);
+            lenient()
+                .when(timeoutQuery.setParameter(anyString(), any()))
+                .thenAnswer(call -> {
+                  statementTimeouts.add(String.valueOf(call.getArguments()[1]));
+                  return timeoutQuery;
+                });
+            lenient().when(timeoutQuery.getSingleResult()).thenReturn("5s");
+            return timeoutQuery;
+          }
+          return nativeQuery;
+        });
     when(nativeQuery.setParameter(anyString(), any())).thenReturn(nativeQuery);
   }
 }

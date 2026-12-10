@@ -13,6 +13,7 @@ package org.ezkey.database.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,7 +24,9 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,6 +47,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
@@ -107,6 +111,9 @@ class PartitionSchedulerPostgresTest {
         "spring.sql.init.schema-locations", () -> "classpath:partition-scheduler-pg-schema.sql");
     registry.add("spring.jpa.properties.hibernate.jdbc.time_zone", () -> "UTC");
     registry.add("spring.datasource.hikari.connection-init-sql", () -> "SET TIME ZONE 'UTC'");
+    // One connection, so a session-level statement_timeout would be visible on the next checkout.
+    registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
+    registry.add("spring.datasource.hikari.minimum-idle", () -> "1");
   }
 
   @BeforeAll
@@ -304,15 +311,15 @@ class PartitionSchedulerPostgresTest {
   }
 
   @Test
-  @DisplayName(
-      "55P03 from the migrated function's lock_timeout is retried and the partition exists")
+  @DisplayName("a busy attach (NULL, not a logged 55P03) is retried and the partition exists")
   void lockTimeout55P03_retryCreatesPartition() throws Exception {
     applyMigratedFunction();
     String source = functionSource();
     assertThat(source).contains("pg_advisory_xact_lock");
     assertThat(source).contains("ATTACH PARTITION");
-    assertThat(source).contains("lock_timeout");
-    assertThat(source).contains(PartitionSchedulerService.lockTimeoutLiteral());
+    assertThat(source).contains("WHEN lock_not_available");
+    assertThat(source).contains("RETURN NULL");
+    assertThat(source).contains("LEAST(" + PartitionSchedulerService.LOCK_TIMEOUT.toMillis());
 
     CountDownLatch locked = new CountDownLatch(1);
     AtomicReference<Throwable> holderFailure = new AtomicReference<>();
@@ -369,12 +376,13 @@ class PartitionSchedulerPostgresTest {
     assertThat(partitionExists("ezkey_audit_log_2026_12_auth")).isTrue();
     assertThat(partitionExists("ezkey_audit_log_2026_12_integration")).isTrue();
     assertThat(jobRow().status()).isEqualTo("SUCCESS");
-    assertThat(postgres.getLogs()).contains("canceling statement due to lock timeout");
+    assertThat(postgres.getLogs()).doesNotContain("canceling statement due to lock timeout");
     assertThat(postgres.getLogs()).doesNotContain("deadlock detected");
+    assertThat(postgres.getLogs()).doesNotContain("40P01");
   }
 
   @Test
-  @DisplayName("55P03 on all three attempts leaves a persisted FAILED record and no partition")
+  @DisplayName("busy on all three attempts leaves a persisted FAILED record and no partition")
   void lockTimeout55P03_exhaustedAttempts_recordsFailure() throws Exception {
     applyMigratedFunction();
 
@@ -411,11 +419,96 @@ class PartitionSchedulerPostgresTest {
     assertThat(partitionExists("ezkey_audit_log_2026_12")).isFalse();
     JobRow job = jobRow();
     assertThat(job.status()).isEqualTo("FAILED");
-    assertThat(job.errorSummary()).isEqualTo("PSQLException");
+    assertThat(job.errorSummary()).isEqualTo("busy");
     assertThat(job.errorSummary()).doesNotContain(" ");
     assertThat(job.scope()).contains("failed=");
-    assertThat(postgres.getLogs()).contains("canceling statement due to lock timeout");
+    assertThat(postgres.getLogs()).doesNotContain("canceling statement due to lock timeout");
     assertThat(postgres.getLogs()).doesNotContain("deadlock detected");
+    assertThat(postgres.getLogs()).doesNotContain("40P01");
+  }
+
+  /**
+   * A test-only body sleeps longer than {@link PartitionSchedulerService#STATEMENT_TIMEOUT}. The
+   * caller arms that timer with {@code set_config} in the same transaction before the function
+   * statement. Removing that call lets {@code pg_sleep} finish, so this test stays green only while
+   * the bound is real (#1656).
+   */
+  @Test
+  @Timeout(20)
+  @DisplayName("caller statement_timeout cancels a slow body with 57014 inside the bound")
+  void callerStatementTimeout_cancelsSlowBodyWith57014() {
+    jdbc.execute(
+        "CREATE OR REPLACE FUNCTION create_monthly_partition("
+            + " p_table_name TEXT, p_partition_name TEXT, p_start_date TIMESTAMPTZ,"
+            + " p_end_date TIMESTAMPTZ) RETURNS BOOLEAN LANGUAGE plpgsql AS $$ BEGIN"
+            + " PERFORM pg_sleep(12); RETURN true; END $$");
+    long started = System.nanoTime();
+    Throwable failure =
+        catchThrowable(() ->
+            scheduler.callCreatePartition(
+                "ezkey_auth_attempt",
+                "ezkey_auth_attempt_2099_01",
+                LocalDate.of(2099, 1, 1),
+                LocalDate.of(2099, 2, 1)));
+    Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
+
+    assertThat(PartitionSchedulerService.sqlState(failure))
+        .as("elapsed %s failure %s", elapsed, failure)
+        .isEqualTo("57014");
+    assertThat(elapsed)
+        .as("elapsed %s", elapsed)
+        .isLessThan(PartitionSchedulerService.STATEMENT_TIMEOUT.plusSeconds(4));
+  }
+
+  /**
+   * {@code set_config(..., true)} is transaction-local. A pooled connection must show the server
+   * default after a committed call and after {@code 57014}. Flipping {@code is_local} to false
+   * leaves {@code STATEMENT_TIMEOUT} on that backend, and this test goes red (#1656).
+   */
+  @Test
+  @Timeout(20)
+  @DisplayName("statement_timeout does not stay on the pooled connection")
+  void statementTimeout_doesNotLeakToThePooledConnection() {
+    int backend = backendPid();
+    String serverDefault = showStatementTimeout();
+    assertThat(serverDefault).isIn("0", "0ms");
+
+    scheduler.callCreatePartition(
+        "ezkey_auth_attempt",
+        "ezkey_auth_attempt_2098_01",
+        LocalDate.of(2098, 1, 1),
+        LocalDate.of(2098, 2, 1));
+    assertThat(backendPid()).as("pool reused a different backend after create").isEqualTo(backend);
+    String afterCreate = showStatementTimeout();
+    assertThat(afterCreate).isEqualTo(serverDefault);
+
+    jdbc.execute(
+        "CREATE OR REPLACE FUNCTION create_monthly_partition("
+            + " p_table_name TEXT, p_partition_name TEXT, p_start_date TIMESTAMPTZ,"
+            + " p_end_date TIMESTAMPTZ) RETURNS BOOLEAN LANGUAGE plpgsql AS $$ BEGIN"
+            + " PERFORM pg_sleep(12); RETURN true; END $$");
+    Throwable failure =
+        catchThrowable(() ->
+            scheduler.callCreatePartition(
+                "ezkey_auth_attempt",
+                "ezkey_auth_attempt_2098_02",
+                LocalDate.of(2098, 2, 1),
+                LocalDate.of(2098, 3, 1)));
+    assertThat(PartitionSchedulerService.sqlState(failure))
+        .as("failure %s", failure)
+        .isEqualTo("57014");
+    assertThat(backendPid()).as("pool reused a different backend after 57014").isEqualTo(backend);
+    String afterCancel = showStatementTimeout();
+    assertThat(afterCancel).isEqualTo(serverDefault);
+    System.out.println(
+        "PARTITION-1656 pool statement_timeout before="
+            + serverDefault
+            + " afterCreate="
+            + afterCreate
+            + " after57014="
+            + afterCancel
+            + " backend="
+            + backend);
   }
 
   @Test
@@ -480,16 +573,16 @@ class PartitionSchedulerPostgresTest {
     assertThat(partitionExists(parent + "_integration")).isTrue();
   }
 
-  /** Installs {@code V37__partition_lock_timeout_under_deadlock_timeout.sql}, not the test copy. */
+  /** Installs {@code V38__partition_attach_busy_instead_of_lock_timeout.sql}, not the test copy. */
   private void applyMigratedFunction() throws IOException {
     String migration;
     try (InputStream in =
         PartitionSchedulerPostgresTest.class
             .getClassLoader()
             .getResourceAsStream(
-                "db/migration/V37__partition_lock_timeout_under_deadlock_timeout.sql")) {
+                "db/migration/V38__partition_attach_busy_instead_of_lock_timeout.sql")) {
       if (in == null) {
-        throw new IllegalStateException("missing V37 migration");
+        throw new IllegalStateException("missing V38 migration");
       }
       migration = new String(in.readAllBytes(), StandardCharsets.UTF_8);
     }
@@ -497,6 +590,22 @@ class PartitionSchedulerPostgresTest {
       jdbc.execute(statement);
     }
     jdbc.execute("GRANT EXECUTE ON FUNCTION " + FUNCTION + " TO PUBLIC");
+  }
+
+  private int backendPid() {
+    Integer pid = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+    if (pid == null) {
+      throw new IllegalStateException("missing backend pid");
+    }
+    return pid;
+  }
+
+  private String showStatementTimeout() {
+    String value = jdbc.queryForObject("SHOW statement_timeout", String.class);
+    if (value == null) {
+      throw new IllegalStateException("missing statement_timeout");
+    }
+    return value;
   }
 
   private String functionSource() {
