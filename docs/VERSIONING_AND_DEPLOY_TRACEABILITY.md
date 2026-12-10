@@ -29,9 +29,11 @@ Marc / [#1211](https://github.com/mgagp/ezkey/issues/1211).
 
 | Kind | Form | Notes |
 |------|------|-------|
-| **Product tag** | Annotated git tag `vX.Y.Z` on `main` | Optional pre-release: `vX.Y.Z-alpha.N`. Not cut in ADR step 1; first tag is a later [#1211](https://github.com/mgagp/ezkey/issues/1211) step. |
+| **Product tag** | Annotated git tag `vX.Y.Z` on `main` | Optional pre-release: `vX.Y.Z-alpha.N`. Pushing it builds the release: [`RELEASING.md`](../RELEASING.md). |
 | **Not a product version** | `methodology/*` | Methodology pack releases; keep as-is. |
 | **Not a product version** | `deploy/*` | Movable deploy pointers (e.g. `deploy/community`); keep as-is. |
+
+**Trace:** A release is the tag, not a commit: CI builds `X.Y.Z` from the tag with `-Dchangelist=` while `main` stays on `X.Y.Z-SNAPSHOT`, and opens a draft that the maintainer publishes — no release/bump commit pair on a PR-only `main`, and nothing public before a human check — [#1211](https://github.com/mgagp/ezkey/issues/1211) step 3.
 
 **Trace:** Existing `methodology/*` and `deploy/*` tags stay and are **not** product versions —
 avoids conflating method/deploy pointers with the product line —
@@ -119,8 +121,8 @@ migration; the repository is public, so the SHA discloses nothing new — Marc, 
 |-------|------|
 | **Public / operator claim** | **Public alpha** (French: **Alpha publique**). Honest pre-release language. |
 | **Technical identity (live deploy)** | **Git commit SHA** of the deployed tree (full SHA in the ledger; short SHA in UI chrome). Complements a product tag when one exists for that cut. |
-| **Product version** | SemVer for the monorepo per ADR-0017 (`0.2.0` start). First annotated `v*` tag and GitHub Release are **not** cut in this docs step. |
-| **Not yet** | No GitHub Releases and no published installable artefacts (JAR / Docker image / store build) until later [#1211](https://github.com/mgagp/ezkey/issues/1211) steps. Do not imply a “stable release” from a bare `v1.x` style claim while the line is `0.x`. |
+| **Product version** | SemVer for the monorepo per ADR-0017 (`0.2.0` start). A release is an annotated `v*` tag plus a GitHub Release built from it by CI ([`RELEASING.md`](../RELEASING.md)); notes in [`CHANGELOG.md`](../CHANGELOG.md). |
+| **Not yet** | No container images, no packages on public registries, no signatures or SBOM ([#1220](https://github.com/mgagp/ezkey/issues/1220)). Release assets are the four backend JARs and `SHA256SUMS`. Do not imply a “stable release” from a bare `v1.x` style claim while the line is `0.x`. |
 
 ### Forbidden / discouraged chrome
 
@@ -234,6 +236,6 @@ export VITE_GIT_SHA="$(git rev-parse --short=7 HEAD)"
 
 ## Out of scope here
 
-- Creating the first annotated product tag or GitHub Release (later [#1211](https://github.com/mgagp/ezkey/issues/1211) steps)
-- CHANGELOG / RELEASING.md / registry publication / signing (later [#1211](https://github.com/mgagp/ezkey/issues/1211) steps)
+- How a release is cut: [`RELEASING.md`](../RELEASING.md); release notes: [`CHANGELOG.md`](../CHANGELOG.md)
+- Registry publication and signing ([#1220](https://github.com/mgagp/ezkey/issues/1220), #1211 step 5, deferred)
 - Changing live DNS / Cloudflare / Lightsail without a separate ops go-ahead

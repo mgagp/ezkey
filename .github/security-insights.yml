@@ -25,7 +25,7 @@ project:
   documentation:
     detailed-guide: https://github.com/mgagp/ezkey/blob/main/docs/README.md
     quickstart-guide: https://github.com/mgagp/ezkey/blob/main/README.md#quick-start
-    release-process: https://github.com/mgagp/ezkey/blob/main/docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md
+    release-process: https://github.com/mgagp/ezkey/blob/main/RELEASING.md
     support-policy: https://github.com/mgagp/ezkey/blob/main/SECURITY.md#supported-versions
   vulnerability-reporting:
     reports-accepted: true
