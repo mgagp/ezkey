@@ -55,7 +55,6 @@ public class EnrollmentStoreService {
                 record.enrollmentProofToken(),
                 record.devicePublicKey(),
                 record.devicePrivateKey(),
-                record.authAttemptChallengeRequired(),
                 record.deviceLabel(),
                 Instant.now().toString(),
                 record.integrationName(),
@@ -141,7 +140,6 @@ public class EnrollmentStoreService {
     private String enrollmentProofToken;
     private String devicePublicKey;
     private String devicePrivateKey;
-    private Boolean authAttemptChallengeRequired;
     private String deviceLabel;
     private String createdAt;
     private String integrationName;
@@ -168,7 +166,6 @@ public class EnrollmentStoreService {
      * @param enrollmentProofToken enrollment proof token
      * @param devicePublicKey device public key
      * @param devicePrivateKey device private key
-     * @param authAttemptChallengeRequired whether challenge is required
      * @param deviceLabel device label
      * @param createdAt creation timestamp
      * @param integrationName integration name
@@ -188,7 +185,6 @@ public class EnrollmentStoreService {
         String enrollmentProofToken,
         String devicePublicKey,
         String devicePrivateKey,
-        Boolean authAttemptChallengeRequired,
         String deviceLabel,
         String createdAt,
         String integrationName,
@@ -206,7 +202,6 @@ public class EnrollmentStoreService {
       this.enrollmentProofToken = enrollmentProofToken;
       this.devicePublicKey = devicePublicKey;
       this.devicePrivateKey = devicePrivateKey;
-      this.authAttemptChallengeRequired = authAttemptChallengeRequired;
       this.deviceLabel = deviceLabel;
       this.createdAt = createdAt;
       this.integrationName = integrationName;
@@ -249,10 +244,6 @@ public class EnrollmentStoreService {
 
     public String devicePrivateKey() {
       return devicePrivateKey;
-    }
-
-    public Boolean authAttemptChallengeRequired() {
-      return authAttemptChallengeRequired;
     }
 
     public String deviceLabel() {
@@ -321,10 +312,6 @@ public class EnrollmentStoreService {
 
     public void setDevicePrivateKey(String devicePrivateKey) {
       this.devicePrivateKey = devicePrivateKey;
-    }
-
-    public void setAuthAttemptChallengeRequired(Boolean authAttemptChallengeRequired) {
-      this.authAttemptChallengeRequired = authAttemptChallengeRequired;
     }
 
     public void setDeviceLabel(String deviceLabel) {

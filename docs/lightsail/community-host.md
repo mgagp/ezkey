@@ -214,6 +214,24 @@ ssh ezkey-online 'cd ~/ezkey/experimental-hybrid/lightsail && docker compose -f 
 
 Canon overlay: [`.env.ezkey-online.example`](../../experimental-hybrid/lightsail/.env.ezkey-online.example). Ledger: [`community/DEPLOYED.md`](community/DEPLOYED.md).
 
+## Granting access (email request)
+
+Since anonymous signup was retired (#1365, #1369), an email is the only way onto this instance.
+ezkey.org (`community-instance.html`) describes the reply (an identifier and a one-time
+activation code) but does not guarantee one.
+
+1. A request reaches `info@ezkey.org`. Decide; no reply is owed.
+2. As Global Admin in the Admin UI (MFA): create a tenant for the requester, then its Tenant
+   Admin, and copy its activation code (a Global Admin can reissue one while the admin is
+   pending, `docs/LIFECYCLE_GOVERNANCE.md`).
+3. Reply from the mailbox with the Admin UI address, the identifier and the activation code.
+   The SES connector is in sandbox (§ *Email delivery connector*), so do not rely on it for an
+   unverified address.
+4. The requester activates in the Admin UI and enrolls a phone (Ezkey app or Demo Device).
+
+To withdraw access, deactivate the tenant with a reason (audited). Never delete it and never
+edit rows by SQL (#1369 decision, 2026-11-18).
+
 ---
 
 ## Admin login rate limit (Cancel + retry)

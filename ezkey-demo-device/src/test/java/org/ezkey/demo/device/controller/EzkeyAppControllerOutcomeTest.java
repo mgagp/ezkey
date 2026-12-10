@@ -593,7 +593,6 @@ class EzkeyAppControllerOutcomeTest {
         "enrollment-proof",
         "device-public-key",
         "device-private-key",
-        true,
         "demo",
         null,
         "Acme",
