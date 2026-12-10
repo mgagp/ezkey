@@ -257,8 +257,8 @@ High-volume tables `ezkey_audit_log` and `ezkey_auth_attempt` are **range-partit
   `PartitionSchedulerService`). Do **not** use `executeUpdate()` on that SELECT — Hibernate
   expects no result set and fails with “A result was returned when none was expected”.
   The scheduler covers the current month on the platform clock (UTC in production) plus three
-  future months, at startup and daily. Partition bounds are a zone-less `LocalDateTime` and follow
-  the JVM/JDBC session time zone. A failure is recorded as alert `PARTITION_CREATION_FAILED`.
+  future months, at startup and daily. Partition bounds are UTC month starts (`OffsetDateTime` at UTC)
+  whatever the JVM zone; the helper refuses other bounds with `22023` (#1359). A failure is recorded as alert `PARTITION_CREATION_FAILED`.
   There is no DEFAULT partition. Idempotent does not mean concurrency-safe: the helper takes
   `pg_advisory_xact_lock` and attaches a standalone table. `lock_timeout` is `least(500ms,
   deadlock_timeout / 2)`. A `deadlock_timeout` under 2 ms fails closed with `22023`. The caller

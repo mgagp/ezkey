@@ -16,7 +16,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,12 +53,13 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>The horizon is the current month on the injected clock plus {@code months-ahead} future months
  * (default {@value #DEFAULT_MONTHS_AHEAD}). Production supplies a UTC clock, so that selection is a
- * UTC month. The bounds sent to {@code create_monthly_partition} are a zone-less {@link
- * LocalDateTime} ({@code atStartOfDay}) and follow the JVM/JDBC session time zone. This service
- * does not set that zone. The buffer is why a stretch of failed runs (for example EXECUTE grants
- * drifting off {@code create_monthly_partition}) does not become an MFA outage on the first day of
- * the next month. Flyway still creates the current and next month at migrate time; this service
- * re-checks the same horizon at startup and once a day.
+ * UTC month. The bounds sent to {@code create_monthly_partition} are UTC instants ({@link
+ * OffsetDateTime} at {@link ZoneOffset#UTC}), whatever the JVM or JDBC session time zone, so every
+ * month abuts the UTC months Flyway created. The function refuses any other bound with {@code
+ * 22023} (#1359). The buffer is why a stretch of failed runs (for example EXECUTE grants drifting
+ * off {@code create_monthly_partition}) does not become an MFA outage on the first day of the next
+ * month. Flyway still creates the current and next month at migrate time; this service re-checks
+ * the same horizon at startup and once a day.
  *
  * <p>There is no DEFAULT partition. A default child would accept rows outside the planned months,
  * so a later month drop or audit purge could not tell those rows from the months operators intend
@@ -233,8 +235,8 @@ public class PartitionSchedulerService {
    * @param alertService operator alert raise and resolve
    * @param transactionManager commits each partition call on its own
    * @param lockProvider ShedLock provider; absent only outside Admin API
-   * @param clock clock that selects the current month; production supplies UTC. Bounds are not
-   *     taken from this clock
+   * @param clock clock that selects the current month; production supplies UTC. Bounds are UTC
+   *     month starts whatever this clock's zone
    * @param sleeper pause between busy attempts; production sleeps the calling thread
    * @param monthsAhead future months beyond the current one
    * @param startupEnabled when false, the ready event does not create partitions
@@ -443,9 +445,10 @@ public class PartitionSchedulerService {
 
   private Boolean invokeCreateFunction(
       String tableName, String partitionName, LocalDate startDate, LocalDate endDate) {
-    // Zone-less. PostgreSQL reads these in the JDBC session time zone, not from the clock.
-    LocalDateTime startDateTime = startDate.atStartOfDay();
-    LocalDateTime endDateTime = endDate.atStartOfDay();
+    // UTC instants, not zone-less values: a zone-less bound became local midnight under a non-UTC
+    // JVM and left a gap (west) or an overlap (east) next to the UTC months (#1359).
+    OffsetDateTime startDateTime = utcMonthStart(startDate);
+    OffsetDateTime endDateTime = utcMonthStart(endDate);
     // The timer starts with the next client statement. is_local keeps it in this transaction.
     entityManager
         .createNativeQuery(STATEMENT_TIMEOUT_CALL)
@@ -467,6 +470,16 @@ public class PartitionSchedulerService {
       return created;
     }
     throw new IllegalStateException("Unexpected partition function result");
+  }
+
+  /**
+   * Start of a month as a UTC instant, the only bound {@code create_monthly_partition} accepts.
+   *
+   * @param month any day of the month; only year and month are used
+   * @return the first instant of that month at UTC
+   */
+  static OffsetDateTime utcMonthStart(LocalDate month) {
+    return month.withDayOfMonth(1).atStartOfDay().atOffset(ZoneOffset.UTC);
   }
 
   /**

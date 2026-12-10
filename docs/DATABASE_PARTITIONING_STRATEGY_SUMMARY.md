@@ -154,7 +154,7 @@ ezkey-core/src/main/resources/db/migration/
 **Location:** `ezkey-core/src/main/java/org/ezkey/database/service/`
 
 **What the Scheduled Batch Does:**
-1. At startup and daily, covers the current month on the platform clock (UTC in production) plus three future months (configurable). The function bounds are a zone-less `LocalDateTime` and follow the JVM/JDBC session time zone
+1. At startup and daily, covers the current month on the platform clock (UTC in production) plus three future months (configurable). The function bounds are UTC month starts whatever the JVM time zone ([time-zone rule](DATABASE_PARTITIONING_IMPLEMENTATION.md), #1359)
 2. Calls `create_monthly_partition()` for each month and both tables
 3. Function executes with owner privileges (SECURITY DEFINER)
 4. Creates the partition when it is missing (idempotent)
