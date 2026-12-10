@@ -10,8 +10,10 @@ Posture: public alpha, laboratory project, not for production
 contains no Admin UI: you operate Ezkey through the APIs. How releases are cut:
 [`RELEASING.md`](../RELEASING.md).
 
-Proven on 2026-12-10 with the `0.2.0` JARs built the way the release workflow builds them, on
-PostgreSQL 19 and Java 25: the migration completed and the three APIs reported `UP` (#1211).
+Proven on 2026-12-10 by following these steps with `0.2.0` JARs built locally with the release
+workflow's Maven commands (`-Dchangelist=`), a `git archive` of the tree as the source archive,
+PostgreSQL 19 and Java 25: the migration completed and the three APIs reported `UP` (#1211). The
+first real release repeats this check on its own assets ([`RELEASING.md`](../RELEASING.md) step 5).
 
 ## What you need
 

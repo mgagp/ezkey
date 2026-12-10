@@ -35,7 +35,7 @@ publishes the draft.
    (`scripts/lib/product-version.sh`) and the parent POM `<revision>`, then runs
    `./scripts/sync-version.sh`. Android `versionCode` only ever goes up.
    **First release only:** the same PR updates the statements that say no release exists yet
-   (`git grep -n "no published release packages"`: `SECURITY.md`, ezkey.org pages), and the
+   (`git grep -n "no published release packages"`: `README.md`, `SECURITY.md`, ezkey.org pages), and the
    ezkey.org changelog page links to `CHANGELOG.md` instead of restating it.
 
 ## Rules

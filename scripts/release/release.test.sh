@@ -94,8 +94,12 @@ cat > "${tmp}/empty.md" <<'MD'
 MD
 expect_ko "empty security heading" "${NOTES_SH}" 1.2.0 "${tmp}/empty.md"
 
-# The real CHANGELOG keeps an [Unreleased] section with a Security fixes heading.
-grep -q '^## \[Unreleased\]' "${ROOT}/CHANGELOG.md" && pass "CHANGELOG has [Unreleased]" || fail "CHANGELOG lacks [Unreleased]"
+printf '## [1.2.0] - 2026-12-20\r\n\r\n### Security fixes   \r\n\r\n- None.\r\n' > "${tmp}/crlf.md"
+expect_ok "CRLF and trailing blanks" "${NOTES_SH}" 1.2.0 "${tmp}/crlf.md"
+grep -q $'\r' <<<"${out}" && fail "CR leaked into notes" || pass "no CR in notes"
+
+# The real CHANGELOG keeps an [Unreleased] section that would pass at tag time.
+expect_ok "CHANGELOG [Unreleased] has Security fixes" "${NOTES_SH}" Unreleased
 
 if [[ "${fails}" -gt 0 ]]; then
   echo "${fails} release helper test(s) failed" >&2

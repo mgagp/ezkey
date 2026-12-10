@@ -24,7 +24,9 @@ if [[ ! -f "${changelog}" ]]; then
   exit 1
 fi
 
+# CRLF and trailing blanks are ignored (a CHANGELOG saved on Windows must not fail the release).
 section="$(awk -v want="## [${version}]" '
+  { sub(/[ \t\r]+$/, "") }
   index($0, "## [") == 1 {
     if (found) exit
     if (index($0, want) == 1) { found = 1; next }
