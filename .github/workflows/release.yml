@@ -50,7 +50,8 @@ jobs:
         run: bash scripts/release/release-version.sh "$TAG" | tee -a "$GITHUB_OUTPUT"
 
       # Any successful ci-gate run on the SHA counts (filter=all): a later flaky nightly run on the
-      # same commit must not hide the push-event gate that validated it.
+      # same commit must not hide the push-event gate that validated it. Only GitHub Actions runs
+      # count. These gates catch mistakes; who may push a v* tag is the tag ruleset's job.
       - name: Require an annotated tag on a main commit with a green ci-gate
         env:
           GH_TOKEN: ${{ github.token }}
@@ -70,7 +71,7 @@ jobs:
             exit 1
           fi
           gate="$(gh api "repos/${REPO}/commits/${SHA}/check-runs?check_name=ci-gate&filter=all&per_page=100" \
-            --jq '[.check_runs[] | select(.conclusion == "success")] | length')"
+            --jq '[.check_runs[] | select(.conclusion == "success" and .app.slug == "github-actions")] | length')"
           if [[ "$gate" -lt 1 ]]; then
             echo "::error::ci-gate has not succeeded on ${SHA}. Wait for it, then re-run this job."
             exit 1
@@ -151,7 +152,10 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+          # The list includes drafts, which `gh release view <tag>` may not resolve.
+          existing="$(gh api "repos/${REPO}/releases?per_page=100" \
+            --jq "[.[] | select(.tag_name == \"${TAG}\")] | length")"
+          if [[ "$existing" -gt 0 ]]; then
             echo "::error::a release for ${TAG} already exists; it is never overwritten (RELEASING.md)"
             exit 1
           fi

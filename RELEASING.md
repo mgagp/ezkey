@@ -40,6 +40,11 @@ publishes the draft.
 
 ## Rules
 
+- **Who may release.** A repository tag ruleset on `refs/tags/v*` (creation, update and deletion
+  restricted, maintainer bypass) is the access control; set it up before the first tag (Settings ›
+  Rules › Rulesets). Not in place on 2026-12-10. The workflow's checks (annotated tag on
+  `main`, green `ci-gate`, version, Security fixes) catch mistakes, they do not stop a writer who
+  edits the workflow on another commit.
 - **A published release is never changed.** Its tag never moves and its assets are never
   replaced; a fix ships as the next patch version.
 - **An unpublished draft can be redone.** If the workflow failed or the draft is wrong, delete
