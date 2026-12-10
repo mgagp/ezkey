@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -76,6 +77,7 @@ public class HeavyActionLeaseStore {
    * @param jdbcTemplate JDBC access
    * @param transactionManager transaction manager for the {@code REQUIRES_NEW} writes
    */
+  @Autowired
   public HeavyActionLeaseStore(
       JdbcTemplate jdbcTemplate, PlatformTransactionManager transactionManager) {
     this(jdbcTemplate, transactionManager, LEASE_TTL);
