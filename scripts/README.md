@@ -382,6 +382,8 @@ Ezkey now uses a centralized approach for managing OpenAPI specifications. All s
 
 #### Available Options
 - `--admin-only` : Update only admin-api specification
+- `--admin-from-build` : Regenerate admin-api from code without a stack (Maven + Docker): runs
+  `AdminOpenApiSpecDriftTest`, which CI uses to fail on drift (#698)
 - `--auth-only` : Update only auth-api specification
 - `--integration-only` : Update only integration-api specification
 - `--all` : Update all specifications (default)

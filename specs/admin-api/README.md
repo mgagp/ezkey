@@ -14,10 +14,17 @@ This specification is used by:
 
 ## Update Process
 
-The specification is automatically updated from the running Admin API (port 9080) using the centralized update script:
+CI fails when this file no longer matches the code (`AdminOpenApiSpecDriftTest`, #698). Regenerate it
+from code, without a stack (Maven and Docker for Testcontainers):
 
 ```bash
-./scripts/update-specs.sh
+./scripts/update-specs.sh --admin-from-build
+```
+
+or from the running Admin API (port 9080) after a clean-start:
+
+```bash
+./scripts/update-specs.sh --admin-only
 ```
 
 ## Manual Update

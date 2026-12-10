@@ -28,6 +28,11 @@ When **Admin API, Auth API, or Integration API contract** changes (DTO fields, e
 
 This is the **single canonical procedure** for contract refresh. Humans and agents follow the same steps.
 
+**Admin API shortcut (#698):** steps 3 to 5 can be replaced by `./scripts/update-specs.sh --admin-from-build`
+(Maven + Docker, no stack). It boots the real `AdminApplication` on a Testcontainers PostgreSQL, the
+same way CI checks `specs/admin-api/` for drift, and dispatches the copies like a live refresh. A
+contract change that skips the refresh now fails the `backend` job.
+
 ## Agent autonomy — default for contract-changing work
 
 **Do not wait for a separate "update-specs authorization" when the current task already changes the API surface.** Completing a DTO or controller change **includes** spec refresh when a clean-start stack can be run.
@@ -35,6 +40,7 @@ This is the **single canonical procedure** for contract refresh. Humans and agen
 | Situation | Agent action |
 |-----------|--------------|
 | API contract changed in this task; stack can be clean-started | Run clean-start → update-specs → regenerate clients — **part of the same change set** |
+| Admin API contract changed; Docker available | `update-specs.sh --admin-from-build` → clients, same change set (no stack needed) |
 | API contract changed; stack unavailable (time, environment) | Finish Java/tests; **do not** hand-edit specs; report that refresh is pending |
 | UI-only change (no Java contract) | No update-specs |
 | User explicitly says "skip spec refresh for now" | Skip; note debt in close-out |

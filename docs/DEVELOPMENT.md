@@ -503,9 +503,16 @@ image skips it as a reactor artifact, and the connector images (one module built
 the parent POM and `checkstyle-config` first (#1576).
 To check a run: `grep -E "Cache restored from|Cache not found|seeded:"` in the job log.
 
-CI checks that the Admin UI’s committed OpenAPI copy matches `specs/admin-api/`, but it does **not**
-guarantee that copy matches the real running Admin API — refresh the committed spec by hand with
-`./scripts/update-specs.sh` against a live stack.
+**Admin API OpenAPI freshness (#698).** The `backend` job's unit tests include
+`AdminOpenApiSpecDriftTest`: it boots the real `AdminApplication` (same controllers, exception
+handlers, OpenAPI customizers and `config/application.properties` as the live service) on a
+Flyway-migrated Testcontainers PostgreSQL, reads `/api-docs`, and fails when
+`specs/admin-api/openapi-spec.json` no longer matches. The next step fails closed if the test did not
+run (it skips without Docker) and compares the committed file byte for byte after `jq .`. The
+`admin-ui` job keeps checking that `ezkey-admin-ui/openapi-spec.json` equals `specs/admin-api/`. Fix a
+failure with `./scripts/update-specs.sh --admin-from-build` (Maven and Docker, no stack) and commit the
+refreshed files. The Auth API and Integration API specs are not checked this way yet: they still
+refresh from a live stack.
 
 **Not in PR CI:** Playwright Admin UI browser tests (need a live Docker stack + Demo Device),
 running the full `ezkey-tests` functional suite, doctor-curated / java-doctor / pentest hygiene

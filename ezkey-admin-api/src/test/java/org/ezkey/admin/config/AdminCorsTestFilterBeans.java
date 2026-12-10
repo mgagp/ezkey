@@ -24,17 +24,20 @@ import org.ezkey.admin.security.AdminRateLimitFilter;
 import org.ezkey.admin.security.AdminTokenAuthenticationFilter;
 import org.mockito.invocation.InvocationOnMock;
 import org.mockito.stubbing.Answer;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 
 /**
  * Supplies pass-through mocks for filters required by {@link SecurityConfig} in slice tests.
  *
+ * <p>A {@code @TestConfiguration}: slice tests import it explicitly, and the component scan of a
+ * full {@code AdminApplication} context skips it (#698).
+ *
  * @author Ezkey contributors
  * @since 2026
  */
-@Configuration
+@TestConfiguration
 public class AdminCorsTestFilterBeans {
 
   @Bean

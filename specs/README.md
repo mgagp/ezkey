@@ -30,6 +30,8 @@ specs/
 | Consumer | Resolution |
 | --- | --- |
 | **ezkey-admin-ui** | Committed copy `ezkey-admin-ui/openapi-spec.json` (module Docker build context cannot see `specs/`); CI `cmp` vs this file; refreshed by `update-specs.sh` |
+
+`specs/admin-api/openapi-spec.json` itself is checked against the code in CI: `AdminOpenApiSpecDriftTest` boots the real `AdminApplication` and fails on drift ([`docs/DEVELOPMENT.md`](../docs/DEVELOPMENT.md) § Continuous Integration, #698).
 | **ezkey-demo-device** | Maven `inputSpec` → `../specs/auth-api/openapi-spec.json`; Docker COPY places the same path under `/build` |
 | **ezkey_mobile** | Orval `../specs/auth-api/openapi-spec.json` |
 | **ezkey-sdk** (JS) | `openapi-generator-cli` → `../../specs/{admin,auth}-api/openapi-spec.json` |
@@ -47,6 +49,9 @@ Use the centralized update script:
 
 # Update only admin-api
 ./scripts/update-specs.sh --admin-only
+
+# Regenerate admin-api from code, without a stack (Maven + Docker; what CI checks, #698)
+./scripts/update-specs.sh --admin-from-build
 
 # Update only auth-api
 ./scripts/update-specs.sh --auth-only

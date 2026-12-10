@@ -213,4 +213,4 @@ mvn test -pl 'ezkey-admin-api,!ezkey-tests'
 - Keep REST semantics consistent with `docs/ENDPOINT.md`.
 - Update any Bruno collection folders if they are impacted (`bruno/`).
 - Prefer adding focused docs to an existing README rather than creating a new `.md`.
-- **OpenAPI spec files under `specs/` are generated.** Do not edit `specs/**/openapi-spec.json`, dispatched copies (e.g. Admin UI), or other generated spec files manually. For contract-changing work, the default close-out is: Java + tests → clean-start → `scripts/update-specs.sh` → regenerate clients. See `.cursor/rules/openapi-specs.mdc`.
+- **OpenAPI spec files under `specs/` are generated.** Do not edit `specs/**/openapi-spec.json`, dispatched copies (e.g. Admin UI), or other generated spec files manually. For contract-changing work, the default close-out is: Java + tests → clean-start → `scripts/update-specs.sh` → regenerate clients; for this module alone, `scripts/update-specs.sh --admin-from-build` replaces the clean-start (CI fails on drift, #698). See `.cursor/rules/openapi-specs.mdc`.
