@@ -13,6 +13,7 @@ package org.ezkey.database.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,7 +24,9 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,6 +47,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
@@ -418,6 +422,39 @@ class PartitionSchedulerPostgresTest {
     assertThat(postgres.getLogs()).doesNotContain("canceling statement due to lock timeout");
     assertThat(postgres.getLogs()).doesNotContain("deadlock detected");
     assertThat(postgres.getLogs()).doesNotContain("40P01");
+  }
+
+  /**
+   * A test-only body sleeps longer than {@link PartitionSchedulerService#STATEMENT_TIMEOUT}. The
+   * caller arms that timer with {@code set_config} in the same transaction before the function
+   * statement. Removing that call lets {@code pg_sleep} finish, so this test stays green only while
+   * the bound is real (#1656).
+   */
+  @Test
+  @Timeout(20)
+  @DisplayName("caller statement_timeout cancels a slow body with 57014 inside the bound")
+  void callerStatementTimeout_cancelsSlowBodyWith57014() {
+    jdbc.execute(
+        "CREATE OR REPLACE FUNCTION create_monthly_partition("
+            + " p_table_name TEXT, p_partition_name TEXT, p_start_date TIMESTAMPTZ,"
+            + " p_end_date TIMESTAMPTZ) RETURNS BOOLEAN LANGUAGE plpgsql AS $$ BEGIN"
+            + " PERFORM pg_sleep(12); RETURN true; END $$");
+    long started = System.nanoTime();
+    Throwable failure =
+        catchThrowable(() ->
+            scheduler.callCreatePartition(
+                "ezkey_auth_attempt",
+                "ezkey_auth_attempt_2099_01",
+                LocalDate.of(2099, 1, 1),
+                LocalDate.of(2099, 2, 1)));
+    Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
+
+    assertThat(PartitionSchedulerService.sqlState(failure))
+        .as("elapsed %s failure %s", elapsed, failure)
+        .isEqualTo("57014");
+    assertThat(elapsed)
+        .as("elapsed %s", elapsed)
+        .isLessThan(PartitionSchedulerService.STATEMENT_TIMEOUT.plusSeconds(4));
   }
 
   @Test

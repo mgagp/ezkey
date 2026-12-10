@@ -13,16 +13,23 @@
 --              lock_timeout is least(500ms, deadlock_timeout / 2). A fixed 500ms
 --              is above a 400ms deadlock_timeout, and the deadlock detector
 --              then raises 40P01 before the lock timer. Half of the session
---              value stays strictly under it. A result below 1ms raises instead
---              of disabling lock_timeout.
+--              value stays strictly under it. Integer division means a
+--              deadlock_timeout under 2 ms leaves no positive lock_timeout
+--              strictly under it. The function then raises 22023
+--              (invalid_parameter_value) instead of disabling lock_timeout.
+--              That refusal is fail-closed.
 --
 --              Attaching an ezkey_auth_attempt month takes SHARE ROW EXCLUSIVE
 --              on ezkey_audit_log, so audit writes stall up to the lock timeout
 --              per attempt; this wait is accepted (#1656).
 --
---              Every call sets SET LOCAL statement_timeout. lock_timeout bounds one
---              lock wait, not the call. The scheduler's worst case is attempts
---              times (statement_timeout + backoff) times every target, and that
+--              statement_timeout is not set in this body. PostgreSQL arms that
+--              timer when the client statement starts, so SET LOCAL here would
+--              not bound this call. PartitionSchedulerService runs
+--              set_config('statement_timeout', '5s', true) in the same
+--              transaction before the call. lock_timeout bounds one lock wait,
+--              not the call. The scheduler's worst case is attempts times
+--              (statement_timeout + backoff) times every target, and that
 --              product stays under ShedLock lockAtMostFor PT10M.
 --
 --              The advisory lock, the exists-check, and standalone CREATE plus
@@ -61,9 +68,10 @@ BEGIN
         RAISE EXCEPTION 'Invalid partition name format: %. Expected format: ezkey_<table>_YYYY_MM', p_partition_name;
     END IF;
 
-    -- Caps the whole call. lock_timeout is one wait; this is the budget the
-    -- ShedLock lease is checked against (#1656).
-    SET LOCAL statement_timeout = '5s';
+    -- statement_timeout is not set here. PostgreSQL arms that timer when the
+    -- client statement starts, so SET LOCAL in this body would not bound the
+    -- call. The scheduler runs set_config('statement_timeout', ..., true) in
+    -- the same transaction before this statement (#1656).
 
     -- least(500ms, deadlock_timeout / 2). The text of an interval is not a legal
     -- lock_timeout value, so the half is taken in milliseconds (#1656).
@@ -188,5 +196,7 @@ COMMENT ON FUNCTION create_monthly_partition IS
 'Creates a monthly partition for ezkey_auth_attempt (one partition) or ezkey_audit_log (month plus LIST(api_name) sub-partitions _admin, _auth, _integration). '
 'SECURITY DEFINER. Idempotent (true if created, false if it already existed) does not mean concurrency-safe (#1656): '
 'pg_advisory_xact_lock serializes callers. lock_timeout is least(500ms, deadlock_timeout / 2), so a lock cycle is lock_not_available rather than 40P01 even when the server deadlock_timeout is below 1s. '
+'A deadlock_timeout under 2 ms leaves no positive lock_timeout strictly under it, and the function raises 22023 instead of disabling the lock timer (fail-closed). '
 'The function catches lock_not_available and returns NULL (busy) so PostgreSQL does not log a cancelled statement. The scheduler backs off outside the transaction and retries. '
+'statement_timeout is set by the caller, in the same transaction, before this statement. A SET LOCAL inside this body would not bound the call. '
 'The table is created standalone then ATTACH PARTITION. Signature and bounds are unchanged (#1359 is a later change).';

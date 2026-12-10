@@ -83,13 +83,17 @@ import org.springframework.transaction.support.TransactionTemplate;
  * locks referenced tables one at a time, so MFA bootstrap (enrollment, then admin) can cycle with
  * it. {@code lock_timeout} is the lesser of {@link #LOCK_TIMEOUT} and half the session {@code
  * deadlock_timeout}, so that cycle is {@code lock_not_available} rather than {@code 40P01} even
- * when the server sets {@code deadlock_timeout} below 1s. The function catches that error and
- * returns SQL {@code NULL} (busy) so PostgreSQL does not log a cancelled statement. Each call also
- * sets {@code SET LOCAL statement_timeout} to {@link #STATEMENT_TIMEOUT}, because {@code
- * lock_timeout} bounds one wait and not the whole call. This service treats that NULL the same way
- * it treats a raised {@code 55P03}: up to {@value #LOCK_NOT_AVAILABLE_ATTEMPTS} attempts per
- * target, pausing between attempts with no transaction and no connection held. Skipping the pass on
- * a lock-store error would recreate the outage the lock is meant to protect.
+ * when the server sets {@code deadlock_timeout} below 1s. A {@code deadlock_timeout} under 2 ms
+ * leaves no positive {@code lock_timeout} strictly under it; the function then raises {@code 22023}
+ * instead of disabling the lock timer (fail-closed). The function catches {@code
+ * lock_not_available} and returns SQL {@code NULL} (busy) so PostgreSQL does not log a cancelled
+ * statement. The caller sets {@code statement_timeout} to {@link #STATEMENT_TIMEOUT} with {@code
+ * set_config} in the same transaction before the function statement. PostgreSQL arms that timer
+ * when the client statement starts, so {@code SET LOCAL} inside the function does not bound the
+ * call. {@code lock_timeout} bounds one wait, not the whole call. This service treats that NULL the
+ * same way it treats a raised {@code 55P03}: up to {@value #LOCK_NOT_AVAILABLE_ATTEMPTS} attempts
+ * per target, pausing between attempts with no transaction and no connection held. Skipping the
+ * pass on a lock-store error would recreate the outage the lock is meant to protect.
  *
  * <p><b>Configuration:</b>
  *
@@ -147,9 +151,11 @@ public class PartitionSchedulerService {
   static final Duration LOCK_AT_MOST = Duration.ofMinutes(10);
 
   /**
-   * {@code SET LOCAL statement_timeout} on every {@code create_monthly_partition} call. {@code
-   * lock_timeout} bounds one lock wait, not the call: one attach can wait more than once. This cap
-   * is what {@link #maxPartitionPass()} multiplies (#1656).
+   * Caller-side {@code statement_timeout} on every {@code create_monthly_partition} statement.
+   * {@code lock_timeout} bounds one lock wait, not the call: one attach can wait more than once.
+   * PostgreSQL arms this timer when the client statement starts, so {@link #invokeCreateFunction}
+   * runs {@code set_config} in the same transaction before the call. {@code SET LOCAL} inside the
+   * function does not bound it. This cap is what {@link #maxPartitionPass()} multiplies (#1656).
    */
   static final Duration STATEMENT_TIMEOUT = Duration.ofSeconds(5);
 
@@ -187,6 +193,14 @@ public class PartitionSchedulerService {
 
   private static final String FUNCTION_CALL =
       "SELECT create_monthly_partition(:tableName, :partitionName, :startDate, :endDate)";
+
+  /**
+   * Arms {@link #STATEMENT_TIMEOUT} for the following statement. {@code true} is {@code is_local}:
+   * the setting ends with this transaction. It has to run before {@link #FUNCTION_CALL}, in the
+   * same transaction. A {@code SET LOCAL} inside the function is too late for that statement.
+   */
+  private static final String STATEMENT_TIMEOUT_CALL =
+      "SELECT set_config('statement_timeout', :timeout, true)";
 
   private final EntityManager entityManager;
 
@@ -427,6 +441,11 @@ public class PartitionSchedulerService {
     // Zone-less. PostgreSQL reads these in the JDBC session time zone, not from the clock.
     LocalDateTime startDateTime = startDate.atStartOfDay();
     LocalDateTime endDateTime = endDate.atStartOfDay();
+    // The timer starts with the next client statement. is_local keeps it in this transaction.
+    entityManager
+        .createNativeQuery(STATEMENT_TIMEOUT_CALL)
+        .setParameter("timeout", statementTimeoutLiteral())
+        .getSingleResult();
     Object result =
         entityManager
             .createNativeQuery(FUNCTION_CALL)
@@ -443,6 +462,24 @@ public class PartitionSchedulerService {
       return created;
     }
     throw new IllegalStateException("Unexpected partition function result");
+  }
+
+  /**
+   * One partition call, including the caller-side statement timeout.
+   *
+   * <p>The statement-timeout proof installs a slow body and reads SQLSTATE {@code 57014} from the
+   * failure. Removing the {@code set_config} in {@link #invokeCreateFunction} lets that body
+   * finish.
+   *
+   * @param tableName parent table
+   * @param partitionName month partition
+   * @param startDate inclusive month start
+   * @param endDate exclusive month end
+   */
+  void callCreatePartition(
+      String tableName, String partitionName, LocalDate startDate, LocalDate endDate) {
+    partitionTransaction.execute(
+        _ -> invokeCreateFunction(tableName, partitionName, startDate, endDate));
   }
 
   private void recordOutcome(
@@ -586,7 +623,8 @@ public class PartitionSchedulerService {
   }
 
   /**
-   * Literal passed to {@code SET LOCAL statement_timeout} in V38.
+   * Literal passed to {@code set_config('statement_timeout', ..., true)} before {@code
+   * create_monthly_partition}.
    *
    * @return the PostgreSQL interval, for example {@code 5s}
    */
@@ -612,34 +650,42 @@ public class PartitionSchedulerService {
   }
 
   /**
-   * True when PostgreSQL cancelled the statement because {@code lock_timeout} expired.
+   * First SQLSTATE on the failure, walking the cause chain and Hibernate's {@link
+   * JDBCException#getSQLException()}, which is not always the same object as {@link
+   * Throwable#getCause()}.
    *
-   * <p>Walks the cause chain and Hibernate's {@link JDBCException#getSQLException()}, which is not
-   * always the same object as {@link Throwable#getCause()}.
+   * @param error failure from the partition call
+   * @return the SQLSTATE, or null when the failure did not come from the driver
+   */
+  static String sqlState(Throwable error) {
+    Throwable current = error;
+    while (current != null) {
+      if (current instanceof SQLException sql && sql.getSQLState() != null) {
+        return sql.getSQLState();
+      }
+      if (current instanceof JDBCException jdbc) {
+        SQLException sql = jdbc.getSQLException();
+        if (sql != null && sql.getSQLState() != null) {
+          return sql.getSQLState();
+        }
+      }
+      Throwable next = current.getCause();
+      if (next == null || next == current) {
+        return null;
+      }
+      current = next;
+    }
+    return null;
+  }
+
+  /**
+   * True when PostgreSQL cancelled the statement because {@code lock_timeout} expired.
    *
    * @param error failure from the partition call
    * @return {@code true} when SQLSTATE is {@value #LOCK_NOT_AVAILABLE_SQL_STATE}
    */
   static boolean isLockNotAvailable(Throwable error) {
-    Throwable current = error;
-    while (current != null) {
-      if (current instanceof SQLException sql
-          && LOCK_NOT_AVAILABLE_SQL_STATE.equals(sql.getSQLState())) {
-        return true;
-      }
-      if (current instanceof JDBCException jdbc) {
-        SQLException sql = jdbc.getSQLException();
-        if (sql != null && LOCK_NOT_AVAILABLE_SQL_STATE.equals(sql.getSQLState())) {
-          return true;
-        }
-      }
-      Throwable next = current.getCause();
-      if (next == null || next == current) {
-        return false;
-      }
-      current = next;
-    }
-    return false;
+    return LOCK_NOT_AVAILABLE_SQL_STATE.equals(sqlState(error));
   }
 
   /**

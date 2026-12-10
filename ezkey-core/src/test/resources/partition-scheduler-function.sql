@@ -28,9 +28,10 @@ BEGIN
         RAISE EXCEPTION 'Invalid partition name format: %. Expected format: ezkey_<table>_YYYY_MM', p_partition_name;
     END IF;
 
-    -- Caps the whole call. lock_timeout is one wait; this is the budget the
-    -- ShedLock lease is checked against (#1656).
-    SET LOCAL statement_timeout = '5s';
+    -- statement_timeout is not set here. PostgreSQL arms that timer when the
+    -- client statement starts, so SET LOCAL in this body would not bound the
+    -- call. The scheduler runs set_config('statement_timeout', ..., true) in
+    -- the same transaction before this statement (#1656).
 
     -- least(500ms, deadlock_timeout / 2). The text of an interval is not a legal
     -- lock_timeout value, so the half is taken in milliseconds (#1656).

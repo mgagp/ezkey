@@ -95,8 +95,11 @@ class PartitionSchedulerServiceTest {
 
   private PartitionSchedulerService service;
 
+  private final List<String> statementTimeouts = new ArrayList<>();
+
   @BeforeEach
   void setUp() {
+    statementTimeouts.clear();
     lenient()
         .when(transactionManager.getTransaction(any()))
         .thenReturn(mock(TransactionStatus.class));
@@ -111,7 +114,11 @@ class PartitionSchedulerServiceTest {
 
     service.createNextMonthPartitions();
 
-    verify(entityManager, times(8)).createNativeQuery(anyString());
+    verify(entityManager, times(16)).createNativeQuery(anyString());
+    assertEquals(8, statementTimeouts.size());
+    assertTrue(
+        statementTimeouts.stream()
+            .allMatch(PartitionSchedulerService.statementTimeoutLiteral()::equals));
     ArgumentCaptor<String> tableCaptor = ArgumentCaptor.forClass(String.class);
     ArgumentCaptor<String> partitionCaptor = ArgumentCaptor.forClass(String.class);
     verify(nativeQuery, times(8)).setParameter(eq("tableName"), tableCaptor.capture());
@@ -156,7 +163,7 @@ class PartitionSchedulerServiceTest {
 
     assertDoesNotThrow(() -> service.createNextMonthPartitions());
 
-    verify(entityManager, times(8)).createNativeQuery(anyString());
+    verify(entityManager, times(16)).createNativeQuery(anyString());
     verify(jobLastRunService)
         .recordFailure(
             ScheduledJobKey.PARTITION_CREATION,
@@ -256,7 +263,7 @@ class PartitionSchedulerServiceTest {
 
     service.createNextMonthPartitions();
 
-    verify(entityManager, times(4)).createNativeQuery(anyString());
+    verify(entityManager, times(8)).createNativeQuery(anyString());
     verify(jobLastRunService)
         .recordSuccess(ScheduledJobKey.PARTITION_CREATION, "UTC 2026-11..2026-12 monthsAhead=1");
   }
@@ -269,7 +276,7 @@ class PartitionSchedulerServiceTest {
 
     service.createNextMonthPartitions();
 
-    verify(entityManager, times(26)).createNativeQuery(anyString());
+    verify(entityManager, times(52)).createNativeQuery(anyString());
   }
 
   @Test
@@ -361,11 +368,11 @@ class PartitionSchedulerServiceTest {
     assertTrue(v38.contains("LEAST(500, deadlock_ms / 2)"));
     assertTrue(v38.contains("deadlock_timeout"));
     assertFalse(v38.contains("set_config('lock_timeout', '500ms', true)"));
-    assertTrue(
-        v38.contains(
-            "SET LOCAL statement_timeout = '"
-                + PartitionSchedulerService.statementTimeoutLiteral()
-                + "'"));
+    assertFalse(v38.contains("SET LOCAL statement_timeout"));
+    assertTrue(v38.contains("set_config('statement_timeout'"));
+    assertTrue(v38.contains("under 2 ms"));
+    assertTrue(v38.contains("22023"));
+    assertTrue(v38.contains("fail-closed"));
   }
 
   @Test
@@ -635,7 +642,22 @@ class PartitionSchedulerServiceTest {
   }
 
   private void stubQuery() {
-    when(entityManager.createNativeQuery(anyString())).thenReturn(nativeQuery);
+    when(entityManager.createNativeQuery(anyString()))
+        .thenAnswer(invocation -> {
+          String sql = invocation.getArgument(0);
+          if (sql.contains("set_config('statement_timeout'")) {
+            jakarta.persistence.Query timeoutQuery = mock(jakarta.persistence.Query.class);
+            lenient()
+                .when(timeoutQuery.setParameter(anyString(), any()))
+                .thenAnswer(call -> {
+                  statementTimeouts.add(String.valueOf(call.getArguments()[1]));
+                  return timeoutQuery;
+                });
+            lenient().when(timeoutQuery.getSingleResult()).thenReturn("5s");
+            return timeoutQuery;
+          }
+          return nativeQuery;
+        });
     when(nativeQuery.setParameter(anyString(), any())).thenReturn(nativeQuery);
   }
 }
