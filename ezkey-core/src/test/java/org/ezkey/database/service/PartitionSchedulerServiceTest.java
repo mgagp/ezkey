@@ -18,6 +18,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -36,6 +37,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import net.javacrumbs.shedlock.core.LockProvider;
@@ -47,6 +50,7 @@ import org.ezkey.alert.domain.AlertType;
 import org.ezkey.alert.service.AlertService;
 import org.ezkey.audit.integrity.ScheduledJobKey;
 import org.ezkey.audit.integrity.ScheduledJobLastRunService;
+import org.ezkey.util.Sleeper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -58,6 +62,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Unit tests for {@link PartitionSchedulerService}.
@@ -296,13 +301,12 @@ class PartitionSchedulerServiceTest {
   }
 
   @Test
-  @DisplayName("worst-case 55P03 retries stay inside ShedLock lockAtMostFor")
-  void worstCaseLockTimeoutStaysInsideShedLock() throws Exception {
-    int maxTargets = (PartitionSchedulerService.MAX_MONTHS_AHEAD + 1) * 2;
-    Duration worst =
-        Duration.ofSeconds(PartitionSchedulerService.LOCK_TIMEOUT_SECONDS)
-            .multipliedBy(PartitionSchedulerService.LOCK_NOT_AVAILABLE_ATTEMPTS)
-            .multipliedBy(maxTargets);
+  @DisplayName("lock_timeout is under deadlock_timeout and worst-case retries stay inside PT10M")
+  void lockTimeoutUnderDeadlockTimeoutAndInsideShedLock() throws Exception {
+    assertTrue(
+        PartitionSchedulerService.LOCK_TIMEOUT.compareTo(PartitionSchedulerService.DEADLOCK_TIMEOUT)
+            < 0);
+    Duration worst = PartitionSchedulerService.maxPartitionPass();
     SchedulerLock lock =
         PartitionSchedulerService.class
             .getMethod("createNextMonthPartitions")
@@ -310,14 +314,76 @@ class PartitionSchedulerServiceTest {
     assertNotNull(lock);
     Duration atMost = Duration.parse(lock.lockAtMostFor());
     assertEquals(PartitionSchedulerService.LOCK_AT_MOST, atMost);
+    assertEquals(Duration.ofMinutes(10), atMost);
     assertTrue(worst.compareTo(atMost) < 0, () -> worst + " is not under " + atMost);
 
-    String sql = migration("db/migration/V33__partition_attach_without_writer_deadlock.sql");
+    String sql = migration("db/migration/V37__partition_lock_timeout_under_deadlock_timeout.sql");
     assertTrue(
         sql.contains(
             "set_config('lock_timeout', '"
-                + PartitionSchedulerService.LOCK_TIMEOUT_SECONDS
-                + "s', true)"));
+                + PartitionSchedulerService.lockTimeoutLiteral()
+                + "', true)"));
+    assertTrue(sql.contains("ezkey_auth_attempt"));
+    assertTrue(sql.contains("ezkey_audit_log"));
+  }
+
+  @Test
+  @DisplayName("55P03 backoff runs with no transaction, synchronization, or bound resource")
+  void retryBackoffHoldsNoConnectionOrLock() {
+    Object resourceKey = new Object();
+    org.mockito.stubbing.Answer<Object> release =
+        invocation -> {
+          TransactionSynchronizationManager.unbindResource(resourceKey);
+          TransactionSynchronizationManager.clearSynchronization();
+          TransactionSynchronizationManager.setActualTransactionActive(false);
+          return null;
+        };
+    when(transactionManager.getTransaction(any()))
+        .thenAnswer(invocation -> {
+          TransactionSynchronizationManager.setActualTransactionActive(true);
+          TransactionSynchronizationManager.initSynchronization();
+          TransactionSynchronizationManager.bindResource(resourceKey, Boolean.TRUE);
+          return mock(TransactionStatus.class);
+        });
+    doAnswer(release).when(transactionManager).commit(any());
+    doAnswer(release).when(transactionManager).rollback(any());
+
+    List<Long> pauses = new ArrayList<>();
+    List<String> violations = new ArrayList<>();
+    Sleeper sleeper =
+        millis -> {
+          pauses.add(millis);
+          if (TransactionSynchronizationManager.isActualTransactionActive()
+              || TransactionSynchronizationManager.isSynchronizationActive()
+              || TransactionSynchronizationManager.hasResource(resourceKey)) {
+            violations.add(
+                "tx="
+                    + TransactionSynchronizationManager.isActualTransactionActive()
+                    + " sync="
+                    + TransactionSynchronizationManager.isSynchronizationActive());
+          }
+        };
+    service = newService(PartitionSchedulerService.DEFAULT_MONTHS_AHEAD, true, sleeper);
+    stubQuery();
+    when(nativeQuery.getSingleResult())
+        .thenThrow(sqlState("55P03", "canceling statement due to lock timeout"))
+        .thenReturn(Boolean.TRUE);
+
+    try {
+      service.createNextMonthPartitions();
+    } finally {
+      TransactionSynchronizationManager.clear();
+    }
+
+    assertTrue(violations.isEmpty(), () -> String.join(",", violations));
+    assertEquals(1, pauses.size());
+    long min = PartitionSchedulerService.retryDelay(1, 0).toMillis();
+    long max =
+        PartitionSchedulerService.retryDelay(
+                1, PartitionSchedulerService.RETRY_JITTER_MAX.toMillis() - 1)
+            .toMillis();
+    assertTrue(pauses.get(0) >= min && pauses.get(0) <= max, () -> "pause " + pauses.get(0));
+    verify(jobLastRunService).recordSuccess(ScheduledJobKey.PARTITION_CREATION, SUCCESS_SCOPE);
   }
 
   private static String migration(String resource) throws IOException {
@@ -431,6 +497,11 @@ class PartitionSchedulerServiceTest {
   }
 
   private PartitionSchedulerService newService(int monthsAhead, boolean startupEnabled) {
+    return newService(monthsAhead, startupEnabled, millis -> {});
+  }
+
+  private PartitionSchedulerService newService(
+      int monthsAhead, boolean startupEnabled, Sleeper sleeper) {
     return new PartitionSchedulerService(
         entityManager,
         jobLastRunService,
@@ -438,6 +509,7 @@ class PartitionSchedulerServiceTest {
         transactionManager,
         lockProvider,
         CLOCK,
+        sleeper,
         monthsAhead,
         startupEnabled);
   }

@@ -27,6 +27,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -38,6 +39,7 @@ import org.ezkey.audit.integrity.ScheduledJobLastRun;
 import org.ezkey.audit.integrity.ScheduledJobLastRunRepository;
 import org.ezkey.audit.integrity.ScheduledJobLastRunService;
 import org.ezkey.audit.service.AuditLogService;
+import org.ezkey.util.Sleeper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -56,6 +58,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -83,6 +86,13 @@ class PartitionSchedulerPostgresTest {
       "create_monthly_partition(TEXT, TEXT, TIMESTAMPTZ, TIMESTAMPTZ)";
 
   private static String functionSql;
+
+  /**
+   * Production sleep, replaced in the backoff test so a pause can be checked for a held connection.
+   */
+  private static final AtomicReference<Sleeper> sleeper = new AtomicReference<>(Thread::sleep);
+
+  private static final List<String> backoffViolations = new CopyOnWriteArrayList<>();
 
   @Container @ServiceConnection
   static PostgreSQLContainer postgres =
@@ -154,6 +164,7 @@ class PartitionSchedulerPostgresTest {
           transactionManager,
           lockProvider,
           clock,
+          millis -> sleeper.get().sleep(millis),
           PartitionSchedulerService.DEFAULT_MONTHS_AHEAD,
           false);
     }
@@ -301,7 +312,7 @@ class PartitionSchedulerPostgresTest {
     assertThat(source).contains("pg_advisory_xact_lock");
     assertThat(source).contains("ATTACH PARTITION");
     assertThat(source).contains("lock_timeout");
-    assertThat(source).contains("2s");
+    assertThat(source).contains(PartitionSchedulerService.lockTimeoutLiteral());
 
     CountDownLatch locked = new CountDownLatch(1);
     AtomicReference<Throwable> holderFailure = new AtomicReference<>();
@@ -316,7 +327,8 @@ class PartitionSchedulerPostgresTest {
                   statement.execute("LOCK TABLE ezkey_audit_log IN SHARE UPDATE EXCLUSIVE MODE");
                 }
                 locked.countDown();
-                Thread.sleep(3000);
+                // Past one 500ms lock_timeout. The third attempt starts after the lock is released.
+                Thread.sleep(2000);
                 connection.commit();
               } catch (Exception ex) {
                 holderFailure.set(ex);
@@ -328,10 +340,30 @@ class PartitionSchedulerPostgresTest {
     assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
     assertThat(holderFailure.get()).isNull();
 
-    scheduler.createNextMonthPartitions();
+    backoffViolations.clear();
+    sleeper.set(millis -> {
+      if (TransactionSynchronizationManager.isActualTransactionActive()
+          || TransactionSynchronizationManager.isSynchronizationActive()
+          || !TransactionSynchronizationManager.getResourceMap().isEmpty()) {
+        backoffViolations.add(
+            "tx="
+                + TransactionSynchronizationManager.isActualTransactionActive()
+                + " sync="
+                + TransactionSynchronizationManager.isSynchronizationActive()
+                + " resources="
+                + TransactionSynchronizationManager.getResourceMap().keySet());
+      }
+      Thread.sleep(millis);
+    });
+    try {
+      scheduler.createNextMonthPartitions();
+    } finally {
+      sleeper.set(Thread::sleep);
+    }
     holder.join(15000);
 
     assertThat(holderFailure.get()).isNull();
+    assertThat(backoffViolations).isEmpty();
     assertThat(partitionExists("ezkey_audit_log_2026_12")).isTrue();
     assertThat(partitionExists("ezkey_audit_log_2026_12_admin")).isTrue();
     assertThat(partitionExists("ezkey_audit_log_2026_12_auth")).isTrue();
@@ -359,8 +391,8 @@ class PartitionSchedulerPostgresTest {
                   statement.execute("LOCK TABLE ezkey_audit_log IN SHARE UPDATE EXCLUSIVE MODE");
                 }
                 locked.countDown();
-                // Three attempts, each cancelled after the function's 2s lock_timeout.
-                Thread.sleep(15000);
+                // Three 500ms lock waits plus the maximum backoff, with margin.
+                Thread.sleep(8000);
                 connection.commit();
               } catch (Exception ex) {
                 holderFailure.set(ex);
@@ -448,16 +480,16 @@ class PartitionSchedulerPostgresTest {
     assertThat(partitionExists(parent + "_integration")).isTrue();
   }
 
-  /** Installs {@code V33__partition_attach_without_writer_deadlock.sql}, not the test copy. */
+  /** Installs {@code V37__partition_lock_timeout_under_deadlock_timeout.sql}, not the test copy. */
   private void applyMigratedFunction() throws IOException {
     String migration;
     try (InputStream in =
         PartitionSchedulerPostgresTest.class
             .getClassLoader()
             .getResourceAsStream(
-                "db/migration/V33__partition_attach_without_writer_deadlock.sql")) {
+                "db/migration/V37__partition_lock_timeout_under_deadlock_timeout.sql")) {
       if (in == null) {
-        throw new IllegalStateException("missing V33 migration");
+        throw new IllegalStateException("missing V37 migration");
       }
       migration = new String(in.readAllBytes(), StandardCharsets.UTF_8);
     }

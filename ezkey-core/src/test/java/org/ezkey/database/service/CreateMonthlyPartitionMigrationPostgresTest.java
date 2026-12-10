@@ -112,10 +112,10 @@ class CreateMonthlyPartitionMigrationPostgresTest {
   }
 
   @Test
-  @DisplayName("the test copy matches the migrated function body")
+  @DisplayName("the test copy matches the V37 function body")
   void testCopy_matchesMigratedFunctionBody() throws IOException {
     String migration =
-        readResource("db/migration/V33__partition_attach_without_writer_deadlock.sql");
+        readResource("db/migration/V37__partition_lock_timeout_under_deadlock_timeout.sql");
     String copy = readResource("partition-scheduler-function.sql");
     String fromMigration = migration.substring(migration.indexOf("CREATE OR REPLACE FUNCTION"));
     fromMigration = fromMigration.substring(0, fromMigration.indexOf("\n$$;") + "\n$$;".length());
