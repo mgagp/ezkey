@@ -26,9 +26,15 @@ This document maps fields persisted on `ezkey_enrollment` to how they are expose
 | `last_used_at`                               | Yes       | Yes                   | No                 | Operational                                        |
 | `deactivated_at` / `deactivated_by_admin_id` | Yes       | Yes                   | No                 | Set by deactivate flow                             |
 | `revoked_at` / `revoked_by_admin_id`         | Yes       | Yes                   | No                 | Set by revoke flow                                 |
-| `contact_email`                              | Yes       | Yes                   | Yes                | Clear supported via PATCH                          |
+| `contact_email`                              | Yes       | Yes                   | Yes                | Clear supported via PATCH; see *Contact email on the create form* |
 | `user_identifier`                            | Yes       | Yes                   | Yes                | Trim; empty clears to null                         |
 
+
+**Contact email on the create form (#1308)**
+
+- The field stays optional. The create form labels it "(optional)" when no delivery connector is usable, and "(recommended)" with one line of why when `GET /api/v1/enrollments/qr-delivery/capability` reports `available`: the address is what makes "Send by email" possible on the record.
+- No setting makes it required (option 2 of #1308, deferred): a contact policy, if one is ever needed, should cover every channel (email, SMS, directory sync), not email alone.
+- Administrator enrollments carry no contact email (#1313).
 
 **Workflow-specific (separate from generic metadata PATCH)**
 

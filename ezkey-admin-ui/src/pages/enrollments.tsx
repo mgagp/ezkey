@@ -11,6 +11,7 @@ import { type ColumnDef } from '@/components/data-table/data-table';
 import { PaginatedTable } from '@/components/data-table/paginated-table';
 import { EnrollmentIdentityFormFields, EnrollmentUserIdCell } from '@/components/feature/enrollment-identity-fields';
 import { EnrollmentListLifecycleDialog, type EnrollmentLifecycleAction } from '@/components/feature/enrollment-list-lifecycle-dialog';
+import { EnrollmentContactEmailLabel } from '@/components/feature/enrollment-contact-email-label';
 import { EnrollmentStatusBadge } from '@/components/feature/enrollment-status-badge';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -44,11 +45,13 @@ import { formatDate } from '@/lib/utils';
 import {
   create1,
   search1,
+  useCapability,
 } from '@/generated/admin-api/enrollments/enrollments';
 import type {
   EnrollmentCreateRequestDto,
   EnrollmentCreateResponseDto,
   EnrollmentResponseDto,
+  QrDeliveryCapabilityDto,
   Search1Params,
 } from '@/generated/admin-api/model';
 
@@ -76,6 +79,9 @@ function EnrollmentCreateDialog({
   const { sessionDemoOn } = useDemoModeSession();
   const { list: integrations, isLoading: loadingIntegrations } = useIntegrations();
   const { toast } = useToast();
+  // #1308: the contact email weighs more when a delivery connector can send the QR.
+  const { data: rawCapability } = useCapability({ query: { enabled: open, staleTime: 10_000, retry: false } });
+  const deliveryAvailable = (rawCapability as unknown as QrDeliveryCapabilityDto | undefined)?.available === true;
 
   const createSchema = useMemo(
     () =>
@@ -277,7 +283,7 @@ function EnrollmentCreateDialog({
 
           {/* Contact email */}
           <div className="space-y-1">
-            <Label htmlFor="enr-email">{t('create.contactEmail')} <span className="text-fg-muted font-normal">{t('create.contactEmailOptional')}</span></Label>
+            <EnrollmentContactEmailLabel htmlFor="enr-email" deliveryAvailable={deliveryAvailable} />
             <Input
               id="enr-email"
               type="email"

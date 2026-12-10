@@ -49,6 +49,8 @@
     "namePlaceholder": "ex. iPhone 15 de Marie",
     "contactEmail": "E-mail de contact",
     "contactEmailOptional": "(optionnel)",
+    "contactEmailRecommended": "(recommandé)",
+    "contactEmailRecommendedHint": "L’envoi par e-mail est configuré : avec une adresse, vous pourrez envoyer le QR depuis la fiche de l’enrôlement.",
     "contactEmailPlaceholder": "user@garageducoin.ca",
     "contactPhone": "Téléphone de contact",
     "contactPhonePlaceholder": "+1 514 555 1234",
