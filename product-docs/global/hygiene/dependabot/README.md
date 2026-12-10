@@ -113,6 +113,7 @@ row still said it was waiting on node-gyp 13.2.0 after that release was publishe
 [`../vulnerability-register.yaml`](../vulnerability-register.yaml). Deadlines, triggers and
 dispositions live only there, so this README does not copy them. SDK `glob` alert 301
 (generator, fix underway) is a separate group from 335 (license-checker, still waiting).
+Mobile `tar` is the same shape: `fix_underway` on #1769 (lockfile-only, node-gyp 13.2.0, tar 8.1.7).
 css-what mobile alerts 344–346 were dismissed `not_used` on 2026-12-10 (revisit 2027-02-08).
 css-what 343 stays open.
 

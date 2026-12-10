@@ -124,8 +124,9 @@ python3 scripts/vuln-recheck.py
 VULN_RECHECK_TOKEN=... python3 scripts/vuln-recheck.py
 ```
 
-Exit **0** when nothing is actionable, **1** when a trigger is realized or a `next_recheck`
-date is due, **2** when the register cannot be read. `BLOCKING GHSA: n / total` is printed
+Exit **0** when nothing is actionable, **1** when a `wait_upstream`, `dismissed` or `not_used`
+trigger is realized or a `next_recheck` date is due, **2** when the register cannot be read.
+A realized `fix_underway` trigger is a note and does not fail the run. `BLOCKING GHSA: n / total` is printed
 for Scorecard alert 218 and does not fail the run by itself. Without
 `VULN_RECHECK_TOKEN` the alert half is skipped. The owner creates that secret to enable it.
 
