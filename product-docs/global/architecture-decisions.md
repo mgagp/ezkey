@@ -1228,6 +1228,9 @@ coordinate (`ezkey.sdk.version` / install-file pins), which the version-alignmen
 - Docs-only for step 1 (this ADR + versioning doc). No tag and no release in this change.
 - Later steps of [#1211](https://github.com/mgagp/ezkey/issues/1211) prove alignment tooling and
   the first annotated `v*` tag.
+- Steps 3 and 4: [`RELEASING.md`](../../RELEASING.md), [`CHANGELOG.md`](../../CHANGELOG.md) and
+  `.github/workflows/release.yml` (a `v*` tag builds the JARs from the tag and opens a draft
+  pre-release); the first tag is cut on the maintainer's go.
 
 ### Related Decisions
 

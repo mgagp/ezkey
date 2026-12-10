@@ -253,7 +253,7 @@ ENROLLMENT_JSON=$(jq -n \
   --arg integrationName "$INTEGRATION_NAME" \
   --arg integrationDescription "$INTEGRATION_DESCRIPTION" \
   --arg integrationLogo "$INTEGRATION_LOGO" \
-  '{enrollmentId: ($enrollmentId | tonumber), integrationId: null, enrollmentName: $enrollmentName, enrollmentUrl: null, integrationPublicKey: $integrationPublicKey, enrollmentProofToken: $enrollmentProofToken, devicePublicKey: $devicePublicKey, devicePrivateKey: $devicePrivateKey, authAttemptChallengeRequired: false, deviceLabel: "Device", createdAt: (now | todateiso8601), integrationName: (if $integrationName == "" then null else $integrationName end), integrationDescription: (if $integrationDescription == "" then null else $integrationDescription end), integrationLogo: (if $integrationLogo == "" then null else $integrationLogo end), devicePrivateKeyStorageTier: "NONE"}')
+  '{enrollmentId: ($enrollmentId | tonumber), integrationId: null, enrollmentName: $enrollmentName, enrollmentUrl: null, integrationPublicKey: $integrationPublicKey, enrollmentProofToken: $enrollmentProofToken, devicePublicKey: $devicePublicKey, devicePrivateKey: $devicePrivateKey, deviceLabel: "Device", createdAt: (now | todateiso8601), integrationName: (if $integrationName == "" then null else $integrationName end), integrationDescription: (if $integrationDescription == "" then null else $integrationDescription end), integrationLogo: (if $integrationLogo == "" then null else $integrationLogo end), devicePrivateKeyStorageTier: "NONE"}')
 
 echo "$ENROLLMENT_JSON" > "$ENROLLMENT_FILE"
 chmod 600 "$ENROLLMENT_FILE"

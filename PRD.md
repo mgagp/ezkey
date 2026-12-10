@@ -1,5 +1,13 @@
 # Ezkey Product Requirements Document
 
+## In brief
+
+Ezkey is a solo, AI-first lab project, opinionated on purpose: a free agent in authentication, built
+for data sovereignty, and a third path in security (for your own applications, aim higher than TOTP;
+stay below passkeys). It is a discreet public alpha with no SLA and no formal audit or penetration
+test, for lack of a sponsor.
+The owning text is [Nature and Ambition](product-docs/global/product-intent.md#nature-and-ambition).
+
 ## Canonical location
 
 Product intent, positioning, core requirements, audience, non-goals, and success criteria live in:

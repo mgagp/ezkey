@@ -214,6 +214,24 @@ ssh ezkey-online 'cd ~/ezkey/experimental-hybrid/lightsail && docker compose -f 
 
 Canon overlay: [`.env.ezkey-online.example`](../../experimental-hybrid/lightsail/.env.ezkey-online.example). Ledger: [`community/DEPLOYED.md`](community/DEPLOYED.md).
 
+## Granting access (email request)
+
+Since anonymous signup was retired (#1365, #1369), an email is the only way onto this instance.
+ezkey.org (`community-instance.html`) describes the reply (an identifier and a one-time
+activation code) but does not guarantee one.
+
+1. A request reaches `info@ezkey.org`. Decide; no reply is owed.
+2. As Global Admin in the Admin UI (MFA): create a tenant for the requester, then its Tenant
+   Admin, and copy its activation code (a Global Admin can reissue one while the admin is
+   pending, `docs/LIFECYCLE_GOVERNANCE.md`).
+3. Reply from the mailbox with the Admin UI address, the identifier and the activation code.
+   The SES connector is in sandbox (§ *Email delivery connector*), so do not rely on it for an
+   unverified address.
+4. The requester activates in the Admin UI and enrolls a phone (Ezkey app or Demo Device).
+
+To withdraw access, deactivate the tenant with a reason (audited). Never delete it and never
+edit rows by SQL (#1369 decision, 2026-11-18).
+
 ---
 
 ## Admin login rate limit (Cancel + retry)
@@ -228,7 +246,7 @@ Canon overlay: [`.env.ezkey-online.example`](../../experimental-hybrid/lightsail
 
 **API response headers (2026-11-26, #1553):** each API site's `header` block uses `defer`, so Caddy replaces the copies Spring Security already sends instead of adding a second `X-Frame-Options`. Caddy's own error responses (502/504) carry none of these headers, with or without `defer` (checked with the pinned image). Header ownership per hostname: [`edge-posture.md`](../cloudflare/edge-posture.md).
 
-**Caddy image and CI (#832):** the caddy service is pinned by `tag@sha256` to the image the host runs (v2.11.4, the digest recorded in [`DEPLOYED.md`](community/DEPLOYED.md)); Dependabot proposes digest bumps. CI job `lightsail` runs [`check-caddyfiles.sh`](../../scripts/ops/check-caddyfiles.sh) (`caddy fmt` + `caddy validate`, throwaway certs) on every repo Caddyfile with that exact image. Merging a digest bump changes the host on the next compose sync (`--sync-operator-files`, rolling upgrade): treat it as a Caddy upgrade, with the operator's go, then rerun `tls-pq-probe.sh` and update `DEPLOYED.md`.
+**Caddy image and CI (#832):** the caddy service is pinned by `tag@sha256` to the image the host runs (version and digest recorded in [`DEPLOYED.md`](community/DEPLOYED.md) § Transport TLS); Dependabot proposes digest bumps. CI job `lightsail` runs [`check-caddyfiles.sh`](../../scripts/ops/check-caddyfiles.sh) (`caddy fmt` + `caddy validate`, throwaway certs) on every repo Caddyfile with that exact image. Merging a digest bump changes the host on the next compose sync (`--sync-operator-files`, rolling upgrade): treat it as a Caddy upgrade, with the operator's go, then rerun `tls-pq-probe.sh` and update `DEPLOYED.md`.
 
 ---
 

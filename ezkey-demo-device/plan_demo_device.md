@@ -176,7 +176,6 @@ public static record Record(
     String enrollmentProofToken,
     String devicePublicKey,
     String devicePrivateKey,
-    Boolean authAttemptChallengeRequired,
     String deviceLabel,
     String createdAt,
     String integrationName,

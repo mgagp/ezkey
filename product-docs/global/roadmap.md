@@ -2,7 +2,9 @@
 
 ## Purpose
 
-This document describes the major product steps for Ezkey. It captures the current intent of the roadmap — not a detailed change history. Feature-level detail lives in [`features-and-phases.md`](features-and-phases.md), which remains the historical filename for the features and milestones catalog. Operational discipline (identifiable identity, audit trail, key lifecycle) is canon in [`normative-posture.md`](normative-posture.md), not a certification program in [`../../docs/`](../../docs/).
+This document describes the major product steps for Ezkey. It captures the current intent of the roadmap — not a detailed change history. Feature-level detail lives in [`features-and-phases.md`](features-and-phases.md), which remains the historical filename for the features and milestones catalog. Operational discipline (identifiable identity, audit trail, key lifecycle) is canon in [`normative-posture.md`](normative-posture.md), not a certification program in [`../../docs/`](../../docs/). Milestones describe the product a solo lab
+builds for its realistic niche; they are not market-readiness promises ([Nature and
+Ambition](product-intent.md#nature-and-ambition), #984).
 
 ## Reading Model
 
@@ -67,9 +69,11 @@ Milestone identifiers are stable; adding a milestone appends a new entry. Reorde
 
 **Status.** `in-progress`.
 
-**Release-order compass (September 2026 target):**
-[`operational-readiness-prioritization-2026-09.md`](operational-readiness-prioritization-2026-09.md).
-Integrity cluster (`I-2026-0005`–`0007`) precedes Alerts UI polish.
+**Release-order compass:** the live compass is
+[`V-2026-09-26-public-alpha-posture-closeout`](vision/V-2026-09-26-public-alpha-posture-closeout.md);
+the September 2026 note
+([`operational-readiness-prioritization-2026-09.md`](operational-readiness-prioritization-2026-09.md))
+is historical. Integrity cluster (`I-2026-0005`–`0007`) precedes Alerts UI polish.
 
 **Key features.**
 
@@ -86,7 +90,7 @@ Integrity cluster (`I-2026-0005`–`0007`) precedes Alerts UI polish.
 
 ### Milestone `P3-distribution` — Integration and Distribution
 
-**Intent.** Make Ezkey easy to adopt from integrating applications and distribute its surfaces cleanly.
+**Intent.** Keep Ezkey easy to adopt for the integrating applications of those who choose it, and distribute its surfaces cleanly.
 
 **Status.** `planned`.
 
@@ -99,7 +103,7 @@ Integrity cluster (`I-2026-0005`–`0007`) precedes Alerts UI polish.
 
 ### Milestone `P4-compliance-readiness` — Operational Discipline
 
-**Intent.** Raise operational discipline as a product quality: documented provisioning, recovery-code lifecycle, and stable audit artifacts. This milestone is not a Comply setup, mock audit, or Type I/II engagement. Current funded work remains the [September operable-release compass](operational-readiness-prioritization-2026-09.md). Mapping vocabulary, if needed later, lives only in [`normative-posture.md`](normative-posture.md).
+**Intent.** Raise operational discipline as a product quality: documented provisioning, recovery-code lifecycle, and stable audit artifacts. This milestone is not a Comply setup, mock audit, or Type I/II engagement. Current work follows the [public alpha posture closeout](vision/V-2026-09-26-public-alpha-posture-closeout.md); the [September operable-release compass](operational-readiness-prioritization-2026-09.md) is historical. Mapping vocabulary, if needed later, lives only in [`normative-posture.md`](normative-posture.md).
 
 **Status.** `planned`.
 
@@ -111,7 +115,8 @@ Integrity cluster (`I-2026-0005`–`0007`) precedes Alerts UI polish.
 
 ## Long-Term Horizon
 
-These themes shape decisions without being scheduled milestones yet:
+These themes shape decisions without being scheduled milestones yet, and only if real adoption
+earns them (design principle *beautiful problems*):
 
 - Ecosystem growth around SDKs and integration patterns.
 - Mobile platform hardening (iOS parity with Android secure storage).
@@ -120,7 +125,8 @@ These themes shape decisions without being scheduled milestones yet:
 
 ## Related Documents
 
-- [`operational-readiness-prioritization-2026-09.md`](operational-readiness-prioritization-2026-09.md) — **current release-order compass** (September 2026 target)
+- [`V-2026-09-26-public-alpha-posture-closeout`](vision/V-2026-09-26-public-alpha-posture-closeout.md) — **live compass** (where are we?)
+- [`operational-readiness-prioritization-2026-09.md`](operational-readiness-prioritization-2026-09.md) — historical September 2026 release-order compass
 - [`product-intent.md`](product-intent.md)
 - [`normative-posture.md`](normative-posture.md) — operational discipline; not a certification program
 - [`features-and-phases.md`](features-and-phases.md)

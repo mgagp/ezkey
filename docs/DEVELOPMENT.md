@@ -520,6 +520,14 @@ itself, or via `workflow_dispatch`. It uses **JDK 25** and installs the unpublis
 `checkstyle-config` reactor module first — the same bootstrap as the `backend` job — so
 resolution succeeds. It is **not** part of `ci-gate`.
 
+**Release (not a PR check):** workflow
+[`.github/workflows/release.yml`](../.github/workflows/release.yml) runs on a pushed `v*` tag. It
+refuses a lightweight tag, a tag off `main`, a tag that differs from the POM `<revision>`, a commit
+without a green `ci-gate`, and a CHANGELOG section without Security fixes. Then it builds the four
+backend JARs from the tag, writes `SHA256SUMS` and opens a draft pre-release. The build job has
+`contents: read` and `checks: read`; only the draft job has `contents: write`. Runbook:
+[`RELEASING.md`](../RELEASING.md) (#1211).
+
 **Vulnerability recheck (not a PR check):** workflow
 [`.github/workflows/vuln-recheck.yml`](../.github/workflows/vuln-recheck.yml) runs weekdays at
 17:14 UTC and on `workflow_dispatch`. It is **not** part of `ci-gate`. Polling npm, Maven

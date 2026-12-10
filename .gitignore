@@ -25,6 +25,7 @@ __pycache__/
 target/
 build/
 out/
+.sonar/
 
 # ==========================
 # Fichiers de build spécifiques

@@ -8,6 +8,13 @@ It is not a FIDO2 implementation, not a WebAuthn layer, and not a simplified pas
 
 The project should be understood as a parallel path: a backend-first approach to strong authentication for teams that want direct control over the cryptographic and operational model.
 
+## What Kind of Project This Is
+
+A solo, AI-first lab project, opinionated on purpose and done seriously: a public alpha with no SLA
+and no formal audit, which welcomes adopters without chasing them. Its nature, its ambition (data
+sovereignty) and how a security lead should read it are owned by
+[Nature and Ambition](../product-docs/global/product-intent.md#nature-and-ambition).
+
 ## Why Ezkey Exists
 
 Ezkey exists because strong authentication does not have to be defined primarily by browser UX, platform mediation, or protocol breadth.

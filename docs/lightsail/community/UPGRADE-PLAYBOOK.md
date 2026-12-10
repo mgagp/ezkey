@@ -292,6 +292,24 @@ Non-blocking log checks: `h3-logs.sh`, `h4-logs.sh` — expect 0
 - Do **not** delete the dump or the snapshot in the same window. After a successful window,
   **propose** older pre-intervention snapshots to Marc for deletion; delete only after his go.
 
+### Known gaps (2026-12-10 window)
+
+Recorded from the supervised `9a61b7de` → `cbe1b751` window; scripts unchanged until a follow-up
+fixes them. (Host OS H1 gaps for the same calendar day live in docs PR #1783 / the Host OS
+campaign note — different surface.)
+
+- **§4.5 Admin UI:** run `npm ci` in `ezkey-admin-ui` before
+  `scripts/cloudflare/deploy-admin-ui-production.sh --build`; a fresh worktree has no
+  `node_modules`.
+- **Pages credentials:** the playbook says `<pages-token>` without saying how to supply it; a
+  documented way to provide the Pages token and account id from the gitignored root `.env`
+  without sourcing or printing secrets is needed, keeping `EZKEY_SKIP_DOTENV=1` (the root
+  `.env` may hold a stale `VITE_API_BASE_URL`).
+- **`s0-shield-check.sh`:** compares `PREV..SHA` on committed artifacts and reported Auth
+  `CHANGED` as a false positive (#1721 committed the regenerated Auth artifact after the
+  8 Dec upload); it should compare against the uploaded hashes recorded in
+  [`DEPLOYED.md`](DEPLOYED.md).
+
 ---
 
 ## 5. Rollback (separate go unless Marc's window go already named it)

@@ -9,6 +9,13 @@ needs. Everything that was ceremony compensating for weaker models is gone. What
 three things IDE/agent Plan mode does not carry on its own. Git history is the archive — nothing
 was moved to an `archive/` folder. See [`release-notes/`](release-notes/) for the version record.
 
+## Where it comes from
+
+This methodology grew inside Ezkey, a solo, AI-first lab project: one maintainer who sets intent
+and decides, several coding agents working in parallel, and a repository that serves as the only
+shared memory. It is sized for that setting. A team with its own rituals and reviewers can take
+what helps and leave the rest.
+
 ## Posture: Plan mode first
 
 Use IDE/agent **Plan mode** for research, challenging assumptions, and comparing alternatives.

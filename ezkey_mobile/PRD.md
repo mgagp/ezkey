@@ -130,7 +130,7 @@ sequenceDiagram
 - Handles errors with actionable copy (invalid QR, API failure, network down).
 
 ### 5.4 Pending Authentication Screen
-- Displays integration branding, request timestamp, location and device info if provided by API payload, challenge prompt input if `challengeRequired=true`.
+- Displays integration branding, request timestamp, location and device info if provided by API payload, challenge-code entry on every request (the code selects the attempt, #1646).
 - Contains approve/deny buttons with primary emphasis on `Approve` when allowed; both actions require explicit confirmation.
 - Shows spinner while awaiting API response; handles error states with retry option.
 - After submission, returns to enrollment detail with toast summarizing action.

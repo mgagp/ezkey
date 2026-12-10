@@ -165,6 +165,7 @@ If **Settings → Security** uses a protected mode in which the app requests bio
 | `flows/pilot_enrollment_seed_bypass.yaml` | Home → wizard → controlled test seed (F2a) to reach verify stage without camera scan. |
 | `flows/pilot_enrollment_seed_bypass_visibility.yaml` | Home → wizard; asserts controlled bypass entry is visible (does **not** type a seed). |
 | `flows/pilot_enrollment_full_runtime.yaml` | F2a bind+verify with runtime `ENROLLMENT_*` env (used by `--bootstrap-f2a`). |
+| `flows/enrollment_paste_code_release.yaml` | **Release** build: wizard shows the "Can't scan?" paste field (no F2a); malformed text gets *Invalid enrollment code* and no bind (#1185). |
 
 ## Controlled Seed Bypass (F2a)
 

@@ -97,6 +97,13 @@ the target market. Weigh designs against SME volumes: directory changes, for exa
 a handful of people at a time, even where the user base is much larger. Do not size a decision on bulk
 scenarios unless a real adopter signal calls for it (Marc, 2026-11-05, #1206).
 
+**The most realistic fit.** Protecting a company's own internal applications (billing, metrics,
+administration or process consoles) used by a limited internal staff that has no other reason to
+pay for a hosted MFA platform. A company already well served by Duo or a similar service should
+keep it. Broader adoption is not ruled out, but it is not the plan: even that niche would likely
+expect a formal attestation such as SOC 2, which is an open assumption, not a roadmap item (see the
+non-goals below) (Marc, 2026-10-22, #984).
+
 **How Ezkey speaks about TOTP.** TOTP is today's market norm and a sound baseline, not a foil. Do not
 put it in the same bag as passwords. The claim is scoped: *for your own applications, aim higher than
 TOTP* (no shared secret held by the server, every step signed, no push channel). TOTP for services an

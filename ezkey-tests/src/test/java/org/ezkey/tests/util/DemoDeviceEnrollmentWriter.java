@@ -254,7 +254,6 @@ public class DemoDeviceEnrollmentWriter {
       enrollmentJson.put("enrollmentProofToken", enrollmentProofToken);
       enrollmentJson.put("devicePublicKey", devicePublicKey);
       enrollmentJson.put("devicePrivateKey", devicePrivateKey);
-      enrollmentJson.put("authAttemptChallengeRequired", true);
       enrollmentJson.put("deviceLabel", "Device");
       enrollmentJson.put("createdAt", Instant.now().toString());
       enrollmentJson.putNull("integrationName");
