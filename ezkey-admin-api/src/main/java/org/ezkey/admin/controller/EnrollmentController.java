@@ -646,7 +646,8 @@ public class EnrollmentController {
         @ApiResponse(
             responseCode = "400",
             description =
-                "Invalid reason or identity fields (https://ezkey.io/problems/admin/validation-failed)"),
+                "Invalid reason or identity fields"
+                    + " (https://ezkey.io/problems/admin/validation-failed)"),
         @ApiResponse(
             responseCode = "403",
             description =
@@ -661,12 +662,12 @@ public class EnrollmentController {
             responseCode = "409",
             description =
                 "Source is not REVOKED"
-                    + " (https://ezkey.io/problems/enrollment/reenroll-source-not-revoked), is linked"
-                    + " to an administrator"
-                    + " (https://ezkey.io/problems/enrollment/cannot-delete-linked-as-admin), already"
-                    + " has a live replacement"
-                    + " (https://ezkey.io/problems/enrollment/reenroll-replacement-pending), a pending"
-                    + " invitation holds the name"
+                    + " (https://ezkey.io/problems/enrollment/reenroll-source-not-revoked), is"
+                    + " linked to an administrator"
+                    + " (https://ezkey.io/problems/enrollment/cannot-delete-linked-as-admin),"
+                    + " already has a live replacement"
+                    + " (https://ezkey.io/problems/enrollment/reenroll-replacement-pending), a"
+                    + " pending invitation holds the name"
                     + " (https://ezkey.io/problems/enrollment/reenroll-pending-name-conflict), or a"
                     + " VERIFIED enrollment holds the name"
                     + " (https://ezkey.io/problems/enrollment/active-verified-enrollment-exists or"
