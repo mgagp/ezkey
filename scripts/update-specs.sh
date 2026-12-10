@@ -53,17 +53,19 @@ check_api_availability() {
     fi
 }
 
-# Function to download and validate a specification
+# Function to download (or copy a generated file) and validate a specification.
+# Optional third argument: a local file produced from code (--admin-from-build, #698).
 update_spec() {
     local api_name=$1
     local url=$2
+    local source_file=${3:-}
     local spec_file="$SPECS_DIR/$api_name/openapi-spec.json"
     local backup_file="$spec_file.backup"
     
     print_status "Updating $api_name specification..."
     
     # Check if API is available
-    if ! check_api_availability "$url" "$api_name"; then
+    if [ -z "$source_file" ] && ! check_api_availability "$url" "$api_name"; then
         return 1
     fi
     
@@ -73,8 +75,14 @@ update_spec() {
         print_status "Backup created: $(basename "$backup_file")"
     fi
     
-    # Download new specification
-    if curl -s "$url" -o "$spec_file"; then
+    # Download new specification (or take the file generated from code)
+    local fetched=false
+    if [ -n "$source_file" ]; then
+        cp "$source_file" "$spec_file" && fetched=true
+    elif curl -s "$url" -o "$spec_file"; then
+        fetched=true
+    fi
+    if [ "$fetched" = true ]; then
         # Validate and format JSON if jq is available
         if command -v jq > /dev/null 2>&1; then
             if jq empty "$spec_file" 2>/dev/null; then
@@ -166,6 +174,24 @@ update_copy() {
     print_status "Copied to $target"
 }
 
+# Admin API spec from code, no stack (#698): the drift test boots the real AdminApplication on a
+# Testcontainers PostgreSQL and always writes /api-docs to target/ before it compares. Its
+# failure is the drift we are refreshing, so test failures are ignored here; a missing file is not.
+generate_admin_spec_from_build() {
+    local generated="$PROJECT_ROOT/ezkey-admin-api/target/openapi/admin-api-openapi-spec.json"
+    rm -f "$generated"
+    print_status "Generating admin-api specification from code (Maven + Docker for Testcontainers)..."
+    (cd "$PROJECT_ROOT" && mvn -B -ntp -q test -pl ezkey-admin-api -am \
+        -Dtest=AdminOpenApiSpecDriftTest -Dsurefire.failIfNoSpecifiedTests=false \
+        -Dmaven.test.failure.ignore=true -Dcheckstyle.skip=true -Dspotless.check.skip=true \
+        -Djacoco.skip=true) || true
+    if [ ! -s "$generated" ]; then
+        print_error "No generated document at $generated (is Docker running? the test skips without it)"
+        return 1
+    fi
+    ADMIN_GENERATED_SPEC="$generated"
+}
+
 # Function to show help
 show_help() {
     echo "Ezkey OpenAPI Specifications Update Script"
@@ -174,6 +200,7 @@ show_help() {
     echo ""
     echo "Options:"
     echo "  --admin-only    Update only admin-api specification"
+    echo "  --admin-from-build Update admin-api from code (no stack; needs Maven and Docker, #698)"
     echo "  --auth-only     Update only auth-api specification"
     echo "  --integration-only Update only integration-api specification"
     echo "  --all           Update all specifications (default)"
@@ -182,6 +209,7 @@ show_help() {
     echo "Examples:"
     echo "  $0                    # Update all specifications"
     echo "  $0 --admin-only       # Update only admin-api"
+    echo "  $0 --admin-from-build # Regenerate admin-api from code, as CI checks it"
     echo "  $0 --auth-only        # Update only auth-api"
     echo "  $0 --integration-only # Update only integration-api"
     echo ""
@@ -202,6 +230,7 @@ main() {
     local update_admin=true
     local update_auth=true
     local update_integration=true
+    local admin_from_build=false
     
     # Parse command line arguments
     while [[ $# -gt 0 ]]; do
@@ -210,6 +239,13 @@ main() {
                 update_admin=true
                 update_auth=false
                 update_integration=false
+                shift
+                ;;
+            --admin-from-build)
+                update_admin=true
+                update_auth=false
+                update_integration=false
+                admin_from_build=true
                 shift
                 ;;
             --auth-only)
@@ -255,7 +291,12 @@ main() {
     # Update admin-api specification
     if [ "$update_admin" = true ]; then
         total_count=$((total_count + 1))
-        if update_spec "admin-api" "$ADMIN_API_URL"; then
+        if [ "$admin_from_build" = true ]; then
+            if generate_admin_spec_from_build \
+                && update_spec "admin-api" "$ADMIN_API_URL" "$ADMIN_GENERATED_SPEC"; then
+                success_count=$((success_count + 1))
+            fi
+        elif update_spec "admin-api" "$ADMIN_API_URL"; then
             success_count=$((success_count + 1))
         fi
     fi

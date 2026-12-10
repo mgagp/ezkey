@@ -145,7 +145,9 @@ Hand-edits to generated OpenAPI artifacts under `specs/` reliably create contrac
 ### Consequences
 
 - **Positive.** Reliable, reproducible contract artifacts.
-- **Negative.** Requires a running stack to refresh the spec; acceptable.
+- **Negative.** Requires a running stack to refresh the spec; acceptable. Since #698 the Admin
+  spec can also be regenerated from code without a stack (`update-specs.sh --admin-from-build`), and
+  CI fails when `specs/admin-api/` drifts from it.
 
 ### Impact
 
