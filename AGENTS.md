@@ -106,7 +106,7 @@ why.
 | Touched | Check | Detail |
 |---|---|---|
 | Java | `./scripts/build.sh` (full reactor, Checkstyle included; never bypass) | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) |
-| API contract | clean-start → `./scripts/update-specs.sh` → `npm run generate:api`; Bruno smoke | `.cursor/rules/openapi-specs.mdc`, [`bruno/README.md`](bruno/README.md) |
+| API contract | clean-start → `./scripts/update-specs.sh` (Admin API alone: `--admin-from-build`, no stack) → `npm run generate:api`; Bruno smoke | `.cursor/rules/openapi-specs.mdc`, [`bruno/README.md`](bruno/README.md) |
 | Admin UI | `npm run lint && npm test && npm run build`; Playwright when a workflow, confirmation path or Demo Device flow changes (state the judgment either way) | [`AGENT_UI_VALIDATION.md`](docs/testing/AGENT_UI_VALIDATION.md) |
 | Mobile | `yarn lint && yarn typecheck && yarn test` | [`ezkey_mobile/AGENTS.md`](ezkey_mobile/AGENTS.md) |
 | Docs only | relative links resolve | — |
