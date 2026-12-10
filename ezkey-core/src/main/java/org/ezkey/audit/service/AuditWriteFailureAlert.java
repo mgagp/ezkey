@@ -10,18 +10,22 @@
 
 package org.ezkey.audit.service;
 
+import java.sql.SQLTransientConnectionException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import org.ezkey.alert.domain.AlertSeverity;
 import org.ezkey.alert.domain.AlertType;
+import org.ezkey.alert.domain.entity.Alert;
 import org.ezkey.alert.service.AlertService;
 import org.ezkey.audit.domain.EventType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -45,6 +49,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       cannot loop back here if it fails too.
  *   <li>The alert upsert runs in its own transaction, never in the caller's, and any failure of it
  *       is logged and absorbed: this component adds no failure path to the caller.
+ *   <li>No alert write is tried when the failure is that no connection could be had (pool timeout,
+ *       refused connection): it would wait a second timeout and fail the same way. The absorbed
+ *       count, and the count of a failed alert write, carry over to the next alert write.
  * </ul>
  *
  * <p><b>Honest limit:</b> when the database itself is unreachable, the alert cannot be written
@@ -59,6 +66,9 @@ public class AuditWriteFailureAlert {
   public static final String DEDUPE_KEY = "AUDIT_WRITE_FAILED";
 
   private static final Logger logger = LoggerFactory.getLogger(AuditWriteFailureAlert.class);
+
+  /** Bound on cause-chain walks, so a cyclic chain cannot spin the request thread. */
+  static final int MAX_CAUSE_DEPTH = 32;
 
   private static final long THROTTLE_SECONDS = 60;
   private static final Duration THROTTLE = Duration.ofSeconds(THROTTLE_SECONDS);
@@ -93,21 +103,31 @@ public class AuditWriteFailureAlert {
    * @param error the absorbed failure
    */
   public void recordAbsorbedWrite(EventType lostEventType, Throwable error) {
+    long absorbed = absorbedSinceLastWrite.incrementAndGet();
+    if (isConnectionUnavailable(error) || !claimSlot()) {
+      // No connection to be had: asking for one more would only wait a second pool timeout
+      // while the caller may hold one (#1603). The count is kept for the next alert write.
+      return;
+    }
+    absorbedSinceLastWrite.addAndGet(-absorbed);
+    boolean stored = false;
     try {
-      long absorbed = absorbedSinceLastWrite.incrementAndGet();
-      if (!claimSlot()) {
-        return;
-      }
-      absorbedSinceLastWrite.addAndGet(-absorbed);
       String payload = payload(lostEventType, error, absorbed);
       // Upsert in its own transaction, then the ALERT_RAISED audit entry in another (#1603).
-      requiresNewTx
-          .execute(_ ->
+      Optional<Alert> created =
+          requiresNewTx.execute(_ ->
               alertService.raiseOrTouchUnannounced(
-                  AlertType.AUDIT_WRITE_FAILED, AlertSeverity.WARNING, DEDUPE_KEY, payload))
-          .ifPresent(alertService::announceRaised);
+                  AlertType.AUDIT_WRITE_FAILED, AlertSeverity.WARNING, DEDUPE_KEY, payload));
+      stored = true;
+      if (created != null) {
+        created.ifPresent(alertService::announceRaised);
+      }
     } catch (RuntimeException ex) { // CHECKSTYLE IGNORE IllegalCatch
       logger.warn("Audit write failure alert was not recorded: {}", ex.getClass().getSimpleName());
+    } finally {
+      if (!stored) {
+        absorbedSinceLastWrite.addAndGet(absorbed);
+      }
     }
   }
 
@@ -136,10 +156,28 @@ public class AuditWriteFailureAlert {
       return "Exception";
     }
     Throwable root = error;
-    while (root.getCause() != null && root.getCause() != root) {
+    for (int depth = 0;
+        depth < MAX_CAUSE_DEPTH && root.getCause() != null && root.getCause() != root;
+        depth++) {
       root = root.getCause();
     }
     String name = root.getClass().getSimpleName();
     return name == null || name.isBlank() ? "Exception" : name;
+  }
+
+  /**
+   * Whether the failure is that no database connection could be had (pool timeout or refused
+   * connection), in which case the alert write would fail the same way.
+   */
+  static boolean isConnectionUnavailable(Throwable error) {
+    Throwable t = error;
+    for (int depth = 0; t != null && depth < MAX_CAUSE_DEPTH; depth++) {
+      if (t instanceof CannotCreateTransactionException
+          || t instanceof SQLTransientConnectionException) {
+        return true;
+      }
+      t = t.getCause() == t ? null : t.getCause();
+    }
+    return false;
   }
 }

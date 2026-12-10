@@ -15,6 +15,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -22,6 +23,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.sql.SQLException;
+import java.sql.SQLTransientConnectionException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -33,6 +35,7 @@ import org.ezkey.audit.domain.EventType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
@@ -126,5 +129,52 @@ class AuditWriteFailureAlertTest {
 
     assertThat(payload)
         .isEqualTo("{\"eventType\":\"UNKNOWN\",\"error\":\"SQLException\",\"absorbed\":2}");
+  }
+
+  @Test
+  @DisplayName("a cyclic cause chain does not spin the request thread")
+  void cyclicCauseChain_terminates() {
+    SQLException a = new SQLException("a", "42501");
+    RuntimeException b = new RuntimeException("b", a);
+    a.initCause(b);
+
+    assertThat(AuditLogService.sqlState(b)).isEqualTo("42501");
+    assertThatCode(() -> AuditWriteFailureAlert.rootErrorName(b)).doesNotThrowAnyException();
+    assertThat(AuditWriteFailureAlert.isConnectionUnavailable(b)).isFalse();
+  }
+
+  @Test
+  @DisplayName("no alert write when no connection can be had; the count carries over")
+  void connectionUnavailable_skips_andKeepsCount() {
+    when(clock.instant()).thenReturn(START);
+    when(alerts.raiseOrTouchUnannounced(any(), any(), anyString(), anyString()))
+        .thenReturn(Optional.empty());
+
+    alert.recordAbsorbedWrite(
+        EventType.ADMIN_LOGIN,
+        new CannotCreateTransactionException(
+            "pool", new SQLTransientConnectionException("timeout")));
+    alert.recordAbsorbedWrite(EventType.ADMIN_LOGIN, new IllegalStateException("x"));
+
+    verify(alerts)
+        .raiseOrTouchUnannounced(
+            AlertType.AUDIT_WRITE_FAILED,
+            AlertSeverity.WARNING,
+            "AUDIT_WRITE_FAILED",
+            "{\"eventType\":\"ADMIN_LOGIN\",\"error\":\"IllegalStateException\",\"absorbed\":2}");
+  }
+
+  @Test
+  @DisplayName("the count of a failed alert write carries over to the next one")
+  void failedAlertWrite_keepsCount() {
+    when(clock.instant()).thenReturn(START, START.plusSeconds(60));
+    when(alerts.raiseOrTouchUnannounced(any(), any(), anyString(), anyString()))
+        .thenThrow(new IllegalStateException("down"))
+        .thenReturn(Optional.empty());
+
+    alert.recordAbsorbedWrite(EventType.ADMIN_LOGIN, new IllegalStateException("x"));
+    alert.recordAbsorbedWrite(EventType.ADMIN_LOGIN, new IllegalStateException("x"));
+
+    verify(alerts).raiseOrTouchUnannounced(any(), any(), anyString(), contains("\"absorbed\":2"));
   }
 }

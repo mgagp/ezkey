@@ -185,8 +185,16 @@ public class AuditLogService {
           auditLog.getEventType(),
           AuditWriteFailureAlert.rootErrorName(e),
           sqlState(e));
+      // Full exception at DEBUG only: it can quote row content (docs/SECURITY_POSTURE.md).
       logger.debug("Absorbed audit write failure", e);
-      writeFailureAlert.ifAvailable(alert -> alert.recordAbsorbedWrite(auditLog.getEventType(), e));
+      try {
+        writeFailureAlert.ifAvailable(
+            alert -> alert.recordAbsorbedWrite(auditLog.getEventType(), e));
+      } catch (RuntimeException alertFailure) { // CHECKSTYLE IGNORE IllegalCatch
+        // For example during context shutdown: the provider cannot hand out the bean.
+        logger.warn(
+            "Audit write failure alert unavailable: {}", alertFailure.getClass().getSimpleName());
+      }
     }
   }
 
@@ -195,10 +203,12 @@ public class AuditLogService {
    * a permission error from a missing partition without quoting the failing row.
    */
   static String sqlState(Throwable error) {
-    for (Throwable t = error; t != null; t = t.getCause() == t ? null : t.getCause()) {
+    Throwable t = error;
+    for (int depth = 0; t != null && depth < AuditWriteFailureAlert.MAX_CAUSE_DEPTH; depth++) {
       if (t instanceof SQLException sql && sql.getSQLState() != null) {
         return sql.getSQLState();
       }
+      t = t.getCause() == t ? null : t.getCause();
     }
     return "none";
   }

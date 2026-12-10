@@ -256,7 +256,8 @@ challenge) and an activation code are each enough to become that administrator.
   transaction and are sealed when persisted, but write/seal failures are absorbed so business
   operations are not blocked (**fail-open**, for every event class). Tamper-evidence applies to rows
   that were stored; it cannot show that an operation left a row. An absorbed write is logged at
-  ERROR (event type, exception class, SQLSTATE; no row content) and raises the Global Admin alert
+  ERROR (event type, exception class, SQLSTATE; no row content; the full exception only at DEBUG)
+  and raises the Global Admin alert
   `AUDIT_WRITE_FAILED` ([`ALERTS.md`](ALERTS.md)). When the database itself is unreachable the alert
   cannot be stored either, and the log line is the only signal
   ([#1581](https://github.com/mgagp/ezkey/issues/1581)).
@@ -333,8 +334,10 @@ See [`../product-docs/global/normative-posture.md`](../product-docs/global/norma
   needs a compliance guarantee). Reason: availability of MFA and admin paths outweighs a lost
   entry, provided the loss is visible. `AuditLogService` reports each absorbed write to
   `AuditWriteFailureAlert`, which raises or touches `AUDIT_WRITE_FAILED` in its own transaction, at
-  most once per 60 s per replica, and absorbs its own failure. The ERROR line no longer carries the
-  exception message (a PostgreSQL message can quote the failing row); the stack trace is at DEBUG.
+  most once per 60 s per replica, skips the write when no connection can be had (no second pool
+  wait while the caller holds a connection, #1603), and absorbs its own failure. The ERROR line no
+  longer carries the exception message (a PostgreSQL message can quote the failing row); the full
+  exception, which can quote it, is logged at DEBUG only.
 - **2026-10-19 (#905):** Local/HA Docker profiles set `management.server.address=0.0.0.0` so
   HAProxy and peers can health-check management ports; IDE defaults stay `127.0.0.1`. Host
   exposure remains `127.0.0.1:port:port` (non-HA) or `expose` only (HA API replicas).

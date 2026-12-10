@@ -13,8 +13,8 @@ package org.ezkey.audit.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.same;
-import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -39,6 +39,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.BeanCreationNotAllowedException;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -76,12 +77,12 @@ class AuditLogServiceAbsorbedWriteTest {
   void setUp() {
     when(transactionManager.getTransaction(any(TransactionDefinition.class)))
         .thenReturn(transactionStatus);
-    doAnswer(
-            invocation -> {
-              Consumer<AuditWriteFailureAlert> consumer = invocation.getArgument(0);
-              consumer.accept(writeFailureAlert);
-              return null;
-            })
+    lenient()
+        .doAnswer(invocation -> {
+          Consumer<AuditWriteFailureAlert> consumer = invocation.getArgument(0);
+          consumer.accept(writeFailureAlert);
+          return null;
+        })
         .when(writeFailureAlertProvider)
         .ifAvailable(any());
     auditLogService =
@@ -142,7 +143,7 @@ class AuditLogServiceAbsorbedWriteTest {
   }
 
   @Test
-  @DisplayName("a failing alert never reaches the caller")
+  @DisplayName("an alert that cannot be had never reaches the caller")
   void failingAlert_isAbsorbedToo() {
     when(auditHmacService.getInstanceId()).thenReturn("test-instance");
     when(auditLogRepository.nextAuditLogId()).thenThrow(new IllegalStateException("db down"));
@@ -155,7 +156,13 @@ class AuditLogServiceAbsorbedWriteTest {
             .apiName(ApiName.ADMIN_API)
             .build();
 
+    doThrow(new BeanCreationNotAllowedException("auditWriteFailureAlert", "shutting down"))
+        .when(writeFailureAlertProvider)
+        .ifAvailable(any());
+
     assertThatCode(() -> auditLogService.log(entry)).doesNotThrowAnyException();
-    verify(writeFailureAlert).recordAbsorbedWrite(same(EventType.ADMIN_LOGIN), any());
+    assertThat(logAppender.list)
+        .extracting(ILoggingEvent::getFormattedMessage)
+        .contains("Audit write failure alert unavailable: BeanCreationNotAllowedException");
   }
 }
