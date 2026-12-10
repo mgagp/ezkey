@@ -100,7 +100,26 @@
     "invalidPhone": "Use an international phone number with country code (example: +1 514 555 1234)",
     "invitationExpiryRequired": "Choose a date and time when using a custom invitation deadline.",
     "invitationExpiryInvalid": "That date and time is not valid.",
-    "invitationExpiryFuture": "The invitation deadline must be in the future."
+    "invitationExpiryFuture": "The invitation deadline must be in the future.",
+    "reasonMin": "The reason must be at least 10 characters."
+  },
+  "reenroll": {
+    "cardTitle": "After revocation",
+    "cardText": "Creates a new invitation (new QR code) from this enrollment. You can change the details before creating it.",
+    "title": "Re-enroll",
+    "submit": "Re-enroll",
+    "subtitle": "From enrollment #{{id}} ({{name}}).",
+    "nameExtra": "Change it if the person has a new device.",
+    "reasonPlaceholder": "New phone after a loss…",
+    "reasonHelp": "Why this person is being re-enrolled. Recorded in the audit log with a link to enrollment #{{id}}.",
+    "successMessage": "New enrollment {{name}} created. It replaces enrollment #{{id}}.",
+    "errorGeneric": "Re-enrollment failed. Please try again.",
+    "reminder": "Ask the person to remove the old enrollment from their phone: open it, tap \"Check pending\", then \"Remove from this device\".",
+    "replacesLabel": "Replaces",
+    "replacesLink": "Replaces #{{id}}",
+    "integrationInactive": "This integration is not active, so a new invitation cannot be created.",
+    "openIntegration": "Open the integration",
+    "sameUserWarning": "Another active enrollment on this integration already uses this User ID. A person may have more than one device."
   },
   "detail": {
     "fallbackTitle": "Enrollment Detail",
@@ -156,7 +175,7 @@
     "deactivateEnrollment": "Deactivate Enrollment",
     "reactivateIntro": "This enrollment is inactive. Reactivating will restore authentication capabilities.",
     "reactivateEnrollment": "Reactivate Enrollment",
-    "revokeIntro": "Irreversible. Revoking permanently disables this enrollment. A new enrollment must be created for re-enrolment.",
+    "revokeIntro": "Irreversible. Revoking permanently disables this enrollment. A new enrollment must be created for re-enrollment.",
     "revokeEnrollment": "Revoke Enrollment",
     "revokeConfirmTitle": "This action is PERMANENT. The enrollment will be irreversibly revoked.",
     "revokeReasonLabel": "Reason (min 10 chars, required for audit)",

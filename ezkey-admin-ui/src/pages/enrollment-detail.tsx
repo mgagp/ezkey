@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { ListOrdered, Pencil, Power, PowerOff, QrCode, ShieldOff, Trash2, Zap } from 'lucide-react';
+import { ListOrdered, Pencil, Plus, Power, PowerOff, QrCode, ShieldOff, Trash2, Zap } from 'lucide-react';
 import { AppShell } from '@/components/layout/app-shell';
 import { DemoReasonBadges } from '@/components/feature/demo-reason-badges';
 import { EnrollmentCodeBlock } from '@/components/feature/enrollment-code-block';
+import { EnrollmentCreateDialog } from '@/components/feature/enrollment-create-dialog';
+import { canReenroll } from '@/lib/enrollment-reenroll';
 import { ReasonFieldRow } from '@/components/feature/reason-field-row';
 import { DevicePrivateKeyTierBadge } from '@/components/feature/device-private-key-tier-badge';
 import { EnrollmentIdentityFormFields, EnrollmentIdentityReadout } from '@/components/feature/enrollment-identity-fields';
@@ -374,6 +376,7 @@ export default function EnrollmentDetailPage() {
   const [editExpiresLocal, setEditExpiresLocal] = useState('');
   const [editClearEmail, setEditClearEmail] = useState(false);
   const [editClearExpires, setEditClearExpires] = useState(false);
+  const [reenrollOpen, setReenrollOpen] = useState(false);
 
   const { toast } = useToast();
   const { lookup } = useIntegrations();
@@ -382,6 +385,12 @@ export default function EnrollmentDetailPage() {
     isNaN(enrollmentId) ? 0 : enrollmentId,
     { query: { enabled: !isNaN(enrollmentId) } },
   );
+  const replacesEnrollmentId =
+    (enrollment as (EnrollmentResponseDto & { replacesEnrollmentId?: number | null }) | undefined)
+      ?.replacesEnrollmentId ?? null;
+  const { data: replacedSource } = useGetById<EnrollmentResponseDto>(replacesEnrollmentId ?? 0, {
+    query: { enabled: replacesEnrollmentId != null },
+  });
 
   const deleteMutation = useDelete({
     mutation: {
@@ -726,6 +735,18 @@ export default function EnrollmentDetailPage() {
                       />
                     </InfoRow>
                   )}
+                  {replacesEnrollmentId != null && (
+                    <InfoRow label={t('reenroll.replacesLabel')}>
+                      <span className="inline-flex items-center gap-2">
+                        <Link to={`/enrollments/${replacesEnrollmentId}`} className="font-medium text-accent hover:underline">
+                          {t('reenroll.replacesLink', { id: replacesEnrollmentId })}
+                        </Link>
+                        {replacedSource?.enrollmentStatus && (
+                          <EnrollmentStatusBadge status={replacedSource.enrollmentStatus} />
+                        )}
+                      </span>
+                    </InfoRow>
+                  )}
                   <InfoRow label={t('detail.infoVersion')}>
                     <span className="font-mono text-fg-muted">{enrollment.version ?? '—'}</span>
                   </InfoRow>
@@ -786,6 +807,32 @@ export default function EnrollmentDetailPage() {
 
             {/* Token + QR + Danger */}
             <div className="space-y-4">
+              {replacesEnrollmentId != null
+                && (enrollment.enrollmentStatus === 'CREATED' || enrollment.enrollmentStatus === 'BOUND') && (
+                <Alert variant="info" data-testid="reenroll-reminder">
+                  {t('reenroll.reminder')}
+                </Alert>
+              )}
+              {canReenroll(enrollment) && (
+                <Card data-testid="reenroll-card">
+                  <CardHeader>
+                    <CardTitle>{t('reenroll.cardTitle')}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <p className="text-sm text-fg-muted">{t('reenroll.cardText')}</p>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      className="gap-1.5"
+                      onClick={() => setReenrollOpen(true)}
+                    >
+                      <Plus className="size-3.5" />
+                      {t('reenroll.title')}
+                    </Button>
+                  </CardContent>
+                </Card>
+              )}
               {showsIntegratedDeliveryNotice(enrollment) && (
                 <IntegratedDeliveryNotice summary={t('common:integratedDelivery.summary')}>
                   {t('detail.credentialsPreviewNotice')}
@@ -1318,6 +1365,22 @@ export default function EnrollmentDetailPage() {
           open={testAuthOpen}
           onClose={() => setTestAuthOpen(false)}
           enrollment={enrollment}
+        />
+      )}
+      {enrollment && canReenroll(enrollment) && enrollment.enrollmentId != null && (
+        <EnrollmentCreateDialog
+          open={reenrollOpen}
+          onClose={() => setReenrollOpen(false)}
+          idPrefix="reenroll"
+          mode="reenroll"
+          source={{
+            enrollmentId: enrollment.enrollmentId,
+            enrollmentName: enrollment.enrollmentName,
+            userIdentifier: enrollment.userIdentifier,
+            contactEmail: enrollment.contactEmail,
+            contactPhoneNumber: enrollment.contactPhoneNumber,
+            integrationId: enrollment.integrationId,
+          }}
         />
       )}
     </AppShell>

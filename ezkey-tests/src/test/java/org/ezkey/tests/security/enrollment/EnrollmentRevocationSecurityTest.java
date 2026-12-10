@@ -666,4 +666,128 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
       Assumptions.assumeTrue(false, "Admin token not available: " + e.getMessage());
     }
   }
+
+  @Test
+  @DisplayName("T19: revoke then re-enroll issues a new credential and keeps the link (#1788)")
+  public void revokeThenReenroll_issuesNewCredentialAndLinksTheSource() {
+    try {
+      configureForAdminApi(dockerStackConfig);
+      String adminToken = authTokenManager.getAdminToken();
+      int integrationId = testDataFactory.createIntegration();
+      int verifiedId =
+          testDataFactory.createEnrollment(integrationId, "Reenroll source " + System.nanoTime());
+      Response createdEnrollment =
+          given()
+              .header("Authorization", "Bearer " + adminToken)
+              .when()
+              .get("/enrollments/" + verifiedId)
+              .then()
+              .statusCode(200)
+              .extract()
+              .response();
+      String oldToken = createdEnrollment.jsonPath().getString("enrollmentProofToken");
+      Integer challengeCode = createdEnrollment.jsonPath().getInt("enrollmentChallenge");
+      assertThat(oldToken).isNotBlank();
+      EcP256KeyPair deviceKeyPair = cryptoApiClient.generateKeyPair();
+      configureForAuthApi(dockerStackConfig);
+      Map<String, Object> bindRequest = new HashMap<>();
+      bindRequest.put("enrollmentProofToken", oldToken);
+      String bindProofToken =
+          given()
+              .contentType(ContentType.JSON)
+              .body(bindRequest)
+              .when()
+              .post("/enrollments/bind")
+              .then()
+              .statusCode(200)
+              .extract()
+              .jsonPath()
+              .getString("enrollmentProofToken");
+      String verifyPayload =
+          org.ezkey.tests.util.EnrollmentVerifyDevicePayload.build(
+              bindProofToken, verifiedId, challengeCode, deviceKeyPair.publicKey());
+      Map<String, Object> verifyRequest = new HashMap<>();
+      verifyRequest.put("enrollmentId", verifiedId);
+      verifyRequest.put("challengeResponse", challengeCode);
+      verifyRequest.put("devicePublicKey", deviceKeyPair.publicKey());
+      verifyRequest.put(
+          "enrollmentProofTokenSigned",
+          cryptoApiClient.signData(verifyPayload, deviceKeyPair.privateKey()));
+      given()
+          .contentType(ContentType.JSON)
+          .body(verifyRequest)
+          .when()
+          .post("/enrollments/verify")
+          .then()
+          .statusCode(200);
+      configureForAdminApi(dockerStackConfig);
+
+      given()
+          .header("Authorization", "Bearer " + adminToken)
+          .queryParam("reason", REASON_MIN_10)
+          .when()
+          .post("/enrollments/" + verifiedId + "/revoke")
+          .then()
+          .statusCode(204);
+
+      Map<String, Object> reenroll = new HashMap<>();
+      reenroll.put("name", "Reenroll replacement " + System.nanoTime());
+      reenroll.put("reason", "New phone after a loss");
+      Response created =
+          given()
+              .contentType(ContentType.JSON)
+              .header("Authorization", "Bearer " + adminToken)
+              .body(reenroll)
+              .when()
+              .post("/enrollments/" + verifiedId + "/reenroll")
+              .then()
+              .statusCode(201)
+              .extract()
+              .response();
+      int newId = created.jsonPath().getInt("enrollmentId");
+      assertThat(newId).isNotEqualTo(verifiedId);
+
+      Response fresh =
+          given()
+              .header("Authorization", "Bearer " + adminToken)
+              .when()
+              .get("/enrollments/" + newId)
+              .then()
+              .statusCode(200)
+              .extract()
+              .response();
+      assertThat(fresh.jsonPath().getInt("replacesEnrollmentId")).isEqualTo(verifiedId);
+      String newToken = fresh.jsonPath().getString("enrollmentProofToken");
+      assertThat(newToken).isNotBlank().isNotEqualTo(oldToken);
+
+      configureForAuthApi(dockerStackConfig);
+      Map<String, Object> bind = new HashMap<>();
+      bind.put("enrollmentProofToken", oldToken);
+      given()
+          .contentType(ContentType.JSON)
+          .body(bind)
+          .when()
+          .post("/enrollments/bind")
+          .then()
+          .statusCode(400);
+
+      configureForAdminApi(dockerStackConfig);
+      Map<String, Object> authRequest = new HashMap<>();
+      authRequest.put("enrollmentId", verifiedId);
+      Response authResponse =
+          given()
+              .contentType(ContentType.JSON)
+              .header("Authorization", "Bearer " + adminToken)
+              .body(authRequest)
+              .when()
+              .post("/auth-attempts")
+              .then()
+              .extract()
+              .response();
+      assertThat(authResponse.getStatusCode()).isEqualTo(403);
+      assertThat(authResponse.jsonPath().getString("type")).contains("enrollment-inactive");
+    } catch (IllegalStateException e) {
+      Assumptions.assumeTrue(false, "Admin token not available: " + e.getMessage());
+    }
+  }
 }

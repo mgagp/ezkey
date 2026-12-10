@@ -26,6 +26,9 @@ These are allowlisted in `shouldPreferI18nOverDetail` because messages are fixed
 | `enrollment/deactivated-enrollment-holds-name` | Single fixed message; `parameters.existingEnrollmentId` (#1404) |
 | `enrollment/cannot-delete-with-history` | Single fixed message |
 | `enrollment/cannot-delete-linked-as-admin` | Single fixed message |
+| `enrollment/reenroll-source-not-revoked` | Single fixed message (#1788) |
+| `enrollment/reenroll-replacement-pending` | Single fixed message; `parameters.existingEnrollmentId` (#1788) |
+| `enrollment/reenroll-pending-name-conflict` | Best-effort same-name refusal; `parameters.existingEnrollmentId` (#1788) |
 
 ## Catalogued types with dynamic or variant `detail` (detail wins when present)
 

@@ -33,6 +33,27 @@ public final class LogSanitizer {
    * @param value raw value (may be null)
    * @return sanitized value, or null
    */
+  /**
+   * Reports whether {@code value} contains a character {@link #sanitizeForLog} would replace.
+   *
+   * <p>Audit reasons that must be stored as the operator typed them use this predicate to reject
+   * the value instead of silently rewriting it (#1788).
+   *
+   * @param value raw value (may be null)
+   * @return {@code true} when the value contains a control, separator or format character
+   */
+  public static boolean containsUnsafe(String value) {
+    if (value == null) {
+      return false;
+    }
+    for (int i = 0; i < value.length(); i++) {
+      if (isUnsafe(value.charAt(i))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   public static String sanitizeForLog(String value) {
     if (value == null) {
       return null;

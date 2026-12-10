@@ -151,8 +151,8 @@ class EnrollmentVerifyUniquenessTest {
         exception.getMessage().contains("verified enrollment with the same name"),
         "Error message should mention verified enrollment exists");
     assertTrue(
-        exception.getMessage().contains("recovery process"),
-        "Error message should direct to recovery process");
+        exception.getMessage().contains("revoke the existing enrollment"),
+        "Error message should tell the operator to revoke and create a new invitation");
 
     // Verify enrollment was never marked as verified
     verify(enrollmentRepository, never()).save(any(Enrollment.class));
@@ -295,16 +295,16 @@ class EnrollmentVerifyUniquenessTest {
         exception.getMessage().contains("verified enrollment with the same name"),
         "Error message should mention verified enrollment exists");
     assertTrue(
-        exception.getMessage().contains("recovery process"),
-        "Error message should direct to recovery process");
+        exception.getMessage().contains("revoke the existing enrollment"),
+        "Error message should tell the operator to revoke and create a new invitation");
 
     // Verify enrollment was never marked as verified
     verify(enrollmentRepository, never()).save(any(Enrollment.class));
   }
 
   @Test
-  @DisplayName("verify() - Error message should contain recovery process endpoints")
-  void verify_WhenRejected_ErrorMessageShouldContainRecoveryEndpoints() {
+  @DisplayName("verify() - Error message tells the operator to revoke and create a new invitation")
+  void verify_WhenRejected_ErrorMessageDirectsOperatorToRevoke() {
     // Arrange
     Enrollment existingVerified = new Enrollment();
     existingVerified.setEnrollmentId(100);
@@ -334,12 +334,10 @@ class EnrollmentVerifyUniquenessTest {
     // Assert
     String errorMessage = exception.getMessage();
     assertTrue(
-        errorMessage.contains("/api/v1/admin/auth/recover")
-            || errorMessage.contains("/auth/recover"),
-        "Error message should contain recovery endpoint");
+        errorMessage.contains("verified enrollment with the same name"),
+        "Error message should keep the routing substring");
     assertTrue(
-        errorMessage.contains("/api/v1/admin/enrollments/reset")
-            || errorMessage.contains("/enrollments/reset"),
-        "Error message should contain reset endpoint");
+        errorMessage.contains("create a new invitation"),
+        "Error message should direct the operator to create a new invitation");
   }
 }

@@ -149,7 +149,8 @@ class EnrollmentControllerAuditTest {
             adminRepository,
             enrollmentRevocationService,
             enrollmentUpdateService,
-            auditEntityFkResolver);
+            auditEntityFkResolver,
+            org.mockito.Mockito.mock(org.ezkey.admin.service.EnrollmentReenrollService.class));
   }
 
   @AfterEach

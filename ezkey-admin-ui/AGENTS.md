@@ -55,7 +55,7 @@ src/
     ui/                 Button, Input, Label, Card, Badge, Alert, Select, Dialog, Textarea
     layout/             AppShell, Sidebar, Header
     data-table/         DataTable<T>, Pagination, PaginatedTable (top+bottom)
-    feature/            EnrollmentStatusBadge, AuthAttemptStatusBadge, ReasonQuickPick, ReasonFieldRow (production reason/justification suggestions + shared min-length line; `locales/*/reasonPresets.json` includes phase-2 `encryption_key_rotate` + `audit_chain_justification`), DemoReasonBadges (demo-only)
+    feature/            EnrollmentStatusBadge, AuthAttemptStatusBadge, EnrollmentCreateDialog (shared create and re-enroll dialog, #1788), ReasonQuickPick, ReasonFieldRow (production reason/justification suggestions + shared min-length line; `locales/*/reasonPresets.json` includes phase-2 `encryption_key_rotate` + `audit_chain_justification` and `enrollment_reenroll`), DemoReasonBadges (demo-only)
   pages/                One file per route (see table above)
   routes.tsx            All routes, lazy imports, ProtectedRoute
   App.tsx               Root: QueryClientProvider > AuthProvider > DemoModeProvider > ToastProvider > RouterProvider

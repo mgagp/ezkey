@@ -279,7 +279,8 @@ class AuditReasonPropagationTest {
             adminRepository,
             enrollmentRevocationService,
             enrollmentUpdateService,
-            enrollmentFkResolver);
+            enrollmentFkResolver,
+            org.mockito.Mockito.mock(org.ezkey.admin.service.EnrollmentReenrollService.class));
 
     // Act
     controller.delete(42, "Decommissioned device returned", httpRequest);
@@ -337,7 +338,8 @@ class AuditReasonPropagationTest {
             adminRepository,
             enrollmentRevocationService,
             enrollmentUpdateService,
-            enrollmentFkResolver);
+            enrollmentFkResolver,
+            org.mockito.Mockito.mock(org.ezkey.admin.service.EnrollmentReenrollService.class));
 
     EnrollmentLinkedAsAdminException thrown =
         assertThrows(

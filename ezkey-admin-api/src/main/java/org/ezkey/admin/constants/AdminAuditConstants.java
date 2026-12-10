@@ -171,6 +171,12 @@ public final class AdminAuditConstants {
   /** Audit action for successful enrollment creation. */
   public static final String ENROLLMENT_CREATED = "enrollment_created";
 
+  /** Re-enrollment of a revoked enrollment succeeded. Event type stays ENROLLMENT_CREATED. */
+  public static final String ENROLLMENT_REENROLLED = "enrollment_reenrolled";
+
+  /** Re-enrollment was refused. Event type stays ENROLLMENT_CREATED. */
+  public static final String ENROLLMENT_REENROLL_FAILED = "enrollment_reenroll_failed";
+
   /** Audit action for failed enrollment creation (validation error). */
   public static final String ENROLLMENT_CREATION_FAILED = "enrollment_creation_failed";
 

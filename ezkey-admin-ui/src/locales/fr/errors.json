@@ -52,7 +52,10 @@
     "self-revocation-not-allowed": "Vous ne pouvez pas révoquer, désactiver ou supprimer votre propre enrôlement. Utilisez le parcours de récupération.",
     "system-integration-revocation": "La révocation ou la désactivation en masse ne peut pas s'appliquer à une intégration système.",
     "cannot-delete-with-history": "Cet enrôlement ne peut pas être supprimé car il a un historique d'authentification. Révoquez-le plutôt.",
-    "cannot-delete-linked-as-admin": "Cet enrôlement ne peut pas être supprimé car il est lié à un administrateur. Utilisez d'abord le parcours de récupération."
+    "cannot-delete-linked-as-admin": "Cet enrôlement ne peut pas être supprimé car il est lié à un administrateur. Utilisez d'abord le parcours de récupération.",
+    "reenroll-source-not-revoked": "Seul un enrôlement révoqué peut être ré-enrôlé. Actualisez la page.",
+    "reenroll-replacement-pending": "Une invitation de ré-enrôlement est déjà en cours pour cet enrôlement.",
+    "reenroll-pending-name-conflict": "Une invitation portant ce nom est déjà en cours sur cette intégration."
   },
   "validation": {
     "auth-attempt-wait-invalid": "La requête d'attente sans mot de passe n'est pas valide.",

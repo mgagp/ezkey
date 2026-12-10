@@ -271,6 +271,15 @@ public class Enrollment implements Reencryptable {
   private String userIdentifier;
 
   /**
+   * Enrollment this row replaces, when an operator re-enrolled from a revoked record (#1788).
+   *
+   * <p>Null on a plain create. Only the server sets it. The column is a self-referencing foreign
+   * key with {@code ON DELETE SET NULL}, and a check keeps it strictly lower than this row's id.
+   */
+  @Column(name = "replaces_enrollment_id")
+  private Integer replacesEnrollmentId;
+
+  /**
    * Client-reported storage tier for the device private key (set when enrollment reaches VERIFIED).
    */
   @Enumerated(EnumType.STRING)
@@ -588,6 +597,24 @@ public class Enrollment implements Reencryptable {
 
   public void setUserIdentifier(String userIdentifier) {
     this.userIdentifier = userIdentifier;
+  }
+
+  /**
+   * Gets the enrollment this row replaces, when it was created by re-enrollment.
+   *
+   * @return the source enrollment id, or null
+   */
+  public Integer getReplacesEnrollmentId() {
+    return replacesEnrollmentId;
+  }
+
+  /**
+   * Sets the enrollment this row replaces. Only the re-enrollment path sets a non-null value.
+   *
+   * @param replacesEnrollmentId the source enrollment id, or null
+   */
+  public void setReplacesEnrollmentId(Integer replacesEnrollmentId) {
+    this.replacesEnrollmentId = replacesEnrollmentId;
   }
 
   public DevicePrivateKeyStorageTier getDevicePrivateKeyStorageTier() {

@@ -100,7 +100,26 @@
     "invalidPhone": "Utilisez un numéro international avec indicatif pays (exemple : +1 514 555 1234)",
     "invitationExpiryRequired": "Choisissez une date et une heure lorsque vous utilisez une échéance personnalisée.",
     "invitationExpiryInvalid": "Cette date et heure ne sont pas valides.",
-    "invitationExpiryFuture": "L'échéance doit être dans le futur."
+    "invitationExpiryFuture": "L'échéance doit être dans le futur.",
+    "reasonMin": "La raison doit comporter au moins 10 caractères."
+  },
+  "reenroll": {
+    "cardTitle": "Après révocation",
+    "cardText": "Crée une nouvelle invitation (nouveau code QR) à partir de cet enrôlement. Vous pouvez modifier les informations avant de la créer.",
+    "title": "Ré-enrôler",
+    "submit": "Ré-enrôler",
+    "subtitle": "À partir de l'enrôlement n° {{id}} ({{name}}).",
+    "nameExtra": "Changez-le si la personne a un nouvel appareil.",
+    "reasonPlaceholder": "Nouveau téléphone après une perte…",
+    "reasonHelp": "Pourquoi la personne est ré-enrôlée. Inscrit au journal d'audit avec le lien vers l'enrôlement n° {{id}}.",
+    "successMessage": "Nouvel enrôlement {{name}} créé : il remplace l'enrôlement n° {{id}}.",
+    "errorGeneric": "Échec du ré-enrôlement. Veuillez réessayer.",
+    "reminder": "Demandez à la personne de retirer l'ancien enrôlement de son téléphone : l'ouvrir, toucher « Vérifier les demandes en attente », puis « Retirer de cet appareil ».",
+    "replacesLabel": "Remplace",
+    "replacesLink": "Remplace n° {{id}}",
+    "integrationInactive": "Cette intégration n'est pas active : une nouvelle invitation ne peut pas être créée.",
+    "openIntegration": "Ouvrir l'intégration",
+    "sameUserWarning": "Un autre enrôlement actif de cette intégration utilise déjà cet identifiant utilisateur. Une personne peut avoir plusieurs appareils."
   },
   "detail": {
     "fallbackTitle": "Détail de l'enrôlement",

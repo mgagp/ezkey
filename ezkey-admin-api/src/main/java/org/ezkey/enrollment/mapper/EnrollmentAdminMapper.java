@@ -220,7 +220,8 @@ public interface EnrollmentAdminMapper {
         isSystem,
         operational,
         ownerAdminId,
-        null);
+        null,
+        base.replacesEnrollmentId());
   }
 
   /**
@@ -265,6 +266,7 @@ public interface EnrollmentAdminMapper {
    * @see EnrollmentCreateRequest
    */
   @Mapping(target = "createdByAdminId", ignore = true)
+  @Mapping(target = "replacesEnrollmentId", ignore = true)
   EnrollmentCreateRequest toCreateRequest(EnrollmentCreateRequestDto request);
 
   /**

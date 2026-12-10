@@ -52,6 +52,7 @@ For HTTP details, see **`docs/ENDPOINT.md`**. For Admin UI conventions (i18n, de
 | `tenant_toggle` | Tenant activate/deactivate |
 | `admin_lifecycle` | Admin deactivate / activate |
 | `enrollment_revoke` | Enrollment revoke |
+| `enrollment_reenroll` | Re-enroll from a revoked enrollment (#1788). The reason is mandatory at input and best-effort at rest: `AuditLogService.log` swallows a failed write (#1767) |
 | `enrollment_lifecycle` | Enrollment lifecycle dialog |
 | `integration_bulk` | Integration bulk deactivate/reactivate/revoke-all |
 | `integration_retire` | Retire integration |
