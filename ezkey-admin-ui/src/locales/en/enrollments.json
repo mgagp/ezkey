@@ -49,6 +49,8 @@
     "namePlaceholder": "e.g. Marie's iPhone 15",
     "contactEmail": "Contact Email",
     "contactEmailOptional": "(optional)",
+    "contactEmailRecommended": "(recommended)",
+    "contactEmailRecommendedHint": "Email delivery is set up: with an address, you can send the QR from the enrollment record.",
     "contactEmailPlaceholder": "user@garageducoin.ca",
     "contactPhone": "Contact Phone",
     "contactPhonePlaceholder": "+1 514 555 1234",
