@@ -5,6 +5,7 @@ export type AlertListSummaryTemplateKey =
   | 'list.summary.heartbeatStale'
   | 'list.summary.integrityRupture'
   | 'list.summary.partitionCreationFailed'
+  | 'list.summary.auditWriteFailed'
   | 'list.summary.unavailable';
 
 export interface AlertListSummary {
