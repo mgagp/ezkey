@@ -57,7 +57,7 @@ cat <<PREAMBLE
 
 **This release contains no Admin UI.** You operate Ezkey through the APIs (then the CLI). The Admin UI arrives with the container images.
 
-**Assets.** Four Spring Boot JARs built by CI from tag \`v${version}\`: database migration, Admin API, Auth API and Integration API, plus \`SHA256SUMS\` (check with \`sha256sum -c SHA256SUMS\`). They need Java 25 and PostgreSQL. To run them on an empty database, follow [Run the release JARs](https://github.com/mgagp/ezkey/blob/v${version}/docs/RUN_RELEASE_JARS.md). The Android and iOS apps for this version ship through the store test tracks, not as assets here.
+**Assets.** Four Spring Boot JARs built by CI from tag \`v${version}\`: database migration, Admin API, Auth API and Integration API, with one CycloneDX SBOM each (\`*.cdx.json\`), plus \`SHA256SUMS\`. Every file carries a GitHub build provenance attestation (bundle: \`ezkey-${version}.sigstore.json\`): check the checksums and the attestation as in [Run the release JARs § 0](https://github.com/mgagp/ezkey/blob/v${version}/docs/RUN_RELEASE_JARS.md#0-verify-the-download). They need Java 25 and PostgreSQL. To run them on an empty database, follow [Run the release JARs](https://github.com/mgagp/ezkey/blob/v${version}/docs/RUN_RELEASE_JARS.md). The Android and iOS apps for this version ship through the store test tracks, not as assets here.
 
 PREAMBLE
 printf '%s\n' "${section}"
