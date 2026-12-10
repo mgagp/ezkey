@@ -90,10 +90,13 @@ import org.springframework.transaction.support.TransactionTemplate;
  * statement. The caller sets {@code statement_timeout} to {@link #STATEMENT_TIMEOUT} with {@code
  * set_config} in the same transaction before the function statement. PostgreSQL arms that timer
  * when the client statement starts, so {@code SET LOCAL} inside the function does not bound the
- * call. {@code lock_timeout} bounds one wait, not the whole call. This service treats that NULL the
- * same way it treats a raised {@code 55P03}: up to {@value #LOCK_NOT_AVAILABLE_ATTEMPTS} attempts
- * per target, pausing between attempts with no transaction and no connection held. Skipping the
- * pass on a lock-store error would recreate the outage the lock is meant to protect.
+ * call. The third argument is {@code is_local}: the setting ends with the transaction and does not
+ * stay on a pooled connection. {@code lock_timeout} bounds one wait, not the whole call. This
+ * service treats that NULL the same way it treats a raised {@code 55P03}: up to {@value
+ * #LOCK_NOT_AVAILABLE_ATTEMPTS} attempts per target, pausing between attempts with no transaction
+ * and no connection held. A statement cancelled with {@code 57014} ({@code query_canceled}) is not
+ * one of those retries. That target is recorded FAILED (fail-closed). Skipping the pass on a
+ * lock-store error would recreate the outage the lock is meant to protect.
  *
  * <p><b>Configuration:</b>
  *
@@ -195,9 +198,11 @@ public class PartitionSchedulerService {
       "SELECT create_monthly_partition(:tableName, :partitionName, :startDate, :endDate)";
 
   /**
-   * Arms {@link #STATEMENT_TIMEOUT} for the following statement. {@code true} is {@code is_local}:
-   * the setting ends with this transaction. It has to run before {@link #FUNCTION_CALL}, in the
-   * same transaction. A {@code SET LOCAL} inside the function is too late for that statement.
+   * Arms {@link #STATEMENT_TIMEOUT} for the following statement. The third argument is {@code
+   * is_local} and has to stay {@code true}: {@code false} would leave the timeout on the pooled
+   * connection after commit and after {@code 57014}. It has to run before {@link #FUNCTION_CALL},
+   * in the same transaction. A {@code SET LOCAL} inside the function is too late for that
+   * statement.
    */
   private static final String STATEMENT_TIMEOUT_CALL =
       "SELECT set_config('statement_timeout', :timeout, true)";

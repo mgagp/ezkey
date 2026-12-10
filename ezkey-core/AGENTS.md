@@ -262,8 +262,8 @@ High-volume tables `ezkey_audit_log` and `ezkey_auth_attempt` are **range-partit
   There is no DEFAULT partition. Idempotent does not mean concurrency-safe: the helper takes
   `pg_advisory_xact_lock` and attaches a standalone table. `lock_timeout` is `least(500ms,
   deadlock_timeout / 2)`. A `deadlock_timeout` under 2 ms fails closed with `22023`. The caller
-  sets `statement_timeout` before the call, and a busy attach returns NULL instead of raising
-  `55P03` (#1656).
+  sets `statement_timeout` before the call (`is_local` true), and a busy attach returns NULL
+  instead of raising `55P03`. A `57014` is not retried and that target is recorded FAILED (#1656).
   The accepted audit wait during an auth-attempt attach is in
   `docs/DATABASE_PARTITIONING_IMPLEMENTATION.md`.
 

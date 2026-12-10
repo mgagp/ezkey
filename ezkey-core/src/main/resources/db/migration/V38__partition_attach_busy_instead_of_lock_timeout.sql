@@ -25,10 +25,13 @@
 --
 --              statement_timeout is not set in this body. PostgreSQL arms that
 --              timer when the client statement starts, so SET LOCAL here would
---              not bound this call. PartitionSchedulerService runs
---              set_config('statement_timeout', '5s', true) in the same
---              transaction before the call. lock_timeout bounds one lock wait,
---              not the call. The scheduler's worst case is attempts times
+--              not bound this call. The caller applies
+--              PartitionSchedulerService.STATEMENT_TIMEOUT with set_config in
+--              the same transaction before the call. is_local is true, so the
+--              setting ends with the transaction. A 57014 (query_canceled) is
+--              not caught here and is not retried: that target is recorded
+--              FAILED (fail-closed). lock_timeout bounds one lock wait, not
+--              the call. The scheduler's worst case is attempts times
 --              (statement_timeout + backoff) times every target, and that
 --              product stays under ShedLock lockAtMostFor PT10M.
 --

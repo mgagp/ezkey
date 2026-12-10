@@ -111,6 +111,9 @@ class PartitionSchedulerPostgresTest {
         "spring.sql.init.schema-locations", () -> "classpath:partition-scheduler-pg-schema.sql");
     registry.add("spring.jpa.properties.hibernate.jdbc.time_zone", () -> "UTC");
     registry.add("spring.datasource.hikari.connection-init-sql", () -> "SET TIME ZONE 'UTC'");
+    // One connection, so a session-level statement_timeout would be visible on the next checkout.
+    registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
+    registry.add("spring.datasource.hikari.minimum-idle", () -> "1");
   }
 
   @BeforeAll
@@ -457,6 +460,57 @@ class PartitionSchedulerPostgresTest {
         .isLessThan(PartitionSchedulerService.STATEMENT_TIMEOUT.plusSeconds(4));
   }
 
+  /**
+   * {@code set_config(..., true)} is transaction-local. A pooled connection must show the server
+   * default after a committed call and after {@code 57014}. Flipping {@code is_local} to false
+   * leaves {@code STATEMENT_TIMEOUT} on that backend, and this test goes red (#1656).
+   */
+  @Test
+  @Timeout(20)
+  @DisplayName("statement_timeout does not stay on the pooled connection")
+  void statementTimeout_doesNotLeakToThePooledConnection() {
+    int backend = backendPid();
+    String serverDefault = showStatementTimeout();
+    assertThat(serverDefault).isIn("0", "0ms");
+
+    scheduler.callCreatePartition(
+        "ezkey_auth_attempt",
+        "ezkey_auth_attempt_2098_01",
+        LocalDate.of(2098, 1, 1),
+        LocalDate.of(2098, 2, 1));
+    assertThat(backendPid()).as("pool reused a different backend after create").isEqualTo(backend);
+    String afterCreate = showStatementTimeout();
+    assertThat(afterCreate).isEqualTo(serverDefault);
+
+    jdbc.execute(
+        "CREATE OR REPLACE FUNCTION create_monthly_partition("
+            + " p_table_name TEXT, p_partition_name TEXT, p_start_date TIMESTAMPTZ,"
+            + " p_end_date TIMESTAMPTZ) RETURNS BOOLEAN LANGUAGE plpgsql AS $$ BEGIN"
+            + " PERFORM pg_sleep(12); RETURN true; END $$");
+    Throwable failure =
+        catchThrowable(() ->
+            scheduler.callCreatePartition(
+                "ezkey_auth_attempt",
+                "ezkey_auth_attempt_2098_02",
+                LocalDate.of(2098, 2, 1),
+                LocalDate.of(2098, 3, 1)));
+    assertThat(PartitionSchedulerService.sqlState(failure))
+        .as("failure %s", failure)
+        .isEqualTo("57014");
+    assertThat(backendPid()).as("pool reused a different backend after 57014").isEqualTo(backend);
+    String afterCancel = showStatementTimeout();
+    assertThat(afterCancel).isEqualTo(serverDefault);
+    System.out.println(
+        "PARTITION-1656 pool statement_timeout before="
+            + serverDefault
+            + " afterCreate="
+            + afterCreate
+            + " after57014="
+            + afterCancel
+            + " backend="
+            + backend);
+  }
+
   @Test
   @DisplayName("one partition in the middle fails and the other seven still commit")
   void midHorizonFailure_commitsTheOtherTargetsThenResolves() {
@@ -536,6 +590,22 @@ class PartitionSchedulerPostgresTest {
       jdbc.execute(statement);
     }
     jdbc.execute("GRANT EXECUTE ON FUNCTION " + FUNCTION + " TO PUBLIC");
+  }
+
+  private int backendPid() {
+    Integer pid = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+    if (pid == null) {
+      throw new IllegalStateException("missing backend pid");
+    }
+    return pid;
+  }
+
+  private String showStatementTimeout() {
+    String value = jdbc.queryForObject("SHOW statement_timeout", String.class);
+    if (value == null) {
+      throw new IllegalStateException("missing statement_timeout");
+    }
+    return value;
   }
 
   private String functionSource() {
