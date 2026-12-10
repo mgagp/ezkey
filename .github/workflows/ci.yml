@@ -483,6 +483,10 @@ jobs:
       - name: Version-alignment helper unit tests
         run: bash scripts/check-version-alignment.test.sh
 
+      # Release tag grammar vs POM, and CHANGELOG notes with Security fixes (#1211).
+      - name: Release helper unit tests
+        run: bash scripts/release/release.test.sh
+
       - name: Playwright test image matches the locked @playwright/test
         run: bash scripts/check-playwright-image.sh
 
