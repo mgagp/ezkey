@@ -10,6 +10,7 @@
 
 package org.ezkey.admin.controller;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
@@ -107,7 +108,7 @@ class AuthAttemptControllerOwnershipTest {
 
     ResponseEntity<?> response = controller.create(request, null);
 
-    assert response.getStatusCode() == HttpStatus.CREATED;
+    assertEquals(HttpStatus.CREATED, response.getStatusCode());
   }
 
   private void setupAdminAuthentication() {

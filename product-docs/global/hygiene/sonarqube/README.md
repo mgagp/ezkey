@@ -166,6 +166,18 @@ UI: <http://127.0.0.1:9000>
 Admin password and the analysis token are written under `logs/sonarqube/` (gitignored).
 They never go in the repo.
 
+## Handoff prompts
+
+A sub-session reviews one finding and does not patch unless this session already said to.
+End every handoff prompt with this instruction, so the result comes back as one block:
+
+```text
+Termine par un bloc Markdown, prêt à copier-coller dans la session SonarQube,
+qui commence par « Retour SonarQube » et contient : la règle, la décision
+recommandée (accept / fix / skip), ce qui change dans le code (ou « rien »),
+et le motif en un paragraphe. Pas d'autre conclusion après ce bloc.
+```
+
 ## Sequence
 
 1. Worktree, this note, Compose, scripts.
