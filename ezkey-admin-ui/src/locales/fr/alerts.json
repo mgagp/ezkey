@@ -27,6 +27,7 @@
       "heartbeatStale": "{{phase}} · ancrage n°{{anchorCheckpointId}}",
       "integrityRupture": "{{entryCount}} entrée(s) + {{chainCount}} chaîne · {{gapCount}} trou(s) non déclaré(s)",
       "partitionCreationFailed": "{{from}} à {{to}} · {{failedTargets}} table(s) mensuelle(s) non créée(s)",
+      "auditWriteFailed": "{{eventType}} non enregistré · {{error}} · {{absorbed}} perdue(s) depuis le signalement précédent",
       "unavailable": "—"
     },
     "emptyMessage": "Aucune alerte ne correspond aux filtres.",
@@ -137,6 +138,7 @@
     "AUDIT_INTEGRITY_RUPTURE": "Intégrité d'audit — rupture détectée",
     "AUTH_ATTEMPT_REJECTED": "Demande d'authentification refusée par l'appareil",
     "AUTH_ATTEMPT_CAP_REACHED": "Trop de demandes de connexion en attente pour une même inscription",
-    "PARTITION_CREATION_FAILED": "Création des partitions mensuelles en échec"
+    "PARTITION_CREATION_FAILED": "Création des partitions mensuelles en échec",
+    "AUDIT_WRITE_FAILED": "Entrée d'audit non enregistrée"
   }
 }

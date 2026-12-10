@@ -27,6 +27,7 @@
       "heartbeatStale": "{{phase}} · anchor #{{anchorCheckpointId}}",
       "integrityRupture": "{{entryCount}} entry + {{chainCount}} chain · {{gapCount}} undeclared gap(s)",
       "partitionCreationFailed": "{{from}} to {{to}} · {{failedTargets}} monthly table(s) not created",
+      "auditWriteFailed": "{{eventType}} not recorded · {{error}} · {{absorbed}} lost since the previous report",
       "unavailable": "—"
     },
     "emptyMessage": "No alerts match the current filters.",
@@ -137,6 +138,7 @@
     "AUDIT_INTEGRITY_RUPTURE": "Audit integrity — rupture detected",
     "AUTH_ATTEMPT_REJECTED": "Authentication attempt rejected by the device",
     "AUTH_ATTEMPT_CAP_REACHED": "Too many pending sign-in requests for one enrollment",
-    "PARTITION_CREATION_FAILED": "Monthly partition creation failed"
+    "PARTITION_CREATION_FAILED": "Monthly partition creation failed",
+    "AUDIT_WRITE_FAILED": "Audit entry not recorded"
   }
 }

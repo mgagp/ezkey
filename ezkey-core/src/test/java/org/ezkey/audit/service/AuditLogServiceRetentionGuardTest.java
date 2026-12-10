@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.PlatformTransactionManager;
 
 @ExtendWith(MockitoExtension.class)
@@ -33,6 +34,7 @@ class AuditLogServiceRetentionGuardTest {
   @Mock private AuditChainCheckpointRepository checkpointRepository;
   @Mock private AuditHmacService auditHmacService;
   @Mock private PlatformTransactionManager transactionManager;
+  @Mock private ObjectProvider<AuditWriteFailureAlert> writeFailureAlertProvider;
 
   private AuditLogService auditLogService;
 
@@ -40,7 +42,11 @@ class AuditLogServiceRetentionGuardTest {
   void setUp() {
     auditLogService =
         new AuditLogService(
-            auditLogRepository, checkpointRepository, auditHmacService, transactionManager);
+            auditLogRepository,
+            checkpointRepository,
+            auditHmacService,
+            transactionManager,
+            writeFailureAlertProvider);
   }
 
   @Test

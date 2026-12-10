@@ -11,6 +11,7 @@
 package org.ezkey.audit.service;
 
 import jakarta.persistence.criteria.Predicate;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -29,6 +30,7 @@ import org.ezkey.audit.integrity.CheckpointLifecycleState;
 import org.ezkey.exception.ResourceNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -43,14 +45,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Service for audit log operations.
  *
- * <p>Provides audit logging functionality with transaction safety using REQUIRES_NEW propagation to
- * ensure audit logs are saved even if main transaction fails.
+ * <p>Writes each audit entry in its own transaction ({@code REQUIRES_NEW}), so an entry is kept
+ * even when the caller's transaction later rolls back.
  *
- * <p><b>Transaction Safety:</b> Uses REQUIRES_NEW to prevent audit logging from being rolled back
- * with the main transaction, ensuring comprehensive audit trails.
- *
- * <p><b>Error Handling:</b> Audit failures are logged but never thrown to avoid disrupting main
- * business operations.
+ * <p><b>Delivery is fail-open (#1581):</b> a failed write or seal is absorbed so the business
+ * operation continues; the entry is then lost. Each absorbed failure is logged at ERROR and
+ * reported to {@link AuditWriteFailureAlert}, which raises the operator alert {@code
+ * AUDIT_WRITE_FAILED}. Per-entry HMAC, checkpoints and nightly validation prove that
+ * <em>stored</em> rows were not altered; they cannot prove that every operation left a row
+ * (docs/SECURITY_POSTURE.md).
  *
  * <p><b>Project:</b> Ezkey - Open Source Cryptographic MFA Platform
  *
@@ -100,15 +103,28 @@ public class AuditLogService {
   private final AuditChainCheckpointRepository checkpointRepository;
   private final AuditHmacService auditHmacService;
   private final TransactionTemplate requiresNewTx;
+  private final ObjectProvider<AuditWriteFailureAlert> writeFailureAlert;
 
+  /**
+   * Creates the service.
+   *
+   * @param auditLogRepository audit log repository
+   * @param checkpointRepository checkpoint repository (purge guard)
+   * @param auditHmacService per-entry HMAC seal
+   * @param transactionManager transaction manager for the dedicated write transaction
+   * @param writeFailureAlert operator alert for absorbed writes; a provider because the alert
+   *     service itself writes audit entries through this service
+   */
   public AuditLogService(
       AuditLogRepository auditLogRepository,
       AuditChainCheckpointRepository checkpointRepository,
       AuditHmacService auditHmacService,
-      PlatformTransactionManager transactionManager) {
+      PlatformTransactionManager transactionManager,
+      ObjectProvider<AuditWriteFailureAlert> writeFailureAlert) {
     this.auditLogRepository = auditLogRepository;
     this.checkpointRepository = checkpointRepository;
     this.auditHmacService = auditHmacService;
+    this.writeFailureAlert = writeFailureAlert;
     TransactionTemplate tx = new TransactionTemplate(transactionManager);
     tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     this.requiresNewTx = tx;
@@ -123,8 +139,9 @@ public class AuditLogService {
    * rollback-only (e.g. due to a schema mismatch or constraint violation caught internally), Spring
    * throws {@code UnexpectedRollbackException} <em>after</em> the method body returns — escaping
    * the internal {@code catch} block and propagating to the caller. With a programmatic template
-   * the commit/rollback is fully controlled here, so audit failures are always silently absorbed
-   * and never disrupt the calling business operation.
+   * the commit/rollback is fully controlled here, so audit failures are always absorbed and never
+   * disrupt the calling business operation. An absorbed failure is logged at ERROR and reported to
+   * {@link AuditWriteFailureAlert} (operator alert {@code AUDIT_WRITE_FAILED}, #1581).
    *
    * <p><b>Single-INSERT HMAC seal:</b> {@code audit_log_id} is pre-allocated from the named
    * sequence {@code ezkey_audit_log_id_seq} ({@code nextval}) before signing. The application owns
@@ -162,8 +179,28 @@ public class AuditLogService {
         return null;
       });
     } catch (Exception e) { // CHECKSTYLE IGNORE IllegalCatch
-      logger.error("Failed to save audit log: {}", e.getMessage(), e);
+      // Class names only at ERROR: a database message can quote the failing row (#1581).
+      logger.error(
+          "Audit entry lost (fail-open): eventType={} error={} sqlState={}",
+          auditLog.getEventType(),
+          AuditWriteFailureAlert.rootErrorName(e),
+          sqlState(e));
+      logger.debug("Absorbed audit write failure", e);
+      writeFailureAlert.ifAvailable(alert -> alert.recordAbsorbedWrite(auditLog.getEventType(), e));
     }
+  }
+
+  /**
+   * SQLSTATE of the first {@link SQLException} in the cause chain: a five-character code that tells
+   * a permission error from a missing partition without quoting the failing row.
+   */
+  static String sqlState(Throwable error) {
+    for (Throwable t = error; t != null; t = t.getCause() == t ? null : t.getCause()) {
+      if (t instanceof SQLException sql && sql.getSQLState() != null) {
+        return sql.getSQLState();
+      }
+    }
+    return "none";
   }
 
   /**

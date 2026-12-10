@@ -245,6 +245,9 @@ export default function AlertsPage() {
               <option value="PARTITION_CREATION_FAILED">
                 {t('alerts:type.PARTITION_CREATION_FAILED')}
               </option>
+              <option value="AUDIT_WRITE_FAILED">
+                {t('alerts:type.AUDIT_WRITE_FAILED')}
+              </option>
             </Select>
           </div>
           <Button

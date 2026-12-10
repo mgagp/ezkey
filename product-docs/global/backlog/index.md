@@ -83,7 +83,7 @@ remains orthogonal to the closed September operability program. Wave B closeout:
 | `I-2026-07-17-alert-resolved-retention-purge` | Alert resolved-row retention and purge (no DELETE today by design) | `captured` | `P3` | `core`, `admin-api`, `admin-ui`, `infra`, `docs`, `audit` | `2026-07-17` |
 | `I-2026-07-17-desktop-authenticator-reference-app` | Desktop authenticator reference app (mobile-like enrollment and approval) | `parked` | `P3` | `desktop-authenticator`, `demo-device`, `auth-api`, `docs`, `mobile` | `2026-11-24` |
 | `I-2026-07-14-admin-ui-native-html-dialog` | Admin UI native HTML `<dialog>` migration | `triaged` | `P3` | `admin-ui` | `2026-11-30` |
-| `I-2026-07-18-audit-log-fail-open-exception-swallow` | Audit-log write fail-open (exception swallow) and delivery honesty | `captured` | `P1` (#1581) | `core`, `audit`, `admin-api`, `auth-api`, `integration-api`, `docs`, `security` | `2026-11-30` |
+| `I-2026-07-18-audit-log-fail-open-exception-swallow` | Audit-log write fail-open (exception swallow) and delivery honesty | `done` | `P1` (#1581) | `core`, `audit`, `admin-api`, `auth-api`, `integration-api`, `docs`, `security` | `2026-12-10` |
 | `I-2026-07-18-authentication-wait-evolution` | Authentication wait evolution | `incubating` | `P2` (#992) | `core`, `admin-api`, `integration-api`, `sdk`, `infra`, `docs` | `2026-11-30` |
 | `I-2026-07-25-mobile-certificate-pinning-middle-path` | Mobile certificate pinning middle path | `incubating` | `P2` | `mobile`, `auth-api`, `admin-api`, `docs`, `security` | `2026-07-25` |
 | `I-2026-07-25-reencryption-batch-resilience-and-ops` | Re-encryption batch resilience and ops hardening | `incubating` | `P2` (#1550, #791) | `core`, `admin-api`, `admin-ui`, `infra`, `docs`, `security` | `2026-11-30` |

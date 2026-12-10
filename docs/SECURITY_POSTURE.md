@@ -254,9 +254,12 @@ challenge) and an activation code are each enough to become that administrator.
   operator-triggered, peripheral capabilities; Ezkey is fully operational without them.
 - **It does not claim guaranteed delivery of every audit event.** Audit writes use a dedicated
   transaction and are sealed when persisted, but write/seal failures are absorbed so business
-  operations are not blocked (**fail-open**). Tamper-evidence applies to rows that were stored;
-  omission at the source is a separate concern (tracked in
-  [`I-2026-07-18-audit-log-fail-open-exception-swallow`](../product-docs/global/backlog/ideas/I-2026-07-18-audit-log-fail-open-exception-swallow.md)).
+  operations are not blocked (**fail-open**, for every event class). Tamper-evidence applies to rows
+  that were stored; it cannot show that an operation left a row. An absorbed write is logged at
+  ERROR (event type, exception class, SQLSTATE; no row content) and raises the Global Admin alert
+  `AUDIT_WRITE_FAILED` ([`ALERTS.md`](ALERTS.md)). When the database itself is unreachable the alert
+  cannot be stored either, and the log line is the only signal
+  ([#1581](https://github.com/mgagp/ezkey/issues/1581)).
 - **It does not rely on hiding Tink keyset metadata.** Key material is secret; key IDs (**kids**),
   primary-key status, and similar Tink envelope metadata are not treated as secrets. Ezkey
   deliberately avoids a second custom envelope whose only purpose would be to hide non-secret
@@ -300,7 +303,7 @@ accepts the host-boundary limit described above.
 |---|---|
 | "Tamper-**evident** audit chain with a planned off-box verifiable export." | "Tamper-proof" / "immutable" (while export is unbuilt). |
 | "Detects accidental corruption and DB-level tampering via nightly cryptographic validation." | "Detects any tampering, including by a compromised host." |
-| "Audit rows that were stored are sealed and tamper-evident; write failures are logged and do not block business operations." | "Guaranteed audit delivery for every security-relevant operation" / "comprehensive audit trail with no omissions." |
+| "Audit rows that were stored are sealed and tamper-evident; write failures do not block business operations, and are logged and raised as an operator alert." | "Guaranteed audit delivery for every security-relevant operation" / "comprehensive audit trail with no omissions." |
 | "Self-hosted, opinionated; for your own backend-oriented applications, aims higher than TOTP (today's common baseline)." | Formal attestation chains, SOC 2 equivalence, or certification-grade assurance. |
 | "Proof tokens and at-rest AES-256/HMAC-SHA256 are symmetric and do not rely on elliptic-curve hardness." | "Post-quantum MFA" / "quantum-resistant" signatures, recovery codes, or protocol (device P-256 and integration Ed25519 are pre-quantum). |
 | "The mobile apps sign and verify; see the export analysis for what they ship." | Any export-compliance, encryption-law or ANSSI claim in public copy (position is undecided, [#1260](https://github.com/mgagp/ezkey/issues/1260); [analysis](security/mobile-encryption-export-position-2026-12.md)). |
@@ -325,6 +328,13 @@ See [`../product-docs/global/normative-posture.md`](../product-docs/global/norma
   without management-endpoint monitoring, or if management port equals business port. Spring
   Security `permitAll` on `/actuator/**` applies on the management context (health and
   `/actuator/monitoring` need no auth). Caddy deny remains defense in depth. ADR-0015.
+- **2026-12-10 ([#1581](https://github.com/mgagp/ezkey/issues/1581)):** Audit delivery stays
+  fail-open for every event class; no class fails closed (default kept, revisit when an adopter
+  needs a compliance guarantee). Reason: availability of MFA and admin paths outweighs a lost
+  entry, provided the loss is visible. `AuditLogService` reports each absorbed write to
+  `AuditWriteFailureAlert`, which raises or touches `AUDIT_WRITE_FAILED` in its own transaction, at
+  most once per 60 s per replica, and absorbs its own failure. The ERROR line no longer carries the
+  exception message (a PostgreSQL message can quote the failing row); the stack trace is at DEBUG.
 - **2026-10-19 (#905):** Local/HA Docker profiles set `management.server.address=0.0.0.0` so
   HAProxy and peers can health-check management ports; IDE defaults stay `127.0.0.1`. Host
   exposure remains `127.0.0.1:port:port` (non-HA) or `expose` only (HA API replicas).

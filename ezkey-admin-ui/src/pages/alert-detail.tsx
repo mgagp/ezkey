@@ -576,7 +576,9 @@ export default function AlertDetailPage() {
 
   const canManualResolve =
     alert?.status === 'OPEN' &&
-    (alert.alertType === 'AUTH_ATTEMPT_REJECTED' || alert.alertType === 'AUTH_ATTEMPT_CAP_REACHED');
+    (alert.alertType === 'AUTH_ATTEMPT_REJECTED' ||
+      alert.alertType === 'AUTH_ATTEMPT_CAP_REACHED' ||
+      alert.alertType === 'AUDIT_WRITE_FAILED');
 
   const manualResolveMutation = useMutation({
     mutationFn: async () =>

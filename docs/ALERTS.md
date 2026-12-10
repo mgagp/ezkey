@@ -39,7 +39,8 @@ authenticated admins (`ROLE_ADMIN`) only when the target alert is visible in the
   `dedupeKey`, `createdAfter`, `createdBefore`. Default sort: `createdAt,desc`. Default page size: 20.
 - `GET /api/v1/alerts/{alertId}` — single alert detail.
 - `POST /api/v1/alerts/{alertId}/resolve` — manual resolution for open manual-resolvable alerts
-  (today: `AUTH_ATTEMPT_REJECTED`) with optional body `{ "note": "..." }`.
+  (`AUTH_ATTEMPT_REJECTED`, `AUTH_ATTEMPT_CAP_REACHED`, `AUDIT_WRITE_FAILED`) with optional body
+  `{ "note": "..." }`.
   - `200` when resolved.
   - `404` when not found or not visible to caller.
   - `409` for automatic-resolution types or already-resolved alerts.
@@ -58,6 +59,7 @@ Producers include **automated lifecycle checks** (`AuditChainScheduler`) and **c
 | `AUDIT_INTEGRITY_RUPTURE` | `RetroactiveIntegrityValidationService` (nightly scheduler or operator `POST …/integrity-validation/run`) detects per-entry HMAC or checkpoint chain rupture | Incident fingerprint via `IntegrityRuptureIncidentFingerprint` (not raw `windowStart` epoch) | `CRITICAL` | Global Admin reconciles via `POST /api/v1/audit-logs/lifecycle/reconcile-integrity-rupture` (reason **`INTEGRITY_RUPTURE_CONCILIATED`**). Blocked while `AUDIT_CHAIN_HEARTBEAT_STALE` is OPEN. |
 | `AUTH_ATTEMPT_REJECTED` | Device deny after a valid signature (`AuthAttemptRespondService`, conditional update returns 1 and status becomes `REJECTED`), and a challenge-mismatch `INVALID` (`AuthAttemptTxHelper.markAsInvalid` when the conditional update returns 1). Same dedupe key for both. Raised after the status transaction commits; a failure to record the alert does not roll the status back. Cancel does not raise it: it writes `EXPIRED` only from `PENDING` or `READ`, so a cancelled attempt never carries a counted status. | `AUTH_ATTEMPT_REJECTED:<enrollmentId>` | `WARNING` | Manual (`MANUAL`) via `POST /api/v1/alerts/{alertId}/resolve`. No automatic resolution. Payload is `{"enrollmentId":N}` only. No challenge digits. |
 | `AUTH_ATTEMPT_CAP_REACHED` | A create is refused (409) because the enrollment already holds `ezkey.core.auth-attempt.max-live-per-enrollment` live attempts . Raised by the caller of the create after that transaction has ended, with no second connection; written at most once per enrollment per 60 s per replica, so the occurrence count is lower than the number of refusals. Fires for real accounts only, not for admin sign-in decoys | `"AUTH_ATTEMPT_CAP_REACHED:" + enrollmentId` (payload: the enrollment id only) | WARNING | Manual (Global Admin), no automatic resolution |
+| `AUDIT_WRITE_FAILED` | `AuditWriteFailureAlert`, called by `AuditLogService.log()` when it absorbs a failed audit write or seal (fail-open: the business operation went on, its audit entry is lost). Upsert in its own transaction, at most once per 60 s per replica; its own failure is logged and absorbed. Cannot be stored when the database is unreachable (the ERROR log is then the only signal) | Stable singleton **`AUDIT_WRITE_FAILED`** | `WARNING` | Manual (Global Admin) via `POST /api/v1/alerts/{alertId}/resolve`, after reading the application log for the cause. No automatic resolution: the next good write would hide the loss (#1581). |
 | `PARTITION_CREATION_FAILED` | `PartitionSchedulerService` (Admin API startup and the daily job) could not create or verify the monthly partition horizon for `ezkey_auth_attempt` and `ezkey_audit_log` | Stable singleton **`PARTITION_CREATION_FAILED`** | `CRITICAL` | The next clean run of the same horizon resolves it with reason `PARTITION_HORIZON_RESTORED`. |
 
 `PARTITION_CREATION_FAILED` payload (JSON string): `monthsAhead`, `from`, `to` (`yyyy-MM`), `failedTargets`, `error` (root exception class name only). The last-run row `PARTITION_CREATION` stores the same class name in `last_error_summary`. The dashboard does not show that class name: it reads `partitionHorizon` (`from`, `to`, `monthsAhead`, `failedTargets`, `targets`) parsed from the scope string.
@@ -68,6 +70,8 @@ Operator copy for this alert (#1352):
 - C2: the dashboard row shows “Scope: {from} to {to} (current month + {monthsAhead}) · {failed} of {targets} not created” and “View alert →”. Reason: the stored scope string and `PSQLException` are not an operator surface. The counts come from `partitionHorizon`, not from the alert payload (the payload has no target total) (#1352).
 - C3: the list summary is “{from} to {to} · {failedTargets} monthly table(s) not created”. Reason: “partition target” is an implementation word (#1352).
 - C4: the closure reason is “Monthly tables created (next run succeeded)”. Reason: the next fully successful run is what resolves the alert. A resolved alert with no admin id shows “Automatic” (#1352).
+
+`AUDIT_WRITE_FAILED` payload (JSON string): `eventType` (type of the last lost entry), `error` (root exception class name only), `absorbed` (writes this replica absorbed since its previous alert write, this one included). No event details, ids or message text. The occurrence count therefore counts alert writes, not lost entries; sum `absorbed` over time for the latter.
 
 `AUDIT_CHAIN_GAP_PENDING` payload (JSON string): `anchorCheckpointId`, `gapStart`, `estimatedGapEnd`, `estimatedGapMinutes`, `message`.
 
