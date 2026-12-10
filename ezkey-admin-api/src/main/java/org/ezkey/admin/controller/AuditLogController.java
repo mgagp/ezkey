@@ -168,7 +168,8 @@ public class AuditLogController {
    *     operator POST)
    * @param auditChainIncidentService heartbeat operational incident listing and declaration
    * @param integrityBootstrapService thin Integrity atelier bootstrap (runtime profile + flags)
-   * @param heavyCryptoGate process-local single-flight gate shared with nightly / async VERIFY
+   * @param heavyCryptoGate heavy-action gate (DB lease across replicas) shared with nightly / async
+   *     VERIFY
    * @param windowCapProperties days-based caps (sync report GETs + sync operator POST; async VERIFY
    *     / RUN_VALIDATION use the async cap elsewhere)
    * @param adminRepository repository for actor/target admin label enrichment
@@ -658,7 +659,8 @@ public class AuditLogController {
   }
 
   /**
-   * Runs synchronous Integrity report work under the process-local heavy crypto gate.
+   * Runs synchronous Integrity report work under the heavy-action gate (DB lease across replicas,
+   * #790).
    *
    * <p>Uses non-blocking {@link IntegrityHeavyCryptoGate#tryEnter} with {@code REPORT_GET} so a
    * gated wait cannot exceed reverse-proxy / Tomcat request timeouts. Release is guaranteed in

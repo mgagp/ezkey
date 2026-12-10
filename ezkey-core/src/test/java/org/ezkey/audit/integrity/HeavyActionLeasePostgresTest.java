@@ -11,8 +11,11 @@
 package org.ezkey.audit.integrity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,14 +24,18 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicBoolean;
+import javax.sql.DataSource;
 import org.ezkey.audit.integrity.IntegrityHeavyCryptoGate.Holder;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DelegatingDataSource;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.testcontainers.junit.jupiter.Container;
@@ -184,18 +191,60 @@ class HeavyActionLeasePostgresTest {
   }
 
   @Test
-  @DisplayName("Lease store failure is fail-closed: refused and reported busy")
-  void storeFailureIsFailClosed() {
+  @DisplayName("SQL failure is fail-closed: entry refused, holder read propagates the error")
+  void sqlFailureIsFailClosed() {
     IntegrityHeavyCryptoGate node = replica(HeavyActionLeaseStore.LEASE_TTL);
     jdbc.execute("DROP TABLE ezkey_heavy_action_lease");
 
     assertThat(node.tryEnter(Holder.REPORT_GET)).isFalse();
-    assertThat(node.isBusy()).isTrue();
-    assertThat(node.holder()).isNull();
+    assertThatThrownBy(node::isBusy).isInstanceOf(DataAccessException.class);
+
     // The refused attempt left no local claim behind: once the store is back, entry succeeds.
     createLeaseTable();
     assertThat(node.tryEnter(Holder.REPORT_GET)).isTrue();
     node.exit(Holder.REPORT_GET);
+  }
+
+  @Test
+  @DisplayName("No connection is fail-closed and leaves no stuck local claim")
+  void connectionFailureIsFailClosed() {
+    DataSource real = jdbc.getDataSource();
+    AtomicBoolean down = new AtomicBoolean(true);
+    DataSource flaky =
+        new DelegatingDataSource(real) {
+          @Override
+          public Connection getConnection() throws SQLException {
+            if (down.get()) {
+              throw new SQLException("connection refused (test)");
+            }
+            return super.getConnection();
+          }
+        };
+    IntegrityHeavyCryptoGate node =
+        new IntegrityHeavyCryptoGate(
+            new HeavyActionLeaseStore(
+                new JdbcTemplate(flaky),
+                new DataSourceTransactionManager(flaky),
+                HeavyActionLeaseStore.LEASE_TTL));
+    gates.add(node);
+
+    assertThat(node.tryEnter(Holder.NIGHTLY)).isFalse();
+
+    down.set(false);
+    assertThat(node.isBusy()).isFalse();
+    assertThat(node.tryEnter(Holder.NIGHTLY)).isTrue();
+    node.exit(Holder.NIGHTLY);
+  }
+
+  @Test
+  @DisplayName("Graceful shutdown releases a held lease")
+  void shutdownReleasesHeldLease() {
+    IntegrityHeavyCryptoGate node = replica(HeavyActionLeaseStore.LEASE_TTL);
+    assertThat(node.tryEnter(Holder.OPERATOR_JOB)).isTrue();
+
+    node.shutdown();
+
+    assertThat(replica(HeavyActionLeaseStore.LEASE_TTL).isBusy()).isFalse();
   }
 
   @Test

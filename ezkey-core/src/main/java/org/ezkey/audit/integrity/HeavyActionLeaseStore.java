@@ -23,11 +23,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Reads and writes the one-row {@code ezkey_heavy_action_lease} table (Flyway V39).
  *
- * <p>Every call runs in a short transaction of its own ({@code REQUIRES_NEW}) so the lease is
- * visible to the other replicas at once, never rolls back with a caller's transaction, and a
- * failing read never aborts the caller's transaction (ADR-0020). The acquisition race is settled in
- * SQL with {@code ON CONFLICT DO NOTHING} (ADR-0020). Staleness is judged on the database clock, so
- * replica clock skew does not matter.
+ * <p>Every write runs in a short transaction of its own ({@code REQUIRES_NEW}) so the lease is
+ * visible to the other replicas at once and never rolls back with a caller's transaction. The
+ * holder read joins the caller's transaction instead: the Integrity screen polls it, and a second
+ * pool connection per poll could exhaust the pool. A failing read propagates (ADR-0020: the caller
+ * does not go on in an aborted transaction). The acquisition race is settled in SQL with {@code ON
+ * CONFLICT DO NOTHING} (ADR-0020). Staleness is judged on the database clock, so replica clock skew
+ * does not matter.
  *
  * <p>Only the Admin API calls it (through {@link IntegrityHeavyCryptoGate}); Auth and Integration
  * load the bean but never touch the table, and get no grant on it.
@@ -72,7 +74,7 @@ public class HeavyActionLeaseStore {
    * Spring constructor (TTL {@link #LEASE_TTL}).
    *
    * @param jdbcTemplate JDBC access
-   * @param transactionManager transaction manager for the {@code REQUIRES_NEW} calls
+   * @param transactionManager transaction manager for the {@code REQUIRES_NEW} writes
    */
   public HeavyActionLeaseStore(
       JdbcTemplate jdbcTemplate, PlatformTransactionManager transactionManager) {
@@ -83,7 +85,7 @@ public class HeavyActionLeaseStore {
    * Test constructor with an explicit TTL.
    *
    * @param jdbcTemplate JDBC access
-   * @param transactionManager transaction manager for the {@code REQUIRES_NEW} calls
+   * @param transactionManager transaction manager for the {@code REQUIRES_NEW} writes
    * @param ttl staleness threshold
    */
   HeavyActionLeaseStore(
@@ -155,9 +157,8 @@ public class HeavyActionLeaseStore {
    */
   public Optional<IntegrityHeavyCryptoGate.Holder> currentHolder() {
     List<String> rows =
-        ownTransaction.execute(
-            _ -> jdbcTemplate.queryForList(SELECT_HOLDER, String.class, SLOT_KEY, ttlSeconds()));
-    if (rows == null || rows.isEmpty()) {
+        jdbcTemplate.queryForList(SELECT_HOLDER, String.class, SLOT_KEY, ttlSeconds());
+    if (rows.isEmpty()) {
       return Optional.empty();
     }
     return Optional.of(IntegrityHeavyCryptoGate.Holder.valueOf(rows.get(0)));

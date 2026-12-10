@@ -10,10 +10,13 @@
 
 package org.ezkey.audit.asyncjob;
 
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.ezkey.audit.domain.ApiName;
 import org.ezkey.audit.domain.EventStatus;
 import org.ezkey.audit.domain.EventType;
@@ -26,6 +29,7 @@ import org.ezkey.audit.exception.IntegrityAsyncJobBusyException;
 import org.ezkey.audit.exception.IntegrityValidationDisabledException;
 import org.ezkey.audit.integrity.AuditChainVerificationService;
 import org.ezkey.audit.integrity.AuditIntegrityService;
+import org.ezkey.audit.integrity.HeavyActionLeaseStore;
 import org.ezkey.audit.integrity.IntegrityHeavyCryptoGate;
 import org.ezkey.audit.integrity.IntegrityWindowCapProperties;
 import org.ezkey.audit.integrity.NightlyIntegrityProperties;
@@ -43,9 +47,11 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -73,6 +79,10 @@ public class IntegrityAsyncJobService {
 
   private static final Logger logger = LoggerFactory.getLogger(IntegrityAsyncJobService.class);
 
+  /** Delay of the one restart recheck: past the heavy-action lease TTL. */
+  static final Duration ORPHAN_RECHECK_DELAY =
+      HeavyActionLeaseStore.LEASE_TTL.plus(Duration.ofSeconds(30));
+
   private final IntegrityAsyncJobRepository jobRepository;
   private final IntegrityAsyncJobStateService stateService;
   private final IntegrityNightlyTerminalService nightlyTerminalService;
@@ -93,7 +103,7 @@ public class IntegrityAsyncJobService {
    * @param stateService heartbeat / terminal mutations
    * @param nightlyTerminalService nightly terminal row writer ({@code tryInsert*} uses programmatic
    *     {@code REQUIRES_NEW})
-   * @param heavyCryptoGate process-local exclusion vs nightly
+   * @param heavyCryptoGate heavy-action gate (DB lease across replicas) vs nightly
    * @param auditIntegrityService entry HMAC verify
    * @param chainVerificationService chain verify
    * @param retroactiveIntegrityValidationService detective validation
@@ -140,44 +150,86 @@ public class IntegrityAsyncJobService {
    *
    * <p>In HA, a RUNNING row whose job a live peer replica runs (the heavy-action lease is held as
    * {@code OPERATOR_JOB} by another node) is left alone (#790). This node first frees any lease its
-   * previous run left behind; a lease left by a crashed peer is stale after its TTL.
+   * previous run left behind. When a peer seems to hold the lease, or the lease cannot be read, one
+   * recheck runs after the lease TTL: a lease left by a node that died (for example a container
+   * recreated under a new host name) is stale by then, and the job is interrupted. One shot, not a
+   * loop.
    *
    * <p><b>Invariant:</b> INTERRUPTED is always written together with {@code abandonedAt} (and
-   * {@code finishedAt}) here — never Escape-sticky, never blocking Start. V25 one-shot UPDATE
-   * healed historical orphans; do not reintroduce a heal loop on read paths.
+   * {@code finishedAt}) — never Escape-sticky, never blocking Start. V25 one-shot UPDATE healed
+   * historical orphans; do not reintroduce a heal loop on read paths.
    *
    * @param event application ready
    */
   @EventListener(ApplicationReadyEvent.class)
   @Order(ApplicationReadyStartupOrder.ADMIN_MFA_BOOTSTRAP + 1)
-  @Transactional
   public void markInterruptedOnStartup(ApplicationReadyEvent event) {
     heavyCryptoGate.releaseLeftoverLeaseOfThisNode();
-    Optional<IntegrityAsyncJob> running =
-        jobRepository.findBySlotKeyAndStatus(
-            IntegrityAsyncJob.GLOBAL_SLOT_KEY, IntegrityAsyncJobStatus.RUNNING);
+    Optional<IntegrityAsyncJob> running = stateService.findRunningInNewTransaction();
     if (running.isEmpty()) {
       return;
     }
-    IntegrityAsyncJob job = running.get();
-    if (heavyCryptoGate.holder() == IntegrityHeavyCryptoGate.Holder.OPERATOR_JOB) {
-      // This node has just started and holds nothing: a live peer replica runs the job (#790).
+    UUID jobId = running.get().getJobId();
+    if (interruptUnlessPeerHoldsLease(jobId)) {
+      return;
+    }
+    CompletableFuture.runAsync(
+        () -> recheckAfterRestart(jobId),
+        CompletableFuture.delayedExecutor(ORPHAN_RECHECK_DELAY.toMillis(), TimeUnit.MILLISECONDS));
+  }
+
+  /**
+   * The one recheck scheduled by {@link #markInterruptedOnStartup}.
+   *
+   * @param jobId RUNNING job seen at startup
+   */
+  void recheckAfterRestart(UUID jobId) {
+    try {
+      if (!interruptUnlessPeerHoldsLease(jobId)) {
+        logger.info(
+            "Integrity async job {} still runs on a peer replica after the lease TTL; left alone",
+            jobId);
+      }
+    } catch (RuntimeException ex) { // CHECKSTYLE IGNORE IllegalCatch
+      logger.warn(
+          "Integrity async job {} restart recheck failed: {}",
+          jobId,
+          ex.getClass().getSimpleName());
+    }
+  }
+
+  /**
+   * Interrupts the job unless a live peer holds the heavy-action lease as {@code OPERATOR_JOB}.
+   *
+   * @param jobId RUNNING job id
+   * @return true when interrupted (or no longer RUNNING); false when a peer holds the lease or the
+   *     lease cannot be read (fail-closed: a peer's job is never interrupted on a guess)
+   */
+  private boolean interruptUnlessPeerHoldsLease(UUID jobId) {
+    IntegrityHeavyCryptoGate.Holder holder;
+    try {
+      holder = heavyCryptoGate.holder();
+    } catch (DataAccessException | TransactionException ex) {
+      logger.warn(
+          "Heavy-action lease unreadable at restart; Integrity async job {} not interrupted yet:"
+              + " {}",
+          jobId,
+          ex.getClass().getSimpleName());
+      return false;
+    }
+    if (holder == IntegrityHeavyCryptoGate.Holder.OPERATOR_JOB) {
       logger.info(
           "Integrity async job {} is RUNNING on a peer replica (live heavy-action lease); not"
               + " interrupting it",
-          job.getJobId());
-      return;
+          jobId);
+      return false;
     }
-    OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-    job.setStatus(IntegrityAsyncJobStatus.INTERRUPTED);
-    job.setFinishedAt(now);
-    job.setAbandonedAt(now);
-    job.setErrorSummary("Process restarted while job was RUNNING");
-    job.setResultSummary("Interrupted by process restart — slot freed; Start again");
-    jobRepository.save(job);
-    logger.warn(
-        "Marked Integrity async job {} as INTERRUPTED and auto-abandoned after process restart",
-        job.getJobId());
+    if (stateService.markInterruptedAfterRestart(jobId)) {
+      logger.warn(
+          "Marked Integrity async job {} as INTERRUPTED and auto-abandoned after process restart",
+          jobId);
+    }
+    return true;
   }
 
   /**

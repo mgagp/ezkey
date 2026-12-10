@@ -85,18 +85,24 @@ need one slot across replicas: product principle *Heavy actions are asynchronous
   the row (`busyHolder`, also on `GET …/integrity/jobs/current`).
 - **Liveness:** the holder refreshes `heartbeat_at` every 20 s on a daemon thread of its own (the
   Admin API runs one scheduler thread, which the nightly validation occupies). A lease without a
-  heartbeat for 2 min is stale and can be taken over. At startup a node frees the lease its previous
-  run left behind (matched on host name: replicas must have distinct host names) and does not mark a
-  RUNNING operator job INTERRUPTED when a peer holds the lease as `OPERATOR_JOB`.
-- **Fail-closed:** if the lease store errors, the heavy action is refused and the gate reports
-  busy; it never runs unguarded. A lease lost mid-action (heartbeats missing past the TTL) logs
-  WARN and the action completes: the overlap is observable and bounded.
+  heartbeat for 2 min is stale and can be taken over; a graceful shutdown releases it at once. At
+  startup a node frees the lease its previous run left behind (matched on host name: replicas must
+  have distinct host names) and does not mark a RUNNING operator job INTERRUPTED when a peer holds
+  the lease as `OPERATOR_JOB` (or the lease cannot be read); one recheck after the TTL interrupts it
+  if that lease was a dead node's (for example a container recreated under a new host name).
+- **Fail-closed:** if the lease store errors (SQL error or no connection), `tryEnter` refuses the
+  heavy action and the holder read propagates the error; a heavy action never runs unguarded. A
+  lease lost mid-action (heartbeats missing past the TTL) logs WARN and the action completes: the
+  overlap is observable and bounded.
+- **Connections:** writes use a short transaction of their own; the holder read joins the caller's
+  transaction, so polling `/jobs/current` never takes a second pool connection.
 - **Nightly vs operator:** the nightly run takes its ShedLock (one node), then the lease; a busy
   lease is a skip with the non-blocking retry of #745. No silent double work.
 - **Not under the lease:** audit-chain checkpoint creation (own short ShedLock; blocking it would
   starve the heartbeat) and the lifecycle auto-seal (no `verifyChain`).
 - **Proof:** `HeavyActionLeasePostgresTest` (two and eight gates on one PostgreSQL stand for
-  replicas: one winner, holder visible to peers, stale takeover, heartbeat, fail-closed).
+  replicas: one winner, holder visible to peers, stale takeover, heartbeat, restart and shutdown
+  release, SQL and connection failures fail-closed).
 
 ## Architecture with ShedLock
 

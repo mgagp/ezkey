@@ -13,7 +13,6 @@ package org.ezkey.audit.integrity;
 import jakarta.annotation.PreDestroy;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -24,6 +23,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.TransactionException;
 
 /**
  * Single-flight gate for heavy actions (Integrity nightly, report GETs, seal-archive pre-verify,
@@ -37,10 +37,12 @@ import org.springframework.stereotype.Component;
  * left by a crashed node goes stale after {@link HeavyActionLeaseStore#LEASE_TTL} and can be taken
  * over.
  *
- * <p><b>Fail-closed:</b> when the lease store errors, {@link #tryEnter} refuses (the heavy action
- * is never run unguarded) and {@link #isBusy} answers busy. A lease lost during a long action
- * (missed heartbeats past the TTL) logs WARN and the action completes: the next acquirer may then
- * overlap it, which is observable and bounded by the TTL.
+ * <p><b>Fail-closed:</b> when the lease store errors (SQL error or no connection), {@link
+ * #tryEnter} refuses (the heavy action is never run unguarded), and {@link #isBusy} / {@link
+ * #holder} propagate the error to the caller (the global handlers answer it; no heavy action
+ * starts). A lease lost during a long action (missed heartbeats past the TTL) logs WARN and the
+ * action completes: the next acquirer may then overlap it, which is observable and bounded by the
+ * TTL.
  *
  * <p>Checkpoint creation keeps its own short ShedLock and is intentionally not held behind this
  * gate (blocking checkpoints for a long verify would starve the audit-chain heartbeat). The
@@ -84,7 +86,7 @@ public class IntegrityHeavyCryptoGate {
   private final AtomicReference<Lease> local = new AtomicReference<>();
   private final HeavyActionLeaseStore store;
   private final String nodeName;
-  private final ScheduledExecutorService heartbeat;
+  private ScheduledExecutorService heartbeat;
 
   /** Process-local gate without a lease store (unit tests). */
   public IntegrityHeavyCryptoGate() {
@@ -100,23 +102,39 @@ public class IntegrityHeavyCryptoGate {
   public IntegrityHeavyCryptoGate(HeavyActionLeaseStore store) {
     this.store = store;
     this.nodeName = resolveNodeName();
-    if (store == null) {
-      this.heartbeat = null;
-    } else {
-      this.heartbeat =
-          Executors.newSingleThreadScheduledExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "heavy-action-lease-heartbeat");
-            thread.setDaemon(true);
-            return thread;
-          });
-      this.heartbeat.scheduleWithFixedDelay(
-          this::refreshHeldLease, HEARTBEAT_MILLIS, HEARTBEAT_MILLIS, TimeUnit.MILLISECONDS);
-    }
   }
 
-  /** Stops the heartbeat thread on shutdown. */
+  /** Starts the heartbeat thread on the first acquisition (Auth and Integration never get one). */
+  private synchronized void ensureHeartbeatStarted() {
+    if (heartbeat != null) {
+      return;
+    }
+    heartbeat =
+        Executors.newSingleThreadScheduledExecutor(runnable -> {
+          Thread thread = new Thread(runnable, "heavy-action-lease-heartbeat");
+          thread.setDaemon(true);
+          return thread;
+        });
+    heartbeat.scheduleWithFixedDelay(
+        this::refreshHeldLease, HEARTBEAT_MILLIS, HEARTBEAT_MILLIS, TimeUnit.MILLISECONDS);
+  }
+
+  /**
+   * On graceful shutdown, releases a lease this node still holds (peers need not wait for the TTL),
+   * then stops the heartbeat thread.
+   */
   @PreDestroy
-  public void shutdown() {
+  public synchronized void shutdown() {
+    Lease current = local.get();
+    if (current != null && store != null) {
+      try {
+        store.release(current.token());
+      } catch (DataAccessException | TransactionException ex) {
+        logger.warn(
+            "Heavy-action lease release at shutdown failed; it expires after the TTL: {}",
+            ex.getClass().getSimpleName());
+      }
+    }
     if (heartbeat != null) {
       heartbeat.shutdownNow();
     }
@@ -139,18 +157,21 @@ public class IntegrityHeavyCryptoGate {
     if (store == null) {
       return true;
     }
-    boolean acquired;
+    boolean acquired = false;
     try {
       acquired = store.tryAcquire(h, lease.token(), nodeName);
-    } catch (DataAccessException ex) {
+    } catch (DataAccessException | TransactionException ex) {
       logger.warn(
           "Heavy-action lease store unavailable; refusing {} (fail-closed): {}",
           h,
           ex.getClass().getSimpleName());
-      acquired = false;
+    } finally {
+      if (!acquired) {
+        local.compareAndSet(lease, null);
+      }
     }
-    if (!acquired) {
-      local.compareAndSet(lease, null);
+    if (acquired) {
+      ensureHeartbeatStarted();
     }
     return acquired;
   }
@@ -180,7 +201,7 @@ public class IntegrityHeavyCryptoGate {
         if (!store.release(current.token())) {
           logger.warn("Heavy-action lease for {} was already lost before release", h);
         }
-      } catch (DataAccessException ex) {
+      } catch (DataAccessException | TransactionException ex) {
         logger.warn(
             "Heavy-action lease release failed for {}; it expires after the TTL: {}",
             h,
@@ -193,29 +214,21 @@ public class IntegrityHeavyCryptoGate {
   /**
    * Whether the gate is held on any replica.
    *
-   * @return true when busy, or when the lease store cannot answer (fail-closed)
+   * <p>Reads the lease in the caller's transaction (no second pool connection). A store error
+   * propagates (fail-closed: the caller stops; never reported as free).
+   *
+   * @return true when busy
    */
   public boolean isBusy() {
-    if (local.get() != null) {
-      return true;
-    }
-    if (store == null) {
-      return false;
-    }
-    try {
-      return store.currentHolder().isPresent();
-    } catch (DataAccessException ex) {
-      logger.warn(
-          "Heavy-action lease store unavailable; reporting busy: {}",
-          ex.getClass().getSimpleName());
-      return true;
-    }
+    return holder() != null;
   }
 
   /**
    * Current holder on any replica, or null when idle.
    *
-   * @return holder or null (also null when the lease store cannot answer)
+   * <p>A store error propagates (see {@link #isBusy}).
+   *
+   * @return holder or null
    */
   public Holder holder() {
     Lease current = local.get();
@@ -225,15 +238,7 @@ public class IntegrityHeavyCryptoGate {
     if (store == null) {
       return null;
     }
-    try {
-      Optional<Holder> shared = store.currentHolder();
-      return shared.orElse(null);
-    } catch (DataAccessException ex) {
-      logger.warn(
-          "Heavy-action lease store unavailable; holder unknown: {}",
-          ex.getClass().getSimpleName());
-      return null;
-    }
+    return store.currentHolder().orElse(null);
   }
 
   /**
@@ -249,7 +254,7 @@ public class IntegrityHeavyCryptoGate {
       if (store.releaseLeftoverOfNode(nodeName)) {
         logger.warn("Freed a heavy-action lease left by a previous run of this node");
       }
-    } catch (DataAccessException ex) {
+    } catch (DataAccessException | TransactionException ex) {
       logger.warn(
           "Could not free a leftover heavy-action lease; it expires after the TTL: {}",
           ex.getClass().getSimpleName());
@@ -263,7 +268,7 @@ public class IntegrityHeavyCryptoGate {
       return;
     }
     try {
-      if (!store.refresh(current.token())) {
+      if (!store.refresh(current.token()) && local.get() == current) {
         logger.warn(
             "Heavy-action lease for {} was lost (stale past the TTL); another replica may start"
                 + " a heavy action before this one ends",
