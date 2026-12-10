@@ -19,7 +19,7 @@ they do not SSH to the host.
 | `h0-state.sh` | host | Read-only pre/post state (labels, Flyway, DB owner, CHALLENGE names, keyset metadata) |
 | `g1-backup-host.sh` | host | Guard 1: dump, conf/certs, key archive, rollback tags |
 | `g1-copy.sh` | local | Copy dump + keys off VM; `sha256sum -c` |
-| `g1-snapshot.sh` | local | Lightsail snapshot; wait until `available` |
+| `g1-snapshot.sh` | local | Lightsail snapshot; wait until `available` (app windows: `pre-<sha>-<ts>`; Host OS H1/H2 uses the same AWS CLI pattern with `pre-al-<release>-…` — see host-os README) |
 | `g1-rmkeys.sh` | host | Shred key archive on VM after verified copy |
 | `d3-deploy.sh` | host | Stop (optional) → migration → db-grants → recreate |
 | `g2b-trusted-proxies.sh` | host | Guard 2 scoped to admin-api events |

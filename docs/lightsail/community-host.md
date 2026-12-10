@@ -246,7 +246,7 @@ edit rows by SQL (#1369 decision, 2026-11-18).
 
 **API response headers (2026-11-26, #1553):** each API site's `header` block uses `defer`, so Caddy replaces the copies Spring Security already sends instead of adding a second `X-Frame-Options`. Caddy's own error responses (502/504) carry none of these headers, with or without `defer` (checked with the pinned image). Header ownership per hostname: [`edge-posture.md`](../cloudflare/edge-posture.md).
 
-**Caddy image and CI (#832):** the caddy service is pinned by `tag@sha256` to the image the host runs (v2.11.4, the digest recorded in [`DEPLOYED.md`](community/DEPLOYED.md)); Dependabot proposes digest bumps. CI job `lightsail` runs [`check-caddyfiles.sh`](../../scripts/ops/check-caddyfiles.sh) (`caddy fmt` + `caddy validate`, throwaway certs) on every repo Caddyfile with that exact image. Merging a digest bump changes the host on the next compose sync (`--sync-operator-files`, rolling upgrade): treat it as a Caddy upgrade, with the operator's go, then rerun `tls-pq-probe.sh` and update `DEPLOYED.md`.
+**Caddy image and CI (#832):** the caddy service is pinned by `tag@sha256` to the image the host runs (version and digest recorded in [`DEPLOYED.md`](community/DEPLOYED.md) § Transport TLS); Dependabot proposes digest bumps. CI job `lightsail` runs [`check-caddyfiles.sh`](../../scripts/ops/check-caddyfiles.sh) (`caddy fmt` + `caddy validate`, throwaway certs) on every repo Caddyfile with that exact image. Merging a digest bump changes the host on the next compose sync (`--sync-operator-files`, rolling upgrade): treat it as a Caddy upgrade, with the operator's go, then rerun `tls-pq-probe.sh` and update `DEPLOYED.md`.
 
 ---
 
