@@ -319,7 +319,6 @@ class EzkeyAppControllerLoggingTest {
         ENROLLMENT_PROOF,
         "device-public-key",
         "device-private-key",
-        true,
         "demo",
         null,
         "Acme",

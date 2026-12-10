@@ -154,6 +154,9 @@ of that pass. See
 
 ## What changed in 2.2.14 (#995 — challenge requested by default)
 
+> Superseded by 2.2.21 (#1649): every attempt carries a code; `challenge_requested` and
+> the enrollment flag `authAttemptChallengeRequired` are gone.
+
 - **`challenge_requested=true`** is the connector default in
   `config/pam_ezkey.conf`, `docker-entrypoint.sh`, and
   `EZKEY_DEFAULT_CHALLENGE_REQUESTED` (compiled-in when the key is absent).
@@ -187,6 +190,9 @@ of that pass. See
 - Canonical detail: [`docs/INTERACTION-MODEL.md`](docs/INTERACTION-MODEL.md).
 
 ## What changed in 2.2.12 (#975 — enrollment challenge + confirm-before-create)
+
+> Superseded by 2.2.21 (#1649): every attempt carries a code; `challenge_requested` and
+> the enrollment flag `authAttemptChallengeRequired` are gone.
 
 - **Confirm-before-create (Patrick interaction model §5):** require trimmed
   **`ok`** on a pre-create prompt **before** `POST /auth-attempts`. Batch /

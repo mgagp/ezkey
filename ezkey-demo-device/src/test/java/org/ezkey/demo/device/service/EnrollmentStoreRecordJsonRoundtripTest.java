@@ -24,7 +24,6 @@ class EnrollmentStoreRecordJsonRoundtripTest {
             "proof-token-value",
             "dev-pub",
             "dev-priv",
-            null,
             "Device",
             null,
             null,
@@ -57,7 +56,6 @@ class EnrollmentStoreRecordJsonRoundtripTest {
             "proof-token-value",
             "dev-pub",
             "dev-priv",
-            null,
             "Device",
             null,
             null,
@@ -75,5 +73,20 @@ class EnrollmentStoreRecordJsonRoundtripTest {
     EnrollmentStoreService.Record back =
         mapper.readValue(json, EnrollmentStoreService.Record.class);
     assertThat(back.enrollmentUrl()).isEqualTo("http://localhost:8080");
+  }
+
+  @Test
+  void legacyFileWithRemovedChallengeFlag_stillLoads() throws Exception {
+    // Enrollment files written before #1646 carry authAttemptChallengeRequired; the flag is gone
+    // (every attempt carries a code) and must be ignored, not fail the load.
+    String legacy =
+        "{\"enrollmentId\":4,\"enrollmentName\":\"Name\",\"devicePublicKey\":\"dev-pub\","
+            + "\"authAttemptChallengeRequired\":true,\"deviceLabel\":\"Device\"}";
+    EnrollmentStoreService.Record back =
+        new ObjectMapper().readValue(legacy, EnrollmentStoreService.Record.class);
+    assertThat(back.enrollmentId()).isEqualTo(4);
+    assertThat(back.deviceLabel()).isEqualTo("Device");
+    assertThat(new ObjectMapper().writeValueAsString(back))
+        .doesNotContain("authAttemptChallengeRequired");
   }
 }

@@ -129,7 +129,7 @@ owner `root:root` in the demo image. That path and style match Linux-PAM convent
 | `integration_api_url` | Integration API base URL (**required**; no compiled-in default). Alias: `api_url` (#1016 P7) | Yes for Docker DNS; non-lab / host installs need HTTPS |
 | `integration_key` / `secret_key` | Basic auth | Yes; file perms are the control |
 | `wait_timeout` / `wait_polling` / `api_timeout` | HTTP waits | Yes |
-| `challenge_requested` | Two-digit number-matching challenge | **Default `true` (#995)**. Connector owns the default (safer for SSH). Operator types **`ok` before create** (confirm-before-create; anti-accident; 25 s Enter cap). Create asks for a challenge unless conf opts out with `false`; when the **enrollment** has `authAttemptChallengeRequired` the server still forces a code. Unknown/empty conf values keep the prior default + warning. Valid challenge in the response → **second** `pam_prompt` (#975; challenge Enter = rem-budget / #982). `true` + missing/out-of-range → UNAVAIL. See [`docs/INTERACTION-MODEL.md`](docs/INTERACTION-MODEL.md) |
+| `challenge_requested` | Removed in **2.2.21** (#1649) | Every attempt carries a code (ADR-0021), so there is nothing to request. A conf that still has the key loads and logs `reason=conf_unknown_key`; remove the line at your convenience. Operator types **`ok` before create** (confirm-before-create; anti-accident; 25 s Enter cap). The code in the create response is shown on a **second** `pam_prompt` (#975; challenge Enter = rem-budget / #982); missing or out-of-range → UNAVAIL + cancel. See [`docs/INTERACTION-MODEL.md`](docs/INTERACTION-MODEL.md) |
 | `lab_http` | Allow `http://` URL | Docker entrypoint sets `true`; host sample default `false` |
 | `wait_timeout` | `/wait` client wait + create `ttlSeconds` (seconds) | Default **90**; clamped **15–90** (`EZKEY_MIN_TTL_SECONDS` / `EZKEY_MAX_WAIT_TIMEOUT`); aligned on applied TTL from create response (#895) |
 | `debug` | Extra filelog under `/var/log/ezkey-pam/` (`O_NOFOLLOW`, 0600) | Docker lab entrypoint sets `true`; sample conf default `false` (#818) |
@@ -412,14 +412,11 @@ Each slice should stay mergeable on its own:
   the first slice to sudo.
 - **Challenge (number matching).** Number matching counters MFA fatigue; it is **not**
   phishing-resistant — see [`docs/SECURITY_POSTURE.md`](../docs/SECURITY_POSTURE.md)
-  § Challenge-code direction (Decision #960). Default **`challenge_requested=true`** (#995): create
-  requests a code; response `authAttemptChallenge` is shown with `pam_prompt` before `/wait`.
-  Device must enter the same code. Set conf `false` to opt out of *connector-requested*
-  challenge (when the **enrollment** has `authAttemptChallengeRequired` the server still
-  shows a code; OR since `e5711d4d` / 2025-06-28 — no PAM min-server gate). Decision: Alex,
-  confirmed by Marc on 2026-10-22 — safer SSH default; connector owns it (refs #995).
-  Experimental / never released: no release note or rollback procedure. Case C (operator
-  “require a code” beyond conf/enrollment) → [#997](https://github.com/mgagp/ezkey/issues/997).
+  § Challenge-code direction (Decision #960). Since **2.2.21** (#1649, ADR-0021) every attempt
+  carries a code: the response `authAttemptChallenge` is shown with `pam_prompt` before `/wait`,
+  and the device must enter the same code. The `challenge_requested` conf key (#995) and the
+  enrollment flag `authAttemptChallengeRequired` are gone; there is no opt-out. Case C (#997,
+  operator "require a code") is moot for the same reason.
   `./scripts/test-challenge.sh` exercises the path.
 - **Observability.** Operator proof is Ezkey audit (`AUTH_ATTEMPT_*`) plus host `authpriv`. Do not
   add a metrics sidecar in the module.
@@ -660,7 +657,7 @@ Docker entrypoint maps compose ENV → conf write via `mktemp` under `/etc/secur
 #941 F1).** Canonical matrix:
 [`docs/INTERACTION-MODEL.md`](docs/INTERACTION-MODEL.md).
 
-Default **`challenge_requested=true`** (#995 — connector default):
+Every attempt carries a code (**2.2.21**, #1649; replaces the #995 connector default):
 
 1. **Pre-create** `pam_prompt(PAM_PROMPT_ECHO_ON)`:
    `SSH login for user <user>.` +
@@ -670,13 +667,12 @@ Default **`challenge_requested=true`** (#995 — connector default):
    defense (stays as-is per #995).
 2. Trimmed case-insensitive **`ok`** required. Empty / bare Enter / EOF →
    `UNAVAIL` with **zero** creates (D4 / S2 / S3).
-3. `POST /auth-attempts` with `challengeRequested=true` (unless conf opts out).
+3. `POST /auth-attempts` (no challenge flag: the server always issues a code).
 4. Valid challenge (0..99) in the response → **second** `PAM_PROMPT_ECHO_ON`
    with digits + `Approve on your phone, then press Enter:` (no second Type ok);
    after Enter, poll `/wait` until ACCEPTED / REJECTED / TTL. Challenge Enter
    has **no** 25 s cap — rem auth-budget only (#982 Patrick B1). Digits never in
-   authpriv (#750). Opt-out (`false`) with no enrollment-required code skips
-   the second prompt and goes straight to `/wait`.
+   authpriv (#750). Missing or out-of-range code → UNAVAIL + cancel.
 
 OpenSSH buffers bare `pam_info` / `PAM_TEXT_INFO` until the next prompt (Edgar
 F1) — hence a real prompt (now ECHO_ON). One authenticate call → at most one
@@ -707,11 +703,11 @@ until applied TTL (≤ 90 s). Arming SIGTERM during `pam_prompt` was declined
 Number matching (counters MFA fatigue; not phishing-resistant, see
 [`SECURITY_POSTURE`](../docs/SECURITY_POSTURE.md) Decision #960).
 
-1. Host `challenge_requested=true` **or** enrollment `authAttemptChallengeRequired`.
+1. Every attempt (#1649); no host or enrollment flag.
 2. Create returns `authAttemptChallenge` (default 2 digits).
 3. **Display rule (#975):** valid 0..99 in the response → show on the **second**
-   prompt, independent of host conf. Pre-2.2.12 dropped enrollment-required codes.
-4. Fail-closed when host requested and code missing/out-of-range → UNAVAIL + cancel.
+   prompt. Pre-2.2.12 dropped enrollment-required codes.
+4. Fail-closed when the code is missing or out of range → UNAVAIL + cancel.
 5. Device must submit matching `challengeResponse`; wrong digits → DENIED.
 6. Challenge value **not** in authpriv (#750).
 
@@ -720,8 +716,9 @@ Number matching (counters MFA fatigue; not phishing-resistant, see
 - Confirm-before-create (#975): Approve/`ok` visible with **creates==0**; after
   `ok`, exactly **1** create (`test-timeouts.sh`); D4 `ssh -T </dev/null` + bare
   Enter → UNAVAIL + **0 creates**.
-- Enrollment challenge (#975): stub `enrollment_challenge` + conf false → code
-  `42` on 2nd prompt; SUCCESS without digits in authpriv.
+- Removed key (#1649): a conf that still carries `challenge_requested` loads and
+  warns `conf_unknown_key` (`test/test_conf_harness.c`); the code is always shown on
+  the 2nd prompt, without digits in authpriv.
 - Delayed / >25 s Enter on pre-create (0 creates); challenge Enter@30s with
   already-approved → SUCCESS (B1); challenge Enter>88s → UNAVAIL + cancel=ok
   (B3 rem-budget) in `test-timeouts.sh` (#982).

@@ -333,7 +333,6 @@ public class EzkeyAppController {
                 responseProofToken, // Store the proof token (not signed)
                 devicePublicKeyB64,
                 devicePrivateKeyB64,
-                null,
                 "Device",
                 null,
                 integrationName,
@@ -589,7 +588,6 @@ public class EzkeyAppController {
                   rec.enrollmentProofToken(),
                   rec.devicePublicKey(),
                   rec.devicePrivateKey(),
-                  true, // authAttemptChallengeRequired
                   rec.deviceLabel(),
                   rec.createdAt(),
                   rec.integrationName(),
