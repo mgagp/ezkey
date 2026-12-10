@@ -1,11 +1,10 @@
-# SonarQube — local Mac evaluation
+# SonarQube — local Mac lane
 
-Local trial of SonarQube Community Build as a hygiene signal. Branch `local/sonarqube-eval`,
-worktree `~/w/ezkey-sonarqube`. No GitHub issue and no pull request until a keep-or-drop
-decision.
+SonarQube Community Build as a hygiene signal, run only on this Mac. Not CI, not a standing
+cadence, not a production server.
 
-Captured by Marc, 2026-12-10. This folder is the working note for the trial. It is not a
-product vision, an `I-*`, or a `TB-*`.
+Captured by Marc, 2026-12-10. This folder is the working note. It is not a product vision, an
+`I-*`, or a `TB-*`.
 
 ## Why this exists
 
@@ -14,37 +13,54 @@ curated-script shape: operational weight, rule overlap, and a poor fit for a one
 shortlist ([java evaluation](../../java-doctor-curated-evaluation-2026-07-11.md),
 [mobile evaluation](../../mobile-doctor-curated-evaluation-2026-07-11.md)).
 
-This trial asks a different question. Is an occasional, history-keeping SonarQube, run only
-from this Mac, worth the cost as a complement to the existing doctors — over days or weeks —
-before any decision to officialize it?
+Pass 1 (same day) showed a different, smaller use. On the Java production modules the default
+Sonar way profile returned 23 issues, not a flood. Five were reviewed. Two became small fixes
+(`java:S2789`, `java:S9427`). Three were accepted with no code change. The rescan left 11
+issues that had already been set aside, and no new actionable one. That is enough to keep the
+lane on the Mac. It is not enough to put SonarQube on CI or on a daily timer.
 
 ## Classification
 
-Hygiene evaluation, not a program. No `I-*`, no `TB-*`, no GitHub issue per finding.
+Hygiene, not a program. No `I-*`, no `TB-*`, no GitHub issue per finding, and no GitHub issue
+for the lane. The folder is the record. A pull request is how the note and the two fixes reach
+`main`.
 
-Root `AGENTS.md` stays untouched until a keep decision. A long-lived branch that edits it
-will conflict on every merge from `main`.
+Root `AGENTS.md` stays untouched. The hygiene index row is the pointer. A second copy in
+`AGENTS.md` would be the conflict magnet, and cold agents already find lanes from that index.
 
 ## How it runs
 
-**Docker Compose: SonarQube Community Build + PostgreSQL, loopback only.**
+**Docker Compose: SonarQube Community Build + PostgreSQL, loopback only.** The database is
+already Postgres. There is no embedded H2 to migrate away from.
 
 | Option | Verdict |
 | --- | --- |
 | Native install on macOS | Out. The server, its search process, and upgrades are the image's job. |
-| Embedded H2 | Out for this trial. Upstream limits H2 to a quick test. The value here is history across days and weeks (new code versus overall code, issue lifecycle). H2 is the option that drops that history on an upgrade or a bad shutdown. |
-| Postgres on the host, or the Ezkey stack database | Out. A second Postgres in the same Compose file is the whole extra step. It does not touch the Ezkey database. |
-| Docker Compose, Community image, Postgres 18, volumes, `127.0.0.1:9000` | **Chosen.** Solo lab volume. Not production: no HA, no off-machine exposure, no backup beyond the Docker volume. |
+| Embedded H2 | Out. Upstream limits H2 to a quick test. History across campaigns is the point. |
+| Postgres on the host, or the Ezkey stack database | Out. The Compose Postgres is the lab database. Moving it later is a `pg_dump` / `pg_restore` plus a JDBC URL change, and a solo Mac campaign does not need that. |
+| Docker Compose, Community image, Postgres 18, volumes, `127.0.0.1:9000` | **Kept.** Not production: no HA, no off-machine exposure, no backup beyond the Docker volume. |
 
-`./scripts/sonarqube-up.sh stop` frees RAM and keeps the volumes. The script never passes
-`-v` to Compose. Deleting the volumes ends the trial.
+The Postgres data lives in the Compose volume `ezkey-sonarqube_postgresql_data`.
+`./scripts/sonarqube-up.sh stop` frees RAM and keeps that volume, so a later campaign sees the
+same projects, acceptances, and history. The script never passes `-v`. Deleting the volume
+ends the history.
 
 The database password is the upstream example (`sonar` / `sonar`). It is reachable only from
 this Mac. It is not an Ezkey secret.
 
-Image pin: `sonarqube:26.12.0.136340-community` (Community Build current at trial start) and
-`postgres:18`, matching the upstream Compose example. Bump the pin on purpose, not by floating
-`latest` during the trial.
+Image pin: `sonarqube:26.12.0.136340-community` and `postgres:18`. Bump the pin on purpose, not
+by floating `latest`.
+
+## When it runs
+
+Stopped unless a campaign is in progress.
+
+- Between campaigns: `./scripts/sonarqube-up.sh stop`. Do not leave the server up.
+- At the start of a campaign: `./scripts/sonarqube-up.sh up`, then confirm
+  `http://127.0.0.1:9000/api/system/status` reports `UP` before scanning.
+- No launchd, no weekday timer. Pass 1 did not justify an unattended daily scan.
+- One campaign, one dated note in this folder. Merge `origin/main` into the work branch first
+  when the campaign should see current `main` (`./scripts/sonarqube-sync-main.sh`).
 
 ## What Community Build can analyze
 
@@ -52,7 +68,7 @@ Image pin: `sonarqube:26.12.0.136340-community` (Community Build current at tria
 | --- | --- | --- |
 | Java | Yes | **Pass 1.** Production modules only. |
 | JavaScript, TypeScript, CSS | Yes | Later, Admin UI, separate project key, only if pass 1 shows incremental signal. |
-| Kotlin | Yes | Later, Android, only if the Java trial is kept. |
+| Kotlin | Yes | Later, Android, only if a later pass still shows an incremental signal. |
 | Secrets, XML, Docker, Kubernetes, Terraform | Yes | Later, and narrow. Not pass 1. |
 | Swift | No. Developer edition. | Stay on SwiftLint / Periphery. |
 | C / C++ (PAM) | No. Developer edition. | Stay on `pam-doctor-curated`. |
@@ -76,9 +92,7 @@ not already surface:
 SonarQube is weak at whole-repository dead-file detection without coverage. Do not expect a
 Knip-style unused-file report from it.
 
-If after the first shortlist, and again after about two weeks of scans, the note is only a
-restatement of `java-doctor-curated`, drop the trial. Do not add SonarQube to CI to justify
-the server.
+Pass 1 already justified keeping the lane on the Mac: the shortlist was small, and two items were real fixes the doctors had not driven. A later campaign whose note only restates `java-doctor-curated` is a reason to stop the lane. Do not add SonarQube to CI to justify the server.
 
 ## Baseline
 
@@ -130,46 +144,23 @@ mobile, PAM. `ezkey-migration` is pulled in when a scanned module depends on it.
 
 Project key: `ezkey`.
 
-## Local cadence
+## Campaign shape
 
-Not installed yet.
-
-After pass 1 has been read and is worth repeating: a user launchd agent, weekdays, about
-07:17 America/New_York.
-
-The job merges `origin/main` (never rebase), starts Compose, scans, writes
-`logs/sonarqube/sonarqube.curated.md`, then stops the containers and keeps the volumes.
-
-If the merge conflicts, the job stops. It does not scan a conflicted tree.
-
-## Reintegrating main
+No timer.
 
 ```bash
 ./scripts/sonarqube-sync-main.sh
-```
-
-Fetches `origin/main` and merges it into `local/sonarqube-eval`. Refuses a dirty tree and
-refuses any other branch. This branch has no upstream, so a plain `git push` cannot target
-`main`.
-
-## Commands
-
-```bash
 ./scripts/sonarqube-up.sh up
-./scripts/sonarqube-bootstrap.sh
 ./scripts/sonarqube-scan.sh
 ./scripts/sonarqube-up.sh stop
 ```
 
-UI: <http://127.0.0.1:9000>
+`./scripts/sonarqube-sync-main.sh` fetches `origin/main` and merges it into `local/sonarqube-eval`. It refuses a dirty tree and refuses any other branch. No rebase, no push.
 
-Admin password and the analysis token are written under `logs/sonarqube/` (gitignored).
-They never go in the repo.
-
-## Handoff prompts
-
-A sub-session reviews one finding and does not patch unless this session already said to.
-End every handoff prompt with this instruction, so the result comes back as one block:
+Review what the scan added since the previous one. Promote a small lot. One finding at a time,
+in a fresh session when the read is long. End that session with a block that starts with
+`Retour SonarQube`: the rule, the recommended decision (`accept` / `fix` / `skip`), what changes
+in the code (or "nothing"), and the reason in one paragraph.
 
 ```text
 Termine par un bloc Markdown, prêt à copier-coller dans la session SonarQube,
@@ -178,12 +169,33 @@ recommandée (accept / fix / skip), ce qui change dans le code (ou « rien »),
 et le motif en un paragraphe. Pas d'autre conclusion après ce bloc.
 ```
 
+Record the disposition in a dated note copied from [`TEMPLATE.md`](TEMPLATE.md). Accept in the
+Sonar UI when the code stays. A fix lands in the same campaign, with the test that pins it.
+Then stop the server.
+
+## Commands
+
+```bash
+./scripts/sonarqube-up.sh up
+./scripts/sonarqube-bootstrap.sh
+./scripts/sonarqube-scan.sh
+./scripts/sonarqube-up.sh stop
+./scripts/sonarqube-up.sh status
+```
+
+`bootstrap` is once per volume: it replaces the default admin password and writes an analysis
+token under `logs/sonarqube/` (gitignored). A stopped server that keeps its volume does not
+need bootstrap again.
+
+UI, only while a campaign is running: <http://127.0.0.1:9000>
+
+## Handoff prompts
+
+See *Campaign shape*. The closing block is part of every sub-session prompt.
+
 ## Sequence
 
-1. Worktree, this note, Compose, scripts.
-2. Server up, bootstrap, first Java scan.
-3. Curated shortlist from the live API, written after the payload is real.
-4. One-finding review of a 3–6 lot.
-5. launchd only if that lot is worth a daily slot.
-6. Keep or drop. Officializing is a later change on `main`, including a root `AGENTS.md`
-   pointer. Not this branch's job.
+1. Compose and scripts on the Mac. Postgres volume kept across stops.
+2. A campaign starts the server, scans, reviews a small lot, writes a dated note, stops the server.
+3. Pass 1 is [`2026-12-10-pass-1.md`](2026-12-10-pass-1.md).
+4. A pull request carries this folder and the two fixes. No GitHub issue.
