@@ -67,7 +67,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>Creation uses the PostgreSQL SECURITY DEFINER function {@code create_monthly_partition}. The
  * application role needs EXECUTE, not CREATE TABLE. The function returns {@code true} when it
- * created the partition and {@code false} when it already existed.
+ * created the partition, {@code false} when it already existed, and SQL {@code NULL} when the
+ * attach was busy.
  *
  * <p>Each partition call runs in its own transaction. One failure does not stop the remaining
  * targets. Any failure records {@link ScheduledJobKey#PARTITION_CREATION} as FAILED and raises
@@ -80,11 +81,15 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Idempotent does not mean concurrency-safe: the function itself takes {@code
  * pg_advisory_xact_lock} and attaches a standalone table (#1656). {@code ATTACH PARTITION} still
  * locks referenced tables one at a time, so MFA bootstrap (enrollment, then admin) can cycle with
- * it. {@code lock_timeout} inside the function is 500ms, under PostgreSQL's default {@code
- * deadlock_timeout} of 1s, so that cycle is {@code 55P03} rather than {@code 40P01}. This service
- * retries {@code 55P03} up to {@value #LOCK_NOT_AVAILABLE_ATTEMPTS} attempts per target and pauses
- * between attempts with no transaction and no connection held. Skipping the pass on a lock-store
- * error would recreate the outage the lock is meant to protect.
+ * it. {@code lock_timeout} is the lesser of {@link #LOCK_TIMEOUT} and half the session {@code
+ * deadlock_timeout}, so that cycle is {@code lock_not_available} rather than {@code 40P01} even
+ * when the server sets {@code deadlock_timeout} below 1s. The function catches that error and
+ * returns SQL {@code NULL} (busy) so PostgreSQL does not log a cancelled statement. Each call also
+ * sets {@code SET LOCAL statement_timeout} to {@link #STATEMENT_TIMEOUT}, because {@code
+ * lock_timeout} bounds one wait and not the whole call. This service treats that NULL the same way
+ * it treats a raised {@code 55P03}: up to {@value #LOCK_NOT_AVAILABLE_ATTEMPTS} attempts per
+ * target, pausing between attempts with no transaction and no connection held. Skipping the pass on
+ * a lock-store error would recreate the outage the lock is meant to protect.
  *
  * <p><b>Configuration:</b>
  *
@@ -137,20 +142,27 @@ public class PartitionSchedulerService {
 
   /**
    * ShedLock ceiling on {@link #createNextMonthPartitions()} ({@code lockAtMostFor = "PT10M"}).
-   * Worst-case {@code 55P03} retries must stay under it.
+   * {@link #maxPartitionPass()} must stay under it.
    */
   static final Duration LOCK_AT_MOST = Duration.ofMinutes(10);
 
   /**
-   * PostgreSQL's default {@code deadlock_timeout}. Ezkey does not set it. {@link #LOCK_TIMEOUT}
-   * stays strictly under this value so a lock cycle is cancelled before the deadlock detector runs
-   * (#1656).
+   * {@code SET LOCAL statement_timeout} on every {@code create_monthly_partition} call. {@code
+   * lock_timeout} bounds one lock wait, not the call: one attach can wait more than once. This cap
+   * is what {@link #maxPartitionPass()} multiplies (#1656).
+   */
+  static final Duration STATEMENT_TIMEOUT = Duration.ofSeconds(5);
+
+  /**
+   * PostgreSQL's default {@code deadlock_timeout}. Ezkey does not set it on the server. The
+   * function reads the session value and keeps {@link #LOCK_TIMEOUT} strictly under it (#1656).
    */
   static final Duration DEADLOCK_TIMEOUT = Duration.ofSeconds(1);
 
   /**
-   * Same value as {@code set_config('lock_timeout', '500ms', true)} in V37. Strictly under {@link
-   * #DEADLOCK_TIMEOUT}.
+   * Ceiling for {@code lock_timeout} inside {@code create_monthly_partition}. V38 uses the lesser
+   * of this value and half the session {@code deadlock_timeout}. Same ceiling as the {@code 500ms}
+   * literal in V37. Strictly under {@link #DEADLOCK_TIMEOUT}.
    */
   static final Duration LOCK_TIMEOUT = Duration.ofMillis(500);
 
@@ -204,7 +216,7 @@ public class PartitionSchedulerService {
    * @param lockProvider ShedLock provider; absent only outside Admin API
    * @param clock clock that selects the current month; production supplies UTC. Bounds are not
    *     taken from this clock
-   * @param sleeper pause between {@code 55P03} attempts; production sleeps the calling thread
+   * @param sleeper pause between busy attempts; production sleeps the calling thread
    * @param monthsAhead future months beyond the current one
    * @param startupEnabled when false, the ready event does not create partitions
    */
@@ -332,7 +344,7 @@ public class PartitionSchedulerService {
     recordOutcome(false, failedScope, errorNames.get(0), fromLabel, toLabel, errorNames.size());
   }
 
-  private int createPartitionIfNotExists(
+  int createPartitionIfNotExists(
       String tableName,
       String partitionName,
       LocalDate startDate,
@@ -343,9 +355,17 @@ public class PartitionSchedulerService {
         Boolean created =
             partitionTransaction.execute(
                 _ -> invokeCreateFunction(tableName, partitionName, startDate, endDate));
+        // NULL is busy: V38 caught lock_not_available and returned NULL instead of raising,
+        // which is what keeps the cancellation out of the PostgreSQL log (#1656).
         if (created == null) {
-          errorNames.add("IllegalStateException");
-          logger.error("Partition function returned no result for {}", partitionName);
+          if (attempt < LOCK_NOT_AVAILABLE_ATTEMPTS) {
+            if (waitAndRetry(partitionName, "busy", attempt, errorNames)) {
+              continue;
+            }
+            return 1;
+          }
+          errorNames.add("busy");
+          logger.error("Partition {} still busy after {} attempts", partitionName, attempt);
           return 1;
         }
         if (created) {
@@ -356,17 +376,10 @@ public class PartitionSchedulerService {
         return 1;
       } catch (Exception ex) { // CHECKSTYLE IGNORE IllegalCatch
         if (isLockNotAvailable(ex) && attempt < LOCK_NOT_AVAILABLE_ATTEMPTS) {
-          logger.warn(
-              "Partition {} lock timeout ({}); retry {} of {}",
-              partitionName,
-              LOCK_NOT_AVAILABLE_SQL_STATE,
-              attempt,
-              LOCK_NOT_AVAILABLE_ATTEMPTS - 1);
-          if (!pauseBeforeRetry(attempt)) {
-            errorNames.add("InterruptedException");
-            return 1;
+          if (waitAndRetry(partitionName, LOCK_NOT_AVAILABLE_SQL_STATE, attempt, errorNames)) {
+            continue;
           }
-          continue;
+          return 1;
         }
         errorNames.add(safeErrorName(ex));
         logger.error(
@@ -379,6 +392,34 @@ public class PartitionSchedulerService {
       }
     }
     return 1;
+  }
+
+  /**
+   * Pauses outside the partition transaction, then tells the caller to try again.
+   *
+   * <p>{@code busy} is the NULL result from the function. {@code 55P03} is the same wait when the
+   * driver still sees a raised {@code lock_not_available}, which is the path left when the
+   * function's catch is absent (#1656).
+   *
+   * @param partitionName partition being created
+   * @param reason {@code busy} or {@value #LOCK_NOT_AVAILABLE_SQL_STATE}
+   * @param attempt 1-based attempt that just failed; below {@link #LOCK_NOT_AVAILABLE_ATTEMPTS}
+   * @param errorNames receives {@code InterruptedException} when the wait is interrupted
+   * @return {@code false} when the wait was interrupted and the caller must stop
+   */
+  private boolean waitAndRetry(
+      String partitionName, String reason, int attempt, List<String> errorNames) {
+    logger.warn(
+        "Partition {} busy ({}); retry {} of {}",
+        partitionName,
+        reason,
+        attempt,
+        LOCK_NOT_AVAILABLE_ATTEMPTS - 1);
+    if (!pauseBeforeRetry(attempt)) {
+      errorNames.add("InterruptedException");
+      return false;
+    }
+    return true;
   }
 
   private Boolean invokeCreateFunction(
@@ -394,6 +435,10 @@ public class PartitionSchedulerService {
             .setParameter("startDate", startDateTime)
             .setParameter("endDate", endDateTime)
             .getSingleResult();
+    // SQL NULL is busy. instanceof does not match null, so this has to return before that check.
+    if (result == null) {
+      return null;
+    }
     if (result instanceof Boolean created) {
       return created;
     }
@@ -518,30 +563,39 @@ public class PartitionSchedulerService {
   }
 
   /**
-   * Longest pause between attempts for one target, using the largest jitter on every wait.
+   * Longest single backoff, the pause after the last retryable failure at maximum jitter.
    *
-   * @return the sum of the pauses
+   * @return that pause
    */
-  static Duration maxRetryWaitPerTarget() {
-    Duration total = Duration.ZERO;
-    long maxJitter = RETRY_JITTER_MAX.toMillis() - 1;
-    for (int failed = 1; failed < LOCK_NOT_AVAILABLE_ATTEMPTS; failed++) {
-      total = total.plus(retryDelay(failed, maxJitter));
-    }
-    return total;
+  static Duration maxBackoff() {
+    return retryDelay(LOCK_NOT_AVAILABLE_ATTEMPTS - 1, RETRY_JITTER_MAX.toMillis() - 1);
   }
 
   /**
-   * Worst case for one horizon at {@link #MAX_MONTHS_AHEAD}: every target hits {@code lock_timeout}
-   * on every attempt, and every pause uses the maximum jitter. Stays under {@link #LOCK_AT_MOST}.
+   * Worst case for one horizon at {@link #MAX_MONTHS_AHEAD}: attempts × ({@link #STATEMENT_TIMEOUT}
+   * + {@link #maxBackoff()}) × every target (both tables, current month through the cap). Each call
+   * can run until {@code statement_timeout}, then pause. Stays under {@link #LOCK_AT_MOST}. {@code
+   * lock_timeout} alone is not this bound (#1656).
    *
    * @return the bound
    */
   static Duration maxPartitionPass() {
     int targets = (MAX_MONTHS_AHEAD + 1) * 2;
-    Duration oneTarget =
-        LOCK_TIMEOUT.multipliedBy(LOCK_NOT_AVAILABLE_ATTEMPTS).plus(maxRetryWaitPerTarget());
-    return oneTarget.multipliedBy(targets);
+    Duration perAttempt = STATEMENT_TIMEOUT.plus(maxBackoff());
+    return perAttempt.multipliedBy(LOCK_NOT_AVAILABLE_ATTEMPTS).multipliedBy(targets);
+  }
+
+  /**
+   * Literal passed to {@code SET LOCAL statement_timeout} in V38.
+   *
+   * @return the PostgreSQL interval, for example {@code 5s}
+   */
+  static String statementTimeoutLiteral() {
+    Duration oneSecond = Duration.ofSeconds(1);
+    if (STATEMENT_TIMEOUT.toNanos() % oneSecond.toNanos() == 0) {
+      return STATEMENT_TIMEOUT.dividedBy(oneSecond) + "s";
+    }
+    return STATEMENT_TIMEOUT.toMillis() + "ms";
   }
 
   /**

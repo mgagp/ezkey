@@ -260,7 +260,10 @@ High-volume tables `ezkey_audit_log` and `ezkey_auth_attempt` are **range-partit
   future months, at startup and daily. Partition bounds are a zone-less `LocalDateTime` and follow
   the JVM/JDBC session time zone. A failure is recorded as alert `PARTITION_CREATION_FAILED`.
   There is no DEFAULT partition. Idempotent does not mean concurrency-safe: the helper takes
-  `pg_advisory_xact_lock` and attaches a standalone table. `lock_timeout` is 500ms, under the 1s
-  `deadlock_timeout`, so an opposite lock order is `55P03` rather than `40P01` (#1656).
+  `pg_advisory_xact_lock` and attaches a standalone table.   `lock_timeout` is `least(500ms,
+  deadlock_timeout / 2)`, every call sets `SET LOCAL statement_timeout`, and a busy attach returns
+  NULL instead of raising `55P03` (#1656).
+  The accepted audit wait during an auth-attempt attach is in
+  `docs/DATABASE_PARTITIONING_IMPLEMENTATION.md`.
 
 Authoritative detail: `docs/DATABASE_PARTITIONING_IMPLEMENTATION.md` (§ Flyway greenfield patterns).

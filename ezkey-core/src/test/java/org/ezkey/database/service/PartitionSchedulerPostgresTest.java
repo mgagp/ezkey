@@ -304,15 +304,15 @@ class PartitionSchedulerPostgresTest {
   }
 
   @Test
-  @DisplayName(
-      "55P03 from the migrated function's lock_timeout is retried and the partition exists")
+  @DisplayName("a busy attach (NULL, not a logged 55P03) is retried and the partition exists")
   void lockTimeout55P03_retryCreatesPartition() throws Exception {
     applyMigratedFunction();
     String source = functionSource();
     assertThat(source).contains("pg_advisory_xact_lock");
     assertThat(source).contains("ATTACH PARTITION");
-    assertThat(source).contains("lock_timeout");
-    assertThat(source).contains(PartitionSchedulerService.lockTimeoutLiteral());
+    assertThat(source).contains("WHEN lock_not_available");
+    assertThat(source).contains("RETURN NULL");
+    assertThat(source).contains("LEAST(" + PartitionSchedulerService.LOCK_TIMEOUT.toMillis());
 
     CountDownLatch locked = new CountDownLatch(1);
     AtomicReference<Throwable> holderFailure = new AtomicReference<>();
@@ -369,12 +369,13 @@ class PartitionSchedulerPostgresTest {
     assertThat(partitionExists("ezkey_audit_log_2026_12_auth")).isTrue();
     assertThat(partitionExists("ezkey_audit_log_2026_12_integration")).isTrue();
     assertThat(jobRow().status()).isEqualTo("SUCCESS");
-    assertThat(postgres.getLogs()).contains("canceling statement due to lock timeout");
+    assertThat(postgres.getLogs()).doesNotContain("canceling statement due to lock timeout");
     assertThat(postgres.getLogs()).doesNotContain("deadlock detected");
+    assertThat(postgres.getLogs()).doesNotContain("40P01");
   }
 
   @Test
-  @DisplayName("55P03 on all three attempts leaves a persisted FAILED record and no partition")
+  @DisplayName("busy on all three attempts leaves a persisted FAILED record and no partition")
   void lockTimeout55P03_exhaustedAttempts_recordsFailure() throws Exception {
     applyMigratedFunction();
 
@@ -411,11 +412,12 @@ class PartitionSchedulerPostgresTest {
     assertThat(partitionExists("ezkey_audit_log_2026_12")).isFalse();
     JobRow job = jobRow();
     assertThat(job.status()).isEqualTo("FAILED");
-    assertThat(job.errorSummary()).isEqualTo("PSQLException");
+    assertThat(job.errorSummary()).isEqualTo("busy");
     assertThat(job.errorSummary()).doesNotContain(" ");
     assertThat(job.scope()).contains("failed=");
-    assertThat(postgres.getLogs()).contains("canceling statement due to lock timeout");
+    assertThat(postgres.getLogs()).doesNotContain("canceling statement due to lock timeout");
     assertThat(postgres.getLogs()).doesNotContain("deadlock detected");
+    assertThat(postgres.getLogs()).doesNotContain("40P01");
   }
 
   @Test
@@ -480,16 +482,16 @@ class PartitionSchedulerPostgresTest {
     assertThat(partitionExists(parent + "_integration")).isTrue();
   }
 
-  /** Installs {@code V37__partition_lock_timeout_under_deadlock_timeout.sql}, not the test copy. */
+  /** Installs {@code V38__partition_attach_busy_instead_of_lock_timeout.sql}, not the test copy. */
   private void applyMigratedFunction() throws IOException {
     String migration;
     try (InputStream in =
         PartitionSchedulerPostgresTest.class
             .getClassLoader()
             .getResourceAsStream(
-                "db/migration/V37__partition_lock_timeout_under_deadlock_timeout.sql")) {
+                "db/migration/V38__partition_attach_busy_instead_of_lock_timeout.sql")) {
       if (in == null) {
-        throw new IllegalStateException("missing V37 migration");
+        throw new IllegalStateException("missing V38 migration");
       }
       migration = new String(in.readAllBytes(), StandardCharsets.UTF_8);
     }
