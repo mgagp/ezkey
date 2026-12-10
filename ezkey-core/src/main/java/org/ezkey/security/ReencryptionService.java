@@ -261,9 +261,9 @@ public class ReencryptionService {
    */
   private void createBatchesUnderHeavyActionSlot() {
     if (!heavyActionGate.tryEnter(IntegrityHeavyCryptoGate.Holder.REENCRYPTION)) {
-      logger.info(
+      logger.warn(
           "Heavy-action slot busy; scheduled re-encryption skips batch creation this run"
-              + " (existing batches still processed)");
+              + " (existing batches still processed; the next run creates the missing ones)");
       return;
     }
     try {

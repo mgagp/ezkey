@@ -764,12 +764,18 @@ public class EncryptionKeyController {
     if (keyId != null) {
       details.custom("key_id", keyId);
     }
-    auditLogService.log(
-        AuditHelper.createAdminAudit(context, EventType.REENCRYPTION_STARTED, auditAction)
-            .eventStatus(EventStatus.SUCCESS)
-            .adminId(adminId)
-            .eventDetails(details.toJson())
-            .build());
+    try {
+      auditLogService.log(
+          AuditHelper.createAdminAudit(context, EventType.REENCRYPTION_STARTED, auditAction)
+              .eventStatus(EventStatus.SUCCESS)
+              .adminId(adminId)
+              .eventDetails(details.toJson())
+              .build());
+    } catch (RuntimeException e) { // CHECKSTYLE IGNORE IllegalCatch
+      // The run is already accepted and holds the slot: a failed audit write must not turn it
+      // into a 500 (the client would retry into a 409). Fail-open but observable.
+      logger.error("Audit of accepted manual re-encryption ({}) failed", kind, e);
+    }
     logger.info("Manual re-encryption ({}) accepted by adminId={}", kind, adminId);
     return ResponseEntity.status(HttpStatus.ACCEPTED)
         .body(new ReencryptionAcceptedResponse(keyId, acceptedMessage));
