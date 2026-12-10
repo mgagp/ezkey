@@ -80,7 +80,8 @@ The Monday **Admin UI advisory pulse** is the standing run of that reduction.
 Mobile refresh recipe: `yarn up -R <alert packages> --mode=update-lockfile`, then compare the
 release bundles line by line (Android and iOS). `package.json` must not move.
 2026-12-03: lockfile-only `ws` 7.5.13→7.5.14 (Dependabot alert 308, GHSA-37g9-w4hg-h9qr; parents already allow `^7` / `^7.5.10`; imported by Metro and the React Native dev middleware, absent from the Android and iOS release bundles).
-2026-12-08 (#1732): lockfile-only `tar` 7.5.22→7.5.24 (alert 322); both release bundles identical. The other `tar` alerts are in the waiting table below.
+2026-12-08 (#1732): lockfile-only `tar` 7.5.22→7.5.24 (alert 322); both release bundles identical.
+2026-12-10: lockfile-only `node-gyp` 11.5.0→13.2.0 (`tar` 7.5.24→8.1.7; `yarn up -R node-gyp --mode=update-lockfile`) and SDK `@openapitools/openapi-generator-cli` 2.44.0→2.44.1 (`glob` 14.0.4→14.0.9). Manifest ranges unchanged. Android and iOS release bundles byte-identical. Alert 335 (`glob` 7.2.3 via `license-checker`) stays in the waiting table.
 
 ### Check upstream before dismissing a vulnerability
 
@@ -103,12 +104,11 @@ upstream first. Bruno's default branch had already fixed or removed 12 of its 14
 release. ESLint and typescript-eslint had open PRs for `minimatch` 11, and the same override passed
 lint on the Admin UI. Dismissing would have hidden all of it.
 
-| Open alerts waiting on upstream (2026-12-08, #1732) | Closes when | Fallback date |
+| Open alerts waiting on upstream (2026-12-10) | Closes when | Fallback date |
 |---|---|---|
-| Mobile `tar` 7.5.24: 22 alerts (310–340), build tooling, absent from both release bundles | `node-gyp` 13.2.0 is published ([release PR](https://github.com/nodejs/node-gyp/pull/3387); `main` requires `tar` `^8.0.2`), then `yarn up -R node-gyp --mode=update-lockfile` (declared as `latest`) | **2026-12-31** |
 | Mobile `glob` (302, 337) | [jest#16530](https://github.com/jestjs/jest/pull/16530) and [test-exclude#79](https://github.com/istanbuljs/test-exclude/pull/79) are released. `glob` 7 under `test-exclude` 6 (also in the 337 range) additionally needs `babel-plugin-istanbul` 6 to leave | **2027-01-30** |
 | Mobile `minimatch` (306) | `typescript-estree` releases its `^11` range (on `main`) and tooling leaves `glob` 10 and 13 | **2027-01-30** |
-| SDK JS `glob` (301, 335) | `@openapitools/openapi-generator-cli` releases `glob` 14.0.8 (merged, [#1307](https://github.com/OpenAPITools/openapi-generator-cli/pull/1307)). 335 also covers `glob` 7 under `license-checker`, with no fix announced | **2027-01-30** |
+| SDK JS `glob` 7.2.3 (335), via `license-checker` | No fix announced | **2027-01-30** |
 | Bruno `glob`, `minimatch` (298, 304, 333), under `google-gax` 5 | A `@usebruno/cli` release takes `@google-cloud/secret-manager` past 6.x | **2027-01-29** |
 
 Bruno `csv-parse` (alert 23) left this table on 2026-12-08: dismissed `tolerable_risk` by maintainer decision (#1732), reassess by **2027-03-08**. The fix is a major, and Bruno CLI is test tooling that is not shipped.
@@ -122,6 +122,8 @@ Delete a row when its alert closes.
 
 Admin UI `minimatch` (GHSA-g3hv-75wg-m249, alerts 260 and 289) was removed on 2026-11-30: both alerts are fixed, so the override fallback for this Monday is moot (#1597).
 SDK JS `minimatch` (alert 336) was removed on 2026-12-07: the alert is fixed after #1688 (2026-12-06). Bruno `@faker-js/faker` (alert 16, patched in 10.5.0) and `uuid` (alert 1, patched in 11.1.1) were removed the same day: both are dismissed (reassess 2027-02-11).
+Mobile `tar` (alerts 310, 314–321, 323–332, 338–340) left this table on 2026-12-10: the mobile lockfile resolves `node-gyp` 13.2.0 and `tar` 8.1.7. Those alerts had been dismissed `not_used`; the lockfile fix supersedes that dismissal. They close when this lockfile is on main.
+SDK JS `glob` 14 (alert 301) left this table on 2026-12-10: `@openapitools/openapi-generator-cli` 2.44.1 resolves `glob` 14.0.9. Alert 335 stays.
 
 **Maven dependency graph:** Dependabot PR updates are separate from GitHub’s Insights dependency
 graph. Ezkey submits the full transitive Maven graph via
