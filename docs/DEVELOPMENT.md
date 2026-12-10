@@ -524,8 +524,10 @@ resolution succeeds. It is **not** part of `ci-gate`.
 [`.github/workflows/release.yml`](../.github/workflows/release.yml) runs on a pushed `v*` tag. It
 refuses a lightweight tag, a tag off `main`, a tag that differs from the POM `<revision>`, a commit
 without a green `ci-gate`, and a CHANGELOG section without Security fixes. Then it builds the four
-backend JARs from the tag, writes `SHA256SUMS` and opens a draft pre-release. The build job has
-`contents: read` and `checks: read`; only the draft job has `contents: write`. Runbook:
+backend JARs and their CycloneDX SBOMs from the tag, writes `SHA256SUMS`, attests every file (SLSA
+build provenance, #1220) and opens a draft pre-release. The build job has `contents: read` and
+`checks: read`; only the draft job, which runs no build code, has `contents: write`, `id-token:
+write` and `attestations: write`. Runbook:
 [`RELEASING.md`](../RELEASING.md) (#1211).
 
 **Vulnerability recheck (not a PR check):** workflow

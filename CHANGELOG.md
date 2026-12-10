@@ -24,6 +24,9 @@ line starts at `0.2.0`).
 - Runnable JARs for the database migration, the Admin API, the Auth API and the Integration API,
   with a guide to run them on an empty PostgreSQL database
   ([`docs/RUN_RELEASE_JARS.md`](docs/RUN_RELEASE_JARS.md)).
+- Signed release files: every JAR, SBOM and `SHA256SUMS` carries a GitHub build provenance
+  attestation (Sigstore keyless), checked with `gh attestation verify`; each JAR ships with a
+  CycloneDX SBOM ([#1220](https://github.com/mgagp/ezkey/issues/1220)).
 - Public build identity: `GET /api/v1/public/instance-info` returns `productVersion` and
   `gitShortSha` ([#1477](https://github.com/mgagp/ezkey/issues/1477)).
 - Every authentication attempt carries a challenge code, and the code typed on the phone selects
@@ -33,8 +36,7 @@ line starts at `0.2.0`).
 
 - No Admin UI: operate Ezkey through the APIs (then the CLI). The Admin UI arrives with the
   container images.
-- No container images, no packages on public registries, no signatures or SBOM yet
-  ([#1220](https://github.com/mgagp/ezkey/issues/1220)).
+- No container images and no packages on public registries yet.
 
 ### Security fixes
 
