@@ -70,6 +70,9 @@ GRANT SELECT, UPDATE ON TABLE ezkey_scheduled_job_last_run TO ezkey_admin;
 
 GRANT SELECT, INSERT, UPDATE ON TABLE ezkey_integrity_async_job TO ezkey_admin;
 
+-- Heavy-action lease (#790): cross-replica single slot; Admin API only
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE ezkey_heavy_action_lease TO ezkey_admin;
+
 -- ---------------------------------------------------------------------------
 -- ezkey_auth — device-facing Auth API
 -- ---------------------------------------------------------------------------

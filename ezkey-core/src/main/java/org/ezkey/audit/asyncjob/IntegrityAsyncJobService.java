@@ -138,6 +138,10 @@ public class IntegrityAsyncJobService {
    * Escape remains for TTL {@link IntegrityAsyncJobStatus#EXPIRED} and explicit {@link
    * IntegrityAsyncJobStatus#CANCELLED} only. History row is kept (not erased).
    *
+   * <p>In HA, a RUNNING row whose job a live peer replica runs (the heavy-action lease is held as
+   * {@code OPERATOR_JOB} by another node) is left alone (#790). This node first frees any lease its
+   * previous run left behind; a lease left by a crashed peer is stale after its TTL.
+   *
    * <p><b>Invariant:</b> INTERRUPTED is always written together with {@code abandonedAt} (and
    * {@code finishedAt}) here — never Escape-sticky, never blocking Start. V25 one-shot UPDATE
    * healed historical orphans; do not reintroduce a heal loop on read paths.
@@ -148,6 +152,7 @@ public class IntegrityAsyncJobService {
   @Order(ApplicationReadyStartupOrder.ADMIN_MFA_BOOTSTRAP + 1)
   @Transactional
   public void markInterruptedOnStartup(ApplicationReadyEvent event) {
+    heavyCryptoGate.releaseLeftoverLeaseOfThisNode();
     Optional<IntegrityAsyncJob> running =
         jobRepository.findBySlotKeyAndStatus(
             IntegrityAsyncJob.GLOBAL_SLOT_KEY, IntegrityAsyncJobStatus.RUNNING);
@@ -155,6 +160,14 @@ public class IntegrityAsyncJobService {
       return;
     }
     IntegrityAsyncJob job = running.get();
+    if (heavyCryptoGate.holder() == IntegrityHeavyCryptoGate.Holder.OPERATOR_JOB) {
+      // This node has just started and holds nothing: a live peer replica runs the job (#790).
+      logger.info(
+          "Integrity async job {} is RUNNING on a peer replica (live heavy-action lease); not"
+              + " interrupting it",
+          job.getJobId());
+      return;
+    }
     OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
     job.setStatus(IntegrityAsyncJobStatus.INTERRUPTED);
     job.setFinishedAt(now);

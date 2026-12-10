@@ -79,6 +79,7 @@ if [[ "${sql}" == *"has_table_privilege"* ]]; then
     "ezkey_admin|ezkey_integrity_async_job|SELECT"|\
     "ezkey_admin|ezkey_integrity_async_job|INSERT"|\
     "ezkey_admin|ezkey_integrity_async_job|UPDATE"|\
+    "ezkey_admin|ezkey_heavy_action_lease|DELETE"|\
     "ezkey_auth|ezkey_encryption_key|SELECT"|\
     "ezkey_auth|ezkey_keyset_blob|SELECT"|\
     "ezkey_integration|ezkey_encryption_key|SELECT"|\

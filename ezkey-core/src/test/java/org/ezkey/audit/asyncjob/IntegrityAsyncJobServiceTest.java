@@ -333,6 +333,21 @@ class IntegrityAsyncJobServiceTest {
   }
 
   @Test
+  void markInterruptedOnStartup_leavesPeerReplicaJobRunning() {
+    IntegrityAsyncJob running = runningJob();
+    when(jobRepository.findBySlotKeyAndStatus(
+            IntegrityAsyncJob.GLOBAL_SLOT_KEY, IntegrityAsyncJobStatus.RUNNING))
+        .thenReturn(Optional.of(running));
+    when(heavyCryptoGate.holder()).thenReturn(IntegrityHeavyCryptoGate.Holder.OPERATOR_JOB);
+
+    service.markInterruptedOnStartup(null);
+
+    verify(heavyCryptoGate).releaseLeftoverLeaseOfThisNode();
+    verify(jobRepository, never()).save(any());
+    assertEquals(IntegrityAsyncJobStatus.RUNNING, running.getStatus());
+  }
+
+  @Test
   void start_whenExpiredSticky_throwsBusy() {
     IntegrityAsyncJob expired = runningJob();
     expired.setStatus(IntegrityAsyncJobStatus.EXPIRED);

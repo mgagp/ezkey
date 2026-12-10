@@ -399,6 +399,12 @@ verify_grants_via_catalog() {
     ezkey_admin ezkey_integrity_async_job INSERT t
   assert_table_priv "admin can UPDATE ezkey_integrity_async_job" \
     ezkey_admin ezkey_integrity_async_job UPDATE t
+  assert_table_priv "admin can DELETE ezkey_heavy_action_lease" \
+    ezkey_admin ezkey_heavy_action_lease DELETE t
+  assert_table_priv "auth cannot SELECT ezkey_heavy_action_lease" \
+    ezkey_auth ezkey_heavy_action_lease SELECT f
+  assert_table_priv "integration cannot SELECT ezkey_heavy_action_lease" \
+    ezkey_integration ezkey_heavy_action_lease SELECT f
 
   assert_table_priv "auth can SELECT ezkey_encryption_key" \
     ezkey_auth ezkey_encryption_key SELECT t
@@ -532,6 +538,12 @@ verify_grants_via_role_login() {
     ezkey_admin ezkey_integrity_async_job INSERT t
   assert_table_priv "admin can UPDATE ezkey_integrity_async_job" \
     ezkey_admin ezkey_integrity_async_job UPDATE t
+  assert_table_priv "admin can DELETE ezkey_heavy_action_lease" \
+    ezkey_admin ezkey_heavy_action_lease DELETE t
+  assert_table_priv "auth cannot SELECT ezkey_heavy_action_lease" \
+    ezkey_auth ezkey_heavy_action_lease SELECT f
+  assert_table_priv "integration cannot SELECT ezkey_heavy_action_lease" \
+    ezkey_integration ezkey_heavy_action_lease SELECT f
 
   expect_ok "auth can SELECT ezkey_encryption_key" \
     run_psql ezkey_auth "${AUTH_PASS}" -c "SELECT 1 FROM ezkey_encryption_key LIMIT 0;"

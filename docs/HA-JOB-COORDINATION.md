@@ -71,6 +71,33 @@ ShedLock's "lock per execution" model means:
 
 ---
 
+## Heavy-action lease (#790)
+
+ShedLock coordinates **scheduled** jobs. Heavy **operator** actions (Integrity report GETs,
+seal-archive pre-verify, operator Integrity async jobs) and the nightly Integrity validation also
+need one slot across replicas: product principle *Heavy actions are asynchronous and exclusive*
+([`product-intent.md`](../product-docs/global/product-intent.md), umbrella #789).
+
+- **Store:** one-row table `ezkey_heavy_action_lease` (Flyway V39), read and written by
+  `HeavyActionLeaseStore` behind `IntegrityHeavyCryptoGate`. Acquisition is
+  `INSERT … ON CONFLICT (slot_key) DO NOTHING` in a short transaction of its own (ADR-0020), so the
+  first replica wins and the others get **409** `integrity-async-job-busy` with the holder read from
+  the row (`busyHolder`, also on `GET …/integrity/jobs/current`).
+- **Liveness:** the holder refreshes `heartbeat_at` every 20 s on a daemon thread of its own (the
+  Admin API runs one scheduler thread, which the nightly validation occupies). A lease without a
+  heartbeat for 2 min is stale and can be taken over. At startup a node frees the lease its previous
+  run left behind (matched on host name: replicas must have distinct host names) and does not mark a
+  RUNNING operator job INTERRUPTED when a peer holds the lease as `OPERATOR_JOB`.
+- **Fail-closed:** if the lease store errors, the heavy action is refused and the gate reports
+  busy; it never runs unguarded. A lease lost mid-action (heartbeats missing past the TTL) logs
+  WARN and the action completes: the overlap is observable and bounded.
+- **Nightly vs operator:** the nightly run takes its ShedLock (one node), then the lease; a busy
+  lease is a skip with the non-blocking retry of #745. No silent double work.
+- **Not under the lease:** audit-chain checkpoint creation (own short ShedLock; blocking it would
+  starve the heartbeat) and the lifecycle auto-seal (no `verifyChain`).
+- **Proof:** `HeavyActionLeasePostgresTest` (two and eight gates on one PostgreSQL stand for
+  replicas: one winner, holder visible to peers, stale takeover, heartbeat, fail-closed).
+
 ## Architecture with ShedLock
 
 ```
