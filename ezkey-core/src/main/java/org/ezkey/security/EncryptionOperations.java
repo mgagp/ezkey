@@ -47,14 +47,16 @@ public interface EncryptionOperations {
   String encrypt(String plaintext);
 
   /**
-   * Decrypts a stored encrypted value.
+   * Decrypts a stored value.
    *
-   * <p>Callers that must refuse plaintext-at-rest go through {@link AtRestEncryptionAccess}, which
-   * checks {@link #isEncrypted(String)} first.
+   * <p>A value without the encrypted format is returned unchanged: this method checks the format,
+   * not the at-rest policy. Callers reading a protected column go through {@link
+   * AtRestEncryptionAccess}, which refuses such a value (#942).
    *
-   * @param encryptedValue encrypted value
-   * @return decrypted plaintext
-   * @throws IllegalStateException when runtime encryption is unavailable or decryption fails
+   * @param encryptedValue stored value
+   * @return decrypted plaintext, or the value unchanged when it is not in the encrypted format
+   * @throws IllegalStateException when runtime encryption is unavailable or an encrypted value
+   *     cannot be decrypted
    */
   String decrypt(String encryptedValue);
 

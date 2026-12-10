@@ -15,8 +15,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 /**
- * Reversible fake cipher for {@code ezkey-core} tests that persist or read encrypted entity fields
- * without the Tink module.
+ * Reversible fake cipher for {@code ezkey-integration-api} tests that persist or read encrypted
+ * entity fields without the Tink module.
  *
  * <p>At-rest encryption is always on (#942): with no {@link EncryptionOperations} wired, the entity
  * listener refuses to flush and entity getters refuse to read. Tests install this fixture with

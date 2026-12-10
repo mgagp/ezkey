@@ -326,8 +326,8 @@ public class ApiKey implements Reencryptable {
    * Sets the BCrypt hash of the secret key in plaintext.
    *
    * <p>Stores the value in both the transient field and the persisted column. {@link
-   * EncryptionEntityListener} overwrites the persisted column with an encrypted value before flush
-   * when encryption is available.
+   * EncryptionEntityListener} overwrites the persisted column with an encrypted value before flush,
+   * or fails the flush (#942).
    *
    * @param secretKeyHash the BCrypt hash of the secret key
    */

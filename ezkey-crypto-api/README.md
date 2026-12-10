@@ -310,7 +310,9 @@ failure. A restart is **not** required for blob-sync recovery (unlike the former
 
 - Docker / orchestration: `GET http://localhost:9091/actuator/health/liveness` (stays UP for
   keypair/sign even if encryption is not ready).
-- Encryption readiness: `GET http://localhost:9091/actuator/health/encryption` (`tinkEncryption`).
+- Encryption readiness: `GET http://localhost:9091/actuator/health/encryption` (`tinkEncryption`;
+  details `initialized`, `keysetReloadDegraded`, `status`. The `enabled` / `required` details are
+  gone since #942: encryption has no off-switch).
 - See [CONFIGURATION.md](CONFIGURATION.md) § Split health.
 
 ### Decryption capabilities
