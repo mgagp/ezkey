@@ -1,0 +1,35 @@
+appId: org.ezkey.mobile
+---
+## #1185: the "Can't scan?" paste field is a product path, visible in a RELEASE build (no F2a).
+## Home → wizard → asserts the paste field, then pastes malformed text and expects the
+## "Invalid enrollment code" alert (fail closed, no bind). The happy path (paste a real code from
+## the Admin UI, see the server, enroll) is the manual device walk in the #1185 PR.
+## Preconditions: release build installed (applicationId org.ezkey.mobile), English UI.
+- launchApp:
+    clearState: false
+    stopApp: false
+- runFlow:
+    when:
+      visible:
+        id: "ezkey.e2e.home.root"
+    commands:
+      - runFlow: ../subflows/open_enrollment_wizard.yaml
+- extendedWaitUntil:
+    visible:
+      id: "ezkey.e2e.enrollmentWizard.pasteCodeInput"
+    timeout: 30000
+- assertNotVisible:
+    id: "ezkey.e2e.enrollmentWizard.controlledBypassSeedInput"
+- tapOn:
+    id: "ezkey.e2e.enrollmentWizard.pasteCodeInput"
+- inputText: "not an enrollment code"
+- hideKeyboard
+- tapOn:
+    id: "ezkey.e2e.enrollmentWizard.pasteCodeSubmit"
+- extendedWaitUntil:
+    visible:
+      text: "Invalid enrollment code"
+    timeout: 10000
+- tapOn: "OK"
+- assertVisible:
+    id: "ezkey.e2e.enrollmentWizard.pasteCodeInput"

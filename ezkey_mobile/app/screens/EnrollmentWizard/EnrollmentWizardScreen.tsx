@@ -171,6 +171,8 @@ export const EnrollmentWizardScreen: React.FC<Props> = ({navigation}) => {
     controlledBypassAvailable,
     controlledBypassUsed,
     controlledBypassSeedInput,
+    pastedCode,
+    isBinding,
     serverHost,
     primaryLabel,
     secondaryLabel,
@@ -185,8 +187,12 @@ export const EnrollmentWizardScreen: React.FC<Props> = ({navigation}) => {
     handleQrScanned,
     setControlledBypassSeedInput,
     handleControlledBypass,
+    setPastedCode,
+    handlePastedCode,
     handleScannerDismiss,
   } = useEnrollmentWizard(navigation.popToTop);
+
+  const pasteDisabled = isBinding || !pastedCode.trim();
 
   useAccessibilityAnnouncement(bindError ?? cameraError);
   useAccessibilityAnnouncement(challengeError);
@@ -248,6 +254,44 @@ export const EnrollmentWizardScreen: React.FC<Props> = ({navigation}) => {
                     <Text style={styles.errorBannerText}>{bindError ?? cameraError}</Text>
                   </View>
                 ) : null}
+                <View style={styles.pasteContainer}>
+                  <Text style={styles.pasteLabel}>{t('enrollmentWizard.pasteCodeLabel')}</Text>
+                  {/* System paste only: no clipboard library, no programmatic read (#1185). */}
+                  <TextInput
+                    testID="ezkey.e2e.enrollmentWizard.pasteCodeInput"
+                    value={pastedCode}
+                    onChangeText={setPastedCode}
+                    placeholder={t('enrollmentWizard.pasteCodePlaceholder')}
+                    placeholderTextColor={colors.textSubtle}
+                    accessibilityLabel={t('enrollmentWizard.pasteCodeInput')}
+                    accessibilityHint={t('enrollmentWizard.pasteCodeHint')}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="off"
+                    importantForAutofill="no"
+                    spellCheck={false}
+                    textContentType="none"
+                    editable={!isBinding}
+                    returnKeyType="go"
+                    onSubmitEditing={handlePastedCode}
+                    style={styles.pasteInput}
+                  />
+                  <TouchableOpacity
+                    testID="ezkey.e2e.enrollmentWizard.pasteCodeSubmit"
+                    style={[
+                      styles.pasteButton,
+                      pasteDisabled ? styles.disabledButton : undefined,
+                    ]}
+                    onPress={handlePastedCode}
+                    disabled={pasteDisabled}
+                    accessibilityRole="button"
+                    accessibilityState={{disabled: pasteDisabled}}>
+                    <Text style={styles.pasteButtonLabel}>
+                      {t('enrollmentWizard.pasteCodeAction')}
+                    </Text>
+                  </TouchableOpacity>
+                  <Text style={styles.pasteHint}>{t('enrollmentWizard.pasteCodeHint')}</Text>
+                </View>
                 {controlledBypassAvailable ? (
                   <View style={styles.bypassContainer}>
                     <TextInput
@@ -416,6 +460,46 @@ const useStyles = createThemedStyles(colors => ({
     color: colors.textSecondary,
     marginTop: 8,
     marginBottom: 24,
+  },
+  pasteContainer: {
+    marginTop: 16,
+    gap: 8,
+  },
+  pasteLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  pasteInput: {
+    backgroundColor: colors.surface,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.borderControl,
+    color: colors.textPrimary,
+    fontSize: 13,
+    minHeight: 48,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  pasteButton: {
+    borderWidth: 1,
+    borderColor: colors.borderControl,
+    borderRadius: 10,
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    alignSelf: 'flex-start',
+    backgroundColor: colors.surface,
+  },
+  pasteButtonLabel: {
+    color: colors.primaryLight,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  pasteHint: {
+    color: colors.textSubtle,
+    fontSize: 12,
+    lineHeight: 18,
   },
   bypassContainer: {
     marginTop: 8,

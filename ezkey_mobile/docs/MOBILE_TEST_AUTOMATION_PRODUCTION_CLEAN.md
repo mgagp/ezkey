@@ -32,6 +32,7 @@ Related: GitHub [#254](https://github.com/mgagp/ezkey/issues/254) (F2a), `TB-202
 | Stable `testID` / accessibility ids (`ezkey.e2e.*`) | Needed for automation; not a product shortcut |
 | Maestro YAML, reports, host scripts under `maestro/` / `scripts/` | Not shipped inside the APK |
 | Doctor / Semgrep / Detekt tooling | Dev workstation only |
+| "Can't scan?" paste field on the Enrollment Wizard (`ezkey.e2e.enrollmentWizard.pasteCode*`) | Product path, not a harness (#1185): the user pastes the enrollment code the Admin UI shows. Same parse, bind and trust checks as the camera; redacted logging only. F2a below stays the separate debug harness with its build-time payload |
 
 ## What must never be active in release
 

@@ -190,7 +190,7 @@ Must state clearly:
 
 1. **Android 17+** required since #1744 (was 12+; iPhone excluded for this cohort).
 2. Join the Play **closed test** (Google account + opt-in link); **never opt out**.
-3. Enrollment: **camera scan of the QR from a second screen** (release builds have no manual entry).
+3. Enrollment: **camera scan of the QR from a second screen**; a tester who cannot scan pastes the enrollment code copied in the Admin UI (#1185, from the mobile build after vc10).
 4. Bookmark `demo-acme/t/{code}` (host retired, #1430); Sign in with username only.
 5. Within **120 seconds** after Sign in, **open the Ezkey app** and consume the pending request.
 6. Do **3–4 actions** across sessions (e.g. approve, deny, challenge match) so engagement is real.

@@ -31,7 +31,7 @@ flowchart LR
 
 - **Primary actor.** End user.
 - **Purpose.** Bind and verify an enrollment through a QR-first flow with manual fallback.
-- **Primary actions.** Scan QR, manually enter credentials, enter challenge, confirm bind.
+- **Primary actions.** Scan QR, or paste the enrollment code copied from the Admin UI (#1185), enter challenge, confirm bind.
 - **Displayed data.** Integration name and description from the bind response, challenge prompt.
 - **Related workflow.** [`functional-flows.md#w-mob-enrollment-wizard`](functional-flows.md#w-mob-enrollment-wizard).
 
@@ -68,7 +68,7 @@ Not a separate screen: Enrollment Detail shows it as the latest response.
 
 ## Wireflow Patterns
 
-- **QR-first with manual fallback.** Enrollment always offers a scan affordance; manual entry is reachable from the same flow.
+- **QR-first with manual fallback.** Enrollment always offers a scan affordance; pasting the enrollment code (the same text as the QR) is reachable on the same screen in every build (#1185).
 - **Explicit pending check.** The user must tap to check; no automatic surface of authentication requests.
 - **Integration-signed outcome.** The latest response never claims success without a verified integration signature.
 - **Code before the pull.** The code is typed once, on Enrollment Detail; it selects the request.

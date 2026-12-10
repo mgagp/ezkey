@@ -580,3 +580,169 @@ describe('handlePrimary — verify', () => {
     expect(mockPopToTop).toHaveBeenCalledTimes(1);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Paste the enrollment code (#1185)
+// ---------------------------------------------------------------------------
+
+describe('handlePastedCode (#1185)', () => {
+  const PASTED =
+    '{"enrollmentProofToken":"pasted-secret-0123456789","authUrl":"https://auth.example.com"}';
+
+  function stubBindSuccess() {
+    mockParseQrPayload.mockReturnValue({
+      enrollmentProofToken: 'pasted-secret-0123456789',
+      authUrl: 'https://auth.example.com',
+    });
+    mockEnrollmentsApi.bind.mockResolvedValue({
+      enrollmentId: 1,
+      enrollmentProofToken: 'pasted-secret-0123456789',
+      integrationPublicKey: 'pubkey',
+      integrationKeyAlgorithm: 'ed25519',
+      integrationName: 'Acme',
+      isSystemIntegration: false,
+      enrollmentBindPayloadSignedByIntegration: 'bind-sig',
+    });
+    mockBuildBindPayload.mockReturnValue('bind-payload');
+    mockAlgoError.mockReturnValue(null);
+    mockCryptoService.verify.mockResolvedValue(true);
+    mockResolveEnrollmentAuthUrl.mockReturnValue('https://auth.example.com');
+  }
+
+  it('binds through the same pipeline as the camera and clears the field', async () => {
+    stubBindSuccess();
+    const {result} = renderHook();
+
+    act(() => {
+      result.current.setPastedCode(`  ${PASTED}\n`);
+    });
+    await act(async () => {
+      result.current.handlePastedCode();
+    });
+
+    expect(mockParseQrPayload).toHaveBeenCalledWith(PASTED);
+    expect(mockEnrollmentsApi.bind).toHaveBeenCalledWith(
+      {enrollmentProofToken: 'pasted-secret-0123456789'},
+      'https://auth.example.com',
+    );
+    expect(result.current.hasDraft).toBe(true);
+    expect(result.current.pastedCode).toBe('');
+    expect(result.current.serverHost).toBe('auth.example.com');
+    expect(result.current.controlledBypassUsed).toBe(false);
+  });
+
+  it('asks for the code and does not parse when the field is empty', async () => {
+    const {result} = renderHook();
+
+    act(() => {
+      result.current.setPastedCode('   ');
+    });
+    await act(async () => {
+      result.current.handlePastedCode();
+    });
+
+    expect(mockParseQrPayload).not.toHaveBeenCalled();
+    expect(mockEnrollmentsApi.bind).not.toHaveBeenCalled();
+    expect(result.current.bindError).toBe('Paste the enrollment code first.');
+  });
+
+  it('refuses malformed text with the paste wording and never binds (fail closed)', async () => {
+    mockParseQrPayload.mockImplementation(() => {
+      throw new Error('Unsupported QR format');
+    });
+    const {result} = renderHook();
+
+    act(() => {
+      result.current.setPastedCode('not a code');
+    });
+    await act(async () => {
+      result.current.handlePastedCode();
+    });
+
+    expect(alertSpy).toHaveBeenCalledWith(
+      'Invalid enrollment code',
+      expect.stringContaining('The pasted text is not a valid Ezkey enrollment code.'),
+    );
+    expect(alertSpy.mock.calls[0][1]).not.toContain('QR');
+    expect(mockEnrollmentsApi.bind).not.toHaveBeenCalled();
+    expect(result.current.hasDraft).toBe(false);
+    expect(result.current.pastedCode).toBe('');
+  });
+
+  it('refuses a rejected authUrl with the existing error', async () => {
+    mockParseQrPayload.mockImplementation(() => {
+      throw new Error('Invalid Auth API URL in QR payload.');
+    });
+    const {result} = renderHook();
+
+    act(() => {
+      result.current.setPastedCode('{"enrollmentProofToken":"t","authUrl":"http://evil"}');
+    });
+    await act(async () => {
+      result.current.handlePastedCode();
+    });
+
+    expect(alertSpy).toHaveBeenCalledWith(
+      'Invalid enrollment code',
+      expect.stringContaining('The server address in this code is not allowed.'),
+    );
+    expect(mockEnrollmentsApi.bind).not.toHaveBeenCalled();
+  });
+
+  it('sends one bind when the code is submitted twice before a re-render', async () => {
+    stubBindSuccess();
+    let resolveBind: (value: unknown) => void = () => {};
+    mockEnrollmentsApi.bind.mockImplementation(
+      () => new Promise(resolve => (resolveBind = resolve)) as never,
+    );
+    const {result} = renderHook();
+    act(() => {
+      result.current.setPastedCode(PASTED);
+    });
+
+    await act(async () => {
+      const submit = result.current.handlePastedCode;
+      submit();
+      submit();
+    });
+    expect(mockEnrollmentsApi.bind).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveBind({
+        enrollmentId: 1,
+        enrollmentProofToken: 'pasted-secret-0123456789',
+        integrationPublicKey: 'pubkey',
+        integrationKeyAlgorithm: 'ed25519',
+        integrationName: 'Acme',
+        isSystemIntegration: false,
+        enrollmentBindPayloadSignedByIntegration: 'bind-sig',
+      });
+    });
+    expect(result.current.hasDraft).toBe(true);
+  });
+
+  it('never logs the pasted code in clear (MOB-004)', async () => {
+    stubBindSuccess();
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const {result} = renderHook();
+      act(() => {
+        result.current.setPastedCode(PASTED);
+      });
+      await act(async () => {
+        result.current.handlePastedCode();
+      });
+
+      const logged = [...logSpy.mock.calls, ...warnSpy.mock.calls]
+        .flat()
+        .map(arg => String(arg))
+        .join('\n');
+      expect(logged).toContain('"source":"paste"');
+      expect(logged).not.toContain('pasted-secret-0123456789');
+    } finally {
+      logSpy.mockRestore();
+      warnSpy.mockRestore();
+    }
+  });
+});
