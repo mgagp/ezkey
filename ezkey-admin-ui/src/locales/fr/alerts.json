@@ -104,6 +104,19 @@
     "partitionCreation": {
       "summary": "Mois : {{from}} à {{to}} · Tables non créées : {{failedTargets}} · Erreur : {{error}}",
       "guidance": "Ezkey n'a pas pu créer d'avance les tables mensuelles qui reçoivent les tentatives d'authentification et le journal d'audit ({{from}} à {{to}}). Ezkey réessaie au démarrage de l'Admin API et chaque jour, et ferme automatiquement cette alerte après la prochaine exécution réussie. Si elle reste ouverte, consultez les journaux de l'Admin API et la permission de la base de données sur create_monthly_partition. Agissez avant le début du premier mois sans table : à partir de là, les nouvelles connexions échoueront et les événements d'audit de la période ne seront pas enregistrés."
+    },
+    "auditWriteFailed": {
+      "summary": "Dernière entrée perdue : {{eventType}} · Cause : {{error}} · Perdues depuis le signalement précédent : {{absorbed}}",
+      "meaning": "Une opération a abouti, mais son entrée d'audit n'a pas été enregistrée. Ezkey laisse l'opération continuer (fail-open) et lève cette alerte à la place. Les contrôles d'intégrité ne voient pas une entrée manquante : ils ne couvrent que les entrées enregistrées.",
+      "stepsHeading": "Que faire",
+      "steps": {
+        "logs": "Dans les logs des API, cherchez les lignes « Audit entry lost (fail-open) » entre la première et la dernière occurrence ci-dessus. Chaque ligne est une entrée perdue et donne le type d'événement et le SQLSTATE.",
+        "cause": "Corrigez la cause indiquée par le SQLSTATE. 42501 : le rôle de base de données a perdu un droit sur ezkey_audit_log ; réappliquez les droits (scripts/db/apply-grants.sh). 23514 : aucune table mensuelle pour cette date ; voyez l'alerte « Création des partitions mensuelles en échec ». 08xxx ou un délai de connexion dépassé : la base ou son pool de connexions était indisponible. Tout autre code : gardez la ligne de log et ouvrez une issue.",
+        "verify": "Vérifiez que de nouveaux événements apparaissent de nouveau dans le journal d'audit après la correction.",
+        "resolve": "Marquez cette alerte comme résolue, avec une note qui donne la cause, la correction et le nombre d'entrées perdues. Si des entrées sont encore perdues, une nouvelle alerte s'ouvre en moins d'une minute."
+      },
+      "openAuditLogs": "Ouvrir le journal d'audit",
+      "notePlaceholder": "Exemple : droits rétablis sur ezkey_audit_log ; 12 entrées perdues entre 14 h 02 et 14 h 20."
     }
   },
   "reconcileDialog": {

@@ -148,6 +148,60 @@ function isPartitionCreationPayload(value: unknown): value is PartitionCreationP
   return typeof record.from === 'string' && typeof record.to === 'string';
 }
 
+interface AuditWriteFailedPayload {
+  eventType?: string;
+  error?: string;
+  absorbed?: number;
+}
+
+function isAuditWriteFailedPayload(value: unknown): value is AuditWriteFailedPayload {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const record = value as AuditWriteFailedPayload;
+  return typeof record.eventType === 'string' && typeof record.error === 'string';
+}
+
+/** What happened and the guided correction for AUDIT_WRITE_FAILED (#1581). */
+function AuditWriteFailedPayloadView({ payload }: { payload: AuditWriteFailedPayload }) {
+  const { t } = useTranslation(['alerts']);
+  const steps = ['logs', 'cause', 'verify', 'resolve'] as const;
+  return (
+    <div className="space-y-3" data-testid="audit-write-failed-view">
+      <p className="text-sm font-medium text-fg">
+        {t('alerts:detail.auditWriteFailed.summary', {
+          eventType: payload.eventType,
+          error: payload.error,
+          absorbed: payload.absorbed ?? '—',
+        })}
+      </p>
+      <p className="text-sm text-fg">{t('alerts:detail.auditWriteFailed.meaning')}</p>
+      <p className="text-xs font-bold uppercase tracking-wider text-fg-muted">
+        {t('alerts:detail.auditWriteFailed.stepsHeading')}
+      </p>
+      <ol className="list-decimal pl-5 space-y-2 text-sm text-fg">
+        {steps.map((step) => (
+          <li key={step}>
+            {t(`alerts:detail.auditWriteFailed.steps.${step}`)}
+            {step === 'verify' && (
+              <>
+                {' '}
+                <Link
+                  to="/audit-logs"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-accent hover:underline"
+                >
+                  {t('alerts:detail.auditWriteFailed.openAuditLogs')}
+                  <ExternalLink className="size-3" />
+                </Link>
+              </>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 function PartitionCreationPayloadView({ payload }: { payload: PartitionCreationPayload }) {
   const { t } = useTranslation(['alerts']);
   return (
@@ -551,6 +605,9 @@ export default function AlertDetailPage() {
   const isIntegrityRuptureAlert = alert?.alertType === 'AUDIT_INTEGRITY_RUPTURE';
   const isPartitionAlert = alert?.alertType === 'PARTITION_CREATION_FAILED';
   const partitionPayload = isPartitionCreationPayload(parsedPayload) ? parsedPayload : null;
+  const isAuditWriteFailedAlert = alert?.alertType === 'AUDIT_WRITE_FAILED';
+  const auditWriteFailedPayload =
+    isAuditWriteFailedAlert && isAuditWriteFailedPayload(parsedPayload) ? parsedPayload : null;
 
   const rupturePayload = useMemo(() => {
     if (!isIntegrityRuptureAlert || !isAuditIntegrityRupturePayload(parsedPayload)) {
@@ -739,7 +796,11 @@ export default function AlertDetailPage() {
                       onChange={(e) => setManualResolveNote(e.target.value)}
                       maxLength={500}
                       rows={3}
-                      placeholder={t('alerts:detail.manualResolveNotePlaceholder')}
+                      placeholder={
+                        isAuditWriteFailedAlert
+                          ? t('alerts:detail.auditWriteFailed.notePlaceholder')
+                          : t('alerts:detail.manualResolveNotePlaceholder')
+                      }
                     />
                     <p className="text-xs text-fg-muted">
                       {t('alerts:detail.manualResolveNoteHint')}
@@ -760,7 +821,7 @@ export default function AlertDetailPage() {
           <Card>
             <CardHeader>
               <CardTitle>
-                {isPartitionAlert
+                {isPartitionAlert || auditWriteFailedPayload
                   ? t('alerts:detail.cardWhatHappened')
                   : t('alerts:detail.cardPayload')}
               </CardTitle>
@@ -786,10 +847,14 @@ export default function AlertDetailPage() {
               {alert.payload && isPartitionAlert && partitionPayload && (
                 <PartitionCreationPayloadView payload={partitionPayload} />
               )}
+              {alert.payload && auditWriteFailedPayload && (
+                <AuditWriteFailedPayloadView payload={auditWriteFailedPayload} />
+              )}
               {alert.payload
                 && (!isGapAlert || !isAuditChainGapPayload(parsedPayload))
                 && (!isIntegrityRuptureAlert || !isAuditIntegrityRupturePayload(parsedPayload))
-                && !(isPartitionAlert && partitionPayload) && (
+                && !(isPartitionAlert && partitionPayload)
+                && !auditWriteFailedPayload && (
                 <div className="border-2 border-fg/10 bg-bg p-3 overflow-x-auto">
                   <pre className="text-xs font-mono whitespace-pre-wrap break-all">
                     {alert.payload}
