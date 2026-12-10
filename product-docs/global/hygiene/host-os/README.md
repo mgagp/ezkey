@@ -133,9 +133,13 @@ Apply is not the weekly check. Fred's check only reports. Edgar runs this window
 3. **Marc go.**
 4. Create Lightsail instance snapshot (AWS CLI profile `ezkey-lightsail`, region `ca-central-1`),
    name e.g. `pre-al-<target>-YYYYMMDD-HHMM`. Wait until snapshot state is available.
+   (`scripts/lightsail/window/g1-snapshot.sh` names app-window snapshots `pre-<git-sha>-…`;
+   for H1 use the same `aws lightsail` create/wait calls with the `pre-al-…` name.)
 5. Confirm Docker stack healthy (`docker ps` via the check script).
 
 ### Apply (Edgar, rootbeer)
+
+There is no `u1-upgrade.sh`; run the command below directly.
 
 ```bash
 # Pin the dated release from the check. Never `latest`. Never plain `dnf update`
