@@ -596,11 +596,16 @@ schedule, `workflow_dispatch` and any change to the CodeQL setup analyze every l
 
 ### Dependency alerts
 
-Dependabot alerts are triaged by what ships. Before dismissing or accepting a third-party
-vulnerability, check upstream, because the fix may already be on its way: see
+Dependabot alerts are triaged by what ships. The inventory of open and dismissed groups,
+deadlines and upstream triggers is
+[`vulnerability-register.yaml`](../product-docs/global/hygiene/vulnerability-register.yaml).
+Before dismissing or accepting a third-party vulnerability, check upstream, because the
+fix may already be on its way: see
 [`hygiene/dependabot/README.md`](../product-docs/global/hygiene/dependabot/README.md)
-§ *Check upstream before dismissing a vulnerability*. Transitive overrides, the dev-tooling
-row above, and the dismissal line follow § *Transitive dependency overrides*.
+§ *Check upstream before dismissing a vulnerability*. A dismissal is blocked when that
+group's trigger is already realized. Transitive overrides, the dev-tooling row above, and
+the dismissal line follow § *Transitive dependency overrides*. Weekday recheck:
+[`.github/workflows/vuln-recheck.yml`](../.github/workflows/vuln-recheck.yml).
 
 ### Transitive dependency overrides
 
@@ -665,15 +670,20 @@ uses the `not_used` row.
 
 #### Dismissal reason
 
-One line:
+Validated by Security review 2026-12-10. One line:
 
 ```text
-<Reason>: <fact path:line>; <why not exploitable or not deployed>; ref <triage YYYY-MM-DD / #NNN>
+<Reason>: <fact path:line>; <why not exploitable or not shipped>; proof <sha256 sourcemap/bundle | commit | n/a>; revisit <YYYY-MM-DD>[ or <machine-observable condition>]; ref <triage YYYY-MM-DD / #NNN>
 ```
 
 `Reason` is the GitHub dismissal (`not_used`, `tolerable_risk`, false positive, won't fix).
-The fact is a path and line a reviewer can open. The ref is the campaign-note date or the
-issue number.
+The fact is a path and line a reviewer can open. The `revisit` date is always present and
+is the deadline. A condition, when one is added, is machine-observable (for example:
+node-gyp publishes a version accepting tar>=8). For `not_used`, `proof` is the sha256 of
+the release bundle or sourcemap plus the commit. When the comment would pass GitHub's
+280-character limit, the condition moves to the register and the date stays in the comment.
+The ref is the campaign-note date or the issue number. `scripts/vuln-recheck.py` treats a
+dismissal as dated only when the comment matches `revisit YYYY-MM-DD`.
 
 **Sources:** [OWASP Top 10 2025 A03](https://owasp.org/Top10/2025/A03_2025-Software_Supply_Chain_Failures/)
 (software supply chain failures);
@@ -737,6 +747,21 @@ there; direct XLSX URL 404 as of 2026-10-14);
 - **2026-11-13, proposed, not adopted:** extend Monday 10:15 from CodeQL to Scorecard SARIF
   and Dependabot alerts, one grouped issue per rule (one Scorecard check, or one GHSA).
   Monday 10:15 stays CodeQL, one fix PR per alert.
+- **2026-12-10 (owner):** Scorecard code-scanning alert 218 (the Vulnerabilities check) may
+  be proposed for a `won't fix` dismissal only when every GHSA that check cites meets both
+  conditions. (a) Each Dependabot alert for that GHSA is fixed, or dismissed with a
+  template-compliant `revisit` date, or open with a deadline recorded in
+  [`vulnerability-register.yaml`](../product-docs/global/hygiene/vulnerability-register.yaml)
+  that has not passed. An `auto_dismissed` alert does not satisfy (a). (b) No cited GHSA
+  touches a shipped artifact. That is proven by the release sourcemap or bundle, the
+  production image, or the backend Maven artifact. The GitHub `scope` label is not that
+  proof. The dismissal comment cites the GHSA count and the Scorecard SHA. Any new GHSA,
+  or any GHSA that touches a shipped artifact, reopens the question. The closure itself
+  always needs the owner's go. `scripts/vuln-recheck.py` prints `BLOCKING GHSA: n / total`;
+  a positive count is informational and the job fails only when another finding exists.
+  Reason: a won't-fix on the rollup would hide a GHSA that is still open without a recorded
+  deadline, dismissed without a revisit date, only auto-dismissed, or present in a shipped
+  artifact. Ref: vulnerability register PR.
 - **2026-10-14 13:16 ET (Marc):** high-impact dismissals require Marc's explicit go;
   high-impact = critical/high on deployed exposed code. All other alerts: Fred
   proposes, Christophe decides and executes alone with a one-line reason

@@ -107,6 +107,28 @@ Exit **0** when the check completes (findings open/update a standing `hygiene` i
 failure). See [`product-docs/global/hygiene/README.md`](../product-docs/global/hygiene/README.md)
 § *Cadence & automation*.
 
+## Vulnerability recheck
+
+Weekday check of
+[`product-docs/global/hygiene/vulnerability-register.yaml`](../product-docs/global/hygiene/vulnerability-register.yaml).
+Stdlib only. Driven by
+[`.github/workflows/vuln-recheck.yml`](../.github/workflows/vuln-recheck.yml)
+(17:14 UTC, Monday–Friday, plus `workflow_dispatch`). Not part of `ci-gate`.
+The job permission is `contents: read`.
+
+```bash
+python3 scripts/vuln-recheck.py --self-test
+python3 scripts/vuln-recheck.py
+# Optional. Fine-grained token with Dependabot alerts: read. Never print it.
+# GITHUB_TOKEN cannot read those alerts.
+VULN_RECHECK_TOKEN=... python3 scripts/vuln-recheck.py
+```
+
+Exit **0** when nothing is actionable, **1** when a trigger is realized or a `next_recheck`
+date is due, **2** when the register cannot be read. `BLOCKING GHSA: n / total` is printed
+for Scorecard alert 218 and does not fail the run by itself. Without
+`VULN_RECHECK_TOKEN` the alert half is skipped. The owner creates that secret to enable it.
+
 ## Security pentest curated (runtime hygiene)
 
 Keyword: **`security-pentest-curated`**. Local-first bounded runtime campaign runner for

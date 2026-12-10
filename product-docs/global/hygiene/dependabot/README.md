@@ -80,7 +80,7 @@ The Monday **Admin UI advisory pulse** is the standing run of that reduction.
 Mobile refresh recipe: `yarn up -R <alert packages> --mode=update-lockfile`, then compare the
 release bundles line by line (Android and iOS). `package.json` must not move.
 2026-12-03: lockfile-only `ws` 7.5.13→7.5.14 (Dependabot alert 308, GHSA-37g9-w4hg-h9qr; parents already allow `^7` / `^7.5.10`; imported by Metro and the React Native dev middleware, absent from the Android and iOS release bundles).
-2026-12-08 (#1732): lockfile-only `tar` 7.5.22→7.5.24 (alert 322); both release bundles identical. The other `tar` alerts are in the waiting table below.
+2026-12-08 (#1732): lockfile-only `tar` 7.5.22→7.5.24 (alert 322); both release bundles identical. The other `tar` alerts are the `mobile-tar-node-gyp` group in the vulnerability register.
 
 ### Check upstream before dismissing a vulnerability
 
@@ -92,33 +92,40 @@ situation will not change, so verify that first:
 2. **Name what blocks the fix:** a version range, a pin, a major with breaking changes, or no patch
    at all. If it matters, test the fix in a scratch copy with `overrides`. A scratch override is
    not a registry row until it is committed, and a committed one follows § *Active overrides*.
-3. **If upstream is moving, leave the alert open** and add a row to the table below. An open alert
-   closes itself when the lockfile leaves the vulnerable range.
-4. **Dismiss only when no fix is coming** (no patch published, or upstream declined), with a written
-   reason. GitHub documents automatic reopening only for auto-dismissed alerts, so treat a manual
-   dismissal as silent. The Monday full pass lists them (see *Dismissed-alert check* in the skill).
+3. **If upstream is moving, leave the alert open** and add or update its group in
+   [`../vulnerability-register.yaml`](../vulnerability-register.yaml). An open alert closes
+   itself when the lockfile leaves the vulnerable range.
+4. **Dismiss only when no fix is coming** (no patch published, or upstream declined), with the
+   validated dismissal line. This step is blocking: do not dismiss a group whose register
+   trigger is already realized (`scripts/vuln-recheck.py` flags that). GitHub documents
+   automatic reopening only for auto-dismissed alerts, so treat a manual dismissal as silent.
+   The weekday recheck and the Monday full pass read each comment's `revisit` date (see
+   *Dismissed-alert check* in the skill).
 
 **Why (2026-11-06):** we were about to dismiss 16 alerts as imposed by upstream. Marc asked to check
 upstream first. Bruno's default branch had already fixed or removed 12 of its 14, ahead of the next
 release. ESLint and typescript-eslint had open PRs for `minimatch` 11, and the same override passed
 lint on the Admin UI. Dismissing would have hidden all of it.
 
-| Open alerts waiting on upstream (2026-12-08, #1732) | Closes when | Fallback date |
-|---|---|---|
-| Mobile `tar` 7.5.24: 22 alerts (310–340), build tooling, absent from both release bundles | `node-gyp` 13.2.0 is published ([release PR](https://github.com/nodejs/node-gyp/pull/3387); `main` requires `tar` `^8.0.2`), then `yarn up -R node-gyp --mode=update-lockfile` (declared as `latest`) | **2026-12-31** |
-| Mobile `glob` (302, 337) | [jest#16530](https://github.com/jestjs/jest/pull/16530) and [test-exclude#79](https://github.com/istanbuljs/test-exclude/pull/79) are released. `glob` 7 under `test-exclude` 6 (also in the 337 range) additionally needs `babel-plugin-istanbul` 6 to leave | **2027-01-30** |
-| Mobile `minimatch` (306) | `typescript-estree` releases its `^11` range (on `main`) and tooling leaves `glob` 10 and 13 | **2027-01-30** |
-| SDK JS `glob` (301, 335) | `@openapitools/openapi-generator-cli` releases `glob` 14.0.8 (merged, [#1307](https://github.com/OpenAPITools/openapi-generator-cli/pull/1307)). 335 also covers `glob` 7 under `license-checker`, with no fix announced | **2027-01-30** |
-| Bruno `glob`, `minimatch` (298, 304, 333), under `google-gax` 5 | A `@usebruno/cli` release takes `@google-cloud/secret-manager` past 6.x | **2027-01-29** |
+**Inventory (2026-12-10).** The waiting table that used to sit here drifted: the mobile `tar`
+row still said it was waiting on node-gyp 13.2.0 after that release was published (it declares
+`tar` `^8.0.2`), and css-what alerts 343–346 were absent. The single inventory is
+[`../vulnerability-register.yaml`](../vulnerability-register.yaml). Deadlines, triggers and
+dispositions live only there, so this README does not copy them. SDK `glob` alert 301
+(generator, fix underway) is a separate group from 335 (license-checker, still waiting).
+css-what mobile alerts 344–346 were dismissed `not_used` on 2026-12-10 (revisit 2027-02-08).
+css-what 343 stays open.
 
-Bruno `csv-parse` (alert 23) left this table on 2026-12-08: dismissed `tolerable_risk` by maintainer decision (#1732), reassess by **2027-03-08**. The fix is a major, and Bruno CLI is test tooling that is not shipped.
+Bruno `csv-parse` (alert 23) left the old table on 2026-12-08: dismissed `tolerable_risk` by
+maintainer decision (#1732), reassess by **2027-03-08**. The fix is a major, and Bruno CLI is
+test tooling that is not shipped. That date is now the register row, not a second table.
 
-The date is the dev-tooling SLA counted from the oldest alert of the row
+The date on a register row is the dev-tooling SLA counted from the oldest alert of the group
 ([`SECURITY_POSTURE.md`](../../../../docs/SECURITY_POSTURE.md) § *Remediation SLAs*). The published
 `@usebruno/*` manifests declare dependencies that their public `main` does not, so read the npm
 manifest (`npm view <package> dependencies`) as well as the repository.
 
-Delete a row when its alert closes.
+Update the register when an alert closes. Do not add a waiting table back here.
 
 Admin UI `minimatch` (GHSA-g3hv-75wg-m249, alerts 260 and 289) was removed on 2026-11-30: both alerts are fixed, so the override fallback for this Monday is moot (#1597).
 SDK JS `minimatch` (alert 336) was removed on 2026-12-07: the alert is fixed after #1688 (2026-12-06). Bruno `@faker-js/faker` (alert 16, patched in 10.5.0) and `uuid` (alert 1, patched in 11.1.1) were removed the same day: both are dismissed (reassess 2027-02-11).
@@ -415,20 +422,20 @@ On every Monday-full `dependabot-curated` pass the agent must:
 1. From `ezkey-admin-ui/`, run `npm audit --json` and apply the skill § *npm audit reduction*:
    one row per GHSA + package. `package-lock.json` and `yarn.lock` for the same GHSA are one
    advisory and two manifests.
-2. Match each row to the waiting-upstream table above. Record GHSA, package, manifests, severity,
-   and the match (including the fallback date) or **new** in the campaign note.
-3. Propose a lot only for a **new** GHSA or a row whose fallback date is this Monday. A row whose
-   fallback is still ahead stays waiting. The ancestor count is not a lot.
+2. Match each row to a group in the vulnerability register. Record GHSA, package, manifests,
+   severity, and the match (including the `next_recheck` date) or **new** in the campaign note.
+3. Propose a lot only for a **new** GHSA or a group whose `next_recheck` date is this Monday.
+   A date still ahead stays waiting. The ancestor count is not a lot.
 
 Weekday light does not run this pulse. If the operator brings an `npm audit` count mid-week, apply
-the same reduction and answer from the waiting-upstream table.
+the same reduction and answer from the register.
 
 Triage by **what ships**. A moderate advisory that lives only on the lint toolchain stays a
-recorded row until its fallback date. This pulse is not a CI gate.
+recorded register row until its `next_recheck` date. This pulse is not a CI gate.
 
 Authority: skill `dependabot-curated` § *Admin UI advisory pulse*. Provenance: 2026-11-13,
-`npm install` reported 10 moderate for GHSA-g3hv-75wg-m249 (`minimatch`), already in the table
-above (alerts 260 and 289).
+`npm install` reported 10 moderate for GHSA-g3hv-75wg-m249 (`minimatch`), already waiting that
+day (alerts 260 and 289, later fixed).
 
 ## Active overrides
 
@@ -452,11 +459,15 @@ Jackson 3, Jackson 2) was removed on 2026-11-13 (#1349): Boot 4.1.2 covers the o
 and no active GHSA or OSV advisory applies to the Boot-managed versions. `caffeine.version`
 was dropped on 2026-11-30 (Boot 4.2.0 manages 3.3.1).
 
-Dismissal lines use this shape (also in the posture doc):
+Dismissal lines use the shape validated by Security review 2026-12-10 (owned by the posture doc):
 
 ```text
-<Reason>: <fact path:line>; <why not exploitable or not deployed>; ref <triage YYYY-MM-DD / #NNN>
+<Reason>: <fact path:line>; <why not exploitable or not shipped>; proof <sha256 sourcemap/bundle | commit | n/a>; revisit <YYYY-MM-DD>[ or <machine-observable condition>]; ref <triage YYYY-MM-DD / #NNN>
 ```
+
+The date is mandatory and is the deadline. A condition must be machine-observable. For
+`not_used`, proof is the sha256 of the release bundle or sourcemap plus the commit. Past
+280 characters, the condition moves to the register and the date stays in the comment.
 
 GHSA ids are from the GitHub Advisory Database (`gh api /advisories`, 2026-11-13). **none**
 means no current advisory for that pin. Boot-managed versions cited below are the manifests on
