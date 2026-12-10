@@ -41,7 +41,7 @@ export function redactParsedQrPayloadForLog(parsed: QrPayload): {
   };
 }
 
-export type EnrollmentSeedLogSource = 'camera' | 'controlled-bypass';
+export type EnrollmentSeedLogSource = 'camera' | 'controlled-bypass' | 'paste';
 
 /**
  * Logs enrollment seed ingest diagnostics.

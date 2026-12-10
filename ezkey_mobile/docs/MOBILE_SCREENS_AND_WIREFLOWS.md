@@ -103,12 +103,13 @@ in memory, collects the six-digit challenge, then persists the record only after
 
 | Entry condition | Description |
 | --- | --- |
-| User starts enrollment from Home | Wizard opens with no draft and expects QR-driven input. |
+| User starts enrollment from Home | Wizard opens with no draft and expects QR-driven input, or the pasted enrollment code. |
 | QR includes or implies valid Auth API URL | Wizard can route bind/verify to the correct Auth API base URL. |
 
 | Content block | What it shows/collects | Data source |
 | --- | --- | --- |
 | Scan stage | CTA to open scanner, camera-permission guidance, bind errors; hidden after a successful bind | Local wizard state |
+| Paste field ("Can't scan?") | One text field and **Use this code**, in every build, for a user who cannot scan (same device, camera, accessibility). Takes the enrollment code the Admin UI copies next to the QR (the same JSON). System paste only, autocorrect and autofill off, cleared once read; scan stays the primary action (#1185) | User input |
 | Enrollment info card | Purpose title, Account row (never Device), Role for admin MFA; hide tenant/integration when they equal the installation. A **Server** row shows the host of the Auth API the draft is bound to (plus the port when it is not the default), for every seed source, camera included, so the user sees where they enroll before typing the challenge (#1185) | Trusted bind response draft via `enrollmentDisplay`; server from the resolved bind URL (`getInstallationHost`) |
 | Challenge stage | Six-box challenge input | User input |
 | Primary/secondary actions | Open scanner, complete enrollment, cancel, learn more. Before a draft exists they sit in the bottom footer. Once a draft exists, **Cancel** and **Complete enrollment** sit directly under the six boxes, so they stay above the number pad (#1082). | Local wizard state |
@@ -116,6 +117,7 @@ in memory, collects the six-digit challenge, then persists the record only after
 | User action | Effect | Next state/navigation |
 | --- | --- | --- |
 | Open scanner | Requests camera access and opens QR modal | Remains in wizard |
+| Paste code, then Use this code | Same parse and bind as a scan; an invalid code shows *Invalid enrollment code* and never binds | Bind, then the challenge stage |
 | Successful scan/bind | Draft becomes available | Wizard hides scan guidance and switches focus to the challenge stage |
 | Enter 6-digit challenge | Enables **Complete enrollment** (disabled until the sixth digit). The number pad stays open | Remains in wizard |
 | Complete enrollment | Runs verify and save flow. One press, pad open or closed | On success, returns to Home |

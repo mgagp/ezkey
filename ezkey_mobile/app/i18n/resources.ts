@@ -277,6 +277,16 @@ export const resources = {
         qrEmptyPayload: 'Empty payload',
         qrInvalidAuthUrl: 'Invalid Auth API URL in QR payload.',
         qrUnsupportedFormat: 'Unsupported QR format',
+        pasteCodeLabel: 'Can’t scan?',
+        pasteCodeInput: 'Enrollment code',
+        pasteCodePlaceholder: 'Paste the enrollment code',
+        pasteCodeAction: 'Use this code',
+        pasteCodeHint:
+          'Copy the enrollment code shown next to the QR, then paste it here. Keep it confidential.',
+        pasteCodeEmpty: 'Paste the enrollment code first.',
+        invalidPastedCodeTitle: 'Invalid enrollment code',
+        invalidPastedCodeBody:
+          'The pasted text is not a valid Ezkey enrollment code.\n\nDetails: {{details}}',
         controlledBypassAction: 'Use controlled test seed',
         controlledBypassInputPlaceholder:
           'Optional: paste runtime enrollment seed payload (JSON or proofToken|authUrl)',
@@ -683,6 +693,16 @@ export const resources = {
         qrEmptyPayload: 'Charge utile vide',
         qrInvalidAuthUrl: 'URL Auth API invalide dans la charge utile QR.',
         qrUnsupportedFormat: 'Format QR non pris en charge',
+        pasteCodeLabel: 'Impossible de scanner ?',
+        pasteCodeInput: 'Code d’enrôlement',
+        pasteCodePlaceholder: 'Collez le code d’enrôlement',
+        pasteCodeAction: 'Utiliser ce code',
+        pasteCodeHint:
+          'Copiez le code d’enrôlement affiché à côté du QR, puis collez-le ici. Gardez-le confidentiel.',
+        pasteCodeEmpty: 'Collez d’abord le code d’enrôlement.',
+        invalidPastedCodeTitle: 'Code d’enrôlement invalide',
+        invalidPastedCodeBody:
+          'Le texte collé n’est pas un code d’enrôlement Ezkey valide.\n\nDétails : {{details}}',
         controlledBypassAction: 'Utiliser la seed de test contrôlée',
         controlledBypassInputPlaceholder:
           'Optionnel : collez la charge seed runtime (JSON ou proofToken|authUrl)',

@@ -100,7 +100,7 @@ until the invitation expires (`ezkey.enrollment.pending-expiration-days`, defaul
 
 | State | How recognized in code | User sees |
 | --- | --- | --- |
-| `ScanIdle` | `!draft`, `!isBinding`, `!scannerVisible` | Scan CTA; optional F2a bypass in debug |
+| `ScanIdle` | `!draft`, `!isBinding`, `!scannerVisible` | Scan CTA; "Can't scan?" paste field (every build, #1185); optional F2a bypass in debug |
 | `ScannerOpen` | `scannerVisible === true` | Camera modal |
 | `Binding` | `isBinding === true` | Primary CTA “Binding…”; draft cleared for this attempt |
 | `BindError` | `bindError` or `cameraError` set, still `!draft` | Error banner on scan stage |
@@ -114,6 +114,7 @@ until the invitation expires (`ezkey.enrollment.pending-expiration-days`, defaul
 | Event | From | To | Guard | Effect / API |
 | --- | --- | --- | --- | --- |
 | Tap primary (no draft) | `ScanIdle` / `BindError` | `ScannerOpen` | Camera permission granted (else `cameraError`) | Opens scanner (`handlePrimary` L452–468) |
+| Paste code + Use this code | `ScanIdle` / `BindError` | `Binding` (or `BindError` / invalid-code alert) | Non-empty field, `!isBinding`; same `normalizeSeedPayload` → `parseQrPayload` as the camera | Clears the field, then `ingestSeedPayload(…, 'paste')` → `performBinding` (`handlePastedCode`, #1185). Empty field sets `bindError`; parse failure alerts and never binds |
 | QR scanned / F2a seed | `ScannerOpen` | `Binding` | Parsed id + proof token; Auth URL or global base URL | `enrollmentsApi.bind` (`performBinding` L243–314) |
 | Bind success + sig OK | `Binding` | `DraftReady` | `integrationKeyAlgorithm` Ed25519; bind signature verifies | In-memory `draft` only — not persisted yet (L280–308) |
 | Bind fail / bad sig / algo | `Binding` | `BindError` | — | Sets `bindError`; closes scanner |
@@ -136,6 +137,7 @@ stateDiagram-v2
   [*] --> ScanIdle
   ScanIdle --> ScannerOpen: primary / camera OK
   ScanIdle --> BindError: camera denied
+  ScanIdle --> Binding: paste code parsed
   ScannerOpen --> Binding: QR / seed parsed
   Binding --> DraftReady: bind + sig OK
   Binding --> BindError: bind/sig/algo fail

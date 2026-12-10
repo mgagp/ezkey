@@ -90,7 +90,11 @@ const readBindIdentityFields = (
   };
 };
 
-type EnrollmentSeedSource = 'camera' | 'controlled-bypass';
+/**
+ * Where the enrollment code came from. `paste` is the release-build product path (#1185): the
+ * user pastes the code copied next to the QR in the Admin UI. All sources share one pipeline.
+ */
+type EnrollmentSeedSource = 'camera' | 'controlled-bypass' | 'paste';
 
 const normalizeSeedPayload = (value: string): string => {
   let normalized = value.trim();
@@ -132,6 +136,8 @@ export type EnrollmentWizardState = {
   controlledBypassAvailable: boolean;
   controlledBypassUsed: boolean;
   controlledBypassSeedInput: string;
+  /** Text of the release-build "paste the enrollment code" field (#1185). */
+  pastedCode: string;
   // Derived UI helpers
   /**
    * Host (plus non-default port) of the Auth API this enrollment is bound to, shown at the
@@ -152,6 +158,8 @@ export type EnrollmentWizardState = {
   handleQrScanned: (value: string) => void;
   setControlledBypassSeedInput: (value: string) => void;
   handleControlledBypass: () => void;
+  setPastedCode: (value: string) => void;
+  handlePastedCode: () => void;
   handleScannerDismiss: () => void;
 };
 
@@ -188,6 +196,7 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
   const [authUrl, setAuthUrl] = useState<string | undefined>();
   const [seedSource, setSeedSource] = useState<EnrollmentSeedSource | undefined>();
   const [controlledBypassSeedInput, setControlledBypassSeedInput] = useState('');
+  const [pastedCode, setPastedCode] = useState('');
 
   // F2a: native debug build type + env enable + ack. Do not use __DEV__ alone — offline debug
   // APKs can ship with __DEV__ false while remaining BuildConfig.DEBUG=true.
@@ -482,7 +491,7 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
     if (draft) {
       if (!isBinding && !isSubmitting) {
         setDraft(undefined);
-          setSeedSource(undefined);
+        setSeedSource(undefined);
         setEnrollmentChallenge('');
         setChallengeError(undefined);
         popToTop();
@@ -541,10 +550,17 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
           diagnosticsEnabled: __DEV__,
           rawDumpEnabled: env.enrollmentSeedRawDump,
         });
-        Alert.alert(
-          t('enrollmentWizard.invalidQrTitle'),
-          t('enrollmentWizard.invalidQrBody', {details: message}),
-        );
+        if (source === 'paste') {
+          Alert.alert(
+            t('enrollmentWizard.invalidPastedCodeTitle'),
+            t('enrollmentWizard.invalidPastedCodeBody', {details: message}),
+          );
+        } else {
+          Alert.alert(
+            t('enrollmentWizard.invalidQrTitle'),
+            t('enrollmentWizard.invalidQrBody', {details: message}),
+          );
+        }
       }
     },
     [localizeQrError, performBinding, t],
@@ -572,6 +588,23 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
     setScannerVisible(false);
     ingestSeedPayload(payload, 'controlled-bypass');
   }, [controlledBypassAvailable, controlledBypassSeedInput, ingestSeedPayload, t]);
+
+  const handlePastedCode = useCallback(() => {
+    if (isBinding) {
+      return;
+    }
+    const payload = pastedCode.trim();
+    if (!payload) {
+      setBindError(t('enrollmentWizard.pasteCodeEmpty'));
+      return;
+    }
+    // The field never keeps the bearer code once it has been read (#1185).
+    setPastedCode('');
+    setCameraError(undefined);
+    setBindError(undefined);
+    setScannerVisible(false);
+    ingestSeedPayload(payload, 'paste');
+  }, [ingestSeedPayload, isBinding, pastedCode, t]);
 
   const handleScannerDismiss = useCallback(() => {
     setScannerVisible(false);
@@ -613,6 +646,7 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
     controlledBypassAvailable,
     controlledBypassUsed,
     controlledBypassSeedInput,
+    pastedCode,
     serverHost,
     primaryLabel,
     secondaryLabel,
@@ -627,6 +661,8 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
     handleQrScanned,
     setControlledBypassSeedInput,
     handleControlledBypass,
+    setPastedCode,
+    handlePastedCode,
     handleScannerDismiss,
   };
 }
