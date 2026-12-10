@@ -3,8 +3,15 @@
 - **Issue:** [#984](https://github.com/mgagp/ezkey/issues/984) — align project presentation with the
   2026-10-22 posture compass
 - **Step:** 1 of 4 (inventory only). No passage is rewritten here.
-- **Next:** Audrey (communication) drafts rewrites → Alex (product direction) validates → Marc
-  reviews → one docs PR.
+- **Status (2026-12-10):** the P1 rows are settled. The posture Marc decided on 2026-12-09 (PR
+  #1747, *Nature and Ambition* in `product-intent.md`, README box) covers R1, R5 and P1; the #984
+  closing PR covers the niche and Duo line (R3, R4, P2, P5, in product intent, which the README box links to), the SOC 2 assumption (P6), PP1, V1,
+  V3, M1, M4 and M5, plus the PRD stub and V2. Rows left open by choice: P3 and P4 (the problem statement
+  and audience stay generic; the 2026-12-09 posture leads with sovereignty, not with the niche),
+  and the P2/P3 rows, to pick up opportunistically when a file is touched. Line numbers below refer
+  to the 2026-10-22 baseline and are stale.
+- **Process:** the persona steps first planned here were replaced by the product-decision function:
+  Marc approves the wording in the PR.
 - **Baseline:** `main` at `9076cb4c` (2026-10-22). Line numbers refer to that commit.
 - **Out of scope:** the ezkey.org site (`sites/**`); already-published security and interaction
   design decisions (they stay as documented — this inventory only flags presentation wording
