@@ -31,7 +31,7 @@ import org.ezkey.integration.domain.entity.Tenant;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
 import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.ezkey.integration.domain.repository.TenantRepository;
-import org.ezkey.security.EncryptionOperationsHolder;
+import org.ezkey.security.TestEncryptionOperations;
 import org.ezkey.util.Sleeper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -118,7 +118,7 @@ class AdminWaitSleepsOutsideTransactionPostgresTest {
 
   @BeforeEach
   void reset() {
-    EncryptionOperationsHolder.clear();
+    TestEncryptionOperations.install();
     VIOLATIONS.clear();
     PAUSES.clear();
     coreProperties.getAuthAttempt().setTtlSeconds(3);

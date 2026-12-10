@@ -63,7 +63,6 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest(classes = KeyRotationServiceIntegrationTest.TestConfiguration.class)
 @TestPropertySource(
     properties = {
-      "ezkey.encryption.enabled=false",
       "ezkey.encryption.rotation.enabled=true",
       "ezkey.encryption.rotation.max-key-age-days=90",
       "spring.jpa.hibernate.ddl-auto=create-drop",

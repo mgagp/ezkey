@@ -411,8 +411,6 @@ class TinkKeyManagerConcurrencyTest {
     when(repository.findVersion()).thenReturn(Optional.of(1L));
 
     TinkProperties properties = new TinkProperties();
-    properties.setEnabled(true);
-    properties.setRequired(false);
     properties.setMasterKeyFile(masterKeyPath.toString());
     properties.setKeysetFile(keysetPath.toString());
     properties.getKeyset().setStorageMode(TinkProperties.Keyset.StorageMode.DATABASE);
@@ -421,7 +419,7 @@ class TinkKeyManagerConcurrencyTest {
 
     TinkKeyManager manager = new TinkKeyManager(properties, fixedProvider(repository));
     try {
-      manager.initialize();
+      assertThrows(IllegalStateException.class, manager::initialize);
       assertFalse(
           manager.isInitialized(),
           "non-writer must not adopt a leftover keyset file; blob is sole SOOT");
@@ -442,8 +440,6 @@ class TinkKeyManagerConcurrencyTest {
     AtomicReference<KeysetBlob> storedBlob = new AtomicReference<>(legacyKeyset.blob());
 
     TinkProperties properties = new TinkProperties();
-    properties.setEnabled(true);
-    properties.setRequired(true);
     properties.setMasterKeyFile(masterKeyPath.toString());
     properties.setKeysetFile(keysetPath.toString());
     properties.getKeyset().setStorageMode(TinkProperties.Keyset.StorageMode.DATABASE);
@@ -512,8 +508,6 @@ class TinkKeyManagerConcurrencyTest {
       KeysetBlobRepository repository)
       throws Exception {
     TinkProperties properties = new TinkProperties();
-    properties.setEnabled(true);
-    properties.setRequired(false);
     properties.setMasterKeyFile(masterKeyPath.toString());
     properties.setKeysetFile(keysetPath.toString());
     properties.getKeyset().setStorageMode(storageMode);

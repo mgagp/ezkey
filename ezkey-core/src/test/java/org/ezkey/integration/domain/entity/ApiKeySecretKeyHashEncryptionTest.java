@@ -51,9 +51,8 @@ class ApiKeySecretKeyHashEncryptionTest {
   }
 
   @Test
-  @DisplayName("getSecretKeyHash fails closed when encryption is required but value is plaintext")
+  @DisplayName("getSecretKeyHash fails closed when the value is plaintext (#942)")
   void getSecretKeyHash_failsWhenRequiredAndPlaintext() {
-    when(encryptionOperations.isEncryptionRequired()).thenReturn(true);
     when(encryptionOperations.isEncryptionAvailable()).thenReturn(true);
     when(encryptionOperations.isEncrypted(BCRYPT)).thenReturn(false);
     EncryptionOperationsHolder.set(encryptionOperations);
@@ -83,7 +82,6 @@ class ApiKeySecretKeyHashEncryptionTest {
   void setEncryptedField_clearsTransientCache() throws Exception {
     ApiKey apiKey = new ApiKey();
     apiKey.setSecretKeyHash(BCRYPT);
-    apiKey.getSecretKeyHash();
 
     apiKey.setEncryptedField("secret_key_hash", CIPHERTEXT);
 

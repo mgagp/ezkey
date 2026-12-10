@@ -51,7 +51,7 @@ import org.ezkey.integration.domain.entity.Integration;
 import org.ezkey.integration.domain.entity.Tenant;
 import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.ezkey.integration.domain.repository.TenantRepository;
-import org.ezkey.security.EncryptionOperationsHolder;
+import org.ezkey.security.TestEncryptionOperations;
 import org.ezkey.signature.SignatureService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -256,7 +256,7 @@ class AuthAttemptRespondBurstPostgresTest {
 
   @BeforeEach
   void resetRows() {
-    EncryptionOperationsHolder.clear();
+    TestEncryptionOperations.install();
     SECOND_CONNECTION_REQUESTS.clear();
     jdbc.execute("CREATE SEQUENCE IF NOT EXISTS ezkey_audit_log_id_seq");
     jdbc.execute(

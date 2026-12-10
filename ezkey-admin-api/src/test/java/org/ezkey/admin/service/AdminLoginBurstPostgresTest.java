@@ -71,7 +71,7 @@ import org.ezkey.integration.domain.entity.Tenant;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
 import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.ezkey.integration.domain.repository.TenantRepository;
-import org.ezkey.security.EncryptionOperationsHolder;
+import org.ezkey.security.TestEncryptionOperations;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -228,7 +228,7 @@ class AdminLoginBurstPostgresTest {
 
   @BeforeEach
   void setUp() {
-    EncryptionOperationsHolder.clear();
+    TestEncryptionOperations.install();
     SECOND_CONNECTION_REQUESTS.clear();
     coreProperties.getAuthAttempt().setTtlSeconds(4);
     jdbc.execute("CREATE SEQUENCE IF NOT EXISTS ezkey_audit_log_id_seq");

@@ -45,7 +45,9 @@ import org.ezkey.integration.exception.ApiKeyUpdateValidationException;
 import org.ezkey.integration.service.ApiKeyService.ApiKeyCreationResult;
 import org.ezkey.security.EncryptionOperations;
 import org.ezkey.security.EncryptionOperationsHolder;
+import org.ezkey.security.TestEncryptionOperations;
 import org.ezkey.service.EntityEligibilityService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -76,6 +78,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 @ExtendWith(MockitoExtension.class)
 @DisplayName("ApiKeyService Tests")
 class ApiKeyServiceTest {
+
+  private static final String TEST_SECRET_HASH = "$2a$10$N9qo8uLOickgx2ZMRZoMye";
 
   @Mock private ApiKeyRepository apiKeyRepository;
 
@@ -117,7 +121,10 @@ class ApiKeyServiceTest {
     testApiKey.setVersion(0L);
     testApiKey.setIntegration(testIntegration);
     testApiKey.setIntegrationKey("ezkey_ikey_test123456789ab");
-    testApiKey.setSecretKeyHash("$2a$10$N9qo8uLOickgx2ZMRZoMye");
+    // Stored as the listener would leave it: encrypted at rest (always on, #942).
+    TestEncryptionOperations.install();
+    testApiKey.setEncryptedField(
+        "secret_key_hash", TestEncryptionOperations.INSTANCE.encrypt(TEST_SECRET_HASH));
     testApiKey.setActive(true);
     testApiKey.setCreatedAt(OffsetDateTime.now());
 
@@ -134,9 +141,13 @@ class ApiKeyServiceTest {
           String rawPassword = invocation.getArgument(0);
           String encodedPassword = invocation.getArgument(1);
           // For our test, "testSecret" matches the hash in testApiKey
-          return "testSecret".equals(rawPassword)
-              && encodedPassword.equals(testApiKey.getSecretKeyHash());
+          return "testSecret".equals(rawPassword) && encodedPassword.equals(TEST_SECRET_HASH);
         });
+  }
+
+  @AfterEach
+  void clearEncryptionBridge() {
+    EncryptionOperationsHolder.clear();
   }
 
   @Nested
@@ -359,13 +370,13 @@ class ApiKeyServiceTest {
     }
 
     @Test
-    @DisplayName("Should reject API key when encryption required but secret hash is not encrypted")
+    @DisplayName("Should reject API key when the secret hash is not encrypted at rest")
     void validateApiKey_WhenEncryptionRequiredAndPlaintextHash_ShouldReturnEmpty() {
       EncryptionOperations encryptionOps = org.mockito.Mockito.mock(EncryptionOperations.class);
-      when(encryptionOps.isEncryptionRequired()).thenReturn(true);
       when(encryptionOps.isEncryptionAvailable()).thenReturn(true);
       when(encryptionOps.isEncrypted("$2a$10$N9qo8uLOickgx2ZMRZoMye")).thenReturn(false);
       EncryptionOperationsHolder.set(encryptionOps);
+      testApiKey.setEncryptedField("secret_key_hash", "$2a$10$N9qo8uLOickgx2ZMRZoMye");
       try {
         when(apiKeyRepository.findByIntegrationKeyAndActiveTrue("ezkey_ikey_test123"))
             .thenReturn(Optional.of(testApiKey));
@@ -755,8 +766,10 @@ class ApiKeyServiceTest {
 
       // Assert
       ApiKey savedKey = apiKeyCaptor.getValue();
-      assertNotNull(savedKey.getSecretKeyHash());
-      assertTrue(savedKey.getSecretKeyHash().startsWith("$2a$")); // BCrypt format
+      // Raw column before the flush-time listener encrypts it
+      String storedHash = savedKey.getEncryptedFields().get("secret_key_hash");
+      assertNotNull(storedHash);
+      assertTrue(storedHash.startsWith("$2a$")); // BCrypt format
       // Secret in result should be plain text
       assertNotNull(result.getSecretKey());
       assertTrue(result.getSecretKey().startsWith("ezkey_skey_"));
@@ -935,7 +948,6 @@ class ApiKeyServiceTest {
   @DisplayName("Whitelist refusal log lines never carry the client IP (#1722)")
   void whitelistRefusalLogsTruncatedClientIp() {
     testApiKey.setIpWhitelist(new String[] {"198.51.100.0/24"});
-    testApiKey.setSecretKeyHash("hash");
     when(apiKeyRepository.findByIntegrationKeyAndActiveTrue("ezkey_ikey_test123456789ab"))
         .thenReturn(Optional.of(testApiKey));
     Logger logger = (Logger) LoggerFactory.getLogger(ApiKeyService.class);

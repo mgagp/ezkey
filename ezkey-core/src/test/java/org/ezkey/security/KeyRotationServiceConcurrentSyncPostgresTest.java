@@ -65,11 +65,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  */
 @SpringBootTest(
     classes = KeyRotationServiceConcurrentSyncPostgresTest.TestConfiguration.class,
-    properties = {
-      "ezkey.encryption.enabled=false",
-      "spring.jpa.hibernate.ddl-auto=create-drop",
-      "spring.flyway.enabled=false"
-    })
+    properties = {"spring.jpa.hibernate.ddl-auto=create-drop", "spring.flyway.enabled=false"})
 @Testcontainers(disabledWithoutDocker = true)
 @ExtendWith(OutputCaptureExtension.class)
 class KeyRotationServiceConcurrentSyncPostgresTest {

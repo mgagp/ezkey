@@ -11,9 +11,7 @@ instance metadata. Applications that depend on ezkey-core declare these properti
 
 | Property | Docker env var | Default | Obligation |
 |---|---|---|---|
-| `ezkey.encryption.enabled` | — | `true` | optionnel |
-| `ezkey.encryption.required` | `EZKEY_ENCRYPTION_REQUIRED` | `true` | optionnel [prod] / **true [docker]** |
-| `ezkey.encryption.master-key-file` | — | *(null)* | requis [docker] |
+| `ezkey.encryption.master-key-file` | — | *(null)* | **requis** (always; startup fails without it, #942) |
 | `ezkey.encryption.keyset-file` | — | *(null)* | unused at runtime (ADR-0016); retained for config compatibility only |
 | `ezkey.encryption.algorithm` | — | `AES256_GCM` | optionnel |
 | `ezkey.encryption.keyset.storage-mode` | — | `DATABASE` | optionnel (DATABASE only) |
@@ -123,17 +121,22 @@ Lightsail / ezkey.online. See ADR-0016 and design pack §2.5.
 | `ezkey.encryption.keyset.storage-mode` | `DATABASE` | `DATABASE` |
 | `ezkey.encryption.keyset.writer` | `true` | `false` |
 | `ezkey.encryption.keyset.degraded-mode-enabled` | `false` | `false` |
-| `ezkey.encryption.required` | `true` | `true` |
 
 **Defined in:** `TinkProperties`
 
 #### Core
 
+**At-rest encryption is always on (#942).** There is no `ezkey.encryption.enabled` or
+`ezkey.encryption.required` switch any more: every API fails startup when Tink cannot initialize
+(missing master key, keyset blob not loadable or not published in time), and reads or writes of
+at-rest fields fail closed (`AtRestEncryptionAccess`). Setting either former property (or
+`EZKEY_ENCRYPTION_REQUIRED`) to `false` stops startup with a binding error naming #942; `true` is
+accepted and ignored. Migration and plaintext detection:
+[`SECURITY_POSTURE.md`](../docs/SECURITY_POSTURE.md#at-rest-encryption-always-on-942).
+
 | Property | Type | Default | Obligation | Description |
 |---|---|---|---|---|
-| `ezkey.encryption.enabled` | `boolean` | `true` | optionnel | Enable/disable encryption at rest. |
-| `ezkey.encryption.required` | `boolean` | `true` | optionnel [prod] / **requis [docker]** | When `true`, fail startup if encryption is enabled but Tink cannot initialize (SEC-002). Also fail-closed on **read** and **write** of at-rest fields via `AtRestEncryptionAccess` (ApiKey, Enrollment, AuthAttempt). Default `true` (#961 C-M1); set `false` only for explicit degraded lab tests. |
-| `ezkey.encryption.master-key-file` | `String` | *(null)* | requis [docker] | Path to the Base64-encoded 256-bit master key file (e.g. `/etc/ezkey/secrets/master.key`). |
+| `ezkey.encryption.master-key-file` | `String` | *(null)* | **requis** | Path to the Base64-encoded 256-bit master key file (e.g. `/etc/ezkey/secrets/master.key`). |
 | `ezkey.encryption.keyset-file` | `String` | *(null)* | unused at runtime | Legacy path property; API processes do not read/write a keyset file after ADR-0016. |
 | `ezkey.encryption.algorithm` | `String` | `AES256_GCM` | optionnel | AEAD algorithm. Accepted values: `AES256_GCM`, `CHACHA20_POLY1305`. |
 
@@ -189,8 +192,6 @@ and primary-key status may remain visible and is treated as non-secret operation
 **Exemple Docker minimal :**
 
 ```properties
-ezkey.encryption.enabled=true
-ezkey.encryption.required=true
 ezkey.encryption.master-key-file=/etc/ezkey/secrets/master.key
 ezkey.encryption.algorithm=AES256_GCM
 ezkey.encryption.keyset.storage-mode=DATABASE
@@ -449,8 +450,6 @@ is not set in that profile (Java class default applies).
 
 | Property | default | docker | docker-test | windows (admin / auth) |
 |---|---|---|---|---|
-| `enabled` | `true` | `true` | `true` | `true` |
-| `required` | `false` | `true` | `true` | `true` |
 | `master-key-file` | *(null)* | `/etc/ezkey/secrets/master.key` | `/etc/ezkey/secrets/master.key` | ProgramData path |
 | `keyset-file` | *(null)* | unused at runtime | unused at runtime | unused at runtime |
 | `algorithm` | `AES256_GCM` | `AES256_GCM` | `AES256_GCM` | `AES256_GCM` |

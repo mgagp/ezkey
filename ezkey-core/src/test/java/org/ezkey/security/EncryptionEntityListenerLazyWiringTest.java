@@ -108,7 +108,7 @@ class EncryptionEntityListenerLazyWiringTest {
 
   /**
    * Reversible fake cipher whose construction needs a JPA repository, like {@code
-   * EncryptionService}. Required mode is on, so an unencrypted read would throw.
+   * EncryptionService}. An unencrypted read would throw (always required, #942).
    *
    * @since 2026
    */
@@ -126,11 +126,6 @@ class EncryptionEntityListenerLazyWiringTest {
 
     @Override
     public boolean isEncryptionAvailable() {
-      return true;
-    }
-
-    @Override
-    public boolean isEncryptionRequired() {
       return true;
     }
 

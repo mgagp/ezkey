@@ -169,28 +169,19 @@ public class TinkKeyManager implements KeyManagementOperations {
    * after a {@link DataAccessException} on find (invariant 6). Never overwrites an unloadable /
    * legacy blob (invariant 8).
    *
-   * <p>If encryption is disabled or master key is not configured, initialization is skipped and the
-   * service will operate without encryption when {@code required=false}.
+   * <p>At-rest encryption is always on (#942): any failure to initialize (missing master key,
+   * unreadable keyset blob, database error on find, bootstrap-wait timeout) fails startup in every
+   * storage mode.
    */
   @PostConstruct
   public void initialize() {
-    if (!properties.isEnabled()) {
-      if (properties.isRequired()) {
-        throw new IllegalStateException(
-            "Tink encryption is required (ezkey.encryption.required=true) but"
-                + " ezkey.encryption.enabled=false");
-      }
-      logger.info("Tink encryption is disabled via configuration");
-      return;
-    }
-
     try {
       logger.info("Initializing Tink encryption (blob-only / ADR-0016)...");
 
       if (keysetBlobRepository == null) {
         logger.error(
             "KeysetBlobRepository is required for enabled encryption (ezkey_keyset_blob is the"
-                + " sole source of truth). Encryption will remain uninitialized.");
+                + " sole source of truth).");
         enforceRequiredEncryption();
         return;
       }
@@ -238,19 +229,16 @@ public class TinkKeyManager implements KeyManagementOperations {
         logger.info("Tink encryption ready for operation");
       }
     } catch (FileNotFoundException e) {
-      logger.warn(
-          "Master key file not found. Encryption will be disabled. "
-              + "To enable encryption, run: sudo ./scripts/generate-master-key.sh (Linux/Mac) "
-              + "or .\\scripts\\generate-master-key.ps1 (Windows as Administrator)",
+      logger.error(
+          "Master key file not found. At-rest encryption is mandatory (#942): generate it with"
+              + " sudo ./scripts/generate-master-key.sh (Linux/Mac) or"
+              + " .\\scripts\\generate-master-key.ps1 (Windows as Administrator)",
           e);
     } catch (GeneralSecurityException
         | IOException
         | IllegalArgumentException
         | SecurityException e) {
-      logger.error(
-          "Failed to initialize Tink encryption. Encryption will be disabled. "
-              + "Application will continue without encryption at rest.",
-          e);
+      logger.error("Failed to initialize Tink encryption; startup will fail (#942)", e);
     }
 
     enforceRequiredEncryption();
@@ -413,23 +401,14 @@ public class TinkKeyManager implements KeyManagementOperations {
   }
 
   /**
-   * Fails startup when encryption is marked required but Tink did not initialize (SEC-002).
+   * Fails startup when Tink did not initialize: at-rest encryption is always on (SEC-002, #942).
    *
-   * @throws IllegalStateException when {@code ezkey.encryption.required=true} and encryption is not
-   *     ready
+   * @throws IllegalStateException when encryption is not ready
    */
   void enforceRequiredEncryption() {
-    if (!properties.isRequired()) {
-      return;
-    }
-    if (!properties.isEnabled()) {
-      throw new IllegalStateException(
-          "Tink encryption is required (ezkey.encryption.required=true) but"
-              + " ezkey.encryption.enabled=false");
-    }
     if (!isInitialized()) {
       throw new IllegalStateException(
-          "Tink encryption is required (ezkey.encryption.required=true) but initialization failed."
+          "At-rest encryption is mandatory (#942) but Tink initialization failed."
               + " Verify master key file, keyset blob, and startup logs.");
     }
   }

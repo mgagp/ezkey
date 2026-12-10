@@ -52,7 +52,7 @@ import org.ezkey.integration.domain.repository.AdminTokenRepository;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
 import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.ezkey.integration.domain.repository.TenantRepository;
-import org.ezkey.security.EncryptionOperationsHolder;
+import org.ezkey.security.TestEncryptionOperations;
 import org.ezkey.service.EntityEligibilityService;
 import org.ezkey.signature.SignatureService;
 import org.junit.jupiter.api.BeforeEach;
@@ -254,7 +254,7 @@ class AdminLoginChallengePostgresTest {
 
   @BeforeEach
   void reset() {
-    EncryptionOperationsHolder.clear();
+    TestEncryptionOperations.install();
     jdbc.execute(
         "TRUNCATE TABLE ezkey_admin_tokens, ezkey_auth_attempt, ezkey_admin, ezkey_enrollment,"
             + " ezkey_integration, ezkey_tenant RESTART IDENTITY CASCADE");

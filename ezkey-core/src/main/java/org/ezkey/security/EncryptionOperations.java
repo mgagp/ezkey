@@ -29,18 +29,6 @@ public interface EncryptionOperations {
   boolean isEncryptionAvailable();
 
   /**
-   * Returns whether at-rest encryption is mandatory for this deployment.
-   *
-   * <p>When {@code true} ( {@code ezkey.encryption.required=true} ), callers must fail closed if a
-   * sensitive column is stored without the encrypted format or cannot be decrypted.
-   *
-   * @return true when at-rest encryption is required
-   */
-  default boolean isEncryptionRequired() {
-    return false;
-  }
-
-  /**
    * Returns whether a value already matches the encrypted storage format.
    *
    * @param value candidate encrypted value
@@ -49,18 +37,24 @@ public interface EncryptionOperations {
   boolean isEncrypted(String value);
 
   /**
-   * Encrypts a plaintext value when runtime encryption is available.
+   * Encrypts a plaintext value. At-rest encryption is always on (#942): there is no plaintext
+   * fallback.
    *
    * @param plaintext plaintext value
-   * @return encrypted value, or plaintext when encryption is unavailable
+   * @return encrypted value
+   * @throws IllegalStateException when runtime encryption is unavailable or fails
    */
   String encrypt(String plaintext);
 
   /**
-   * Decrypts a stored encrypted value when runtime encryption is available.
+   * Decrypts a stored encrypted value.
    *
-   * @param encryptedValue encrypted value or plaintext fallback
-   * @return decrypted plaintext, or the original value when decryption is unavailable
+   * <p>Callers that must refuse plaintext-at-rest go through {@link AtRestEncryptionAccess}, which
+   * checks {@link #isEncrypted(String)} first.
+   *
+   * @param encryptedValue encrypted value
+   * @return decrypted plaintext
+   * @throws IllegalStateException when runtime encryption is unavailable or decryption fails
    */
   String decrypt(String encryptedValue);
 

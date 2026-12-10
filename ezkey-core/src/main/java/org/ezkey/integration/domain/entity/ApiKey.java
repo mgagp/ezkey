@@ -58,7 +58,8 @@ import org.ezkey.security.Reencryptable;
  *
  * <ul>
  *   <li><b>BCrypt Hashing:</b> Secret keys hashed like passwords, never stored in plain text
- *   <li><b>At-Rest Encryption:</b> BCrypt hash encrypted with Tink before persistence when enabled
+ *   <li><b>At-Rest Encryption:</b> BCrypt hash encrypted with Tink before persistence (always on,
+ *       #942)
  *   <li><b>IP Whitelist:</b> Optional restriction to specific IP addresses or CIDR ranges
  *   <li><b>Expiration:</b> Optional expiration date for enforced key rotation
  *   <li><b>Revocation:</b> Immediate invalidation capability for compromised keys
@@ -307,8 +308,8 @@ public class ApiKey implements Reencryptable {
   /**
    * Gets the secret key hash, decrypting it if necessary.
    *
-   * <p>Returns the BCrypt hash suitable for {@code BCryptPasswordEncoder.matches}. When encryption
-   * is enabled, decrypts the persisted value on first access and caches it in the transient field.
+   * <p>Returns the BCrypt hash suitable for {@code BCryptPasswordEncoder.matches}. Decrypts the
+   * persisted value on first access and caches it in the transient field (fail-closed, #942).
    *
    * @return the BCrypt hash of the secret key
    */

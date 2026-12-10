@@ -59,7 +59,6 @@ class TinkKeyManagerAdminFirstBootstrapTest {
     when(repository.findKeyset()).thenReturn(Optional.empty());
 
     TinkProperties properties = peripheralDatabaseProperties(masterKeyPath, keysetPath);
-    properties.setRequired(true);
     properties.getKeyset().setBootstrapWait(Duration.ZERO);
 
     TinkKeyManager manager = new TinkKeyManager(properties, fixedProvider(repository));
@@ -87,7 +86,6 @@ class TinkKeyManagerAdminFirstBootstrapTest {
         .thenAnswer(_ -> finds.incrementAndGet() == 1 ? Optional.empty() : Optional.of(blob));
 
     TinkProperties properties = peripheralDatabaseProperties(masterKeyPath, keysetPath);
-    properties.setRequired(true);
     properties.getKeyset().setBootstrapWait(Duration.ofSeconds(2));
     properties.getKeyset().setBootstrapPollInterval(Duration.ofMillis(1));
 
@@ -166,8 +164,6 @@ class TinkKeyManagerAdminFirstBootstrapTest {
     writeMasterKey(masterKeyPath);
 
     TinkProperties properties = new TinkProperties();
-    properties.setEnabled(true);
-    properties.setRequired(true);
     properties.setMasterKeyFile(masterKeyPath.toString());
     properties.setKeysetFile(keysetPath.toString());
     properties.getKeyset().setStorageMode(TinkProperties.Keyset.StorageMode.DATABASE);
@@ -185,7 +181,6 @@ class TinkKeyManagerAdminFirstBootstrapTest {
 
   private static TinkProperties peripheralDatabaseProperties(Path masterKeyPath, Path keysetPath) {
     TinkProperties properties = new TinkProperties();
-    properties.setEnabled(true);
     properties.setMasterKeyFile(masterKeyPath.toString());
     properties.setKeysetFile(keysetPath.toString());
     properties.getKeyset().setStorageMode(TinkProperties.Keyset.StorageMode.DATABASE);

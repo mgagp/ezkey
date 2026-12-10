@@ -179,6 +179,38 @@ meant to be linked from trust-facing material without inflating the top-level pi
   (for example enrollment private keys, proof tokens, API key material), not general PII
   confidentiality.
 
+### At-rest encryption always on (#942)
+
+- **No off-switch.** `ezkey.encryption.enabled` and `ezkey.encryption.required` are removed: every
+  API fails startup when Tink cannot initialize (missing master key, keyset blob unloadable or not
+  published within `bootstrap-wait`, database error on find), whatever the storage mode. Binding
+  either property, or `EZKEY_ENCRYPTION_REQUIRED`, to `false` stops startup with an error naming
+  #942; `true` is accepted and ignored. A local clean-start stack is no exception.
+- **Fail-closed paths.** `EncryptionService.encrypt` / `decrypt` throw when Tink is not
+  initialized; `EncryptionEntityListener` refuses to flush a protected column without encryption
+  (including when no `EncryptionOperations` is wired); `AtRestEncryptionAccess` refuses plaintext or
+  undecryptable values on read. Health reports no `DISABLED_BY_CONFIG` state any more.
+- **Protected columns:** `ezkey_enrollment.integration_private_key`,
+  `ezkey_enrollment.enrollment_proof_token`, `ezkey_auth_attempt.auth_attempt_proof_token`,
+  `ezkey_api_key.secret_key_hash`.
+- **Migration.** An install that ran with the default or `docker` profile since #961 already
+  behaves this way: nothing changes. An install that set `required=false` or `enabled=false` must
+  remove the setting and provide the master key before upgrading. Rows written in plaintext under
+  that mode are refused on read (the API key, enrollment or attempt fails rather than using the
+  plaintext). Detect them before upgrading and revoke or re-create the affected API keys and
+  enrollments (pending auth attempts simply expire):
+
+  ```sql
+  SELECT 'enrollment.integration_private_key', count(*) FROM ezkey_enrollment
+    WHERE integration_private_key IS NOT NULL AND integration_private_key NOT LIKE 'ENC:%'
+  UNION ALL SELECT 'enrollment.enrollment_proof_token', count(*) FROM ezkey_enrollment
+    WHERE enrollment_proof_token IS NOT NULL AND enrollment_proof_token NOT LIKE 'ENC:%'
+  UNION ALL SELECT 'auth_attempt.auth_attempt_proof_token', count(*) FROM ezkey_auth_attempt
+    WHERE auth_attempt_proof_token IS NOT NULL AND auth_attempt_proof_token NOT LIKE 'ENC:%'
+  UNION ALL SELECT 'api_key.secret_key_hash', count(*) FROM ezkey_api_key
+    WHERE secret_key_hash IS NOT NULL AND secret_key_hash NOT LIKE 'ENC:%';
+  ```
+
 ### Sending the enrollment QR by email (#1206 step 5)
 
 Sending is optional. With no connector, the QR and the challenge stay on screen and Ezkey is complete.
