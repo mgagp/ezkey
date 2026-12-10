@@ -37,6 +37,7 @@ HITL shape. See root [`AGENTS.md`](../../../AGENTS.md) for keywords.
 | [`hardcoded-values/`](hardcoded-values/) | `assessment-curated` (instance) | Hardcoded literals and magic numbers: default is keep in code; externalize only when someone has a legitimate reason to want another value |
 | [`react-doctor/`](react-doctor/) | `doctor-curated` | Admin UI React Doctor curated passes |
 | [`java-doctor/`](java-doctor/) | `java-doctor-curated` | Java SpotBugs / Semgrep / PMD curated passes |
+| [`sonarqube/`](sonarqube/) | `sonarqube-local` | **Mac-only evaluation.** SonarQube Community + Postgres in Docker. Not CI, not a standing cadence, no issue until a keep-or-drop decision |
 | [`pam-doctor/`](pam-doctor/) | `pam-doctor-curated` | Linux PAM module (`ezkey-pam/src`) clang-format / clang-tidy / cppcheck passes, plus an on-demand ASan / UBSan / Valgrind replay (`./scripts/pam-doctor-sanitizers.sh`). macOS install track excluded |
 | [`mobile-doctor/`](mobile-doctor/) | `mobile-doctor-curated` | Ezkey Mobile static-analysis curated passes |
 | [`dependabot/`](dependabot/) | `dependabot-curated` | Near-continuous Dependabot triage (weekday light + Monday full), Orval O0–O3 grid, Java BOM / Mobile RN / Admin UI advisory pulses |
@@ -102,6 +103,9 @@ Repo-is-memory decisions (one line + reason):
 - **document-hygiene quarterly** — low churn; archaeology does not need a weekly slot.
 - **corpus-ablation not scheduled** — pending repositioning as a **challenger** (mandate to
   the coordinator, 2026-10-19); do not invent a calendar until that lands.
+- **SonarQube stays off the standing cadence during the Mac evaluation** — branch
+  `local/sonarqube-eval`, worktree `~/w/ezkey-sonarqube`. A local weekday scan is installed
+  only after the first shortlist is worth reading. See [`sonarqube/`](sonarqube/).
 - **Mobile `yarn deps:monitor --strict` on Monday full** — empty Dependabot mobile queue is not
   proof the stack is current; strict monitor feeds the Mobile RN pulse.
 - **Admin UI advisory pulse on Monday full** — `npm audit --json` in `ezkey-admin-ui/`, reduced to

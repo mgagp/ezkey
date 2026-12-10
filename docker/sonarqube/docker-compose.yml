@@ -1,0 +1,61 @@
+# Local SonarQube Community Build for the Mac evaluation on branch local/sonarqube-eval.
+#
+# Not part of the Ezkey clean-start stack. Not production.
+# Loopback only. Postgres lives in this Compose file and in its own volume.
+# Stop with ./scripts/sonarqube-up.sh stop — that keeps the volumes.
+# Do not pass -v. Deleting the volumes ends the trial history.
+#
+# UI: http://127.0.0.1:9000
+# Method: product-docs/global/hygiene/sonarqube/README.md
+
+name: ezkey-sonarqube
+
+services:
+  sonarqube:
+    image: sonarqube:26.12.0.136340-community
+    container_name: ezkey-sonarqube
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: sonar
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+      - sonarqube_temp:/opt/sonarqube/temp
+    ports:
+      - "127.0.0.1:9000:9000"
+    ulimits:
+      nofile:
+        soft: 131072
+        hard: 131072
+      nproc:
+        soft: 8192
+        hard: 8192
+
+  db:
+    image: postgres:18
+    container_name: ezkey-sonarqube-db
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: sonar
+      POSTGRES_DB: sonar
+      PGDATA: /var/lib/postgresql/18/docker
+    volumes:
+      - postgresql_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d $${POSTGRES_DB} -U $${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  sonarqube_data:
+  sonarqube_extensions:
+  sonarqube_logs:
+  sonarqube_temp:
+  postgresql_data:
