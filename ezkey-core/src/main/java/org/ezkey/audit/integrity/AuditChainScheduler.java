@@ -30,7 +30,10 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Scheduled job that creates periodic chain checkpoints for audit log completeness proof.
@@ -56,7 +59,9 @@ import org.springframework.transaction.annotation.Transactional;
  * and an {@code AUDIT_CHAIN_GAP_PENDING} alert is raised (or touched) in the {@code ezkey_alert}
  * table on every scheduler tick until an admin calls {@code POST /lifecycle/declare-gap} to
  * formally close the gap. Regular checkpoints for the lookback window are still created to ensure
- * new post-restart activity is signed.
+ * new post-restart activity is signed. The gap check and its alert run in their own transaction
+ * ({@code REQUIRES_NEW}): a failure there is logged and never dooms the checkpoint transaction
+ * (#1542).
  *
  * <p><b>HA Safety:</b> Uses ShedLock to ensure only one instance creates checkpoints at a time.
  *
@@ -86,6 +91,7 @@ public class AuditChainScheduler {
   private final AuditHmacService auditHmacService;
   private final AlertService alertService;
   private final ScheduledJobLastRunService jobLastRunService;
+  private final TransactionTemplate gapCheckTransaction;
 
   /**
    * Constructs the scheduler with required dependencies.
@@ -97,6 +103,7 @@ public class AuditChainScheduler {
    * @param auditLogService audit log service for emitting checkpoint meta-entries
    * @param alertService alert subsystem entry point for raising undeclared-gap alerts
    * @param jobLastRunService scheduled job registry updates
+   * @param transactionManager runs the pre-lookback gap check in its own transaction
    */
   public AuditChainScheduler(
       AuditChainProperties chainProperties,
@@ -105,13 +112,16 @@ public class AuditChainScheduler {
       AuditHmacService auditHmacService,
       AuditLogService auditLogService,
       AlertService alertService,
-      ScheduledJobLastRunService jobLastRunService) {
+      ScheduledJobLastRunService jobLastRunService,
+      PlatformTransactionManager transactionManager) {
     this.chainProperties = chainProperties;
     this.checkpointRepository = checkpointRepository;
     this.auditLogRepository = auditLogRepository;
     this.auditHmacService = auditHmacService;
     this.alertService = alertService;
     this.jobLastRunService = jobLastRunService;
+    this.gapCheckTransaction = new TransactionTemplate(transactionManager);
+    this.gapCheckTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
   }
 
   /**
@@ -198,61 +208,73 @@ public class AuditChainScheduler {
    * that workflow auto-resolves the matching alert.
    *
    * <p>Regular checkpoints for the lookback window are still created even when a gap is detected:
-   * post-restart audit activity must be signed and checkpointed regardless.
+   * post-restart audit activity must be signed and checkpointed regardless. The check runs in its
+   * own transaction: a failed read or alert write rolls back only that transaction, so the
+   * checkpoint transaction stays clean and commits (#1542). Fail-open: the failure stays visible as
+   * an ERROR, and the next run checks again.
    *
    * @param lookbackStart start of the scheduler's current lookback window
    */
   private void detectPreLookbackGap(OffsetDateTime lookbackStart) {
     try {
-      Optional<AuditChainCheckpoint> latestOpt = checkpointRepository.findLatest();
-      if (latestOpt.isEmpty()) {
-        return; // No checkpoints yet — system just started, nothing to detect
-      }
-
-      AuditChainCheckpoint latest = latestOpt.get();
-
-      // A gap exists if the latest checkpoint's window_end is before the lookback window start.
-      // This means there are uncovered windows between the last checkpoint and the scheduler's
-      // catch-up horizon that will never be automatically filled.
-      if (latest.getWindowEnd().isBefore(lookbackStart)) {
-        OffsetDateTime gapStart = latest.getWindowEnd();
-        long gapMinutes = ChronoUnit.MINUTES.between(gapStart, lookbackStart);
-
-        logger.warn(
-            "AUDIT CHAIN GAP DETECTED: Last checkpoint window_end={}, lookback starts at {}."
-                + " Undeclared gap of ~{} minutes. "
-                + "Call POST /lifecycle/declare-gap with anchorCheckpointId={} to resolve.",
-            gapStart,
-            lookbackStart,
-            gapMinutes,
-            latest.getCheckpointId());
-
-        String eventDetails =
-            "{"
-                + "\"gapStart\":\""
-                + gapStart
-                + "\","
-                + "\"estimatedGapEnd\":\""
-                + lookbackStart
-                + "\","
-                + "\"estimatedGapMinutes\":"
-                + gapMinutes
-                + ","
-                + "\"anchorCheckpointId\":"
-                + latest.getCheckpointId()
-                + ","
-                + "\"message\":\"Undeclared gap detected before scheduler lookback window."
-                + " Admin action required: POST /lifecycle/declare-gap\""
-                + "}";
-
-        alertService.raiseOrTouch(
-            AlertType.AUDIT_CHAIN_GAP_PENDING,
-            AlertSeverity.WARNING,
-            "AUDIT_CHAIN_GAP_PENDING:" + latest.getCheckpointId(),
-            eventDetails);
-      }
+      gapCheckTransaction.executeWithoutResult(_ -> checkPreLookbackGap(lookbackStart));
     } catch (Exception e) { // CHECKSTYLE IGNORE IllegalCatch
       logger.error("Failed to check for pre-lookback gap: {}", e.getMessage(), e);
+    }
+  }
+
+  /**
+   * Gap check body, run inside {@link #gapCheckTransaction}.
+   *
+   * @param lookbackStart start of the scheduler's current lookback window
+   */
+  private void checkPreLookbackGap(OffsetDateTime lookbackStart) {
+    Optional<AuditChainCheckpoint> latestOpt = checkpointRepository.findLatest();
+    if (latestOpt.isEmpty()) {
+      return; // No checkpoints yet — system just started, nothing to detect
+    }
+
+    AuditChainCheckpoint latest = latestOpt.get();
+
+    // A gap exists if the latest checkpoint's window_end is before the lookback window start.
+    // This means there are uncovered windows between the last checkpoint and the scheduler's
+    // catch-up horizon that will never be automatically filled.
+    if (latest.getWindowEnd().isBefore(lookbackStart)) {
+      OffsetDateTime gapStart = latest.getWindowEnd();
+      long gapMinutes = ChronoUnit.MINUTES.between(gapStart, lookbackStart);
+
+      logger.warn(
+          "AUDIT CHAIN GAP DETECTED: Last checkpoint window_end={}, lookback starts at {}."
+              + " Undeclared gap of ~{} minutes. "
+              + "Call POST /lifecycle/declare-gap with anchorCheckpointId={} to resolve.",
+          gapStart,
+          lookbackStart,
+          gapMinutes,
+          latest.getCheckpointId());
+
+      String eventDetails =
+          "{"
+              + "\"gapStart\":\""
+              + gapStart
+              + "\","
+              + "\"estimatedGapEnd\":\""
+              + lookbackStart
+              + "\","
+              + "\"estimatedGapMinutes\":"
+              + gapMinutes
+              + ","
+              + "\"anchorCheckpointId\":"
+              + latest.getCheckpointId()
+              + ","
+              + "\"message\":\"Undeclared gap detected before scheduler lookback window."
+              + " Admin action required: POST /lifecycle/declare-gap\""
+              + "}";
+
+      alertService.raiseOrTouch(
+          AlertType.AUDIT_CHAIN_GAP_PENDING,
+          AlertSeverity.WARNING,
+          "AUDIT_CHAIN_GAP_PENDING:" + latest.getCheckpointId(),
+          eventDetails);
     }
   }
 
