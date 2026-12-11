@@ -18,10 +18,15 @@ import type {
   IntegrityAsyncJobAcceptedResponse,
   IntegrityAsyncJobResponse,
   IntegrityAsyncJobStartRequest,
+  IntegrityJobReportResponse,
   ProblemDetail,
 } from '../models/index';
 
 export interface GetById3Request {
+    jobId: string;
+}
+
+export interface GetIntegrityJobReportRequest {
     jobId: string;
 }
 
@@ -144,6 +149,49 @@ export class IntegrityAsyncJobsApi extends runtime.BaseAPI {
      */
     async getCurrent(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<IntegrityAsyncJobResponse> {
         const response = await this.getCurrentRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Detailed report (entry violations, or checkpoint violations and undeclared gaps) of a SUCCEEDED VERIFY_ENTRY_HMAC_RANGE / VERIFY_CHAIN_RANGE job. Each list is capped at 25 items; report.truncated and the total counts say when it was cut. Global Admin only.
+     * Get the detailed report of an Integrity VERIFY job
+     */
+    async getIntegrityJobReportRaw(requestParameters: GetIntegrityJobReportRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<IntegrityJobReportResponse>> {
+        if (requestParameters['jobId'] == null) {
+            throw new runtime.RequiredError(
+                'jobId',
+                'Required parameter "jobId" was null or undefined when calling getIntegrityJobReport().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("bearerAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/v1/audit-logs/integrity/jobs/{jobId}/report`.replace(`{${"jobId"}}`, encodeURIComponent(String(requestParameters['jobId']))),
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response);
+    }
+
+    /**
+     * Detailed report (entry violations, or checkpoint violations and undeclared gaps) of a SUCCEEDED VERIFY_ENTRY_HMAC_RANGE / VERIFY_CHAIN_RANGE job. Each list is capped at 25 items; report.truncated and the total counts say when it was cut. Global Admin only.
+     * Get the detailed report of an Integrity VERIFY job
+     */
+    async getIntegrityJobReport(requestParameters: GetIntegrityJobReportRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<IntegrityJobReportResponse> {
+        const response = await this.getIntegrityJobReportRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

@@ -10,8 +10,11 @@
  * Do not edit the class manually.
  */
 import * as runtime from '../runtime';
-import type { IntegrityAsyncJobAcceptedResponse, IntegrityAsyncJobResponse, IntegrityAsyncJobStartRequest } from '../models/index';
+import type { IntegrityAsyncJobAcceptedResponse, IntegrityAsyncJobResponse, IntegrityAsyncJobStartRequest, IntegrityJobReportResponse } from '../models/index';
 export interface GetById3Request {
+    jobId: string;
+}
+export interface GetIntegrityJobReportRequest {
     jobId: string;
 }
 export interface StartRequest {
@@ -49,6 +52,16 @@ export declare class IntegrityAsyncJobsApi extends runtime.BaseAPI {
      * Get current Integrity async job
      */
     getCurrent(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<IntegrityAsyncJobResponse>;
+    /**
+     * Detailed report (entry violations, or checkpoint violations and undeclared gaps) of a SUCCEEDED VERIFY_ENTRY_HMAC_RANGE / VERIFY_CHAIN_RANGE job. Each list is capped at 25 items; report.truncated and the total counts say when it was cut. Global Admin only.
+     * Get the detailed report of an Integrity VERIFY job
+     */
+    getIntegrityJobReportRaw(requestParameters: GetIntegrityJobReportRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<IntegrityJobReportResponse>>;
+    /**
+     * Detailed report (entry violations, or checkpoint violations and undeclared gaps) of a SUCCEEDED VERIFY_ENTRY_HMAC_RANGE / VERIFY_CHAIN_RANGE job. Each list is capped at 25 items; report.truncated and the total counts say when it was cut. Global Admin only.
+     * Get the detailed report of an Integrity VERIFY job
+     */
+    getIntegrityJobReport(requestParameters: GetIntegrityJobReportRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<IntegrityJobReportResponse>;
     /**
      * Latest SUCCEEDED VERIFY_CHAIN_RANGE or RUN_VALIDATION job with a verified chainStatus (not NOT_VERIFIED), including nightly terminal rows. Returns 204 when none. Global Admin only.
      * Get last Integrity chain verdict

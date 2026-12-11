@@ -3794,6 +3794,80 @@ export type IntegrityBootstrapResponseDtoRuntimeProfileEnum = typeof IntegrityBo
 /**
  * 
  * @export
+ * @interface IntegrityJobReportPayload
+ */
+export interface IntegrityJobReportPayload {
+    /**
+     * 
+     * @type {IntegrityReport}
+     * @memberof IntegrityJobReportPayload
+     */
+    entryReport?: IntegrityReport;
+    /**
+     * 
+     * @type {ChainVerificationReport}
+     * @memberof IntegrityJobReportPayload
+     */
+    chainReport?: ChainVerificationReport;
+    /**
+     * 
+     * @type {number}
+     * @memberof IntegrityJobReportPayload
+     */
+    chainViolationsTotal?: number;
+    /**
+     * 
+     * @type {number}
+     * @memberof IntegrityJobReportPayload
+     */
+    undeclaredGapsTotal?: number;
+    /**
+     * 
+     * @type {number}
+     * @memberof IntegrityJobReportPayload
+     */
+    cap?: number;
+    /**
+     * 
+     * @type {boolean}
+     * @memberof IntegrityJobReportPayload
+     */
+    truncated?: boolean;
+}
+/**
+ * 
+ * @export
+ * @interface IntegrityJobReportResponse
+ */
+export interface IntegrityJobReportResponse {
+    /**
+     * 
+     * @type {string}
+     * @memberof IntegrityJobReportResponse
+     */
+    jobId?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof IntegrityJobReportResponse
+     */
+    jobType?: string;
+    /**
+     * 
+     * @type {string}
+     * @memberof IntegrityJobReportResponse
+     */
+    finishedAt?: string;
+    /**
+     * 
+     * @type {IntegrityJobReportPayload}
+     * @memberof IntegrityJobReportResponse
+     */
+    report?: IntegrityJobReportPayload;
+}
+/**
+ * 
+ * @export
  * @interface IntegrityReport
  */
 export interface IntegrityReport {
