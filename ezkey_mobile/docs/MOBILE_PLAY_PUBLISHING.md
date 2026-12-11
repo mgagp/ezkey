@@ -39,7 +39,7 @@ Google Play shows no export questionnaire, but the publisher carries the US expo
 | Play service-account JSON + `EZKEY_PLAY_SERVICE_ACCOUNT_JSON` | **Marc**, out of band | Conventionally under the operator `~/.gradle/` tree; never commit |
 | `pip install -r scripts/requirements-play-upload.txt` and optional `EZKEY_PYTHON` | Agent on the build host | See [Upload signed AAB to internal testing (CLI)](#upload-signed-aab-to-internal-testing-cli) |
 | Explicit go for a real upload / `--status completed` / draft publish in Console | **Marc** himself | Not a relayed go from another agent — see [GO / NO-GO status](#go--no-go-status) |
-| Steps 10–11 (Console publish / track hygiene) | **Human (Marc, Play Console)** | Agents stop after a successful draft upload unless Marc orders otherwise |
+| Steps 11–12 (Console publish / track hygiene) | **Human (owner, Play Console)** | Agents stop after a successful draft upload (and step 10 post-upload dry-run) unless the owner orders otherwise |
 
 One Gradle build at a time on the shared host. Do not touch other stacks (Admin UI, clean-start Docker, other worktrees’ daemons) during a Play release build.
 
@@ -47,19 +47,24 @@ One Gradle build at a time on the shared host. Do not touch other stacks (Admin 
 
 Ordered path for a signed Android upload to the Play **internal** track. Use the linked sections for detail; do not skip the human gates.
 
-1. Wait until the targeted PRs are merged into `main`. In a short Windows worktree (`C:\w\…`, Git Bash; see [`ezkey_mobile/scripts/README.md`](../scripts/README.md#windows-path-length-caveat-native-cmake), fast-forward only with `./scripts/git-ff-only.sh` (root [`scripts/README.md`](../../scripts/README.md) § Git fast-forward helper). The script refuses a detached HEAD: `git switch -c <local-branch>`, then re-run. No rebase, merge commit, reset, or push.
+1. Wait until the targeted PRs are merged into `main`. In a short Windows worktree (`C:\w\…`, Git Bash; see [`ezkey_mobile/scripts/README.md`](../scripts/README.md#windows-path-length-caveat-native-cmake), fast-forward only with `./scripts/git-ff-only.sh` (root [`scripts/README.md`](../../scripts/README.md) § Git fast-forward helper). The script refuses a detached HEAD: `git switch -c <local-branch>`, then re-run. No rebase, merge commit, reset, or push. Confirm HEAD contains the intended merge (`git merge-base --is-ancestor <merge-sha> HEAD`) and list `git log <merge-sha>..HEAD -- ezkey_mobile`; any extra user-visible commit must be in the notes or the build stops (#1773). Require a clean tree (`git status --porcelain` empty) before building.
 2. Neutralize a debug `ezkey_mobile/.env` (a tunnel or localhost `EZKEY_API_BASE_URL` is baked into `BuildConfig`). **Ideal state for the release build: no `.env` file.** Rename the file to keep it; do not delete it; restore it afterwards when returning to debug builds. `assert-release-production-clean-env.sh` (sourced by `bundle-release.sh`) only rejects test-harness flags, not a non-production API URL.
 3. After any `yarn.lock` change: from `ezkey_mobile/`, `corepack yarn install --immutable`.
 4. JDK 17 via `scripts/resolve-android-jdk.sh` (never JDK 25). Run `adb devices -l` before a long build only when a device will be used; an AAB-only Play build does not need one.
 5. Confirm `EZKEY_UPLOAD_*` in `~/.gradle/gradle.properties` and that the keystore exists outside the repo ([`MOBILE_RELEASE_SIGNING.md`](MOBILE_RELEASE_SIGNING.md) §2). A missing key falls back to the debug keystore with a Gradle warning; reject the artifact if that warning appears.
-6. Apply a [Cold build](#cold-build) level (8 Dec 2026 used **A+B**). Build with `yarn android:bundle:release` (16 KB gate). Verify with `jarsigner -verify -verbose -certs` (`jar verified`, expected CN=Ezkey). A PKIX error and a missing timestamp are normal for this self-signed upload key. Many `Entry … is signed in JarFile but is not signed in JarInputStream` lines are normal — only `jar verified` and the certificate matter ([`MOBILE_RELEASE_SIGNING.md`](MOBILE_RELEASE_SIGNING.md) §3). When `BUNDLETOOL_JAR` is unset, `assert-release-identity.sh` prints a warning and skips AAB label checks; that is the current behaviour and whether to supply the jar is still open (Marc has not decided). Record `git rev-parse HEAD`, `git status`, and the AAB SHA-256. Offline version read: `python scripts/lib/play_upload_internal.py --print-version-info <aab>` (tab-separated `versionCode` / `versionName`; no Play API call).
-7. Read the highest Play `versionCode` (App bundle explorer, or `--dry-run` of [`play-upload-internal.sh`](#upload-signed-aab-to-internal-testing-cli), which prints it). Prerequisites for that CLI live in that section (`pip install -r scripts/requirements-play-upload.txt`, `EZKEY_PLAY_SERVICE_ACCOUNT_JSON`, optional `EZKEY_PYTHON`). If the workspace code is not strictly greater, bump `android/app/build.gradle`; that is a commit and needs Marc's explicit approval.
+6. Apply a [Cold build](#cold-build) level (vc10 used **A+B**). Build with `yarn android:bundle:release` (16 KB gate). Keep the cold-build proof log on the build host **outside the repo**, named `release-clean-proof-vc<N>.log`; read the 16 KB gate summary: **FAIL must be 0**; record PASS/ALLOW counts in the GO status (#1773). Verify with `jarsigner -verify -verbose -certs` (`jar verified`, expected CN=Ezkey). A PKIX error and a missing timestamp are normal for this self-signed upload key. Many `Entry … is signed in JarFile but is not signed in JarInputStream` lines are normal — only `jar verified` and the certificate matter ([`MOBILE_RELEASE_SIGNING.md`](MOBILE_RELEASE_SIGNING.md) §3). When `BUNDLETOOL_JAR` is unset, `assert-release-identity.sh` prints a warning and skips AAB label checks; that is the current behaviour and whether to supply the jar is still open (owner decision pending). Check `minSdkVersion` in the release merged manifest (`android/app/build/intermediates/merged_manifest/release`) or via bundletool when `BUNDLETOOL_JAR` is set; it must match the floor stated in the notes (#1773). Record `git rev-parse HEAD`, `git status`, and the AAB SHA-256. Offline version read: `python scripts/lib/play_upload_internal.py --print-version-info <aab>` (tab-separated `versionCode` / `versionName`; no Play API call).
+7. Read the highest Play `versionCode` (App bundle explorer, or `--dry-run` of [`play-upload-internal.sh`](#upload-signed-aab-to-internal-testing-cli), which prints it). Prerequisites for that CLI live in that section (`pip install -r scripts/requirements-play-upload.txt`, `EZKEY_PLAY_SERVICE_ACCOUNT_JSON`, optional `EZKEY_PYTHON`). If the workspace code is not strictly greater, bump `android/app/build.gradle`; that is a commit and needs the owner's explicit approval.
 8. Draft EN/FR notes from the inventory, archive them under `docs/play-release-notes/vc<code>-<name>.md`, pass `--release-notes-file`. Reconcile the notes inventory up to the **built** SHA (`git rev-parse HEAD` from step 6), not only an earlier candidate tip. See [Release notes](#release-notes).
-9. Stop after a successful dry-run and give a [GO / NO-GO status](#go--no-go-status). Upload for real only after **Marc's own** explicit go (default status `draft`). Re-check the AAB SHA-256 just before the real upload. One Play edit at a time. Never print keystore passwords, `EZKEY_UPLOAD_*` values, or the service-account JSON. CLI prerequisites again: [Upload signed AAB to internal testing (CLI)](#upload-signed-aab-to-internal-testing-cli).
-10. **Human (Marc, Play Console).** Before publishing the draft, the server with the matching protocol must already be deployed, confirmed by Marc. For vc8: deploy the server and the edge schemas first, then publish vc8 (see [upload history](#versioning-policy) and [`play-release-notes/vc8-0.2.0.md`](play-release-notes/vc8-0.2.0.md) § Release order). Uploading as **draft** before that deploy is safe. Community instance procedure: [`docs/lightsail/community/UPGRADE-PLAYBOOK.md`](../../docs/lightsail/community/UPGRADE-PLAYBOOK.md). Play Console: Testing → Internal testing (**Test interne**) → the draft → Edit release (**Modifier la version**) → Next → review errors and warnings → Save / Roll out. Promote release (**Promouvoir la version**) appears only after a release is published; it is not how a draft becomes active.
-11. **Human (Marc, Play Console).** All app bundles (**Tous les bundles**): bundles cannot be deleted; Active means a track still serves that version; publishing on internal replaces the previous internal release. Alpha hygiene (promote or pause) is Marc's call. See [Track hygiene](#track-hygiene).
-12. Do not install an upload-key-signed AAB/APK over a Play-installed `org.ezkey.mobile` (Play re-signs, so the signatures differ). Do not run `build-install-release-clean.sh`, `adb uninstall`, or `pm clear` on that package (it wipes enrollments). Validate on the device through the internal-testing Play update.
-13. Record the uploaded git SHA, AAB SHA-256, and draft/published dates in the notes archive; that SHA is the next inventory baseline. A **cloud agent** opens the documentation PR that updates the archive, version-floor / “as of” wording, upload history, and the `build.gradle` “Next Play upload” comment; **Marc merges**.
+9. Stop after a successful dry-run and give a [GO / NO-GO status](#go--no-go-status). Upload for real only after the **owner's own** explicit go **replying to that status** (default status `draft`). A go announced in advance in the message that asks for preparation does **not** count; an agent relay is never a go (#1773). Re-check the AAB SHA-256 just before the real upload. One Play edit at a time. Never print keystore passwords, `EZKEY_UPLOAD_*` values, or the service-account JSON. CLI prerequisites again: [Upload signed AAB to internal testing (CLI)](#upload-signed-aab-to-internal-testing-cli).
+10. **Post-upload dry-run (numbered proof).** Immediately after a successful real upload, run `play-upload-internal.sh --dry-run` again on the same AAB. The refusal `not strictly greater than highest on Play (N)` (where `N` is the versionCode just uploaded) is the expected proof that the draft is visible to the API (#1773). See [Expected CLI output (landmarks)](#expected-cli-output-landmarks).
+11. **Human (owner, Play Console).** Before publishing the draft, the server with the matching protocol must already be deployed, confirmed by the owner. For the code-selected-pull cut (vc8+): deploy the server and the edge schemas first, then publish the chosen internal cut (see [upload history](#versioning-policy) and the cut's `play-release-notes/vc*.md` § Release order). Uploading as **draft** before that deploy is safe. Community instance procedure: [`docs/lightsail/community/UPGRADE-PLAYBOOK.md`](../../docs/lightsail/community/UPGRADE-PLAYBOOK.md). Play Console: Testing → Internal testing (**Test interne**) → the draft → Edit release (**Modifier la version**) → Next → review errors and warnings → Save / Roll out. Promote release (**Promouvoir la version**) appears only after a release is published; it is not how a draft becomes active.
+12. **Human (owner, Play Console).** All app bundles (**Tous les bundles**): bundles cannot be deleted; Active means a track still serves that version; publishing on internal replaces the previous internal release. Alpha hygiene (promote or pause) is the owner's call. See [Track hygiene](#track-hygiene).
+13. Do not install an upload-key-signed AAB/APK over a Play-installed `org.ezkey.mobile` (Play re-signs, so the signatures differ). Do not run `build-install-release-clean.sh`, `adb uninstall`, or `pm clear` on that package (it wipes enrollments). Validate on the device through the internal-testing Play update.
+14. Record the uploaded git SHA, AAB SHA-256, draft/published dates, **Play edit id**, the owner's **publication** date/time, and the **track state after publication** (read by a dry-run) in the notes archive (#1773); that SHA is the next inventory baseline. A **cloud agent** opens the documentation PR that updates the archive, version-floor / “as of” wording, and upload history in [`MOBILE_PLAY_PUBLISHING.md`](MOBILE_PLAY_PUBLISHING.md) (do not restamp a version-specific “Next Play upload” line in `build.gradle` — that file points at this runbook); **the owner merges**.
+
+### After publication
+
+Once the owner publishes the draft in Play Console, run a `--dry-run` and confirm the track shows **completed** for the new `versionCode` (no leftover internal draft for that code) (#1773).
 
 ### Cold build
 
@@ -71,21 +76,24 @@ Ordered path for a signed Android upload to the Play **internal** track. Use the
 | **B** | **A**, plus delete build directories under `node_modules/@react-native/gradle-plugin` |
 | **C** | **B**, plus clear `~/.gradle/caches` and `android/.gradle` |
 
-**8 December 2026** used **A+B**. Before/after proof of the deleted trees is recorded on the build host (not committed). Do **not** use `build-install-release-clean.sh` for a Play AAB: it uninstalls `org.ezkey.mobile` and wipes enrollments.
+**vc10** (and 8 December 2026) used **A+B**. Keep the cold-build proof log on the build host outside the repo as `release-clean-proof-vc<N>.log` (#1773). Do **not** use `build-install-release-clean.sh` for a Play AAB: it uninstalls `org.ezkey.mobile` and wipes enrollments.
 
 ### GO / NO-GO status
 
-After a successful `--dry-run`, stop and report a short status to Marc. Do **not** upload for real until Marc himself writes an explicit go in the thread (a relayed go from another agent does **not** count). `--status completed` is **never** the default and is used only on Marc's explicit order.
+After a successful `--dry-run`, stop and report a short status to the owner. Do **not** upload for real until the owner writes an explicit go **replying to that status** (a go announced in advance in the preparation ask does **not** count; a relayed go from another agent does **not** count) (#1773). `--status completed` is **never** the default and is used only on the owner's explicit order.
+
+**As of 2026-12-10:** vc10 (`10 (0.2.0)`) is **published** on internal (owner published 2026-12-10 08:27 ET). The next Android upload is **versionCode 11** (inventory baseline `735c8171e`; enrollment-code paste #1781 is on `main` and absent from vc10).
 
 Minimum status content:
 
 - Built git SHA (`git rev-parse HEAD`) and clean/dirty (`git status` summary)
-- Cold-build level used (A / A+B / C)
+- Cold-build level used (A / A+B / C) and proof-log name (`release-clean-proof-vc<N>.log`)
+- 16 KB gate summary: FAIL must be 0; record PASS / ALLOW counts
 - AAB path, `versionCode` / `versionName`, AAB SHA-256
 - Highest Play `versionCode` from the dry-run, and that the AAB is strictly greater
 - Release notes file path and that en-CA / fr-CA validated
-- Intended Play status (`draft` unless Marc ordered otherwise)
-- Server / protocol deploy gate for **publish** (draft upload may proceed before deploy; publishing the draft waits on Marc’s deploy confirmation)
+- Intended Play status (`draft` unless the owner ordered otherwise)
+- Server / protocol deploy gate for **publish** (draft upload may proceed before deploy; publishing the draft waits on the owner's deploy confirmation)
 - Explicit ask: GO or NO-GO for the real upload
 
 ### Expected CLI output (landmarks)
@@ -96,9 +104,9 @@ Exact track lists vary; these lines must appear (from `play_upload_internal.py` 
 
 **Real upload (draft):** same preamble and track listing, then `Uploading AAB to edit (track=internal, status=draft)…`, `Uploaded bundle versionCode=…`, `Updated track 'internal' status=draft name='…'`, `Attached releaseNotes for en-CA, fr-CA` (when notes were passed), `Committed edit.` (no delete of a committed edit).
 
-**Post-upload verification dry-run:** lists the new internal **draft** and the previous internal **completed** release (for vc8: draft `8` and completed `7`), then refuses with `Refusing upload: AAB versionCode 8 is not strictly greater than highest on Play (8).` That refusal is **expected** and proves the draft is visible to the API.
+**Post-upload verification dry-run (runbook step 10):** lists the new internal **draft** and the previous internal **completed** release (for vc10: draft `10` then, after publication, completed `10`), then refuses with `Refusing upload: AAB versionCode N is not strictly greater than highest on Play (N).` That refusal is **expected** and proves the draft is visible to the API (#1773).
 
-**Trace:** Marc, 2026-12-02 and 2026-12-08 — the repository is the memory: a cold agent must reproduce a signed Play upload from this runbook, not from chat history.
+**Trace:** Android device build — the repository is the memory: a cold agent must reproduce a signed Play upload from this runbook, not from chat history.
 
 ## Store listing
 
@@ -165,9 +173,9 @@ Align from the monorepo parent POM (strips Maven `-SNAPSHOT` for `versionName`):
 ```
 
 `versionCode` must be **strictly greater than the highest `versionCode` already on Play**
-(highest on Play = **9**, internal draft; the workspace carries **10**). Confirm against App
-bundle explorer (or a `play-upload-internal.sh --dry-run`) before each upload; bump in
-`android/app/build.gradle` when the workspace is not ahead.
+(highest on Play = **10**, internal **completed**; the workspace still carries **10** until the
+vc11 bump). Confirm against App bundle explorer (or a `play-upload-internal.sh --dry-run`) before
+each upload; bump in `android/app/build.gradle` when the workspace is not ahead.
 
 **Trace:** Raising `minSdk` to **37** means Play offers **vc10** only to Android **17** (API 37) or
 newer devices; the internal tester's own phone must be on API 37 to receive it
@@ -180,11 +188,14 @@ Before each Play upload:
 
 1. Open Play Console → the Ezkey app → **App bundle explorer**. Note the highest published `versionCode`.
 2. Run `./scripts/sync-version.sh` so `package.json` / `versionName` match the parent POM product SemVer.
-3. If the workspace `versionCode` is **not** greater than the Console high-water mark, bump it in `android/app/build.gradle` (must stay strictly greater than the highest code already on Play; as of 2026-12-09 that means **≥ 10**, already set for the vc10 cut).
+3. If the workspace `versionCode` is **not** greater than the Console high-water mark, bump it in `android/app/build.gradle` (must stay strictly greater than the highest code already on Play; as of 2026-12-10 that means **≥ 11** for the next upload; workspace still holds **10** for the published vc10 cut).
 4. If dependencies changed, run `yarn license:app-data` and commit the JSON snapshot.
 5. Build the signed AAB with `yarn android:bundle:release` (JDK 17) after a [Cold build](#cold-build). Do **not** use `build-install-release-clean.sh` for a Play upload (it uninstalls `org.ezkey.mobile` and wipes enrollments).
 6. Draft EN/FR Play release notes from the inventory (see [Release notes](#release-notes)), archive them under
    `docs/play-release-notes/vc<code>-<name>.md`, and pass the archive to the upload with `--release-notes-file`.
+
+A never-published draft is **burnt** by leaving it as is on Play; the next build takes a strictly
+greater `versionCode`, and its notes carry the user-visible items of the burnt draft (#1773).
 
 **Upload history (pre–ADR-0017):** vc4 = `0.1.0-alpha` (internal; same name as vc3 — why the
 `versionCode` in the release name exists). vc5 = `0.1.1-alpha`. **vc6 = `0.1.2-alpha`** is
@@ -196,9 +207,14 @@ RN 0.88.1); the Play binary also included [#1110](https://github.com/mgagp/ezkey
 (`9f46e2761cf6cbb8b78b42e4e6c5c44ba1c7da6d`; AAB SHA-256
 `6907B1A452EAB9C6BD42BC0278B7505DF8BEA1099E22B230446F167E1621DE9E`; archive
 [`play-release-notes/vc9-0.2.0.md`](play-release-notes/vc9-0.2.0.md)) — never published; burnt /
-superseded by vc10 (Marc, 2026-12-09: leave vc9 as it is). **vc10** = `0.2.0` prepared for the next
-upload (archive [`play-release-notes/vc10-0.2.0.md`](play-release-notes/vc10-0.2.0.md)) — not built or
-uploaded yet. Do not reuse a `versionCode`.
+superseded by vc10 (owner, 2026-12-09: leave vc9 as it is, because of the API 37 floor). **vc10** =
+`0.2.0` built at `735c8171ecd25e7370369e0bb91aeac88a8f2042` (AAB SHA-256
+`2c1d97a34a59110fa362c6fa0388bb75d6c2532b958c69e618937866db0c1e10`); uploaded as internal
+**draft** on 2026-12-09 ~15:48 ET (Play edit `16313061484625883870`; release name `'10 (0.2.0)'`);
+**published** on internal 2026-12-10 08:27 ET (archive
+[`play-release-notes/vc10-0.2.0.md`](play-release-notes/vc10-0.2.0.md)). Do not reuse a
+`versionCode`. Next Android upload: **versionCode 11** (inventory baseline `735c8171e`; #1781 is
+on `main`, absent from vc10).
 **vc8** is the first build for the code-selected pull (#1651): it works only with a server that has
 it, and vc7 stops working against that server. **vc9** and **vc10** keep that same server gate.
 Deploy the server and the edge schemas first (community:
@@ -303,7 +319,7 @@ Optional flags: `--dry-run` (parse/validate release notes when given, then auth 
 
 Expected landmark lines: [Expected CLI output (landmarks)](#expected-cli-output-landmarks).
 
-**Trace:** Marc, 2026-12-02 — notes generated EN/FR and uploaded with the build from vc8 on (vc7 notes were pasted manually in Console because the script had no notes support yet; archive: [`play-release-notes/vc7-0.2.0.md`](play-release-notes/vc7-0.2.0.md)). vc8 draft upload 2026-12-08: [`play-release-notes/vc8-0.2.0.md`](play-release-notes/vc8-0.2.0.md). vc9 draft upload 2026-12-09 (burnt): [`play-release-notes/vc9-0.2.0.md`](play-release-notes/vc9-0.2.0.md). vc10 prep: [`play-release-notes/vc10-0.2.0.md`](play-release-notes/vc10-0.2.0.md).
+**Trace:** Android device build — notes generated EN/FR and uploaded with the build from vc8 on (vc7 notes were pasted manually in Console because the script had no notes support yet; archive: [`play-release-notes/vc7-0.2.0.md`](play-release-notes/vc7-0.2.0.md)). vc8 draft upload 2026-12-08: [`play-release-notes/vc8-0.2.0.md`](play-release-notes/vc8-0.2.0.md). vc9 draft upload 2026-12-09 (burnt): [`play-release-notes/vc9-0.2.0.md`](play-release-notes/vc9-0.2.0.md). vc10 draft upload 2026-12-09 / published internal 2026-12-10: [`play-release-notes/vc10-0.2.0.md`](play-release-notes/vc10-0.2.0.md).
 
 **Automation direction:** moving this build-and-upload sequence to a GitHub Actions workflow
 (internal track only, promotion stays human) is captured in
@@ -312,7 +328,7 @@ Until it lands, the commands above on Rootbeer are the release path.
 
 ### Track hygiene
 
-Each track has one active release; a new upload on that track replaces the previous active release. Older bundles remain in Console history and cannot be deleted — that is normal. **As of 2026-12-09:** **alpha** (closed testing) still has **vc5** (draft + completed); **internal** has completed **vc7** and a **draft** **vc9** (not published; vc8 draft replaced; vc9 burnt / to be replaced by vc10). Keep tracks tidy on purpose — either promote the current internal build to alpha or pause/stop alpha when it is unused (Marc’s call). Promotion is **not** automated by `play-upload-internal.sh` (internal-only by design).
+Each track has one active release; a new upload on that track replaces the previous active release. Older bundles remain in Console history and cannot be deleted — that is normal. **As of 2026-12-10** (dry-run, evening ET): **internal** **completed** **10** `'10 (0.2.0)'` (no internal draft; **7** no longer listed); **alpha** has draft and completed **5** `'5 (0.1.1-alpha)'`; **production** and **beta** empty; highest `versionCode` on any track = **10**. Keep tracks tidy on purpose — either promote the current internal build to alpha or pause/stop alpha when it is unused (owner’s call). Promotion is **not** automated by `play-upload-internal.sh` (internal-only by design).
 
 ## In-app third-party licenses snapshot
 

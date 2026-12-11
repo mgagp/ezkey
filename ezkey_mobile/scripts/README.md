@@ -312,6 +312,10 @@ roots such as `C:\w\p\ezkey_mobile` stay quiet. Longer clones under `C:\Users\..
 are the risky case. The install script also greps the Gradle log for MAX_PATH
 failures and prints remediation.
 
+On Windows build hosts, run bash commands from a `.sh` file executed by Git Bash
+(`C:\Program Files\Git\bin\bash.exe`); do **not** pass quoted bash one-liners through
+PowerShell (quoting breaks). See also `run-with-git-bash.mjs` below.
+
 ## `preflight-android-path-length.sh`
 
 Standalone path-risk probe for Windows native Android builds.
