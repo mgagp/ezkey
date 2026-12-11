@@ -108,8 +108,13 @@ Politique de confidentialité : https://ezkey.org/fr/confidentialite.html
   `127.0.0.1:8080` server and test device names.
 - Do not commit screenshots or show a real enrollment QR, code or proof material (same rule as Play). A screenshot
   of an enrolled device or a pending sign-in needs a lab installation and a Release build, which was not set up.
-- The upload area for screenshots did not appear on the version page on 2026-12-11; it probably appears once a
-  build is attached to the version (see below).
+- **No alpha channel.** App Store Connect rejects screenshots with transparency, and `simctl io screenshot` PNGs
+  have one. Convert before uploading: `sips -s format jpeg -s formatOptions best in.png --out out.jpg`
+  (check with `sips -g hasAlpha out.jpg`). Formats: PNG or JPEG, 10 images per device size at most.
+- **Do not drop them in the header zone.** On 2026-12-11 the version page had a single drop zone, *Header and search
+  results*, which only takes 5244 × 2950 or 3840 × 1646 artwork and answers "file dimensions are not valid" to a
+  screenshot. No screenshots area was shown; it probably appears once a build is attached to the version (see below),
+  which is unverified.
 
 ## Owner-only declarations (not drafted by the agent)
 
