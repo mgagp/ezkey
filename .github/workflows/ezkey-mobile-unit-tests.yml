@@ -80,6 +80,12 @@ jobs:
           chmod +x scripts/assert-release-identity.sh scripts/assert-release-identity.test.sh
           ./scripts/assert-release-identity.test.sh
 
+      - name: 16 KB alignment ZIP extract self-test
+        working-directory: ezkey_mobile
+        run: |
+          chmod +x scripts/check-16kb-alignment.sh scripts/check-16kb-alignment.test.sh scripts/lib/zip-extract.sh
+          ./scripts/check-16kb-alignment.test.sh
+
       - name: Play internal upload script self-test
         working-directory: ezkey_mobile
         run: |

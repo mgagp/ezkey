@@ -5,6 +5,10 @@
 #   ./scripts/check-16kb-alignment.sh <path-to.apk|path-to.aab>
 #   ./scripts/check-16kb-alignment.sh --help
 #
+# Archive extract: prefers `unzip`; falls back to Python zipfile when unzip is
+# missing (Windows Git Bash after Git for Windows dropped unzip.exe). See
+# scripts/lib/zip-extract.sh. Fixture tests: ./scripts/check-16kb-alignment.test.sh
+#
 # Checks (arm64-v8a and x86_64 .so only):
 #   1. Every PT_LOAD p_align >= 0x4000
 #   2. GNU_RELRO end (VirtAddr + MemSiz) % 0x4000 == 0 (when RELRO present)
@@ -63,6 +67,9 @@ fails if GNU_RELRO end % 0x4000 != 0 (unless basename is a documented residual â
 RN 0.87.1 Maven prebuilts or third-party AAR prebuilts), and for APK runs
 zipalign -c -P 16 -v 4.
 
+Archive extract prefers unzip; if unzip is missing, falls back to Python
+zipfile (python3 / python / py -3, or EZKEY_PYTHON). Needs one of those tools.
+
 Exit 0 when only allowlisted documented residuals (if any) fail RELRO.
 Exit 1 on any other failure.
 EOF
@@ -85,6 +92,10 @@ if [[ ! -f "$ARTIFACT" ]]; then
 fi
 
 set -e
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/zip-extract.sh
+source "${SCRIPT_DIR}/lib/zip-extract.sh"
 
 ARTIFACT_ABS="$(cd "$(dirname "$ARTIFACT")" && pwd)/$(basename "$ARTIFACT")"
 EXT="${ARTIFACT_ABS##*.}"
@@ -237,7 +248,8 @@ echo "    page size: 0x$(printf '%x' "$PAGE_SIZE")"
 
 EXTRACT_DIR="${WORKDIR}/extract"
 mkdir -p "$EXTRACT_DIR"
-unzip -q -o "$ARTIFACT_ABS" -d "$EXTRACT_DIR"
+EXTRACT_LINE="$(extract_zip_to_dir "$ARTIFACT_ABS" "$EXTRACT_DIR")"
+echo "    ${EXTRACT_LINE}"
 
 # APK: lib/<abi>/*.so ; AAB: base/lib/<abi>/*.so (and optional feature modules */lib/<abi>)
 mapfile -t SO_FILES < <(
