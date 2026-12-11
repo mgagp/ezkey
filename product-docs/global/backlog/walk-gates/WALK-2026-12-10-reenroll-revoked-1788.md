@@ -38,7 +38,7 @@ Canon: [`../../../templates/ui-walk-gate.template.md`](../../../templates/ui-wal
 | 11 | Reminder on the new CREATED/BOUND record, exact text; gone once VERIFIED | the word "carte" | pass mocked | pass mocked |
 | 12 | 409 name taken keeps the dialog and the fields | dialog closed or emptied | pass mocked | pass mocked |
 | 13 | Twin pending and source-not-revoked use the curated messages, including FR, with no raw status | generic message only; English detail in FR | pass mocked | pass mocked |
-| 14 | Inactive integration missing from the capped list: name from the record, warning, link, submit disabled, no request | error only after submit; a bare id | pass mocked | pass mocked |
+| 14 | An integration missing from the list is loaded by id. Active: name, no warning, submit enabled. Inactive: warning, link, submit disabled. The enrollment's own operational flag is ignored. A failed load shows a distinct message and blocks submit (dialog unit test) | reading enrollment.operational; a false inactive warning on an active integration | pass mocked | pass mocked |
 | 15 | A new source object while typing keeps the typed name (dialog unit U3); the walk keeps the typed name across the same-user lookup | reset | pass mocked | pass mocked |
 | 16 | No contact: empty fields without error | contact error | pass mocked | pass mocked |
 | 17 | List create stays blank, with select, Fill demo and the create title. A double click on list create sends one POST (`enrollment-user-id-940.walk.spec.ts`) | prefill from a record; a second POST | pass mocked | pass mocked |
@@ -51,6 +51,6 @@ Canon: [`../../../templates/ui-walk-gate.template.md`](../../../templates/ui-wal
 
 ## Content re-evaluation
 
-Kept: the After revocation card text, Name, User ID and contacts. Adapted: the integration is read-only and taken from the record when the integrations list does not contain it; the invitation deadline is not carried; the reason sits before that optional deadline. Hidden: "Fill demo", and reason presets are the re-enroll set only in this mode. A warning shows when another active enrollment already uses the same User ID (#1788).
+Kept: the After revocation card text, Name, User ID and contacts. Adapted: the integration is read-only and, when the list does not contain it, loaded by id so its operational state and system flag come from that integration; the invitation deadline is not carried; the reason sits before that optional deadline. Hidden: "Fill demo", and reason presets are the re-enroll set only in this mode. A warning shows when another active enrollment already uses the same User ID (#1788).
 
 The mocked spec exercises the record card, the dialog, the request shape and the mocked error paths. Rows that need the phone (the reminder acted on a device) and a live stack (persistence of `replaces_enrollment_id`, Demo Login by User ID) stay for the Rootbeer walk (#1788).

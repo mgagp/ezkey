@@ -1384,7 +1384,6 @@ export default function EnrollmentDetailPage() {
             contactPhoneNumber: enrollment.contactPhoneNumber,
             integrationId: enrollment.integrationId,
             integrationName: enrollment.integrationName,
-            integrationOperational: enrollment.operational,
           }}
         />
       )}

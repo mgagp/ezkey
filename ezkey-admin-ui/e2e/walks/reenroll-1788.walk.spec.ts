@@ -26,6 +26,24 @@ const systemIntegration = {
   active: true,
   tenantId: 1,
 };
+const archiveIntegration = {
+  id: 99,
+  code: 'archive',
+  name: 'Archive app',
+  isSystemIntegration: false,
+  operational: false,
+  active: false,
+  tenantId: 1,
+};
+const liveIntegration = {
+  id: 98,
+  code: 'live',
+  name: 'Live app',
+  isSystemIntegration: false,
+  operational: true,
+  active: true,
+  tenantId: 1,
+};
 
 const copy = {
   en: {
@@ -111,6 +129,7 @@ for (const locale of ['en', 'fr'] as const) {
       enrollment(13, 'VERIFIED'),
       enrollment(15, 'REVOKED', { contactEmail: null, contactPhoneNumber: null, userIdentifier: null }),
       enrollment(16, 'REVOKED', { integrationId: 99, integrationName: 'Archive app', operational: false }),
+      enrollment(17, 'REVOKED', { integrationId: 98, integrationName: 'Live app', operational: false }),
       enrollment(20, 'CREATED'),
       enrollment(21, 'BOUND'),
       enrollment(22, 'EXPIRED'),
@@ -129,7 +148,9 @@ for (const locale of ['en', 'fr'] as const) {
       ({ path }) => {
         const match = path.match(/\/integrations\/(\d+)$/);
         if (!match) return undefined;
-        return [integration, systemIntegration].find((row) => row.id === Number(match[1]));
+        return [integration, systemIntegration, archiveIntegration, liveIntegration].find(
+          (row) => row.id === Number(match[1]),
+        );
       },
       ({ path }) => {
         const match = path.match(/\/enrollments\/(\d+)$/);
@@ -285,7 +306,13 @@ for (const locale of ['en', 'fr'] as const) {
       await page.keyboard.press('Escape');
     });
 
-    await test.step('#14 an integration missing from the list still shows its name and blocks submit', async () => {
+    await test.step('#14 a missing integration is loaded by id: active stays open, inactive blocks', async () => {
+      await openReenroll(page, 17, T.button);
+      await expect(page.getByTestId('reenroll-integration')).toContainText('Live app');
+      await expect(page.getByText(T.inactive)).toHaveCount(0);
+      await page.locator('#reenroll-reason').fill('New phone after a loss');
+      await expect(page.getByRole('dialog').getByRole('button', { name: T.button })).toBeEnabled();
+      await page.keyboard.press('Escape');
       await openReenroll(page, 16, T.button);
       await expect(page.getByTestId('reenroll-integration')).toContainText('Archive app');
       await expect(page.getByText(T.inactive)).toBeVisible();

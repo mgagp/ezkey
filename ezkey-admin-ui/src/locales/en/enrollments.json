@@ -119,6 +119,7 @@
     "replacesLink": "#{{id}}",
     "replacesLinkNamed": "#{{id}} · {{name}}",
     "integrationInactive": "This integration is not active, so a new invitation cannot be created.",
+    "integrationUnavailable": "The integration could not be loaded. Refresh the page and try again.",
     "openIntegration": "Open the integration",
     "sameUserWarning": "Another active enrollment on this integration already uses this User ID. A person may have more than one device."
   },

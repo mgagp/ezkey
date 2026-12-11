@@ -7,10 +7,8 @@ export interface ReenrollSource {
   contactEmail?: string | null;
   contactPhoneNumber?: string | null;
   integrationId?: number | null;
-  /** Record label, used when the integrations list does not contain this id. */
+  /** Record label, shown while the integration is loaded by id. Never a state flag. */
   integrationName?: string | null;
-  /** Record operational flag, used when the integrations list does not contain this id. */
-  integrationOperational?: boolean | null;
 }
 
 /**

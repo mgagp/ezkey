@@ -32,10 +32,12 @@ import {
 import { reenrollInitialValues, type ReenrollSource } from '@/lib/enrollment-reenroll';
 import { isPhoneNumberInputValid, normalizePhoneNumberInput } from '@/lib/phone-number';
 import { create1, reenroll as reenrollEnrollment, search1, useCapability } from '@/generated/admin-api/enrollments/enrollments';
+import { getById1, getGetById1QueryKey } from '@/generated/admin-api/integrations/integrations';
 import type {
   EnrollmentCreateRequestDto,
   EnrollmentCreateResponseDto,
   EnrollmentResponseDto,
+  IntegrationResponseDto,
   QrDeliveryCapabilityDto,
 } from '@/generated/admin-api/model';
 
@@ -187,22 +189,29 @@ export function EnrollmentCreateDialog({
 
   const integrationId = reenroll ? source?.integrationId : Number(watch('integrationId'));
   const listedIntegration = integrations.find((item) => item.id === integrationId);
-  const integration =
-    listedIntegration
-    ?? (reenroll && source?.integrationId != null
-      ? {
-          id: source.integrationId,
-          name: source.integrationName ?? undefined,
-          code: source.integrationName ?? undefined,
-          operational: source.integrationOperational !== false,
-          isSystemIntegration: false,
-        }
-      : undefined);
-  const integrationInactive =
-    reenroll
-    && (listedIntegration != null
-      ? listedIntegration.operational === false
-      : source?.integrationOperational === false);
+  const needsIntegrationFetch =
+    open
+    && reenroll
+    && source?.integrationId != null
+    && !loadingIntegrations
+    && listedIntegration == null;
+  const fetchedIntegration = useQuery({
+    queryKey:
+      source?.integrationId != null
+        ? getGetById1QueryKey(source.integrationId)
+        : ['reenroll-integration', 'none'],
+    enabled: needsIntegrationFetch,
+    queryFn: () => getById1(source!.integrationId!) as Promise<IntegrationResponseDto>,
+    retry: false,
+  });
+  const fetched = needsIntegrationFetch ? fetchedIntegration.data : undefined;
+  const integration = listedIntegration ?? fetched;
+  const integrationKnown = integration != null && typeof integration.operational === 'boolean';
+  const integrationInactive = reenroll && integration?.operational === false;
+  const integrationUnconfirmed =
+    reenroll && source?.integrationId != null && !integrationKnown;
+  const integrationLoadFailed =
+    integrationUnconfirmed && needsIntegrationFetch && (fetchedIntegration.isError || fetchedIntegration.isSuccess);
   const reason = watch('reason') ?? '';
   const reasonReady = !reenroll || reason.trim().length >= 10;
 
@@ -278,7 +287,7 @@ export function EnrollmentCreateDialog({
   }
 
   const onSubmit = (values: CreateFormValues) => {
-    if (integrationInactive) return;
+    if (createMutation.isPending || integrationInactive || integrationUnconfirmed) return;
     const payload: EnrollmentCreateRequestDto & { reason?: string } = {
       integrationId: reenroll ? 0 : parseInt(values.integrationId, 10),
       name: values.name,
@@ -349,8 +358,8 @@ export function EnrollmentCreateDialog({
             <div className="space-y-1">
               <Label>{t('create.integration')}</Label>
               <p className="text-sm font-medium" data-testid="reenroll-integration">
-                {listedIntegration?.name
-                  ?? listedIntegration?.code
+                {integration?.name
+                  ?? integration?.code
                   ?? source?.integrationName
                   ?? (source?.integrationId != null ? `#${source.integrationId}` : '—')}
               </p>
@@ -380,6 +389,11 @@ export function EnrollmentCreateDialog({
               <Link to={`/integrations/${source.integrationId}`} className="font-medium underline">
                 {t('reenroll.openIntegration')}
               </Link>
+            </Alert>
+          )}
+          {integrationLoadFailed && (
+            <Alert variant="error" data-testid="reenroll-integration-unavailable">
+              {t('reenroll.integrationUnavailable')}
             </Alert>
           )}
 
@@ -490,7 +504,9 @@ export function EnrollmentCreateDialog({
             <Button
               type="submit"
               isLoading={createMutation.isPending}
-              disabled={createMutation.isPending || !reasonReady || integrationInactive}
+              disabled={
+                createMutation.isPending || !reasonReady || integrationInactive || integrationUnconfirmed
+              }
             >
               {reenroll ? t('reenroll.submit') : t('create.submit')}
             </Button>

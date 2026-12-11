@@ -16,13 +16,30 @@ import { EnrollmentCreateDialog } from './enrollment-create-dialog';
 const create1 = vi.fn();
 const reenroll = vi.fn();
 const toast = vi.hoisted(() => vi.fn());
+const getById1 = vi.hoisted(() => vi.fn());
+const integrationsState = vi.hoisted(() => ({
+  list: [
+    { id: 7, code: 'app', name: 'Portail RH', operational: true, isSystemIntegration: false },
+  ] as Array<{
+    id: number;
+    code: string;
+    name: string;
+    operational: boolean;
+    isSystemIntegration: boolean;
+  }>,
+}));
 
 vi.mock('@/hooks/use-integrations', () => ({
   useIntegrations: () => ({
-    list: [{ id: 7, code: 'app', name: 'Portail RH', operational: true, isSystemIntegration: false }],
-    lookup: new Map([[7, 'Portail RH']]),
+    list: integrationsState.list,
+    lookup: new Map(integrationsState.list.map((item) => [item.id, item.name])),
     isLoading: false,
   }),
+}));
+
+vi.mock('@/generated/admin-api/integrations/integrations', () => ({
+  getById1: (...args: unknown[]) => getById1(...args),
+  getGetById1QueryKey: (id: number) => [`/api/v1/integrations/${id}`],
 }));
 
 vi.mock('@/context/use-toast', () => ({ useToast: () => ({ toast }) }));
@@ -110,6 +127,10 @@ describe('re-enroll dialog (#1788)', () => {
     create1.mockReset();
     reenroll.mockReset();
     toast.mockReset();
+    getById1.mockReset();
+    integrationsState.list = [
+      { id: 7, code: 'app', name: 'Portail RH', operational: true, isSystemIntegration: false },
+    ];
   });
 
   it('canReenroll is true only for a revoked non-system enrollment', () => {
@@ -221,6 +242,63 @@ describe('re-enroll dialog (#1788)', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Re-enroll' })).toHaveProperty('disabled', true),
     );
+  });
+
+  it('loads a missing integration by id and does not use the enrollment operational flag', async () => {
+    integrationsState.list = [];
+    getById1.mockResolvedValue({
+      id: 7,
+      code: 'app',
+      name: 'Live app',
+      operational: true,
+      isSystemIntegration: false,
+    });
+    renderDialog('reenroll');
+    await waitFor(() =>
+      expect(screen.getByTestId('reenroll-integration').textContent).toBe('Live app'),
+    );
+    expect(getById1).toHaveBeenCalledWith(7);
+    expect(screen.queryByText(/not active/i)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Reason/i), { target: { value: 'New phone after a loss' } });
+    expect(screen.getByRole('button', { name: 'Re-enroll' })).toHaveProperty('disabled', false);
+  });
+
+  it('disables submit when the integration loaded by id is inactive', async () => {
+    integrationsState.list = [];
+    getById1.mockResolvedValue({
+      id: 7,
+      code: 'archive',
+      name: 'Archive app',
+      operational: false,
+      isSystemIntegration: false,
+    });
+    renderDialog('reenroll');
+    await waitFor(() => expect(screen.getByText(/not active/i)).toBeTruthy());
+    fireEvent.change(screen.getByLabelText(/Reason/i), { target: { value: 'New phone after a loss' } });
+    expect(screen.getByRole('button', { name: 'Re-enroll' })).toHaveProperty('disabled', true);
+    expect(reenroll).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when the integration cannot be loaded, without calling it inactive', async () => {
+    integrationsState.list = [];
+    getById1.mockRejectedValue(new Error('missing'));
+    renderDialog('reenroll');
+    await waitFor(() => expect(screen.getByTestId('reenroll-integration-unavailable')).toBeTruthy());
+    expect(screen.queryByText(/not active/i)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/Reason/i), { target: { value: 'New phone after a loss' } });
+    expect(screen.getByRole('button', { name: 'Re-enroll' })).toHaveProperty('disabled', true);
+  });
+
+  it('does not send a second re-enroll while the first is pending', async () => {
+    reenroll.mockImplementation(() => new Promise(() => undefined));
+    renderDialog('reenroll');
+    fireEvent.change(screen.getByLabelText(/Reason/i), { target: { value: 'New phone after a loss' } });
+    const form = screen.getByRole('dialog').querySelector('form');
+    expect(form).toBeTruthy();
+    fireEvent.submit(form!);
+    await waitFor(() => expect(reenroll).toHaveBeenCalledTimes(1));
+    fireEvent.submit(form!);
+    expect(reenroll).toHaveBeenCalledTimes(1);
   });
 
   it('disables submit while the create request is pending', async () => {
