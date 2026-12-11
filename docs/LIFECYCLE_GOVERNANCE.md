@@ -117,6 +117,7 @@ Some lifecycle actions require a written reason. The policy is anchored in a str
 | Action type | Reason policy |
 |------------|--------------|
 | Irreversible credential invalidation (revoke) | **Required** |
+| Re-enroll from a revoked enrollment | **Required** — sensitive re-issue with an audit link, not because the action is irreversible (#1788) |
 | Physical deletion (delete) | **Required** |
 | Integration retirement (retire) | **Required** |
 | Reversible toggle (deactivate, reactivate, activate) | **Optional** — encouraged for sensitive actions |
@@ -208,6 +209,10 @@ Existing enrollments and API keys retain their local state — if the design eve
 
 **Name and User ID.** The Name is the device label shown on the phone; the User ID is the username in the protected application. An integration can target an enrollment by its enrollment ID or by its User ID; only the second needs a User ID, so the Admin UI warns when it is empty but does not require it (Feb. 2026 intent, #940).
 
+**Re-enroll (Admin UI).** On a REVOKED application enrollment only (never the system integration), an "After revocation" card above the Danger Zone opens the create form prefilled from the source: integration shown read-only, Name, User ID and contacts editable, invitation deadline not carried, reason required, QR never sent automatically. The new record shows "Replaces #N" and a reminder to remove the old enrollment from the phone while it is CREATED or BOUND. A warning shows when another active enrollment on the integration already uses the same User ID, because a person may have several devices (#1788).
+
+The enrollment service determines the shared User ID warning inside the source integration from an exact match on an active, VERIFIED enrollment. The Admin UI displays the result and the operator can proceed. This keeps the advisory independent of list pagination (#1788).
+
 **Lifecycle.** Enrollments have the most structured lifecycle in Ezkey, modeled as a finite-state machine with two independent dimensions: a **status** enum (the credential's lifecycle stage) and an **active** flag (the operator's on/off switch for verified enrollments).
 
 ```mermaid
@@ -216,6 +221,9 @@ stateDiagram-v2
     CREATED --> BOUND : Bind device
     BOUND --> VERIFIED : Complete verification
     VERIFIED --> REVOKED : Revoke (reason required)
+    note right of REVOKED
+      Re-enroll creates a new CREATED enrollment (#1788)
+    end note
 
     state VERIFIED {
         [*] --> Active
@@ -244,6 +252,7 @@ Living status enum values also include terminal / failure paths such as `EXPIRED
 | Deactivate | Yes (VERIFIED + active only) | Yes | Optional | Blocks authentication |
 | Reactivate | Yes (VERIFIED + inactive only) | Yes | Optional | Restores authentication |
 | Revoke | Yes (any state except already REVOKED, including CREATED and BOUND) | No | Required | Permanently invalidates credential |
+| Re-enroll | Yes (REVOKED only, not system, not an admin MFA enrollment) | — | Required | New credential linked by `replaces_enrollment_id`; nothing is reused (#1788) |
 | Delete | Conditional ¹ | No | Required | Physically removes enrollment record |
 
 ¹ Delete requires: zero authentication history **and** enrollment is not linked as any admin's MFA enrollment.
@@ -261,8 +270,9 @@ This is the most important operational distinction in Ezkey:
 - **No delete with authentication history.** If an enrollment was ever used for authentication, its record is part of the audit trail. Deleting it would create gaps in the security log. Delete is reserved for cleanup of test, mistaken, or never-used enrollments.
 - **No delete of admin MFA enrollments.** An admin's MFA enrollment is a critical security binding. Deleting it directly would bypass the admin lifecycle — if an admin's credential needs to be invalidated, revoke it through the normal revocation flow.
 - **Reason required for revoke and delete.** Both are irreversible and security-significant. The reason documents the real-world event that triggered the action.
+- **Reason required for re-enroll.** The action is not irreversible: it creates a new credential and never reuses one. The reason is still mandatory because the re-issue is sensitive and the audit row is the link between the two records. The write is best-effort at rest (#1767, #1788). Revocation stays irreversible; re-enrollment creates a new credential and never reuses one (#1788).
 - **Dual model (status + active flag) is intentional.** The `status` enum tracks the credential's lifecycle stage (`CREATED` / `BOUND` → `VERIFIED` → `REVOKED`, plus failure/expiry terminals). The `active` flag is the operator's independent on/off switch within the verified stage. Collapsing these into a single enum would lose expressiveness: you would not be able to distinguish "temporarily suspended for investigation" from "permanently invalidated."
-- **Name uniqueness is status-based, not active-based.** At most one `VERIFIED` enrollment may exist per `(integration_id, enrollment_name)` (partial unique index `idx_enrollment_unique_verified_name`). Multiple non-`VERIFIED` rows with the same name are allowed (retry). Create and verify agree: both refuse when **any** `VERIFIED` row holds that name, active or deactivated. Create refuses before the invitation leaves, with a **409** that names the existing enrollment (#1404: before that fix, create accepted a deactivated holder and the phone then failed at verify). A deactivated enrollment keeps its name, so it can be reactivated without re-enrollment. There is **no** auth-attempt-style supersession. To replace an end user's device, **revoke** the enrollment, then **create** a new one ([`ENROLLMENT_WORKFLOW_GAPS.md`](ENROLLMENT_WORKFLOW_GAPS.md)). Administrators replace theirs through recovery / reset on the same enrollment (`POST /api/v1/admin/auth/recover` then `POST /api/v1/admin/enrollments/reset`). Enforcement: DB index plus `EnrollmentService` / `EnrollmentVerifyService`.
+- **Name uniqueness is status-based, not active-based.** At most one `VERIFIED` enrollment may exist per `(integration_id, enrollment_name)` (partial unique index `idx_enrollment_unique_verified_name`). Multiple non-`VERIFIED` rows with the same name are allowed (retry). Create and verify agree: both refuse when **any** `VERIFIED` row holds that name, active or deactivated. Create refuses before the invitation leaves, with a **409** that names the existing enrollment (#1404: before that fix, create accepted a deactivated holder and the phone then failed at verify). A deactivated enrollment keeps its name, so it can be reactivated without re-enrollment. There is **no** auth-attempt-style supersession. To replace an end user's device, **revoke** the enrollment, then **re-enroll** from that record (`POST /api/v1/enrollments/{id}/reenroll`, #1788). A plain create remains valid and does not set `replaces_enrollment_id`. The same-name pending check on re-enroll is best-effort; the unique VERIFIED name stays fail-closed. See [`ENROLLMENT_WORKFLOW_GAPS.md`](ENROLLMENT_WORKFLOW_GAPS.md). Administrators replace theirs through recovery / reset on the same enrollment (`POST /api/v1/admin/auth/recover` then `POST /api/v1/admin/enrollments/reset`). Enforcement: DB index plus `EnrollmentService` / `EnrollmentVerifyService`.
 
 **Downstream impact.** A deactivated or revoked enrollment blocks:
 - All authentication attempts using that credential
@@ -523,7 +533,7 @@ These scenarios illustrate how the lifecycle rules work together in real-world s
 |--------|--------|------------|------------|--------|--------|--------|
 | **Tenant** | — | Optional | Optional | — | — | — |
 | **Integration** | — | — | — | — | **Required** | **Required** |
-| **Enrollment** | — | Optional | Optional | **Required** | — | **Required** |
+| **Enrollment** | — | Optional | Optional | **Required** (revoke and re-enroll, #1788) | — | **Required** |
 | **API Key** | — | — | — | **Required** | — | — |
 | **Admin** | — | Optional | Optional | — | — | — |
 

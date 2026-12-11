@@ -40,6 +40,14 @@
         "userLeft": "Départ de l'utilisateur de l'organisation"
       }
     },
+    "enrollment_reenroll": {
+      "options": {
+        "newPhone": "Nouveau téléphone après perte ou vol",
+        "reinstalled": "Application réinstallée ou données de l'appareil perdues",
+        "plannedChange": "Changement d'appareil prévu",
+        "unfinishedInvitation": "Invitation précédente jamais terminée"
+      }
+    },
     "enrollment_lifecycle": {
       "options": {
         "lockoutInvestigation": "Verrouillage temporaire pendant une analyse",

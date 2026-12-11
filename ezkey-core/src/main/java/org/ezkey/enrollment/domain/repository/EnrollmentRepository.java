@@ -129,6 +129,84 @@ public interface EnrollmentRepository
   Optional<Enrollment> findAndLockBoundById(@Param("enrollmentId") Integer enrollmentId);
 
   /**
+   * Locks one enrollment row regardless of status, for re-enrollment (#1788).
+   *
+   * <p>{@code FOR NO KEY UPDATE} blocks a second re-enrollment of the same source and still allows
+   * a concurrent audit insert that references the row ({@code FOR KEY SHARE}). {@code FOR UPDATE}
+   * would self-wait with that insert.
+   *
+   * @param enrollmentId the enrollment to lock
+   * @return the locked row, or empty when it does not exist
+   */
+  @NativeQuery(
+      """
+      SELECT * FROM ezkey_enrollment
+      WHERE enrollment_id = :enrollmentId
+      FOR NO KEY UPDATE
+      """)
+  Optional<Enrollment> findAndLockById(@Param("enrollmentId") Integer enrollmentId);
+
+  /**
+   * Live replacement of a source: a row whose {@code replaces_enrollment_id} is the source and that
+   * is still an invitation (CREATED or BOUND, not expired) or a VERIFIED enrollment, active or
+   * deactivated (#1788).
+   *
+   * <p>Called while the source row is locked, so two re-enrollments of the same source cannot both
+   * pass. A same-name invitation created from another source is not covered here.
+   *
+   * @param sourceId the revoked enrollment being replaced
+   * @param now instant used to treat a past {@code expires_at} as no longer live
+   * @return the live replacement id, when one exists
+   */
+  @Query(
+      value =
+          """
+          SELECT enrollment_id FROM ezkey_enrollment
+          WHERE replaces_enrollment_id = :sourceId
+            AND (
+              enrollment_status = 'VERIFIED'
+              OR (
+                enrollment_status IN ('CREATED', 'BOUND')
+                AND (expires_at IS NULL OR expires_at > :now)
+              )
+            )
+          ORDER BY enrollment_id
+          LIMIT 1
+          """,
+      nativeQuery = true)
+  Optional<Integer> findLiveReplacementId(
+      @Param("sourceId") Integer sourceId, @Param("now") OffsetDateTime now);
+
+  /**
+   * Best-effort twin: another CREATED or BOUND invitation, not expired, with the same name on the
+   * same integration (#1788).
+   *
+   * <p>Not atomic. A plain {@code POST /enrollments} or a re-enrollment of a different source can
+   * still create a second invitation. Verify stays fail-closed through the unique VERIFIED name.
+   *
+   * @param integrationId the integration of the new invitation
+   * @param enrollmentName the name that would be stored
+   * @param now instant used to treat a past {@code expires_at} as no longer pending
+   * @return one matching invitation id, when one exists
+   */
+  @Query(
+      value =
+          """
+          SELECT enrollment_id FROM ezkey_enrollment
+          WHERE integration_id = :integrationId
+            AND enrollment_name = :enrollmentName
+            AND enrollment_status IN ('CREATED', 'BOUND')
+            AND (expires_at IS NULL OR expires_at > :now)
+          ORDER BY enrollment_id
+          LIMIT 1
+          """,
+      nativeQuery = true)
+  Optional<Integer> findPendingSameNameId(
+      @Param("integrationId") Integer integrationId,
+      @Param("enrollmentName") String enrollmentName,
+      @Param("now") OffsetDateTime now);
+
+  /**
    * Updates the enrollment status to BOUND.
    *
    * <p>This method marks an enrollment as bound by the device, updating the enrollment_status field
@@ -398,6 +476,18 @@ public interface EnrollmentRepository
    * @since 2025
    */
   List<Enrollment> findByIntegrationIdAndUserIdentifierAndStatusAndActive(
+      Integer integrationId, String userIdentifier, EnrollmentStatus status, Boolean active);
+
+  /**
+   * Checks whether the integration has an enrollment matching the exact User ID and state.
+   *
+   * @param integrationId the integration scope
+   * @param userIdentifier the normalized, case-sensitive User ID
+   * @param status the required enrollment status
+   * @param active the required active flag
+   * @return whether a matching row exists
+   */
+  boolean existsByIntegrationIdAndUserIdentifierAndStatusAndActive(
       Integer integrationId, String userIdentifier, EnrollmentStatus status, Boolean active);
 
   /**

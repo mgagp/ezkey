@@ -40,6 +40,14 @@
         "userLeft": "User left organization"
       }
     },
+    "enrollment_reenroll": {
+      "options": {
+        "newPhone": "New phone after loss or theft",
+        "reinstalled": "App reinstalled or device data lost",
+        "plannedChange": "Planned device change",
+        "unfinishedInvitation": "Previous invitation never completed"
+      }
+    },
     "enrollment_lifecycle": {
       "options": {
         "lockoutInvestigation": "Temporary lockout during investigation",

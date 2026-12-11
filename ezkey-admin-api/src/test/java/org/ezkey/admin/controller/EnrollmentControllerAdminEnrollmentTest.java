@@ -106,7 +106,8 @@ class EnrollmentControllerAdminEnrollmentTest {
             adminRepository,
             enrollmentRevocationService,
             enrollmentUpdateService,
-            new AuditEntityFkResolver(integrationRepository, enrollmentRepository));
+            new AuditEntityFkResolver(integrationRepository, enrollmentRepository),
+            org.mockito.Mockito.mock(org.ezkey.admin.service.EnrollmentReenrollService.class));
 
     systemIntegration = new Integration();
     systemIntegration.setId(SYSTEM_INTEGRATION_ID);

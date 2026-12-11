@@ -103,7 +103,7 @@
       "reactivateAllDescription": "All deactivated enrollments under this integration will be reactivated.",
       "reactivateAllConfirm": "Reactivate All",
       "revokeAllTitle": "Revoke All Enrollments",
-      "revokeAllDescription": "All revocable enrollments under this integration will be PERMANENTLY and IRREVERSIBLY revoked, including CREATED, BOUND, and VERIFIED enrollments whether currently active or already deactivated. New enrollments must be created for re-enrolment.",
+      "revokeAllDescription": "All revocable enrollments under this integration will be PERMANENTLY and IRREVERSIBLY revoked, including CREATED, BOUND, and VERIFIED enrollments whether currently active or already deactivated. New enrollments must be created for re-enrollment.",
       "revokeAllConfirm": "Revoke All Permanently",
       "retireTitle": "Retire Integration",
       "retireDescription": "Retiring this integration removes it from normal day-to-day listings while preserving historical data. Revocable enrollments under this integration will be revoked as part of the retirement flow.",

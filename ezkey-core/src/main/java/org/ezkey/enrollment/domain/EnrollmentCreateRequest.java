@@ -96,6 +96,12 @@ public class EnrollmentCreateRequest {
   private Integer createdByAdminId;
 
   /**
+   * Source enrollment this new row replaces. Set only by re-enrollment. A plain create leaves it
+   * null so an extra JSON field on {@code POST /enrollments} cannot forge the link (#1788).
+   */
+  private Integer replacesEnrollmentId;
+
+  /**
    * Gets the integration identifier for this enrollment.
    *
    * @return the integration ID
@@ -219,5 +225,23 @@ public class EnrollmentCreateRequest {
    */
   public void setCreatedByAdminId(Integer createdByAdminId) {
     this.createdByAdminId = createdByAdminId;
+  }
+
+  /**
+   * Gets the source enrollment this new row replaces.
+   *
+   * @return the source enrollment id, or null for a plain create
+   */
+  public Integer getReplacesEnrollmentId() {
+    return replacesEnrollmentId;
+  }
+
+  /**
+   * Sets the source enrollment this new row replaces.
+   *
+   * @param replacesEnrollmentId the source enrollment id, or null
+   */
+  public void setReplacesEnrollmentId(Integer replacesEnrollmentId) {
+    this.replacesEnrollmentId = replacesEnrollmentId;
   }
 }

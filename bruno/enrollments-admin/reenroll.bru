@@ -1,0 +1,45 @@
+meta {
+  name: reenroll
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{base_url_admin_api}}/api/v1/enrollments/:id/reenroll
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+params:path {
+  @description('The REVOKED enrollment to replace')
+  id: {{enrollmentId}}
+}
+
+body:json {
+  {
+    "name": "Ada phone",
+    "userIdentifier": "ada",
+    "reason": "New phone after a loss"
+  }
+}
+
+script:post-response {
+  test("Status is 201, or 403/404/409 when the source cannot be re-enrolled", function () {
+      expect([201, 403, 404, 409]).to.include(res.getStatus());
+  });
+
+  if (res.getStatus() === 201) {
+      test("Response carries the new enrollment id", function () {
+          expect(res.getBody()).to.have.property('enrollmentId');
+      });
+  }
+}
+
+docs {
+  Re-enroll from a REVOKED enrollment (#1788). The integration comes from the source.
+  The reason is mandatory. The new enrollment does not reuse the source credential.
+}

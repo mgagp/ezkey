@@ -23,6 +23,7 @@ import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
 import org.ezkey.security.SensitiveDataHasher;
 import org.ezkey.service.EntityEligibilityService;
 import org.ezkey.signature.SignatureService;
+import org.ezkey.util.LogSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
@@ -419,8 +420,9 @@ public class EnrollmentVerifyService {
    * Validates that no other VERIFIED enrollment exists with the same integration and name.
    *
    * <p>This method ensures uniqueness constraint at the application level before database
-   * constraint violations occur. It provides clear error messages directing users to the recovery
-   * process if a duplicate VERIFIED enrollment exists.
+   * constraint violations occur. A duplicate VERIFIED name tells the operator to revoke that
+   * enrollment (or choose another name) and create a new invitation (#1788). The administrator
+   * recovery path is unchanged and lives in {@code AdminProvisioningService}.
    *
    * @param enrollment the enrollment being verified
    * @throws EnrollmentVerifyStateConflictException if a VERIFIED enrollment already exists with the
@@ -442,17 +444,16 @@ public class EnrollmentVerifyService {
       Enrollment existing = existingVerifiedEnrollments.get(0);
       logger.warn(
           "Enrollment verification rejected: VERIFIED enrollment {} (ID: {}) already exists for"
-              + " integration {} and name '{}'. Use recovery process (/api/v1/admin/auth/recover +"
-              + " /api/v1/admin/enrollments/reset) to replace enrollment.",
-          existing.getEnrollmentName(),
+              + " integration {} and name '{}'. An administrator must revoke it or choose another"
+              + " name, then create a new invitation.",
+          LogSanitizer.sanitizeForLog(existing.getEnrollmentName()),
           existing.getEnrollmentId(),
           enrollment.getIntegrationId(),
-          enrollment.getEnrollmentName());
+          LogSanitizer.sanitizeForLog(enrollment.getEnrollmentName()));
       throw new EnrollmentVerifyStateConflictException(
-          "A verified enrollment with the same name already exists for this integration. To replace"
-              + " an enrollment, use the recovery process: POST /api/v1/admin/auth/recover with a"
-              + " recovery code, then POST /api/v1/admin/enrollments/reset to reset the existing"
-              + " enrollment.");
+          "A verified enrollment with the same name already exists for this integration. This"
+              + " invitation cannot be completed: an administrator must revoke the existing"
+              + " enrollment (or choose another name), then create a new invitation.");
     }
 
     logger.debug(

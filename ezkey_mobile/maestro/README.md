@@ -49,6 +49,10 @@ Single-flow inventory still uses `scripts/run-real-device-pilot-maestro.sh` belo
 - **Screen stay-awake**: campaigns and the Maestro wrapper keep the display on for the run, then restore the previous settings on `EXIT` / `INT` / `TERM`. See **Screen stay-awake** below.
 - **Enrollment**: complete enrollment once (QR/bootstrap). Note the numeric **server enrollment id** from Admin UI or API. Home `testID` is `ezkey.e2e.home.enrollment.<serverId>` (not the local `i{hex}_e{serverId}` storage handle). Until a debug APK with that testID is installed, Maestro flows also match the local-handle form. That row exists in the accessibility tree **only when its installation section is expanded** (see **Home list** below).
 
+### Debug enrollment without the controlled seed field
+
+An Ezkey Debug build can show **Open scanner** and the normal paste field while omitting the F2a test control. The package name alone does not establish F2a availability. Use `flows/pilot_enrollment_paste_code_runtime.yaml` with the single-flow runner to bind and verify through the normal paste field on Android. It uses the same `ENROLLMENT_*` variables as the F2a runtime flow. Give `ENROLLMENT_AUTH_URL` the Auth API URL reachable by the phone, such as the active Rootbeer HTTPS ngrok tunnel or loopback with the ADB reverse mapping described above. The flow formats the proof token and URL as the enrollment QR JSON. This covers pasted enrollment material and leaves optical QR scanning for a separate check (#1788).
+
 ## Screen stay-awake
 
 Pixel display timeout (often **30 seconds**) will lock the device between JUnit steps and Maestro waits, which looks like flaky taps. The wrappers apply, then restore:
@@ -71,7 +75,9 @@ adb shell settings get system screen_off_timeout
 
 Enrollments are grouped under **installation** headers (`+` / `−`). Rows use `testID` **`ezkey.e2e.home.enrollment.<id>`** only while the parent section is **expanded**. On cold start, the app expands **all** installation sections when there are **at most six** groups (so Maestro can find rows without manual taps); with **more than six** groups, only the first stays open by default — use **`ezkey.e2e.home.installation.<installationId>`** to tap the header and expand before `scrollUntilVisible` on an enrollment. **`ENROLLMENT_ID`** must still match an enrollment that **exists on the device** (wrong id → permanent “element not found”).
 
-The flows **do not** perform bind/verify. Complete enrollment manually (or via your own automation), then run the flows from **Home** with the chosen enrollment visible.
+When a handset already has several trust zones, several headers can share the same display name. Select the header by its normalized Auth API URL, for example `ezkey.e2e.home.installation.<https-ngrok-url>` on Rootbeer. If the enrollment row is absent after the app returns to Home, check the server state before retrying enrollment. A VERIFIED row may be hidden under a collapsed zone (#1788).
+
+The Home visibility and pending authentication flows expect a completed enrollment. Use a QR scan or one of the runtime enrollment flows above before running them.
 
 Each run **stops and relaunches** the app (`stopApp: true`) so Maestro always starts from the **Home** stack root. If you used `stopApp: false`, leaving the app on Enrollment Detail or Pending would make the first assertion on the Home shell fail even though the UI is “fine”. Flows wait on **`ezkey.e2e.home.root`** (not only the FAB): on some devices Maestro’s visibility check is flaky for a small floating action button near the bottom safe area.
 
@@ -165,6 +171,8 @@ If **Settings → Security** uses a protected mode in which the app requests bio
 | `flows/pilot_enrollment_seed_bypass.yaml` | Home → wizard → controlled test seed (F2a) to reach verify stage without camera scan. |
 | `flows/pilot_enrollment_seed_bypass_visibility.yaml` | Home → wizard; asserts controlled bypass entry is visible (does **not** type a seed). |
 | `flows/pilot_enrollment_full_runtime.yaml` | F2a bind+verify with runtime `ENROLLMENT_*` env (used by `--bootstrap-f2a`). |
+| `flows/pilot_enrollment_paste_code_runtime.yaml` | Android Debug bind+verify through the normal paste field using runtime `ENROLLMENT_*` env. F2a is optional. |
+| `flows/pilot_reenroll_remove_revoked.yaml` | Android Debug: start on Home with the test zone expanded and the revoked test row in view. Pass the old fixture's `ENROLLMENT_ID`, the zone's `ENROLLMENT_AUTH_URL`, and a numeric `CHALLENGE_CODE`. The flow checks the inactive notice and confirms local removal of that row. |
 | `flows/enrollment_paste_code_release.yaml` | **Release** build: wizard shows the "Can't scan?" paste field (no F2a); malformed text gets *Invalid enrollment code* and no bind (#1185). |
 
 ## Controlled Seed Bypass (F2a)

@@ -26,7 +26,10 @@ These are allowlisted in `shouldPreferI18nOverDetail` because messages are fixed
 | `enrollment/active-verified-enrollment-exists` | Single fixed message; `parameters.existingEnrollmentId` (#1404) |
 | `enrollment/deactivated-enrollment-holds-name` | Single fixed message; `parameters.existingEnrollmentId` (#1404) |
 | `enrollment/cannot-delete-with-history` | Single fixed message |
-| `enrollment/cannot-delete-linked-as-admin` | Single fixed message |
+| `enrollment/cannot-delete-linked-as-admin` | Single fixed message. Shared by delete and re-enroll; the type still says "delete". Re-enroll does not add a second type (#1788) |
+| `enrollment/reenroll-source-not-revoked` | Curated locale wins over `detail`: the server detail names the current status enum, which the UI must not show (#1788) |
+| `enrollment/reenroll-replacement-pending` | Single fixed message; `parameters.existingEnrollmentId` (#1788) |
+| `enrollment/reenroll-pending-name-conflict` | Best-effort same-name refusal; `parameters.existingEnrollmentId` (#1788) |
 
 ## Catalogued types with dynamic or variant `detail` (detail wins when present)
 

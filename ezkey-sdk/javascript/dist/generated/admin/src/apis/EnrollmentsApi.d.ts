@@ -10,10 +10,14 @@
  * Do not edit the class manually.
  */
 import * as runtime from '../runtime';
-import type { EnrollmentCreateRequestDto, EnrollmentCreateResponseDto, EnrollmentResponseDto, EnrollmentUpdateRequestDto, PagedModelEnrollmentResponseDto, QrDeliveryCapabilityDto, QrDeliveryRequestDto, QrDeliveryResponseDto } from '../models/index';
+import type { EnrollmentCreateRequestDto, EnrollmentCreateResponseDto, EnrollmentReenrollRequestDto, EnrollmentReenrollUserIdRequestDto, EnrollmentResponseDto, EnrollmentUpdateRequestDto, PagedModelEnrollmentResponseDto, QrDeliveryCapabilityDto, QrDeliveryRequestDto, QrDeliveryResponseDto } from '../models/index';
 export interface DeleteRequest {
     id: number;
     reason: string;
+}
+export interface CheckReenrollSharedUserIdRequest {
+    id: number;
+    enrollmentReenrollUserIdRequestDto: EnrollmentReenrollUserIdRequestDto;
 }
 export interface Create1Request {
     enrollmentCreateRequestDto: EnrollmentCreateRequestDto;
@@ -31,6 +35,10 @@ export interface GetQrCodeRequest {
 export interface ReactivateRequest {
     id: number;
     reason?: string;
+}
+export interface ReenrollRequest {
+    id: number;
+    enrollmentReenrollRequestDto: EnrollmentReenrollRequestDto;
 }
 export interface RevokeRequest {
     id: number;
@@ -79,6 +87,16 @@ export declare class EnrollmentsApi extends runtime.BaseAPI {
      * Read QR delivery capability
      */
     capability(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<QrDeliveryCapabilityDto>;
+    /**
+     * Returns an advisory boolean. Multiple devices per User ID are allowed.
+     * Check whether a re-enrollment User ID is shared
+     */
+    checkReenrollSharedUserIdRaw(requestParameters: CheckReenrollSharedUserIdRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<boolean>>;
+    /**
+     * Returns an advisory boolean. Multiple devices per User ID are allowed.
+     * Check whether a re-enrollment User ID is shared
+     */
+    checkReenrollSharedUserId(requestParameters: CheckReenrollSharedUserIdRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<boolean>;
     /**
      * Creates a new enrollment that can later be bound to a mobile device
      * Create new enrollment
@@ -129,6 +147,16 @@ export declare class EnrollmentsApi extends runtime.BaseAPI {
      * Reactivate a deactivated enrollment
      */
     reactivate(requestParameters: ReactivateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void>;
+    /**
+     * Creates a new invitation from a REVOKED enrollment. The integration is taken from the source. The reason is mandatory and recorded on the audit row. The new enrollment does not reuse the source proof token, key pair or challenge, and no QR is sent.
+     * Re-enroll from a revoked enrollment
+     */
+    reenrollRaw(requestParameters: ReenrollRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<EnrollmentCreateResponseDto>>;
+    /**
+     * Creates a new invitation from a REVOKED enrollment. The integration is taken from the source. The reason is mandatory and recorded on the audit row. The new enrollment does not reuse the source proof token, key pair or challenge, and no QR is sent.
+     * Re-enroll from a revoked enrollment
+     */
+    reenroll(requestParameters: ReenrollRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<EnrollmentCreateResponseDto>;
     /**
      * Irrevocably revokes an enrollment. Sets status to REVOKED and active=false. If the enrollment belongs to an admin, their active bearer tokens are immediately invalidated. Self-revocation is not allowed.
      * Permanently revoke an enrollment

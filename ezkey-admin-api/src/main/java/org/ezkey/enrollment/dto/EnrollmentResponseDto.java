@@ -86,6 +86,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param enrollmentCode The exact JSON of the enrollment QR code, for an authenticator that cannot
  *     scan (#1494); set only on detail responses while the proof token is returned and the Auth API
  *     address is configured, null otherwise
+ * @param replacesEnrollmentId Source enrollment this row replaces, when it was created by
+ *     re-enrollment; null otherwise (#1788)
  * @author Ezkey contributors
  * @since 2025
  * @see org.ezkey.enrollment.domain.entity.Enrollment
@@ -218,7 +220,15 @@ public record EnrollmentResponseDto(
                     + " is returned and ezkey.qr.auth-base-url is configured; null otherwise. It"
                     + " never contains the challenge code (#1494)",
             nullable = true)
-        String enrollmentCode) {
+        String enrollmentCode,
+    @Schema(
+            description =
+                "Source enrollment this row replaces, when it was created by re-enrollment from a"
+                    + " revoked record. Null for a plain create, and null after the source is"
+                    + " deleted. Only the server sets it (#1788).",
+            nullable = true,
+            example = "41")
+        Integer replacesEnrollmentId) {
 
   /**
    * Returns a copy of this response with the given enrollment code (#1494).
@@ -258,7 +268,8 @@ public record EnrollmentResponseDto(
         isSystemIntegration,
         operational,
         ownerAdminId,
-        code);
+        code,
+        replacesEnrollmentId);
   }
 
   /**
@@ -331,6 +342,8 @@ public record EnrollmentResponseDto(
         + ownerAdminId
         + ", enrollmentCode="
         + (enrollmentCode != null ? "[PROTECTED]" : "null")
+        + ", replacesEnrollmentId="
+        + replacesEnrollmentId
         + ']';
   }
 }

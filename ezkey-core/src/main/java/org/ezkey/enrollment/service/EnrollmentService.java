@@ -468,6 +468,8 @@ public class EnrollmentService {
             ? request.getUserIdentifier().trim()
             : null);
     enrollment.setCreatedByAdminId(request.getCreatedByAdminId());
+    // Plain create leaves this null. Re-enrollment is the only caller that sets it (#1788).
+    enrollment.setReplacesEnrollmentId(request.getReplacesEnrollmentId());
     Ed25519KeyPair integrationKeys = signatureService.generateEd25519KeyPair();
     enrollment.setIntegrationPrivateKey(integrationKeys.base64PrivateKey());
     enrollment.setIntegrationPublicKey(integrationKeys.base64UrlPublicKey());

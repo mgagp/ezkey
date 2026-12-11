@@ -100,7 +100,28 @@
     "invalidPhone": "Utilisez un numéro international avec indicatif pays (exemple : +1 514 555 1234)",
     "invitationExpiryRequired": "Choisissez une date et une heure lorsque vous utilisez une échéance personnalisée.",
     "invitationExpiryInvalid": "Cette date et heure ne sont pas valides.",
-    "invitationExpiryFuture": "L'échéance doit être dans le futur."
+    "invitationExpiryFuture": "L'échéance doit être dans le futur.",
+    "reasonMin": "La raison doit comporter au moins 10 caractères."
+  },
+  "reenroll": {
+    "cardTitle": "Après révocation",
+    "cardText": "Crée une nouvelle invitation (nouveau code QR) à partir de cet enrôlement. Vous pouvez modifier les informations avant de la créer.",
+    "title": "Ré-enrôler",
+    "submit": "Ré-enrôler",
+    "subtitle": "À partir de l'enrôlement n° {{id}} ({{name}}).",
+    "nameExtra": "Changez-le si la personne a un nouvel appareil.",
+    "reasonPlaceholder": "Nouveau téléphone après une perte…",
+    "reasonHelp": "Pourquoi la personne est ré-enrôlée. Inscrit au journal d'audit avec le lien vers l'enrôlement n° {{id}}.",
+    "successMessage": "Nouvel enrôlement {{name}} créé : il remplace l'enrôlement n° {{id}}.",
+    "errorGeneric": "Échec du ré-enrôlement. Veuillez réessayer.",
+    "reminder": "Demandez à la personne de retirer l'ancien enrôlement de son téléphone : l'ouvrir, toucher « Vérifier les demandes en attente », puis « Retirer de cet appareil ».",
+    "replacesLabel": "Remplace",
+    "replacesLink": "n° {{id}}",
+    "replacesLinkNamed": "n° {{id}} · {{name}}",
+    "integrationInactive": "Cette intégration n'est pas active : une nouvelle invitation ne peut pas être créée.",
+    "integrationUnavailable": "L'intégration n'a pas pu être chargée. Actualisez la page et réessayez.",
+    "openIntegration": "Ouvrir l'intégration",
+    "sameUserWarning": "Un autre enrôlement actif de cette intégration utilise déjà cet identifiant utilisateur. Une personne peut avoir plusieurs appareils."
   },
   "detail": {
     "fallbackTitle": "Détail de l'enrôlement",
@@ -128,7 +149,7 @@
     "infoByAdmin": "(admin {{id}})",
     "editMetadata": "Modifier les métadonnées",
     "editContactEmailOnly": "Modifier l'e-mail de contact",
-    "editContactEmailOnlyHint": "Avant que l'appareil se lie, seul l'e-mail de contact peut changer. Si une invitation est déjà partie vers une mauvaise adresse, révoquez cet enrôlement et créez-en un nouveau.",
+    "editContactEmailOnlyHint": "Avant que l'appareil se lie, seul l'e-mail de contact peut changer. Si une invitation est déjà partie vers une mauvaise adresse, révoquez cet enrôlement, puis ré-enrôlez.",
     "viewRelatedAudits": "Voir les audits liés",
     "editDialogTitle": "Modifier les métadonnées de l'enrôlement",
     "editSave": "Enregistrer",
@@ -204,7 +225,7 @@
       },
       "send": "Envoyer le code QR à {{email}}",
       "noContactEmail": "Ajoutez un e-mail de contact pour envoyer ce code QR par courriel. Le code QR reste disponible à l’écran.",
-      "accepted": "Courriel envoyé à {{email}}. Ensuite : donnez à la personne son code à 6 chiffres par un autre moyen, car il n’est pas dans le courriel. Elle scanne le code QR, puis saisit le code tout de suite. Si l’adresse était erronée, révoquez cet enrôlement et créez-en un nouveau.",
+      "accepted": "Courriel envoyé à {{email}}. Ensuite : donnez à la personne son code à 6 chiffres par un autre moyen, car il n’est pas dans le courriel. Elle scanne le code QR, puis saisit le code tout de suite. Si l’adresse était erronée, révoquez cet enrôlement, puis ré-enrôlez.",
       "unknown": "Le courriel est peut-être parti vers {{email}}, mais le fournisseur ne l’a pas confirmé. Vérifiez auprès de la personne avant de renvoyer. Le code QR reste à l’écran.",
       "rejected": "Le courriel n’est pas parti ({{code}}). Rien n’a été envoyé. Vous pouvez afficher le code QR à l’écran, ou réessayer plus tard.",
       "refused": {

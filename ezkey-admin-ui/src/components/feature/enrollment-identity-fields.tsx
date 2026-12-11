@@ -32,12 +32,15 @@ export function EnrollmentIdentityFormFields({
   userId,
   userIdentifier,
   integrationKind,
+  nameHelpExtra,
 }: {
   nameLabel: string;
   name: IdentityInput;
   userId: IdentityInput;
   userIdentifier: string;
   integrationKind: EnrollmentIntegrationKind;
+  /** Extra line under the Name field, before the User ID label. */
+  nameHelpExtra?: string;
 }) {
   const { t } = useTranslation('enrollments');
   const showWarning = showsEmptyEnrollmentUserIdWarning(userIdentifier, integrationKind);
@@ -70,6 +73,11 @@ export function EnrollmentIdentityFormFields({
           error={nameError}
           maxLength={ENROLLMENT_NAME_MAX_LENGTH}
         />
+        {nameHelpExtra ? (
+          <p data-testid="enrollment-name-extra" className="text-xs text-fg-muted leading-relaxed">
+            {nameHelpExtra}
+          </p>
+        ) : null}
       </div>
       <div data-testid="enrollment-field-userId" className="space-y-1">
         <Label htmlFor={userId.id}>

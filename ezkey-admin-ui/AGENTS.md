@@ -55,7 +55,7 @@ src/
     ui/                 Button, Input, Label, Card, Badge, Alert, Select, Dialog, Textarea
     layout/             AppShell, Sidebar, Header
     data-table/         DataTable<T>, Pagination, PaginatedTable (top+bottom)
-    feature/            EnrollmentStatusBadge, AuthAttemptStatusBadge, ReasonQuickPick, ReasonFieldRow (production reason/justification suggestions + shared min-length line; `locales/*/reasonPresets.json` includes phase-2 `encryption_key_rotate` + `audit_chain_justification`), DemoReasonBadges (demo-only)
+    feature/            EnrollmentStatusBadge, AuthAttemptStatusBadge, EnrollmentCreateDialog (shared create and re-enroll dialog, #1788), ReasonQuickPick, ReasonFieldRow (production reason/justification suggestions + shared min-length line; `locales/*/reasonPresets.json` includes phase-2 `encryption_key_rotate` + `audit_chain_justification` and `enrollment_reenroll`), DemoReasonBadges (demo-only)
   pages/                One file per route (see table above)
   routes.tsx            All routes, lazy imports, ProtectedRoute
   App.tsx               Root: QueryClientProvider > AuthProvider > DemoModeProvider > ToastProvider > RouterProvider
@@ -318,7 +318,7 @@ The shared `Dialog` component (`@/components/ui/dialog`) accepts `dismissible` (
 ### Button placement (list toolbar and dialogs)
 
 - **List toolbar:** The primary action (Create, New, Rotate Key, etc.) is always on the **right**. Put filters, search, and Refresh on the left; use `ml-auto` on the primary action button (or a right group with `justify-between`) so it stays right-aligned.
-- **Dialogs:** Cancel (or secondary) on the left, primary Submit/Create on the right. Use `flex justify-end gap-2` (or `justify-end pt-2`) for dialog footers.
+- **Dialogs:** Cancel (or secondary) on the left, primary Submit/Create on the right. Use `flex justify-end gap-2` for dialog footers. Pass those actions as the shared `Dialog` `footer` when the body can grow past the viewport, so the actions stay on screen while the body scrolls (#1788).
 
 ### Date range filters (list / integrity)
 
