@@ -13,9 +13,14 @@ package org.ezkey.admin.openapi;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.Set;
 import org.ezkey.admin.AdminApplication;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,8 +47,9 @@ import tools.jackson.databind.ObjectMapper;
  * formats it with {@code jq} and dispatches it like a live refresh. The comparison is on the JSON
  * tree, so formatting alone never fails it.
  *
- * <p>Background jobs, bootstrap, encryption and audit signing are switched off: none of them
- * contributes to the OpenAPI document, and the test needs no key file.
+ * <p>Background jobs, bootstrap and audit signing are switched off. At-rest encryption stays on
+ * (#942): a temporary master key lets Tink materialize a keyset, which does not change the OpenAPI
+ * document.
  *
  * @since 2026
  */
@@ -60,6 +66,12 @@ class AdminOpenApiSpecDriftTest {
   /** Raw generated document, consumed by {@code update-specs.sh --admin-from-build}. */
   static final Path GENERATED_SPEC = Path.of("target", "openapi", "admin-api-openapi-spec.json");
 
+  /**
+   * Temporary 256-bit master key. Encryption cannot be switched off (#942), and the Admin API
+   * refuses to start without a readable key file.
+   */
+  private static final Path MASTER_KEY = createMasterKey();
+
   @Container @ServiceConnection
   static PostgreSQLContainer postgres =
       new PostgreSQLContainer("postgres:19-alpine").withDatabaseName("ezkey_openapi");
@@ -70,8 +82,7 @@ class AdminOpenApiSpecDriftTest {
     registry.add("spring.jpa.show-sql", () -> "false");
     registry.add("logging.level.org.ezkey", () -> "INFO");
     registry.add("logging.level.org.hibernate.SQL", () -> "WARN");
-    registry.add("ezkey.encryption.enabled", () -> "false");
-    registry.add("ezkey.encryption.required", () -> "false");
+    registry.add("ezkey.encryption.master-key-file", MASTER_KEY::toString);
     registry.add("ezkey.encryption.rotation.enabled", () -> "false");
     registry.add("ezkey.encryption.reencryption.enabled", () -> "false");
     registry.add("ezkey.audit.integrity.enabled", () -> "false");
@@ -89,6 +100,20 @@ class AdminOpenApiSpecDriftTest {
     registry.add("ezkey.admin.initial.first-name", () -> "Admin");
     registry.add("ezkey.admin.initial.last-name", () -> "OpenApi");
     registry.add("ezkey.organization.name", () -> "Ezkey OpenAPI");
+  }
+
+  private static Path createMasterKey() {
+    try {
+      Path path = Files.createTempFile("ezkey-openapi-master", ".key");
+      byte[] key = new byte[32];
+      new SecureRandom().nextBytes(key);
+      Files.writeString(path, Base64.getEncoder().encodeToString(key), StandardCharsets.UTF_8);
+      Files.setPosixFilePermissions(
+          path, Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
+      return path;
+    } catch (IOException e) {
+      throw new IllegalStateException("Could not write a temporary master key", e);
+    }
   }
 
   private final MockMvc mockMvc;
