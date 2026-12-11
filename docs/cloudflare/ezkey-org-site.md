@@ -63,13 +63,16 @@ The supported way to upload a **prebuilt** static folder is **[Wrangler](https:/
 | `CLOUDFLARE_API_TOKEN` | API token with **Account → Cloudflare Pages → Edit** (or a template that includes Pages deploy). [Create token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/). |
 | `CLOUDFLARE_ACCOUNT_ID` | Account ID (dashboard → account home). |
 
+Preferred store (outside the worktree): `~/.config/ezkey/cloudflare-pages.env` with those two keys only. Deploy scripts load it via [`load-pages-env.sh`](../../scripts/cloudflare/load-pages-env.sh) (see [README.md](README.md)). Process env wins; repo-root `.env` is a deprecated fallback for the same two keys.
+
 **Preview deployment** (branch ≠ production branch, e.g. `main`)
 
-From the **repository root**, using Git Bash on Windows or any Unix shell:
+From the **repository root**, using Git Bash on Windows or any Unix shell (after creating `~/.config/ezkey/cloudflare-pages.env`, or exporting the variables):
 
 ```bash
-export CLOUDFLARE_API_TOKEN="your_token_here"
-export CLOUDFLARE_ACCOUNT_ID="your_account_id_here"
+# Optional if ~/.config/ezkey/cloudflare-pages.env is already populated:
+# export CLOUDFLARE_API_TOKEN="your_token_here"
+# export CLOUDFLARE_ACCOUNT_ID="your_account_id_here"
 ./scripts/cloudflare/deploy-ezkey-org-preview.sh
 ```
 
@@ -87,8 +90,6 @@ npx wrangler pages deploy sites/ezkey-org --project-name=ezkey-org --branch=prev
 **Production deployment** (after you approve a preview) uses the same Wrangler direct upload, targeting the project’s **production branch** (usually `main`):
 
 ```bash
-export CLOUDFLARE_API_TOKEN="your_token_here"
-export CLOUDFLARE_ACCOUNT_ID="your_account_id_here"
 ./scripts/cloudflare/deploy-ezkey-org-production.sh
 ```
 

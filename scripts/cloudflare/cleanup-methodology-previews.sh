@@ -11,6 +11,9 @@
 # deployment list` and `wrangler pages deployment delete`, and
 # CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID.
 #
+# Credentials: process env → ~/.config/ezkey/cloudflare-pages.env
+# (see scripts/cloudflare/load-pages-env.sh).
+#
 # Usage (from repo root):
 #   ./scripts/cloudflare/cleanup-methodology-previews.sh              # dry-run
 #   CLEANUP_APPLY=1 ./scripts/cloudflare/cleanup-methodology-previews.sh
@@ -25,13 +28,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-
-if [[ -f "$ROOT/.env" ]]; then
-  set -a
-  # shellcheck disable=SC1091
-  source "$ROOT/.env"
-  set +a
-fi
+# shellcheck source=scripts/cloudflare/load-pages-env.sh
+source "$ROOT/scripts/cloudflare/load-pages-env.sh"
 
 PROJECT="${CLOUDFLARE_PAGES_PROJECT:-methodology-ezkey-org}"
 CLEANUP_APPLY="${CLEANUP_APPLY:-0}"

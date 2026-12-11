@@ -71,9 +71,9 @@ Publish **`dist/`** contents to Pages (not the whole monorepo).
 
 ## 3. Deploy to Cloudflare Pages
 
-**Prerequisites:** `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (see [README.md](README.md)). If you already use a gitignored **`.env`** at the **repository root** for the marketing site deploy script, the same file is **sourced automatically** by `deploy-admin-ui-preview.sh` — you do not need to export the variables again unless you prefer to. On the Rootbeer checkout that file's `VITE_API_BASE_URL` targets the retired exp1 surface. For a community publish, set `EZKEY_SKIP_DOTENV=1` and export the community values ([`docs/lightsail/community-host.md`](../lightsail/community-host.md) § *Window rules*).
+**Prerequisites:** `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (see [README.md](README.md)). Pages scripts load those two keys from process env, then `~/.config/ezkey/cloudflare-pages.env` (shared with the marketing-site scripts via [`load-pages-env.sh`](../../scripts/cloudflare/load-pages-env.sh)). Do not put Shield/audit tokens or `VITE_*` in that file. For a community publish, set `EZKEY_SKIP_DOTENV=1` (skips deprecated repo-root `.env`) and export the community `VITE_API_BASE_URL` / `CLOUDFLARE_PAGES_PROJECT` ([`docs/lightsail/community-host.md`](../lightsail/community-host.md) § *Window rules*).
 
-Add **`VITE_API_BASE_URL`** in the repo-root `.env` (or export it) before `--build`. Deploy scripts **require** it and exit ≠ 0 if missing — there is no product default hostname. Template: **[`.env.example`](../../.env.example)** at the repo root (commented community examples). Committed Vite mode file [`ezkey-admin-ui/.env.cloudflare`](../../ezkey-admin-ui/.env.cloudflare) also uses commented examples only.
+Export **`VITE_API_BASE_URL`** before `--build` (not loaded from the Pages env file). Deploy scripts **require** it and exit ≠ 0 if missing — there is no product default hostname. Template notes: **[`.env.example`](../../.env.example)**. Committed Vite mode file [`ezkey-admin-ui/.env.cloudflare`](../../ezkey-admin-ui/.env.cloudflare) also uses commented examples only.
 
 Create a **dedicated** Pages project (do not reuse `ezkey-org`). Community example project name: `admin-ui-ezkey-online` (`ezkey-admin-ui` is the retired EXP1 project — #863).
 
@@ -83,13 +83,13 @@ Create a **dedicated** Pages project (do not reuse `ezkey-org`). Community examp
 ./scripts/cloudflare/deploy-admin-ui-preview.sh
 ```
 
-Build and deploy in one step (requires `VITE_API_BASE_URL` in root `.env` or the environment):
+Build and deploy in one step (requires `VITE_API_BASE_URL` in the environment; Pages tokens from `~/.config/ezkey/cloudflare-pages.env` or export):
 
 ```bash
-./scripts/cloudflare/deploy-admin-ui-preview.sh --build
+VITE_API_BASE_URL=https://admin-api.ezkey.online \
+CLOUDFLARE_PAGES_PROJECT=admin-ui-ezkey-online \
+  ./scripts/cloudflare/deploy-admin-ui-preview.sh --build
 ```
-
-(Or `export CLOUDFLARE_API_TOKEN=...` and `CLOUDFLARE_ACCOUNT_ID=...` in the shell instead of `.env`.)
 
 `CLOUDFLARE_PAGES_PROJECT` is **required** (no silent EXP1 default — #863). Community example:
 `CLOUDFLARE_PAGES_PROJECT=admin-ui-ezkey-online ./scripts/cloudflare/deploy-admin-ui-preview.sh`
