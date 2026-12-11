@@ -32,6 +32,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
@@ -47,6 +48,7 @@ class AuditLogServiceSingleInsertSealTest {
   @Mock private AuditChainCheckpointRepository checkpointRepository;
   @Mock private AuditHmacService auditHmacService;
   @Mock private PlatformTransactionManager transactionManager;
+  @Mock private ObjectProvider<AuditWriteFailureAlert> writeFailureAlertProvider;
   @Mock private TransactionStatus transactionStatus;
 
   private AuditLogService auditLogService;
@@ -58,7 +60,11 @@ class AuditLogServiceSingleInsertSealTest {
 
     auditLogService =
         new AuditLogService(
-            auditLogRepository, checkpointRepository, auditHmacService, transactionManager);
+            auditLogRepository,
+            checkpointRepository,
+            auditHmacService,
+            transactionManager,
+            writeFailureAlertProvider);
   }
 
   @Test

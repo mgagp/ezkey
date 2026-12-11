@@ -120,7 +120,7 @@ import org.springframework.web.server.ResponseStatusException;
  * </ul>
  *
  * <p><b>Usage Context:</b> Part of the admin-api for security monitoring and operator-visible audit
- * reporting. Provides comprehensive audit trail access with proper tenant isolation.
+ * reporting. Provides access to the stored audit trail with tenant isolation.
  *
  * <p><b>Project:</b> Ezkey - Open Source Cryptographic MFA Platform
  *

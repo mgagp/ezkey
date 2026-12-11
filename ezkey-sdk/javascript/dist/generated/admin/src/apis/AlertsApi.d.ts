@@ -82,6 +82,7 @@ export declare const ListAlertsAlertTypeEnum: {
     readonly AuthAttemptRejected: "AUTH_ATTEMPT_REJECTED";
     readonly AuthAttemptCapReached: "AUTH_ATTEMPT_CAP_REACHED";
     readonly PartitionCreationFailed: "PARTITION_CREATION_FAILED";
+    readonly AuditWriteFailed: "AUDIT_WRITE_FAILED";
 };
 export type ListAlertsAlertTypeEnum = typeof ListAlertsAlertTypeEnum[keyof typeof ListAlertsAlertTypeEnum];
 /**
