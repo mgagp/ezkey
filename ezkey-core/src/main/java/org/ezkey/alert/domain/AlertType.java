@@ -61,7 +61,15 @@ public enum AlertType {
    * Monthly partition creation for {@code ezkey_auth_attempt} or {@code ezkey_audit_log} failed.
    * One open alert for the instance. Resolved when a later run creates the horizon.
    */
-  PARTITION_CREATION_FAILED;
+  PARTITION_CREATION_FAILED,
+
+  /**
+   * {@code AuditLogService} absorbed a failed audit write (fail-open): a business operation went on
+   * and its audit entry was not stored (#1581). One open alert for the instance. Payload: lost
+   * event type, root exception class, and writes absorbed by the replica since its last alert
+   * write. Resolved manually by a Global Admin; there is no automatic resolution.
+   */
+  AUDIT_WRITE_FAILED;
 
   /**
    * Whether this alert type can be resolved manually by an administrator.
@@ -69,6 +77,8 @@ public enum AlertType {
    * @return true when manual resolution is allowed
    */
   public boolean supportsManualResolution() {
-    return this == AUTH_ATTEMPT_REJECTED || this == AUTH_ATTEMPT_CAP_REACHED;
+    return this == AUTH_ATTEMPT_REJECTED
+        || this == AUTH_ATTEMPT_CAP_REACHED
+        || this == AUDIT_WRITE_FAILED;
   }
 }

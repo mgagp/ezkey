@@ -35,7 +35,7 @@ import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
 import org.ezkey.authattempt.service.AuthAttemptWaitService;
 import org.ezkey.config.EzkeyClockConfiguration;
 import org.ezkey.integration.api.config.IntegrationOpenInViewConfig;
-import org.ezkey.security.EncryptionOperationsHolder;
+import org.ezkey.security.TestEncryptionOperations;
 import org.ezkey.util.Sleeper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -104,7 +104,7 @@ class IntegrationWaitConnectionPoolTest {
 
   @BeforeEach
   void reset() {
-    EncryptionOperationsHolder.clear();
+    TestEncryptionOperations.install();
     VIOLATIONS.clear();
     authAttemptRepository.deleteAll();
   }

@@ -5,7 +5,7 @@
  * Licensed under the MIT License. See LICENSE file in the project root for full license information.
  *
  * Test: AtRestEncryptionAccessTest
- * Description: Fail-closed policy when ezkey.encryption.required=true.
+ * Description: Fail-closed at-rest policy (always on, #942).
  */
 
 package org.ezkey.security;
@@ -31,21 +31,36 @@ class AtRestEncryptionAccessTest {
   private static final String CIPHERTEXT = "ENC:1:abcdefghijklmnopqrstuvwxyz0123456789AB=";
 
   @Test
-  @DisplayName("returns plaintext when encryption is not required and value is not encrypted")
-  void resolveEncryptedField_allowsPlaintextWhenNotRequired() {
-    when(encryptionOperations.isEncryptionRequired()).thenReturn(false);
-    when(encryptionOperations.isEncryptionAvailable()).thenReturn(true);
-    when(encryptionOperations.isEncrypted(BCRYPT)).thenReturn(false);
-
-    assertEquals(
-        BCRYPT,
-        AtRestEncryptionAccess.resolveEncryptedField(encryptionOperations, BCRYPT, "test field"));
+  @DisplayName("throws on read when encryption operations are not wired (#942)")
+  void resolveEncryptedField_failsWhenOperationsMissing() {
+    assertThrows(
+        IllegalStateException.class,
+        () -> AtRestEncryptionAccess.resolveEncryptedField(null, BCRYPT, "API key secret hash"));
   }
 
   @Test
-  @DisplayName("throws when encryption is required but value is not encrypted")
+  @DisplayName("throws on read when encryption is unavailable (#942)")
+  void resolveEncryptedField_failsWhenUnavailable() {
+    when(encryptionOperations.isEncryptionAvailable()).thenReturn(false);
+
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            AtRestEncryptionAccess.resolveEncryptedField(
+                encryptionOperations, CIPHERTEXT, "API key secret hash"));
+  }
+
+  @Test
+  @DisplayName("requireEncryptionAvailableForPersist throws when operations are not wired (#942)")
+  void requireEncryptionAvailableForPersist_failsWhenOperationsMissing() {
+    assertThrows(
+        IllegalStateException.class,
+        () -> AtRestEncryptionAccess.requireEncryptionAvailableForPersist(null, "API key hash"));
+  }
+
+  @Test
+  @DisplayName("throws when value is not encrypted (always required, #942)")
   void resolveEncryptedField_failsWhenRequiredAndPlaintext() {
-    when(encryptionOperations.isEncryptionRequired()).thenReturn(true);
     when(encryptionOperations.isEncryptionAvailable()).thenReturn(true);
     when(encryptionOperations.isEncrypted(BCRYPT)).thenReturn(false);
 
@@ -57,9 +72,8 @@ class AtRestEncryptionAccessTest {
   }
 
   @Test
-  @DisplayName("decrypts when encryption is required and value is encrypted")
+  @DisplayName("decrypts when value is encrypted")
   void resolveEncryptedField_decryptsWhenRequiredAndEncrypted() {
-    when(encryptionOperations.isEncryptionRequired()).thenReturn(true);
     when(encryptionOperations.isEncryptionAvailable()).thenReturn(true);
     when(encryptionOperations.isEncrypted(CIPHERTEXT)).thenReturn(true);
     when(encryptionOperations.decrypt(CIPHERTEXT)).thenReturn(BCRYPT);
@@ -71,9 +85,8 @@ class AtRestEncryptionAccessTest {
   }
 
   @Test
-  @DisplayName("throws when encryption is required but decrypt fails")
+  @DisplayName("throws when decrypt fails")
   void resolveEncryptedField_failsWhenRequiredAndDecryptFails() {
-    when(encryptionOperations.isEncryptionRequired()).thenReturn(true);
     when(encryptionOperations.isEncryptionAvailable()).thenReturn(true);
     when(encryptionOperations.isEncrypted(CIPHERTEXT)).thenReturn(true);
     when(encryptionOperations.decrypt(CIPHERTEXT)).thenReturn(CIPHERTEXT);
@@ -86,9 +99,8 @@ class AtRestEncryptionAccessTest {
   }
 
   @Test
-  @DisplayName("requireEncryptionAvailableForPersist throws when required but unavailable")
+  @DisplayName("requireEncryptionAvailableForPersist throws when unavailable")
   void requireEncryptionAvailableForPersist_failsWhenRequiredButUnavailable() {
-    when(encryptionOperations.isEncryptionRequired()).thenReturn(true);
     when(encryptionOperations.isEncryptionAvailable()).thenReturn(false);
 
     assertThrows(

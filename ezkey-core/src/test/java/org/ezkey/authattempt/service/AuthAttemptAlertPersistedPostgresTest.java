@@ -35,6 +35,7 @@ import org.ezkey.integration.domain.IntegrationLifecycleStatus;
 import org.ezkey.integration.domain.entity.Integration;
 import org.ezkey.integration.domain.entity.Tenant;
 import org.ezkey.integration.domain.repository.IntegrationRepository;
+import org.ezkey.security.TestEncryptionOperations;
 import org.ezkey.signature.SignatureService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -182,6 +183,7 @@ class AuthAttemptAlertPersistedPostgresTest {
 
   @BeforeEach
   void resetRows() {
+    TestEncryptionOperations.install();
     jdbc.execute("TRUNCATE TABLE ezkey_auth_attempt RESTART IDENTITY");
     jdbc.execute("TRUNCATE TABLE ezkey_alert RESTART IDENTITY");
   }
@@ -222,10 +224,11 @@ class AuthAttemptAlertPersistedPostgresTest {
         jdbc.queryForObject(
             "INSERT INTO ezkey_auth_attempt (enrollment_id, auth_attempt_status,"
                 + " auth_attempt_challenge, auth_attempt_proof_token, created_at, expires_at)"
-                + " VALUES (7, 'READ', ?, 'proof-token', now(), now() + interval '5 minutes')"
+                + " VALUES (7, 'READ', ?, ?, now(), now() + interval '5 minutes')"
                 + " RETURNING auth_attempt_id",
             Integer.class,
-            challenge);
+            challenge,
+            TestEncryptionOperations.INSTANCE.encrypt("proof-token"));
     return id;
   }
 

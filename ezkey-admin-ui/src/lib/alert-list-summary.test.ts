@@ -97,6 +97,17 @@ describe('resolveAlertListSummary', () => {
     });
   });
 
+  it('summarizes AUDIT_WRITE_FAILED from the lost-entry payload', () => {
+    const result = resolveAlertListSummary(
+      'AUDIT_WRITE_FAILED',
+      JSON.stringify({ eventType: 'ADMIN_LOGIN', error: 'PSQLException', absorbed: 3 }),
+    );
+    expect(result).toEqual({
+      templateKey: 'list.summary.auditWriteFailed',
+      params: { eventType: 'ADMIN_LOGIN', error: 'PSQLException', absorbed: 3 },
+    });
+  });
+
   it('returns unavailable when payload JSON is invalid', () => {
     expect(
       resolveAlertListSummary('AUDIT_CHAIN_GAP_PENDING', '{not-json'),

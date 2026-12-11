@@ -239,7 +239,7 @@ class PartitionAttachOppositeLockPostgresTest {
    * Local proof for the lock-wait gate. Not part of CI: surefire does not set the variable. Two DDL
    * nodes, three attempts, exponential backoff, seed {@value #HARNESS_SEED}. Counts lines with the
    * quality-gate {@code postgresLockWait} expression. The baseline installs V37 (raises {@code
-   * 55P03}); the remedy is V38 (returns NULL).
+   * 55P03}); the remedy is V38 (returns NULL), shipped today in V39's body.
    */
   @Test
   @EnabledIfEnvironmentVariable(named = "EZKEY_PARTITION_LOCKWAIT_RUNS", matches = "[1-9]\\d*")
@@ -252,8 +252,8 @@ class PartitionAttachOppositeLockPostgresTest {
       applyFunctionMigration("db/migration/V37__partition_lock_timeout_under_deadlock_timeout.sql");
       PhaseCount baselineTwo = runSeededPhase("v37-nodes-2", trials, HARNESS_DDL_NODES, 2500);
       PhaseCount baselineOne = runSeededPhase("v37-nodes-1", trials, 1, 2600);
-      applyFunctionMigration("db/migration/V38__partition_attach_busy_instead_of_lock_timeout.sql");
-      PhaseCount remedy = runSeededPhase("v38-nodes-2", trials, HARNESS_DDL_NODES, 2700);
+      applyFunctionMigration("db/migration/V39__partition_bounds_utc_months.sql");
+      PhaseCount remedy = runSeededPhase("v39-nodes-2", trials, HARNESS_DDL_NODES, 2700);
       assertThat(remedy.deadlocks()).isZero();
       assertThat(remedy.lockWaitLines()).isZero();
       assertThat(remedy.busy()).isPositive();
@@ -264,7 +264,7 @@ class PartitionAttachOppositeLockPostgresTest {
       // phase's lock-wait count is reported and not a second gate. Two creators
       // is the collision the quality-gate rule sees.
     } finally {
-      applyFunctionMigration("db/migration/V38__partition_attach_busy_instead_of_lock_timeout.sql");
+      applyFunctionMigration("db/migration/V39__partition_bounds_utc_months.sql");
     }
   }
 

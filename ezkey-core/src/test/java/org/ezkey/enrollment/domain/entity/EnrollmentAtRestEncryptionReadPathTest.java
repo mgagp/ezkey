@@ -40,9 +40,8 @@ class EnrollmentAtRestEncryptionReadPathTest {
   }
 
   @Test
-  @DisplayName("getEnrollmentProofToken fails closed when encryption required and value plaintext")
+  @DisplayName("getEnrollmentProofToken fails closed when value is plaintext (#942)")
   void getEnrollmentProofToken_failsWhenRequiredAndPlaintext() {
-    when(encryptionOperations.isEncryptionRequired()).thenReturn(true);
     when(encryptionOperations.isEncryptionAvailable()).thenReturn(true);
     when(encryptionOperations.isEncrypted(PLAIN_PROOF)).thenReturn(false);
     EncryptionOperationsHolder.set(encryptionOperations);
@@ -69,9 +68,8 @@ class EnrollmentAtRestEncryptionReadPathTest {
   }
 
   @Test
-  @DisplayName("getIntegrationPrivateKey fails closed when encryption required and value plaintext")
+  @DisplayName("getIntegrationPrivateKey fails closed when value is plaintext (#942)")
   void getIntegrationPrivateKey_failsWhenRequiredAndPlaintext() {
-    when(encryptionOperations.isEncryptionRequired()).thenReturn(true);
     when(encryptionOperations.isEncryptionAvailable()).thenReturn(true);
     when(encryptionOperations.isEncrypted(PLAIN_KEY)).thenReturn(false);
     EncryptionOperationsHolder.set(encryptionOperations);

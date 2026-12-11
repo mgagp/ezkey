@@ -155,36 +155,7 @@ class KeysetStorageCharacterizationTest {
   }
 
   @Test
-  @DisplayName("non-writer DATABASE with required=false times out without throwing")
-  void initialize_nonWriterDatabase_requiredFalse_timeoutDoesNotThrow(@TempDir Path tempDir)
-      throws Exception {
-    // EXPECTED TO CHANGE — design §2.5 / #942 (never required=false; explicit failure after wait)
-    Path masterKeyPath = tempDir.resolve("master.key");
-    Path keysetPath = tempDir.resolve("keyset.json.encrypted");
-    TestMasterKeys.write(masterKeyPath);
-
-    KeysetBlobRepository repository = Mockito.mock(KeysetBlobRepository.class);
-    when(repository.findKeyset()).thenReturn(Optional.empty());
-
-    TinkProperties properties = baseProperties(masterKeyPath, keysetPath);
-    properties.setRequired(false);
-    properties.getKeyset().setStorageMode(TinkProperties.Keyset.StorageMode.DATABASE);
-    properties.getKeyset().setWriter(false);
-    properties.getKeyset().setBootstrapWait(Duration.ZERO);
-
-    TinkKeyManager manager = new TinkKeyManager(properties, fixedProvider(repository));
-    try {
-      manager.initialize();
-      assertFalse(manager.isInitialized());
-      verify(repository, never()).save(any(KeysetBlob.class));
-      verify(repository, never()).insertSingletonIfAbsent(any(), any(), any());
-    } finally {
-      manager.shutdownKeysetCheckExecutor();
-    }
-  }
-
-  @Test
-  @DisplayName("non-writer DATABASE with required=true times out with IllegalStateException")
+  @DisplayName("non-writer DATABASE times out with IllegalStateException (always required, #942)")
   void initialize_nonWriterDatabase_requiredTrue_timeoutThrows(@TempDir Path tempDir)
       throws Exception {
     // Preserve: design §2.4 bounded wait then fail closed (crypto-api / peripherals).
@@ -196,7 +167,6 @@ class KeysetStorageCharacterizationTest {
     when(repository.findKeyset()).thenReturn(Optional.empty());
 
     TinkProperties properties = baseProperties(masterKeyPath, keysetPath);
-    properties.setRequired(true);
     properties.getKeyset().setStorageMode(TinkProperties.Keyset.StorageMode.DATABASE);
     properties.getKeyset().setWriter(false);
     properties.getKeyset().setBootstrapWait(Duration.ZERO);
@@ -219,7 +189,6 @@ class KeysetStorageCharacterizationTest {
     TestMasterKeys.write(masterKeyPath);
 
     TinkProperties properties = baseProperties(masterKeyPath, keysetPath);
-    properties.setRequired(true);
     properties.getKeyset().setStorageMode(TinkProperties.Keyset.StorageMode.DATABASE);
     properties.getKeyset().setWriter(false);
 
@@ -244,7 +213,6 @@ class KeysetStorageCharacterizationTest {
     AtomicReference<KeysetBlob> storedBlob = new AtomicReference<>(legacy.blob());
 
     TinkProperties properties = baseProperties(masterKeyPath, keysetPath);
-    properties.setRequired(true);
     properties.getKeyset().setStorageMode(TinkProperties.Keyset.StorageMode.DATABASE);
     properties.getKeyset().setWriter(true);
 
@@ -276,7 +244,6 @@ class KeysetStorageCharacterizationTest {
     AtomicReference<KeysetBlob> storedBlob = new AtomicReference<>(tampered);
 
     TinkProperties properties = baseProperties(masterKeyPath, keysetPath);
-    properties.setRequired(true);
     properties.getKeyset().setStorageMode(TinkProperties.Keyset.StorageMode.DATABASE);
     properties.getKeyset().setWriter(true);
 
@@ -306,13 +273,12 @@ class KeysetStorageCharacterizationTest {
     when(repository.keysetExists()).thenReturn(false);
 
     TinkProperties properties = baseProperties(masterKeyPath, keysetPath);
-    properties.setRequired(false);
     properties.getKeyset().setStorageMode(TinkProperties.Keyset.StorageMode.DATABASE);
     properties.getKeyset().setWriter(true);
 
     TinkKeyManager manager = new TinkKeyManager(properties, fixedProvider(repository));
     try {
-      manager.initialize();
+      assertThrows(IllegalStateException.class, manager::initialize);
       assertFalse(manager.isInitialized(), "DB find error must leave encryption uninitialized");
       verify(repository, never()).insertSingletonIfAbsent(any(), any(), any());
       verify(repository, never()).save(any(KeysetBlob.class));
@@ -469,8 +435,6 @@ class KeysetStorageCharacterizationTest {
 
   private static TinkProperties baseProperties(Path masterKeyPath, Path keysetPath) {
     TinkProperties properties = new TinkProperties();
-    properties.setEnabled(true);
-    properties.setRequired(false);
     properties.setMasterKeyFile(masterKeyPath.toString());
     properties.setKeysetFile(keysetPath.toString());
     return properties;

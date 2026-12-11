@@ -86,7 +86,7 @@ Compose passes `TZ: ${TZ:-UTC}` into services; if `TZ` is unset, behavior stays 
 
 **Why not “match the host automatically”?** Docker Compose does not read the host OS timezone. On **Linux**, you can export a zone before starting the stack, for example `export TZ=$(timedatectl show -p Timezone --value)` when `timedatectl` exists. On **Windows** with Docker Desktop, set `TZ` explicitly in `docker/.env` (one line per machine or team).
 
-**Separate concern — API JSON datetimes:** Ezkey APIs return timestamps in **UTC** with a `Z` suffix by design (`docs/ENDPOINT.md`, `docs/DATETIME_TIMEZONE_DECISION.md`). Changing `TZ` affects **container logs and local log formatting**, not that API contract.
+**Separate concern — API JSON datetimes:** Ezkey APIs return timestamps in **UTC** with a `Z` suffix by design (`docs/ENDPOINT.md`, `docs/DATETIME_TIMEZONE_DECISION.md`). Changing `TZ` affects **container logs and local log formatting**, not that API contract. Database month partitions are always UTC months whatever `TZ` (#1359); an install that ran under another `TZ` before V39 keeps its existing months with data and continues on UTC months ([time-zone rule](../docs/DATABASE_PARTITIONING_IMPLEMENTATION.md)).
 
 ## Architecture
 
@@ -449,7 +449,7 @@ are inactive — UI badge/mask is a separate track.
 **Optional: `docker-base` (Base runtime mechanism — activate via product key above)**
 - Loaded only when `EZKEY_RUNTIME_PROFILE=base` / `--runtime=base`
 - Turns off audit-chain checkpoints + heartbeat together (★ hard coupling — never leave heartbeat on if checkpoints off)
-- Keeps encryption required / HMAC write / auth-attempt expiry scheduler
+- Keeps HMAC write / auth-attempt expiry scheduler (at-rest encryption is always on, #942)
 
 #### Using Test Mode
 

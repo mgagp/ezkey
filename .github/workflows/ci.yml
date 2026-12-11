@@ -263,7 +263,7 @@ jobs:
           CANON=specs/admin-api/openapi-spec.json
           COPY=ezkey-admin-ui/openapi-spec.json
           if ! cmp -s "$CANON" "$COPY"; then
-            echo "::error::OpenAPI copies diverge: $COPY differs from $CANON. Refresh with ./scripts/update-specs.sh --admin-only against a live stack (CI does not regenerate the spec from the running API)."
+            echo "::error::OpenAPI copies diverge: $COPY differs from $CANON. Refresh with ./scripts/update-specs.sh --admin-from-build (no stack; the backend job checks specs/ against the code, #698)."
             exit 1
           fi
           echo "OK: $COPY matches $CANON"
@@ -427,6 +427,26 @@ jobs:
 
       - name: Unit tests (H2; exclude ezkey-tests)
         run: mvn -B -ntp test -pl '!ezkey-tests'
+
+      # #698: AdminOpenApiSpecDriftTest (in the step above) boots the real AdminApplication on a
+      # Testcontainers PostgreSQL and fails when specs/admin-api/ no longer matches the code. It
+      # skips silently without Docker, so this step fails closed when it did not run, and checks
+      # the committed file byte for byte (same jq formatting as update-specs.sh).
+      - name: Admin OpenAPI spec generated from code matches specs/ (#698)
+        run: |
+          set -euo pipefail
+          GEN=ezkey-admin-api/target/openapi/admin-api-openapi-spec.json
+          CANON=specs/admin-api/openapi-spec.json
+          if [ ! -s "$GEN" ]; then
+            echo "::error::$GEN is missing: AdminOpenApiSpecDriftTest did not run (Docker unavailable?)."
+            exit 1
+          fi
+          if ! jq . "$GEN" | cmp -s - "$CANON"; then
+            echo "::error::$CANON is out of date with the Admin API code. Run ./scripts/update-specs.sh --admin-from-build and commit specs/admin-api/ and ezkey-admin-ui/openapi-spec.json."
+            jq . "$GEN" | diff -u "$CANON" - | head -80 || true
+            exit 1
+          fi
+          echo "OK: $CANON matches the document generated from AdminApplication"
 
       # #757 item 5: the one stack-free class in ezkey-tests (ShedLock replica mapping used by
       # the quality gate's kill proof); the rest of the module needs the Docker stack.

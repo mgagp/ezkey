@@ -222,12 +222,11 @@ public class AuthAttempt implements Reencryptable {
   /**
    * Gets the proof token for this authorization attempt, decrypting it if necessary.
    *
-   * <p>When {@code ezkey.encryption.required=true}, plaintext-at-rest or decrypt failures fail
-   * closed via {@link AtRestEncryptionAccess} (same policy as {@code ApiKey#getSecretKeyHash}).
+   * <p>Plaintext-at-rest or decrypt failures fail closed via {@link AtRestEncryptionAccess} (same
+   * policy as {@code ApiKey#getSecretKeyHash}; always on, #942).
    *
    * @return the plaintext proof token
-   * @throws IllegalStateException when encryption is required but the value is not encrypted or
-   *     cannot be decrypted
+   * @throws IllegalStateException when the value is not encrypted or cannot be decrypted
    */
   public String getAuthAttemptProofToken() {
     if (authAttemptProofToken != null) {

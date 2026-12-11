@@ -355,12 +355,11 @@ public class Enrollment implements Reencryptable {
   /**
    * Gets the enrollment proof token, decrypting it if necessary.
    *
-   * <p>When {@code ezkey.encryption.required=true}, plaintext-at-rest or decrypt failures fail
-   * closed via {@link AtRestEncryptionAccess} (same policy as {@code ApiKey#getSecretKeyHash}).
+   * <p>Plaintext-at-rest or decrypt failures fail closed via {@link AtRestEncryptionAccess} (same
+   * policy as {@code ApiKey#getSecretKeyHash}; always on, #942).
    *
    * @return the plaintext enrollment proof token
-   * @throws IllegalStateException when encryption is required but the value is not encrypted or
-   *     cannot be decrypted
+   * @throws IllegalStateException when the value is not encrypted or cannot be decrypted
    */
   public String getEnrollmentProofToken() {
     if (enrollmentProofToken != null) {
@@ -388,13 +387,12 @@ public class Enrollment implements Reencryptable {
   /**
    * Gets the integration private key, decrypting it if necessary.
    *
-   * <p>Decrypts on first access and caches plaintext in the transient field. When {@code
-   * ezkey.encryption.required=true}, plaintext-at-rest or decrypt failures fail closed via {@link
-   * AtRestEncryptionAccess} (same policy as {@code ApiKey#getSecretKeyHash}).
+   * <p>Decrypts on first access and caches plaintext in the transient field. Plaintext-at-rest or
+   * decrypt failures fail closed via {@link AtRestEncryptionAccess} (same policy as {@code
+   * ApiKey#getSecretKeyHash}; always on, #942).
    *
-   * @return the decrypted integration private key, or plaintext when encryption is not required
-   * @throws IllegalStateException when encryption is required but the value is not encrypted or
-   *     cannot be decrypted
+   * @return the decrypted integration private key
+   * @throws IllegalStateException when the value is not encrypted or cannot be decrypted
    */
   public String getIntegrationPrivateKey() {
     if (integrationPrivateKey != null) {
@@ -418,11 +416,11 @@ public class Enrollment implements Reencryptable {
    *
    * <p>This method stores the plaintext in both the transient field and the persisted field. The
    * {@link EncryptionEntityListener} will overwrite the persisted field with an encrypted value
-   * before persistence when encryption is available. Storing plaintext in the persisted field
-   * ensures the column is never null when the listener runs in contexts where the transient field
-   * is not visible (e.g. merge flow, or {@code @PrePersist} when reflection does not see the
-   * transient — the listener then falls back to the mapped column, same as enrollment proof token).
-   * This matches the pattern used by {@link #setEnrollmentProofToken(String)}.
+   * before persistence, or fail the flush (#942). Storing plaintext in the persisted field ensures
+   * the column is never null when the listener runs in contexts where the transient field is not
+   * visible (e.g. merge flow, or {@code @PrePersist} when reflection does not see the transient —
+   * the listener then falls back to the mapped column, same as enrollment proof token). This
+   * matches the pattern used by {@link #setEnrollmentProofToken(String)}.
    *
    * @param integrationPrivateKey the plaintext integration private key to set
    */

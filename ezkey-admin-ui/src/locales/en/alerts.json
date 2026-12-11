@@ -27,6 +27,7 @@
       "heartbeatStale": "{{phase}} · anchor #{{anchorCheckpointId}}",
       "integrityRupture": "{{entryCount}} entry + {{chainCount}} chain · {{gapCount}} undeclared gap(s)",
       "partitionCreationFailed": "{{from}} to {{to}} · {{failedTargets}} monthly table(s) not created",
+      "auditWriteFailed": "{{eventType}} not recorded · {{error}} · {{absorbed}} lost since the previous report",
       "unavailable": "—"
     },
     "emptyMessage": "No alerts match the current filters.",
@@ -103,6 +104,19 @@
     "partitionCreation": {
       "summary": "Months: {{from}} to {{to}} · Not created: {{failedTargets}} · Error: {{error}}",
       "guidance": "Ezkey could not create, ahead of time, the monthly tables that store authentication attempts and the audit log ({{from}} to {{to}}). Ezkey retries at Admin API startup and every day, and closes this alert by itself after the next successful run. If it stays open, check the Admin API logs and the database permission on create_monthly_partition. Act before the first month with no table begins: from then on, new sign-ins will fail and audit events for that period will not be recorded."
+    },
+    "auditWriteFailed": {
+      "summary": "Last lost entry: {{eventType}} · Cause: {{error}} · Lost since the previous report: {{absorbed}}",
+      "meaning": "An operation went through, but its audit entry was not stored. Ezkey lets the operation continue (fail-open) and raises this alert instead. Integrity checks cannot see a missing entry: they only cover stored entries.",
+      "stepsHeading": "What to do",
+      "steps": {
+        "logs": "In the API logs, find the lines “Audit entry lost (fail-open)” between the first and last seen times above. Each line is one lost entry and gives the event type and the SQLSTATE.",
+        "cause": "Fix the cause the SQLSTATE names. 42501: the database role lost a permission on ezkey_audit_log; apply the grants again (scripts/db/apply-grants.sh). 23514: no monthly table for that date; see the alert “Monthly partition creation failed”. 08xxx or a connection timeout: the database or its connection pool was unavailable. Any other code: keep the log line and open an issue.",
+        "verify": "Check that new events appear again in the audit log after the fix.",
+        "resolve": "Mark this alert as resolved, with a note that gives the cause, the fix and the number of lost entries. If entries are still lost, a new alert opens within a minute."
+      },
+      "openAuditLogs": "Open the audit log",
+      "notePlaceholder": "Example: grants restored on ezkey_audit_log; 12 entries lost between 14:02 and 14:20."
     }
   },
   "reconcileDialog": {
@@ -137,6 +151,7 @@
     "AUDIT_INTEGRITY_RUPTURE": "Audit integrity — rupture detected",
     "AUTH_ATTEMPT_REJECTED": "Authentication attempt rejected by the device",
     "AUTH_ATTEMPT_CAP_REACHED": "Too many pending sign-in requests for one enrollment",
-    "PARTITION_CREATION_FAILED": "Monthly partition creation failed"
+    "PARTITION_CREATION_FAILED": "Monthly partition creation failed",
+    "AUDIT_WRITE_FAILED": "Audit entry not recorded"
   }
 }

@@ -25,7 +25,7 @@ import org.ezkey.integration.domain.entity.Tenant;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
 import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.ezkey.integration.domain.repository.TenantRepository;
-import org.ezkey.security.EncryptionOperationsHolder;
+import org.ezkey.security.TestEncryptionOperations;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -74,7 +74,7 @@ class AdminAuthServiceDecoyPostgresTest {
 
   @BeforeEach
   void resetRows() {
-    EncryptionOperationsHolder.clear();
+    TestEncryptionOperations.install();
     jdbc.execute(
         "TRUNCATE TABLE ezkey_admin_tokens, ezkey_auth_attempt, ezkey_admin, ezkey_enrollment,"
             + " ezkey_integration, ezkey_tenant RESTART IDENTITY CASCADE");

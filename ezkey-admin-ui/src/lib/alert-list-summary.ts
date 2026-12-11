@@ -5,6 +5,7 @@ export type AlertListSummaryTemplateKey =
   | 'list.summary.heartbeatStale'
   | 'list.summary.integrityRupture'
   | 'list.summary.partitionCreationFailed'
+  | 'list.summary.auditWriteFailed'
   | 'list.summary.unavailable';
 
 export interface AlertListSummary {
@@ -131,6 +132,19 @@ function asPartitionPayload(value: unknown): PartitionCreationPayload | null {
   };
 }
 
+function asAuditWriteFailedPayload(
+  value: unknown,
+): { eventType?: string; error?: string; absorbed?: number } | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  return {
+    eventType: typeof value.eventType === 'string' ? value.eventType : undefined,
+    error: typeof value.error === 'string' ? value.error : undefined,
+    absorbed: readNumber(value.absorbed),
+  };
+}
+
 /**
  * Derives a type-specific one-line summary from alert payload JSON for the list view.
  */
@@ -199,6 +213,17 @@ export function resolveAlertListSummary(
           to: partition.to,
           failedTargets: partition.failedTargets,
         },
+      };
+    }
+    return { templateKey: 'list.summary.unavailable', params: {} };
+  }
+
+  if (alertType === 'AUDIT_WRITE_FAILED') {
+    const lost = asAuditWriteFailedPayload(parsed);
+    if (lost?.eventType && lost.error && lost.absorbed != null) {
+      return {
+        templateKey: 'list.summary.auditWriteFailed',
+        params: { eventType: lost.eventType, error: lost.error, absorbed: lost.absorbed },
       };
     }
     return { templateKey: 'list.summary.unavailable', params: {} };

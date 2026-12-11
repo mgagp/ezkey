@@ -6771,7 +6771,8 @@
                 "AUDIT_INTEGRITY_RUPTURE",
                 "AUTH_ATTEMPT_REJECTED",
                 "AUTH_ATTEMPT_CAP_REACHED",
-                "PARTITION_CREATION_FAILED"
+                "PARTITION_CREATION_FAILED",
+                "AUDIT_WRITE_FAILED"
               ]
             }
           },
@@ -8664,7 +8665,8 @@
               "AUDIT_INTEGRITY_RUPTURE",
               "AUTH_ATTEMPT_REJECTED",
               "AUTH_ATTEMPT_CAP_REACHED",
-              "PARTITION_CREATION_FAILED"
+              "PARTITION_CREATION_FAILED",
+              "AUDIT_WRITE_FAILED"
             ]
           },
           "severity": {
@@ -10104,7 +10106,8 @@
               "AUDIT_INTEGRITY_RUPTURE",
               "AUTH_ATTEMPT_REJECTED",
               "AUTH_ATTEMPT_CAP_REACHED",
-              "PARTITION_CREATION_FAILED"
+              "PARTITION_CREATION_FAILED",
+              "AUDIT_WRITE_FAILED"
             ]
           },
           "severity": {

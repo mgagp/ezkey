@@ -28,7 +28,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -573,22 +572,24 @@ class PartitionSchedulerPostgresTest {
     assertThat(partitionExists(parent + "_integration")).isTrue();
   }
 
-  /** Installs {@code V38__partition_attach_busy_instead_of_lock_timeout.sql}, not the test copy. */
+  /**
+   * Installs the function from {@code V39__partition_bounds_utc_months.sql}, not the test copy.
+   * Only the function statement runs: the migration's audit block would add months to this schema.
+   */
   private void applyMigratedFunction() throws IOException {
     String migration;
     try (InputStream in =
         PartitionSchedulerPostgresTest.class
             .getClassLoader()
-            .getResourceAsStream(
-                "db/migration/V38__partition_attach_busy_instead_of_lock_timeout.sql")) {
+            .getResourceAsStream("db/migration/V39__partition_bounds_utc_months.sql")) {
       if (in == null) {
-        throw new IllegalStateException("missing V38 migration");
+        throw new IllegalStateException("missing V39 migration");
       }
       migration = new String(in.readAllBytes(), StandardCharsets.UTF_8);
     }
-    for (String statement : splitSqlScript(migration)) {
-      jdbc.execute(statement);
-    }
+    int start = migration.indexOf("CREATE OR REPLACE FUNCTION");
+    int end = migration.indexOf("\n$$;", start);
+    jdbc.execute(migration.substring(start, end + "\n$$;".length()));
     jdbc.execute("GRANT EXECUTE ON FUNCTION " + FUNCTION + " TO PUBLIC");
   }
 
@@ -611,74 +612,6 @@ class PartitionSchedulerPostgresTest {
   private String functionSource() {
     return jdbc.queryForObject(
         "SELECT prosrc FROM pg_proc WHERE proname = 'create_monthly_partition'", String.class);
-  }
-
-  /**
-   * Splits a Flyway script on semicolons outside dollar quotes, line comments, and string literals.
-   * Header comments in the migration contain semicolons.
-   */
-  private static List<String> splitSqlScript(String script) {
-    List<String> statements = new ArrayList<>();
-    StringBuilder current = new StringBuilder();
-    boolean dollar = false;
-    boolean lineComment = false;
-    boolean singleQuote = false;
-    for (int i = 0; i < script.length(); i++) {
-      char c = script.charAt(i);
-      char next = i + 1 < script.length() ? script.charAt(i + 1) : '\0';
-      if (lineComment) {
-        current.append(c);
-        if (c == '\n') {
-          lineComment = false;
-        }
-        continue;
-      }
-      if (!dollar && !singleQuote && c == '-' && next == '-') {
-        lineComment = true;
-        current.append(c);
-        continue;
-      }
-      if (singleQuote) {
-        current.append(c);
-        if (c == '\'' && next == '\'') {
-          current.append(next);
-          i++;
-        } else if (c == '\'') {
-          singleQuote = false;
-        }
-        continue;
-      }
-      if (!dollar && c == '\'') {
-        singleQuote = true;
-        current.append(c);
-        continue;
-      }
-      if (c == '$' && next == '$') {
-        dollar = !dollar;
-        current.append("$$");
-        i++;
-        continue;
-      }
-      if (c == ';' && !dollar) {
-        String statement = current.toString().trim();
-        current.setLength(0);
-        if (executableSql(statement)) {
-          statements.add(statement);
-        }
-        continue;
-      }
-      current.append(c);
-    }
-    String tail = current.toString().trim();
-    if (executableSql(tail)) {
-      statements.add(tail);
-    }
-    return statements;
-  }
-
-  private static boolean executableSql(String statement) {
-    String stripped = statement.replaceAll("(?m)^--.*$", "").trim();
-    return !stripped.isEmpty();
   }
 
   private static String failingFunction(String message) {

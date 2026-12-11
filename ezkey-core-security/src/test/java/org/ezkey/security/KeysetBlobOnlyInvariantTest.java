@@ -346,13 +346,12 @@ class KeysetBlobOnlyInvariantTest {
     when(repository.keysetExists()).thenReturn(false);
 
     TinkProperties properties = baseProperties(masterKeyPath, keysetPath);
-    properties.setRequired(false);
     properties.getKeyset().setStorageMode(TinkProperties.Keyset.StorageMode.DATABASE);
     properties.getKeyset().setWriter(true);
 
     TinkKeyManager manager = new TinkKeyManager(properties, fixedProvider(repository));
     try {
-      manager.initialize();
+      assertThrows(IllegalStateException.class, manager::initialize);
       assertFalse(manager.isInitialized());
       verify(repository, never()).insertSingletonIfAbsent(any(), any(), any());
       verify(repository, never()).save(any(KeysetBlob.class));
@@ -418,7 +417,6 @@ class KeysetBlobOnlyInvariantTest {
     AtomicReference<KeysetBlob> storedBlob = new AtomicReference<>(legacy.blob());
 
     TinkProperties properties = baseProperties(masterKeyPath, keysetPath);
-    properties.setRequired(true);
     properties.getKeyset().setStorageMode(TinkProperties.Keyset.StorageMode.DATABASE);
     properties.getKeyset().setWriter(true);
 
@@ -777,7 +775,6 @@ class KeysetBlobOnlyInvariantTest {
         });
 
     TinkProperties properties = baseProperties(masterKeyPath, keysetPath);
-    properties.setRequired(true);
     properties.getKeyset().setStorageMode(TinkProperties.Keyset.StorageMode.DATABASE);
     properties.getKeyset().setWriter(false);
     properties.getKeyset().setBootstrapWait(Duration.ofMillis(120));
@@ -818,7 +815,6 @@ class KeysetBlobOnlyInvariantTest {
     when(repository.findVersion()).thenReturn(Optional.empty());
 
     TinkProperties properties = baseProperties(masterKeyPath, keysetPath);
-    properties.setRequired(true);
     properties.getKeyset().setStorageMode(TinkProperties.Keyset.StorageMode.DATABASE);
     properties.getKeyset().setWriter(false);
     properties.getKeyset().setBootstrapWait(Duration.ofMillis(60));
@@ -853,7 +849,6 @@ class KeysetBlobOnlyInvariantTest {
     when(repository.keysetExists()).thenReturn(false);
 
     TinkProperties properties = baseProperties(masterKeyPath, keysetPath);
-    properties.setRequired(false);
     properties.getKeyset().setStorageMode(TinkProperties.Keyset.StorageMode.DATABASE);
     properties.getKeyset().setWriter(false);
     properties.getKeyset().setBootstrapWait(Duration.ofMillis(90));
@@ -861,7 +856,7 @@ class KeysetBlobOnlyInvariantTest {
 
     TinkKeyManager manager = new TinkKeyManager(properties, fixedProvider(repository));
     try {
-      manager.initialize();
+      assertThrows(IllegalStateException.class, manager::initialize);
       assertFalse(manager.isInitialized());
       // Initial find + polls within the wait window (at least 3 total).
       verify(repository, Mockito.atLeast(3)).findKeyset();
@@ -874,7 +869,6 @@ class KeysetBlobOnlyInvariantTest {
   @DisplayName("minor #726: AEAD recovery succeeds on reload retry N (maxReloadRetries)")
   void maxReloadRetries_succeedsOnRetryN() throws Exception {
     TinkProperties props = new TinkProperties();
-    props.setEnabled(true);
     props.getKeyset().setMaxReloadRetries(2);
 
     ObjectProvider<TinkProperties> propertiesProvider = Mockito.mock(ObjectProvider.class);
@@ -972,7 +966,6 @@ class KeysetBlobOnlyInvariantTest {
 
   private static TinkProperties reloadProps(int maxReloadRetries, boolean degradedModeEnabled) {
     TinkProperties props = new TinkProperties();
-    props.setEnabled(true);
     props.getKeyset().setMaxReloadRetries(maxReloadRetries);
     props.getKeyset().setDegradedModeEnabled(degradedModeEnabled);
     return props;
@@ -1005,8 +998,6 @@ class KeysetBlobOnlyInvariantTest {
 
   private static TinkProperties baseProperties(Path masterKeyPath, Path keysetPath) {
     TinkProperties properties = new TinkProperties();
-    properties.setEnabled(true);
-    properties.setRequired(false);
     properties.setMasterKeyFile(masterKeyPath.toString());
     properties.setKeysetFile(keysetPath.toString());
     return properties;
