@@ -703,7 +703,7 @@ public class EnrollmentController {
               .enrollmentId(result.response().getEnrollmentId())
               .integrationId(
                   auditEntityFkResolver.integrationIdForAuditOrNull(result.integrationId()))
-              .reason(request.reason())
+              .reason(request.reason().trim())
               .eventDetails(
                   AuditDetailsBuilder.builder()
                       .custom("replacesEnrollmentId", result.sourceEnrollmentId())

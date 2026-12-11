@@ -70,17 +70,15 @@ public record EnrollmentReenrollRequestDto(
             maxLength = 500,
             requiredMode = RequiredMode.REQUIRED)
         @NotBlank(message = "Reason is required")
-        @Size(min = 10, max = 500, message = "Reason must be between 10 and 500 characters")
         @SafeAuditReason
         String reason) {
 
   /**
-   * Trims name, user identifier and reason before validation, so the length bounds apply to the
-   * stored value.
+   * Trims the identity fields before validation. The reason keeps its original characters for
+   * validation and is trimmed when written to the audit log.
    */
   public EnrollmentReenrollRequestDto {
     name = name != null ? name.trim() : null;
     userIdentifier = userIdentifier != null ? userIdentifier.trim() : null;
-    reason = reason != null ? reason.trim() : null;
   }
 }

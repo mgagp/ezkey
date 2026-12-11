@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import enEnrollments from '@/locales/en/enrollments.json';
 import enErrors from '@/locales/en/errors.json';
@@ -15,6 +15,7 @@ import { EnrollmentCreateDialog } from './enrollment-create-dialog';
 
 const create1 = vi.fn();
 const reenroll = vi.fn();
+const search1 = vi.fn();
 const toast = vi.hoisted(() => vi.fn());
 const getById1 = vi.hoisted(() => vi.fn());
 const integrationsState = vi.hoisted(() => ({
@@ -57,7 +58,7 @@ vi.mock('@/lib/demo-mode', () => ({
 vi.mock('@/generated/admin-api/enrollments/enrollments', () => ({
   create1: (...args: unknown[]) => create1(...args),
   reenroll: (...args: unknown[]) => reenroll(...args),
-  search1: () => Promise.resolve({ content: [] }),
+  search1: (...args: unknown[]) => search1(...args),
   useCapability: () => ({ data: { available: false } }),
 }));
 
@@ -107,6 +108,10 @@ function dialogElement(
   );
 }
 
+function CurrentPath() {
+  return <output data-testid="current-path">{useLocation().pathname}</output>;
+}
+
 function wrap(
   instance: ReturnType<typeof i18n.createInstance>,
   client: QueryClient,
@@ -114,7 +119,8 @@ function wrap(
 ) {
   return (
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/enrollments/41']}>
+        <CurrentPath />
         <I18nextProvider i18n={instance}>{node}</I18nextProvider>
       </MemoryRouter>
     </QueryClientProvider>
@@ -126,6 +132,7 @@ describe('re-enroll dialog (#1788)', () => {
     cleanup();
     create1.mockReset();
     reenroll.mockReset();
+    search1.mockReset().mockResolvedValue({ content: [] });
     toast.mockReset();
     getById1.mockReset();
     integrationsState.list = [
@@ -223,7 +230,7 @@ describe('re-enroll dialog (#1788)', () => {
     expect((screen.getByLabelText(/Reason/i) as HTMLInputElement).value).toBe('New phone after a loss');
   });
 
-  it('U7: a 404 closes the dialog and shows a toast', async () => {
+  it('U7: a 404 closes the dialog, shows a toast and returns to the list', async () => {
     const onClose = vi.fn();
     renderDialog('reenroll', onClose);
     fireEvent.change(screen.getByLabelText(/Reason/i), { target: { value: 'New phone after a loss' } });
@@ -232,6 +239,21 @@ describe('re-enroll dialog (#1788)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Re-enroll' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(toast).toHaveBeenCalledWith(expect.any(String), 'error');
+    expect(screen.getByTestId('current-path').textContent).toBe('/enrollments');
+  });
+
+  it('warns about a shared User ID on a later page without blocking submission', async () => {
+    search1
+      .mockResolvedValueOnce({ content: [], page: { totalPages: 2 } })
+      .mockResolvedValueOnce({
+        content: [{ enrollmentId: 72, userIdentifier: 'ada', enrollmentActive: true }],
+        page: { totalPages: 2 },
+      });
+    renderDialog('reenroll');
+    expect(await screen.findByText(/already uses this User ID/i)).toBeTruthy();
+    expect(search1).toHaveBeenNthCalledWith(2, expect.objectContaining({ page: 1 }), expect.anything());
+    fireEvent.change(screen.getByLabelText(/Reason/i), { target: { value: 'New phone after a loss' } });
+    expect(screen.getByRole('button', { name: 'Re-enroll' })).toHaveProperty('disabled', false);
   });
 
   it('disables submit while the re-enroll request is pending', async () => {

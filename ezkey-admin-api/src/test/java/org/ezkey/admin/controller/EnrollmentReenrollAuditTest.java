@@ -235,6 +235,6 @@ class EnrollmentReenrollAuditTest {
 
   private static EnrollmentReenrollRequestDto request() {
     return new EnrollmentReenrollRequestDto(
-        "Ada phone", null, null, "ada", null, "New phone after a loss");
+        "Ada phone", null, null, "ada", null, "  New phone after a loss  ");
   }
 }

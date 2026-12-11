@@ -178,7 +178,8 @@ class EnrollmentReenrollWebMvcTest {
     ArgumentCaptor<EnrollmentReenrollRequestDto> captor =
         ArgumentCaptor.forClass(EnrollmentReenrollRequestDto.class);
     verify(enrollmentReenrollService).reenroll(eq(41), captor.capture(), any());
-    org.assertj.core.api.Assertions.assertThat(captor.getValue().reason()).isEqualTo("1234567890");
+    org.assertj.core.api.Assertions.assertThat(captor.getValue().reason().trim())
+        .isEqualTo("1234567890");
   }
 
   @Test
@@ -321,6 +322,8 @@ class EnrollmentReenrollWebMvcTest {
         "\"" + " ".repeat(10) + "\"",
         "\"line" + "\\n" + "break1\"",
         "\"line\\rbreak12\"",
+        "\"\\t1234567890\"",
+        "\"1234567890\\n\"",
         "\"nel\\u0085break1\"",
         "\"line\\u2028break\"",
         "\"zero\\u200Bwidth1\"",

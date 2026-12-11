@@ -721,7 +721,7 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
               .then()
               .extract()
               .response();
-      assertThat(bindBefore.getStatusCode()).isEqualTo(400);
+      assertOldBindRefused(bindBefore);
 
       configureForAdminApi(dockerStackConfig);
       String reason = "New phone after a loss";
@@ -752,7 +752,8 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
               .then()
               .extract()
               .response();
-      assertThat(bindAfter.getStatusCode()).isEqualTo(400);
+      assertOldBindRefused(bindAfter);
+      assertThat(bindAfter.getStatusCode()).isEqualTo(bindBefore.getStatusCode());
 
       configureForAdminApi(dockerStackConfig);
       Response fresh =
@@ -865,7 +866,7 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
           .then()
           .statusCode(200);
     } catch (IllegalStateException e) {
-      Assumptions.assumeTrue(false, "Admin token not available: " + e.getMessage());
+      throw new AssertionError("Live re-enrollment setup or execution failed", e);
     }
   }
 
@@ -913,16 +914,8 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
       configureForAuthApi(dockerStackConfig);
       Map<String, Object> oldBind = new HashMap<>();
       oldBind.put("enrollmentProofToken", oldToken);
-      assertThat(
-              given()
-                  .contentType(ContentType.JSON)
-                  .body(oldBind)
-                  .when()
-                  .post("/enrollments/bind")
-                  .then()
-                  .extract()
-                  .statusCode())
-          .isEqualTo(400);
+      assertOldBindRefused(
+          given().contentType(ContentType.JSON).body(oldBind).when().post("/enrollments/bind"));
 
       configureForAdminApi(dockerStackConfig);
       Map<String, Object> reenroll = new HashMap<>();
@@ -938,18 +931,10 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
           .statusCode(201);
 
       configureForAuthApi(dockerStackConfig);
-      assertThat(
-              given()
-                  .contentType(ContentType.JSON)
-                  .body(oldBind)
-                  .when()
-                  .post("/enrollments/bind")
-                  .then()
-                  .extract()
-                  .statusCode())
-          .isEqualTo(400);
+      assertOldBindRefused(
+          given().contentType(ContentType.JSON).body(oldBind).when().post("/enrollments/bind"));
     } catch (IllegalStateException e) {
-      Assumptions.assumeTrue(false, "Admin token not available: " + e.getMessage());
+      throw new AssertionError("Live re-enrollment setup or execution failed", e);
     }
   }
 
@@ -1033,16 +1018,8 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
       configureForAuthApi(dockerStackConfig);
       Map<String, Object> oldBind = new HashMap<>();
       oldBind.put("enrollmentProofToken", oldToken);
-      assertThat(
-              given()
-                  .contentType(ContentType.JSON)
-                  .body(oldBind)
-                  .when()
-                  .post("/enrollments/bind")
-                  .then()
-                  .extract()
-                  .statusCode())
-          .isEqualTo(400);
+      assertOldBindRefused(
+          given().contentType(ContentType.JSON).body(oldBind).when().post("/enrollments/bind"));
 
       configureForAdminApi(dockerStackConfig);
       String replacementName = "Lost phone replacement " + System.nanoTime();
@@ -1090,16 +1067,8 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
               .getInt("enrollmentId");
 
       configureForAuthApi(dockerStackConfig);
-      assertThat(
-              given()
-                  .contentType(ContentType.JSON)
-                  .body(oldBind)
-                  .when()
-                  .post("/enrollments/bind")
-                  .then()
-                  .extract()
-                  .statusCode())
-          .isEqualTo(400);
+      assertOldBindRefused(
+          given().contentType(ContentType.JSON).body(oldBind).when().post("/enrollments/bind"));
 
       configureForAdminApi(dockerStackConfig);
       given()
@@ -1132,8 +1101,15 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
             assertThat(replacesEnrollmentId(entry.get("eventDetails"))).isEqualTo(sourceId);
           });
     } catch (IllegalStateException e) {
-      Assumptions.assumeTrue(false, "Admin token not available: " + e.getMessage());
+      throw new AssertionError("Live re-enrollment setup or execution failed", e);
     }
+  }
+
+  private static void assertOldBindRefused(Response response) {
+    int status = response.getStatusCode();
+    assertThat(status).isIn(400, 409);
+    assertThat(response.jsonPath().getString("type"))
+        .endsWith(status == 400 ? "/enrollment-binding-failed" : "/enrollment-already-bound");
   }
 
   private static int replacesEnrollmentId(Object details) {

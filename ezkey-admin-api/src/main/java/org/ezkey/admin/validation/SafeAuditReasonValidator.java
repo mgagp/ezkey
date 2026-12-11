@@ -24,10 +24,18 @@ public class SafeAuditReasonValidator implements ConstraintValidator<SafeAuditRe
 
   @Override
   public boolean isValid(String value, ConstraintValidatorContext context) {
-    if (value == null || value.isBlank()) {
+    if (value == null) {
       return true;
     }
     if (LogSanitizer.containsUnsafe(value)) {
+      return false;
+    }
+    int length = value.trim().length();
+    if (length < 10 || length > 500) {
+      context.disableDefaultConstraintViolation();
+      context
+          .buildConstraintViolationWithTemplate("Reason must be between 10 and 500 characters")
+          .addConstraintViolation();
       return false;
     }
     int index = 0;

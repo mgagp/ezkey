@@ -215,29 +215,38 @@ export function EnrollmentCreateDialog({
   const reason = watch('reason') ?? '';
   const reasonReady = !reenroll || reason.trim().length >= 10;
 
-  const watchedUserId = watch('userIdentifier') ?? '';
+  const watchedUserId = (watch('userIdentifier') ?? '').trim();
+  const sourceIntegrationId = source?.integrationId;
   const sameUserQuery = useQuery({
-    queryKey: ['reenroll-same-user', source?.integrationId, watchedUserId],
-    enabled: open && reenroll && watchedUserId.trim() !== '' && source?.integrationId != null,
-    queryFn: () =>
-      orvalPagedBody<EnrollmentResponseDto>(
-        search1({
-          integrationId: source?.integrationId ?? undefined,
-          status: 'VERIFIED',
-          active: true,
-          size: 100,
-        }),
-      ),
+    queryKey: ['reenroll-same-user', sourceIntegrationId, watchedUserId],
+    enabled: open && reenroll && watchedUserId !== '' && sourceIntegrationId != null,
+    queryFn: async ({ signal }) => {
+      let page = 0;
+      let totalPages = 1;
+      while (page < totalPages) {
+        const result = await orvalPagedBody<EnrollmentResponseDto>(
+          search1({
+            integrationId: sourceIntegrationId ?? undefined,
+            status: 'VERIFIED',
+            active: true,
+            sort: ['enrollmentId,asc'],
+            size: 100,
+            page,
+          }, { signal }),
+        );
+        if (result.content?.some(
+          row => row.userIdentifier === watchedUserId && row.enrollmentActive === true,
+        )) {
+          return true;
+        }
+        totalPages = result.page?.totalPages ?? 1;
+        page += 1;
+      }
+      return false;
+    },
     staleTime: 30_000,
   });
-  const sameUserWarning =
-    reenroll &&
-    (sameUserQuery.data?.content ?? []).some(
-      (row) =>
-        row.userIdentifier === watchedUserId.trim() &&
-        row.enrollmentActive === true &&
-        row.enrollmentId !== source?.enrollmentId,
-    );
+  const sameUserWarning = reenroll && sameUserQuery.data === true;
 
   const createMutation = useMutation({
     mutationFn: async (payload: EnrollmentCreateRequestDto & { reason?: string }) => {
@@ -271,6 +280,7 @@ export function EnrollmentCreateDialog({
       if (reenroll && error instanceof ApiError && error.status === 404) {
         toast(getTranslatedApiError(error, t, t('reenroll.errorGeneric')), 'error');
         handleClose();
+        navigate('/enrollments');
       }
     },
   });
@@ -299,7 +309,7 @@ export function EnrollmentCreateDialog({
       payload.expiresAt = new Date(values.invitationExpiresLocal.trim()).toISOString();
     }
     if (reenroll) {
-      payload.reason = values.reason?.trim();
+      payload.reason = values.reason;
       delete (payload as { integrationId?: number }).integrationId;
     }
     createMutation.mutate(payload);
