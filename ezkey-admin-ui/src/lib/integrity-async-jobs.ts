@@ -29,12 +29,13 @@ export type IntegrityChainStatus =
   | 'CHAIN_INTEGRITY_VIOLATION_DETECTED'
   | 'NOT_VERIFIED';
 
-/** Who holds the heavy-crypto path (process-local or ShedLock-derived). */
+/** Who holds the heavy-action slot (DB lease across replicas, #790; or ShedLock-derived). */
 export type IntegrityBusyHolder =
   | 'NIGHTLY'
   | 'REPORT_GET'
   | 'SEAL_ARCHIVE'
-  | 'OPERATOR_JOB';
+  | 'OPERATOR_JOB'
+  | 'REENCRYPTION';
 
 export interface IntegrityAsyncJobResponse {
   jobId: string;

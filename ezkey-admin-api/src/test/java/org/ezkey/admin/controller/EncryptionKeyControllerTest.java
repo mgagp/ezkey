@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -31,10 +32,13 @@ import org.ezkey.admin.security.AdminPrincipal;
 import org.ezkey.audit.domain.EventStatus;
 import org.ezkey.audit.domain.EventType;
 import org.ezkey.audit.domain.entity.AuditLog;
+import org.ezkey.audit.exception.HeavyActionBusyException;
+import org.ezkey.audit.integrity.IntegrityHeavyCryptoGate;
 import org.ezkey.audit.service.AuditLogService;
 import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminType;
 import org.ezkey.security.KeyRotationService;
 import org.ezkey.security.KeyUsageVerificationService;
+import org.ezkey.security.ManualReencryptionAcceptor;
 import org.ezkey.security.ReencryptionService;
 import org.ezkey.security.domain.entity.EncryptionKey;
 import org.ezkey.security.domain.entity.EncryptionKey.KeyStatus;
@@ -83,6 +87,7 @@ class EncryptionKeyControllerTest {
   @Mock private ReencryptionService reencryptionService;
   @Mock private AuditLogService auditLogService;
   @Mock private KeyUsageVerificationService keyUsageVerificationService;
+  @Mock private ManualReencryptionAcceptor reencryptionAcceptor;
 
   private EncryptionKeyController controller;
 
@@ -101,7 +106,8 @@ class EncryptionKeyControllerTest {
             rotationService,
             reencryptionService,
             auditLogService,
-            keyUsageVerificationService);
+            keyUsageVerificationService,
+            reencryptionAcceptor);
 
     OffsetDateTime now = OffsetDateTime.now();
     key1 = new EncryptionKey(100L, KeyStatus.PRIMARY, "AES256_GCM", now, "SYSTEM");
@@ -291,20 +297,15 @@ class EncryptionKeyControllerTest {
   }
 
   @Test
-  @DisplayName("triggerFullReencryption returns 202 Accepted with enqueue summary (SEC-018 audit)")
+  @DisplayName("triggerFullReencryption returns 202 at once; discovery is in the background (#791)")
   void triggerFullReencryptionReturnsAccepted() {
-    when(reencryptionService.enqueueFullReencryption())
-        .thenReturn(
-            new ReencryptionService.ManualReencryptionEnqueueResult(2, java.util.List.of(10, 11)));
-
-    ResponseEntity<EncryptionKeyController.ReencryptionTriggerResponse> response =
+    ResponseEntity<EncryptionKeyController.ReencryptionAcceptedResponse> response =
         controller.triggerFullReencryption(globalAdminAuth, httpRequest);
 
     assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
     assertNotNull(response.getBody());
-    assertEquals(2, response.getBody().batchesEnqueued());
-    assertEquals(java.util.List.of(10, 11), response.getBody().batchIds());
-    verify(reencryptionService).enqueueFullReencryption();
+    verify(reencryptionAcceptor).accept(ManualReencryptionAcceptor.Kind.FULL, null, 7);
+    verify(reencryptionService, never()).enqueueFullReencryption();
 
     ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
     verify(auditLogService).log(captor.capture());
@@ -317,21 +318,15 @@ class EncryptionKeyControllerTest {
   }
 
   @Test
-  @DisplayName(
-      "triggerReencryptionForKey returns 202 Accepted with enqueue summary (SEC-018 audit)")
+  @DisplayName("triggerReencryptionForKey returns 202 with the key id (SEC-018 audit)")
   void triggerReencryptionForKeyReturnsAccepted() {
-    when(reencryptionService.enqueueReencryptionForKey(101L))
-        .thenReturn(
-            new ReencryptionService.ManualReencryptionEnqueueResult(1, java.util.List.of(5)));
-
-    ResponseEntity<EncryptionKeyController.ReencryptionKeyResponse> response =
+    ResponseEntity<EncryptionKeyController.ReencryptionAcceptedResponse> response =
         controller.triggerReencryptionForKey(101L, globalAdminAuth, httpRequest);
 
     assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
     assertNotNull(response.getBody());
     assertEquals(101L, response.getBody().keyId());
-    assertEquals(1, response.getBody().batchesEnqueued());
-    verify(reencryptionService).enqueueReencryptionForKey(101L);
+    verify(reencryptionAcceptor).accept(ManualReencryptionAcceptor.Kind.KEY, 101L, 7);
 
     ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
     verify(auditLogService).log(captor.capture());
@@ -340,6 +335,43 @@ class EncryptionKeyControllerTest {
     assertEquals(7, logged.getAdminId());
     assertEquals("203.0.113.50", logged.getIpAddress());
     assertEquals("sec018-test-agent", logged.getUserAgent());
+  }
+
+  @Test
+  @DisplayName("createBatches returns 202 at once (#791)")
+  void createBatchesReturnsAccepted() {
+    ResponseEntity<EncryptionKeyController.ReencryptionAcceptedResponse> response =
+        controller.createBatches(globalAdminAuth, httpRequest);
+
+    assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
+    verify(reencryptionAcceptor).accept(ManualReencryptionAcceptor.Kind.CREATE_ONLY, null, 7);
+    verify(batchRepository, never()).count();
+  }
+
+  @Test
+  @DisplayName("A busy heavy-action slot propagates (409 via the domain handler), no audit")
+  void triggerWhenSlotBusyPropagates() {
+    doThrow(new HeavyActionBusyException(IntegrityHeavyCryptoGate.Holder.OPERATOR_JOB))
+        .when(reencryptionAcceptor)
+        .accept(ManualReencryptionAcceptor.Kind.FULL, null, 7);
+
+    assertThrows(
+        HeavyActionBusyException.class,
+        () -> controller.triggerFullReencryption(globalAdminAuth, httpRequest));
+    verify(auditLogService, never()).log(any());
+  }
+
+  @Test
+  @DisplayName("A PRIMARY or unknown key is rejected with 400 in the request")
+  void triggerForPrimaryKeyIsBadRequest() {
+    doThrow(new IllegalArgumentException("Cannot re-encrypt PRIMARY key: 100"))
+        .when(reencryptionAcceptor)
+        .accept(ManualReencryptionAcceptor.Kind.KEY, 100L, 7);
+
+    ResponseEntity<EncryptionKeyController.ReencryptionAcceptedResponse> response =
+        controller.triggerReencryptionForKey(100L, globalAdminAuth, httpRequest);
+
+    assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
   }
 
   @Test

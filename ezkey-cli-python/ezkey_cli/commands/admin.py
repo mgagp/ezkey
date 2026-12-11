@@ -1618,10 +1618,8 @@ def trigger_reencryption(ctx, key_id):
 
         if response.success and response.data:
             data = response.data
-            OutputUtils.success(f"✅ Re-encryption triggered successfully")
-            OutputUtils.info(f"Batches created: {data.get('batchesCreated', 0)}")
-            OutputUtils.info(f"Batches processed: {data.get('batchesProcessed', 0)}")
-            OutputUtils.info(f"Batches failed: {data.get('batchesFailed', 0)}")
+            OutputUtils.success(f"✅ Re-encryption accepted (202)")
+            OutputUtils.info("💡 Batches are created in the background: 'ezkey admin encryption-key reencrypt batches'")
             if data.get('message'):
                 OutputUtils.info(f"Message: {data.get('message')}")
         else:
@@ -1636,10 +1634,8 @@ def trigger_reencryption(ctx, key_id):
 
         if response.success and response.data:
             data = response.data
-            OutputUtils.success(f"✅ Full re-encryption triggered successfully")
-            OutputUtils.info(f"Batches created: {data.get('batchesCreated', 0)}")
-            OutputUtils.info(f"Batches processed: {data.get('batchesProcessed', 0)}")
-            OutputUtils.info(f"Batches failed: {data.get('batchesFailed', 0)}")
+            OutputUtils.success(f"✅ Full re-encryption accepted (202)")
+            OutputUtils.info("💡 Batches are created in the background: 'ezkey admin encryption-key reencrypt batches'")
             if data.get('message'):
                 OutputUtils.info(f"Message: {data.get('message')}")
         else:
@@ -1676,9 +1672,8 @@ def create_reencryption_batches(ctx):
 
     if response.success and response.data:
         data = response.data
-        OutputUtils.success(f"✅ Batches created successfully")
-        OutputUtils.info(f"Batches created: {data.get('batchesCreated', 0)}")
-        OutputUtils.info("💡 Batches will be processed by the scheduled job")
+        OutputUtils.success(f"✅ Batch creation accepted (202)")
+        OutputUtils.info("💡 Batches are created in the background and processed by the scheduled job")
         if data.get('message'):
             OutputUtils.info(f"Message: {data.get('message')}")
     else:

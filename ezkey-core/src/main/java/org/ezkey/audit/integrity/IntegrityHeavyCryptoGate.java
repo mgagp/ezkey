@@ -27,7 +27,8 @@ import org.springframework.transaction.TransactionException;
 
 /**
  * Single-flight gate for heavy actions (Integrity nightly, report GETs, seal-archive pre-verify,
- * operator async jobs), shared by every Admin API replica.
+ * operator async jobs, re-encryption batch creation), shared by every Admin API replica. The name
+ * predates the re-encryption holder (#791); the gate is the general heavy-action slot of #789.
  *
  * <p><b>Authority (#790):</b> the one-row {@code ezkey_heavy_action_lease} table ({@link
  * HeavyActionLeaseStore}). A process-local {@link AtomicReference} stays in front as a fast path
@@ -77,7 +78,12 @@ public class IntegrityHeavyCryptoGate {
      */
     SEAL_ARCHIVE,
     /** Operator Integrity async job (VERIFY_* or RUN_VALIDATION). */
-    OPERATOR_JOB
+    OPERATOR_JOB,
+    /**
+     * Re-encryption target discovery and batch creation (operator triggers in the background, or
+     * the scheduled run), #791.
+     */
+    REENCRYPTION
   }
 
   /** This node's acquisition. */

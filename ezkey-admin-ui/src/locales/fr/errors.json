@@ -35,6 +35,7 @@
     "encryption-reencryption-disabled": "Le re-chiffrement est inactif sur cette instance.",
     "integrity-validation-disabled": "La validation d'intégrité nocturne est inactive sur cette instance.",
     "integrity-async-job-busy": "Une vérification d'intégrité est déjà en cours. Attendez la fin, puis réessayez.",
+    "heavy-action-busy": "Une autre action lourde est en cours (vérification d’intégrité ou re-chiffrement). Attendez la fin, puis réessayez.",
     "integrity-window-over-cap": "Cette période dépasse la limite de 8 jours des contrôles d'intégrité. Choisissez une période de 8 jours ou moins.",
     "integration-code-already-exists": "Une intégration avec ce code existe déjà pour ce tenant.",
     "integration-lifecycle-state": "Cette action n'est pas valide pour l'état du cycle de vie actuel de l'intégration.",

@@ -12,6 +12,7 @@ package org.ezkey.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.ezkey.audit.dto.IntegrityAsyncJobResponse;
+import org.ezkey.audit.exception.HeavyActionBusyException;
 import org.ezkey.audit.exception.IntegrityAsyncJobAbandonNotAllowedException;
 import org.ezkey.audit.exception.IntegrityAsyncJobBusyException;
 import org.ezkey.audit.exception.IntegrityValidationDisabledException;
@@ -349,6 +350,35 @@ public class DomainExceptionHandler extends ExceptionHandlerBase {
       if (ex.getBusyHolder() != null) {
         problem.setProperty("busyHolder", ex.getBusyHolder().name());
       }
+    }
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .header(HttpHeaders.RETRY_AFTER, INTEGRITY_BUSY_RETRY_AFTER_SECONDS)
+        .body(problem);
+  }
+
+  /**
+   * Handles HeavyActionBusyException (re-encryption triggers, #791) and returns HTTP 409.
+   *
+   * <p>Same {@code Retry-After} as the Integrity busy contract; {@code busyHolder} names the action
+   * that holds the cross-replica heavy-action slot.
+   *
+   * @param ex the busy refusal
+   * @param request the HTTP servlet request
+   * @return ProblemDetail type {@code heavy-action-busy}
+   */
+  @ExceptionHandler(HeavyActionBusyException.class)
+  public ResponseEntity<ProblemDetail> handleHeavyActionBusyException(
+      HeavyActionBusyException ex, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> response =
+        buildProblemDetail(
+            ex,
+            HttpStatus.CONFLICT,
+            "https://ezkey.io/problems/domain/heavy-action-busy",
+            "Heavy action already running",
+            request);
+    ProblemDetail problem = response.getBody();
+    if (problem != null && ex.getBusyHolder() != null) {
+      problem.setProperty("busyHolder", ex.getBusyHolder().name());
     }
     return ResponseEntity.status(HttpStatus.CONFLICT)
         .header(HttpHeaders.RETRY_AFTER, INTEGRITY_BUSY_RETRY_AFTER_SECONDS)

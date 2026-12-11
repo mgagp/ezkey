@@ -367,13 +367,8 @@ class EncryptionKeysScreen(Screen):
       self._set_status("Failed to trigger re-encryption")
       return
 
-    message = response.get("message", "Re-encryption triggered")
-    created = response.get("batchesCreated")
-    processed = response.get("batchesProcessed")
-    failed = response.get("batchesFailed")
-    self._set_status(
-        f"✓ {message} (created {created}, processed {processed}, failed {failed})"
-    )
+    message = response.get("message", "Re-encryption accepted")
+    self._set_status(f"✓ {message}")
 
   def action_create_batches(self) -> None:
     """Create re-encryption batches with confirmation."""
@@ -413,9 +408,8 @@ class EncryptionKeysScreen(Screen):
       self._set_status("Failed to create batches")
       return
 
-    created = response.get("batchesCreated")
-    message = response.get("message", "Batches created")
-    self._set_status(f"✓ {message} (created {created})")
+    message = response.get("message", "Batch creation accepted")
+    self._set_status(f"✓ {message}")
 
   def action_refresh(self) -> None:
     """Refresh key list."""
