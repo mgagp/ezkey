@@ -15,7 +15,13 @@ chmod 700 "${SECRET_DIR}"
 echo "Waiting for ${BASE_URL} to report UP..."
 status=""
 for _ in $(seq 1 60); do
-  status="$(curl -sf "${BASE_URL}/api/system/status" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))' || true)"
+  # Capture then parse: avoid curl|python (Scorecard PinnedDependencies downloadThenRun).
+  response="$(curl -sf "${BASE_URL}/api/system/status" 2>/dev/null || true)"
+  if [[ -n "${response}" ]]; then
+    status="$(printf '%s' "${response}" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))' || true)"
+  else
+    status=""
+  fi
   if [[ "${status}" == "UP" ]]; then
     break
   fi
