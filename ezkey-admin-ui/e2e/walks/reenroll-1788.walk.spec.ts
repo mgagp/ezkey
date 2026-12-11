@@ -160,6 +160,12 @@ for (const locale of ['en', 'fr'] as const) {
       },
       ({ path }) => (/\/enrollments\/?$/.test(path) ? paged(rows) : undefined),
     ]);
+    await page.route('**/api/v1/enrollments/*/reenroll/shared-user-id', route =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify(route.request().postDataJSON().userIdentifier === 'ada-two'),
+      }),
+    );
     await page.route('**/api/v1/enrollments/*/reenroll', async (route) => {
       const path = new URL(route.request().url()).pathname;
       const fulfill = (status: number, body: unknown) =>
@@ -269,10 +275,11 @@ for (const locale of ['en', 'fr'] as const) {
       await page.locator('#reenroll-uid').fill('ada');
     });
 
-    await test.step('#8 #9 a double click sends one request, then the new record opens', async () => {
+    await test.step('#8 #9 Enter submits once, then the new record opens', async () => {
       const submit = page.getByRole('dialog').getByRole('button', { name: T.button });
-      await submit.dblclick();
+      await page.locator('#reenroll-name').press('Enter');
       await expect(submit).toBeDisabled();
+      await page.locator('#reenroll-name').press('Enter');
       await expect(page.getByText(T.success)).toBeVisible();
       await expect(page).toHaveURL(/\/enrollments\/90$/);
       expect(reenrollPosts).toBe(1);
@@ -369,6 +376,7 @@ for (const locale of ['en', 'fr'] as const) {
         await expectFullyInViewport(page, reason);
         await expectFullyInViewport(page, cancel);
         await expectFullyInViewport(page, submit);
+        expect((await dialog.getByTestId('dialog-footer').boundingBox())?.height).toBeLessThan(130);
         const reasonBox = await reason.boundingBox();
         const deadlineBox = await deadline.boundingBox();
         expect(reasonBox && deadlineBox && reasonBox.y < deadlineBox.y).toBeTruthy();

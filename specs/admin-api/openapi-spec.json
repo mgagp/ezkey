@@ -1368,6 +1368,92 @@
         }
       }
     },
+    "/api/v1/enrollments/{id}/reenroll/shared-user-id": {
+      "post": {
+        "tags": [
+          "Enrollments"
+        ],
+        "summary": "Check whether a re-enrollment User ID is shared",
+        "description": "Returns an advisory boolean. Multiple devices per User ID are allowed.",
+        "operationId": "checkReenrollSharedUserId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollmentReenrollUserIdRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Whether another active device uses the ID",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid User ID",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "System integration",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Source unavailable",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Source is ineligible",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          }
+        }
+      }
+    },
     "/api/v1/enrollments/{id}/reactivate": {
       "post": {
         "tags": [
@@ -7724,6 +7810,21 @@
         "required": [
           "name",
           "reason"
+        ]
+      },
+      "EnrollmentReenrollUserIdRequestDto": {
+        "type": "object",
+        "description": "Proposed User ID for the re-enrollment advisory",
+        "properties": {
+          "userIdentifier": {
+            "type": "string",
+            "description": "User ID to check against active enrollments in the source integration",
+            "maxLength": 255,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "userIdentifier"
         ]
       },
       "QrDeliveryRequestDto": {

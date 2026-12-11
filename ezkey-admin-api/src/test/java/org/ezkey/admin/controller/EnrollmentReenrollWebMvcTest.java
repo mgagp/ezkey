@@ -130,6 +130,36 @@ class EnrollmentReenrollWebMvcTest {
   }
 
   @Test
+  void sharedUserIdIsAnAdvisoryBooleanFromTheService() throws Exception {
+    when(accessControlService.canAccessEnrollment(any(), eq(41))).thenReturn(true);
+    when(enrollmentReenrollService.hasSharedUserId(41, "ada")).thenReturn(true);
+
+    mockMvc
+        .perform(
+            post("/api/v1/enrollments/41/reenroll/shared-user-id")
+                .with(tenantAdmin())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"userIdentifier\":\"ada\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$").value(true));
+  }
+
+  @Test
+  void sharedUserIdDoesNotQueryAnOutOfScopeSource() throws Exception {
+    when(accessControlService.canAccessEnrollment(any(), eq(41))).thenReturn(false);
+
+    mockMvc
+        .perform(
+            post("/api/v1/enrollments/41/reenroll/shared-user-id")
+                .with(tenantAdmin())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"userIdentifier\":\"ada\"}"))
+        .andExpect(status().isNotFound());
+
+    verifyNoInteractions(enrollmentReenrollService);
+  }
+
+  @Test
   @DisplayName("T1: a Global Admin and a missing id is the same 404")
   void globalAdminMissingIdIsNotFound() throws Exception {
     when(accessControlService.canAccessEnrollment(any(), eq(5))).thenReturn(true);

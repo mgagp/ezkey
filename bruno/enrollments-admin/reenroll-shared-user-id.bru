@@ -1,0 +1,33 @@
+meta {
+  name: reenroll shared User ID
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{base_url_admin_api}}/api/v1/enrollments/:id/reenroll/shared-user-id
+  body: json
+  auth: inherit
+}
+
+params:path {
+  id: {{enrollmentId}}
+}
+
+body:json {
+  {
+    "userIdentifier": "ada"
+  }
+}
+
+script:post-response {
+  test("The advisory returns a boolean for a visible revoked source", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.a('boolean');
+  });
+}
+
+docs {
+  Reports whether another active, verified enrollment in the revoked source's
+  integration uses this User ID. Multiple devices per User ID are allowed.
+}

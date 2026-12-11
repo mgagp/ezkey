@@ -15,7 +15,7 @@ import { EnrollmentCreateDialog } from './enrollment-create-dialog';
 
 const create1 = vi.fn();
 const reenroll = vi.fn();
-const search1 = vi.fn();
+const checkReenrollSharedUserId = vi.fn();
 const toast = vi.hoisted(() => vi.fn());
 const getById1 = vi.hoisted(() => vi.fn());
 const integrationsState = vi.hoisted(() => ({
@@ -58,7 +58,7 @@ vi.mock('@/lib/demo-mode', () => ({
 vi.mock('@/generated/admin-api/enrollments/enrollments', () => ({
   create1: (...args: unknown[]) => create1(...args),
   reenroll: (...args: unknown[]) => reenroll(...args),
-  search1: (...args: unknown[]) => search1(...args),
+  checkReenrollSharedUserId: (...args: unknown[]) => checkReenrollSharedUserId(...args),
   useCapability: () => ({ data: { available: false } }),
 }));
 
@@ -132,7 +132,7 @@ describe('re-enroll dialog (#1788)', () => {
     cleanup();
     create1.mockReset();
     reenroll.mockReset();
-    search1.mockReset().mockResolvedValue({ content: [] });
+    checkReenrollSharedUserId.mockReset().mockResolvedValue(false);
     toast.mockReset();
     getById1.mockReset();
     integrationsState.list = [
@@ -242,16 +242,11 @@ describe('re-enroll dialog (#1788)', () => {
     expect(screen.getByTestId('current-path').textContent).toBe('/enrollments');
   });
 
-  it('warns about a shared User ID on a later page without blocking submission', async () => {
-    search1
-      .mockResolvedValueOnce({ content: [], page: { totalPages: 2 } })
-      .mockResolvedValueOnce({
-        content: [{ enrollmentId: 72, userIdentifier: 'ada', enrollmentActive: true }],
-        page: { totalPages: 2 },
-      });
+  it('displays the server warning without blocking submission', async () => {
+    checkReenrollSharedUserId.mockResolvedValue(true);
     renderDialog('reenroll');
     expect(await screen.findByText(/already uses this User ID/i)).toBeTruthy();
-    expect(search1).toHaveBeenNthCalledWith(2, expect.objectContaining({ page: 1 }), expect.anything());
+    expect(checkReenrollSharedUserId).toHaveBeenCalledWith(41, { userIdentifier: 'ada' }, expect.anything());
     fireEvent.change(screen.getByLabelText(/Reason/i), { target: { value: 'New phone after a loss' } });
     expect(screen.getByRole('button', { name: 'Re-enroll' })).toHaveProperty('disabled', false);
   });

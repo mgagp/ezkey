@@ -32,7 +32,7 @@ Canon: [`../../../templates/ui-walk-gate.template.md`](../../../templates/ui-wal
 | 5 | Prefill Name, User ID, email, phone; name extra under the Name field and before User ID; invitation expiry unchecked | source expiry carried; name extra under User ID | pass mocked (`walk-1788-*-dialog-1280.png`) | pass mocked (`walk-1788-*-dialog-1280.png`) |
 | 6 | Empty reason disables submit; 1–9 chars shows the 10-character message; 10 enables | submit without reason | pass mocked (disabled until 10) | pass mocked (disabled until 10) |
 | 7 | Cleared name errors; name maxlength 64 and User ID maxlength 255 | overflow accepted | pass mocked | pass mocked |
-| 8 | Submit body has source path, reason, changed fields, no expiry unless ticked; a double click sends one request | token, challenge or QR in the request; a second POST | pass mocked | pass mocked |
+| 8 | Submit body has source path, reason, changed fields, no expiry unless ticked; repeated Enter while pending sends one request | token, challenge or QR in the request; a second POST | pass mocked | pass mocked |
 | 9 | Success closes the dialog, success toast, navigation to the new record | automatic email send | pass mocked | pass mocked |
 | 10 | New record: Replaces link with the source name and the status badge | Replaces column in the list; the verb repeated in the value | pass mocked (`walk-1788-*-replaces-row.png`) | pass mocked (`walk-1788-*-replaces-row.png`) |
 | 11 | Reminder on the new CREATED/BOUND record, exact text; gone once VERIFIED | the word "carte" | pass mocked | pass mocked |
@@ -42,16 +42,16 @@ Canon: [`../../../templates/ui-walk-gate.template.md`](../../../templates/ui-wal
 | 15 | A new source object while typing keeps the typed name (dialog unit U3); the walk keeps the typed name across the same-user lookup | reset | pass mocked | pass mocked |
 | 16 | No contact: empty fields without error | contact error | pass mocked | pass mocked |
 | 17 | List create stays blank, with select, Fill demo and the create title. A double click on list create sends one POST (`enrollment-user-id-940.walk.spec.ts`) | prefill from a record; a second POST | pass mocked | pass mocked |
-| 18 | 1280×900 and 1024×768: card above the Danger Zone, no horizontal scroll. The reason stays above the optional deadline, and Cancel and Re-enroll are fully inside the viewport (`walk-1788-*-dialog-1280.png`, `walk-1788-*-dialog-1024.png`) | buttons below the fold; reason below the deadline | pass mocked | pass mocked |
+| 18 | 1280×900 and 1024×768: card above the Danger Zone, no horizontal scroll. The reason stays above the optional deadline in the form. The short footer keeps Cancel and Re-enroll inside the viewport (`walk-1788-*-dialog-1280.png`, `walk-1788-*-dialog-1024.png`) | buttons below the fold; fields in the fixed footer | pass mocked | pass mocked |
 | 19 | No forbidden term; no token in the DOM | the word "carte"; `enrollmentProofToken` | pass mocked | pass mocked |
 
 ## Composition
 
-1280×900 and 1024×768, EN and FR: the card stays above the Danger Zone, the page does not scroll horizontally, and the re-enroll reason stays above the optional invitation deadline. Cancel and Re-enroll sit in the dialog footer, fully inside the viewport, while the identity fields scroll. Captures: `walk-1788-en-dialog-1280.png`, `walk-1788-fr-dialog-1280.png`, `walk-1788-en-dialog-1024.png`, `walk-1788-fr-dialog-1024.png`, `walk-1788-en-replaces-row.png`, `walk-1788-fr-replaces-row.png`.
+1280×900 and 1024×768, EN and FR: the card stays above the Danger Zone and the page does not scroll horizontally. The reason and optional deadline are in the form. Cancel and Re-enroll sit in the dialog footer, fully inside the viewport, and the submit button is associated with the form. Captures: `walk-1788-en-dialog-1280.png`, `walk-1788-fr-dialog-1280.png`, `walk-1788-en-dialog-1024.png`, `walk-1788-fr-dialog-1024.png`, `walk-1788-en-replaces-row.png`, `walk-1788-fr-replaces-row.png`.
 
 ## Content re-evaluation
 
-Kept: the After revocation card text, Name, User ID and contacts. Adapted: the integration is read-only and, when the list does not contain it, loaded by id so its operational state and system flag come from that integration; the invitation deadline is not carried; the reason sits before that optional deadline, both in the dialog footer with the actions so they stay on screen at 1280×900 and 1024×768. Hidden: "Fill demo", and reason presets are the re-enroll set only in this mode. A warning shows when another active enrollment already uses the same User ID (#1788).
+Kept: the After revocation card text, Name, User ID and contacts. Adapted: the integration is read-only and, when the list does not contain it, loaded by id so its operational state and system flag come from that integration. The invitation deadline is not carried. The reason sits before the optional deadline in the form. The shared User ID warning renders the authorized server advisory. Hidden: "Fill demo", and reason presets are the re-enroll set only in this mode (#1788). Follow-up inventory for other business rules: #1800.
 
 ## Rootbeer results
 

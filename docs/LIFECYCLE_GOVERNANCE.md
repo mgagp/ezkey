@@ -211,6 +211,8 @@ Existing enrollments and API keys retain their local state — if the design eve
 
 **Re-enroll (Admin UI).** On a REVOKED application enrollment only (never the system integration), an "After revocation" card above the Danger Zone opens the create form prefilled from the source: integration shown read-only, Name, User ID and contacts editable, invitation deadline not carried, reason required, QR never sent automatically. The new record shows "Replaces #N" and a reminder to remove the old enrollment from the phone while it is CREATED or BOUND. A warning shows when another active enrollment on the integration already uses the same User ID, because a person may have several devices (#1788).
 
+The enrollment service determines the shared User ID warning inside the source integration from an exact match on an active, VERIFIED enrollment. The Admin UI displays the result and the operator can proceed. This keeps the advisory independent of list pagination (#1788).
+
 **Lifecycle.** Enrollments have the most structured lifecycle in Ezkey, modeled as a finite-state machine with two independent dimensions: a **status** enum (the credential's lifecycle stage) and an **active** flag (the operator's on/off switch for verified enrollments).
 
 ```mermaid

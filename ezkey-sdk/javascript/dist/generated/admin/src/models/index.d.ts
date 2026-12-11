@@ -2736,6 +2736,19 @@ export interface EnrollmentReenrollRequestDto {
     reason: string;
 }
 /**
+ * Proposed User ID for the re-enrollment advisory
+ * @export
+ * @interface EnrollmentReenrollUserIdRequestDto
+ */
+export interface EnrollmentReenrollUserIdRequestDto {
+    /**
+     * User ID to check against active enrollments in the source integration
+     * @type {string}
+     * @memberof EnrollmentReenrollUserIdRequestDto
+     */
+    userIdentifier: string;
+}
+/**
  *
  * @export
  * @interface EnrollmentResetRequestDto

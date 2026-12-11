@@ -121,6 +121,49 @@ class EnrollmentsApi extends runtime.BaseAPI {
         return await response.value();
     }
     /**
+     * Returns an advisory boolean. Multiple devices per User ID are allowed.
+     * Check whether a re-enrollment User ID is shared
+     */
+    async checkReenrollSharedUserIdRaw(requestParameters, initOverrides) {
+        if (requestParameters['id'] == null) {
+            throw new runtime.RequiredError('id', 'Required parameter "id" was null or undefined when calling checkReenrollSharedUserId().');
+        }
+        if (requestParameters['enrollmentReenrollUserIdRequestDto'] == null) {
+            throw new runtime.RequiredError('enrollmentReenrollUserIdRequestDto', 'Required parameter "enrollmentReenrollUserIdRequestDto" was null or undefined when calling checkReenrollSharedUserId().');
+        }
+        const queryParameters = {};
+        const headerParameters = {};
+        headerParameters['Content-Type'] = 'application/json';
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("bearerAuth", []);
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/v1/enrollments/{id}/reenroll/shared-user-id`.replace(`{${"id"}}`, encodeURIComponent(String(requestParameters['id']))),
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: requestParameters['enrollmentReenrollUserIdRequestDto'],
+        }, initOverrides);
+        if (this.isJsonMime(response.headers.get('content-type'))) {
+            return new runtime.JSONApiResponse(response);
+        }
+        else {
+            return new runtime.TextApiResponse(response);
+        }
+    }
+    /**
+     * Returns an advisory boolean. Multiple devices per User ID are allowed.
+     * Check whether a re-enrollment User ID is shared
+     */
+    async checkReenrollSharedUserId(requestParameters, initOverrides) {
+        const response = await this.checkReenrollSharedUserIdRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+    /**
      * Creates a new enrollment that can later be bound to a mobile device
      * Create new enrollment
      */

@@ -156,6 +156,33 @@ class EnrollmentReenrollPostgresTest {
   }
 
   @Test
+  void sharedUserIdRequiresAnExactActiveVerifiedMatchInTheSourceIntegration() {
+    Enrollment source = save("source", EnrollmentStatus.REVOKED, false, null, null);
+    Enrollment inactive = save("inactive", EnrollmentStatus.VERIFIED, false, null, null);
+    inactive.setUserIdentifier("ada");
+    enrollmentRepository.saveAndFlush(inactive);
+    Enrollment pending = save("pending", EnrollmentStatus.CREATED, true, null, null);
+    pending.setUserIdentifier("ada");
+    enrollmentRepository.saveAndFlush(pending);
+    assertThat(service.hasSharedUserId(source.getEnrollmentId(), "ada")).isFalse();
+
+    Enrollment active = save("active", EnrollmentStatus.VERIFIED, true, null, null);
+    active.setUserIdentifier("ada");
+    active.setIntegrationId(INTEGRATION_ID + 1);
+    enrollmentRepository.saveAndFlush(active);
+    assertThat(service.hasSharedUserId(source.getEnrollmentId(), "ada")).isFalse();
+
+    Enrollment match = save("match", EnrollmentStatus.VERIFIED, true, null, null);
+    match.setUserIdentifier("ada");
+    enrollmentRepository.saveAndFlush(match);
+
+    assertThat(service.hasSharedUserId(source.getEnrollmentId(), " ada ")).isTrue();
+    assertThat(service.hasSharedUserId(source.getEnrollmentId(), "Ada")).isFalse();
+    assertThat(service.hasSharedUserId(source.getEnrollmentId(), "ad")).isFalse();
+    assertThat(service.hasSharedUserId(source.getEnrollmentId(), " ")).isFalse();
+  }
+
+  @Test
   @DisplayName("T6: the new row has new secrets and the source secrets stay out of the log")
   void newRowDoesNotReuseSecrets() {
     Enrollment source = save("Ada phone", EnrollmentStatus.REVOKED, false, null, null);

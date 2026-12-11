@@ -1776,6 +1776,8 @@ The source is locked with `FOR NO KEY UPDATE`. A second live replacement of the 
 
 **Request body:** `name` (required), `reason` (required, 10–500 after trim, a letter or digit, no control or format characters), optional `contactEmail`, `contactPhoneNumber`, `userIdentifier`, `expiresAt`. No `integrationId`.
 
+The reason is checked for prohibited characters before removing surrounding spaces. The audit stores the trimmed reason (#1788).
+
 **Responses:**
 
 - 201: `EnrollmentCreateResponseDto`
@@ -1783,6 +1785,10 @@ The source is locked with `FOR NO KEY UPDATE`. A second live replacement of the 
 - 403: source is on the system integration (`enrollment/system-integration-create-not-allowed`)
 - 404: unknown or not visible to this admin, same body either way (`admin/resource-not-found`)
 - 409: source is not `REVOKED` (`enrollment/reenroll-source-not-revoked`), linked to an administrator (`enrollment/cannot-delete-linked-as-admin`), live replacement, pending same name, or a verified enrollment already holds the name
+
+#### **POST /api/v1/enrollments/{id}/reenroll/shared-user-id**
+
+Advisory read for the re-enrollment form. Send the proposed `userIdentifier` in the JSON body. The service derives the integration from the authorized revoked source and returns a JSON boolean for an exact User ID match on another active, VERIFIED enrollment. A shared ID remains valid for creation. The route returns 400 for invalid input, 404 for a missing or inaccessible source, 403 for the system integration and 409 for another ineligible source (#1788).
 
 #### **POST /api/v1/enrollments/{id}/qr-delivery** (Send the QR through a delivery connector)
 

@@ -479,6 +479,18 @@ public interface EnrollmentRepository
       Integer integrationId, String userIdentifier, EnrollmentStatus status, Boolean active);
 
   /**
+   * Checks whether the integration has an enrollment matching the exact User ID and state.
+   *
+   * @param integrationId the integration scope
+   * @param userIdentifier the normalized, case-sensitive User ID
+   * @param status the required enrollment status
+   * @param active the required active flag
+   * @return whether a matching row exists
+   */
+  boolean existsByIntegrationIdAndUserIdentifierAndStatusAndActive(
+      Integer integrationId, String userIdentifier, EnrollmentStatus status, Boolean active);
+
+  /**
    * Finds all enrollments for an integration matching the given status and active flag.
    *
    * <p>Used by bulk revocation to retrieve all active VERIFIED enrollments for a given integration.

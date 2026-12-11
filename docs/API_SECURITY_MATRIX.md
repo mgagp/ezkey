@@ -50,6 +50,7 @@ Authorization at controllers.
 | `/api/v1/enrollments/{id}` | GET | `ROLE_ADMIN` | Get enrollment by ID | ❌ No |
 | `/api/v1/enrollments` | POST | `ROLE_ADMIN` | Create new enrollment | ❌ No |
 | `/api/v1/enrollments/{id}/reenroll` | POST | `ROLE_ADMIN` | Re-enroll from a revoked enrollment (#1788) | ❌ No |
+| `/api/v1/enrollments/{id}/reenroll/shared-user-id` | POST | `ROLE_ADMIN` | Check for a shared User ID in the authorized source integration (#1788) | ❌ No |
 | `/api/v1/enrollments/{id}` | DELETE | `ROLE_ADMIN` | Delete enrollment | ❌ No |
 | `/api/v1/enrollments/{id}/qr-delivery` | POST | `ROLE_ADMIN` | Send the enrollment QR through a delivery connector | ❌ No |
 | `/api/v1/enrollments/qr-delivery/capability` | GET | `ROLE_ADMIN` | Say whether a delivery connector can be used | ❌ No |

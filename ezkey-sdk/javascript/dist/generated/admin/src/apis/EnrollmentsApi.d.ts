@@ -10,10 +10,14 @@
  * Do not edit the class manually.
  */
 import * as runtime from '../runtime';
-import type { EnrollmentCreateRequestDto, EnrollmentCreateResponseDto, EnrollmentReenrollRequestDto, EnrollmentResponseDto, EnrollmentUpdateRequestDto, PagedModelEnrollmentResponseDto, QrDeliveryCapabilityDto, QrDeliveryRequestDto, QrDeliveryResponseDto } from '../models/index';
+import type { EnrollmentCreateRequestDto, EnrollmentCreateResponseDto, EnrollmentReenrollRequestDto, EnrollmentReenrollUserIdRequestDto, EnrollmentResponseDto, EnrollmentUpdateRequestDto, PagedModelEnrollmentResponseDto, QrDeliveryCapabilityDto, QrDeliveryRequestDto, QrDeliveryResponseDto } from '../models/index';
 export interface DeleteRequest {
     id: number;
     reason: string;
+}
+export interface CheckReenrollSharedUserIdRequest {
+    id: number;
+    enrollmentReenrollUserIdRequestDto: EnrollmentReenrollUserIdRequestDto;
 }
 export interface Create1Request {
     enrollmentCreateRequestDto: EnrollmentCreateRequestDto;
@@ -83,6 +87,16 @@ export declare class EnrollmentsApi extends runtime.BaseAPI {
      * Read QR delivery capability
      */
     capability(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<QrDeliveryCapabilityDto>;
+    /**
+     * Returns an advisory boolean. Multiple devices per User ID are allowed.
+     * Check whether a re-enrollment User ID is shared
+     */
+    checkReenrollSharedUserIdRaw(requestParameters: CheckReenrollSharedUserIdRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<boolean>>;
+    /**
+     * Returns an advisory boolean. Multiple devices per User ID are allowed.
+     * Check whether a re-enrollment User ID is shared
+     */
+    checkReenrollSharedUserId(requestParameters: CheckReenrollSharedUserIdRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<boolean>;
     /**
      * Creates a new enrollment that can later be bound to a mobile device
      * Create new enrollment

@@ -59,6 +59,7 @@ import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
 import org.ezkey.enrollment.dto.EnrollmentCreateRequestDto;
 import org.ezkey.enrollment.dto.EnrollmentCreateResponseDto;
 import org.ezkey.enrollment.dto.EnrollmentReenrollRequestDto;
+import org.ezkey.enrollment.dto.EnrollmentReenrollUserIdRequestDto;
 import org.ezkey.enrollment.dto.EnrollmentResponseDto;
 import org.ezkey.enrollment.mapper.EnrollmentAdminMapper;
 import org.ezkey.enrollment.service.EnrollmentService;
@@ -742,6 +743,36 @@ public class EnrollmentController {
    * <p>{@code enrollmentId} stays null when the source is unknown or not visible: the audit foreign
    * key would fail, and the row must not name an enrollment the caller cannot see.
    */
+  /**
+   * Reports whether the proposed User ID already has another active, verified enrollment.
+   *
+   * @param id the revoked enrollment that scopes the check
+   * @param request the proposed User ID
+   * @return whether to display the shared User ID warning
+   */
+  @Operation(
+      summary = "Check whether a re-enrollment User ID is shared",
+      description = "Returns an advisory boolean. Multiple devices per User ID are allowed.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Whether another active device uses the ID"),
+    @ApiResponse(responseCode = "400", description = "Invalid User ID"),
+    @ApiResponse(responseCode = "403", description = "System integration"),
+    @ApiResponse(responseCode = "404", description = "Source unavailable"),
+    @ApiResponse(responseCode = "409", description = "Source is ineligible")
+  })
+  @PreAuthorize("hasRole('ADMIN')")
+  @PostMapping("/{id}/reenroll/shared-user-id")
+  public ResponseEntity<Boolean> checkReenrollSharedUserId(
+      @PathVariable("id") Integer id,
+      @Valid @RequestBody EnrollmentReenrollUserIdRequestDto request) {
+    Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+    if (!accessControlService.canAccessEnrollment(auth, id)) {
+      throw new ResourceNotFoundException("Enrollment", id);
+    }
+    return ResponseEntity.ok(
+        enrollmentReenrollService.hasSharedUserId(id, request.userIdentifier()));
+  }
+
   private void auditReenrollFailure(
       ClientContext context,
       AdminPrincipal principal,

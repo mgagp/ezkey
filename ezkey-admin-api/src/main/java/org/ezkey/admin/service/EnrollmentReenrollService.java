@@ -84,6 +84,28 @@ public class EnrollmentReenrollService {
   }
 
   /**
+   * Checks whether the proposed User ID already has an active device in the source integration.
+   *
+   * <p>The caller must authorize access to the source first. This is an advisory read.
+   *
+   * @param sourceId the authorized source enrollment
+   * @param userIdentifier the proposed User ID
+   * @return whether an active, verified enrollment uses the User ID
+   */
+  @Transactional(readOnly = true)
+  public boolean hasSharedUserId(Integer sourceId, String userIdentifier) {
+    Enrollment source =
+        enrollmentRepository
+            .findById(sourceId)
+            .orElseThrow(() -> new ResourceNotFoundException("Enrollment", sourceId));
+    validateSource(source);
+    String normalized = userIdentifier.trim();
+    return !normalized.isEmpty()
+        && enrollmentRepository.existsByIntegrationIdAndUserIdentifierAndStatusAndActive(
+            source.getIntegrationId(), normalized, EnrollmentStatus.VERIFIED, true);
+  }
+
+  /**
    * Creates a new invitation that replaces {@code sourceId}.
    *
    * <p>The caller has already checked {@code canAccessEnrollment}. This method re-reads the source
@@ -116,29 +138,7 @@ public class EnrollmentReenrollService {
     if (entityManager.contains(source)) {
       entityManager.refresh(source);
     }
-
-    Integration integration =
-        integrationRepository
-            .findById(source.getIntegrationId())
-            .orElseThrow(
-                () -> new ResourceNotFoundException("Integration", source.getIntegrationId()));
-
-    if (Boolean.TRUE.equals(integration.getIsSystemIntegration())) {
-      throw new SystemIntegrationEnrollmentCreationException(
-          "Cannot re-enroll an enrollment of the system integration. System integrations are"
-              + " reserved for administrator authentication.");
-    }
-
-    if (adminRepository.findByEnrollmentId(sourceId).isPresent()) {
-      throw new EnrollmentLinkedAsAdminException(
-          "Enrollment cannot be re-enrolled because it is linked to an administrator. Use the"
-              + " recovery flow to reset that administrator enrollment first.");
-    }
-
-    if (source.getStatus() != EnrollmentStatus.REVOKED) {
-      throw new ReenrollSourceNotRevokedException(
-          "Only a revoked enrollment can be re-enrolled. Current status: " + source.getStatus());
-    }
+    validateSource(source);
 
     OffsetDateTime now = OffsetDateTime.now();
     Optional<Integer> liveReplacement = enrollmentRepository.findLiveReplacementId(sourceId, now);
@@ -176,5 +176,27 @@ public class EnrollmentReenrollService {
         response.getEnrollmentId(),
         LogSanitizer.sanitizeForLog(name));
     return new EnrollmentReenrollResult(response, source.getIntegrationId(), sourceId, name);
+  }
+
+  private void validateSource(Enrollment source) {
+    Integration integration =
+        integrationRepository
+            .findById(source.getIntegrationId())
+            .orElseThrow(
+                () -> new ResourceNotFoundException("Integration", source.getIntegrationId()));
+    if (Boolean.TRUE.equals(integration.getIsSystemIntegration())) {
+      throw new SystemIntegrationEnrollmentCreationException(
+          "Cannot re-enroll an enrollment of the system integration. System integrations are"
+              + " reserved for administrator authentication.");
+    }
+    if (adminRepository.findByEnrollmentId(source.getEnrollmentId()).isPresent()) {
+      throw new EnrollmentLinkedAsAdminException(
+          "Enrollment cannot be re-enrolled because it is linked to an administrator. Use the"
+              + " recovery flow to reset that administrator enrollment first.");
+    }
+    if (source.getStatus() != EnrollmentStatus.REVOKED) {
+      throw new ReenrollSourceNotRevokedException(
+          "Only a revoked enrollment can be re-enrolled. Current status: " + source.getStatus());
+    }
   }
 }
