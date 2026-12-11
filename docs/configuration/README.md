@@ -8,7 +8,7 @@ Central registry for all `ezkey.*` configuration properties across the backend m
 
 | Module | CONFIGURATION.md | Role |
 |---|---|---|
-| `ezkey-core` | [ezkey-core/CONFIGURATION.md](../../ezkey-core/CONFIGURATION.md) | Shared library — defines all `ezkey.encryption.*`, `ezkey.audit.*`, `ezkey.organization.*`, `ezkey.qr.*`, `ezkey.enrollment.*`, `ezkey.build.*` and `ezkey.core.*` prefixes |
+| `ezkey-core` | [ezkey-core/CONFIGURATION.md](../../ezkey-core/CONFIGURATION.md) | Shared library — defines all `ezkey.encryption.*`, `ezkey.audit.*`, `ezkey.organization.*`, `ezkey.qr.*`, `ezkey.enrollment.*`, `ezkey.http.*`, `ezkey.build.*` and `ezkey.core.*` prefixes |
 | `ezkey-admin-api` | [ezkey-admin-api/CONFIGURATION.md](../../ezkey-admin-api/CONFIGURATION.md) | Defines `ezkey.admin.*` (including `ezkey.admin.cors.*`, `ezkey.admin.auth.*`), `ezkey.admin-operations.*`, `ezkey.security.admin.*`, `ezkey.trusted-proxies.*`, `ezkey.auth-attempt.expiry-scheduler.*` |
 | `ezkey-auth-api` | [ezkey-auth-api/CONFIGURATION.md](../../ezkey-auth-api/CONFIGURATION.md) | Defines `ezkey.rate-limit.*`, `ezkey.trusted-proxies.*`; inherits core prefixes |
 | `ezkey-integration-api` | [ezkey-integration-api/CONFIGURATION.md](../../ezkey-integration-api/CONFIGURATION.md) | Defines `ezkey.api-key.rate-limit.*`, `ezkey.trusted-proxies.*`; inherits core prefixes |
@@ -43,6 +43,7 @@ Central registry for all `ezkey.*` configuration properties across the backend m
 | `ezkey.organization` | `ezkey-core` (`OrganizationProperties`) | admin-api, auth-api | [core §org](../../ezkey-core/CONFIGURATION.md#organization-ezkeyorganization) |
 | `ezkey.build` | `ezkey-core` (`PublicInstanceInfoService`, `@Value`) | admin-api, auth-api | [core §build](../../ezkey-core/CONFIGURATION.md#build-identity-ezkeybuild) |
 | `ezkey.core` | `ezkey-core` (`EzkeyCoreProperties`) | admin-api, auth-api | [core §core](../../ezkey-core/CONFIGURATION.md#core-crypto--auth-attempt-ezkeycore) |
+| `ezkey.http` | `ezkey-core` (`HttpRequestBudgetProperties`) | admin-api, auth-api, integration-api | [core §http](../../ezkey-core/CONFIGURATION.md#http-request-budget-ezkeyhttp) |
 | `ezkey.enrollment` | `ezkey-core` (`EnrollmentProperties`) | admin-api | [core §enrollment](../../ezkey-core/CONFIGURATION.md#enrollment-ezkeyenrollment) |
 | `ezkey.database.partition` | `ezkey-core` (`PartitionSchedulerService`) | admin-api | [core §partition scheduler](../../ezkey-core/CONFIGURATION.md#partition-scheduler-ezkeydatabasepartitionscheduler) |
 | `ezkey.auth.api.url` | `ezkey-demo-device` | demo-device | [demo-device](../../ezkey-demo-device/CONFIGURATION.md) |

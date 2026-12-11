@@ -42,6 +42,7 @@ import org.ezkey.admin.dto.request.AdminLoginRequestDto;
 import org.ezkey.admin.dto.response.AdminLoginResponseDto;
 import org.ezkey.admin.exception.AdminAuthenticationException;
 import org.ezkey.admin.exception.AdminAuthenticationExpiredException;
+import org.ezkey.admin.exception.AdminAuthenticationTimeoutException;
 import org.ezkey.authattempt.domain.AuthAttemptCreateResponse;
 import org.ezkey.authattempt.domain.AuthAttemptStatus;
 import org.ezkey.authattempt.domain.entity.AuthAttempt;
@@ -52,6 +53,7 @@ import org.ezkey.authattempt.service.AuthAttemptRespondService;
 import org.ezkey.authattempt.service.AuthAttemptService;
 import org.ezkey.authattempt.service.AuthAttemptWaitService;
 import org.ezkey.config.EzkeyCoreProperties;
+import org.ezkey.config.HttpRequestBudgetProperties;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
 import org.ezkey.exception.AuthenticationExceptionHandler;
@@ -534,10 +536,59 @@ class AdminAuthServiceLoginAntiEnumerationTest {
         .handleAdminAuthenticationException(failure, request);
   }
 
+  /**
+   * Budget wide enough for the 120 s attempts of these tests to run to their expiry in one call:
+   * they pin the timing of the full wait, not the budget (see the slice test below).
+   */
+  private HttpRequestBudgetProperties requestBudget = budget(300);
+
+  private static HttpRequestBudgetProperties budget(int seconds) {
+    HttpRequestBudgetProperties properties = new HttpRequestBudgetProperties();
+    properties.setRequestBudgetSeconds(seconds);
+    return properties;
+  }
+
+  @Test
+  @DisplayName(
+      "default budget: real and decoy waits both end at the slice with the same timeout (#784)")
+  void realAndDecoyWaitsEndAtTheSliceAlike() {
+    requestBudget = budget(HttpRequestBudgetProperties.DEFAULT_REQUEST_BUDGET_SECONDS);
+    AdminAuthService defaultBudget = replica(decoyKey(SHARED_DECOY_SECRET));
+    stubPendingRealAttempt();
+    long realStart = clock.millis();
+    AdminAuthenticationTimeoutException real =
+        assertThrows(
+            AdminAuthenticationTimeoutException.class,
+            () ->
+                defaultBudget.waitForPasswordlessAuth(
+                    REAL_ATTEMPT_ID, REAL_CHALLENGE, REAL_SECRET));
+    long realElapsed = clock.millis() - realStart;
+
+    when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
+    AdminLoginResponseDto decoy = defaultBudget.authenticate(new AdminLoginRequestDto("ghost"));
+    long decoyStart = clock.millis();
+    AdminAuthenticationTimeoutException ghost =
+        assertThrows(
+            AdminAuthenticationTimeoutException.class,
+            () ->
+                defaultBudget.waitForPasswordlessAuth(
+                    decoy.authAttemptId(), decoy.challengeCode(), decoy.waiterSecret()));
+    long decoyElapsed = clock.millis() - decoyStart;
+
+    assertEquals(real.getMessage(), ghost.getMessage());
+    assertTrue(Math.abs(realElapsed - decoyElapsed) <= ONE_SECOND_MS);
+    assertTrue(realElapsed <= 80 * ONE_SECOND_MS + ONE_SECOND_MS, "slice exceeded: " + realElapsed);
+  }
+
   private AdminAuthService replica(AdminLoginDecoyKey decoyKey) {
     AdminLoginDecoy loginDecoy =
         new AdminLoginDecoy(
-            authAttemptService, authAttemptRepository, clock, clock::advance, decoyKey);
+            authAttemptService,
+            authAttemptRepository,
+            clock,
+            clock::advance,
+            decoyKey,
+            requestBudget);
     return new AdminAuthService(
         adminRepository,
         tokenRepository,
@@ -549,7 +600,8 @@ class AdminAuthServiceLoginAntiEnumerationTest {
         eligibilityService,
         entityManager,
         transactionManager,
-        org.mockito.Mockito.mock(org.ezkey.authattempt.service.AuthAttemptCapAlert.class));
+        org.mockito.Mockito.mock(org.ezkey.authattempt.service.AuthAttemptCapAlert.class),
+        requestBudget);
   }
 
   private static AdminLoginDecoyKey decoyKey(String base64Secret) {

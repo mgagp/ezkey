@@ -2358,7 +2358,7 @@ Authorization: Bearer ezkey_admin_token...
 ```
 
 **Query Parameters:**
-- `timeout` (optional, default: 30): Maximum wait duration in seconds (1-300)
+- `timeout` (optional, default: 30): Maximum wait duration in seconds (1-300). The wait is capped at the request-budget slice (`ezkey.http.request-budget-seconds` minus 10 s, default **80 s**): a capped wait answers 200 with `timeoutReached=true` and the status still `PENDING`; call again. See [REQUEST_BUDGET.md](REQUEST_BUDGET.md).
 - `polling` (optional, default: 2): Polling interval in seconds (1-60)
 
 **Response (200 OK):**

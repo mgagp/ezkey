@@ -38,6 +38,7 @@ import org.ezkey.authattempt.dto.AuthAttemptWaitResponseDto;
 import org.ezkey.authattempt.mapper.AuthAttemptIntegrationApiMapper;
 import org.ezkey.authattempt.service.AuthAttemptCapAlert;
 import org.ezkey.authattempt.service.AuthAttemptService;
+import org.ezkey.config.HttpRequestBudgetProperties;
 import org.ezkey.enrollment.domain.EnrollmentStatus;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
@@ -121,6 +122,7 @@ public class IntegrationApiAuthAttemptController {
   private final IntegrationRepository integrationRepository;
   private final AuditEntityFkResolver auditEntityFkResolver;
   private final ApiKeyRateLimitProperties rateLimitProperties;
+  private final HttpRequestBudgetProperties requestBudget;
 
   /**
    * Constructs the Integration API auth attempt controller with required dependencies.
@@ -134,6 +136,7 @@ public class IntegrationApiAuthAttemptController {
    * @param auditEntityFkResolver resolves audit foreign keys only when referenced rows exist
    * @param rateLimitProperties configured per-key bucket sizes (#1070)
    * @param capAlert operator alert for a create refused at the live-attempt cap
+   * @param requestBudget shared request budget, which caps the wait slice (#784)
    */
   public IntegrationApiAuthAttemptController(
       AuthAttemptService authAttemptService,
@@ -144,8 +147,10 @@ public class IntegrationApiAuthAttemptController {
       IntegrationRepository integrationRepository,
       AuditEntityFkResolver auditEntityFkResolver,
       ApiKeyRateLimitProperties rateLimitProperties,
-      AuthAttemptCapAlert capAlert) {
+      AuthAttemptCapAlert capAlert,
+      HttpRequestBudgetProperties requestBudget) {
     this.capAlert = capAlert;
+    this.requestBudget = requestBudget;
     this.authAttemptService = authAttemptService;
     this.authAttemptMapper = authAttemptMapper;
     this.auditLogService = auditLogService;
@@ -379,7 +384,7 @@ public class IntegrationApiAuthAttemptController {
    * therefore achievable without thread pool exhaustion.
    *
    * @param id the authentication attempt ID to wait for
-   * @param timeoutSeconds maximum seconds to wait (default 30, max 300)
+   * @param timeoutSeconds maximum seconds to wait (default 30, max 300, capped at the budget slice)
    * @param pollingSeconds polling interval in seconds (default 2, max 60)
    * @param httpRequest the HTTP request for audit logging
    * @return HTTP 200 with {@link AuthAttemptWaitResponseDto}, or 404/408/500 on error
@@ -411,7 +416,11 @@ public class IntegrationApiAuthAttemptController {
       @Parameter(description = "Auth attempt ID to wait for", example = "42") @PathVariable("id")
           Integer id,
       @Parameter(
-              description = "Maximum wait duration in seconds",
+              description =
+                  "Maximum wait duration in seconds (1 to 300). The wait is capped at the"
+                      + " request budget minus a margin (default 80 s,"
+                      + " ezkey.http.request-budget-seconds): on timeoutReached=true with the"
+                      + " status still pending, call again.",
               schema = @Schema(defaultValue = "30", minimum = "1", maximum = "300"))
           @RequestParam(value = "timeout", defaultValue = "30")
           Integer timeoutSeconds,
@@ -431,7 +440,7 @@ public class IntegrationApiAuthAttemptController {
 
     try {
       AuthAttemptWaitRequestDto requestDto =
-          new AuthAttemptWaitRequestDto(timeoutSeconds, pollingSeconds);
+          new AuthAttemptWaitRequestDto(cappedWaitTimeout(timeoutSeconds), pollingSeconds);
       AuthAttemptWaitRequest waitRequest = authAttemptMapper.toAuthAttemptWaitRequest(requestDto);
       AuthAttemptWaitResponse waitResponse = authAttemptService.waitForResponse(id, waitRequest);
 
@@ -452,6 +461,16 @@ public class IntegrationApiAuthAttemptController {
       logger.error("Unexpected error waiting for auth attempt {}", id, e);
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }
+  }
+
+  /**
+   * Caps a valid requested wait at the request-budget slice, so the request never outlives the
+   * proxy. A value outside 1 to 300 is left alone: the wait service rejects it with a 400. A capped
+   * wait ends with {@code timeoutReached=true} and the status still pending: ask again.
+   */
+  private Integer cappedWaitTimeout(Integer requested) {
+    int slice = requestBudget.maxWaitSeconds();
+    return requested != null && requested > slice && requested <= 300 ? slice : requested;
   }
 
   // ═══════════════════════════════════════════════════════════════════════════

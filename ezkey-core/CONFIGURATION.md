@@ -52,6 +52,20 @@ instance metadata. Applications that depend on ezkey-core declare these properti
 
 ## Properties by Functional Group
 
+### HTTP request budget (`ezkey.http.*`)
+
+**Description:** the longest any request to the Admin, Authentication or Integration API may take,
+and the size of the long-poll wait slices. One value for the three APIs. Canon, invariant with the
+proxy and Cloudflare, and the adopter-without-Cloudflare note: [`docs/REQUEST_BUDGET.md`](../docs/REQUEST_BUDGET.md).
+
+**Defined in:** `HttpRequestBudgetProperties`
+
+| Property | Type | Default | Obligation | Description |
+|---|---|---|---|---|
+| `ezkey.http.request-budget-seconds` (`EZKEY_HTTP_REQUEST_BUDGET_SECONDS`) | `int` | `90` | optionnel | Request budget in seconds, 20 to 3600. Wait slices are budget minus 10 s (80 s). Keep the reverse proxy response header timeout above it (reference Caddy: 95 s); at 95 or more a startup warning is logged. Replaces the orphan `ezkey.admin.auth.passwordless.wait-timeout`, which no code read. |
+
+---
+
 ### Core Crypto & Auth Attempt (`ezkey.core.*`)
 
 **Description:** cryptographic algorithm parameters for RSA key pairs and signature verification,

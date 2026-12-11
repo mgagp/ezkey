@@ -91,6 +91,16 @@ for rel in "${FILES[@]}"; do
   fi
 done
 
+# Request budget (#784, docs/REQUEST_BUDGET.md): each of the three API proxies must carry the
+# 95 s response header timeout, above ezkey.http.request-budget-seconds and below Cloudflare's 100 s.
+for rel in experimental-hybrid/lightsail/Caddyfile.ezkey-online docker/caddy/Caddyfile; do
+  n="$(grep -c 'response_header_timeout 95s' "${REPO_ROOT}/${rel}" || true)"
+  if [[ "${n}" -ne 3 ]]; then
+    echo "FAIL budget: ${rel} has ${n} response_header_timeout 95s lines, expected 3 (auth, admin, integration)" >&2
+    fail=1
+  fi
+done
+
 if [[ "${fail}" -ne 0 ]]; then
   echo "Caddyfile check FAILED." >&2
   exit 1

@@ -86,6 +86,10 @@ Status: **Used**, **Not yet** (worth doing, open lot), **No** (decided against, 
 | Cloudflare Tunnel | 1 CNAME (`mac-auth`) | — | Lab use, outside the community stack. |
 | Workers | — | — | None. |
 
+## Origin timeout
+
+Cloudflare Free cuts the origin at **100 s** (HTTP 524, not raisable). Ezkey stays under it with one request budget (90 s) and a Caddy `response_header_timeout` of 95 s on the three API hosts: [`docs/REQUEST_BUDGET.md`](../REQUEST_BUDGET.md).
+
 ## Tokens
 
 Least privilege, one token per job. Values live only in the gitignored repo-root `.env` (and, for

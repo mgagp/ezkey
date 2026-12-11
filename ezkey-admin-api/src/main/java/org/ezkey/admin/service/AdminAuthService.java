@@ -42,6 +42,7 @@ import org.ezkey.authattempt.domain.entity.AuthAttempt;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
 import org.ezkey.authattempt.service.AuthAttemptCapAlert;
 import org.ezkey.authattempt.service.AuthAttemptService;
+import org.ezkey.config.HttpRequestBudgetProperties;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.exception.auth.AuthAttemptPendingExistsException;
 import org.ezkey.exception.auth.AuthAttemptStateConflictException;
@@ -108,6 +109,7 @@ public class AdminAuthService {
   private final AdminTokenRotationProperties rotationProperties;
   private final AuthAttemptService authAttemptService;
   private final AuthAttemptCapAlert capAlert;
+  private final HttpRequestBudgetProperties requestBudget;
   private final AuthAttemptRepository authAttemptRepository;
   private final AdminAuthAttemptTxHelper authAttemptTxHelper;
   private final AdminLoginDecoy loginDecoy;
@@ -129,6 +131,7 @@ public class AdminAuthService {
    * @param entityManager used for the locking refresh before session issuance
    * @param transactionManager opens the short transactions around each wait
    * @param capAlert operator alert for a create refused at the live-attempt cap
+   * @param requestBudget shared request budget, which caps each wait slice
    */
   public AdminAuthService(
       EzkeyAdminRepository adminRepository,
@@ -141,8 +144,10 @@ public class AdminAuthService {
       EntityEligibilityService eligibilityService,
       EntityManager entityManager,
       PlatformTransactionManager transactionManager,
-      AuthAttemptCapAlert capAlert) {
+      AuthAttemptCapAlert capAlert,
+      HttpRequestBudgetProperties requestBudget) {
     this.capAlert = capAlert;
+    this.requestBudget = requestBudget;
     this.adminRepository = adminRepository;
     this.tokenRepository = tokenRepository;
     this.rotationProperties = rotationProperties;
@@ -398,9 +403,11 @@ public class AdminAuthService {
       }
     }
 
-    // 6. Wait for device response (timeout aligned with persisted expiresAt, capped at 300s)
+    // 6. Wait for device response (timeout aligned with persisted expiresAt, capped at the
+    // request-budget wait slice)
     AuthAttemptWaitRequest waitReq =
-        AdminAuthAttemptWaitRequestFactory.forLoadedAttempt(authAttempt);
+        AdminAuthAttemptWaitRequestFactory.forLoadedAttempt(
+            authAttempt, requestBudget.maxWaitSeconds());
     Integer tenantId = scopedTenantId;
     String tenantName = scopedTenantName;
     return () -> awaitDevice(admin, authAttemptId, waitReq, tenantId, tenantName);

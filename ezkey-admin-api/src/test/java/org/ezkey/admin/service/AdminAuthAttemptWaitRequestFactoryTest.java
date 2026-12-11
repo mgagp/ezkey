@@ -25,43 +25,53 @@ import org.junit.jupiter.api.Test;
 @DisplayName("AdminAuthAttemptWaitRequestFactory")
 class AdminAuthAttemptWaitRequestFactoryTest {
 
+  private static final int MAX_WAIT = 80;
+
   @Test
-  @DisplayName("forNewAttempt adds slack and caps at 300")
-  void forNewAttempt_addsSlackAndCapsAt300() {
-    var req = AdminAuthAttemptWaitRequestFactory.forNewAttempt(120);
-    assertThat(req.getTimeout()).isEqualTo(135);
+  @DisplayName("forNewAttempt adds slack below the slice")
+  void forNewAttempt_addsSlack() {
+    var req = AdminAuthAttemptWaitRequestFactory.forNewAttempt(30, MAX_WAIT);
+    assertThat(req.getTimeout()).isEqualTo(45);
     assertThat(req.getPolling()).isEqualTo(AdminAuthAttemptWaitRequestFactory.POLLING_SECONDS);
   }
 
   @Test
-  @DisplayName("forNewAttempt caps large TTL at 300")
-  void forNewAttempt_capsLargeTtlAt300() {
-    var req = AdminAuthAttemptWaitRequestFactory.forNewAttempt(600);
-    assertThat(req.getTimeout()).isEqualTo(300);
+  @DisplayName("forNewAttempt caps a long TTL at the wait slice")
+  void forNewAttempt_capsLargeTtlAtSlice() {
+    var req = AdminAuthAttemptWaitRequestFactory.forNewAttempt(600, MAX_WAIT);
+    assertThat(req.getTimeout()).isEqualTo(MAX_WAIT);
   }
 
   @Test
-  @DisplayName("forNewAttempt uses max when ttl null")
-  void forNewAttempt_usesMaxWhenTtlNull() {
-    var req = AdminAuthAttemptWaitRequestFactory.forNewAttempt(null);
-    assertThat(req.getTimeout()).isEqualTo(300);
+  @DisplayName("forNewAttempt uses the slice when ttl null")
+  void forNewAttempt_usesSliceWhenTtlNull() {
+    var req = AdminAuthAttemptWaitRequestFactory.forNewAttempt(null, MAX_WAIT);
+    assertThat(req.getTimeout()).isEqualTo(MAX_WAIT);
   }
 
   @Test
-  @DisplayName("forLoadedAttempt uses remaining time plus slack")
+  @DisplayName("forLoadedAttempt uses remaining time plus slack under the slice")
   void forLoadedAttempt_usesRemainingPlusSlack() {
     AuthAttempt attempt = new AuthAttempt();
-    attempt.setExpiresAt(OffsetDateTime.now().plusSeconds(200));
-    var req = AdminAuthAttemptWaitRequestFactory.forLoadedAttempt(attempt);
-    assertThat(req.getTimeout()).isBetween(200, 215);
+    attempt.setExpiresAt(OffsetDateTime.now().plusSeconds(40));
+    var req = AdminAuthAttemptWaitRequestFactory.forLoadedAttempt(attempt, MAX_WAIT);
+    assertThat(req.getTimeout()).isBetween(40, 56);
     assertThat(req.getPolling()).isEqualTo(AdminAuthAttemptWaitRequestFactory.POLLING_SECONDS);
   }
 
   @Test
-  @DisplayName("forLoadedAttempt uses 300 when expiresAt null")
-  void forLoadedAttempt_usesMaxWhenExpiresAtNull() {
+  @DisplayName("forLoadedAttempt never exceeds the slice, even for a 120 s attempt")
+  void forLoadedAttempt_neverExceedsSlice() {
     AuthAttempt attempt = new AuthAttempt();
-    var req = AdminAuthAttemptWaitRequestFactory.forLoadedAttempt(attempt);
-    assertThat(req.getTimeout()).isEqualTo(300);
+    attempt.setExpiresAt(OffsetDateTime.now().plusSeconds(120));
+    var req = AdminAuthAttemptWaitRequestFactory.forLoadedAttempt(attempt, MAX_WAIT);
+    assertThat(req.getTimeout()).isEqualTo(MAX_WAIT);
+  }
+
+  @Test
+  @DisplayName("forLoadedAttempt uses the slice when expiresAt null")
+  void forLoadedAttempt_usesSliceWhenExpiresAtNull() {
+    var req = AdminAuthAttemptWaitRequestFactory.forLoadedAttempt(new AuthAttempt(), MAX_WAIT);
+    assertThat(req.getTimeout()).isEqualTo(MAX_WAIT);
   }
 }

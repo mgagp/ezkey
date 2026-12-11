@@ -50,6 +50,7 @@ import org.ezkey.authattempt.service.AuthAttemptService;
 import org.ezkey.authattempt.service.AuthAttemptWaitService;
 import org.ezkey.config.EzkeyClockConfiguration;
 import org.ezkey.config.EzkeyCoreProperties;
+import org.ezkey.config.HttpRequestBudgetProperties;
 import org.ezkey.enrollment.domain.EnrollmentStatus;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
@@ -144,6 +145,11 @@ class AdminAuthServiceSessionIssuancePostgresTest {
     TenantService.class
   })
   static class TestConfiguration {
+
+    @Bean
+    HttpRequestBudgetProperties httpRequestBudgetProperties() {
+      return new HttpRequestBudgetProperties();
+    }
 
     @Bean
     EzkeyCoreProperties ezkeyCoreProperties() {

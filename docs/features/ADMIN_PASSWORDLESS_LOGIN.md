@@ -617,7 +617,6 @@ private AdminLoginResponseDto authenticatePasswordless(AdminLoginRequestDto requ
 # Passwordless Authentication
 ezkey.admin.auth.passwordless.enabled=true
 ezkey.admin.auth.passwordless.mode=opt-in  # opt-in | enforced
-ezkey.admin.auth.passwordless.wait-timeout=300  # seconds (5 min)
 ezkey.admin.auth.passwordless.polling-interval=2  # seconds
 
 # Challenge Policy
