@@ -1,5 +1,5 @@
 -- ============================================================================
--- Ezkey Migration V40: heavy-action lease holder REENCRYPTION (#791)
+-- Ezkey Migration V42: heavy-action lease holder REENCRYPTION (#791)
 -- ============================================================================
 -- Description: Operator re-encryption triggers (create-batches, full trigger,
 --              per-key) and the scheduled batch creation take the heavy-action
