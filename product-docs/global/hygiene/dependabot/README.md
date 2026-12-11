@@ -80,7 +80,7 @@ The Monday **Admin UI advisory pulse** is the standing run of that reduction.
 Mobile refresh recipe: `yarn up -R <alert packages> --mode=update-lockfile`, then compare the
 release bundles line by line (Android and iOS). `package.json` must not move.
 2026-12-03: lockfile-only `ws` 7.5.13→7.5.14 (Dependabot alert 308, GHSA-37g9-w4hg-h9qr; parents already allow `^7` / `^7.5.10`; imported by Metro and the React Native dev middleware, absent from the Android and iOS release bundles).
-2026-12-08 (#1732): lockfile-only `tar` 7.5.22→7.5.24 (alert 322); both release bundles identical. The other `tar` alerts are the `mobile-tar-node-gyp` group in the vulnerability register.
+2026-12-08 (#1732): lockfile-only `tar` 7.5.22→7.5.24 (alert 322); both release bundles identical. The other `tar` alerts were the `mobile-tar-node-gyp` group; #1769 moved them to tar 8.1.7 and they left the register on 2026-12-11.
 
 ### Check upstream before dismissing a vulnerability
 
@@ -112,9 +112,10 @@ row still said it was waiting on node-gyp 13.2.0 after that release was publishe
 `tar` `^8.0.2`), and css-what alerts 343–346 were absent. The single inventory is
 [`../vulnerability-register.yaml`](../vulnerability-register.yaml). Deadlines, triggers and
 dispositions live only there, so this README does not copy them. SDK `glob` alert 301
-(generator, fix underway) is a separate group from 335 (license-checker, still waiting).
-Mobile `tar` is the same shape: `fix_underway` on #1769 (lockfile-only, node-gyp 13.2.0, tar 8.1.7).
-css-what mobile alerts 344–346 were dismissed `not_used` on 2026-12-10 (revisit 2027-02-08).
+and the 22 mobile `tar` alerts left the register on 2026-12-11 after #1769 landed on
+main (glob 14.0.9 via openapi-generator-cli 2.44.1; tar 8.1.7 via node-gyp 13.2.0).
+Alert 335 (glob 7.2.3 via license-checker) stays `wait_upstream`. css-what mobile
+alerts 344–346 were dismissed `not_used` on 2026-12-10 (revisit 2027-02-08).
 css-what 343 stays open.
 
 Bruno `csv-parse` (alert 23) left the old table on 2026-12-08: dismissed `tolerable_risk` by

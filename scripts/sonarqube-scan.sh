@@ -19,7 +19,9 @@ if [[ ! -f "${TOKEN_FILE}" ]]; then
   exit 1
 fi
 
-status="$(curl -sf "${BASE_URL}/api/system/status" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))')"
+# Capture then parse: avoid curl|python (Scorecard PinnedDependencies downloadThenRun).
+response="$(curl -sf "${BASE_URL}/api/system/status")"
+status="$(printf '%s' "${response}" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))')"
 if [[ "${status}" != "UP" ]]; then
   echo "sonarqube-scan.sh: SonarQube status is ${status}. Run ./scripts/sonarqube-up.sh up" >&2
   exit 1
