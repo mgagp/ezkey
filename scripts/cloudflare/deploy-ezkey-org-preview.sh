@@ -7,8 +7,10 @@
 #   export CLOUDFLARE_ACCOUNT_ID="..."  # Dashboard → account overview
 #   ./scripts/cloudflare/deploy-ezkey-org-preview.sh
 #
-# Or put the same variables in a gitignored `.env` at the repo root (Bash: export VAR=value or VAR=value per line).
-# The script sources `$ROOT/.env` automatically when the file exists.
+# Credentials (prefer process env, then ~/.config/ezkey/cloudflare-pages.env):
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID — see scripts/cloudflare/load-pages-env.sh
+#   and docs/cloudflare/README.md. Deprecated: repo-root .env (allowlisted keys only).
+#   Shield/audit tokens stay out of the Pages env file.
 #
 # Optional:
 #   PREVIEW_BRANCH=my-feature ./scripts/cloudflare/deploy-ezkey-org-preview.sh
@@ -23,13 +25,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-
-if [[ -f "$ROOT/.env" ]]; then
-  set -a
-  # shellcheck disable=SC1091
-  source "$ROOT/.env"
-  set +a
-fi
+# shellcheck source=scripts/cloudflare/load-pages-env.sh
+source "$ROOT/scripts/cloudflare/load-pages-env.sh"
 
 PROJECT="${CLOUDFLARE_PAGES_PROJECT:-ezkey-org}"
 BRANCH="${PREVIEW_BRANCH:-preview-$(date -u +%Y%m%d-%H%M%S)}"

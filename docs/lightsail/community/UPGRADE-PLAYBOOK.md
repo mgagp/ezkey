@@ -111,9 +111,10 @@ export AWS_PROFILE=ezkey-lightsail
 - Coordinate with any lab Clean Start on Rootbeer: building retags `ezkey-*:latest` in local
   Docker.
 - AWS profile `ezkey-lightsail`, region `ca-central-1`, instance `ezkey-online`.
-- Tokens in the repo-root `.env` (gitignored): read key-by-key; never source; never display.
-  Pages token (`CLOUDFLARE_API_TOKEN`) and Shield token (`CLOUDFLARE_API_SHIELD_TOKEN`) are
-  **never** mixed in the same call.
+- Pages credentials: `~/.config/ezkey/cloudflare-pages.env` (`CLOUDFLARE_API_TOKEN`,
+  `CLOUDFLARE_ACCOUNT_ID` only; mode 600). Shield token (`CLOUDFLARE_API_SHIELD_TOKEN`) stays
+  separate (export or repo-root `.env` for Shield scripts only). Read key-by-key; never source
+  wholesale; never display. Pages and Shield tokens are **never** mixed in the same call.
 - Scripts present under `scripts/lightsail/window/` (this repo).
 
 ---
@@ -220,10 +221,11 @@ When the Admin UI changed:
 ```bash
 cd "$WT"
 unset CLOUDFLARE_API_SHIELD_TOKEN CLOUDFLARE_ZONE_ID
+# Pages token + account id: ~/.config/ezkey/cloudflare-pages.env (or export).
+# EZKEY_SKIP_DOTENV=1 skips deprecated repo-root .env (stale VITE_* risk).
 EZKEY_SKIP_DOTENV=1 CLOUDFLARE_PAGES_PROJECT=admin-ui-ezkey-online \
   VITE_API_BASE_URL=https://admin-api.ezkey.online \
   VITE_GIT_SHA=$(git rev-parse --short=7 HEAD) \
-  CLOUDFLARE_API_TOKEN=<pages-token> CLOUDFLARE_ACCOUNT_ID=<account-id> \
   ./scripts/cloudflare/deploy-admin-ui-production.sh --build
 # Verify dist/_headers; record the Pages deployment id.
 ```
@@ -306,10 +308,10 @@ campaign note — different surface.)
 - **§4.5 Admin UI:** run `npm ci` in `ezkey-admin-ui` before
   `scripts/cloudflare/deploy-admin-ui-production.sh --build`; a fresh worktree has no
   `node_modules`.
-- **Pages credentials:** the playbook says `<pages-token>` without saying how to supply it; a
-  documented way to provide the Pages token and account id from the gitignored root `.env`
-  without sourcing or printing secrets is needed, keeping `EZKEY_SKIP_DOTENV=1` (the root
-  `.env` may hold a stale `VITE_API_BASE_URL`).
+- **Pages credentials:** closed — use `~/.config/ezkey/cloudflare-pages.env` (only
+  `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`; see `scripts/cloudflare/load-pages-env.sh`
+  and [`docs/cloudflare/README.md`](../../cloudflare/README.md)). Keep `EZKEY_SKIP_DOTENV=1` on
+  community Admin UI publishes so a throwaway worktree never needs the Rootbeer repo-root `.env`.
 - **`s0-shield-check.sh`:** compares `PREV..SHA` on committed artifacts and reported Auth
   `CHANGED` as a false positive (#1721 committed the regenerated Auth artifact after the
   8 Dec upload); it should compare against the uploaded hashes recorded in

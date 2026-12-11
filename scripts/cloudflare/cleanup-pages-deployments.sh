@@ -5,7 +5,8 @@
 # delete candidates older than 24 hours (aggressive profile).
 #
 # Requires: Node.js 18+, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
-# (sourced from repo root .env when present — same as deploy scripts).
+# (process env → ~/.config/ezkey/cloudflare-pages.env; see load-pages-env.sh).
+# The Node helper also loads the same files when invoked directly.
 #
 # Usage (from repo root, Git Bash):
 #   ./scripts/cloudflare/cleanup-pages-deployments.sh
@@ -17,12 +18,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-
-if [[ -f "$ROOT/.env" ]]; then
-  set -a
-  # shellcheck disable=SC1091
-  source "$ROOT/.env"
-  set +a
-fi
+# shellcheck source=scripts/cloudflare/load-pages-env.sh
+source "$ROOT/scripts/cloudflare/load-pages-env.sh"
 
 exec node "$ROOT/scripts/cloudflare/cleanup-pages-deployments.mjs" "$@"

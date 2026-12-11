@@ -8,11 +8,14 @@
  * Default (no flags): dry-run, preview, both ezkey-org + methodology-ezkey-org,
  * delete candidates older than 24h (aggressive profile).
  *
- * Requires: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID (repo root .env or env).
+ * Requires: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
+ * (process env → ~/.config/ezkey/cloudflare-pages.env → deprecated repo-root .env).
+ * Same precedence and strict allowlist as scripts/cloudflare/load-pages-env.sh.
  */
 
+import { homedir } from 'node:os';
 import { readFileSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
+import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -20,23 +23,87 @@ const REPO_ROOT = resolve(__dirname, '../..');
 
 const ALL_PROJECTS = ['ezkey-org', 'methodology-ezkey-org', 'ezkey-admin-ui'];
 const DEFAULT_PROJECTS = ['ezkey-org', 'methodology-ezkey-org'];
+const PAGES_ALLOWLIST = new Set(['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID']);
+const PAGES_REFUSED = new Set(['CLOUDFLARE_API_SHIELD_TOKEN', 'CLOUDFLARE_AUDIT_TOKEN']);
 
 const MS_HOUR = 60 * 60 * 1000;
 const MS_DAY = 24 * MS_HOUR;
 
-function loadDotEnv() {
-  try {
-    const text = readFileSync(resolve(REPO_ROOT, '.env'), 'utf8');
-    for (const line of text.split('\n')) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('#')) continue;
-      const m = trimmed.match(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/);
-      if (m && process.env[m[1]] === undefined) {
-        process.env[m[1]] = m[2];
-      }
+function unquoteEnvValue(raw) {
+  if (raw.length >= 2) {
+    const first = raw[0];
+    const last = raw[raw.length - 1];
+    if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
+      return raw.slice(1, -1);
     }
+  }
+  return raw;
+}
+
+/**
+ * Safe line-by-line parse. Loads only allowlisted keys that are currently unset.
+ * Never prints values. kind === 'pages' warns (key name only) on Shield/audit keys.
+ * @returns {boolean} true when at least one allowlisted key was assigned from this file
+ */
+function loadAllowlistedEnvFile(filePath, kind) {
+  let text;
+  try {
+    text = readFileSync(filePath, 'utf8');
   } catch {
-    /* optional */
+    return false;
+  }
+
+  let assigned = false;
+  for (const rawLine of text.split(/\n/)) {
+    let line = rawLine.replace(/\r$/, '').trim();
+    if (!line || line.startsWith('#')) continue;
+    if (line.startsWith('export ') || line.startsWith('export\t')) {
+      line = line.replace(/^export\s+/, '');
+    }
+    const m = line.match(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/);
+    if (!m) continue;
+    const key = m[1];
+    const value = unquoteEnvValue(m[2]);
+
+    if (PAGES_ALLOWLIST.has(key)) {
+      if (process.env[key] === undefined) {
+        process.env[key] = value;
+        assigned = true;
+      }
+      continue;
+    }
+    if (PAGES_REFUSED.has(key) && kind === 'pages') {
+      console.error(
+        `warning: ignoring ${key} in Pages env file (use the dedicated Shield/audit token path; never mix with Pages credentials)`,
+      );
+    }
+    // Ignore VITE_* and every other key.
+  }
+  return assigned;
+}
+
+function loadPagesEnv() {
+  const skipPages = process.env.EZKEY_SKIP_PAGES_ENV === '1';
+  const skipDotenv = process.env.EZKEY_SKIP_DOTENV === '1';
+  const pagesFile =
+    process.env.EZKEY_PAGES_ENV_FILE ||
+    join(homedir(), '.config', 'ezkey', 'cloudflare-pages.env');
+
+  if (!skipPages) {
+    loadAllowlistedEnvFile(pagesFile, 'pages');
+  }
+
+  const stillMissing =
+    process.env.CLOUDFLARE_API_TOKEN === undefined ||
+    process.env.CLOUDFLARE_ACCOUNT_ID === undefined;
+  if (stillMissing && !skipDotenv) {
+    const dotenvPath = resolve(REPO_ROOT, '.env');
+    const assigned = loadAllowlistedEnvFile(dotenvPath, 'dotenv');
+    if (assigned) {
+      console.error(
+        `warning: loaded Pages credentials from deprecated ${dotenvPath}; prefer ~/.config/ezkey/cloudflare-pages.env (see docs/cloudflare/README.md)`,
+      );
+    }
   }
 }
 
@@ -150,7 +217,8 @@ Safety (production):
   - Keeps --keep-latest newest successful deployments per branch.
   - Requires explicit --env production (never the default).
 
-Requires CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID (repo root .env).`);
+Requires CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID
+(~/.config/ezkey/cloudflare-pages.env or process env).`);
 }
 
 function formatAge(ms) {
@@ -283,7 +351,7 @@ function printDeploymentLine(prefix, project, item) {
 }
 
 async function main() {
-  loadDotEnv();
+  loadPagesEnv();
   const opts = parseArgs(process.argv.slice(2));
 
   if (opts.help) {

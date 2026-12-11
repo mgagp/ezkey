@@ -210,8 +210,12 @@ Campaign notes: [`product-docs/global/hygiene/quality-gate/`](../product-docs/gl
 
 ## Cloudflare (ezkey.org static site)
 
-- [`cloudflare/deploy-ezkey-org-preview.sh`](cloudflare/deploy-ezkey-org-preview.sh) — deploy [`sites/ezkey-org/`](../sites/ezkey-org/) to Cloudflare Pages as a **preview** (requires `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`). See [`docs/cloudflare/ezkey-org-site.md`](../docs/cloudflare/ezkey-org-site.md).
-- [`cloudflare/deploy-ezkey-org-production.sh`](cloudflare/deploy-ezkey-org-production.sh) — deploy the same folder to the Pages **production** branch (serves the custom domain, e.g. `ezkey.org`, when configured in Cloudflare). Same environment variables.
+Pages credentials: prefer `~/.config/ezkey/cloudflare-pages.env` (`CLOUDFLARE_API_TOKEN`,
+`CLOUDFLARE_ACCOUNT_ID` only). Shared loader: [`cloudflare/load-pages-env.sh`](cloudflare/load-pages-env.sh).
+Canon: [`docs/cloudflare/README.md`](../docs/cloudflare/README.md).
+
+- [`cloudflare/deploy-ezkey-org-preview.sh`](cloudflare/deploy-ezkey-org-preview.sh) — deploy [`sites/ezkey-org/`](../sites/ezkey-org/) to Cloudflare Pages as a **preview**. See [`docs/cloudflare/ezkey-org-site.md`](../docs/cloudflare/ezkey-org-site.md).
+- [`cloudflare/deploy-ezkey-org-production.sh`](cloudflare/deploy-ezkey-org-production.sh) — deploy the same folder to the Pages **production** branch (serves the custom domain, e.g. `ezkey.org`, when configured in Cloudflare). Same credentials loader.
 - [`cloudflare/upload-auth-api-schema.sh`](cloudflare/upload-auth-api-schema.sh) / [`cloudflare/upload-integration-api-schema.sh`](cloudflare/upload-integration-api-schema.sh) — API Shield schema list/upload/delete for community (`CLOUDFLARE_API_SHIELD_TOKEN`, not the Pages token). Thin aliases: `upload-*-schema-community.sh`.
 
 ## Lightsail (community / ezkey.online host)

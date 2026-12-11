@@ -7,7 +7,8 @@
 # Usage (from repo root):
 #   ./scripts/cloudflare/deploy-methodology-production.sh
 #
-# Sources gitignored `.env` at repo root when present.
+# Credentials: process env, then ~/.config/ezkey/cloudflare-pages.env
+# (see scripts/cloudflare/load-pages-env.sh). Deprecated: repo-root .env.
 #
 # Optional:
 #   CLOUDFLARE_PAGES_PROJECT=methodology-ezkey-org ./scripts/cloudflare/deploy-methodology-production.sh
@@ -22,13 +23,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-
-if [[ -f "$ROOT/.env" ]]; then
-  set -a
-  # shellcheck disable=SC1091
-  source "$ROOT/.env"
-  set +a
-fi
+# shellcheck source=scripts/cloudflare/load-pages-env.sh
+source "$ROOT/scripts/cloudflare/load-pages-env.sh"
 
 PROJECT="${CLOUDFLARE_PAGES_PROJECT:-methodology-ezkey-org}"
 BRANCH="${CLOUDFLARE_PAGES_PRODUCTION_BRANCH:-main}"

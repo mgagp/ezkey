@@ -88,12 +88,14 @@ Status: **Used**, **Not yet** (worth doing, open lot), **No** (decided against, 
 
 ## Tokens
 
-Least privilege, one token per job. Values live only in the gitignored repo-root `.env` (and, for
-cloud agents, in the cloud environment secrets). Never paste a token in a chat, an issue or a log.
+Least privilege, one token per job. **Pages** credentials (`CLOUDFLARE_API_TOKEN`,
+`CLOUDFLARE_ACCOUNT_ID`) live in `~/.config/ezkey/cloudflare-pages.env` (or process env / cloud
+agent secrets). **Shield** and **audit** tokens stay separate (repo-root `.env` or export) — never
+in the Pages env file. Never paste a token in a chat, an issue or a log.
 
 | Variable | Kind | Can | Used by | Expires |
 |---|---|---|---|---|
-| `CLOUDFLARE_API_TOKEN` | user | Pages edit (account) | `deploy-*.sh`, `cleanup-*.sh` (Wrangler) | 2027-06-01 |
+| `CLOUDFLARE_API_TOKEN` | user | Pages edit (account) | `deploy-*.sh`, `cleanup-*.sh` (Wrangler); loaded via `load-pages-env.sh` | 2027-06-01 |
 | `CLOUDFLARE_API_SHIELD_TOKEN` | user | API Gateway edit, zone read | `upload-*-schema*.sh` | 2027-06-01 |
 | `CLOUDFLARE_AUDIT_TOKEN` | user | **read only**: both zones (settings, DNS, rules, managed headers, SSL, AOP, API Gateway, Page Shield) and account Pages / rulesets; cannot list tokens | `audit-readonly.sh` | 2027-02-25 |
 | `RULES_READ_TOKEN` | account | ezkey.online settings and rules, read | nothing in the repo | 2027-11-23 — superseded by the audit token; retire (lot D) |

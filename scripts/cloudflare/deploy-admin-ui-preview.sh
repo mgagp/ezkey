@@ -6,18 +6,20 @@
 #           CLOUDFLARE_PAGES_PROJECT (no silent default — #863)
 #
 # Usage (from repo root) — community preview example:
+#   EZKEY_SKIP_DOTENV=1 \
 #   CLOUDFLARE_PAGES_PROJECT=admin-ui-ezkey-online \
 #   VITE_API_BASE_URL=https://admin-api.ezkey.online \
 #     ./scripts/cloudflare/deploy-admin-ui-preview.sh --build
 #
-# Or export the variables in the shell. Same as deploy-ezkey-org-preview.sh: if a gitignored
-# `.env` exists at the repo root, it is sourced automatically (CLOUDFLARE_API_TOKEN,
-# CLOUDFLARE_ACCOUNT_ID — Bash: export VAR=value or VAR=value per line).
-# Tests may set EZKEY_SKIP_DOTENV=1 to skip sourcing `.env`.
+# Pages credentials load via scripts/cloudflare/load-pages-env.sh
+# (process env → ~/.config/ezkey/cloudflare-pages.env → deprecated repo-root .env).
+# Tests / community windows set EZKEY_SKIP_DOTENV=1 so a workstation .env cannot
+# override fake tokens or inject a stale VITE_API_BASE_URL (#863 B1).
 #
-# When using `--build`, `VITE_API_BASE_URL` is **required** (root `.env` or environment).
-# There is no product default hostname and no default Pages project — set both explicitly
-# so a retired EXP1 project name cannot be selected by accident (#863).
+# When using `--build`, `VITE_API_BASE_URL` is **required** (export it; not loaded
+# from the Pages env file). There is no product default hostname and no default
+# Pages project — set both explicitly so a retired EXP1 project name cannot be
+# selected by accident (#863).
 #
 # Public alpha chrome: `VITE_GIT_SHA` is stamped into the Admin UI build (override via env;
 # else short git SHA when available). See docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md.
@@ -28,14 +30,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-
-# Tests set EZKEY_SKIP_DOTENV=1 so a workstation .env cannot override fake tokens (#863 B1).
-if [[ -z "${EZKEY_SKIP_DOTENV:-}" && -f "$ROOT/.env" ]]; then
-  set -a
-  # shellcheck disable=SC1091
-  source "$ROOT/.env"
-  set +a
-fi
+# shellcheck source=scripts/cloudflare/load-pages-env.sh
+source "$ROOT/scripts/cloudflare/load-pages-env.sh"
 
 # Public alpha chrome: short SHA (override via env; else git when available).
 if [[ -z "${VITE_GIT_SHA:-}" ]]; then
@@ -73,7 +69,7 @@ PROJECT="${CLOUDFLARE_PAGES_PROJECT}"
 if [[ "$DO_BUILD" == true ]]; then
   if [[ -z "${VITE_API_BASE_URL:-}" ]]; then
     echo "error: VITE_API_BASE_URL is required when using --build" >&2
-    echo "       Set it in the repo-root .env (see .env.example) or export it." >&2
+    echo "       Export it in the environment (not from the Pages env file)." >&2
     echo "       Community: https://admin-api.ezkey.online" >&2
     exit 1
   fi
