@@ -23,6 +23,7 @@ import org.ezkey.audit.asyncjob.IntegrityAsyncJobService;
 import org.ezkey.audit.dto.IntegrityAsyncJobAcceptedResponse;
 import org.ezkey.audit.dto.IntegrityAsyncJobResponse;
 import org.ezkey.audit.dto.IntegrityAsyncJobStartRequest;
+import org.ezkey.audit.dto.IntegrityJobReportResponse;
 import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
 import org.springframework.http.CacheControl;
@@ -204,6 +205,43 @@ public class IntegrityAsyncJobController {
   public ResponseEntity<IntegrityAsyncJobResponse> getById(@PathVariable UUID jobId) {
     return integrityAsyncJobService
         .getById(jobId)
+        .map(ResponseEntity::ok)
+        .orElseGet(() -> ResponseEntity.notFound().build());
+  }
+
+  /**
+   * Returns the capped detailed report of a finished VERIFY_* job (#784).
+   *
+   * @param jobId job id
+   * @return report, 404 when unknown or without stored report
+   */
+  @PreAuthorize("hasRole('GLOBAL_ADMIN')")
+  @GetMapping("/{jobId}/report")
+  @Operation(
+      summary = "Get the detailed report of an Integrity VERIFY job",
+      description =
+          "Detailed report (entry violations, or checkpoint violations and undeclared gaps) of a"
+              + " SUCCEEDED VERIFY_ENTRY_HMAC_RANGE / VERIFY_CHAIN_RANGE job. Each list is capped"
+              + " at 25 items; report.truncated and the total counts say when it was cut. Global"
+              + " Admin only.")
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "Report found",
+            content =
+                @Content(schema = @Schema(implementation = IntegrityJobReportResponse.class))),
+        @ApiResponse(
+            responseCode = "404",
+            description =
+                "Unknown job id, or the job has no stored report (not a finished VERIFY job, or"
+                    + " finished before the report was kept)"),
+        @ApiResponse(responseCode = "401", description = "Not authenticated"),
+        @ApiResponse(responseCode = "403", description = "Not a Global Admin")
+      })
+  public ResponseEntity<IntegrityJobReportResponse> getReport(@PathVariable UUID jobId) {
+    return integrityAsyncJobService
+        .getReport(jobId)
         .map(ResponseEntity::ok)
         .orElseGet(() -> ResponseEntity.notFound().build());
   }

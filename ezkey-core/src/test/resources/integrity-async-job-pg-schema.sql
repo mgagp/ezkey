@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS ezkey_integrity_async_job (
     archived_checkpoints     INT,
     undeclared_gaps          INT,
     entry_hmac_violations    INT,
+    report_json              TEXT,
 
     CONSTRAINT chk_integrity_async_job_type
         CHECK (job_type IN (

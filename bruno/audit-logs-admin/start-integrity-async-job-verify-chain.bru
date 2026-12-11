@@ -31,6 +31,7 @@ script:post-response {
       if (status === 202) {
           expect(body).to.have.property('jobId');
           expect(body.jobId).to.match(/^[0-9a-f-]{36}$/i);
+          bru.setEnvVar("integrity_job_id", body.jobId);
           expect(body).to.not.have.property('entryHmac');
           expect(JSON.stringify(body)).to.not.match(/hmacSecret|rawKey|privateKey/i);
       } else {

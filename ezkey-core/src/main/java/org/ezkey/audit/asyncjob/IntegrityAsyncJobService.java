@@ -24,6 +24,8 @@ import org.ezkey.audit.domain.entity.AuditLog;
 import org.ezkey.audit.dto.IntegrityAsyncJobAcceptedResponse;
 import org.ezkey.audit.dto.IntegrityAsyncJobResponse;
 import org.ezkey.audit.dto.IntegrityAsyncJobStartRequest;
+import org.ezkey.audit.dto.IntegrityJobReportPayload;
+import org.ezkey.audit.dto.IntegrityJobReportResponse;
 import org.ezkey.audit.exception.IntegrityAsyncJobAbandonNotAllowedException;
 import org.ezkey.audit.exception.IntegrityAsyncJobBusyException;
 import org.ezkey.audit.exception.IntegrityValidationDisabledException;
@@ -56,6 +58,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Owns the single global Integrity async job slot: start (202), status, abandon, and background
@@ -78,6 +82,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class IntegrityAsyncJobService {
 
   private static final Logger logger = LoggerFactory.getLogger(IntegrityAsyncJobService.class);
+
+  private static final ObjectMapper REPORT_MAPPER = JsonMapper.builder().build();
 
   /** Delay of the one restart recheck: past the heavy-action lease TTL. */
   static final Duration ORPHAN_RECHECK_DELAY =
@@ -536,7 +542,13 @@ public class IntegrityAsyncJobService {
             + report.totalEntries()
             + ", invalid="
             + report.invalidEntries();
-    stateService.markSucceeded(job.getJobId(), summary, report.intact(), null, null);
+    stateService.markSucceeded(
+        job.getJobId(),
+        summary,
+        report.intact(),
+        null,
+        null,
+        serializeReport(job, IntegrityJobReportPayload.fromEntry(report)));
   }
 
   private void completeChainVerify(IntegrityAsyncJob job, Runnable heartbeat) {
@@ -557,7 +569,42 @@ public class IntegrityAsyncJobService {
         summary,
         report.intact(),
         null,
-        IntegrityChainVerdictFields.fromChainReport(report));
+        IntegrityChainVerdictFields.fromChainReport(report),
+        serializeReport(job, IntegrityJobReportPayload.fromChain(report)));
+  }
+
+  /**
+   * Serializes the capped report. A failure is logged and the verdict is still recorded without
+   * detail (the report endpoint then answers 404): the verdict must not be lost for the detail.
+   */
+  private String serializeReport(IntegrityAsyncJob job, IntegrityJobReportPayload payload) {
+    try {
+      return REPORT_MAPPER.writeValueAsString(payload);
+    } catch (RuntimeException ex) { // CHECKSTYLE IGNORE IllegalCatch
+      logger.error(
+          "Integrity async job {} report not serialized: {}", job.getJobId(), ex.getMessage());
+      return null;
+    }
+  }
+
+  /**
+   * Returns the capped detailed report of a SUCCEEDED VERIFY_* job.
+   *
+   * @param jobId opaque id
+   * @return report, or empty when the job is unknown, not a finished VERIFY_* job, or has no stored
+   *     report (finished before V44)
+   */
+  @Transactional(readOnly = true)
+  public Optional<IntegrityJobReportResponse> getReport(UUID jobId) {
+    return jobRepository
+        .findById(jobId)
+        .filter(job -> job.getReportJson() != null)
+        .map(job -> {
+          IntegrityJobReportPayload payload =
+              REPORT_MAPPER.readValue(job.getReportJson(), IntegrityJobReportPayload.class);
+          return new IntegrityJobReportResponse(
+              job.getJobId(), job.getJobType().name(), job.getFinishedAt(), payload);
+        });
   }
 
   private void completeValidation(IntegrityAsyncJob job, Runnable heartbeat) {

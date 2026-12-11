@@ -1,0 +1,42 @@
+meta {
+  name: get integrity job report
+  type: http
+  seq: 22
+}
+
+get {
+  url: {{base_url_admin_api}}/api/v1/audit-logs/integrity/jobs/{{integrity_job_id}}/report
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  test("Status is 200 or 404", function () {
+      expect([200, 404]).to.include(res.getStatus());
+  });
+
+  test("200 body carries a capped report", function () {
+      if (res.getStatus() !== 200) {
+          return;
+      }
+      var body = res.getBody();
+      expect(body).to.have.property('jobId');
+      expect(['VERIFY_CHAIN_RANGE', 'VERIFY_ENTRY_HMAC_RANGE']).to.include(body.jobType);
+      expect(body.report).to.have.property('cap');
+      expect(body.report).to.have.property('truncated');
+      expect(body.report.entryReport != null || body.report.chainReport != null).to.equal(true);
+      expect(JSON.stringify(body)).to.not.match(/hmacSecret|rawKey|privateKey/i);
+  });
+}
+
+docs {
+  Capped detailed report of a SUCCEEDED VERIFY_CHAIN_RANGE / VERIFY_ENTRY_HMAC_RANGE job (#784).
+
+  Set `integrity_job_id` to the `jobId` returned by `start integrity async job verify chain` (or
+  the entry-HMAC variant). Each list is capped at 25; `report.truncated` and the totals say when
+  it was cut. 404: unknown id, another job type, or a job finished before the report was kept.
+
+  **Access:** Global Admin only.
+
+  **Status Codes:** 200 OK · 401 Unauthorized · 403 Forbidden · 404 Not Found
+}
