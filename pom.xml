@@ -343,6 +343,23 @@
 					</executions>
 				</plugin>
 
+				<!-- CycloneDX SBOM for release JARs (#1220). Not bound to any phase: only the Release
+				     workflow calls it (org.cyclonedx:cyclonedx-maven-plugin:makeBom), so local and CI builds stay
+				     unchanged. Runtime scope only: what the fat JAR embeds. -->
+				<plugin>
+					<groupId>org.cyclonedx</groupId>
+					<artifactId>cyclonedx-maven-plugin</artifactId>
+					<version>2.9.3</version>
+					<configuration>
+						<projectType>application</projectType>
+						<outputFormat>json</outputFormat>
+						<outputName>${project.artifactId}-${project.version}.cdx</outputName>
+						<includeTestScope>false</includeTestScope>
+						<includeSystemScope>false</includeSystemScope>
+						<includeProvidedScope>false</includeProvidedScope>
+					</configuration>
+				</plugin>
+
 				<!-- Spring Boot Maven Plugin -->
 				<plugin>
 					<groupId>org.springframework.boot</groupId>

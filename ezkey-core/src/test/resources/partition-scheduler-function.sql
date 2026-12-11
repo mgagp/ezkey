@@ -1,4 +1,4 @@
--- Synced with V38__partition_attach_busy_instead_of_lock_timeout.sql.
+-- Synced with V39__partition_bounds_utc_months.sql.
 -- PartitionSchedulerPostgresTest re-applies this file before each test.
 -- The concurrency proof loads the Flyway migration, not this copy.
 CREATE OR REPLACE FUNCTION create_monthly_partition(
@@ -18,6 +18,7 @@ DECLARE
     list_chk text;
     deadlock_ms integer;
     lock_ms integer;
+    utc_month timestamp;
 BEGIN
     -- Reject bad names before waiting on the advisory lock.
     IF p_table_name NOT IN ('ezkey_auth_attempt', 'ezkey_audit_log') THEN
@@ -26,6 +27,21 @@ BEGIN
 
     IF p_partition_name !~ '^ezkey_(auth_attempt|audit_log)_\d{4}_\d{2}$' THEN
         RAISE EXCEPTION 'Invalid partition name format: %. Expected format: ezkey_<table>_YYYY_MM', p_partition_name;
+    END IF;
+
+    -- Bounds are one UTC month, named after that month (#1359). Anything else
+    -- would leave a gap (inserts fail, audit rows are lost) or an overlap next
+    -- to the existing UTC months, so it is refused before the advisory lock.
+    IF p_start_date IS NULL OR p_end_date IS NULL THEN
+        RAISE EXCEPTION 'Partition bounds must not be NULL' USING ERRCODE = '22023';
+    END IF;
+    utc_month := date_trunc('month', p_start_date AT TIME ZONE 'UTC');
+    IF (p_start_date AT TIME ZONE 'UTC') <> utc_month
+        OR (p_end_date AT TIME ZONE 'UTC') <> utc_month + INTERVAL '1 month'
+        OR right(p_partition_name, 7) <> to_char(utc_month, 'YYYY_MM') THEN
+        RAISE EXCEPTION 'Partition % needs bounds [first instant of its UTC month, next UTC month); got [%, %) at UTC',
+            p_partition_name, p_start_date AT TIME ZONE 'UTC', p_end_date AT TIME ZONE 'UTC'
+            USING ERRCODE = '22023';
     END IF;
 
     -- statement_timeout is not set here. PostgreSQL arms that timer when the

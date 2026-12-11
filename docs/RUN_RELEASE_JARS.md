@@ -19,17 +19,46 @@ first real release repeats this check on its own assets ([`RELEASING.md`](../REL
 
 - Java 25 and a PostgreSQL server you administer (the project tests with PostgreSQL 19), with
   `psql` on the path.
-- From the release page: the four JARs and `SHA256SUMS`, plus **Source code (tar.gz)**. The
-  source archive provides each API's `config/` directory and the database scripts used below.
+- From the release page: the four JARs, their SBOMs (`*.cdx.json`), `SHA256SUMS` and
+  `ezkey-X.Y.Z.sigstore.json`, plus **Source code (tar.gz)**. The source archive provides each
+  API's `config/` directory and the database scripts used below.
+- To verify where the files come from: a recent GitHub CLI (`gh`; the flags below were checked against `gh` 2.89).
 
-`SHA256SUMS` proves the download is intact, not who built it: it comes from the same page as
-the JARs. Signatures are not there yet ([#1220](https://github.com/mgagp/ezkey/issues/1220)).
+## 0. Verify the download
+
+`SHA256SUMS` proves the download is intact, not who built it: it comes from the same page as the
+JARs. The **attestation** proves the origin: each file (JAR, SBOM, `SHA256SUMS`) was built by the
+`Release` workflow of `mgagp/ezkey`, on GitHub-hosted runners, from the tag `vX.Y.Z`. It is a
+Sigstore keyless signature (SLSA build provenance), with no long-lived project key
+([#1220](https://github.com/mgagp/ezkey/issues/1220)).
 
 ```bash
+V=X.Y.Z                              # the release version
 sha256sum -c SHA256SUMS
+for f in ezkey-*-"$V".jar ezkey-*-"$V".cdx.json SHA256SUMS; do
+  gh attestation verify "$f" --repo mgagp/ezkey \
+    --signer-workflow mgagp/ezkey/.github/workflows/release.yml \
+    --source-ref "refs/tags/v$V" --deny-self-hosted-runners \
+    || { echo "FAILED: $f (do not run it)"; break; }
+done
+```
+
+Each file must print `✓ Verification succeeded!`; the loop stops at the first failure, and a
+failure means: do not run that release. The
+command fetches the attestation from GitHub; to check against the copy shipped with the release
+instead, add `--bundle "ezkey-$V.sigstore.json"`.
+
+What it does **not** prove: that the code is free of flaws, or that the person who pushed the tag
+was allowed to (that is the tag ruleset's job, [`RELEASING.md`](../RELEASING.md) § Rules).
+
+Each JAR has its **SBOM** next to it (`<module>-X.Y.Z.cdx.json`, CycloneDX 1.6, runtime
+dependencies). Feed it to your scanner or inventory, for example `grype sbom:ezkey-admin-api-$V.cdx.json`
+or Dependency-Track. It lists the Maven runtime graph of the module, so it can name a few entries
+the JAR does not embed (empty Spring Boot starters, an optional annotation processor).
+
+```bash
 tar -xzf ezkey-X.Y.Z.tar.gz          # source archive of the tag: creates ezkey-X.Y.Z/
 SRC="$PWD/ezkey-X.Y.Z"
-V=X.Y.Z                              # the release version
 ```
 
 ## 1. Database and roles

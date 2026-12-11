@@ -25,11 +25,14 @@ publishes the draft.
    ```
 
 4. **Draft.** The `Release` workflow (`.github/workflows/release.yml`) checks the tag, builds the
-   four JARs from it, writes `SHA256SUMS` and opens a **draft pre-release** with the notes. If it
+   four JARs and one CycloneDX SBOM per JAR from it, writes `SHA256SUMS`, signs every file with a
+   GitHub artifact attestation (SLSA build provenance, Sigstore keyless) and opens a **draft
+   pre-release** with the notes and the attestation bundle `ezkey-X.Y.Z.sigstore.json`. If it
    stops on `ci-gate`, re-run it once the gate is green.
-5. **Check, then publish.** Download the assets, run `sha256sum -c SHA256SUMS`, and follow
-   [`docs/RUN_RELEASE_JARS.md`](docs/RUN_RELEASE_JARS.md) on an empty database: the migration
-   passes and the three APIs report `UP`. Record the result in a comment on the release issue,
+5. **Check, then publish.** Download the assets and follow
+   [`docs/RUN_RELEASE_JARS.md`](docs/RUN_RELEASE_JARS.md) from § 0 (checksums and
+   `gh attestation verify` on every file) on an empty database: the migration passes and the
+   three APIs report `UP`. Record the result in a comment on the release issue,
    then publish the draft.
 6. **Open the next train.** A PR sets the next version in `EZKEY_PRODUCT_REVISION`
    (`scripts/lib/product-version.sh`) and the parent POM `<revision>`, then runs
@@ -55,5 +58,11 @@ publishes the draft.
   [`IOS_TESTFLIGHT.md`](ezkey_mobile/docs/IOS_TESTFLIGHT.md).
 - **Deploys** keep the git SHA ledger ([`DEPLOYED.md`](docs/lightsail/community/DEPLOYED.md)); a
   tag names a release cut, it does not replace the ledger.
-- **Not yet:** container images, public registries, signatures and SBOM
-  ([#1220](https://github.com/mgagp/ezkey/issues/1220)).
+- **Signing and SBOM** (#1220): GitHub artifact attestations, no project key to hold. The
+  workflow keeps the OIDC token (`id-token: write`) in the draft job, which runs no build code.
+  The SBOM goal (`cyclonedx-maven-plugin`, parent POM `pluginManagement`) is bound to no phase:
+  only the release calls it. Verification is owned by
+  [`docs/RUN_RELEASE_JARS.md`](docs/RUN_RELEASE_JARS.md) § 0.
+- **Not yet:** container images and public registries; their signing (`push-to-registry`
+  attestations, PyPI Trusted Publishing) comes with them
+  ([#1220](https://github.com/mgagp/ezkey/issues/1220) milestone 4).
