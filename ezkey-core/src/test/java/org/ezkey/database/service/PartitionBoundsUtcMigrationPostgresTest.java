@@ -108,7 +108,10 @@ class PartitionBoundsUtcMigrationPostgresTest {
 
     migrate(database, "39", "UTC");
 
-    assertThat(latestVersion(database)).isEqualTo("39");
+    // V39 is the migration under test. Later migrations (V43 replaces_enrollment_id, #1788)
+    // may follow it, so the applied version is at least 39.
+    assertThat(MigrationVersion.fromVersion(latestVersion(database)))
+        .isGreaterThanOrEqualTo(MigrationVersion.fromVersion("39"));
     List<Bound> after = bounds(database);
     assertThat(after).contains(kept);
     assertThat(after)

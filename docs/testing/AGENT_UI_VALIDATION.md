@@ -46,6 +46,8 @@ Default ports (host):
 Bootstrap Global Admin username: **`admin.docker`** (passwordless MFA via Demo Device enrollment
 created during bootstrap).
 
+Before a live walk, wait for Clean Start to complete and confirm the Demo Device Home lists the bootstrap enrollment. A healthy HTTP endpoint can respond before the device enrollment is ready. Run browser and Java functional checks in sequence if both sign in as the same administrator. Concurrent sign-ins can invalidate the browser session during the walk (#1789). For HA, use the [per-replica management ports](../LOCAL_STACK_PORTS.md#ha-mode-docker-composehayml) for Actuator checks.
+
 **Cursor MCP browser hostname rule (Windows):** prefer **`http://localhost:<port>`**, not
 `http://127.0.0.1:<port>`. Vite often binds **IPv6 `::1` only**; the embedded browser’s IPv4
 `127.0.0.1` then fails with `ERR_CONNECTION_REFUSED` even when `curl`/Playwright via `localhost`

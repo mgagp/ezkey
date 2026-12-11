@@ -65,6 +65,13 @@ Each lesson states a rule, the evidence behind it, and a check you can run. Cand
 - Evidence: #1271 added `admin-onboarding-bind-material.spec.ts`, which runs first alphabetically and binds more enrollments to the Demo Device. The login helper took the first row of the list, so the five `@device-backed` tests after it watched the wrong enrollment. The PR reported 6 of 6 while the suite had 8. CI does not run Playwright, so the weekly gate found it four days later (#1321). The helper now watches every row.
 - Check: `grep -rn 'first()' ezkey-admin-ui/e2e/support`, then `./ezkey-admin-ui/scripts/run-ui-tests.sh` with no `--grep`.
 
+## First Rootbeer agent session (#1789)
+
+- **Check the execution session before asking for new credentials.** Git Bash, Docker Desktop, and `gh` worked in the interactive terminal. Codex had separate Bash startup, Docker pipe, and GitHub credential failures. Three small checks isolated them. The approved host calls worked without a PAT in the chat. See the [Rootbeer preflight](../../../../docs/DEVELOPMENT.md#rootbeer-preflight).
+- **Record the code under test and wait for the right readiness signal.** A healthy stack returned 404 for a route absent from its deployed build. After rebuilding, the health endpoint was ready before the Demo Device seed. Verify the commit and bootstrap enrollment. Run checks that share one admin login sequentially. See the [browser validation baseline](../../../../docs/testing/AGENT_UI_VALIDATION.md#prerequisites-clean-start-baseline).
+- **Prove the contract at its owner.** Check prohibited characters before trimming the audit reason. For server-owned facts such as the active-device User ID advisory, use an API and database test for the decision. Keep a browser test for the warning and the unchanged ability to submit. The client pagination test passed while preserving the wrong owner. The wider inventory is [#1800](https://github.com/mgagp/ezkey/issues/1800).
+- **Separate device state from row visibility.** A pasted JSON invitation can verify successfully while the test still fails to find its row. First confirm the server status, then open the trust zone by URL. A Debug package also does not establish that the F2a test control is enabled. See the [Maestro enrollment and Home guidance](../../../../ezkey_mobile/maestro/README.md).
+
 ## CI infrastructure
 
 **17. A green job proves nothing about a cache: read the restore and seed lines.** A CI runner starts cold every time; only what a cache step restores survives. Check that the cache was hit and how big it was, not only that the job passed.

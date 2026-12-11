@@ -15,6 +15,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import org.ezkey.admin.exception.EnrollmentCannotBeDeletedException;
 import org.ezkey.admin.exception.EnrollmentLinkedAsAdminException;
+import org.ezkey.admin.exception.ReenrollPendingNameConflictException;
+import org.ezkey.admin.exception.ReenrollReplacementPendingException;
+import org.ezkey.admin.exception.ReenrollSourceNotRevokedException;
 import org.ezkey.admin.exception.SelfRevocationNotAllowedException;
 import org.ezkey.admin.exception.SystemIntegrationRevocationException;
 import org.springframework.core.annotation.Order;
@@ -326,5 +329,76 @@ public class EnrollmentExceptionHandler extends ExceptionHandlerBase {
         "https://ezkey.io/problems/enrollment/cannot-delete-linked-as-admin",
         "Enrollment Linked to Administrator",
         request);
+  }
+
+  /**
+   * Handles a re-enrollment whose source is not REVOKED and returns HTTP 409.
+   *
+   * @param ex the exception
+   * @param request the HTTP request
+   * @return problem detail with type reenroll-source-not-revoked
+   */
+  @ExceptionHandler(ReenrollSourceNotRevokedException.class)
+  public ResponseEntity<ProblemDetail> handleReenrollSourceNotRevokedException(
+      ReenrollSourceNotRevokedException ex, HttpServletRequest request) {
+    return buildProblemDetail(
+        ex,
+        HttpStatus.CONFLICT,
+        "https://ezkey.io/problems/enrollment/reenroll-source-not-revoked",
+        "Enrollment Is Not Revoked",
+        request);
+  }
+
+  /**
+   * Handles a second re-enrollment of a source that already has a live replacement.
+   *
+   * @param ex the exception, carrying the existing enrollment id
+   * @param request the HTTP request
+   * @return problem detail with type reenroll-replacement-pending and
+   *     parameters.existingEnrollmentId
+   */
+  @ExceptionHandler(ReenrollReplacementPendingException.class)
+  public ResponseEntity<ProblemDetail> handleReenrollReplacementPendingException(
+      ReenrollReplacementPendingException ex, HttpServletRequest request) {
+    return withExistingEnrollment(
+        ex,
+        ex.getExistingEnrollmentId(),
+        request,
+        "https://ezkey.io/problems/enrollment/reenroll-replacement-pending",
+        "Re-enrollment Already Pending");
+  }
+
+  /**
+   * Handles the best-effort same-name pending invitation refusal.
+   *
+   * @param ex the exception, carrying the existing enrollment id
+   * @param request the HTTP request
+   * @return problem detail with type reenroll-pending-name-conflict
+   */
+  @ExceptionHandler(ReenrollPendingNameConflictException.class)
+  public ResponseEntity<ProblemDetail> handleReenrollPendingNameConflictException(
+      ReenrollPendingNameConflictException ex, HttpServletRequest request) {
+    return withExistingEnrollment(
+        ex,
+        ex.getExistingEnrollmentId(),
+        request,
+        "https://ezkey.io/problems/enrollment/reenroll-pending-name-conflict",
+        "Pending Invitation Holds This Name");
+  }
+
+  private ResponseEntity<ProblemDetail> withExistingEnrollment(
+      RuntimeException ex,
+      Integer existingEnrollmentId,
+      HttpServletRequest request,
+      String type,
+      String title) {
+    ResponseEntity<ProblemDetail> response =
+        buildProblemDetail(ex, HttpStatus.CONFLICT, type, title, request);
+    if (response.getBody() != null && existingEnrollmentId != null) {
+      response
+          .getBody()
+          .setProperty("parameters", Map.of("existingEnrollmentId", existingEnrollmentId));
+    }
+    return response;
   }
 }

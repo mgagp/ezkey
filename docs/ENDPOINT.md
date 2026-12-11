@@ -1768,6 +1768,28 @@ Authorization: Bearer ezkey_admin_token...
 - 409 `admin-enrollment` (RFC 9457 problem, type `https://ezkey.io/problems/enrollment/admin-enrollment`, property `code`): the enrollment is an administrator's MFA enrollment; its QR is available only from `GET /api/v1/admins/{id}/onboarding/qrcode` (#1313)
 - 500: Internal server error
 
+#### **POST /api/v1/enrollments/{id}/reenroll** (Re-enroll from a revoked enrollment)
+
+Creates a new `CREATED` invitation from a `REVOKED` enrollment. The integration is taken from the source. The new row gets a new proof token, key pair and challenge, and `replacesEnrollmentId` points at the source. No QR is sent. An unknown field on `POST /api/v1/enrollments` cannot forge this link. The audit row stays `ENROLLMENT_CREATED` with action `enrollment_reenrolled`; there is no new event type (#1788).
+
+The source is locked with `FOR NO KEY UPDATE`. A second live replacement of the same source is **409** `enrollment/reenroll-replacement-pending`. A same-name pending invitation on the integration is a best-effort **409** `enrollment/reenroll-pending-name-conflict`. The unique verified name remains the fail-closed backstop. The advisory lock on (integration, name) stays in Later until a count of those 409s plus `enrollment_verify_failed` rows whose detail says a VERIFIED enrollment already exists shows the best-effort check is not enough (#1788). An administrator-linked source reuses `enrollment/cannot-delete-linked-as-admin` (the same type as delete); there is no separate re-enroll type.
+
+**Request body:** `name` (required), `reason` (required, 10–500 after trim, a letter or digit, no control or format characters), optional `contactEmail`, `contactPhoneNumber`, `userIdentifier`, `expiresAt`. No `integrationId`.
+
+The reason is checked for prohibited characters before removing surrounding spaces. The audit stores the trimmed reason (#1788).
+
+**Responses:**
+
+- 201: `EnrollmentCreateResponseDto`
+- 400: invalid reason or identity fields (`admin/validation-failed`)
+- 403: source is on the system integration (`enrollment/system-integration-create-not-allowed`)
+- 404: unknown or not visible to this admin, same body either way (`admin/resource-not-found`)
+- 409: source is not `REVOKED` (`enrollment/reenroll-source-not-revoked`), linked to an administrator (`enrollment/cannot-delete-linked-as-admin`), live replacement, pending same name, or a verified enrollment already holds the name
+
+#### **POST /api/v1/enrollments/{id}/reenroll/shared-user-id**
+
+Advisory read for the re-enrollment form. Send the proposed `userIdentifier` in the JSON body. The service derives the integration from the authorized revoked source and returns a JSON boolean for an exact User ID match on another active, VERIFIED enrollment. A shared ID remains valid for creation. The route returns 400 for invalid input, 404 for a missing or inaccessible source, 403 for the system integration and 409 for another ineligible source (#1788).
+
 #### **POST /api/v1/enrollments/{id}/qr-delivery** (Send the QR through a delivery connector)
 
 Sends the QR of a `CREATED` enrollment to its `contactEmail`, as one attempt, through the optional delivery connector ([ADR-0018](../product-docs/global/architecture-decisions.md#adr-0018--connector-spi-for-external-services)). The challenge is never sent, and the QR stays available on screen whatever the outcome. Same tenant gate as `GET /qrcode`.

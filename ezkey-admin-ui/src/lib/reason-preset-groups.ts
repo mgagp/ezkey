@@ -10,6 +10,7 @@ export type ReasonPresetGroupId =
   | 'tenant_toggle'
   | 'admin_lifecycle'
   | 'enrollment_revoke'
+  | 'enrollment_reenroll'
   | 'enrollment_lifecycle'
   | 'integration_retire'
   | 'integration_bulk'
@@ -40,6 +41,7 @@ const OPTION_KEYS: Record<ReasonPresetGroupId, readonly string[]> = {
     'duplicateCleanup',
     'userLeft',
   ],
+  enrollment_reenroll: ['newPhone', 'reinstalled', 'plannedChange', 'unfinishedInvitation'],
   enrollment_lifecycle: [
     'lockoutInvestigation',
     'reactivationMaintenance',

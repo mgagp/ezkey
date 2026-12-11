@@ -1,0 +1,50 @@
+appId: org.ezkey.mobile.debug
+---
+# Start on Home with the Rootbeer trust zone open and the revoked test row in view.
+# ENROLLMENT_ID must be the disposable, revoked source. Pass its HTTPS Auth API URL
+# as ENROLLMENT_AUTH_URL and a numeric CHALLENGE_CODE to exercise Check pending.
+- launchApp:
+    clearState: false
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: "ezkey.e2e.home.root"
+    timeout: 30000
+- runFlow:
+    when:
+      notVisible:
+        id: "ezkey\\.e2e\\.home\\.enrollment\\.(?:i[0-9a-f]{16}_e)?${ENROLLMENT_ID}"
+    commands:
+      - tapOn:
+          id: "ezkey\\.e2e\\.home\\.installation\\.${ENROLLMENT_AUTH_URL}"
+          point: "92%,50%"
+- scrollUntilVisible:
+    element:
+      id: "ezkey\\.e2e\\.home\\.enrollment\\.(?:i[0-9a-f]{16}_e)?${ENROLLMENT_ID}"
+    direction: DOWN
+    visibilityPercentage: 10
+- tapOn:
+    id: "ezkey\\.e2e\\.home\\.enrollment\\.(?:i[0-9a-f]{16}_e)?${ENROLLMENT_ID}"
+- tapOn:
+    id: "ezkey.e2e.enrollmentDetail.checkPending"
+- extendedWaitUntil:
+    visible:
+      id: "ezkey.e2e.enrollmentDetail.codeInput"
+    timeout: 20000
+- inputText: "${CHALLENGE_CODE}"
+- tapOn:
+    id: "ezkey.e2e.enrollmentDetail.codeContinue"
+- extendedWaitUntil:
+    visible:
+      id: "ezkey.e2e.enrollmentDetail.noLongerActive"
+    timeout: 20000
+- tapOn:
+    id: "ezkey.e2e.enrollmentDetail.removeNoLongerActive"
+- tapOn:
+    text: "(?i)^(Remove|Retirer)$"
+- extendedWaitUntil:
+    visible:
+      id: "ezkey.e2e.home.root"
+    timeout: 20000
+- assertNotVisible:
+    id: "ezkey\\.e2e\\.home\\.enrollment\\.(?:i[0-9a-f]{16}_e)?${ENROLLMENT_ID}"

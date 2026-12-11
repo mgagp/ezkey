@@ -292,6 +292,11 @@ Non-blocking log checks: `h3-logs.sh`, `h4-logs.sh` — expect 0
 - Do **not** delete the dump or the snapshot in the same window. After a successful window,
   **propose** older pre-intervention snapshots to Marc for deletion; delete only after his go.
 
+### Known gaps (2026-12-11 window)
+
+- **§4.4 `--stop-apis-first`:** it stops `demo-login` together with the three APIs even when `demo-login` is not in `--services`, and nothing restarts it. When `demo-login` stays on its previous image, restart it after deploy (`docker start ezkey-exp-demo-login`) and check `/healthz`.
+- **§4.4 db-grants / grants check:** `db-grants` mounts `~/ezkey/scripts/db` from the VM and `d3-deploy.sh` runs the VM copy of `verify-grants.sh`. On 2026-12-11 that copy dated from 2026-11-22, so the V41 grant was not applied and the check could not see it. Before db-grants, compare the SHA-256 of the VM `scripts/db/apply-grants.sql` and `verify-grants.sh` with the target SHA, and update them from the target when a migration adds tables or grants.
+
 ### Known gaps (2026-12-10 window)
 
 Recorded from the supervised `9a61b7de` → `cbe1b751` window; scripts unchanged until a follow-up

@@ -304,6 +304,18 @@ Quick verification command:
 
 Expected identity is `MINGW`/`MSYS` (Git Bash), not WSL Linux.
 
+### Rootbeer preflight
+
+Run these three checks from the session that will do the work. An interactive terminal and Codex Desktop can run under the same Windows account with different access (#1789).
+
+| Check | What it establishes |
+| --- | --- |
+| `& "C:\Program Files\Git\bin\bash.exe" -lc 'uname -s'` | Git for Windows starts in this session. `NtCreateDirectoryObject … 0xC0000022` before `uname` is the [MSYS2 AppContainer startup error](https://github.com/microsoft/mxc/issues/1061). The fix shipped in [Git for Windows 2.98.0-rc0](https://github.com/git-for-windows/git/releases/tag/v2.98.0-rc0.windows.1). |
+| `docker ps` | The session can reach the Docker Desktop engine. A denial on `dockerDesktopLinuxEngine` can persist after Bash works. Use the desktop approval flow to approve the Docker command in the host context. |
+| `gh api user --hostname github.com --jq .login` | The session has a valid GitHub identity. If the interactive terminal works and this call returns 401, check credential access from the approved host context. The command returns the login only. Keep PATs and local `.env` contents out of the chat. |
+
+Run `./scripts/build.sh` at the repository root. For a disposable Rootbeer stack, use `./clean-start.sh` or `./clean-start.sh --ha` from `ezkey-tests/` on the checkout being verified. Clean Start removes the local test volumes. Wait for bootstrap before opening the Admin UI walk. See [stack ports](LOCAL_STACK_PORTS.md) and the [browser validation guide](testing/AGENT_UI_VALIDATION.md).
+
 ### Reliable Local Maven Validation
 
 For autonomous local validation after substantive Java changes, use the repository-root Bash flow

@@ -14,6 +14,11 @@ interface DialogProps {
   dismissible?: boolean;
   /** Optional actions (e.g. prev/next) rendered in the header between the title and the close button. */
   headerActions?: ReactNode;
+  /**
+   * Stays on screen under the scrolling body. Use it for the actions, and for
+   * any field the operator must see without scrolling (re-enroll reason, #1788).
+   */
+  footer?: ReactNode;
 }
 
 const sizeClasses: Record<NonNullable<DialogProps['size']>, string> = {
@@ -37,6 +42,7 @@ export function Dialog({
   size = 'md',
   dismissible = true,
   headerActions,
+  footer,
 }: DialogProps) {
   const titleId = useId();
 
@@ -65,7 +71,7 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(
-          'relative z-10 w-full bg-surface border-2 border-fg shadow-brutal-lg max-h-[90vh] flex flex-col',
+          'relative z-10 w-full bg-surface border-2 border-fg shadow-brutal-lg max-h-[90vh] min-h-0 overflow-hidden flex flex-col',
           sizeClasses[size],
         )}
       >
@@ -88,7 +94,12 @@ export function Dialog({
             <X className="size-4" />
           </button>
         </div>
-        <div className="p-5 overflow-y-auto">{children}</div>
+        <div className="p-5 overflow-y-auto min-h-0 flex-auto">{children}</div>
+        {footer != null ? (
+          <div data-testid="dialog-footer" className="shrink-0 border-t-2 border-fg px-5 py-3 bg-surface">
+            {footer}
+          </div>
+        ) : null}
       </div>
     </div>,
     document.body,

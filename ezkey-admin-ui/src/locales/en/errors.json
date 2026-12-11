@@ -53,7 +53,10 @@
     "self-revocation-not-allowed": "You cannot revoke, deactivate, or delete your own enrollment. Use the recovery flow.",
     "system-integration-revocation": "Bulk revocation or bulk deactivation cannot be applied to a system integration.",
     "cannot-delete-with-history": "This enrollment cannot be deleted because it has authentication history. Revoke it instead.",
-    "cannot-delete-linked-as-admin": "This enrollment cannot be deleted because it is linked to an administrator. Use the recovery flow first."
+    "cannot-delete-linked-as-admin": "This enrollment cannot be deleted because it is linked to an administrator. Use the recovery flow first.",
+    "reenroll-source-not-revoked": "Only a revoked enrollment can be re-enrolled. Refresh the page.",
+    "reenroll-replacement-pending": "A re-enrollment invitation is already pending for this enrollment.",
+    "reenroll-pending-name-conflict": "An invitation with this name is already pending on this integration."
   },
   "validation": {
     "auth-attempt-wait-invalid": "The passwordless wait request is not valid.",

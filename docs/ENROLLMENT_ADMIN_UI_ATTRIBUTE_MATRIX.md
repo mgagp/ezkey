@@ -9,6 +9,7 @@ This document maps fields persisted on `ezkey_enrollment` to how they are expose
 | `version`                                    | Yes       | Yes (API)             | Sent on PATCH      | Optimistic locking; optional display for operators |
 | `integrationId`                              | Yes       | Yes                   | No                 | Scope / FK                                         |
 | `enrollmentName`                             | Yes       | Yes                   | Yes                | Unique per integration for VERIFIED                |
+| `replacesEnrollmentId`                       | Yes       | Yes (detail)          | No                 | Set only by re-enroll; not a list column (#1788)   |
 | `enrollment_status`                          | Yes       | Yes                   | No                 | Lifecycle; use revoke/deactivate/reactivate flows  |
 | `enrollment_active`                          | Yes       | Yes                   | No                 | Soft toggle via deactivate/reactivate              |
 | `enrollment_challenge`                       | Yes       | Yes                   | No                 | Binding challenge; not arbitrary editable          |

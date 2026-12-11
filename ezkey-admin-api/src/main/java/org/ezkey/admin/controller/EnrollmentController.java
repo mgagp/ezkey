@@ -18,6 +18,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -28,9 +29,15 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.ezkey.admin.constants.AdminAuditConstants;
 import org.ezkey.admin.dto.request.EnrollmentUpdateRequestDto;
+import org.ezkey.admin.exception.EnrollmentLinkedAsAdminException;
+import org.ezkey.admin.exception.ReenrollPendingNameConflictException;
+import org.ezkey.admin.exception.ReenrollReplacementPendingException;
+import org.ezkey.admin.exception.ReenrollSourceNotRevokedException;
 import org.ezkey.admin.security.AccessControlService;
 import org.ezkey.admin.security.AdminPrincipal;
 import org.ezkey.admin.service.AdminProvisioningService;
+import org.ezkey.admin.service.EnrollmentReenrollResult;
+import org.ezkey.admin.service.EnrollmentReenrollService;
 import org.ezkey.admin.service.EnrollmentRevocationService;
 import org.ezkey.admin.service.EnrollmentUpdateOutcome;
 import org.ezkey.admin.service.EnrollmentUpdateService;
@@ -41,6 +48,7 @@ import org.ezkey.audit.domain.EventStatus;
 import org.ezkey.audit.domain.EventType;
 import org.ezkey.audit.service.AuditLogService;
 import org.ezkey.audit.support.AuditEntityFkResolver;
+import org.ezkey.audit.util.AuditDetailsBuilder;
 import org.ezkey.audit.util.ClientContext;
 import org.ezkey.enrollment.EnrollmentBindMaterialPolicy;
 import org.ezkey.enrollment.domain.EnrollmentCreateRequest;
@@ -50,6 +58,8 @@ import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
 import org.ezkey.enrollment.dto.EnrollmentCreateRequestDto;
 import org.ezkey.enrollment.dto.EnrollmentCreateResponseDto;
+import org.ezkey.enrollment.dto.EnrollmentReenrollRequestDto;
+import org.ezkey.enrollment.dto.EnrollmentReenrollUserIdRequestDto;
 import org.ezkey.enrollment.dto.EnrollmentResponseDto;
 import org.ezkey.enrollment.mapper.EnrollmentAdminMapper;
 import org.ezkey.enrollment.service.EnrollmentService;
@@ -135,6 +145,7 @@ public class EnrollmentController {
   private final EnrollmentRevocationService enrollmentRevocationService;
   private final EnrollmentUpdateService enrollmentUpdateService;
   private final AuditEntityFkResolver auditEntityFkResolver;
+  private final EnrollmentReenrollService enrollmentReenrollService;
 
   /**
    * Constructs the enrollment controller with required dependencies.
@@ -151,6 +162,7 @@ public class EnrollmentController {
    * @param enrollmentRevocationService the service for enrollment revocation lifecycle
    * @param enrollmentUpdateService the service for enrollment metadata partial updates
    * @param auditEntityFkResolver resolves audit foreign keys only when referenced rows exist
+   * @param enrollmentReenrollService creates a new invitation from a revoked enrollment
    */
   public EnrollmentController(
       EnrollmentService enrollmentService,
@@ -164,7 +176,8 @@ public class EnrollmentController {
       EzkeyAdminRepository adminRepository,
       EnrollmentRevocationService enrollmentRevocationService,
       EnrollmentUpdateService enrollmentUpdateService,
-      AuditEntityFkResolver auditEntityFkResolver) {
+      AuditEntityFkResolver auditEntityFkResolver,
+      EnrollmentReenrollService enrollmentReenrollService) {
     this.enrollmentService = enrollmentService;
     this.enrollmentMapper = enrollmentMapper;
     this.auditLogService = auditLogService;
@@ -177,6 +190,7 @@ public class EnrollmentController {
     this.enrollmentRevocationService = enrollmentRevocationService;
     this.enrollmentUpdateService = enrollmentUpdateService;
     this.auditEntityFkResolver = auditEntityFkResolver;
+    this.enrollmentReenrollService = enrollmentReenrollService;
   }
 
   /**
@@ -606,6 +620,200 @@ public class EnrollmentController {
 
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }
+  }
+
+  /**
+   * Creates a new invitation from a revoked enrollment.
+   *
+   * <p>The integration comes from the source. The new row gets a new proof token, key pair and
+   * challenge. The audit row is written after the service transaction commits. Domain errors reach
+   * the handlers: this method does not wrap them in a catch-all that would turn 404 and 409 into
+   * 500.
+   *
+   * @param id the revoked enrollment to replace
+   * @param request identity overrides and the mandatory reason
+   * @param httpRequest the HTTP request, for the audit client context
+   * @return 201 with the created enrollment
+   */
+  @Operation(
+      summary = "Re-enroll from a revoked enrollment",
+      description =
+          "Creates a new invitation from a REVOKED enrollment. The integration is taken from the"
+              + " source. The reason is mandatory and recorded on the audit row. The new enrollment"
+              + " does not reuse the source proof token, key pair or challenge, and no QR is sent.")
+  @ApiResponses(
+      value = {
+        @ApiResponse(responseCode = "201", description = "New enrollment created"),
+        @ApiResponse(
+            responseCode = "400",
+            description =
+                "Invalid reason or identity fields"
+                    + " (https://ezkey.io/problems/admin/validation-failed)"),
+        @ApiResponse(
+            responseCode = "403",
+            description =
+                "Source belongs to the system integration"
+                    + " (https://ezkey.io/problems/enrollment/system-integration-create-not-allowed)"),
+        @ApiResponse(
+            responseCode = "404",
+            description =
+                "Enrollment not found or not visible to this admin"
+                    + " (https://ezkey.io/problems/admin/resource-not-found)"),
+        @ApiResponse(
+            responseCode = "409",
+            description =
+                "Source is not REVOKED"
+                    + " (https://ezkey.io/problems/enrollment/reenroll-source-not-revoked), is"
+                    + " linked to an administrator"
+                    + " (https://ezkey.io/problems/enrollment/cannot-delete-linked-as-admin),"
+                    + " already has a live replacement"
+                    + " (https://ezkey.io/problems/enrollment/reenroll-replacement-pending), a"
+                    + " pending invitation holds the name"
+                    + " (https://ezkey.io/problems/enrollment/reenroll-pending-name-conflict), or a"
+                    + " VERIFIED enrollment holds the name"
+                    + " (https://ezkey.io/problems/enrollment/active-verified-enrollment-exists or"
+                    + " deactivated-enrollment-holds-name)")
+      })
+  @PreAuthorize("hasRole('ADMIN')")
+  @PostMapping("/{id}/reenroll")
+  public ResponseEntity<EnrollmentCreateResponseDto> reenroll(
+      @Parameter(description = "Revoked enrollment to replace", example = "41") @PathVariable("id")
+          Integer id,
+      @Valid @RequestBody EnrollmentReenrollRequestDto request,
+      HttpServletRequest httpRequest) {
+
+    ClientContext context = ClientContext.from(httpRequest);
+    Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+    AdminPrincipal principal = AdminProvisioningService.extractAdminPrincipal(auth);
+    if (!accessControlService.canAccessEnrollment(auth, id)) {
+      auditReenrollFailure(context, principal, null, null, null, "Enrollment not found: " + id);
+      throw new ResourceNotFoundException("Enrollment", id);
+    }
+
+    try {
+      EnrollmentReenrollResult result = enrollmentReenrollService.reenroll(id, request, principal);
+      Integer tenantId = resolveTenantId(result.integrationId());
+      auditLogService.log(
+          AuditHelper.createAdminAudit(
+                  context,
+                  EventType.ENROLLMENT_CREATED,
+                  AdminAuditConstants.ENROLLMENT_REENROLLED,
+                  tenantId)
+              .eventStatus(EventStatus.SUCCESS)
+              .adminId(principal != null ? principal.adminId() : null)
+              .enrollmentId(result.response().getEnrollmentId())
+              .integrationId(
+                  auditEntityFkResolver.integrationIdForAuditOrNull(result.integrationId()))
+              .reason(request.reason().trim())
+              .eventDetails(
+                  AuditDetailsBuilder.builder()
+                      .custom("replacesEnrollmentId", result.sourceEnrollmentId())
+                      .custom("name", result.name())
+                      .toJson())
+              .build());
+      return ResponseEntity.status(HttpStatus.CREATED)
+          .body(enrollmentMapper.toCreateResponseDto(result.response()));
+    } catch (ResourceNotFoundException e) {
+      auditReenrollFailure(context, principal, null, null, null, e.getMessage());
+      throw e;
+    } catch (ReenrollSourceNotRevokedException
+        | ReenrollReplacementPendingException
+        | ReenrollPendingNameConflictException
+        | EnrollmentLinkedAsAdminException
+        | SystemIntegrationEnrollmentCreationException
+        | VerifiedEnrollmentNameTakenException
+        | EnrollmentCreateValidationException
+        | IntegrationLifecycleStateException
+        | TenantInactiveException e) {
+      auditReenrollFailure(
+          context, principal, resolveTenantIdFromEnrollment(id), id, null, e.getMessage());
+      throw e;
+    } catch (DataIntegrityViolationException e) {
+      if (isDeletedSourceViolation(e)) {
+        auditReenrollFailure(context, principal, null, null, null, "Enrollment not found: " + id);
+        throw new ResourceNotFoundException("Enrollment", id);
+      }
+      throw e;
+    }
+  }
+
+  /**
+   * Writes a failed re-enrollment audit row.
+   *
+   * <p>{@code enrollmentId} stays null when the source is unknown or not visible: the audit foreign
+   * key would fail, and the row must not name an enrollment the caller cannot see.
+   */
+  /**
+   * Reports whether the proposed User ID already has another active, verified enrollment.
+   *
+   * @param id the revoked enrollment that scopes the check
+   * @param request the proposed User ID
+   * @return whether to display the shared User ID warning
+   */
+  @Operation(
+      summary = "Check whether a re-enrollment User ID is shared",
+      description = "Returns an advisory boolean. Multiple devices per User ID are allowed.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Whether another active device uses the ID"),
+    @ApiResponse(responseCode = "400", description = "Invalid User ID"),
+    @ApiResponse(responseCode = "403", description = "System integration"),
+    @ApiResponse(responseCode = "404", description = "Source unavailable"),
+    @ApiResponse(responseCode = "409", description = "Source is ineligible")
+  })
+  @PreAuthorize("hasRole('ADMIN')")
+  @PostMapping("/{id}/reenroll/shared-user-id")
+  public ResponseEntity<Boolean> checkReenrollSharedUserId(
+      @PathVariable("id") Integer id,
+      @Valid @RequestBody EnrollmentReenrollUserIdRequestDto request) {
+    Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+    if (!accessControlService.canAccessEnrollment(auth, id)) {
+      throw new ResourceNotFoundException("Enrollment", id);
+    }
+    return ResponseEntity.ok(
+        enrollmentReenrollService.hasSharedUserId(id, request.userIdentifier()));
+  }
+
+  private void auditReenrollFailure(
+      ClientContext context,
+      AdminPrincipal principal,
+      Integer tenantId,
+      Integer enrollmentId,
+      Integer integrationId,
+      String errorMessage) {
+    auditLogService.log(
+        AuditHelper.createAdminAudit(
+                context,
+                EventType.ENROLLMENT_CREATED,
+                AdminAuditConstants.ENROLLMENT_REENROLL_FAILED,
+                tenantId)
+            .eventStatus(EventStatus.FAILURE)
+            .adminId(principal != null ? principal.adminId() : null)
+            .enrollmentId(enrollmentId)
+            .integrationId(auditEntityFkResolver.integrationIdForAuditOrNull(integrationId))
+            .errorMessage(errorMessage)
+            .build());
+  }
+
+  /**
+   * True when the insert failed because the source row referenced by {@code replaces_enrollment_id}
+   * was deleted.
+   */
+  private static boolean isDeletedSourceViolation(DataIntegrityViolationException exception) {
+    Throwable current = exception;
+    while (current != null) {
+      if (current instanceof SQLException sql
+          && "23503".equals(sql.getSQLState())
+          && sql.getMessage() != null
+          && sql.getMessage().contains("replaces_enrollment")) {
+        return true;
+      }
+      String message = current.getMessage();
+      if (message != null && message.contains("fk_enrollment_replaces_enrollment")) {
+        return true;
+      }
+      current = current.getCause();
+    }
+    return false;
   }
 
   /**

@@ -1,364 +1,36 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import { AlertTriangle, Plus, Power, PowerOff, RefreshCw, Search } from 'lucide-react';
-import { useForm } from 'react-hook-form';
-import { z } from 'zod';
 import { AppShell } from '@/components/layout/app-shell';
 import { type ColumnDef } from '@/components/data-table/data-table';
 import { PaginatedTable } from '@/components/data-table/paginated-table';
-import { EnrollmentIdentityFormFields, EnrollmentUserIdCell } from '@/components/feature/enrollment-identity-fields';
+import { EnrollmentCreateDialog } from '@/components/feature/enrollment-create-dialog';
+import { EnrollmentUserIdCell } from '@/components/feature/enrollment-identity-fields';
 import { EnrollmentListLifecycleDialog, type EnrollmentLifecycleAction } from '@/components/feature/enrollment-list-lifecycle-dialog';
-import { EnrollmentContactEmailLabel } from '@/components/feature/enrollment-contact-email-label';
 import { EnrollmentStatusBadge } from '@/components/feature/enrollment-status-badge';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Tooltip } from '@/components/ui/tooltip';
-import { useDemoModeSession } from '@/context/use-demo-mode-session';
-import { useToast } from '@/context/use-toast';
 import { useAuth } from '@/context/use-auth';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useIntegrations } from '@/hooks/use-integrations';
 import { orvalPagedBody, usePaginatedFromOrval } from '@/hooks/use-paginated-orval';
 import { ENROLLMENT_BUCKET_PARAM, type EnrollmentDrilldownBucket } from '@/lib/dashboard-drilldown-links';
-import { ApiError } from '@/lib/api-client';
-import { getTranslatedApiError, parseProblemParameters } from '@/lib/api-error-i18n';
-import { enrollmentDemoPresets, isDemoMode } from '@/lib/demo-mode';
 import { ADMIN_API_MAX_PAGE_SIZE, isEnrollmentBucketTruncated } from '@/lib/enrollment-bucket-cap';
-import {
-  enrollmentNameField,
-  enrollmentUserIdField,
-  enrollmentIntegrationKind,
-  enrollmentUserIdForCreate,
-  ENROLLMENT_NAME_MAX_LENGTH,
-  ENROLLMENT_USER_ID_MAX_LENGTH,
-} from '@/lib/enrollment-identity';
 import { buildListDetailNavState } from '@/lib/list-detail-navigation';
-import { isPhoneNumberInputValid, normalizePhoneNumberInput } from '@/lib/phone-number';
 import { formatDate } from '@/lib/utils';
-import {
-  create1,
-  search1,
-  useCapability,
-} from '@/generated/admin-api/enrollments/enrollments';
-import type {
-  EnrollmentCreateRequestDto,
-  EnrollmentCreateResponseDto,
-  EnrollmentResponseDto,
-  QrDeliveryCapabilityDto,
-  Search1Params,
-} from '@/generated/admin-api/model';
+import { search1 } from '@/generated/admin-api/enrollments/enrollments';
+import type { EnrollmentResponseDto, Search1Params } from '@/generated/admin-api/model';
 
 function parseEnrollmentBucket(value: string | null): EnrollmentDrilldownBucket | '' {
   if (value === 'inProgress' || value === 'unavailable' || value === 'invalid' || value === 'revoked') {
     return value;
   }
   return '';
-}
-
-// ── Create dialog ─────────────────────────────────────────────────────────────
-
-function EnrollmentCreateDialog({
-  open,
-  initialIntegrationId,
-  onClose,
-}: {
-  open: boolean;
-  initialIntegrationId: string;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation('enrollments');
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const { sessionDemoOn } = useDemoModeSession();
-  const { list: integrations, isLoading: loadingIntegrations } = useIntegrations();
-  const { toast } = useToast();
-  // #1308: the contact email weighs more when a delivery connector can send the QR.
-  const { data: rawCapability } = useCapability({ query: { enabled: open, staleTime: 10_000, retry: false } });
-  const deliveryAvailable = (rawCapability as unknown as QrDeliveryCapabilityDto | undefined)?.available === true;
-
-  const createSchema = useMemo(
-    () =>
-      z
-        .object({
-          integrationId: z.string().min(1, t('validation.selectIntegration')),
-          name: enrollmentNameField(
-            t('validation.nameRequired'),
-            t('validation.nameMax', { n: ENROLLMENT_NAME_MAX_LENGTH }),
-          ),
-          contactEmail: z.string().email(t('validation.invalidEmail')).optional().or(z.literal('')),
-          contactPhoneNumber: z
-            .string()
-            .refine((value) => value === '' || isPhoneNumberInputValid(value), t('validation.invalidPhone'))
-            .optional()
-            .or(z.literal('')),
-          userIdentifier: enrollmentUserIdField(
-            t('validation.userIdMax', { n: ENROLLMENT_USER_ID_MAX_LENGTH }),
-          ),
-          useCustomInvitationExpiry: z.boolean(),
-          invitationExpiresLocal: z.string().optional(),
-        })
-        .superRefine((data, ctx) => {
-          if (!data.useCustomInvitationExpiry) {
-            return;
-          }
-          const raw = data.invitationExpiresLocal?.trim() ?? '';
-          if (raw === '') {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              message: t('validation.invitationExpiryRequired'),
-              path: ['invitationExpiresLocal'],
-            });
-            return;
-          }
-          const parsed = new Date(raw);
-          if (Number.isNaN(parsed.getTime())) {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              message: t('validation.invitationExpiryInvalid'),
-              path: ['invitationExpiresLocal'],
-            });
-            return;
-          }
-          if (parsed.getTime() <= Date.now()) {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              message: t('validation.invitationExpiryFuture'),
-              path: ['invitationExpiresLocal'],
-            });
-          }
-        }),
-    [t],
-  );
-  type CreateFormValues = z.infer<typeof createSchema>;
-
-  const freshDefaults = useMemo(
-    (): CreateFormValues => ({
-      integrationId: initialIntegrationId ?? '',
-      name: '',
-      contactEmail: '',
-      contactPhoneNumber: '',
-      userIdentifier: '',
-      useCustomInvitationExpiry: false,
-      invitationExpiresLocal: '',
-    }),
-    [initialIntegrationId],
-  );
-
-  const {
-    register,
-    handleSubmit,
-    reset,
-    getValues,
-    watch,
-    formState: { errors },
-  } = useForm<CreateFormValues>({
-    resolver: zodResolver(createSchema),
-    defaultValues: freshDefaults,
-  });
-
-  useEffect(() => {
-    if (!open) return;
-    reset(freshDefaults);
-  }, [open, freshDefaults, reset]);
-
-  const createMutation = useMutation({
-    mutationFn: async (data: EnrollmentCreateRequestDto) => {
-      const res = await create1(data);
-      return res as unknown as EnrollmentCreateResponseDto;
-    },
-    // A creation lands on the enrollment's record, the one place that holds the QR, the challenge
-    // and the email send; the dialog does not repeat them.
-    onSuccess: (enrollment, variables) => {
-      void queryClient.invalidateQueries({ queryKey: ['enrollments'] });
-      void queryClient.invalidateQueries({ queryKey: ['stats'] });
-      toast(t('create.successMessage', { name: variables.name }), 'success');
-      handleClose();
-      navigate(`/enrollments/${enrollment.enrollmentId}`);
-    },
-  });
-
-  // A VERIFIED enrollment that holds the name (active or deactivated) is named by the 409, so the
-  // operator can open it to reactivate or revoke it (#1404).
-  const existingEnrollmentId =
-    createMutation.error instanceof ApiError
-      ? parseProblemParameters(createMutation.error.problemDetail)?.existingEnrollmentId
-      : undefined;
-
-  function handleClose() {
-    reset(freshDefaults);
-    createMutation.reset();
-    onClose();
-  }
-
-  const onSubmit = (values: CreateFormValues) => {
-    const payload: EnrollmentCreateRequestDto = {
-      integrationId: parseInt(values.integrationId, 10),
-      name: values.name,
-      contactEmail: values.contactEmail || undefined,
-      contactPhoneNumber: normalizePhoneNumberInput(values.contactPhoneNumber),
-      userIdentifier: enrollmentUserIdForCreate(values.userIdentifier),
-    };
-    if (values.useCustomInvitationExpiry && values.invitationExpiresLocal?.trim()) {
-      payload.expiresAt = new Date(values.invitationExpiresLocal.trim()).toISOString();
-    }
-    createMutation.mutate(payload);
-  };
-
-  return (
-    <Dialog open={open} onClose={handleClose} title={t('create.title')} size="md" dismissible={false}>
-      {!loadingIntegrations && integrations.length === 0 ? (
-        <Alert variant="warning">
-          {t('create.noIntegration')}{' '}
-          <Link to="/integrations" className="font-medium text-accent underline">{t('create.createIntegrationFirst')}</Link>.
-        </Alert>
-      ) : (
-        /* ── Form state ──────────────────────────────────── */
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          {isDemoMode && sessionDemoOn && (
-            <div className="flex flex-wrap items-center gap-2 p-2 border-2 border-accent/30 bg-accent/5">
-              <span className="text-xs font-bold text-fg-muted uppercase tracking-wider">{t('create.fillDemo')}</span>
-              {enrollmentDemoPresets.map((preset) => (
-                <Button
-                  key={preset.id}
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() =>
-                    reset({
-                      ...preset.values,
-                      integrationId: getValues('integrationId') || initialIntegrationId || '',
-                      useCustomInvitationExpiry: false,
-                      invitationExpiresLocal: '',
-                    })
-                  }
-                >
-                  {preset.label}
-                </Button>
-              ))}
-            </div>
-          )}
-          {/* Integration */}
-          <div className="space-y-1">
-            <Label htmlFor="enr-integration">{t('create.integration')}</Label>
-            <Select
-              id="enr-integration"
-              disabled={loadingIntegrations}
-              error={errors.integrationId?.message}
-              {...register('integrationId')}
-            >
-              <option value="">{t('create.integrationPlaceholder')}</option>
-              {integrations.map((i) => (
-                <option key={i.id} value={i.id}>
-                  {i.code} — {i.name ?? i.code}
-                </option>
-              ))}
-            </Select>
-          </div>
-
-          <EnrollmentIdentityFormFields
-            nameLabel={t('create.name')}
-            name={{
-              id: 'enr-name',
-              registration: register('name'),
-              error: errors.name?.message,
-              placeholder: t('create.namePlaceholder'),
-            }}
-            userId={{
-              id: 'enr-uid',
-              registration: register('userIdentifier'),
-              error: errors.userIdentifier?.message,
-            }}
-            userIdentifier={watch('userIdentifier') ?? ''}
-            integrationKind={enrollmentIntegrationKind(
-              integrations.find((integration) => String(integration.id) === watch('integrationId')),
-            )}
-          />
-
-          {/* Contact email */}
-          <div className="space-y-1">
-            <EnrollmentContactEmailLabel htmlFor="enr-email" deliveryAvailable={deliveryAvailable} />
-            <Input
-              id="enr-email"
-              type="email"
-              placeholder={t('create.contactEmailPlaceholder')}
-              error={errors.contactEmail?.message}
-              {...register('contactEmail')}
-            />
-          </div>
-
-          <div className="space-y-1">
-            <Label htmlFor="enr-phone">{t('create.contactPhone')} <span className="text-fg-muted font-normal">{t('create.contactEmailOptional')}</span></Label>
-            <Input
-              id="enr-phone"
-              placeholder={t('create.contactPhonePlaceholder')}
-              error={errors.contactPhoneNumber?.message}
-              {...register('contactPhoneNumber')}
-            />
-          </div>
-
-          {/* Invitation expiry (pending phase) */}
-          <div className="space-y-2 border-2 border-fg/20 p-3">
-            <label className="flex items-start gap-3 cursor-pointer select-none">
-              <input
-                id="enr-custom-invite-expiry"
-                type="checkbox"
-                className="mt-0.5 size-4 accent-accent"
-                {...register('useCustomInvitationExpiry')}
-              />
-              <div>
-                <p className="text-sm font-bold">{t('create.customInvitationExpiry')}</p>
-                <p className="text-xs text-fg-muted mt-0.5 leading-relaxed">
-                  {t('create.customInvitationExpiryHint')}
-                </p>
-              </div>
-            </label>
-            {watch('useCustomInvitationExpiry') && (
-              <div className="space-y-1 pt-1">
-                <Label htmlFor="enr-invite-exp">{t('create.invitationExpiryDatetime')}</Label>
-                <Input
-                  id="enr-invite-exp"
-                  type="datetime-local"
-                  error={errors.invitationExpiresLocal?.message}
-                  {...register('invitationExpiresLocal')}
-                />
-              </div>
-            )}
-          </div>
-
-          {/* API error */}
-          {createMutation.isError && (
-            <Alert variant="error">
-              {getTranslatedApiError(createMutation.error, t, t('create.errorCreate'))}
-              {existingEnrollmentId != null && (
-                <>
-                  {' '}
-                  <Link
-                    to={`/enrollments/${existingEnrollmentId}`}
-                    onClick={handleClose}
-                    className="font-medium underline"
-                  >
-                    {t('create.openExistingEnrollment', { id: existingEnrollmentId })}
-                  </Link>
-                </>
-              )}
-            </Alert>
-          )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="ghost" onClick={handleClose}>{t('create.cancel')}</Button>
-            <Button type="submit" isLoading={createMutation.isPending}>{t('create.submit')}</Button>
-          </div>
-        </form>
-      )}
-    </Dialog>
-  );
 }
 
 // ── Main page ─────────────────────────────────────────────────────────────────

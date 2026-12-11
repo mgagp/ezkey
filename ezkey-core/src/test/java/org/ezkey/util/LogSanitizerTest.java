@@ -11,8 +11,10 @@
 package org.ezkey.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -64,6 +66,16 @@ class LogSanitizerTest {
   @ValueSource(ints = {0x200B, 0x200D, 0x200E, 0x202A, 0x202E, 0x2066, 0x2069, 0xFEFF})
   void sanitizeForLog_replacesBidiAndZeroWidthFormatCharacters(int codePoint) {
     assertEquals("a_b", LogSanitizer.sanitizeForLog("a" + (char) codePoint + "b"));
+  }
+
+  @Test
+  void containsUnsafe_rejectsSupplementaryFormatCharacters() {
+    String tag = new String(Character.toChars(0xE0041));
+    String languageTag = new String(Character.toChars(0xE0001));
+    assertTrue(LogSanitizer.containsUnsafe("reason " + tag));
+    assertTrue(LogSanitizer.containsUnsafe(languageTag));
+    assertEquals("reason _", LogSanitizer.sanitizeForLog("reason " + tag));
+    assertFalse(LogSanitizer.containsUnsafe("élève café"));
   }
 
   @Test

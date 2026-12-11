@@ -149,7 +149,29 @@ for (const locale of ['en', 'fr'] as const) {
       await expect.soft(nameInput).toHaveAttribute('maxlength', '64');
       await expect.soft(uidInput).toHaveAttribute('maxlength', '255');
     });
-    await page.keyboard.press('Escape');
+
+    await test.step('double click on Create enrollment sends one request', async () => {
+      let posts = 0;
+      await page.route('**/api/v1/enrollments', async (route) => {
+        if (route.request().method() !== 'POST') {
+          await route.fallback();
+          return;
+        }
+        posts += 1;
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ enrollmentId: 90, enrollmentChallenge: 123456 }),
+        });
+      });
+      await select.selectOption('1');
+      await nameInput.fill('Walk phone');
+      const submit = dialog.getByRole('button', { name: /create enrollment|créer l'enrôlement/i });
+      await submit.dblclick();
+      await expect(submit).toBeDisabled();
+      await expect.poll(() => posts).toBe(1);
+    });
 
     // Records
     const openRecord = async (id: number, capture: string) => {

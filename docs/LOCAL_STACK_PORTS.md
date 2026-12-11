@@ -80,6 +80,14 @@ same as the daily Caddy overlay — do not mix HA and single-stack assumptions.
 Entrypoints: `./docker/start-ha.sh`, `./ezkey-tests/clean-start.sh --ha`. Full runbook:
 [`docker/README-HA.md`](../docker/README-HA.md). Parity follow-up: `I-2026-0003`.
 
+With the `docker-dev` overlay used by HA Clean Start, `/actuator/health` is available on the loopback ports below. Check both replicas before diagnosing an operation that goes through HAProxy (#1789).
+
+| API | Replica 1 | Replica 2 |
+| --- | --- | --- |
+| Admin | 19081 | 29081 |
+| Auth | 18085 | 28085 |
+| Integration | 17081 | 27081 |
+
 ## Related docs
 
 - **[admin-ui-security.md](admin-ui-security.md)** — Admin UI token handling, Caddy headers, clean-start proxy default.

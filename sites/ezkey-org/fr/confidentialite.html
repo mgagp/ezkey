@@ -224,7 +224,7 @@
     </div>
 
     <article>
-        <div class="doc-meta">Dernière mise à jour&nbsp;: 8 décembre 2026</div>
+        <div class="doc-meta">Dernière mise à jour&nbsp;: 10 décembre 2026</div>
 
         <div class="hero-title">
             <div class="label">Légal</div>
@@ -247,9 +247,11 @@
         <h2>1. Qui sommes-nous</h2>
         <p>
             Ezkey est un projet logiciel indépendant dirigé par Marc Gagnon (Pincourt, Québec,
-            Canada). Il produit l&rsquo;<strong>application mobile Android Ezkey</strong>
-            (actuellement en <strong>test interne</strong> — non listée sur Google Play ni sur
-            d&rsquo;autres boutiques d&rsquo;applications), le <strong>site ezkey.org</strong>,
+            Canada). Il produit l&rsquo;<strong>application mobile Android Ezkey</strong> et
+            l&rsquo;<strong>application iOS Ezkey Authenticator</strong> (toutes deux actuellement
+            en <strong>test</strong>&nbsp;: test interne pour Android, bêta par TestFlight
+            d&rsquo;Apple pour iOS&nbsp;; aucune n&rsquo;est listée sur Google Play, sur l&rsquo;App
+            Store ni sur une autre boutique publique), le <strong>site ezkey.org</strong>,
             et une <strong>instance communautaire alpha</strong> optionnelle sur
             <strong>ezkey.online</strong>. Le projet est en développement actif et reste en
             <strong>alpha</strong>.
@@ -331,8 +333,9 @@
         <p>L&rsquo;application Ezkey stocke les données suivantes localement sur votre appareil uniquement&nbsp;:</p>
         <ul>
             <li><strong>Paires de clés cryptographiques</strong> &mdash; Générées lors de
-                l&rsquo;inscription et stockées dans le trousseau Android (protégé par le matériel
-                lorsque disponible). Jamais transmises hors de votre appareil&nbsp;; utilisées
+                l&rsquo;inscription et stockées dans le trousseau Android sur Android, ou dans le
+                trousseau iOS (Keychain) adossé au Secure Enclave sur iPhone (protégé par le
+                matériel lorsque disponible). Jamais transmises hors de votre appareil&nbsp;; utilisées
                 uniquement pour signer les défis d&rsquo;authentification.</li>
             <li><strong>Métadonnées d&rsquo;inscription</strong> &mdash; Le nom et l&rsquo;URL
                 de chaque organisation auprès de laquelle vous vous êtes inscrit, ainsi que
@@ -400,7 +403,8 @@
         <p>Aucune donnée d&rsquo;analyse, de rapport de plantage, de télémétrie ou de publicité
             n&rsquo;est transmise par l&rsquo;application au projet Ezkey.</p>
 
-        <h2>6. Permissions Android</h2>
+        <h2>6. Permissions</h2>
+        <h3>Android</h3>
         <table class="perms">
             <thead>
                 <tr>
@@ -438,6 +442,46 @@
             </tbody>
         </table>
 
+        <h3>iOS</h3>
+        <table class="perms">
+            <thead>
+                <tr>
+                    <th>Permission</th>
+                    <th>Pourquoi elle est demandée</th>
+                    <th>Données conservées&nbsp;?</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>Appareil photo</strong></td>
+                    <td>Pour scanner le code QR affiché lors de l&rsquo;inscription. iOS demande votre
+                        autorisation la première fois. Les images sont traitées sur l&rsquo;appareil et
+                        immédiatement supprimées&nbsp;; aucune image n&rsquo;est stockée ni
+                        transmise.</td>
+                    <td>Non</td>
+                </tr>
+                <tr>
+                    <td><strong>Face ID</strong>
+                        <br><em>(confirmation locale facultative)</em></td>
+                    <td>L&rsquo;application peut demander Face ID, ou le code de l&rsquo;appareil,
+                        avant d&rsquo;approuver ou de refuser une demande, ainsi qu&rsquo;avant de
+                        réduire le réglage de confirmation locale. Les modèles biométriques et le
+                        code de l&rsquo;appareil restent gérés par iOS et ne sont pas transmis à
+                        Ezkey. Cette confirmation est appliquée par le parcours de
+                        l&rsquo;application&nbsp;; le backend ne reçoit aucune preuve cryptographique
+                        qu&rsquo;elle a eu lieu ou qu&rsquo;elle était liée à la signature de la
+                        réponse.</td>
+                    <td>Non</td>
+                </tr>
+            </tbody>
+        </table>
+        <p>
+            iOS ne demande pas d&rsquo;autorisation distincte pour utiliser le réseau&nbsp;;
+            l&rsquo;application ne communique qu&rsquo;avec le serveur auto-hébergé de votre
+            organisation (voir section&nbsp;5). L&rsquo;application ne demande l&rsquo;accès ni aux
+            contacts, ni aux photos, ni à la localisation, ni au suivi.
+        </p>
+
         <h2>7. Bibliothèques tierces et services externes</h2>
         <p>
             L&rsquo;application Ezkey n&rsquo;intègre aucun SDK collectant des données
@@ -452,11 +496,22 @@
             <li>React Native &mdash; cadriciel d&rsquo;interface utilisateur</li>
             <li>react-native-vision-camera &mdash; accès à la caméra pour la lecture de QR</li>
             <li>react-native-keychain &mdash; stockage sécurisé des identifiants</li>
-            <li>MLKit Barcode Scanning (sur l&rsquo;appareil) &mdash; décodage QR sans appel réseau</li>
+            <li>MLKit Barcode Scanning (Android, sur l&rsquo;appareil) &mdash; décodage QR sans appel réseau&nbsp;; sur iOS, le code QR est décodé sur l&rsquo;appareil par le cadriciel caméra AVFoundation d&rsquo;Apple</li>
             <li>axios &mdash; client HTTP utilisé exclusivement pour communiquer avec le serveur auto-hébergé de votre organisation&nbsp;; ne transmet aucune donnée à des tiers</li>
             <li>AsyncStorage &mdash; stockage persistant sur l&rsquo;appareil utilisé pour les métadonnées d&rsquo;inscription&nbsp;; les données ne quittent jamais l&rsquo;appareil</li>
         </ul>
         <p>Aucune de ces bibliothèques ne transmet de données à leurs auteurs ni à un tiers.</p>
+        <p>
+            <strong>TestFlight d&rsquo;Apple (bêta iOS).</strong> L&rsquo;application iOS est
+            distribuée aux testeurs invités par le service TestFlight d&rsquo;Apple. Apple exploite
+            TestFlight et traite l&rsquo;identifiant Apple et les informations d&rsquo;appareil des
+            testeurs selon
+            <a href="https://www.apple.com/legal/privacy/" rel="noopener noreferrer">la politique de confidentialité d&rsquo;Apple</a>.
+            Le projet voit l&rsquo;adresse courriel utilisée pour chaque invitation et peut recevoir
+            des rapports de plantage ou des commentaires qu&rsquo;Apple met à sa disposition par
+            TestFlight. L&rsquo;application elle-même n&rsquo;envoie aucune analytique ni aucun
+            rapport de plantage au projet (voir section&nbsp;5).
+        </p>
 
         <h2>8. Le site ezkey.org</h2>
         <p>
@@ -485,6 +540,16 @@
             Vous pouvez supprimer toutes les données stockées par l&rsquo;application à tout moment
             en la désinstallant. La fonction «&nbsp;Effacer les données&nbsp;» d&rsquo;Android dans
             les paramètres de l&rsquo;application produit le même résultat sans désinstallation.
+        </p>
+        <p>
+            Sur iPhone, supprimer l&rsquo;application n&rsquo;efface pas à lui seul les éléments
+            qu&rsquo;elle a créés dans le trousseau. Avant de la supprimer, ouvrez dans
+            l&rsquo;application Paramètres &rarr; Zone dangereuse &rarr; Effacer toutes les données
+            d&rsquo;enrôlement. Si vous l&rsquo;avez déjà supprimée, les clés d&rsquo;enrôlement
+            laissées par l&rsquo;installation précédente sont retirées au prochain démarrage de
+            l&rsquo;application, et les autres éléments secrets restants ne peuvent pas être lus par
+            l&rsquo;application tant que vous n&rsquo;avez pas utilisé Effacer toutes les données
+            d&rsquo;enrôlement.
         </p>
 
         <h3>Données sur un serveur auto-hébergé d&rsquo;organisation</h3>
@@ -544,6 +609,13 @@
             l&rsquo;application ne repose pas actuellement sur une clé privée StrongBox unique pour
             déchiffrer tous les autres secrets locaux.
         </p>
+        <p>
+            Sur iPhone, la clé de signature de chaque inscription est conservée dans le trousseau
+            et, sur un appareil physique, détenue par le Secure Enclave. Les secrets de longue
+            durée, comme le jeton de preuve, sont stockés comme éléments individuels du trousseau,
+            disponibles seulement après le premier déverrouillage de cet appareil, ils restent sur
+            cet appareil et ne sont pas synchronisés par iCloud.
+        </p>
 
         <h2>12. Modifications de la présente politique</h2>
         <p>
@@ -560,6 +632,12 @@
                 </tr>
             </thead>
             <tbody>
+                <tr>
+                    <td>10 décembre 2026</td>
+                    <td>Ajout de l&rsquo;application iOS (Ezkey Authenticator, bêta par TestFlight
+                        d&rsquo;Apple)&nbsp;: permissions iOS, stockage dans le trousseau et le Secure
+                        Enclave, TestFlight et effacement des données sur iPhone.</td>
+                </tr>
                 <tr>
                     <td>8 décembre 2026</td>
                     <td>Mise à jour du protocole d&rsquo;authentification&nbsp;: le code saisi sur

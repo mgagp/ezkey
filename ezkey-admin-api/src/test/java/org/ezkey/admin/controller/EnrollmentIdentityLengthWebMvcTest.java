@@ -82,6 +82,7 @@ class EnrollmentIdentityLengthWebMvcTest {
   @MockitoBean private EnrollmentRevocationService enrollmentRevocationService;
   @MockitoBean private EnrollmentUpdateService enrollmentUpdateService;
   @MockitoBean private AuditEntityFkResolver auditEntityFkResolver;
+  @MockitoBean private org.ezkey.admin.service.EnrollmentReenrollService enrollmentReenrollService;
 
   private static RequestPostProcessor tenantAdmin() {
     return authentication(

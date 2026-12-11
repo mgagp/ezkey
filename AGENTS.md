@@ -123,6 +123,7 @@ sections the work needs.
 | Need | Read |
 |------|------|
 | First build on a new workstation | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) § *First clone on a new workstation*; `./scripts/build.sh` (`--diagnose-only` if JDK/Maven look wrong) |
+| Rootbeer permissions and Clean Start | [Rootbeer preflight](docs/DEVELOPMENT.md#rootbeer-preflight). From `ezkey-tests/`, run `./clean-start.sh` or `./clean-start.sh --ha` for HA. Clean Start removes the test volumes. |
 | Node.js / Yarn | [`.nvmrc`](.nvmrc) (24). nvm-windows ignores it: `nvm install 24`, `nvm use 24`, `corepack enable` |
 | CI and the required check | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) § Continuous Integration (`ci-gate`) |
 | What to implement next | [`V-2026-09-26-public-alpha-posture-closeout.md`](product-docs/global/vision/V-2026-09-26-public-alpha-posture-closeout.md), [`backlog/index.md`](product-docs/global/backlog/index.md), P1/P2/P3 tiers in [`issue-priority.md`](product-docs/global/backlog/issue-priority.md) |

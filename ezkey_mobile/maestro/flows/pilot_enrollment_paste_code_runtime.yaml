@@ -1,0 +1,52 @@
+appId: org.ezkey.mobile.debug
+---
+# Full device enrollment through the production paste field.
+# Uses the same variables as pilot_enrollment_full_runtime.yaml.
+- launchApp:
+    clearState: false
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: "ezkey.e2e.home.root"
+    timeout: 30000
+- runFlow: ../subflows/open_enrollment_wizard.yaml
+- extendedWaitUntil:
+    visible:
+      id: "ezkey.e2e.enrollmentWizard.pasteCodeInput"
+    timeout: 30000
+- tapOn:
+    id: "ezkey.e2e.enrollmentWizard.pasteCodeInput"
+- evalScript: '${output.enrollmentCode = JSON.stringify({enrollmentProofToken: ENROLLMENT_PROOF_TOKEN, authUrl: ENROLLMENT_AUTH_URL})}'
+- inputText: "${output.enrollmentCode}"
+- hideKeyboard
+- tapOn:
+    id: "ezkey.e2e.enrollmentWizard.pasteCodeSubmit"
+- extendedWaitUntil:
+    visible:
+      id: "ezkey.e2e.enrollmentWizard.verifyStep"
+    timeout: 30000
+- tapOn:
+    id: "ezkey.e2e.enrollmentWizard.challengeInput"
+- inputText: "${ENROLLMENT_CHALLENGE}"
+- hideKeyboard
+- tapOn:
+    id: "ezkey.e2e.enrollmentWizard.primaryAction"
+- extendedWaitUntil:
+    visible:
+      id: "ezkey.e2e.home.root"
+    timeout: 60000
+- runFlow:
+    when:
+      notVisible:
+        id: "ezkey\\.e2e\\.home\\.enrollment\\.(?:i[0-9a-f]{16}_e)?${ENROLLMENT_ID}"
+    commands:
+      - tapOn:
+          id: "ezkey\\.e2e\\.home\\.installation\\.${ENROLLMENT_AUTH_URL}"
+          optional: true
+- scrollUntilVisible:
+    element:
+      id: "ezkey\\.e2e\\.home\\.enrollment\\.(?:i[0-9a-f]{16}_e)?${ENROLLMENT_ID}"
+    direction: DOWN
+    timeout: 20000
+- assertVisible:
+    id: "ezkey\\.e2e\\.home\\.enrollment\\.(?:i[0-9a-f]{16}_e)?${ENROLLMENT_ID}"

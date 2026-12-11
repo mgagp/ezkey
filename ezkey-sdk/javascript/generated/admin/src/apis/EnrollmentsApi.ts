@@ -17,6 +17,8 @@ import * as runtime from '../runtime';
 import type {
   EnrollmentCreateRequestDto,
   EnrollmentCreateResponseDto,
+  EnrollmentReenrollRequestDto,
+  EnrollmentReenrollUserIdRequestDto,
   EnrollmentResponseDto,
   EnrollmentUpdateRequestDto,
   PagedModelEnrollmentResponseDto,
@@ -29,6 +31,11 @@ import type {
 export interface DeleteRequest {
     id: number;
     reason: string;
+}
+
+export interface CheckReenrollSharedUserIdRequest {
+    id: number;
+    enrollmentReenrollUserIdRequestDto: EnrollmentReenrollUserIdRequestDto;
 }
 
 export interface Create1Request {
@@ -51,6 +58,11 @@ export interface GetQrCodeRequest {
 export interface ReactivateRequest {
     id: number;
     reason?: string;
+}
+
+export interface ReenrollRequest {
+    id: number;
+    enrollmentReenrollRequestDto: EnrollmentReenrollRequestDto;
 }
 
 export interface RevokeRequest {
@@ -171,6 +183,63 @@ export class EnrollmentsApi extends runtime.BaseAPI {
      */
     async capability(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<QrDeliveryCapabilityDto> {
         const response = await this.capabilityRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Returns an advisory boolean. Multiple devices per User ID are allowed.
+     * Check whether a re-enrollment User ID is shared
+     */
+    async checkReenrollSharedUserIdRaw(requestParameters: CheckReenrollSharedUserIdRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<boolean>> {
+        if (requestParameters['id'] == null) {
+            throw new runtime.RequiredError(
+                'id',
+                'Required parameter "id" was null or undefined when calling checkReenrollSharedUserId().'
+            );
+        }
+
+        if (requestParameters['enrollmentReenrollUserIdRequestDto'] == null) {
+            throw new runtime.RequiredError(
+                'enrollmentReenrollUserIdRequestDto',
+                'Required parameter "enrollmentReenrollUserIdRequestDto" was null or undefined when calling checkReenrollSharedUserId().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("bearerAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/v1/enrollments/{id}/reenroll/shared-user-id`.replace(`{${"id"}}`, encodeURIComponent(String(requestParameters['id']))),
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: requestParameters['enrollmentReenrollUserIdRequestDto'],
+        }, initOverrides);
+
+        if (this.isJsonMime(response.headers.get('content-type'))) {
+            return new runtime.JSONApiResponse<boolean>(response);
+        } else {
+            return new runtime.TextApiResponse(response) as any;
+        }
+    }
+
+    /**
+     * Returns an advisory boolean. Multiple devices per User ID are allowed.
+     * Check whether a re-enrollment User ID is shared
+     */
+    async checkReenrollSharedUserId(requestParameters: CheckReenrollSharedUserIdRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<boolean> {
+        const response = await this.checkReenrollSharedUserIdRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -400,6 +469,59 @@ export class EnrollmentsApi extends runtime.BaseAPI {
      */
     async reactivate(requestParameters: ReactivateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
         await this.reactivateRaw(requestParameters, initOverrides);
+    }
+
+    /**
+     * Creates a new invitation from a REVOKED enrollment. The integration is taken from the source. The reason is mandatory and recorded on the audit row. The new enrollment does not reuse the source proof token, key pair or challenge, and no QR is sent.
+     * Re-enroll from a revoked enrollment
+     */
+    async reenrollRaw(requestParameters: ReenrollRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<EnrollmentCreateResponseDto>> {
+        if (requestParameters['id'] == null) {
+            throw new runtime.RequiredError(
+                'id',
+                'Required parameter "id" was null or undefined when calling reenroll().'
+            );
+        }
+
+        if (requestParameters['enrollmentReenrollRequestDto'] == null) {
+            throw new runtime.RequiredError(
+                'enrollmentReenrollRequestDto',
+                'Required parameter "enrollmentReenrollRequestDto" was null or undefined when calling reenroll().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("bearerAuth", []);
+
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/v1/enrollments/{id}/reenroll`.replace(`{${"id"}}`, encodeURIComponent(String(requestParameters['id']))),
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: requestParameters['enrollmentReenrollRequestDto'],
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response);
+    }
+
+    /**
+     * Creates a new invitation from a REVOKED enrollment. The integration is taken from the source. The reason is mandatory and recorded on the audit row. The new enrollment does not reuse the source proof token, key pair or challenge, and no QR is sent.
+     * Re-enroll from a revoked enrollment
+     */
+    async reenroll(requestParameters: ReenrollRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<EnrollmentCreateResponseDto> {
+        const response = await this.reenrollRaw(requestParameters, initOverrides);
+        return await response.value();
     }
 
     /**
