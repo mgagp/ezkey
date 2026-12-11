@@ -600,29 +600,27 @@ public class IntegrityAsyncJobService {
   public Optional<IntegrityJobReportResponse> getReport(UUID jobId) {
     return jobRepository
         .findById(jobId)
-        .filter(
-            job ->
-                job.getReportJson() != null
-                    && job.getStatus() == IntegrityAsyncJobStatus.SUCCEEDED
-                    && (job.getJobType() == IntegrityAsyncJobType.VERIFY_CHAIN_RANGE
-                        || job.getJobType() == IntegrityAsyncJobType.VERIFY_ENTRY_HMAC_RANGE))
-        .flatMap(
-            job -> {
-              try {
-                IntegrityJobReportPayload payload =
-                    REPORT_MAPPER.readValue(job.getReportJson(), IntegrityJobReportPayload.class);
-                return Optional.of(
-                    new IntegrityJobReportResponse(
-                        job.getJobId(), job.getJobType().name(), job.getFinishedAt(), payload));
-              } catch (RuntimeException ex) { // CHECKSTYLE IGNORE IllegalCatch
-                // A stored report from an older release may not match the current shape.
-                logger.warn(
-                    "Integrity async job {} report not readable: {}",
-                    job.getJobId(),
-                    ex.getClass().getSimpleName());
-                return Optional.empty();
-              }
-            });
+        .filter(job ->
+            job.getReportJson() != null
+                && job.getStatus() == IntegrityAsyncJobStatus.SUCCEEDED
+                && (job.getJobType() == IntegrityAsyncJobType.VERIFY_CHAIN_RANGE
+                    || job.getJobType() == IntegrityAsyncJobType.VERIFY_ENTRY_HMAC_RANGE))
+        .flatMap(job -> {
+          try {
+            IntegrityJobReportPayload payload =
+                REPORT_MAPPER.readValue(job.getReportJson(), IntegrityJobReportPayload.class);
+            return Optional.of(
+                new IntegrityJobReportResponse(
+                    job.getJobId(), job.getJobType().name(), job.getFinishedAt(), payload));
+          } catch (RuntimeException ex) { // CHECKSTYLE IGNORE IllegalCatch
+            // A stored report from an older release may not match the current shape.
+            logger.warn(
+                "Integrity async job {} report not readable: {}",
+                job.getJobId(),
+                ex.getClass().getSimpleName());
+            return Optional.empty();
+          }
+        });
   }
 
   private void completeValidation(IntegrityAsyncJob job, Runnable heartbeat) {
