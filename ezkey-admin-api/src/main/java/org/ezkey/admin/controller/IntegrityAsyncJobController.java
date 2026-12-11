@@ -218,6 +218,7 @@ public class IntegrityAsyncJobController {
   @PreAuthorize("hasRole('GLOBAL_ADMIN')")
   @GetMapping("/{jobId}/report")
   @Operation(
+      operationId = "getIntegrityJobReport",
       summary = "Get the detailed report of an Integrity VERIFY job",
       description =
           "Detailed report (entry violations, or checkpoint violations and undeclared gaps) of a"

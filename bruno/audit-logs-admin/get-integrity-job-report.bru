@@ -32,8 +32,8 @@ script:post-response {
 docs {
   Capped detailed report of a SUCCEEDED VERIFY_CHAIN_RANGE / VERIFY_ENTRY_HMAC_RANGE job (#784).
 
-  Set `integrity_job_id` to the `jobId` returned by `start integrity async job verify chain` (or
-  the entry-HMAC variant). Each list is capped at 25; `report.truncated` and the totals say when
+  `integrity_job_id` is set by `start integrity async job verify chain`; for an entry-HMAC job, set
+  it by hand to the `jobId` returned by a `VERIFY_ENTRY_HMAC_RANGE` start. Each list is capped at 25; `report.truncated` and the totals say when
   it was cut. 404: unknown id, another job type, or a job finished before the report was kept.
 
   **Access:** Global Admin only.

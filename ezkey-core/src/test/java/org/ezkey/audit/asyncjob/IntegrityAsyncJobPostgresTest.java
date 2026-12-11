@@ -503,6 +503,19 @@ class IntegrityAsyncJobPostgresTest {
     legacy.setFinishedAt(t.plusDays(1));
     jobRepository.saveAndFlush(legacy);
     assertThat(jobService.getReport(legacy.getJobId())).isEmpty();
+
+    // A stored report that no longer matches the current shape reads as absent, not as a 500.
+    jdbc.update(
+        "UPDATE ezkey_integrity_async_job SET report_json = ? WHERE job_id = ?",
+        "{\"unknownShape\":true,\"cap\":\"not-a-number\"}",
+        running.getJobId());
+    assertThat(jobService.getReport(running.getJobId())).isEmpty();
+
+    // The type and status stay enforced on read even if report_json is set elsewhere.
+    jdbc.update(
+        "UPDATE ezkey_integrity_async_job SET report_json = '{}' WHERE job_id = ?",
+        legacy.getJobId());
+    assertThat(jobService.getReport(legacy.getJobId())).isEmpty();
   }
 
   private static IntegrityAsyncJob baseNightly(OffsetDateTime startedAt) {

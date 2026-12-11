@@ -6252,7 +6252,7 @@
         ],
         "summary": "Get the detailed report of an Integrity VERIFY job",
         "description": "Detailed report (entry violations, or checkpoint violations and undeclared gaps) of a SUCCEEDED VERIFY_ENTRY_HMAC_RANGE / VERIFY_CHAIN_RANGE job. Each list is capped at 25 items; report.truncated and the total counts say when it was cut. Global Admin only.",
-        "operationId": "getReport",
+        "operationId": "getIntegrityJobReport",
         "parameters": [
           {
             "name": "jobId",
