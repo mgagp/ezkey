@@ -173,8 +173,8 @@ Align from the monorepo parent POM (strips Maven `-SNAPSHOT` for `versionName`):
 ```
 
 `versionCode` must be **strictly greater than the highest `versionCode` already on Play**
-(highest on Play = **10**, internal **completed**; the workspace still carries **10** until the
-vc11 bump). Confirm against App bundle explorer (or a `play-upload-internal.sh --dry-run`) before
+(highest on Play = **10**, internal **completed**; the workspace carries **11** for the prepared
+vc11 cut). Confirm against App bundle explorer (or a `play-upload-internal.sh --dry-run`) before
 each upload; bump in `android/app/build.gradle` when the workspace is not ahead.
 
 **Trace:** Raising `minSdk` to **37** means Play offers **vc10** only to Android **17** (API 37) or
@@ -188,7 +188,7 @@ Before each Play upload:
 
 1. Open Play Console → the Ezkey app → **App bundle explorer**. Note the highest published `versionCode`.
 2. Run `./scripts/sync-version.sh` so `package.json` / `versionName` match the parent POM product SemVer.
-3. If the workspace `versionCode` is **not** greater than the Console high-water mark, bump it in `android/app/build.gradle` (must stay strictly greater than the highest code already on Play; as of 2026-12-10 that means **≥ 11** for the next upload; workspace still holds **10** for the published vc10 cut).
+3. If the workspace `versionCode` is **not** greater than the Console high-water mark, bump it in `android/app/build.gradle` (must stay strictly greater than the highest code already on Play; as of 2026-12-10 that means **≥ 11** for the next upload; already set for the prepared vc11 cut).
 4. If dependencies changed, run `yarn license:app-data` and commit the JSON snapshot.
 5. Build the signed AAB with `yarn android:bundle:release` (JDK 17) after a [Cold build](#cold-build). Do **not** use `build-install-release-clean.sh` for a Play upload (it uninstalls `org.ezkey.mobile` and wipes enrollments).
 6. Draft EN/FR Play release notes from the inventory (see [Release notes](#release-notes)), archive them under
@@ -212,11 +212,14 @@ superseded by vc10 (owner, 2026-12-09: leave vc9 as it is, because of the API 37
 `2c1d97a34a59110fa362c6fa0388bb75d6c2532b958c69e618937866db0c1e10`); uploaded as internal
 **draft** on 2026-12-09 ~15:48 ET (Play edit `16313061484625883870`; release name `'10 (0.2.0)'`);
 **published** on internal 2026-12-10 08:27 ET (archive
-[`play-release-notes/vc10-0.2.0.md`](play-release-notes/vc10-0.2.0.md)). Do not reuse a
-`versionCode`. Next Android upload: **versionCode 11** (inventory baseline `735c8171e`; #1781 is
-on `main`, absent from vc10).
+[`play-release-notes/vc10-0.2.0.md`](play-release-notes/vc10-0.2.0.md)). **vc11** = `0.2.0`
+prepared for the next upload (archive
+[`play-release-notes/vc11-0.2.0.md`](play-release-notes/vc11-0.2.0.md)) — not built or uploaded
+yet. Do not reuse a `versionCode`. Next Android upload: **versionCode 11** (inventory baseline
+`735c8171e`; #1781 is on `main`, absent from vc10).
 **vc8** is the first build for the code-selected pull (#1651): it works only with a server that has
-it, and vc7 stops working against that server. **vc9** and **vc10** keep that same server gate.
+it, and vc7 stops working against that server. **vc9**, **vc10**, and **vc11** keep that same
+server gate.
 Deploy the server and the edge schemas first (community:
 [`UPGRADE-PLAYBOOK.md`](../../docs/lightsail/community/UPGRADE-PLAYBOOK.md)), then **publish** the
 chosen internal cut. Draft upload before that deploy is safe.
@@ -319,7 +322,7 @@ Optional flags: `--dry-run` (parse/validate release notes when given, then auth 
 
 Expected landmark lines: [Expected CLI output (landmarks)](#expected-cli-output-landmarks).
 
-**Trace:** Android device build — notes generated EN/FR and uploaded with the build from vc8 on (vc7 notes were pasted manually in Console because the script had no notes support yet; archive: [`play-release-notes/vc7-0.2.0.md`](play-release-notes/vc7-0.2.0.md)). vc8 draft upload 2026-12-08: [`play-release-notes/vc8-0.2.0.md`](play-release-notes/vc8-0.2.0.md). vc9 draft upload 2026-12-09 (burnt): [`play-release-notes/vc9-0.2.0.md`](play-release-notes/vc9-0.2.0.md). vc10 draft upload 2026-12-09 / published internal 2026-12-10: [`play-release-notes/vc10-0.2.0.md`](play-release-notes/vc10-0.2.0.md).
+**Trace:** Android device build — notes generated EN/FR and uploaded with the build from vc8 on (vc7 notes were pasted manually in Console because the script had no notes support yet; archive: [`play-release-notes/vc7-0.2.0.md`](play-release-notes/vc7-0.2.0.md)). vc8 draft upload 2026-12-08: [`play-release-notes/vc8-0.2.0.md`](play-release-notes/vc8-0.2.0.md). vc9 draft upload 2026-12-09 (burnt): [`play-release-notes/vc9-0.2.0.md`](play-release-notes/vc9-0.2.0.md). vc10 draft upload 2026-12-09 / published internal 2026-12-10: [`play-release-notes/vc10-0.2.0.md`](play-release-notes/vc10-0.2.0.md). vc11 prep: [`play-release-notes/vc11-0.2.0.md`](play-release-notes/vc11-0.2.0.md).
 
 **Automation direction:** moving this build-and-upload sequence to a GitHub Actions workflow
 (internal track only, promotion stays human) is captured in
