@@ -79,8 +79,11 @@ export const resources = {
         accessibilityLabel: 'What is new in Ezkey Mobile',
         eyebrow: 'Public alpha',
         title: 'Ezkey Mobile for Android',
+        title_ios: 'Ezkey Mobile for iPhone',
         intro:
           'Approve sign-ins from a trusted Android device. Scan an enrollment QR from your Ezkey installation, then approve or deny authentication requests on this phone.',
+        intro_ios:
+          'Approve sign-ins from a trusted iPhone. Scan an enrollment QR from your Ezkey installation, then approve or deny authentication requests on this phone.',
         siteLinkText: 'Learn more on ezkey.org',
         siteLinkLabel: 'Open ezkey.org',
         siteLinkHint: 'Opens ezkey.org in the browser',
@@ -91,6 +94,8 @@ export const resources = {
         requirementsTitle: 'Requirements',
         requirementsBody:
           'Android 17 or later. Camera access is used only to scan enrollment QR codes. Optional device confirmation (biometrics or screen lock) stays on this phone.',
+        requirementsBody_ios:
+          'iOS 15.5 or later. Camera access is used only to scan enrollment QR codes. Optional device confirmation (Face ID or passcode) stays on this iPhone.',
       },
       comingSoon: {
         accessibilityLabel: 'Coming soon in Ezkey Mobile',
@@ -493,8 +498,11 @@ export const resources = {
         accessibilityLabel: 'Nouveautés de Ezkey Mobile',
         eyebrow: 'Alpha publique',
         title: 'Ezkey Mobile pour Android',
+        title_ios: 'Ezkey Mobile pour iPhone',
         intro:
           'Approuvez les connexions depuis un appareil Android de confiance. Scannez un QR d’enrôlement de votre installation Ezkey, puis approuvez ou refusez les demandes d’authentification sur ce téléphone.',
+        intro_ios:
+          'Approuvez les connexions depuis un iPhone de confiance. Scannez un QR d’enrôlement de votre installation Ezkey, puis approuvez ou refusez les demandes d’authentification sur ce téléphone.',
         siteLinkText: 'En savoir plus sur ezkey.org',
         siteLinkLabel: 'Ouvrir ezkey.org',
         siteLinkHint: 'Ouvre ezkey.org dans le navigateur',
@@ -505,6 +513,8 @@ export const resources = {
         requirementsTitle: 'Prérequis',
         requirementsBody:
           'Android 17 ou plus récent. L’accès à la caméra sert uniquement à scanner les QR d’enrôlement. La confirmation facultative sur l’appareil (biométrie ou verrouillage) reste sur ce téléphone.',
+        requirementsBody_ios:
+          'iOS 15.5 ou plus récent. L’accès à la caméra sert uniquement à scanner les QR d’enrôlement. La confirmation facultative sur l’appareil (Face ID ou code) reste sur cet iPhone.',
       },
       comingSoon: {
         accessibilityLabel: 'À venir dans Ezkey Mobile',

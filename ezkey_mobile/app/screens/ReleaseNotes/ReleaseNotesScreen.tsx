@@ -6,7 +6,7 @@
  */
 
 import React from 'react';
-import {Linking, ScrollView, Text, TouchableOpacity, View} from 'react-native';
+import {Linking, Platform, ScrollView, Text, TouchableOpacity, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useTranslation} from 'react-i18next';
 import {borderRadius, spacing, typography} from '../../config/theme';
@@ -15,7 +15,8 @@ import {createThemedStyles} from '../../theme';
 const releaseNoteKeyOrder = ['includedItem1', 'includedItem2', 'includedItem3'] as const;
 
 /**
- * Presents the current release notes for the official Android app line.
+ * Presents the current release notes for the official Android and iOS app lines. Title, intro and
+ * requirements have an iPhone wording (`*_ios` keys, i18next context); the rest is shared.
  *
  * @since 2025
  */
@@ -23,6 +24,7 @@ export const ReleaseNotesScreen: React.FC = () => {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const {t} = useTranslation();
+  const platformContext = Platform.OS === 'ios' ? 'ios' : undefined;
 
   const openSite = () => {
     Linking.openURL('https://ezkey.org').catch(() => {});
@@ -35,8 +37,8 @@ export const ReleaseNotesScreen: React.FC = () => {
       accessibilityLabel={t('releaseNotes.accessibilityLabel')}>
       <View style={styles.heroCard}>
         <Text style={styles.eyebrow}>{t('releaseNotes.eyebrow')}</Text>
-        <Text style={styles.title}>{t('releaseNotes.title')}</Text>
-        <Text style={styles.intro}>{t('releaseNotes.intro')}</Text>
+        <Text style={styles.title}>{t('releaseNotes.title', {context: platformContext})}</Text>
+        <Text style={styles.intro}>{t('releaseNotes.intro', {context: platformContext})}</Text>
         <TouchableOpacity
           onPress={openSite}
           accessibilityRole="link"
@@ -58,7 +60,9 @@ export const ReleaseNotesScreen: React.FC = () => {
 
       <View style={styles.sectionCard}>
         <Text style={styles.sectionTitle}>{t('releaseNotes.requirementsTitle')}</Text>
-        <Text style={styles.sectionBody}>{t('releaseNotes.requirementsBody')}</Text>
+        <Text style={styles.sectionBody}>
+          {t('releaseNotes.requirementsBody', {context: platformContext})}
+        </Text>
       </View>
     </ScrollView>
   );

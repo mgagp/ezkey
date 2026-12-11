@@ -34,10 +34,12 @@ jest.mock('react-i18next', () => {
   return {
     useTranslation: () => ({
       t: (key, options) => {
-        const template =
-          getValue(key, resources.en.translation) ??
-          getValue(key, resources.en) ??
-          key;
+        const lookup = path =>
+          getValue(path, resources.en.translation) ?? getValue(path, resources.en);
+        // i18next context: `title` with {context: 'ios'} resolves `title_ios`, then falls back to `title`.
+        const contextual =
+          options?.context != null ? lookup(`${key}_${options.context}`) : undefined;
+        const template = contextual ?? lookup(key) ?? key;
 
         return typeof template === 'string' ? interpolate(template, options) : key;
       },

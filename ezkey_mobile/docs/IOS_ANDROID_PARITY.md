@@ -2,13 +2,13 @@
 
 Status of the iOS rebuild (issue #152, ADR-MOB-0005) against the Android reference app, area by
 area. Written for phase 7 (`plans/mobile_ios_phase_7_auth_flow_parity_and_hardening.plan.md`),
-recorded 2026-11-03, last synced 2026-12-09 (see *Sync with Android*). Parity is judged on **trust boundaries** (keys, secrets, signatures, wipe),
+recorded 2026-11-03, last synced 2026-12-10 (see *Sync with Android*). Parity is judged on **trust boundaries** (keys, secrets, signatures, wipe),
 not on screens: all TypeScript (screens, flows, protocol, signed-payload checks) is shared, so
 behavior differs only where the native layer or the OS differs.
 
 ## Sync with Android
 
-**iOS synced through:** `66712692c` (main, 2026-12-09; sync PR for #152, previous sync `79f6b422e`)
+**iOS synced through:** `18cc6e70d` (main, 2026-12-10; sync PR for #152, previous sync `66712692c`)
 
 Android is the reference: features land there first, and iOS catches up in a periodic sync. The line
 above is the last `main` commit an iOS sync reviewed; a sync PR moves it to the `main` commit its
@@ -47,7 +47,7 @@ and #1731 change only Android Gradle files (`versionCode`, `compileSdk`, `androi
 LocalAuthentication), #1719 is Android documentation. Checked on `66712692c`: `yarn lint`, `typecheck`,
 `test` (531), `ios:test` (XCTest), and a signed Release archive exported with `ios-testflight-upload.sh
 --dry-run` (not uploaded). Runtime on simulators for this range is the #1736 evidence of 2026-12-08
-(iPhone 18 Pro and SE size, approve and deny); this sync did not rerun the Maestro flows.
+(iPhone 18 Pro and SE size, approve and deny); this sync did not rerun the Maestro flows. 2026-12-10, `66712692c` → `18cc6e70d` (13 mobile commits: Android floor 37 and bundled Conscrypt deleted #1756, dead floor branches and the in-app language fallback removed #1761, paste the enrollment code in release builds #1781, `versionCode` 9 and 10, a lockfile-only dependency bump). Its `⚠` commits need nothing on iOS: #1739 and #1759 change only `versionCode` in `build.gradle`, #1758 is Kotlin comments and documentation, and #1756 is the Android floor and the removal of Conscrypt, which iOS never bundled (CryptoKit verifies Ed25519); its shared TypeScript is the Android floor constant, two Android-only messages and the license snapshot. #1761 touched two Swift comments (`EzkeyCryptoModule`, `EzkeyLocaleModule`) and the shared language code, covered by `yarn ios:test` and Jest. Found on iOS and fixed in the sync: the *What's new* screen (Settings → What's new) is shared and read "Ezkey Mobile for Android" and "Android 17 or later" on an iPhone; it now has an iPhone wording (`*_ios` keys, i18next context, EN and FR; the iOS version follows the deployment target, 15.5). Checked on `18cc6e70d`: `yarn lint` (0 errors), `typecheck`, `test` (545), `ios:lint`, `ios:test` (XCTest), and a signed Release archive exported with `ios-testflight-upload.sh --dry-run` (not uploaded) whose `.ipa` passes `ios-ipa-crypto-inventory.sh`. Runtime on an iPhone 18 Pro Max simulator (iOS 27.0), Release build of the branch: Settings → What's new shows the iPhone wording in English and in French, and Maestro `enrollment_paste_code_release.yaml` passes (paste field visible in Release, the F2a bypass field absent, a malformed code rejected with *Invalid enrollment code*, no bind). Not run in this sync: the paste happy path with a real Admin UI code, which consumes a code and belongs to the real-iPhone walk (step 6); the other Maestro flows.
 
 Legend: **=** same behavior · **≈** equivalent by a different mechanism (reason given) · **—** not
 applicable on this platform · **≠** accepted, intentional difference · **open** not proven yet.
@@ -79,6 +79,8 @@ applicable on this platform · **≠** accepted, intentional difference · **ope
 | Area | Android | iOS | Status | Note |
 |------|---------|-----|--------|------|
 | QR enrollment capture | VisionCamera + ML Kit | VisionCamera + AVFoundation object output; `NSCameraUsageDescription` restored 2026-11-06 (lost in the rebuild, iOS ends an app that requests the camera without it) | **≈** / **open** on device | The simulator has no camera; F2a bypass for tests |
+| What's new screen (Settings) | `releaseNotes.*`, Android wording ("Ezkey Mobile for Android", "Android 17 or later") | iPhone wording through the same keys with the `ios` i18next context (`title_ios`, `intro_ios`, `requirementsBody_ios`); "iOS 15.5 or later" must follow `IPHONEOS_DEPLOYMENT_TARGET` | **=** | Found 2026-12-10: the screen is shared and said Android on iPhone. Jest `ReleaseNotesScreen` (both platforms) and `releaseNotesContext` (the real i18next library on the real resources) |
+| Paste the enrollment code (#1185, #1781) | Shared TypeScript: "Can't scan?" field on the scan stage, release builds | Same screen; system paste only, no clipboard library | **=** | Jest `EnrollmentWizardScreen`, `useEnrollmentWizard`; Maestro `enrollment_paste_code_release.yaml` on an iPhone simulator, 2026-12-10 (field visible in Release, malformed code rejected, no bind); the happy path with a real code is the device walk |
 | No-telemetry guard | CI: no `datatransport` in the APK (#1147, #1150) | CI: no telemetry pod, privacy manifests declare no tracking or collection (`ios-privacy-check.sh`) | **≈** | iOS does not link ML Kit |
 | App language (#1157) | Settings → App languages (Android 13+), `LocaleManager` | Settings → Ezkey → Language, `AppleLanguages` in the app's own defaults; declared in `CFBundleLocalizations` | **≈** | XCTest `EzkeyLocaleModuleTests`, Maestro `ios_language.yaml`, `ios_language_system_settings.yaml`. iOS relaunches the app after a change in Settings, hides the row on a phone with one language, and treats the phone's first language as no choice (the app then shows System default). Permission prompts (`fr.lproj/InfoPlist.strings`) follow an in-app change at the next launch. Time format seen on the simulator with a fr-CA phone: `09:02` (Android: `09 h 02`) |
 | Screenshots on Approve / Deny (#1154) | Blocked (`FLAG_SECURE`) | **Not blocked**: iOS has no public API for this | **≠** | Accepted as intentional with Marc, 2026-11-06: the request is short-lived and the key signature carries the guarantee. The known workaround (a secure text field layer) relies on undocumented behavior: judged too fragile for now, so not a final decision on it |
