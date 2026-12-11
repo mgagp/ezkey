@@ -1864,25 +1864,6 @@ export type AuthAttemptWaitResponseDtoStatusEnum = typeof AuthAttemptWaitRespons
 /**
  * 
  * @export
- * @interface BatchCreationResponse
- */
-export interface BatchCreationResponse {
-    /**
-     * 
-     * @type {number}
-     * @memberof BatchCreationResponse
-     */
-    batchesCreated?: number;
-    /**
-     * 
-     * @type {string}
-     * @memberof BatchCreationResponse
-     */
-    message?: string;
-}
-/**
- * 
- * @export
  * @interface BatchResumeResponse
  */
 export interface BatchResumeResponse {
@@ -3628,7 +3609,8 @@ export const IntegrityAsyncJobResponseBusyHolderEnum = {
     Nightly: 'NIGHTLY',
     ReportGet: 'REPORT_GET',
     SealArchive: 'SEAL_ARCHIVE',
-    OperatorJob: 'OPERATOR_JOB'
+    OperatorJob: 'OPERATOR_JOB',
+    Reencryption: 'REENCRYPTION'
 } as const;
 export type IntegrityAsyncJobResponseBusyHolderEnum = typeof IntegrityAsyncJobResponseBusyHolderEnum[keyof typeof IntegrityAsyncJobResponseBusyHolderEnum];
 
@@ -4415,6 +4397,25 @@ export interface QrDeliveryResponseDto {
 /**
  * 
  * @export
+ * @interface ReencryptionAcceptedResponse
+ */
+export interface ReencryptionAcceptedResponse {
+    /**
+     * 
+     * @type {number}
+     * @memberof ReencryptionAcceptedResponse
+     */
+    keyId?: number;
+    /**
+     * 
+     * @type {string}
+     * @memberof ReencryptionAcceptedResponse
+     */
+    message?: string;
+}
+/**
+ * 
+ * @export
  * @interface ReencryptionBatchResponse
  */
 export interface ReencryptionBatchResponse {
@@ -4520,62 +4521,6 @@ export interface ReencryptionBatchResponse {
      * @memberof ReencryptionBatchResponse
      */
     shardCount?: number;
-}
-/**
- * 
- * @export
- * @interface ReencryptionKeyResponse
- */
-export interface ReencryptionKeyResponse {
-    /**
-     * 
-     * @type {number}
-     * @memberof ReencryptionKeyResponse
-     */
-    keyId?: number;
-    /**
-     * 
-     * @type {number}
-     * @memberof ReencryptionKeyResponse
-     */
-    batchesEnqueued?: number;
-    /**
-     * 
-     * @type {Array<number>}
-     * @memberof ReencryptionKeyResponse
-     */
-    batchIds?: Array<number>;
-    /**
-     * 
-     * @type {string}
-     * @memberof ReencryptionKeyResponse
-     */
-    message?: string;
-}
-/**
- * 
- * @export
- * @interface ReencryptionTriggerResponse
- */
-export interface ReencryptionTriggerResponse {
-    /**
-     * 
-     * @type {number}
-     * @memberof ReencryptionTriggerResponse
-     */
-    batchesEnqueued?: number;
-    /**
-     * 
-     * @type {Array<number>}
-     * @memberof ReencryptionTriggerResponse
-     */
-    batchIds?: Array<number>;
-    /**
-     * 
-     * @type {string}
-     * @memberof ReencryptionTriggerResponse
-     */
-    message?: string;
 }
 /**
  * 
