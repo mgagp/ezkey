@@ -3,7 +3,7 @@
 --
 -- Mutates `reason` (HMAC canonical field 15) and leaves `entry_hmac` unchanged.
 -- Avoids mutating `event_details` JSON used by KEY_* GIN indexes.
--- POST /api/v1/audit-logs/integrity-validation/run (raiseAlert=true) can then raise
+-- An async RUN_VALIDATION job (POST /api/v1/audit-logs/integrity/jobs, raiseAlert=true) can then raise
 -- a real OPEN AUDIT_INTEGRITY_RUPTURE. Do not use seed-alerts-ui-review for reconcile.
 
 UPDATE ezkey_audit_log

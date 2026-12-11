@@ -19,6 +19,8 @@ import io.restassured.response.Response;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import org.ezkey.tests.security.AbstractSecurityTest;
 import org.ezkey.tests.tags.TestTags;
 import org.ezkey.tests.util.DatabaseHelper;
@@ -323,12 +325,6 @@ public class AuditIntegrityElectiveTest extends AbstractSecurityTest {
   // -----------------------------------------------------------------------
 
   /**
-   * Bounded Instant window for synchronous report GETs (exactly default max-seal-window-days=8 →
-   * 193 h Instant span).
-   *
-   * @return {@code [from, to)} as ISO-8601 UTC strings
-   */
-  /**
    * Starts an async VERIFY job, polls it to a terminal state, and returns the job report response.
    * A busy slot (409) skips the test: another heavy action holds the single slot.
    */
@@ -337,7 +333,7 @@ public class AuditIntegrityElectiveTest extends AbstractSecurityTest {
         given()
             .header("Authorization", "Bearer " + adminToken)
             .contentType("application/json")
-            .body(java.util.Map.of("type", type, "from", from, "to", to, "raiseAlert", false))
+            .body(Map.of("type", type, "from", from, "to", to, "raiseAlert", false))
             .when()
             .post("/audit-logs/integrity/jobs")
             .then()
@@ -349,7 +345,7 @@ public class AuditIntegrityElectiveTest extends AbstractSecurityTest {
     String jobId = start.jsonPath().getString("jobId");
 
     String jobStatus = "RUNNING";
-    long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(120);
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(120);
     while ("RUNNING".equals(jobStatus) && System.nanoTime() < deadline) {
       jobStatus =
           given()
@@ -382,6 +378,11 @@ public class AuditIntegrityElectiveTest extends AbstractSecurityTest {
         .response();
   }
 
+  /**
+   * Bounded Instant window for the async VERIFY jobs (8 days → 193 h Instant span).
+   *
+   * @return {@code [from, to)} as ISO-8601 UTC strings
+   */
   private static String[] reportWindowBounds() {
     OffsetDateTime to = OffsetDateTime.now(ZoneOffset.UTC);
     OffsetDateTime from = to.minusHours(193);

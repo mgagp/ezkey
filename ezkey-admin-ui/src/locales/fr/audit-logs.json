@@ -327,11 +327,10 @@
       "hydrateChainError": "Impossible de charger le résultat de vérification de la chaîne.",
       "hydrateEntryError": "Impossible de charger le résultat de vérification HMAC des entrées.",
       "hydrateBusyHint": "La vérification d'intégrité est occupée. Patientez un instant, puis utilisez « Recharger le rapport ». Le rapport détaillé apparaîtra une fois chargé.",
-      "verifyWindowOverCap": "La vérification est limitée à {{maxSyncDays}} jours pour que son rapport détaillé puisse s'afficher. Choisissez une période de {{maxSyncDays}} jours ou moins.",
       "verifyAsyncWindowOverCap": "La vérification asynchrone est limitée à {{maxWindowDays}} jours. Choisissez une période plus courte, ou découpez la fenêtre.",
       "validationWindowOverCap": "La validation est limitée à {{maxWindowDays}} jours. Choisissez une période de {{maxWindowDays}} jours ou moins.",
-      "validationSyncWindowOverCap": "La validation synchrone est limitée à {{maxSyncDays}} jours. Choisissez une période plus courte, ou utilisez un job asynchrone.",
-      "reloadReport": "Recharger le rapport"
+      "reloadReport": "Recharger le rapport",
+      "hydrateNotKeptHint": "Le rapport détaillé de cette vérification n'a pas été conservé. Lancez une nouvelle vérification pour l'afficher."
     },
     "microDashboard": {
       "verdict": {

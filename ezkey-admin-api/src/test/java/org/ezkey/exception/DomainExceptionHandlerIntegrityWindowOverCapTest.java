@@ -33,9 +33,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 class DomainExceptionHandlerIntegrityWindowOverCapTest {
 
   @Test
-  @DisplayName(
-      "aseal-archive (sync) over-cap maps to 400 with maxWindowDays, capKind=ASYNC, no"
-          + " asyncAlternative")
+  @DisplayName("async over-cap maps to 400 with maxWindowDays, capKind=ASYNC, no asyncAlternative")
   void asyncOverCapMapsTo400WithMaxWindowDaysAndCapKindAsync() {
     DomainExceptionHandler handler = new DomainExceptionHandler();
     MockHttpServletRequest request = new MockHttpServletRequest();

@@ -26,6 +26,7 @@ import {
 } from '@/lib/date-range-presets';
 import {
   isIntegrityReportHydrationBusyError,
+  isIntegrityReportNotKeptError,
   type IntegrityReportCapInfo,
   isIntegrityReportScopeOverCap,
   isIntegrityWindowOverCapError,
@@ -546,6 +547,7 @@ function IntegrityPanel({
     null,
   );
   const [hydrationFailedBusy, setHydrationFailedBusy] = useState(false);
+  const [hydrationNotKept, setHydrationNotKept] = useState(false);
   const [chainReportCap, setChainReportCap] = useState<IntegrityReportCapInfo | null>(null);
   const [entryReportCap, setEntryReportCap] = useState<IntegrityReportCapInfo | null>(null);
 
@@ -577,6 +579,12 @@ function IntegrityPanel({
       const busy = isIntegrityReportHydrationBusyError(error);
       setHydrationFailedKind(kind);
       setHydrationFailedBusy(busy);
+      // Report not kept (404): terminal inline hint, no toast, no Reload.
+      if (isIntegrityReportNotKeptError(error)) {
+        setHydrationNotKept(true);
+        return;
+      }
+      setHydrationNotKept(false);
       // Busy: inline warning only (no red error toast / retry storm).
       if (busy) {
         return;
@@ -1462,12 +1470,15 @@ function IntegrityPanel({
           role="alert"
         >
           <span className="min-w-0 flex-1">
-            {hydrationFailedBusy
+            {hydrationNotKept
+              ? t('integrity.asyncJob.hydrateNotKeptHint')
+              : hydrationFailedBusy
               ? t('integrity.asyncJob.hydrateBusyHint')
               : hydrationFailedKind === 'chain'
                 ? t('integrity.asyncJob.hydrateChainError')
                 : t('integrity.asyncJob.hydrateEntryError')}
           </span>
+          {!hydrationNotKept && (
           <Button
             type="button"
             size="sm"
@@ -1482,6 +1493,7 @@ function IntegrityPanel({
           >
             {t('integrity.asyncJob.reloadReport')}
           </Button>
+          )}
         </div>
       )}
 

@@ -31,6 +31,7 @@ describe('integrityExclusiveDateRangeToApiParams', () => {
     );
     expect(hours).toBe(193);
     expect(hours).toBeLessThanOrEqual(INTEGRITY_REPORT_MAX_WINDOW_HOURS);
+    expect(hours).toBeLessThanOrEqual(193);
     const { createdAfter, createdBefore } = integrityExclusiveDateRangeToApiParams(
       '2026-10-25',
       '2026-11-01',

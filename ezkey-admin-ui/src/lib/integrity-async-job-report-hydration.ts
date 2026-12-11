@@ -66,6 +66,17 @@ export function isIntegrityReportHydrationBusyError(error: unknown): boolean {
 }
 
 /**
+ * True when the job report GET answered 404: the job finished before reports were kept, or its
+ * report is gone. Terminal: reloading cannot succeed, only a new verification can.
+ *
+ * @param error unknown error from the report GET
+ * @returns whether the report is definitively unavailable
+ */
+export function isIntegrityReportNotKeptError(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
+}
+
+/**
  * True when the API refused a window that exceeds the shared Integrity hour cap (HTTP 400).
  * Matches {@link INTEGRITY_WINDOW_OVER_CAP_TYPE} only (not free-text detail).
  *
