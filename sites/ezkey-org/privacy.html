@@ -224,7 +224,7 @@
     </div>
 
     <article>
-        <div class="doc-meta">Last updated: December 8, 2026</div>
+        <div class="doc-meta">Last updated: December 10, 2026</div>
 
         <div class="hero-title">
             <div class="label">Legal</div>
@@ -245,8 +245,10 @@
         <h2>1. Who we are</h2>
         <p>
             Ezkey is an independent software project led by Marc Gagnon (Pincourt, Qu&eacute;bec,
-            Canada). It produces the <strong>Ezkey Android mobile app</strong> (currently in
-            <strong>internal testing</strong> — not listed on Google Play or other app stores),
+            Canada). It produces the <strong>Ezkey Android mobile app</strong> and the
+            <strong>Ezkey Authenticator iOS app</strong> (both currently in <strong>testing</strong>:
+            internal testing for Android, beta testing through Apple&rsquo;s TestFlight for iOS;
+            neither is listed on Google Play, the App Store or any other public app store),
             the <strong>ezkey.org</strong> website, and an optional <strong>alpha community
             instance</strong> at <strong>ezkey.online</strong>. The project is in active
             development and remains <strong>alpha</strong>.
@@ -319,7 +321,8 @@
         <p>The Ezkey app stores the following data locally on your device only:</p>
         <ul>
             <li><strong>Cryptographic key pairs</strong> &mdash; Generated on enrollment and stored
-                in the Android Keystore (hardware-backed when available). Never transmitted off
+                in the Android Keystore on Android, or in the iOS Keychain backed by the Secure Enclave
+                on iPhone (hardware-backed when available). Never transmitted off
                 your device; used only to sign authentication challenges.</li>
             <li><strong>Enrollment metadata</strong> &mdash; The name and URL of each organization
                 you have enrolled with, and the enrollment display name assigned by your
@@ -378,7 +381,8 @@
         <p>No analytics, crash reports, telemetry, or advertising data is transmitted by the app
             to the Ezkey project.</p>
 
-        <h2>6. Android permissions</h2>
+        <h2>6. Permissions</h2>
+        <h3>Android</h3>
         <table class="perms">
             <thead>
                 <tr>
@@ -413,6 +417,42 @@
             </tbody>
         </table>
 
+        <h3>iOS</h3>
+        <table class="perms">
+            <thead>
+                <tr>
+                    <th>Permission</th>
+                    <th>Why it is requested</th>
+                    <th>Data retained?</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>Camera</strong></td>
+                    <td>To scan the QR code displayed during enrollment. iOS asks for your permission
+                        the first time. Frames are processed on-device and immediately discarded; no
+                        image is stored or transmitted.</td>
+                    <td>No</td>
+                </tr>
+                <tr>
+                    <td><strong>Face ID</strong>
+                        <br><em>(optional local confirmation)</em></td>
+                    <td>The app may ask for Face ID, or the device passcode, before approving or
+                        denying a request, and before lowering the local confirmation setting.
+                        Biometric templates and the passcode remain managed by iOS and are not sent
+                        to Ezkey. This confirmation is enforced by the app flow; the backend
+                        receives no cryptographic proof that it occurred or was bound to the response
+                        signature.</td>
+                    <td>No</td>
+                </tr>
+            </tbody>
+        </table>
+        <p>
+            iOS does not ask for a separate permission to use the network; the app communicates
+            only with your organization&rsquo;s self-hosted backend (see section 5). The app does
+            not request access to contacts, photos, location or tracking.
+        </p>
+
         <h2>7. Third-party SDKs and services</h2>
         <p>
             The Ezkey app does not integrate any SDK that collects user data, including but not
@@ -426,11 +466,20 @@
             <li>React Native &mdash; UI framework</li>
             <li>react-native-vision-camera &mdash; camera access for QR scanning</li>
             <li>react-native-keychain &mdash; secure credential storage</li>
-            <li>MLKit Barcode Scanning (on-device) &mdash; QR decoding without network calls</li>
+            <li>MLKit Barcode Scanning (Android, on-device) &mdash; QR decoding without network calls; on iOS the QR code is decoded on-device by Apple&rsquo;s AVFoundation camera framework</li>
             <li>axios &mdash; HTTP client used exclusively to communicate with your organization&rsquo;s self-hosted backend; transmits no data to third parties</li>
             <li>AsyncStorage &mdash; on-device persistent storage used for enrollment metadata; data never leaves the device</li>
         </ul>
         <p>None of these libraries transmit data to their authors or any third party.</p>
+        <p>
+            <strong>Apple TestFlight (iOS beta).</strong> The iOS app is distributed to invited
+            testers through Apple&rsquo;s TestFlight service. Apple operates TestFlight and
+            processes testers&rsquo; Apple ID and device information under
+            <a href="https://www.apple.com/legal/privacy/" rel="noopener noreferrer">Apple&rsquo;s privacy policy</a>.
+            The project sees the email address used for each invitation and may receive crash
+            reports or feedback that Apple makes available through TestFlight. The app itself sends
+            no analytics or crash reports to the project (see section 5).
+        </p>
 
         <h2>8. The ezkey.org website</h2>
         <p>
@@ -457,6 +506,13 @@
             You can delete all data stored by the app at any time by uninstalling it from your
             device. Android&rsquo;s &ldquo;Clear data&rdquo; function in App Settings achieves
             the same result without uninstalling.
+        </p>
+        <p>
+            On iPhone, deleting the app does not by itself erase the Keychain items it created.
+            Before deleting the app, open Settings &rarr; Danger Zone &rarr; Clear all enrollment
+            data in the app. If you already deleted it, enrollment keys left by the earlier
+            install are removed the next time the app starts, and remaining secret items cannot be
+            read by the app until you use Clear all enrollment data.
         </p>
 
         <h3>Data on a self-hosted organization backend</h3>
@@ -509,6 +565,12 @@
             Android Keystore path used for the device&rsquo;s private signing key; the app does not
             currently rely on one StrongBox-backed private key to decrypt every other local secret.
         </p>
+        <p>
+            On iPhone, the signing key of each enrollment is kept in the Keychain and, on a physical
+            device, is held by the Secure Enclave. Long-lived secrets such as the proof token are
+            stored as individual Keychain items that are available only after the first unlock of
+            this device, stay on this device, and are not synchronized through iCloud.
+        </p>
 
         <h2>12. Changes to this policy</h2>
         <p>
@@ -524,6 +586,12 @@
                 </tr>
             </thead>
             <tbody>
+                <tr>
+                    <td>December 10, 2026</td>
+                    <td>iOS app added (Ezkey Authenticator, beta through Apple TestFlight): iOS
+                        permissions, Keychain and Secure Enclave storage, TestFlight, and removal of
+                        data on iPhone.</td>
+                </tr>
                 <tr>
                     <td>December 8, 2026</td>
                     <td>Authentication protocol update: the code typed on the device is sent to the
