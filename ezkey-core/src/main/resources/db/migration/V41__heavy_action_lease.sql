@@ -1,5 +1,5 @@
 -- ============================================================================
--- Ezkey Migration V39: Heavy-action lease (cross-replica single slot, #790)
+-- Ezkey Migration V41: Heavy-action lease (cross-replica single slot, #790)
 -- ============================================================================
 -- Description: One row at most. Whoever holds it runs a heavy operator action
 --              (Integrity nightly, report GETs, seal-archive pre-verify,

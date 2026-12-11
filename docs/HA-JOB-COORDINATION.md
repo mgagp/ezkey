@@ -79,7 +79,7 @@ nightly Integrity validation and scheduled re-encryption batch creation also nee
 replicas: product principle *Heavy actions are asynchronous and exclusive*
 ([`product-intent.md`](../product-docs/global/product-intent.md), umbrella #789).
 
-- **Store:** one-row table `ezkey_heavy_action_lease` (Flyway V39), read and written by
+- **Store:** one-row table `ezkey_heavy_action_lease` (Flyway V41), read and written by
   `HeavyActionLeaseStore` behind `IntegrityHeavyCryptoGate`. Acquisition is
   `INSERT … ON CONFLICT (slot_key) DO NOTHING` in a short transaction of its own (ADR-0020), so the
   first replica wins and the others get **409** `integrity-async-job-busy` with the holder read from

@@ -22,7 +22,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Reads and writes the one-row {@code ezkey_heavy_action_lease} table (Flyway V39).
+ * Reads and writes the one-row {@code ezkey_heavy_action_lease} table (Flyway V41).
  *
  * <p>Every write runs in a short transaction of its own ({@code REQUIRES_NEW}) so the lease is
  * visible to the other replicas at once and never rolls back with a caller's transaction. The

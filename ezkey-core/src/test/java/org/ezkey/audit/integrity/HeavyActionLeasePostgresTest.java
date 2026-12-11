@@ -43,7 +43,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Cross-replica exclusion for heavy actions (#790), on a real PostgreSQL with the V39 migration.
+ * Cross-replica exclusion for heavy actions (#790), on a real PostgreSQL with the V41 migration.
  *
  * <p>Each {@link IntegrityHeavyCryptoGate} stands for one Admin API replica: its process-local
  * state is separate, only the lease table is shared.
@@ -73,7 +73,7 @@ class HeavyActionLeasePostgresTest {
   private void createLeaseTable() {
     ResourceDatabasePopulator populator =
         new ResourceDatabasePopulator(
-            new ClassPathResource("db/migration/V39__heavy_action_lease.sql"));
+            new ClassPathResource("db/migration/V41__heavy_action_lease.sql"));
     populator.setSqlScriptEncoding(StandardCharsets.UTF_8.name());
     populator.execute(jdbc.getDataSource());
   }
