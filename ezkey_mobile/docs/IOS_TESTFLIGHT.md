@@ -76,6 +76,32 @@ App Store Connect > Ezkey Authenticator > TestFlight: add the build to the exter
 **What to Test**, and submit for Beta App Review when asked. Promotion to testers stays a human
 action, as on Play.
 
+## Upload history
+
+Times are Eastern. The build number is the UTC timestamp of the archive. A real upload leaves no local
+`.ipa`, so the encryption inventory is run on the `--dry-run` export of the same commit just before it.
+
+| Build | Uploaded | From `main` | What it is | State (as of 2026-12-10 20:57) |
+|-------|----------|-------------|------------|--------------------------------|
+| `202612021411` | 2026-12-02 09:14 | before the code-selected pull (#1651) | First TestFlight build (#1640), made while the plist still carried the export-compliance key | **Expired** by the owner on 2026-12-10; never given to a tester |
+| `202612091906` | 2026-12-09 14:30 | `cca4405c9` | First build with the code-selected pull; no export-compliance key (#1740). Its dry-run twin `…1904` passed the inventory | Ready to submit. **Not for testers**: it predates #1781 (paste the enrollment code) and the iPhone wording of *What's new* (#1798), so an examiner or tester could not enroll on one device and would read "Android". To expire once `202612110152` is ready |
+| `202612110152` | 2026-12-10 20:56 | `88e6891d9` (#1798 merged; also holds #1796, docs and a Gradle comment) | Build for the first external tester. Dry-run `202612110150` on the same commit: lint, typecheck, 545 tests, `ios:lint`, signed export and inventory all passed | Processing at Apple. Encryption answer, *What to Test*, group and Beta App Review still to do (owner) |
+
+Order that worked on 2026-12-10: sync PR merged → worktree on `origin/main`, clean tree →
+`yarn install --immutable`, `pod install` → `yarn lint`, `typecheck`, `test`, `ios:lint` → `--dry-run` →
+`ios-ipa-crypto-inventory.sh` on its `.ipa` → real upload on the owner's go.
+
+Before submitting a build to **Beta App Review**:
+
+- The privacy URL in *Test Information* must describe the iOS app (the policy of 2026-12-08 covered only
+  Android; see #1797), and the page must be deployed, not only merged.
+- The notes for the reviewer need an enrollment code that is still valid at review time (a pending
+  invitation lasts 7 days unless `expiresAt` says otherwise, `docs/ENDPOINT.md`), and it must not be the
+  tester's: a code enrolls once.
+- Groups: **internal** groups hold App Store Connect users (account access), **external** groups hold
+  testers by email. The owner's decision of 2026-12-02 is external, by email.
+- The *Distribution* page of the app is the public App Store listing; TestFlight does not use it.
+
 **Automation direction:** a CI workflow (App Store Connect API key, fastlane or `xcrun altool`) can
 follow the Android pipeline idea
 [`I-2026-11-24-mobile-android-release-pipeline`](../../product-docs/global/backlog/ideas/I-2026-11-24-mobile-android-release-pipeline.md)
