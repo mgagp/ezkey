@@ -458,6 +458,78 @@ public class TenantCrossIsolationSecurityTest extends AbstractSecurityTest {
     assertThat(verifyResponse.getStatusCode()).isEqualTo(200);
   }
 
+  @Test
+  @Order(27)
+  @DisplayName("T22: a foreign revoked enrollment and an unknown ID share the same 404 (#1788)")
+  void reenrollDoesNotExposeForeignRevokedEnrollment() {
+    configureForAdminApi(dockerStackConfig);
+    revokeFixture(enrollmentBId, tenantAdminBToken);
+
+    int missingId = Integer.MAX_VALUE;
+    Response foreign = reenrollFixture(enrollmentBId, tenantAdminAToken);
+    Response missing = reenrollFixture(missingId, tenantAdminAToken);
+    assertThat(foreign.statusCode()).isEqualTo(404);
+    assertThat(missing.statusCode()).isEqualTo(404);
+    assertThat(foreign.jsonPath().getString("type")).endsWith("/resource-not-found");
+    assertThat(
+            foreign
+                .asString()
+                .replace("/" + enrollmentBId + "/reenroll", "/ID/reenroll")
+                .replace("id " + enrollmentBId + " not found", "id ID not found"))
+        .isEqualTo(
+            missing
+                .asString()
+                .replace("/" + missingId + "/reenroll", "/ID/reenroll")
+                .replace("id " + missingId + " not found", "id ID not found"));
+    assertThat(
+            databaseHelper.executeQuerySingleValue(
+                "SELECT COUNT(*) FROM ezkey_enrollment WHERE replaces_enrollment_id = "
+                    + enrollmentBId))
+        .isEqualTo("0");
+    assertThat(
+            databaseHelper.executeQuerySingleValue(
+                "SELECT COUNT(*) FROM ezkey_audit_log"
+                    + " WHERE event_action = 'enrollment_reenroll_failed' AND enrollment_id = "
+                    + enrollmentBId))
+        .isEqualTo("0");
+  }
+
+  @Test
+  @Order(28)
+  @DisplayName("T23: a revoked system enrollment cannot be re-enrolled (#1788)")
+  void reenrollRefusesRevokedSystemEnrollment() {
+    configureForAdminApi(dockerStackConfig);
+    int systemEnrollmentId =
+        Integer.parseInt(
+            databaseHelper.executeQuerySingleValue(
+                "SELECT enrollment_id FROM ezkey_admin WHERE username = 'admin-b-"
+                    + uniqueSuffix
+                    + "'"));
+    revokeFixture(systemEnrollmentId, globalAdminToken);
+
+    Response response = reenrollFixture(systemEnrollmentId, globalAdminToken);
+    assertThat(response.statusCode()).isEqualTo(403);
+    assertThat(response.jsonPath().getString("type"))
+        .endsWith("/enrollment/system-integration-create-not-allowed");
+  }
+
+  private static void revokeFixture(int enrollmentId, String token) {
+    given()
+        .header("Authorization", "Bearer " + token)
+        .queryParam("reason", "Revoke a disposable re-enrollment test fixture")
+        .post("/enrollments/" + enrollmentId + "/revoke")
+        .then()
+        .statusCode(204);
+  }
+
+  private static Response reenrollFixture(int enrollmentId, String token) {
+    return given()
+        .contentType(ContentType.JSON)
+        .header("Authorization", "Bearer " + token)
+        .body(Map.of("name", "Replacement test fixture", "reason", "Replace a test device"))
+        .post("/enrollments/" + enrollmentId + "/reenroll");
+  }
+
   /**
    * Validates that TenantAdmin cannot delete enrollments belonging to other tenants.
    *

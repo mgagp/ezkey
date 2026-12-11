@@ -6,8 +6,8 @@ Canon: [`../../../templates/ui-walk-gate.template.md`](../../../templates/ui-wal
 
 - **ID:** `WALK-2026-12-10-reenroll-revoked-1788`
 - **Owner (intention):** Interface gate
-- **Walk executor:** mocked Admin API Playwright spec in this change; the Rootbeer Demo Device walk is separate
-- **Single walkable SHA / PR:** this change, #1788
+- **Walk executor:** Playwright with the mocked Admin API and a live Rootbeer HA run with Demo Device and Demo Login
+- **Single walkable SHA / PR:** `5c3220bbd`, PR #1789
 - **Created:** `2026-12-10`
 - **Surface(s):** Admin UI enrollment record (`/enrollments/{id}`) and the shared create dialog
 - **Issue:** [#1788](https://github.com/mgagp/ezkey/issues/1788)
@@ -53,4 +53,11 @@ Canon: [`../../../templates/ui-walk-gate.template.md`](../../../templates/ui-wal
 
 Kept: the After revocation card text, Name, User ID and contacts. Adapted: the integration is read-only and, when the list does not contain it, loaded by id so its operational state and system flag come from that integration; the invitation deadline is not carried; the reason sits before that optional deadline, both in the dialog footer with the actions so they stay on screen at 1280×900 and 1024×768. Hidden: "Fill demo", and reason presets are the re-enroll set only in this mode. A warning shows when another active enrollment already uses the same User ID (#1788).
 
-The mocked spec exercises the record card, the dialog, the request shape and the mocked error paths. Rows that need the phone (the reminder acted on a device) and a live stack (persistence of `replaces_enrollment_id`, Demo Login by User ID) stay for the Rootbeer walk (#1788).
+## Rootbeer results
+
+- The HA Clean Start built and started the services from `5c3220bbd`. The mocked Playwright walk passed in EN and FR on that SHA.
+- `EnrollmentRevocationSecurityTest` passed all three re-enrollment scenarios with zero skips. The source was revoked from CREATED, BOUND, and VERIFIED. The old bind token was refused before and after replacement. Concurrent replacement requests for one source returned one 201 and one 409. The audit points to the replacement and records the submitted reason.
+- The live browser run signed in as `admin.docker` through Demo Device. It created, bound and verified a test enrollment, revoked it, then used **Re-enroll** on the Admin UI record. The new record retained the User ID, displayed the source link and reminder, and had a different QR and proof token. The reason ending with a tab returned 400. The replacement bound and verified on Demo Device. The reminder disappeared, and the reason and source ID were present in the new record's audit event.
+- A dedicated Demo Login container used a test integration key and the same User ID. The pending request reached the replacement on Demo Device, approval succeeded, and Demo Login established the session. The test removed the dedicated container.
+- `TenantCrossIsolationSecurityTest` passed T22 and T23 with zero skips. A different tenant and an unknown source got the same 404 after normalizing the echoed request ID. No replacement or source-linked failure audit row was created. The revoked system enrollment returned 403.
+- Pixel Maestro and the on-device removal of the old enrollment are pending device availability (#1788).
