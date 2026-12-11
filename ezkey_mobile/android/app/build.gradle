@@ -155,7 +155,7 @@ android {
         // explorer before each official upload; bump when the Console already has this value.
         // Current Play floor / next upload: see MOBILE_PLAY_PUBLISHING.md § Upload history and
         // § Versioning policy (do not restamp a version-specific "Next Play upload" line here).
-        versionCode 10
+        versionCode 11
         versionName appVersionName
         def buildTimeUtc = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US)
         buildTimeUtc.setTimeZone(java.util.TimeZone.getTimeZone("UTC"))
