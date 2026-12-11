@@ -17,9 +17,14 @@ import static org.ezkey.tests.util.RestAssuredTestConfig.configureForAuthApi;
 
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.ezkey.tests.security.AbstractSecurityTest;
 import org.ezkey.tests.tags.TestTags;
 import org.ezkey.tests.util.CryptoApiClient.EcP256KeyPair;
@@ -863,5 +868,196 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
     } catch (IllegalStateException e) {
       Assumptions.assumeTrue(false, "Admin token not available: " + e.getMessage());
     }
+  }
+
+  @Test
+  @DisplayName(
+      "T19b: a VERIFIED enrollment revoked after a lost phone stays dead, and one double submit"
+          + " wins (#1788)")
+  public void revokeVerifiedThenReenroll_oldTokenStaysDeadAndOneDoubleSubmitWins()
+      throws Exception {
+    try {
+      configureForAdminApi(dockerStackConfig);
+      String adminToken = authTokenManager.getAdminToken();
+      int integrationId = testDataFactory.createIntegration();
+      String reason = "New phone after a loss";
+      CreatedEnrollmentContext created =
+          createCreatedEnrollment(integrationId, "Lost phone " + System.nanoTime());
+      int sourceId = created.enrollmentId();
+      String oldToken = created.enrollmentProofToken();
+      assertThat(oldToken).isNotBlank();
+
+      Response createdRow =
+          given()
+              .header("Authorization", "Bearer " + adminToken)
+              .when()
+              .get("/enrollments/" + sourceId)
+              .then()
+              .statusCode(200)
+              .extract()
+              .response();
+      Integer challengeCode = createdRow.jsonPath().getInt("enrollmentChallenge");
+      EcP256KeyPair deviceKeyPair = cryptoApiClient.generateKeyPair();
+      configureForAuthApi(dockerStackConfig);
+      Map<String, Object> bindRequest = new HashMap<>();
+      bindRequest.put("enrollmentProofToken", oldToken);
+      String bindProofToken =
+          given()
+              .contentType(ContentType.JSON)
+              .body(bindRequest)
+              .when()
+              .post("/enrollments/bind")
+              .then()
+              .statusCode(200)
+              .extract()
+              .jsonPath()
+              .getString("enrollmentProofToken");
+      String verifyPayload =
+          org.ezkey.tests.util.EnrollmentVerifyDevicePayload.build(
+              bindProofToken, sourceId, challengeCode, deviceKeyPair.publicKey());
+      Map<String, Object> verifyRequest = new HashMap<>();
+      verifyRequest.put("enrollmentId", sourceId);
+      verifyRequest.put("challengeResponse", challengeCode);
+      verifyRequest.put("devicePublicKey", deviceKeyPair.publicKey());
+      verifyRequest.put(
+          "enrollmentProofTokenSigned",
+          cryptoApiClient.signData(verifyPayload, deviceKeyPair.privateKey()));
+      configureForAuthApi(dockerStackConfig);
+      given()
+          .contentType(ContentType.JSON)
+          .body(verifyRequest)
+          .when()
+          .post("/enrollments/verify")
+          .then()
+          .statusCode(200);
+
+      configureForAdminApi(dockerStackConfig);
+      given()
+          .header("Authorization", "Bearer " + adminToken)
+          .when()
+          .get("/enrollments/" + sourceId)
+          .then()
+          .statusCode(200)
+          .body("enrollmentStatus", org.hamcrest.Matchers.equalTo("VERIFIED"));
+      given()
+          .header("Authorization", "Bearer " + adminToken)
+          .queryParam("reason", REASON_MIN_10)
+          .when()
+          .post("/enrollments/" + sourceId + "/revoke")
+          .then()
+          .statusCode(204);
+
+      configureForAuthApi(dockerStackConfig);
+      Map<String, Object> oldBind = new HashMap<>();
+      oldBind.put("enrollmentProofToken", oldToken);
+      assertThat(
+              given()
+                  .contentType(ContentType.JSON)
+                  .body(oldBind)
+                  .when()
+                  .post("/enrollments/bind")
+                  .then()
+                  .extract()
+                  .statusCode())
+          .isEqualTo(400);
+
+      configureForAdminApi(dockerStackConfig);
+      String replacementName = "Lost phone replacement " + System.nanoTime();
+      ExecutorService pool = Executors.newFixedThreadPool(2);
+      List<Response> responses = new ArrayList<>();
+      try {
+        List<Future<Response>> futures = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+          futures.add(
+              pool.submit(() -> {
+                Map<String, Object> reenroll = new HashMap<>();
+                reenroll.put("name", replacementName);
+                reenroll.put("reason", reason);
+                return given()
+                    .contentType(ContentType.JSON)
+                    .header("Authorization", "Bearer " + adminToken)
+                    .body(reenroll)
+                    .when()
+                    .post("/enrollments/" + sourceId + "/reenroll")
+                    .then()
+                    .extract()
+                    .response();
+              }));
+        }
+        for (Future<Response> future : futures) {
+          responses.add(future.get(30, TimeUnit.SECONDS));
+        }
+      } finally {
+        pool.shutdownNow();
+      }
+      assertThat(responses.stream().map(Response::getStatusCode).toList())
+          .containsExactlyInAnyOrder(201, 409);
+      Response conflict =
+          responses.stream()
+              .filter(response -> response.getStatusCode() == 409)
+              .findFirst()
+              .orElseThrow();
+      assertThat(conflict.jsonPath().getString("type")).contains("reenroll-replacement-pending");
+      int newId =
+          responses.stream()
+              .filter(response -> response.getStatusCode() == 201)
+              .findFirst()
+              .orElseThrow()
+              .jsonPath()
+              .getInt("enrollmentId");
+
+      configureForAuthApi(dockerStackConfig);
+      assertThat(
+              given()
+                  .contentType(ContentType.JSON)
+                  .body(oldBind)
+                  .when()
+                  .post("/enrollments/bind")
+                  .then()
+                  .extract()
+                  .statusCode())
+          .isEqualTo(400);
+
+      configureForAdminApi(dockerStackConfig);
+      given()
+          .header("Authorization", "Bearer " + adminToken)
+          .when()
+          .get("/enrollments/" + newId)
+          .then()
+          .statusCode(200)
+          .body("enrollmentStatus", org.hamcrest.Matchers.equalTo("CREATED"))
+          .body("replacesEnrollmentId", org.hamcrest.Matchers.equalTo(sourceId));
+
+      Response auditResponse =
+          given()
+              .header("Authorization", "Bearer " + adminToken)
+              .queryParam("eventType", "ENROLLMENT_CREATED")
+              .queryParam("enrollmentId", newId)
+              .queryParam("page", 0)
+              .queryParam("size", 50)
+              .when()
+              .get("/audit-logs")
+              .then()
+              .statusCode(200)
+              .extract()
+              .response();
+      List<Map<String, Object>> auditContent = auditResponse.jsonPath().getList("content");
+      assertThat(auditContent)
+          .anySatisfy(entry -> {
+            assertThat(entry.get("eventAction")).isEqualTo("enrollment_reenrolled");
+            assertThat(entry.get("reason")).isEqualTo(reason);
+            assertThat(replacesEnrollmentId(entry.get("eventDetails"))).isEqualTo(sourceId);
+          });
+    } catch (IllegalStateException e) {
+      Assumptions.assumeTrue(false, "Admin token not available: " + e.getMessage());
+    }
+  }
+
+  private static int replacesEnrollmentId(Object details) {
+    if (details instanceof Map<?, ?> map) {
+      return ((Number) map.get("replacesEnrollmentId")).intValue();
+    }
+    return io.restassured.path.json.JsonPath.from(String.valueOf(details))
+        .getInt("replacesEnrollmentId");
   }
 }
