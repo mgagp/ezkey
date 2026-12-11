@@ -11,18 +11,12 @@ post {
 }
 
 script:post-response {
-  test("Status code is 202, 400, or 500", function () {
-      expect([202, 400, 500]).to.include(res.getStatus());
+  test("Status code is 202, 400, 409, or 500", function () {
+      expect([202, 400, 409, 500]).to.include(res.getStatus());
   });
   
   if (res.getStatus() === 202) {
       var jsonData = res.getBody();
-      test("Response has batchesEnqueued", function () {
-          expect(jsonData).to.have.property('batchesEnqueued');
-      });
-      test("Response has batchIds", function () {
-          expect(jsonData).to.have.property('batchIds');
-      });
       test("Response has message", function () {
           expect(jsonData).to.have.property('message');
       });
@@ -34,5 +28,5 @@ settings {
 }
 
 docs {
-  Manually triggers full re-encryption: creates batches for all old keys and enqueues background processing. Returns 202 Accepted immediately; monitor progress in the re-encryption batches list.
+  Accepts a full re-encryption and returns 202 at once (#791). In the background, under the cross-replica heavy-action slot, it creates batches for all old keys and enqueues their processing. Monitor progress in the re-encryption batches list. 409 heavy-action-busy (busyHolder, Retry-After) when another heavy action runs on any replica.
 }

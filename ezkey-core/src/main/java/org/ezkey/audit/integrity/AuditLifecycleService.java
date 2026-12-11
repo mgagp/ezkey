@@ -114,7 +114,8 @@ public class AuditLifecycleService {
    * @param alertService alert subsystem entry point for auto-resolving matching gap alerts
    * @param entryIntegrityViolationClassifier per-entry HMAC violation classifier
    * @param entryIntegrityConciliationService per-entry conciliation registry
-   * @param heavyCryptoGate process-local gate for seal-archive pre-verification (#781)
+   * @param heavyCryptoGate heavy-action gate (DB lease, #790) for seal-archive pre-verification
+   *     (#781)
    * @param windowCapProperties window caps for seal-archive pre-verification (#781)
    */
   public AuditLifecycleService(
@@ -1133,7 +1134,7 @@ public class AuditLifecycleService {
   }
 
   /**
-   * Runs seal-archive pre-verification under the process-local heavy crypto gate (#781).
+   * Runs seal-archive pre-verification under the heavy-action gate (#781; DB lease since #790).
    *
    * <p>Uses {@link IntegrityHeavyCryptoGate.Holder#SEAL_ARCHIVE} (not {@code REPORT_GET}) so busy
    * responses identify this sync HTTP path. The lifecycle scheduler ({@link

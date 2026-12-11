@@ -78,6 +78,7 @@ class EncryptionKeyControllerSecurityWebMvcTest {
   @MockitoBean private ReencryptionService reencryptionService;
   @MockitoBean private AuditLogService auditLogService;
   @MockitoBean private KeyUsageVerificationService keyUsageVerificationService;
+  @MockitoBean private org.ezkey.security.ManualReencryptionAcceptor reencryptionAcceptor;
 
   @Test
   @DisplayName("Tenant Admin (ROLE_ADMIN + ROLE_TENANT_ADMIN) receives 403 on all routes")

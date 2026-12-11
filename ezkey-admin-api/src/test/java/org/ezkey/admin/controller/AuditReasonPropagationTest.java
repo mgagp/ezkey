@@ -366,7 +366,8 @@ class AuditReasonPropagationTest {
             rotationService,
             reencryptionService,
             auditLogService,
-            keyUsageVerificationService);
+            keyUsageVerificationService,
+            org.mockito.Mockito.mock(org.ezkey.security.ManualReencryptionAcceptor.class));
 
     when(rotationService.introduceNewKey("ADMIN_MANUAL")).thenReturn(12345L);
     Authentication auth = mock(Authentication.class);
@@ -397,7 +398,8 @@ class AuditReasonPropagationTest {
             rotationService,
             reencryptionService,
             auditLogService,
-            keyUsageVerificationService);
+            keyUsageVerificationService,
+            org.mockito.Mockito.mock(org.ezkey.security.ManualReencryptionAcceptor.class));
 
     when(rotationService.introduceNewKey("ADMIN_MANUAL"))
         .thenThrow(
@@ -434,7 +436,8 @@ class AuditReasonPropagationTest {
             rotationService,
             reencryptionService,
             auditLogService,
-            keyUsageVerificationService);
+            keyUsageVerificationService,
+            org.mockito.Mockito.mock(org.ezkey.security.ManualReencryptionAcceptor.class));
 
     when(rotationService.introduceNewKey("ADMIN_MANUAL"))
         .thenThrow(

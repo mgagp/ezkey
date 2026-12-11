@@ -146,6 +146,30 @@ public class IntegrityAsyncJobStateService {
   }
 
   /**
+   * Marks a RUNNING job INTERRUPTED and auto-abandoned after a process restart (slot freed, Start
+   * allowed; never Escape-sticky).
+   *
+   * @param jobId job id
+   * @return true when the job was RUNNING and is now INTERRUPTED
+   */
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  public boolean markInterruptedAfterRestart(UUID jobId) {
+    Optional<IntegrityAsyncJob> found = jobRepository.findById(jobId);
+    if (found.isEmpty() || found.get().getStatus() != IntegrityAsyncJobStatus.RUNNING) {
+      return false;
+    }
+    IntegrityAsyncJob job = found.get();
+    OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+    job.setStatus(IntegrityAsyncJobStatus.INTERRUPTED);
+    job.setFinishedAt(now);
+    job.setAbandonedAt(now);
+    job.setErrorSummary("Process restarted while job was RUNNING");
+    job.setResultSummary("Interrupted by process restart — slot freed; Start again");
+    jobRepository.save(job);
+    return true;
+  }
+
+  /**
    * Reads the RUNNING job in its own transaction.
    *
    * <p>Used after Start loses the insert race on {@code uq_integrity_async_job_one_running}: the

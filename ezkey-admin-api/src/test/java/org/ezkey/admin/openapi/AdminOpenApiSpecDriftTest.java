@@ -70,8 +70,9 @@ class AdminOpenApiSpecDriftTest {
     registry.add("spring.jpa.show-sql", () -> "false");
     registry.add("logging.level.org.ezkey", () -> "INFO");
     registry.add("logging.level.org.hibernate.SQL", () -> "WARN");
-    registry.add("ezkey.encryption.enabled", () -> "false");
-    registry.add("ezkey.encryption.required", () -> "false");
+    // At-rest encryption is always on (#942): boot with a throwaway master key file.
+    registry.add("ezkey.encryption.master-key-file", () -> writeThrowawayMasterKey().toString());
+    registry.add("ezkey.encryption.keyset.writer", () -> "true");
     registry.add("ezkey.encryption.rotation.enabled", () -> "false");
     registry.add("ezkey.encryption.reencryption.enabled", () -> "false");
     registry.add("ezkey.audit.integrity.enabled", () -> "false");
@@ -96,6 +97,19 @@ class AdminOpenApiSpecDriftTest {
   @Autowired
   AdminOpenApiSpecDriftTest(MockMvc mockMvc) {
     this.mockMvc = mockMvc;
+  }
+
+  private static java.nio.file.Path writeThrowawayMasterKey() {
+    try {
+      java.nio.file.Path file = java.nio.file.Files.createTempFile("ezkey-openapi-master", ".key");
+      byte[] key = new byte[32];
+      new java.security.SecureRandom().nextBytes(key);
+      java.nio.file.Files.writeString(file, java.util.Base64.getEncoder().encodeToString(key));
+      file.toFile().deleteOnExit();
+      return file;
+    } catch (java.io.IOException e) {
+      throw new java.io.UncheckedIOException(e);
+    }
   }
 
   @Test

@@ -12,6 +12,7 @@ package org.ezkey.admin.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -29,11 +30,13 @@ import org.ezkey.admin.service.AdminProvisioningService;
 import org.ezkey.admin.util.AuditHelper;
 import org.ezkey.audit.domain.EventStatus;
 import org.ezkey.audit.domain.EventType;
+import org.ezkey.audit.exception.HeavyActionBusyException;
 import org.ezkey.audit.service.AuditLogService;
 import org.ezkey.audit.util.AuditDetailsBuilder;
 import org.ezkey.audit.util.ClientContext;
 import org.ezkey.security.KeyRotationService;
 import org.ezkey.security.KeyUsageVerificationService;
+import org.ezkey.security.ManualReencryptionAcceptor;
 import org.ezkey.security.ReencryptionService;
 import org.ezkey.security.domain.entity.EncryptionKey;
 import org.ezkey.security.domain.entity.EncryptionKey.KeyStatus;
@@ -53,6 +56,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -125,6 +129,7 @@ public class EncryptionKeyController {
   private final ReencryptionService reencryptionService;
   private final AuditLogService auditLogService;
   private final KeyUsageVerificationService keyUsageVerificationService;
+  private final ManualReencryptionAcceptor reencryptionAcceptor;
 
   public EncryptionKeyController(
       EncryptionKeyRepository keyRepository,
@@ -132,13 +137,15 @@ public class EncryptionKeyController {
       KeyRotationService rotationService,
       ReencryptionService reencryptionService,
       AuditLogService auditLogService,
-      KeyUsageVerificationService keyUsageVerificationService) {
+      KeyUsageVerificationService keyUsageVerificationService,
+      ManualReencryptionAcceptor reencryptionAcceptor) {
     this.keyRepository = keyRepository;
     this.batchRepository = batchRepository;
     this.rotationService = rotationService;
     this.reencryptionService = reencryptionService;
     this.auditLogService = auditLogService;
     this.keyUsageVerificationService = keyUsageVerificationService;
+    this.reencryptionAcceptor = reencryptionAcceptor;
   }
 
   /**
@@ -583,271 +590,195 @@ public class EncryptionKeyController {
   }
 
   /**
-   * Manually trigger full re-encryption process.
-   *
-   * <p>This endpoint creates batches for all old keys and enqueues background processing. Useful
-   * for testing or emergency re-encryption operations.
+   * Accepts a manual full re-encryption (#791: discovery and batch creation run in the background).
    *
    * @param auth the authenticated Global Admin
    * @param httpRequest the HTTP request (client IP / user-agent)
-   * @return summary of re-encryption operation
+   * @return 202 acceptance
    */
   @Operation(
       summary = "Trigger full re-encryption",
       description =
-          "Accepts a manual full re-encryption request: creates batches for old keys and enqueues"
-              + " background processing. Returns immediately; use the batches list for progress."
-              + " Global Admin only.")
+          "Accepts a manual full re-encryption and returns at once (202). In the background, one"
+              + " thread discovers the re-encryptable targets, counts rows per old key, creates the"
+              + " batches and enqueues their processing, holding the cross-replica heavy-action"
+              + " slot (#789, #791). Follow progress on GET /reencryption-batches. Busy slot"
+              + " (another heavy action on any replica) → 409 heavy-action-busy with busyHolder and"
+              + " Retry-After. Global Admin only.")
   @ApiResponses({
     @ApiResponse(
         responseCode = "202",
-        description = "Re-encryption accepted for background processing"),
-    @ApiResponse(responseCode = "400", description = "Invalid request (encryption not available)"),
+        description = "Accepted; batches appear in the batches list"),
+    @ApiResponse(responseCode = "400", description = "Encryption not available"),
     @ApiResponse(responseCode = "401", description = "Not authenticated"),
     @ApiResponse(responseCode = "403", description = "Forbidden (not a Global Admin)"),
-    @ApiResponse(responseCode = "500", description = "Failed to enqueue re-encryption")
+    @ApiResponse(
+        responseCode = "409",
+        description =
+            "Re-encryption disabled, or another heavy action holds the slot (type"
+                + " heavy-action-busy, busyHolder, Retry-After)",
+        content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+    @ApiResponse(responseCode = "500", description = "Failed to accept re-encryption")
   })
   @PostMapping("/reencrypt/trigger")
-  public ResponseEntity<ReencryptionTriggerResponse> triggerFullReencryption(
+  public ResponseEntity<ReencryptionAcceptedResponse> triggerFullReencryption(
       Authentication auth, HttpServletRequest httpRequest) {
-    ClientContext context = ClientContext.from(httpRequest);
-    Integer adminId = resolveAdminId(auth);
-    try {
-      logger.info("Manual full re-encryption accepted by adminId={}", adminId);
-      ReencryptionService.ManualReencryptionEnqueueResult result =
-          reencryptionService.enqueueFullReencryption();
-
-      auditLogService.log(
-          AuditHelper.createAdminAudit(
-                  context,
-                  EventType.REENCRYPTION_STARTED,
-                  AdminAuditConstants.ENCRYPTION_FULL_REENCRYPTION_ACCEPTED)
-              .eventStatus(EventStatus.SUCCESS)
-              .adminId(adminId)
-              .eventDetails(
-                  AuditDetailsBuilder.builder()
-                      .custom("batches_enqueued", result.batchesEnqueued())
-                      .custom("batch_ids", result.batchIds())
-                      .toJson())
-              .build());
-
-      String message =
-          result.batchesEnqueued() > 0
-              ? "Full re-encryption accepted; " + result.batchesEnqueued() + " batch(es) enqueued"
-              : "Full re-encryption accepted; no batches to process";
-
-      return ResponseEntity.status(HttpStatus.ACCEPTED)
-          .body(
-              new ReencryptionTriggerResponse(
-                  result.batchesEnqueued(), result.batchIds(), message));
-    } catch (IllegalStateException e) {
-      logger.error("Full re-encryption rejected: {}", e.getMessage());
-      return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-          .body(
-              new ReencryptionTriggerResponse(
-                  0, List.of(), "Re-encryption failed: " + e.getMessage()));
-    } catch (EncryptionLifecycleDisabledException e) {
-      throw e;
-    } catch (Exception e) { // CHECKSTYLE IGNORE IllegalCatch
-      logger.error("Full re-encryption enqueue failed", e);
-      auditLogService.log(
-          AuditHelper.createAdminAudit(
-                  context,
-                  EventType.REENCRYPTION_FAILED,
-                  AdminAuditConstants.ENCRYPTION_FULL_REENCRYPTION_ACCEPTED)
-              .eventStatus(EventStatus.ERROR)
-              .adminId(adminId)
-              .errorMessage(e.getMessage())
-              .eventDetails(
-                  AuditDetailsBuilder.builder()
-                      .errorSummary("Manual full re-encryption enqueue failed: " + e.getMessage())
-                      .toJson())
-              .build());
-      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-          .body(
-              new ReencryptionTriggerResponse(
-                  0, List.of(), "Re-encryption failed: " + e.getMessage()));
-    }
+    return accept(
+        ManualReencryptionAcceptor.Kind.FULL,
+        null,
+        auth,
+        httpRequest,
+        AdminAuditConstants.ENCRYPTION_FULL_REENCRYPTION_ACCEPTED,
+        "Full re-encryption accepted; batches appear in the batches list as they are created");
   }
 
   /**
-   * Manually trigger re-encryption for a specific old key.
-   *
-   * <p>This endpoint creates and enqueues re-encryption batches for a specific old key. Useful for
-   * targeted re-encryption operations.
+   * Accepts re-encryption for one old key (#791: runs in the background).
    *
    * @param keyId the old key ID to re-encrypt
    * @param auth the authenticated Global Admin
    * @param httpRequest the HTTP request (client IP / user-agent)
-   * @return summary of re-encryption operation for this key
+   * @return 202 acceptance
    */
   @Operation(
       summary = "Trigger re-encryption for specific key",
       description =
-          "Accepts re-encryption for a specific old key: creates batches and enqueues background"
-              + " processing. The key must not be PRIMARY. Returns immediately. Global Admin only.")
+          "Accepts re-encryption for one old key and returns at once (202). The key must exist and"
+              + " not be PRIMARY (checked in the request). In the background, under the"
+              + " cross-replica heavy-action slot, it creates the key's batches, resumes its FAILED"
+              + " batches and enqueues processing. Busy slot → 409 heavy-action-busy. Global Admin"
+              + " only.")
   @ApiResponses({
     @ApiResponse(
         responseCode = "202",
-        description = "Re-encryption accepted for background processing"),
+        description = "Accepted; batches appear in the batches list"),
     @ApiResponse(
         responseCode = "400",
-        description = "Invalid request (key not found or is PRIMARY)"),
+        description = "Key not found or PRIMARY, or encryption not available"),
     @ApiResponse(responseCode = "401", description = "Not authenticated"),
     @ApiResponse(responseCode = "403", description = "Forbidden (not a Global Admin)"),
-    @ApiResponse(responseCode = "404", description = "Key not found"),
-    @ApiResponse(responseCode = "500", description = "Failed to enqueue re-encryption")
+    @ApiResponse(
+        responseCode = "409",
+        description =
+            "Re-encryption disabled, or another heavy action holds the slot (type"
+                + " heavy-action-busy, busyHolder, Retry-After)",
+        content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+    @ApiResponse(responseCode = "500", description = "Failed to accept re-encryption")
   })
   @PostMapping("/{keyId}/reencrypt")
-  public ResponseEntity<ReencryptionKeyResponse> triggerReencryptionForKey(
+  public ResponseEntity<ReencryptionAcceptedResponse> triggerReencryptionForKey(
       @PathVariable Long keyId, Authentication auth, HttpServletRequest httpRequest) {
-    ClientContext context = ClientContext.from(httpRequest);
-    Integer adminId = resolveAdminId(auth);
-    try {
-      logger.info("Manual re-encryption accepted for key {} by adminId={}", keyId, adminId);
-      ReencryptionService.ManualReencryptionEnqueueResult result =
-          reencryptionService.enqueueReencryptionForKey(keyId);
-
-      auditLogService.log(
-          AuditHelper.createAdminAudit(
-                  context,
-                  EventType.REENCRYPTION_STARTED,
-                  AdminAuditConstants.ENCRYPTION_KEY_REENCRYPTION_ACCEPTED)
-              .eventStatus(EventStatus.SUCCESS)
-              .adminId(adminId)
-              .eventDetails(
-                  AuditDetailsBuilder.builder()
-                      .custom("key_id", keyId)
-                      .custom("batches_enqueued", result.batchesEnqueued())
-                      .custom("batch_ids", result.batchIds())
-                      .toJson())
-              .build());
-
-      String message =
-          result.batchesEnqueued() > 0
-              ? "Re-encryption for key "
-                  + keyId
-                  + " accepted; "
-                  + result.batchesEnqueued()
-                  + " batch(es) enqueued"
-              : "Re-encryption for key " + keyId + " accepted; no batches to process";
-
-      return ResponseEntity.status(HttpStatus.ACCEPTED)
-          .body(
-              new ReencryptionKeyResponse(
-                  keyId, result.batchesEnqueued(), result.batchIds(), message));
-    } catch (IllegalArgumentException e) {
-      logger.error("Re-encryption for key {} rejected: {}", keyId, e.getMessage());
-      return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-          .body(
-              new ReencryptionKeyResponse(
-                  keyId, 0, List.of(), "Re-encryption failed: " + e.getMessage()));
-    } catch (IllegalStateException e) {
-      logger.error("Re-encryption for key {} rejected: {}", keyId, e.getMessage());
-      return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-          .body(
-              new ReencryptionKeyResponse(
-                  keyId, 0, List.of(), "Re-encryption failed: " + e.getMessage()));
-    } catch (EncryptionLifecycleDisabledException e) {
-      throw e;
-    } catch (Exception e) { // CHECKSTYLE IGNORE IllegalCatch
-      logger.error("Re-encryption for key {} enqueue failed", keyId, e);
-      auditLogService.log(
-          AuditHelper.createAdminAudit(
-                  context,
-                  EventType.REENCRYPTION_FAILED,
-                  AdminAuditConstants.ENCRYPTION_KEY_REENCRYPTION_ACCEPTED)
-              .eventStatus(EventStatus.ERROR)
-              .adminId(adminId)
-              .errorMessage(e.getMessage())
-              .eventDetails(
-                  AuditDetailsBuilder.builder()
-                      .custom("key_id", keyId)
-                      .errorSummary(
-                          "Manual re-encryption for key enqueue failed: " + e.getMessage())
-                      .toJson())
-              .build());
-      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-          .body(
-              new ReencryptionKeyResponse(
-                  keyId, 0, List.of(), "Re-encryption failed: " + e.getMessage()));
-    }
+    return accept(
+        ManualReencryptionAcceptor.Kind.KEY,
+        keyId,
+        auth,
+        httpRequest,
+        AdminAuditConstants.ENCRYPTION_KEY_REENCRYPTION_ACCEPTED,
+        "Re-encryption for key " + keyId + " accepted; batches appear in the batches list");
   }
 
   /**
-   * Create re-encryption batches for all old keys without processing them.
-   *
-   * <p>This endpoint creates re-encryption batches for all old keys without processing them. The
-   * batches will be processed by the scheduled job. Useful for preparing batches before scheduled
-   * processing.
+   * Accepts batch creation for all old keys without processing (#791: runs in the background).
    *
    * @param auth the authenticated Global Admin
    * @param httpRequest the HTTP request (client IP / user-agent)
-   * @return summary of batch creation operation
+   * @return 202 acceptance
    */
   @Operation(
       summary = "Create re-encryption batches",
       description =
-          "Creates re-encryption batches for all old keys without processing them. Batches will be"
-              + " processed by the scheduled job. Global Admin only.")
+          "Accepts batch creation for all old keys and returns at once (202). In the background,"
+              + " under the cross-replica heavy-action slot, it creates the batches without"
+              + " processing them; the scheduled job processes them. Busy slot → 409"
+              + " heavy-action-busy. Global Admin only.")
   @ApiResponses({
-    @ApiResponse(responseCode = "200", description = "Batches created successfully"),
+    @ApiResponse(
+        responseCode = "202",
+        description = "Accepted; batches appear in the batches list"),
     @ApiResponse(responseCode = "401", description = "Not authenticated"),
     @ApiResponse(responseCode = "403", description = "Forbidden (not a Global Admin)"),
-    @ApiResponse(responseCode = "500", description = "Batch creation failed")
+    @ApiResponse(
+        responseCode = "409",
+        description =
+            "Re-encryption disabled, or another heavy action holds the slot (type"
+                + " heavy-action-busy, busyHolder, Retry-After)",
+        content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+    @ApiResponse(responseCode = "500", description = "Failed to accept batch creation")
   })
   @PostMapping("/reencrypt/create-batches")
-  public ResponseEntity<BatchCreationResponse> createBatches(
+  public ResponseEntity<ReencryptionAcceptedResponse> createBatches(
       Authentication auth, HttpServletRequest httpRequest) {
+    return accept(
+        ManualReencryptionAcceptor.Kind.CREATE_ONLY,
+        null,
+        auth,
+        httpRequest,
+        AdminAuditConstants.ENCRYPTION_BATCH_CREATION_MANUAL,
+        "Batch creation accepted; batches appear in the batches list as they are created");
+  }
+
+  /**
+   * Shared acceptance path of the three manual re-encryption triggers.
+   *
+   * <p>Disabled re-encryption ({@link EncryptionLifecycleDisabledException}) and a busy slot
+   * ({@link HeavyActionBusyException}) propagate to the domain handlers (409).
+   */
+  private ResponseEntity<ReencryptionAcceptedResponse> accept(
+      ManualReencryptionAcceptor.Kind kind,
+      Long keyId,
+      Authentication auth,
+      HttpServletRequest httpRequest,
+      String auditAction,
+      String acceptedMessage) {
     ClientContext context = ClientContext.from(httpRequest);
     Integer adminId = resolveAdminId(auth);
     try {
-      logger.info("Manual batch creation triggered by adminId={}", adminId);
-
-      // Count existing batches before creation
-      long batchesBefore = batchRepository.count();
-
-      // Create batches for all old keys
-      reencryptionService.createBatchesForOldKeys();
-
-      // Count batches after creation
-      long batchesAfter = batchRepository.count();
-      int batchesCreated = (int) (batchesAfter - batchesBefore);
-
-      auditLogService.log(
-          AuditHelper.createAdminAudit(
-                  context,
-                  EventType.REENCRYPTION_STARTED,
-                  AdminAuditConstants.ENCRYPTION_BATCH_CREATION_MANUAL)
-              .eventStatus(EventStatus.SUCCESS)
-              .adminId(adminId)
-              .eventDetails(
-                  AuditDetailsBuilder.builder().custom("batches_created", batchesCreated).toJson())
-              .build());
-
-      return ResponseEntity.ok(
-          new BatchCreationResponse(
-              batchesCreated, "Created " + batchesCreated + " re-encryption batches"));
-    } catch (EncryptionLifecycleDisabledException e) {
+      reencryptionAcceptor.accept(kind, keyId, adminId);
+    } catch (IllegalArgumentException | IllegalStateException e) {
+      logger.warn("Manual re-encryption ({}) rejected: {}", kind, e.getMessage());
+      return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+          .body(
+              new ReencryptionAcceptedResponse(keyId, "Re-encryption rejected: " + e.getMessage()));
+    } catch (EncryptionLifecycleDisabledException | HeavyActionBusyException e) {
       throw e;
     } catch (Exception e) { // CHECKSTYLE IGNORE IllegalCatch
-      logger.error("Batch creation failed", e);
+      logger.error("Manual re-encryption ({}) acceptance failed", kind, e);
+      String reason = e.getClass().getSimpleName();
+      AuditDetailsBuilder details =
+          AuditDetailsBuilder.builder()
+              .errorSummary("Manual re-encryption not accepted: " + reason);
+      if (keyId != null) {
+        details.custom("key_id", keyId);
+      }
       auditLogService.log(
-          AuditHelper.createAdminAudit(
-                  context,
-                  EventType.REENCRYPTION_FAILED,
-                  AdminAuditConstants.ENCRYPTION_BATCH_CREATION_MANUAL)
+          AuditHelper.createAdminAudit(context, EventType.REENCRYPTION_FAILED, auditAction)
               .eventStatus(EventStatus.ERROR)
               .adminId(adminId)
-              .errorMessage(e.getMessage())
-              .eventDetails(
-                  AuditDetailsBuilder.builder()
-                      .errorSummary("Manual batch creation failed: " + e.getMessage())
-                      .toJson())
+              .errorMessage(reason)
+              .eventDetails(details.toJson())
               .build());
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-          .body(new BatchCreationResponse(0, "Batch creation failed: " + e.getMessage()));
+          .body(new ReencryptionAcceptedResponse(keyId, "Re-encryption failed: " + reason));
     }
+    AuditDetailsBuilder details = AuditDetailsBuilder.builder().custom("mode", "background");
+    if (keyId != null) {
+      details.custom("key_id", keyId);
+    }
+    try {
+      auditLogService.log(
+          AuditHelper.createAdminAudit(context, EventType.REENCRYPTION_STARTED, auditAction)
+              .eventStatus(EventStatus.SUCCESS)
+              .adminId(adminId)
+              .eventDetails(details.toJson())
+              .build());
+    } catch (RuntimeException e) { // CHECKSTYLE IGNORE IllegalCatch
+      // The run is already accepted and holds the slot: a failed audit write must not turn it
+      // into a 500 (the client would retry into a 409). Fail-open but observable.
+      logger.error("Audit of accepted manual re-encryption ({}) failed", kind, e);
+    }
+    logger.info("Manual re-encryption ({}) accepted by adminId={}", kind, adminId);
+    return ResponseEntity.status(HttpStatus.ACCEPTED)
+        .body(new ReencryptionAcceptedResponse(keyId, acceptedMessage));
   }
 
   /**
@@ -1057,31 +988,13 @@ public class EncryptionKeyController {
   public record BatchResumeResponse(Integer batchId, String message) {}
 
   /**
-   * Response DTO for full re-encryption trigger acceptance (202 Accepted).
+   * Response DTO for the manual re-encryption triggers (202 Accepted, #791).
    *
-   * @param batchesEnqueued number of batches submitted to the background executor
-   * @param batchIds identifiers of enqueued batches (may be empty)
-   * @param message human-readable acceptance message
-   */
-  public record ReencryptionTriggerResponse(
-      int batchesEnqueued, List<Integer> batchIds, String message) {}
-
-  /**
-   * Response DTO for key-specific re-encryption acceptance (202 Accepted).
+   * <p>Counts are not known at acceptance: discovery runs in the background. Progress is read from
+   * the batches list.
    *
-   * @param keyId the key ID that was accepted for re-encryption
-   * @param batchesEnqueued number of batches submitted to the background executor
-   * @param batchIds identifiers of enqueued batches (may be empty)
-   * @param message human-readable acceptance message
+   * @param keyId the old key for the per-key trigger; null otherwise
+   * @param message human-readable acceptance (or rejection) message
    */
-  public record ReencryptionKeyResponse(
-      Long keyId, int batchesEnqueued, List<Integer> batchIds, String message) {}
-
-  /**
-   * Response DTO for batch creation operation.
-   *
-   * @param batchesCreated number of batches created
-   * @param message human-readable message describing the operation result
-   */
-  public record BatchCreationResponse(int batchesCreated, String message) {}
+  public record ReencryptionAcceptedResponse(Long keyId, String message) {}
 }

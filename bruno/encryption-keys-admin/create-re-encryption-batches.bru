@@ -11,17 +11,23 @@ post {
 }
 
 script:post-response {
-  test("Status code is 200 or 500", function () {
-      expect([200, 500]).to.include(res.getStatus());
+  test("Status code is 202, 409, or 500", function () {
+      expect([202, 409, 500]).to.include(res.getStatus());
   });
   
-  if (res.getStatus() === 200) {
+  if (res.getStatus() === 202) {
       var jsonData = res.getBody();
-      test("Response has batchesCreated", function () {
-          expect(jsonData).to.have.property('batchesCreated');
-      });
       test("Response has message", function () {
           expect(jsonData).to.have.property('message');
+      });
+  }
+  if (res.getStatus() === 409) {
+      test("Busy slot names the holder (heavy-action-busy) or re-encryption is disabled", function () {
+          var body = res.getBody();
+          expect(body.type).to.be.oneOf([
+              'https://ezkey.io/problems/domain/heavy-action-busy',
+              'https://ezkey.io/problems/domain/encryption-reencryption-disabled'
+          ]);
       });
   }
 }
@@ -31,5 +37,5 @@ settings {
 }
 
 docs {
-  Creates re-encryption batches for all old keys without processing them. The batches will be processed by the scheduled job. Useful for preparing batches before scheduled processing or for testing batch creation logic.
+  Accepts batch creation for all old keys and returns 202 at once (#791). In the background, under the cross-replica heavy-action slot, it discovers targets, counts rows and creates the batches without processing them; the scheduled job processes them. Watch the re-encryption batches list. 409 heavy-action-busy (busyHolder, Retry-After) when another heavy action runs on any replica.
 }

@@ -20,8 +20,8 @@ import org.ezkey.audit.asyncjob.IntegrityAsyncJobType;
 import org.ezkey.audit.integrity.IntegrityHeavyCryptoGate;
 
 /**
- * Thrown when Integrity heavy work cannot start because the async slot or process-local heavy
- * crypto gate is busy (HTTP 409, type {@code integrity-async-job-busy}).
+ * Thrown when Integrity heavy work cannot start because the async slot or the heavy-action (DB
+ * lease) crypto gate is busy (HTTP 409, type {@code integrity-async-job-busy}).
  *
  * @since 2026
  */
@@ -33,6 +33,10 @@ public class IntegrityAsyncJobBusyException extends RuntimeException {
    */
   public static final String HEAVY_CRYPTO_BUSY_MESSAGE =
       "Integrity crypto path busy (scheduled or in-process heavy work)";
+
+  /** Operator one-liner when re-encryption batch preparation holds the heavy-action gate (#791). */
+  public static final String REENCRYPTION_BUSY_MESSAGE =
+      "Heavy-action slot busy: re-encryption batch preparation in progress";
 
   private final IntegrityAsyncJob currentJob;
   private final IntegrityHeavyCryptoGate.Holder busyHolder;
@@ -62,7 +66,7 @@ public class IntegrityAsyncJobBusyException extends RuntimeException {
   }
 
   /**
-   * Busy refusal when the process-local heavy crypto gate is held (no real async job row).
+   * Busy refusal when the heavy-action gate (DB lease, #790) is held (no real async job row).
    *
    * @return exception with a synthetic currentJob surrogate for the existing 409 contract
    */
@@ -71,18 +75,22 @@ public class IntegrityAsyncJobBusyException extends RuntimeException {
   }
 
   /**
-   * Busy refusal when the process-local heavy crypto gate is held.
+   * Busy refusal when the heavy-action gate (DB lease, #790) is held.
    *
-   * @param holder process-local gate holder (may be null)
+   * @param holder heavy-action gate holder (may be null)
    * @return exception with synthetic currentJob and busyHolder
    */
   public static IntegrityAsyncJobBusyException forHeavyCryptoBusy(
       IntegrityHeavyCryptoGate.Holder holder) {
-    return forHeavyCryptoBusy(HEAVY_CRYPTO_BUSY_MESSAGE, holder);
+    String message =
+        holder == IntegrityHeavyCryptoGate.Holder.REENCRYPTION
+            ? REENCRYPTION_BUSY_MESSAGE
+            : HEAVY_CRYPTO_BUSY_MESSAGE;
+    return forHeavyCryptoBusy(message, holder);
   }
 
   /**
-   * Busy refusal when the process-local heavy crypto gate is held (no real async job row).
+   * Busy refusal when the heavy-action gate (DB lease, #790) is held (no real async job row).
    *
    * @param message operator-facing one-liner
    * @return exception with a synthetic currentJob surrogate for the existing 409 contract
@@ -92,10 +100,10 @@ public class IntegrityAsyncJobBusyException extends RuntimeException {
   }
 
   /**
-   * Busy refusal when the process-local heavy crypto gate is held.
+   * Busy refusal when the heavy-action gate (DB lease, #790) is held.
    *
    * @param message operator-facing one-liner
-   * @param holder process-local gate holder (may be null)
+   * @param holder heavy-action gate holder (may be null)
    * @return exception with synthetic currentJob and busyHolder
    */
   public static IntegrityAsyncJobBusyException forHeavyCryptoBusy(

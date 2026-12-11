@@ -183,7 +183,8 @@ class ReencryptionServiceTest {
             batchCreationService,
             batchProcessingService,
             parallelRunner,
-            jobLastRunService);
+            jobLastRunService,
+            new org.ezkey.audit.integrity.IntegrityHeavyCryptoGate());
 
     // Setup encryption keys
     oldKey = new EncryptionKey();
@@ -1165,6 +1166,36 @@ class ReencryptionServiceTest {
   }
 
   @Test
+  @DisplayName(
+      "processReencryptionBatches: busy heavy-action slot skips batch creation only (#791)")
+  void processReencryptionBatches_slotBusy_skipsCreationButStillRecordsRun() {
+    org.ezkey.audit.integrity.IntegrityHeavyCryptoGate busyGate =
+        new org.ezkey.audit.integrity.IntegrityHeavyCryptoGate();
+    busyGate.tryEnter(org.ezkey.audit.integrity.IntegrityHeavyCryptoGate.Holder.OPERATOR_JOB);
+    service =
+        new ReencryptionService(
+            encryptionOperations,
+            keyRepository,
+            batchRepository,
+            properties,
+            auditLogService,
+            batchCreationService,
+            batchProcessingService,
+            parallelRunner,
+            jobLastRunService,
+            busyGate);
+    when(batchRepository.findBatchesEligibleForResume()).thenReturn(new java.util.ArrayList<>());
+    when(batchRepository.findByStatus(BatchStatus.PENDING)).thenReturn(List.of());
+
+    service.processReencryptionBatches();
+
+    verify(keyRepository, never()).findEnabledKeys();
+    verify(jobLastRunService).recordSuccess(eq(ScheduledJobKey.REENCRYPTION), any());
+    assertEquals(
+        org.ezkey.audit.integrity.IntegrityHeavyCryptoGate.Holder.OPERATOR_JOB, busyGate.holder());
+  }
+
+  @Test
   @DisplayName("processReencryptionBatches: markBatchFailed persists simpleName only (#785)")
   void processReencryptionBatches_batchException_markBatchFailedUsesSimpleName() {
     ReencryptionBatchProcessingService mockBatchProcessing =
@@ -1182,7 +1213,8 @@ class ReencryptionServiceTest {
             batchCreationService,
             mockBatchProcessing,
             parallelRunner,
-            jobLastRunService);
+            jobLastRunService,
+            new org.ezkey.audit.integrity.IntegrityHeavyCryptoGate());
 
     // Mutable lists required: resume list is addAll'd; enabledKeys is removeIf'd.
     when(batchRepository.findBatchesEligibleForResume()).thenReturn(new java.util.ArrayList<>());

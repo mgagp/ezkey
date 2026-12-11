@@ -16,17 +16,14 @@ params:path {
 }
 
 script:post-response {
-  test("Status code is 202, 400, 404, or 500", function () {
-      expect([202, 400, 404, 500]).to.include(res.getStatus());
+  test("Status code is 202, 400, 409, or 500", function () {
+      expect([202, 400, 409, 500]).to.include(res.getStatus());
   });
   
   if (res.getStatus() === 202) {
       var jsonData = res.getBody();
       test("Response has keyId", function () {
           expect(jsonData).to.have.property('keyId');
-      });
-      test("Response has batchesEnqueued", function () {
-          expect(jsonData).to.have.property('batchesEnqueued');
       });
       test("Response has message", function () {
           expect(jsonData).to.have.property('message');
@@ -39,5 +36,5 @@ settings {
 }
 
 docs {
-  Creates and enqueues re-encryption batches for a specific old key (202 Accepted). The key must not be PRIMARY. Monitor progress in the batches list.
+  Accepts re-encryption for one old key and returns 202 at once (#791). The key must exist and not be PRIMARY (400, checked in the request). In the background, under the cross-replica heavy-action slot, it creates the key's batches, resumes its FAILED batches and enqueues processing. Monitor progress in the batches list. 409 heavy-action-busy when another heavy action runs on any replica.
 }

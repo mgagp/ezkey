@@ -49,6 +49,7 @@ import org.springframework.context.annotation.FilterType;
           classes = {
             org.ezkey.security.KeyRotationService.class,
             org.ezkey.security.ReencryptionService.class,
+            org.ezkey.security.ManualReencryptionAcceptor.class,
             org.ezkey.security.ReencryptionBatchCreationService.class,
             org.ezkey.security.ReencryptionBatchProcessingService.class,
             org.ezkey.security.ReencryptionBatchParallelRunner.class,

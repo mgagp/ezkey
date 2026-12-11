@@ -49,6 +49,7 @@ class AdminApiStatelessSessionWebMvcTest {
   @MockitoBean private ReencryptionService reencryptionService;
   @MockitoBean private AuditLogService auditLogService;
   @MockitoBean private KeyUsageVerificationService keyUsageVerificationService;
+  @MockitoBean private org.ezkey.security.ManualReencryptionAcceptor reencryptionAcceptor;
 
   @Test
   @DisplayName("Anonymous GET protected route returns 401 without Set-Cookie or servlet session")
