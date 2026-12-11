@@ -724,9 +724,10 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
       assertThat(bindBefore.getStatusCode()).isEqualTo(400);
 
       configureForAdminApi(dockerStackConfig);
+      String reason = "New phone after a loss";
       Map<String, Object> reenroll = new HashMap<>();
       reenroll.put("name", "Reenroll replacement " + System.nanoTime());
-      reenroll.put("reason", "New phone after a loss");
+      reenroll.put("reason", reason);
       Response created =
           given()
               .contentType(ContentType.JSON)
@@ -826,10 +827,8 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
       assertThat(auditContent)
           .anySatisfy(entry -> {
             assertThat(entry.get("eventAction")).isEqualTo("enrollment_reenrolled");
-            assertThat(String.valueOf(entry.get("reason"))).isNotBlank();
-            assertThat(String.valueOf(entry.get("eventDetails")))
-                .contains("replacesEnrollmentId")
-                .contains(String.valueOf(sourceId));
+            assertThat(entry.get("reason")).isEqualTo(reason);
+            assertThat(replacesEnrollmentId(entry.get("eventDetails"))).isEqualTo(sourceId);
           });
 
       EcP256KeyPair deviceKeyPair = cryptoApiClient.generateKeyPair();
@@ -865,6 +864,90 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
           .post("/enrollments/verify")
           .then()
           .statusCode(200);
+    } catch (IllegalStateException e) {
+      Assumptions.assumeTrue(false, "Admin token not available: " + e.getMessage());
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "T19c: a BOUND enrollment that was never verified stays dead after re-enroll (#1788)")
+  public void revokeBoundNeverVerifiedThenReenroll_oldTokenStaysDead() {
+    try {
+      configureForAdminApi(dockerStackConfig);
+      String adminToken = authTokenManager.getAdminToken();
+      int integrationId = testDataFactory.createIntegration();
+      CreatedEnrollmentContext created =
+          createCreatedEnrollment(integrationId, "Bound never verified " + System.nanoTime());
+      int sourceId = created.enrollmentId();
+      String oldToken = created.enrollmentProofToken();
+      assertThat(oldToken).isNotBlank();
+
+      configureForAuthApi(dockerStackConfig);
+      Map<String, Object> bindRequest = new HashMap<>();
+      bindRequest.put("enrollmentProofToken", oldToken);
+      given()
+          .contentType(ContentType.JSON)
+          .body(bindRequest)
+          .when()
+          .post("/enrollments/bind")
+          .then()
+          .statusCode(200);
+
+      configureForAdminApi(dockerStackConfig);
+      given()
+          .header("Authorization", "Bearer " + adminToken)
+          .when()
+          .get("/enrollments/" + sourceId)
+          .then()
+          .statusCode(200)
+          .body("enrollmentStatus", org.hamcrest.Matchers.equalTo("BOUND"));
+      given()
+          .header("Authorization", "Bearer " + adminToken)
+          .queryParam("reason", REASON_MIN_10)
+          .when()
+          .post("/enrollments/" + sourceId + "/revoke")
+          .then()
+          .statusCode(204);
+
+      configureForAuthApi(dockerStackConfig);
+      Map<String, Object> oldBind = new HashMap<>();
+      oldBind.put("enrollmentProofToken", oldToken);
+      assertThat(
+              given()
+                  .contentType(ContentType.JSON)
+                  .body(oldBind)
+                  .when()
+                  .post("/enrollments/bind")
+                  .then()
+                  .extract()
+                  .statusCode())
+          .isEqualTo(400);
+
+      configureForAdminApi(dockerStackConfig);
+      Map<String, Object> reenroll = new HashMap<>();
+      reenroll.put("name", "Bound replacement " + System.nanoTime());
+      reenroll.put("reason", "New phone after a loss");
+      given()
+          .contentType(ContentType.JSON)
+          .header("Authorization", "Bearer " + adminToken)
+          .body(reenroll)
+          .when()
+          .post("/enrollments/" + sourceId + "/reenroll")
+          .then()
+          .statusCode(201);
+
+      configureForAuthApi(dockerStackConfig);
+      assertThat(
+              given()
+                  .contentType(ContentType.JSON)
+                  .body(oldBind)
+                  .when()
+                  .post("/enrollments/bind")
+                  .then()
+                  .extract()
+                  .statusCode())
+          .isEqualTo(400);
     } catch (IllegalStateException e) {
       Assumptions.assumeTrue(false, "Admin token not available: " + e.getMessage());
     }
