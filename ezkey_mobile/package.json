@@ -64,7 +64,7 @@
     "js-sha256": "1.1.0",
     "react": "19.3.1",
     "react-i18next": "18.0.3",
-    "react-native": "0.88.1",
+    "react-native": "0.88.2",
     "react-native-config": "1.7.2",
     "react-native-gesture-handler": "3.5.1",
     "react-native-keychain": "11.0.0",
