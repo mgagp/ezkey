@@ -43,8 +43,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Runs retroactive integrity validation over a completed window: per-audit HMAC checks plus
  * checkpoint chain verification via {@link AuditChainVerificationService}.
  *
- * <p>Used by the nightly scheduler and by Global Admin {@code POST …/integrity-validation/run}.
- * Both paths fail closed when {@code ezkey.audit.integrity.nightly.enabled} is false.
+ * <p>Used by the nightly scheduler and by the Global Admin {@code RUN_VALIDATION} async job. Both
+ * paths fail closed when {@code ezkey.audit.integrity.nightly.enabled} is false.
  *
  * @since 2026
  */
@@ -237,9 +237,7 @@ public class RetroactiveIntegrityValidationService {
 
   /**
    * Validates bounds against the <em>async</em> days cap ({@code max-window-days}) before async
-   * {@code RUN_VALIDATION} job start. Synchronous operator {@code POST …/integrity-validation/run}
-   * uses {@link IntegrityWindowCapProperties#validateSyncWindow} in the Admin API controller
-   * instead (Christophe B1).
+   * {@code RUN_VALIDATION} job start.
    *
    * @param from inclusive window start
    * @param to exclusive window end

@@ -5,36 +5,31 @@
  */
 
 import { useEffect, useRef } from 'react';
-import {
-  checkChainIntegrity,
-  checkIntegrity,
-} from '@/generated/admin-api/audit-logs/audit-logs';
+import { getIntegrityJobReport } from '@/generated/admin-api/integrity-async-jobs/integrity-async-jobs';
 import type {
   ChainVerificationReport,
+  IntegrityJobReportResponse,
   IntegrityReport,
 } from '@/generated/admin-api/model';
 import {
   executeIntegrityAsyncJobReportHydration,
-  INTEGRITY_REPORT_MAX_WINDOW_HOURS,
-  IntegrityReportHydrationOverCapError,
-  isIntegrityReportScopeOverCap,
-  isIntegrityWindowOverCapError,
+  type IntegrityReportCapInfo,
   resolveIntegrityAsyncJobReportHydration,
 } from '@/lib/integrity-async-job-report-hydration';
 import type { IntegrityAsyncJobResponse } from '@/lib/integrity-async-jobs';
 import { hasJobBackedChainGlance } from '@/lib/integrity-micro-dashboard';
-
-export { IntegrityReportHydrationOverCapError };
 
 export interface UseIntegrityAsyncJobReportHydrationOptions {
   job: IntegrityAsyncJobResponse | null;
   onChainReport: (
     report: ChainVerificationReport,
     range: { from: string; to: string },
+    cap: IntegrityReportCapInfo,
   ) => void;
   onEntryReport: (
     report: IntegrityReport,
     range: { from: string; to: string },
+    cap: IntegrityReportCapInfo,
   ) => void;
   /** Optional loading flags while the follow-up report fetch is in flight. */
   onChainHydratingChange?: (loading: boolean) => void;
@@ -52,14 +47,60 @@ export interface UseIntegrityAsyncJobReportHydrationOptions {
    * automatic report GET on open (job-backed glance). Reload still fetches.
    */
   skipAutoHydrateWhenJobBacked?: boolean;
-  /**
-   * Soft client cap hours for sync report GETs (bootstrap
-   * {@code maxSyncWindowDays} × 24 + 1). Defaults to the built-in 8-day floor.
-   */
-  maxSyncWindowHours?: number;
-  /** Test seams — default to generated Admin API clients. */
-  fetchChainReport?: (from: string, to: string) => Promise<ChainVerificationReport>;
-  fetchEntryReport?: (from: string, to: string) => Promise<IntegrityReport>;
+  /** Test seams — default to the job report endpoint of the generated Admin API client. */
+  fetchChainReport?: (
+    jobId: string,
+  ) => Promise<{ report: ChainVerificationReport; cap: IntegrityReportCapInfo }>;
+  fetchEntryReport?: (
+    jobId: string,
+  ) => Promise<{ report: IntegrityReport; cap: IntegrityReportCapInfo }>;
+}
+
+async function fetchJobReport(jobId: string): Promise<IntegrityJobReportResponse> {
+  // The Orval mutator (fetchApi) resolves with the response body itself, not the generated
+  // {data, status, headers} wrapper the type declares, so the DTO is the result.
+  const response = await getIntegrityJobReport(jobId);
+  return response as unknown as IntegrityJobReportResponse;
+}
+
+async function fetchChainFromJob(
+  jobId: string,
+): Promise<{ report: ChainVerificationReport; cap: IntegrityReportCapInfo }> {
+  const data = await fetchJobReport(jobId);
+  const payload = data.report;
+  const report = payload?.chainReport as ChainVerificationReport | undefined;
+  if (report == null) {
+    throw new Error('Integrity job report has no chain report');
+  }
+  return {
+    report,
+    cap: {
+      truncated: payload?.truncated === true,
+      cap: payload?.cap ?? 0,
+      violationsTotal: payload?.chainViolationsTotal ?? 0,
+      undeclaredGapsTotal: payload?.undeclaredGapsTotal ?? 0,
+    },
+  };
+}
+
+async function fetchEntryFromJob(
+  jobId: string,
+): Promise<{ report: IntegrityReport; cap: IntegrityReportCapInfo }> {
+  const data = await fetchJobReport(jobId);
+  const payload = data.report;
+  const report = payload?.entryReport as IntegrityReport | undefined;
+  if (report == null) {
+    throw new Error('Integrity job report has no entry report');
+  }
+  return {
+    report,
+    cap: {
+      truncated: payload?.truncated === true,
+      cap: payload?.cap ?? 0,
+      violationsTotal: report.entryViolations?.totalCount ?? 0,
+      undeclaredGapsTotal: 0,
+    },
+  };
 }
 
 /**
@@ -84,7 +125,6 @@ export function useIntegrityAsyncJobReportHydration(
     toDisplayRange,
     reloadNonce = 0,
     skipAutoHydrateWhenJobBacked = false,
-    maxSyncWindowHours = INTEGRITY_REPORT_MAX_WINDOW_HOURS,
     fetchChainReport,
     fetchEntryReport,
   } = options;
@@ -103,7 +143,6 @@ export function useIntegrityAsyncJobReportHydration(
     onEntryHydratingChange,
     onError,
     toDisplayRange,
-    maxSyncWindowHours,
     fetchChainReport,
     fetchEntryReport,
   });
@@ -115,7 +154,6 @@ export function useIntegrityAsyncJobReportHydration(
     onEntryHydratingChange,
     onError,
     toDisplayRange,
-    maxSyncWindowHours,
     fetchChainReport,
     fetchEntryReport,
   };
@@ -126,7 +164,7 @@ export function useIntegrityAsyncJobReportHydration(
       completedJobIdRef.current = null;
     }
 
-    // Cut 3 job-backed glance: no automatic GET /chain-integrity on open.
+    // Cut 3 job-backed glance: no automatic chain re-verification on open.
     if (
       skipAutoHydrateWhenJobBacked
       && reloadNonce === 0
@@ -153,33 +191,10 @@ export function useIntegrityAsyncJobReportHydration(
         ? callbacksRef.current.onChainHydratingChange
         : callbacksRef.current.onEntryHydratingChange;
 
-    // Fallback for SUCCEEDED VERIFY jobs that predate VERIFY-side capping (#743 B2):
-    // do not call the report GET (would 400 forever) and do not offer Reload.
-    if (
-      isIntegrityReportScopeOverCap(
-        request.from,
-        request.to,
-        callbacksRef.current.maxSyncWindowHours,
-      )
-    ) {
-      completedJobIdRef.current = request.jobId;
-      callbacksRef.current.onError?.(
-        request.kind,
-        new IntegrityReportHydrationOverCapError(),
-      );
-      return;
-    }
-
     setLoading?.(true);
 
-    const fetchChain =
-      callbacksRef.current.fetchChainReport
-      ?? (async (from: string, to: string) =>
-        (await checkChainIntegrity({ from, to })) as unknown as ChainVerificationReport);
-    const fetchEntry =
-      callbacksRef.current.fetchEntryReport
-      ?? (async (from: string, to: string) =>
-        (await checkIntegrity({ from, to })) as unknown as IntegrityReport);
+    const fetchChain = callbacksRef.current.fetchChainReport ?? fetchChainFromJob;
+    const fetchEntry = callbacksRef.current.fetchEntryReport ?? fetchEntryFromJob;
 
     void (async () => {
       try {
@@ -187,14 +202,14 @@ export function useIntegrityAsyncJobReportHydration(
           fetchChainReport: fetchChain,
           fetchEntryReport: fetchEntry,
           toDisplayRange: callbacksRef.current.toDisplayRange,
-          onChainReport: (report, range) => {
+          onChainReport: (report, range, cap) => {
             if (!cancelled) {
-              callbacksRef.current.onChainReport(report, range);
+              callbacksRef.current.onChainReport(report, range, cap);
             }
           },
-          onEntryReport: (report, range) => {
+          onEntryReport: (report, range, cap) => {
             if (!cancelled) {
-              callbacksRef.current.onEntryReport(report, range);
+              callbacksRef.current.onEntryReport(report, range, cap);
             }
           },
         });
@@ -203,15 +218,9 @@ export function useIntegrityAsyncJobReportHydration(
         }
       } catch (error) {
         if (!cancelled) {
-          // Over-cap 400: keep claim (no Reload storm). Busy / other: release for Reload.
-          const overCap =
-            error instanceof IntegrityReportHydrationOverCapError
-            || isIntegrityWindowOverCapError(error);
-          if (!overCap && lastHydratedJobIdRef.current === request.jobId) {
+          // Release the claim so the operator can Reload.
+          if (lastHydratedJobIdRef.current === request.jobId) {
             lastHydratedJobIdRef.current = null;
-          }
-          if (overCap) {
-            completedJobIdRef.current = request.jobId;
           }
           callbacksRef.current.onError?.(request.kind, error);
         }

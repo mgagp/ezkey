@@ -22,10 +22,12 @@ function job(
   };
 }
 
+const NO_CAP = { truncated: false, cap: 25, violationsTotal: 0, undeclaredGapsTotal: 0 };
+
 describe('useIntegrityAsyncJobReportHydration', () => {
   it('does not fetch while RUNNING, then fetches once on SUCCEEDED for the same jobId', async () => {
     const fetchChainReport = vi.fn(
-      async () => ({ intact: true, undeclaredGaps: [] }) as ChainVerificationReport,
+      async () => ({ report: { intact: true, undeclaredGaps: [] } as ChainVerificationReport, cap: NO_CAP }),
     );
     const onChainReport = vi.fn();
 
@@ -35,7 +37,7 @@ describe('useIntegrityAsyncJobReportHydration', () => {
       onChainHydratingChange: vi.fn(),
       toDisplayRange: () => ({ from: '2026-10-01', to: '2026-10-07' }),
       fetchChainReport,
-      fetchEntryReport: vi.fn(async () => ({ intact: true }) as IntegrityReport),
+      fetchEntryReport: vi.fn(async () => ({ report: { intact: true } as IntegrityReport, cap: NO_CAP })),
     };
 
     const { rerender } = renderHook(
@@ -71,7 +73,7 @@ describe('useIntegrityAsyncJobReportHydration', () => {
 
   it('fetches exactly once for two successive distinct objects of the same job', async () => {
     const fetchChainReport = vi.fn(
-      async () => ({ intact: true, undeclaredGaps: [] }) as ChainVerificationReport,
+      async () => ({ report: { intact: true, undeclaredGaps: [] } as ChainVerificationReport, cap: NO_CAP }),
     );
     const onChainReport = vi.fn();
     const onChainHydratingChange = vi.fn();
@@ -82,7 +84,7 @@ describe('useIntegrityAsyncJobReportHydration', () => {
       onChainHydratingChange,
       toDisplayRange: () => ({ from: '2026-10-01', to: '2026-10-07' }),
       fetchChainReport,
-      fetchEntryReport: vi.fn(async () => ({ intact: true }) as IntegrityReport),
+      fetchEntryReport: vi.fn(async () => ({ report: { intact: true } as IntegrityReport, cap: NO_CAP })),
     };
 
     const { rerender } = renderHook(
@@ -124,7 +126,7 @@ describe('useIntegrityAsyncJobReportHydration', () => {
     const chainPromise = new Promise<ChainVerificationReport>((resolve) => {
       resolveChain = resolve;
     });
-    const fetchChainReport = vi.fn(async () => chainPromise);
+    const fetchChainReport = vi.fn(async () => ({ report: await chainPromise, cap: NO_CAP }));
     const onChainHydratingChange = vi.fn();
     const onEntryHydratingChange = vi.fn();
 
@@ -135,7 +137,7 @@ describe('useIntegrityAsyncJobReportHydration', () => {
       onEntryHydratingChange,
       toDisplayRange: () => ({ from: '2026-10-01', to: '2026-10-07' }),
       fetchChainReport,
-      fetchEntryReport: vi.fn(async () => ({ intact: true }) as IntegrityReport),
+      fetchEntryReport: vi.fn(async () => ({ report: { intact: true } as IntegrityReport, cap: NO_CAP })),
     };
 
     const { rerender } = renderHook(
@@ -191,11 +193,11 @@ describe('useIntegrityAsyncJobReportHydration', () => {
     } as ChainVerificationReport;
     let shouldFail = true;
     const fetchChainReport = vi.fn(
-      async (): Promise<ChainVerificationReport> => {
+      async () => {
         if (shouldFail) {
           throw busy;
         }
-        return successReport;
+        return { report: successReport, cap: NO_CAP };
       },
     );
     const onError = vi.fn();
@@ -209,7 +211,7 @@ describe('useIntegrityAsyncJobReportHydration', () => {
       onError,
       toDisplayRange: () => ({ from: '2026-10-01', to: '2026-10-07' }),
       fetchChainReport,
-      fetchEntryReport: vi.fn(async () => ({ intact: true }) as IntegrityReport),
+      fetchEntryReport: vi.fn(async () => ({ report: { intact: true } as IntegrityReport, cap: NO_CAP })),
     };
 
     const { rerender } = renderHook(
@@ -270,38 +272,9 @@ describe('useIntegrityAsyncJobReportHydration', () => {
     expect(onChainReport).toHaveBeenCalledTimes(1);
   });
 
-  it('skips report GET when SUCCEEDED job scope is over the cap (no reload storm)', async () => {
-    const fetchChainReport = vi.fn(async () => ({ intact: true }) as ChainVerificationReport);
-    const onError = vi.fn();
-
-    renderHook(() =>
-      useIntegrityAsyncJobReportHydration({
-        job: job({
-          jobId: 'j-overcap',
-          type: 'VERIFY_CHAIN_RANGE',
-          status: 'SUCCEEDED',
-          scopeFrom: '2026-01-01T00:00:00.000Z',
-          scopeTo: '2026-01-10T00:00:00.000Z',
-        }),
-        onChainReport: vi.fn(),
-        onEntryReport: vi.fn(),
-        onError,
-        toDisplayRange: () => ({ from: '2026-01-01', to: '2026-01-09' }),
-        fetchChainReport,
-        fetchEntryReport: vi.fn(async () => ({ intact: true }) as IntegrityReport),
-      }),
-    );
-
-    await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
-    expect(fetchChainReport).not.toHaveBeenCalled();
-    expect(onError.mock.calls[0][1]).toMatchObject({
-      name: 'IntegrityReportHydrationOverCapError',
-    });
-  });
-
   it('skips auto fetch when job-backed chainStatus is present (cut 3 glance)', async () => {
     const fetchChainReport = vi.fn(
-      async () => ({ intact: true, undeclaredGaps: [] }) as ChainVerificationReport,
+      async () => ({ report: { intact: true, undeclaredGaps: [] } as ChainVerificationReport, cap: NO_CAP }),
     );
     const onChainReport = vi.fn();
 
@@ -310,7 +283,7 @@ describe('useIntegrityAsyncJobReportHydration', () => {
       onEntryReport: vi.fn(),
       toDisplayRange: () => ({ from: '2026-10-01', to: '2026-10-07' }),
       fetchChainReport,
-      fetchEntryReport: vi.fn(async () => ({ intact: true }) as IntegrityReport),
+      fetchEntryReport: vi.fn(async () => ({ report: { intact: true } as IntegrityReport, cap: NO_CAP })),
       skipAutoHydrateWhenJobBacked: true,
     };
 
@@ -366,7 +339,7 @@ describe('useIntegrityAsyncJobReportHydration', () => {
     const entryPromise = new Promise<IntegrityReport>((resolve) => {
       resolveEntry = resolve;
     });
-    const fetchEntryReport = vi.fn(async () => entryPromise);
+    const fetchEntryReport = vi.fn(async () => ({ report: await entryPromise, cap: NO_CAP }));
     const onEntryHydratingChange = vi.fn();
     const onChainHydratingChange = vi.fn();
 
@@ -376,7 +349,7 @@ describe('useIntegrityAsyncJobReportHydration', () => {
       onChainHydratingChange,
       onEntryHydratingChange,
       toDisplayRange: () => ({ from: '2026-10-01', to: '2026-10-07' }),
-      fetchChainReport: vi.fn(async () => ({ intact: true }) as ChainVerificationReport),
+      fetchChainReport: vi.fn(async () => ({ report: { intact: true } as ChainVerificationReport, cap: NO_CAP })),
       fetchEntryReport,
     };
 

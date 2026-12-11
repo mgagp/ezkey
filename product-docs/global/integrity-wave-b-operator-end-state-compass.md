@@ -52,7 +52,7 @@ operable** handling of audit log integrity at **two cryptographic layers**:
 - B2.6: entry conciliation registry, dedupe, reconcile UI extensions, Explained badges (PR #287).
 - B2.7: `RetroactiveIntegrityValidationService`, POST run, Verify vs Run validation UI (PR #287–#288).
 - B3: dashboard batch health widgets + open-alert count banner (PR #289).
-- GET verify: `integrity-check`, `chain-integrity`, per-entry check.
+- Verify: async `VERIFY_*` jobs + `GET …/jobs/{jobId}/report` (range GETs retired in #784), per-entry check.
 
 ### Deferred (post-R1)
 
@@ -68,7 +68,7 @@ operable** handling of audit log integrity at **two cryptographic layers**:
 ## Operator journey (complete manipulation path)
 
 ```text
-Detect     → nightly cron OR POST integrity-validation/run (B2.7)
+Detect     → nightly cron OR async RUN_VALIDATION job (B2.7; sync POST retired in #784)
 Alert      → AUDIT_INTEGRITY_RUPTURE (chain + entry sections)
 Investigate→ alert auto re-verify; Investigate in Audit Logs (B2.5)
 Verify     → GET reports (optional, read-only)

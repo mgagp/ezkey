@@ -256,7 +256,7 @@ public class AuditLifecycleService {
     // Pre-flight: verify chain integrity for the derived period before sealing.
     // #781 / Christophe m1: sync HTTP path — sync window cap (8-day default), not async 92-day.
     // Lifecycle scheduler auto-seal does not call verifyChain (see autoSealEligibleCheckpoints).
-    windowCapProperties.validateSyncWindow(periodStart, periodEnd);
+    windowCapProperties.validateSealWindow(periodStart, periodEnd);
     AuditChainVerificationService.ChainVerificationReport verificationReport =
         withHeavyCryptoGate(() -> chainVerificationService.verifyChain(periodStart, periodEnd));
 

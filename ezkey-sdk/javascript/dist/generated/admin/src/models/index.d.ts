@@ -3690,12 +3690,6 @@ export interface IntegrityBootstrapResponseDto {
      */
     maxWindowDays?: number;
     /**
-     * Configured max sync report-GET window length in calendar days (ezkey.audit.integrity.max-sync-window-days). Instant span = days×24h+1h. Used by integrity-check / chain-integrity GETs.
-     * @type {number}
-     * @memberof IntegrityBootstrapResponseDto
-     */
-    maxSyncWindowDays?: number;
-    /**
      * Configured nightly retroactive validation window length in hours (ezkey.audit.integrity.nightly.window-hours).
      * @type {number}
      * @memberof IntegrityBootstrapResponseDto
@@ -4575,124 +4569,6 @@ export interface ReencryptionBatchResponse {
      */
     shardCount?: number;
 }
-/**
- *
- * @export
- * @interface RetroactiveIntegrityValidationRunRequest
- */
-export interface RetroactiveIntegrityValidationRunRequest {
-    /**
-     *
-     * @type {string}
-     * @memberof RetroactiveIntegrityValidationRunRequest
-     */
-    from: string;
-    /**
-     *
-     * @type {string}
-     * @memberof RetroactiveIntegrityValidationRunRequest
-     */
-    to: string;
-    /**
-     *
-     * @type {boolean}
-     * @memberof RetroactiveIntegrityValidationRunRequest
-     */
-    raiseAlert?: boolean;
-}
-/**
- *
- * @export
- * @interface RetroactiveIntegrityValidationRunResponse
- */
-export interface RetroactiveIntegrityValidationRunResponse {
-    /**
-     *
-     * @type {string}
-     * @memberof RetroactiveIntegrityValidationRunResponse
-     */
-    windowStart?: string;
-    /**
-     *
-     * @type {string}
-     * @memberof RetroactiveIntegrityValidationRunResponse
-     */
-    windowEnd?: string;
-    /**
-     *
-     * @type {string}
-     * @memberof RetroactiveIntegrityValidationRunResponse
-     */
-    scope?: string;
-    /**
-     *
-     * @type {boolean}
-     * @memberof RetroactiveIntegrityValidationRunResponse
-     */
-    skipped?: boolean;
-    /**
-     *
-     * @type {string}
-     * @memberof RetroactiveIntegrityValidationRunResponse
-     */
-    skipReason?: string;
-    /**
-     *
-     * @type {boolean}
-     * @memberof RetroactiveIntegrityValidationRunResponse
-     */
-    intact?: boolean;
-    /**
-     *
-     * @type {boolean}
-     * @memberof RetroactiveIntegrityValidationRunResponse
-     */
-    alertRaised?: boolean;
-    /**
-     *
-     * @type {number}
-     * @memberof RetroactiveIntegrityValidationRunResponse
-     */
-    alertId?: number;
-    /**
-     *
-     * @type {string}
-     * @memberof RetroactiveIntegrityValidationRunResponse
-     */
-    chainStatus?: string;
-    /**
-     *
-     * @type {number}
-     * @memberof RetroactiveIntegrityValidationRunResponse
-     */
-    entryHmacViolationCount?: number;
-    /**
-     *
-     * @type {number}
-     * @memberof RetroactiveIntegrityValidationRunResponse
-     */
-    entryAlertEligibleCount?: number;
-    /**
-     *
-     * @type {number}
-     * @memberof RetroactiveIntegrityValidationRunResponse
-     */
-    chainViolationCount?: number;
-    /**
-     *
-     * @type {string}
-     * @memberof RetroactiveIntegrityValidationRunResponse
-     */
-    triggerSource?: RetroactiveIntegrityValidationRunResponseTriggerSourceEnum;
-}
-/**
- * @export
- */
-export declare const RetroactiveIntegrityValidationRunResponseTriggerSourceEnum: {
-    readonly Scheduled: "SCHEDULED";
-    readonly Operator: "OPERATOR";
-};
-export type RetroactiveIntegrityValidationRunResponseTriggerSourceEnum = typeof RetroactiveIntegrityValidationRunResponseTriggerSourceEnum[keyof typeof RetroactiveIntegrityValidationRunResponseTriggerSourceEnum];
 /**
  *
  * @export

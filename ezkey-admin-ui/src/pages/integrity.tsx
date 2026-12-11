@@ -25,9 +25,9 @@ import {
   integrityExclusiveDateRangeToApiParams,
 } from '@/lib/date-range-presets';
 import {
-  INTEGRITY_REPORT_MAX_SYNC_WINDOW_DAYS,
-  IntegrityReportHydrationOverCapError,
   isIntegrityReportHydrationBusyError,
+  isIntegrityReportNotKeptError,
+  type IntegrityReportCapInfo,
   isIntegrityReportScopeOverCap,
   isIntegrityWindowOverCapError,
   isSucceededVerifyJobForReportHydration,
@@ -107,7 +107,6 @@ import type {
   ArchiveSealResult,
   GapDeclarationResult,
   ListLifecycleIncidentsParams,
-  RetroactiveIntegrityValidationRunResponse,
 } from '@/generated/admin-api/model';
 import {
   getCurrentIntegrityAsyncJob,
@@ -126,8 +125,6 @@ type IntegrityMonitoringTruth = {
   nightlyValidationEnabled?: boolean;
   /** Async VERIFY / RUN_VALIDATION cap (calendar days). */
   maxWindowDays?: number;
-  /** Sync report-GET / operator validation cap (calendar days). */
-  maxSyncWindowDays?: number;
 };
 
 function resolveIntegrityMonitoringTruth(
@@ -141,7 +138,6 @@ function resolveIntegrityMonitoringTruth(
     chainCheckpointsEnabled: bootstrap?.chainCheckpointsEnabled,
     nightlyValidationEnabled: bootstrap?.nightlyValidationEnabled,
     maxWindowDays: bootstrap?.maxWindowDays,
-    maxSyncWindowDays: bootstrap?.maxSyncWindowDays,
   };
 }
 
@@ -518,8 +514,6 @@ function IntegrityPanel({
   const [chainLoading, setChainLoading] = useState(false);
   const [integrityLoading, setIntegrityLoading] = useState(false);
   const [validationRunLoading, setValidationRunLoading] = useState(false);
-  const [validationRunResult, setValidationRunResult] =
-    useState<RetroactiveIntegrityValidationRunResponse | null>(null);
   const [asyncJob, setAsyncJob] = useState<IntegrityAsyncJobResponse | null>(null);
   const handleAsyncJobChange = useCallback((next: IntegrityAsyncJobResponse | null) => {
     // #788: 204 keeps a finished glance, but never escape-sticky (Patrick B2).
@@ -536,9 +530,6 @@ function IntegrityPanel({
     && isIntegrityAsyncEscapeStatus(asyncJob.status);
   const asyncStartsBlocked = asyncSlotRunning || asyncEscapeSticky;
   const maxWindowDays = monitoringTruth.maxWindowDays ?? INTEGRITY_DEFAULT_MAX_WINDOW_DAYS;
-  const maxSyncWindowDays =
-    monitoringTruth.maxSyncWindowDays ?? INTEGRITY_REPORT_MAX_SYNC_WINDOW_DAYS;
-  const maxSyncWindowHours = integrityWindowDaysToHours(maxSyncWindowDays);
   const maxAsyncWindowHours = integrityWindowDaysToHours(maxWindowDays);
 
   // ── Date range for integrity checks (shared DateRangeFilter) ──
@@ -556,7 +547,9 @@ function IntegrityPanel({
     null,
   );
   const [hydrationFailedBusy, setHydrationFailedBusy] = useState(false);
-  const [hydrationFailedOverCap, setHydrationFailedOverCap] = useState(false);
+  const [hydrationNotKept, setHydrationNotKept] = useState(false);
+  const [chainReportCap, setChainReportCap] = useState<IntegrityReportCapInfo | null>(null);
+  const [entryReportCap, setEntryReportCap] = useState<IntegrityReportCapInfo | null>(null);
 
   // After VERIFY_* SUCCEEDED without D3 counters, hydrate detailed reports from
   // read-only verify endpoints. Cut 3: skip auto GET when job-backed glance exists.
@@ -564,35 +557,36 @@ function IntegrityPanel({
     job: asyncJob,
     reloadNonce: hydrationReloadNonce,
     skipAutoHydrateWhenJobBacked: true,
-    maxSyncWindowHours,
     toDisplayRange: (fromIso, toIso) =>
       integrityExclusiveApiParamsToDisplayRange(fromIso, toIso, effectiveTimeZoneId),
-    onChainReport: (report, range) => {
+    onChainReport: (report, range, cap) => {
       setHydrationFailedKind(null);
       setHydrationFailedBusy(false);
-      setHydrationFailedOverCap(false);
       setChainReport(report);
       setChainReportRange(range);
+      setChainReportCap(cap);
     },
-    onEntryReport: (report, range) => {
+    onEntryReport: (report, range, cap) => {
       setHydrationFailedKind(null);
       setHydrationFailedBusy(false);
-      setHydrationFailedOverCap(false);
       setIntegrityReport(report);
       setIntegrityReportRange(range);
+      setEntryReportCap(cap);
     },
     onChainHydratingChange: setChainLoading,
     onEntryHydratingChange: setIntegrityLoading,
     onError: (kind, error) => {
       const busy = isIntegrityReportHydrationBusyError(error);
-      const overCap =
-        error instanceof IntegrityReportHydrationOverCapError
-        || isIntegrityWindowOverCapError(error);
       setHydrationFailedKind(kind);
       setHydrationFailedBusy(busy);
-      setHydrationFailedOverCap(overCap);
-      // Busy / over-cap: inline warning only (no red error toast / retry storm).
-      if (busy || overCap) {
+      // Report not kept (404): terminal inline hint, no toast, no Reload.
+      if (isIntegrityReportNotKeptError(error)) {
+        setHydrationNotKept(true);
+        return;
+      }
+      setHydrationNotKept(false);
+      // Busy: inline warning only (no red error toast / retry storm).
+      if (busy) {
         return;
       }
       toast(
@@ -1111,7 +1105,6 @@ function IntegrityPanel({
       return;
     }
     setValidationRunLoading(true);
-    setValidationRunResult(null);
     try {
       const accepted = await startIntegrityAsyncJob({
         type: 'RUN_VALIDATION',
@@ -1477,30 +1470,29 @@ function IntegrityPanel({
           role="alert"
         >
           <span className="min-w-0 flex-1">
-            {hydrationFailedOverCap
-              ? t('integrity.asyncJob.hydrateOverCapHint', { maxSyncDays: maxSyncWindowDays })
+            {hydrationNotKept
+              ? t('integrity.asyncJob.hydrateNotKeptHint')
               : hydrationFailedBusy
-                ? t('integrity.asyncJob.hydrateBusyHint')
-                : hydrationFailedKind === 'chain'
-                  ? t('integrity.asyncJob.hydrateChainError')
-                  : t('integrity.asyncJob.hydrateEntryError')}
+              ? t('integrity.asyncJob.hydrateBusyHint')
+              : hydrationFailedKind === 'chain'
+                ? t('integrity.asyncJob.hydrateChainError')
+                : t('integrity.asyncJob.hydrateEntryError')}
           </span>
-          {!hydrationFailedOverCap && (
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              className="ml-auto shrink-0"
-              data-testid="integrity-report-reload"
-              onClick={() => {
-                setHydrationFailedKind(null);
-                setHydrationFailedBusy(false);
-                setHydrationFailedOverCap(false);
-                setHydrationReloadNonce((n) => n + 1);
-              }}
-            >
-              {t('integrity.asyncJob.reloadReport')}
-            </Button>
+          {!hydrationNotKept && (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="ml-auto shrink-0"
+            data-testid="integrity-report-reload"
+            onClick={() => {
+              setHydrationFailedKind(null);
+              setHydrationFailedBusy(false);
+              setHydrationReloadNonce((n) => n + 1);
+            }}
+          >
+            {t('integrity.asyncJob.reloadReport')}
+          </Button>
           )}
         </div>
       )}
@@ -1763,6 +1755,15 @@ function IntegrityPanel({
                 {chainReport.gapDeclaredCheckpoints != null && chainReport.gapDeclaredCheckpoints > 0 && (
                   <p className="text-xs text-fg-muted">{t('integrity.gapDeclaredCheckpoints', { count: chainReport.gapDeclaredCheckpoints })}</p>
                 )}
+                {chainReportCap?.truncated && (
+                  <p className="text-xs text-warning" data-testid="integrity-chain-report-truncated">
+                    {t('integrity.reportTruncated', {
+                      shown: chainReportCap.cap,
+                      violations: chainReportCap.violationsTotal,
+                      gaps: chainReportCap.undeclaredGapsTotal,
+                    })}
+                  </p>
+                )}
                 {chainReport.violations && chainReport.violations.length > 0 && (
                   <div className="mt-2">
                     <p className="text-xs font-bold text-error mb-1">{t('integrity.violations')}</p>
@@ -1807,6 +1808,14 @@ function IntegrityPanel({
                   <Stat label={t('integrity.statInvalid')} value={integrityReport.invalidEntries} bad />
                   <Stat label={t('integrity.statUnsigned')} value={integrityReport.unsignedEntries} />
                 </div>
+                {entryReportCap?.truncated && (
+                  <p className="text-xs text-warning" data-testid="integrity-entry-report-truncated">
+                    {t('integrity.entryReportTruncated', {
+                      shown: entryReportCap.cap,
+                      total: entryReportCap.violationsTotal,
+                    })}
+                  </p>
+                )}
                 {integrityReport.entryViolations?.items && integrityReport.entryViolations.items.length > 0 && (
                   <div className="mt-2">
                     <p
@@ -1825,67 +1834,6 @@ function IntegrityPanel({
                       ))}
                     </ul>
                   </div>
-                )}
-              </div>
-            )}
-
-            {validationRunResult && (
-              <div className="border-2 border-fg/10 p-3 space-y-2 bg-bg">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-xs uppercase tracking-wider">
-                    {t('integrity.validationRun.title')}
-                  </span>
-                  {validationRunResult.skipped ? (
-                    <Badge variant="warning">{t('integrity.validationRun.skippedBadge')}</Badge>
-                  ) : validationRunResult.intact ? (
-                    <Badge variant="success">{t('integrity.reportIntact')}</Badge>
-                  ) : (
-                    <Badge variant="error">{t('integrity.reportViolation')}</Badge>
-                  )}
-                </div>
-                {validationRunResult.skipReason && (
-                  <p className="text-xs text-fg-muted">{validationRunResult.skipReason}</p>
-                )}
-                {validationRunResult.windowStart && validationRunResult.windowEnd && (
-                  <p className="text-xs text-fg-muted font-mono break-all">
-                    {t('integrity.validationRun.windowBounds', {
-                      from: validationRunResult.windowStart,
-                      to: validationRunResult.windowEnd,
-                    })}
-                  </p>
-                )}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                  <Stat
-                    label={t('integrity.validationRun.entryViolations')}
-                    value={validationRunResult.entryHmacViolationCount ?? 0}
-                    bad={(validationRunResult.entryHmacViolationCount ?? 0) > 0}
-                  />
-                  <Stat
-                    label={t('integrity.validationRun.entryAlertEligible')}
-                    value={validationRunResult.entryAlertEligibleCount ?? 0}
-                    bad={(validationRunResult.entryAlertEligibleCount ?? 0) > 0}
-                  />
-                  <Stat
-                    label={t('integrity.validationRun.chainViolations')}
-                    value={validationRunResult.chainViolationCount ?? 0}
-                    bad={(validationRunResult.chainViolationCount ?? 0) > 0}
-                  />
-                  {validationRunResult.chainStatus && (
-                    <div>
-                      <p className="text-[10px] uppercase tracking-wider text-fg-muted">
-                        {t('integrity.validationRun.chainStatus')}
-                      </p>
-                      <p className="font-mono text-xs font-bold">{validationRunResult.chainStatus}</p>
-                    </div>
-                  )}
-                </div>
-                {validationRunResult.alertRaised && validationRunResult.alertId != null && (
-                  <Link
-                    to={`/alerts/${validationRunResult.alertId}`}
-                    className="inline-flex items-center gap-1 text-sm font-bold text-accent hover:underline"
-                  >
-                    {t('integrity.validationRun.viewAlert', { id: validationRunResult.alertId })}
-                  </Link>
                 )}
               </div>
             )}

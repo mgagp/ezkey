@@ -61,7 +61,7 @@ Running `npm run generate:api` in `ezkey-admin-ui` produces TypeScript types und
 - **API keys:** `useCreateApiKey`, `useRevokeApiKey`, `listAllApiKeys`/`listApiKeys`; **api-key-detail:** `useGetApiKey`, `useUpdateApiKey`.
 - **Admins:** `useGetAdminOnboarding`, `useGetAdminById`, `useActivateAdmin`, `useDeactivateAdmin`, `useCreateGlobalAdmin`, `useCreateTenantAdmin`.
 - **`use-integrations`** backed by generated `search`; `getIntegrationName` unchanged.
-- **Audit logs (lifecycle):** `checkChainIntegrity`, `checkIntegrity`, `useSealArchive`, `useDeclareGap` (replacing raw `api.get`/`api.post`).
+- **Audit logs (lifecycle):** `useSealArchive`, `useDeclareGap` (replacing raw `api.get`/`api.post`).
 - **Encryption keys:** `useListKeys`, `useGetKey`, `useTriggerReencryptionForKey`, `useRotateKey`, `useListBatches`, `useTriggerFullReencryption`, `useCreateBatches`, `useResumeBatch`.
 - **Login / auth:** generated `login`, `passwordlessWait` on the login page; generated `logout` called from the header before clearing session.
 

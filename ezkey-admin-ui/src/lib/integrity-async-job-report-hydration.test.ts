@@ -12,7 +12,6 @@ import type { IntegrityAsyncJobResponse } from '@/lib/integrity-async-jobs';
 import {
   executeIntegrityAsyncJobReportHydration,
   INTEGRITY_ASYNC_JOB_BUSY_TYPE,
-  INTEGRITY_REPORT_MAX_SYNC_WINDOW_DAYS,
   INTEGRITY_REPORT_MAX_WINDOW_HOURS,
   INTEGRITY_WINDOW_OVER_CAP_TYPE,
   isIntegrityReportHydrationBusyError,
@@ -22,6 +21,8 @@ import {
   resolveIntegrityAsyncJobReportHydration,
   type IntegrityReportHydrationRequest,
 } from './integrity-async-job-report-hydration';
+
+const NO_CAP = { truncated: false, cap: 25, violationsTotal: 0, undeclaredGapsTotal: 0 };
 
 function job(
   overrides: Partial<IntegrityAsyncJobResponse> &
@@ -78,23 +79,13 @@ describe('isSucceededVerifyJobForReportHydration', () => {
 });
 
 describe('isIntegrityReportScopeOverCap', () => {
-  it('accepts the America/Toronto fall-back default lookback Instant span (193h)', () => {
+  it('accepts the default async window (92 days) and rejects longer ones', () => {
+    expect(INTEGRITY_REPORT_MAX_WINDOW_HOURS).toBe(92 * 24 + 1);
     expect(
-      isIntegrityReportScopeOverCap(
-        '2026-10-27T04:00:00.000Z',
-        '2026-11-04T05:00:00.000Z',
-      ),
+      isIntegrityReportScopeOverCap('2026-08-01T04:00:00.000Z', '2026-10-31T05:00:00.000Z'),
     ).toBe(false);
-    expect(INTEGRITY_REPORT_MAX_SYNC_WINDOW_DAYS).toBe(8);
-    expect(INTEGRITY_REPORT_MAX_WINDOW_HOURS).toBe(193);
-  });
-
-  it('rejects windows longer than the sync Instant cap (8×24h+1h)', () => {
     expect(
-      isIntegrityReportScopeOverCap(
-        '2026-10-27T04:00:00.000Z',
-        '2026-11-04T06:00:00.000Z',
-      ),
+      isIntegrityReportScopeOverCap('2026-08-01T04:00:00.000Z', '2026-11-03T04:00:00.000Z'),
     ).toBe(true);
   });
 });
@@ -330,7 +321,7 @@ describe('integrityExclusiveApiParamsToDisplayRange', () => {
 
 describe('executeIntegrityAsyncJobReportHydration + RUNNING→SUCCEEDED once', () => {
   it('fetches chain once with job scope and delivers undeclared gaps with correct display range', async () => {
-    const fetchCalls: Array<{ from: string; to: string }> = [];
+    const fetchCalls: string[] = [];
     const gapReport = {
       intact: false,
       status: 'UNDECLARED_GAP_DETECTED',
@@ -350,9 +341,9 @@ describe('executeIntegrityAsyncJobReportHydration + RUNNING→SUCCEEDED once', (
     const scopeFrom = '2026-10-01T04:00:00.000Z';
     const scopeTo = '2026-10-08T04:00:00.000Z';
     const deps = {
-      fetchChainReport: vi.fn(async (from: string, to: string) => {
-        fetchCalls.push({ from, to });
-        return gapReport;
+      fetchChainReport: vi.fn(async (jobId: string) => {
+        fetchCalls.push(jobId);
+        return { report: gapReport, cap: NO_CAP };
       }),
       fetchEntryReport: vi.fn(async () => {
         throw new Error('entry fetch must not run for chain hydration');
@@ -385,12 +376,13 @@ describe('executeIntegrityAsyncJobReportHydration + RUNNING→SUCCEEDED once', (
 
     lastHydrated = await executeIntegrityAsyncJobReportHydration(request!, deps);
 
-    expect(fetchCalls).toEqual([{ from: scopeFrom, to: scopeTo }]);
+    expect(fetchCalls).toEqual(['j-transition']);
     expect(deps.onChainReport).toHaveBeenCalledTimes(1);
-    expect(deps.onChainReport).toHaveBeenCalledWith(gapReport, {
-      from: '2026-10-01',
-      to: '2026-10-07',
-    });
+    expect(deps.onChainReport).toHaveBeenCalledWith(
+      gapReport,
+      { from: '2026-10-01', to: '2026-10-07' },
+      NO_CAP,
+    );
     expect(
       (deps.onChainReport.mock.calls[0][0] as ChainVerificationReport & {
         undeclaredGaps: unknown[];
@@ -414,7 +406,7 @@ describe('executeIntegrityAsyncJobReportHydration + RUNNING→SUCCEEDED once', (
       fetchChainReport: vi.fn(async () => {
         throw new Error('chain fetch must not run for entry hydration');
       }),
-      fetchEntryReport: vi.fn(async () => entryReport),
+      fetchEntryReport: vi.fn(async () => ({ report: entryReport, cap: NO_CAP })),
       toDisplayRange: (fromIso: string, toIso: string) =>
         integrityExclusiveApiParamsToDisplayRange(fromIso, toIso, 'UTC'),
       onChainReport: vi.fn(),
@@ -434,18 +426,19 @@ describe('executeIntegrityAsyncJobReportHydration + RUNNING→SUCCEEDED once', (
     await executeIntegrityAsyncJobReportHydration(request!, deps);
 
     expect(deps.fetchEntryReport).toHaveBeenCalledTimes(1);
-    expect(deps.onEntryReport).toHaveBeenCalledWith(entryReport, {
-      from: '2026-10-01',
-      to: '2026-10-07',
-    });
+    expect(deps.onEntryReport).toHaveBeenCalledWith(
+      entryReport,
+      { from: '2026-10-01', to: '2026-10-07' },
+      NO_CAP,
+    );
     expect(deps.onChainReport).not.toHaveBeenCalled();
   });
 
   it('already-SUCCEEDED-on-load hydrates once', async () => {
-    const fetchChainReport = vi.fn(async () => ({ intact: true }) as ChainVerificationReport);
+    const fetchChainReport = vi.fn(async () => ({ report: { intact: true } as ChainVerificationReport, cap: NO_CAP }));
     const deps = {
       fetchChainReport,
-      fetchEntryReport: vi.fn(async () => ({ intact: true }) as IntegrityReport),
+      fetchEntryReport: vi.fn(async () => ({ report: { intact: true } as IntegrityReport, cap: NO_CAP })),
       toDisplayRange: (fromIso: string, toIso: string) =>
         integrityExclusiveApiParamsToDisplayRange(fromIso, toIso, 'UTC'),
       onChainReport: vi.fn(),

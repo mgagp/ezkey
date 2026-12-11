@@ -25,8 +25,8 @@ import org.springframework.context.annotation.Configuration;
 public class NightlyIntegrityProperties {
 
   /**
-   * Enable or disable the nightly job <em>and</em> operator {@code POST
-   * …/integrity-validation/run}. When false, the POST fail-closes with HTTP 409.
+   * Enable or disable the nightly job <em>and</em> the operator {@code RUN_VALIDATION} async job.
+   * When false, the job start fail-closes with HTTP 409.
    */
   private boolean enabled = true;
 

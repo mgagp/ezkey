@@ -14,9 +14,8 @@ import java.io.Serial;
 
 /**
  * Thrown when a requested Integrity {@code [from, to)} window exceeds the applicable configured
- * maximum days — synchronous paths (report GETs and operator {@code POST
- * …/integrity-validation/run}) use {@code max-sync-window-days}; async VERIFY / {@code
- * RUN_VALIDATION} starts use {@code max-window-days}.
+ * maximum days — the synchronous seal-archive pre-verification uses {@code max-seal-window-days};
+ * async VERIFY / {@code RUN_VALIDATION} starts use {@code max-window-days}.
  *
  * <p>Map to HTTP 400 with RFC 9457 type {@link #TYPE_URI} and extensions {@code maxWindowDays} and
  * {@code capKind} ({@link #CAP_KIND_SYNC} or {@link #CAP_KIND_ASYNC}) in the Admin API. Sync
@@ -40,8 +39,8 @@ public class IntegrityWindowOverCapException extends RuntimeException {
   public static final String ASYNC_ALTERNATIVE = "POST /api/v1/audit-logs/integrity/jobs";
 
   /**
-   * ProblemDetail {@code capKind} when the sync cap was exceeded (synchronous paths: report GETs
-   * and operator {@code POST …/integrity-validation/run}).
+   * ProblemDetail {@code capKind} when the sync cap was exceeded (the synchronous seal-archive
+   * pre-verification).
    */
   public static final String CAP_KIND_SYNC = "SYNC";
 
@@ -64,10 +63,10 @@ public class IntegrityWindowOverCapException extends RuntimeException {
   }
 
   /**
-   * Creates a synchronous-path over-cap exception with a fixed async alternative pointer (report
-   * GETs and operator {@code POST …/integrity-validation/run}).
+   * Creates a synchronous-path over-cap exception with a fixed async alternative pointer
+   * (seal-archive pre-verification).
    *
-   * @param maxSyncWindowDays configured sync maximum window length in calendar days
+   * @param maxSyncWindowDays configured seal-archive maximum window length in calendar days
    * @return exception carrying {@link #CAP_KIND_SYNC} and {@link #ASYNC_ALTERNATIVE}
    */
   public static IntegrityWindowOverCapException forSyncCap(int maxSyncWindowDays) {

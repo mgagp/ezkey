@@ -19,6 +19,8 @@ import io.restassured.response.Response;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import org.ezkey.tests.security.AbstractSecurityTest;
 import org.ezkey.tests.tags.TestTags;
 import org.ezkey.tests.util.DatabaseHelper;
@@ -42,14 +44,14 @@ import org.slf4j.LoggerFactory;
  * <p><b>What is verified:</b>
  *
  * <ol>
- *   <li><b>Per-entry HMAC integrity (bounded window)</b> -- calls {@code GET
- *       /api/v1/audit-logs/integrity-check} over a bounded recent window (under max-window-days);
- *       every signed entry in that window is recomputed and compared against its stored HMAC. Any
- *       mismatch means the entry was tampered with after signing.
- *   <li><b>Chain checkpoint linkage</b> -- calls {@code GET /api/v1/audit-logs/chain-integrity}
- *       over the same bounded window; every 5-minute checkpoint window is recomputed and its chain
- *       link to the previous checkpoint is validated. Detects entry insertion, deletion, or
- *       reordering between checkpoints.
+ *   <li><b>Per-entry HMAC integrity (bounded window)</b> -- runs a {@code VERIFY_ENTRY_HMAC_RANGE}
+ *       async job and reads {@code GET …/integrity/jobs/{jobId}/report} over a bounded recent
+ *       window; every signed entry in that window is recomputed and compared against its stored
+ *       HMAC. Any mismatch means the entry was tampered with after signing.
+ *   <li><b>Chain checkpoint linkage</b> -- runs a {@code VERIFY_CHAIN_RANGE} async job over the
+ *       same bounded window; every 5-minute checkpoint window is recomputed and its chain link to
+ *       the previous checkpoint is validated. Detects entry insertion, deletion, or reordering
+ *       between checkpoints.
  *   <li><b>Single-entry targeted check</b> -- picks the most-recently signed entry from the DB and
  *       verifies it via {@code GET /api/v1/audit-logs/{id}/integrity-check}. Demonstrates the
  *       forensic spot-check capability.
@@ -130,25 +132,16 @@ public class AuditIntegrityElectiveTest extends AbstractSecurityTest {
         dbSignedCount,
         dbUnsignedCount);
 
-    // Synchronous report GETs are capped (default 92 days); use a bounded recent window.
-    Response response =
-        given()
-            .header("Authorization", "Bearer " + adminToken)
-            .queryParam("from", from)
-            .queryParam("to", to)
-            .when()
-            .get("/audit-logs/integrity-check")
-            .then()
-            .statusCode(200)
-            .extract()
-            .response();
+    // The detailed report is served by the async VERIFY job (#784): start, poll, read.
+    Response response = runVerifyJobAndGetReport("VERIFY_ENTRY_HMAC_RANGE", from, to);
+    String p = "report.entryReport.";
 
-    String status = response.jsonPath().getString("status");
-    long total = response.jsonPath().getLong("totalEntries");
-    long valid = response.jsonPath().getLong("validEntries");
-    long invalid = response.jsonPath().getLong("invalidEntries");
-    long unsigned = response.jsonPath().getLong("unsignedEntries");
-    boolean intact = response.jsonPath().getBoolean("intact");
+    String status = response.jsonPath().getString(p + "status");
+    long total = response.jsonPath().getLong(p + "totalEntries");
+    long valid = response.jsonPath().getLong(p + "validEntries");
+    long invalid = response.jsonPath().getLong(p + "invalidEntries");
+    long unsigned = response.jsonPath().getLong(p + "unsignedEntries");
+    boolean intact = response.jsonPath().getBoolean(p + "intact");
 
     logger.info(
         "API response: status={}, total={}, valid={}, invalid={}, unsigned={}, intact={}",
@@ -217,23 +210,14 @@ public class AuditIntegrityElectiveTest extends AbstractSecurityTest {
 
     logger.info("Database snapshot ({} to {}): checkpoints={}", from, to, dbCheckpointCount);
 
-    Response response =
-        given()
-            .header("Authorization", "Bearer " + adminToken)
-            .queryParam("from", from)
-            .queryParam("to", to)
-            .when()
-            .get("/audit-logs/chain-integrity")
-            .then()
-            .statusCode(200)
-            .extract()
-            .response();
+    Response response = runVerifyJobAndGetReport("VERIFY_CHAIN_RANGE", from, to);
+    String p = "report.chainReport.";
 
-    String status = response.jsonPath().getString("status");
-    int total = response.jsonPath().getInt("totalCheckpoints");
-    int valid = response.jsonPath().getInt("validCheckpoints");
-    int invalid = response.jsonPath().getInt("invalidCheckpoints");
-    boolean intact = response.jsonPath().getBoolean("intact");
+    String status = response.jsonPath().getString(p + "status");
+    int total = response.jsonPath().getInt(p + "totalCheckpoints");
+    int valid = response.jsonPath().getInt(p + "validCheckpoints");
+    int invalid = response.jsonPath().getInt(p + "invalidCheckpoints");
+    boolean intact = response.jsonPath().getBoolean(p + "intact");
 
     logger.info(
         "API response: status={}, total={}, valid={}, invalid={}, intact={}",
@@ -341,8 +325,61 @@ public class AuditIntegrityElectiveTest extends AbstractSecurityTest {
   // -----------------------------------------------------------------------
 
   /**
-   * Bounded Instant window for synchronous report GETs (exactly default max-sync-window-days=8 →
-   * 193 h Instant span).
+   * Starts an async VERIFY job, polls it to a terminal state, and returns the job report response.
+   * A busy slot (409) skips the test: another heavy action holds the single slot.
+   */
+  private Response runVerifyJobAndGetReport(String type, String from, String to) {
+    Response start =
+        given()
+            .header("Authorization", "Bearer " + adminToken)
+            .contentType("application/json")
+            .body(Map.of("type", type, "from", from, "to", to, "raiseAlert", false))
+            .when()
+            .post("/audit-logs/integrity/jobs")
+            .then()
+            .extract()
+            .response();
+    Assumptions.assumeTrue(
+        start.statusCode() != 409, "Integrity heavy-action slot is busy -- skipping elective test");
+    assertThat(start.statusCode()).as("job start must be accepted (202)").isEqualTo(202);
+    String jobId = start.jsonPath().getString("jobId");
+
+    String jobStatus = "RUNNING";
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(120);
+    while ("RUNNING".equals(jobStatus) && System.nanoTime() < deadline) {
+      jobStatus =
+          given()
+              .header("Authorization", "Bearer " + adminToken)
+              .when()
+              .get("/audit-logs/integrity/jobs/" + jobId)
+              .then()
+              .statusCode(200)
+              .extract()
+              .jsonPath()
+              .getString("status");
+      if ("RUNNING".equals(jobStatus)) {
+        try {
+          Thread.sleep(1000);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          throw new IllegalStateException("Interrupted while polling the Integrity job", e);
+        }
+      }
+    }
+    assertThat(jobStatus).as("VERIFY job must finish SUCCEEDED").isEqualTo("SUCCEEDED");
+
+    return given()
+        .header("Authorization", "Bearer " + adminToken)
+        .when()
+        .get("/audit-logs/integrity/jobs/" + jobId + "/report")
+        .then()
+        .statusCode(200)
+        .extract()
+        .response();
+  }
+
+  /**
+   * Bounded Instant window for the async VERIFY jobs (8 days → 193 h Instant span).
    *
    * @return {@code [from, to)} as ISO-8601 UTC strings
    */

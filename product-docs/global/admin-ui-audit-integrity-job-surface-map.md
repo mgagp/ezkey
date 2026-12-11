@@ -81,6 +81,8 @@ In-app emitters (alerts, dashboard, etc.) point at **`/integrity`** directly. No
 
 ## Report GETs: heavy-crypto gate + window cap (#692 minimal)
 
+**Amended by #784 (2026-12-11):** the report GETs (`chain-integrity`, range `integrity-check`) and `POST …/integrity-validation/run` are retired. After an async `VERIFY_*` job **SUCCEEDED**, the Integrity page reads the capped report (25 rows + total) from `GET …/integrity/jobs/{jobId}/report`; the only sync cap left is seal-archive pre-verification (`max-seal-window-days`, default 8, renamed from `max-sync-window-days`). The text below is the historical #743 / cut-3 record.
+
 After an async `VERIFY_*` job **SUCCEEDED**, the Integrity page hydrates undeclared gaps / entry violations from read-only `GET …/chain-integrity` and `GET …/integrity-check` (job DTO carries only `resultSummary`). Those GETs now:
 
 - take the **`heavyCryptoGate`** (process-local at the time; since #790 a DB lease shared by replicas) (shared with nightly + async VERIFY + operator retroactive POST) — busy → HTTP **409** `integrity-async-job-busy` + **`Retry-After: 60`** (no retry storm; operator **Reload report**);

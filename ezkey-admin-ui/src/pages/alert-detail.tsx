@@ -1,69 +1,34 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
-import { ExternalLink, Loader2 } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AppShell } from '@/components/layout/app-shell';
-import { Alert as UiAlert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DetailPageNav } from '@/components/ui/detail-page-nav';
 import { Textarea } from '@/components/ui/textarea';
-import { EntryHmacBadge } from '@/components/feature/entry-hmac-badge';
 import { getGetAlertQueryKey, useGetAlert } from '@/generated/admin-api/alerts/alerts';
 import { useListDetailPageNavigation } from '@/hooks/use-list-detail-page-navigation';
-import {
-  checkChainIntegrity,
-  checkIntegrity,
-} from '@/generated/admin-api/audit-logs/audit-logs';
 import type {
   AlertResponseDto,
   AlertResponseDtoSeverity,
   AlertResponseDtoStatus,
   ChainIntegrityViolation,
-  ChainVerificationReport,
   EntryIntegrityViolation,
-  IntegrityReport,
 } from '@/generated/admin-api/model';
 import {
   buildIntegrityDeepLink,
   buildIntegrityReconcileDeepLink,
   buildInvestigationSession,
   type CappedViolationListPayload,
-  entryViolationDisplayState,
   saveIntegrityInvestigationSession,
 } from '@/lib/integrity-investigation-session';
 import { fetchApi } from '@/lib/api-client';
 import { getTranslatedApiError } from '@/lib/api-error-i18n';
 import { formatDate } from '@/lib/utils';
 import { useToast } from '@/context/use-toast';
-
-function EntryViolationContent({ violation }: { violation: EntryIntegrityViolation }) {
-  const { t } = useTranslation(['alerts']);
-  const displayState = entryViolationDisplayState(violation);
-  const status = violation.conciliationStatus ?? 'NONE';
-  return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-      <EntryHmacBadge state={displayState} />
-      <span className="font-mono">#{violation.auditLogId}</span>
-      <span className="text-fg-muted">— {violation.reason ?? '—'}</span>
-      {status !== 'NONE' && (
-        <span className="text-[10px] font-bold uppercase tracking-wide text-fg-muted">
-          {t(`alerts:detail.auditIntegrityRupture.conciliationStatus.${status}`)}
-        </span>
-      )}
-    </div>
-  );
-}
-
-function EntryViolationLine({ violation }: { violation: EntryIntegrityViolation }) {
-  return (
-    <li>
-      <EntryViolationContent violation={violation} />
-    </li>
-  );
-}
 
 function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -346,56 +311,11 @@ function IntegrityRuptureInvestigationSection({
   alertId: number;
 }) {
   const { t } = useTranslation(['alerts']);
-  const [liveEntryReport, setLiveEntryReport] = useState<IntegrityReport | null>(null);
-  const [liveChainReport, setLiveChainReport] = useState<ChainVerificationReport | null>(null);
-  const [liveLoading, setLiveLoading] = useState(false);
-  const [liveError, setLiveError] = useState<string | null>(null);
-
   const windowFrom = payload.failBoundary ?? payload.windowStart;
   const windowTo = payload.resumeBoundary ?? payload.windowEnd;
 
-  useEffect(() => {
-    if (!alertOpen || !windowFrom || !windowTo) {
-      return;
-    }
-    let cancelled = false;
-    setLiveLoading(true);
-    setLiveError(null);
-    void (async () => {
-      try {
-        const [entryReport, chainReport] = await Promise.all([
-          checkIntegrity({ from: windowFrom, to: windowTo }) as unknown as Promise<IntegrityReport>,
-          checkChainIntegrity({ from: windowFrom, to: windowTo }) as unknown as Promise<ChainVerificationReport>,
-        ]);
-        if (cancelled) {
-          return;
-        }
-        setLiveEntryReport(entryReport);
-        setLiveChainReport(chainReport);
-      } catch (e) {
-        if (!cancelled) {
-          setLiveError(
-            e instanceof Error ? e.message : t('alerts:detail.auditIntegrityRupture.liveVerifyFailed'),
-          );
-        }
-      } finally {
-        if (!cancelled) {
-          setLiveLoading(false);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [alertOpen, windowFrom, windowTo, t]);
-
-  const snapshotEntries = payload.entryViolations?.items ?? [];
+  const snapshotEntries = useMemo(() => payload.entryViolations?.items ?? [], [payload.entryViolations]);
   const snapshotChains = payload.chainViolations?.items ?? [];
-  const liveEntries = useMemo(
-    () => liveEntryReport?.entryViolations?.items ?? [],
-    [liveEntryReport],
-  );
-  const liveChains = liveChainReport?.chainViolations ?? [];
 
   const investigateHref = useMemo(() => {
     if (!windowFrom || !windowTo) {
@@ -405,11 +325,11 @@ function IntegrityRuptureInvestigationSection({
       failBoundary: windowFrom,
       resumeBoundary: windowTo,
       alertId,
-      highlightAuditLogIds: liveEntries
+      highlightAuditLogIds: snapshotEntries
         .map((v) => v.auditLogId)
         .filter((id): id is number => id != null && id > 0),
     });
-  }, [windowFrom, windowTo, alertId, liveEntries]);
+  }, [windowFrom, windowTo, alertId, snapshotEntries]);
 
   const reconcileHref = useMemo(() => {
     if (!alertOpen) {
@@ -430,9 +350,9 @@ function IntegrityRuptureInvestigationSection({
         source: 'integrity-alert',
         windowFrom,
         windowTo,
-        entryViolations: liveEntries.length > 0 ? liveEntries : snapshotEntries,
-        chainViolations: liveChains.length > 0 ? liveChains : snapshotChains,
-        highlightAuditLogIds: liveEntries
+        entryViolations: snapshotEntries,
+        chainViolations: snapshotChains,
+        highlightAuditLogIds: snapshotEntries
           .map((v) => v.auditLogId)
           .filter((id): id is number => id != null && id > 0),
       }),
@@ -448,17 +368,7 @@ function IntegrityRuptureInvestigationSection({
           <h3 className="font-bold text-sm uppercase tracking-wider">
             {t('alerts:detail.auditIntegrityRupture.investigationHeading')}
           </h3>
-          {liveLoading && (
-            <span className="inline-flex items-center gap-1 text-xs text-fg-muted">
-              <Loader2 className="size-3 animate-spin" />
-              {t('alerts:detail.auditIntegrityRupture.liveVerifying')}
-            </span>
-          )}
         </div>
-
-        {liveError && (
-          <UiAlert variant="error">{liveError}</UiAlert>
-        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="border-2 border-fg/10 p-3 space-y-2">
@@ -501,56 +411,13 @@ function IntegrityRuptureInvestigationSection({
             />
           </div>
 
-          <div className="border-2 border-fg/10 p-3 space-y-2">
+          <div className="border-2 border-fg/10 p-3 space-y-2" data-testid="alert-reverify-in-integrity">
             <p className="text-[10px] font-black uppercase tracking-wider text-fg-muted">
-              {t('alerts:detail.auditIntegrityRupture.verifiedNow')}
+              {t('alerts:detail.auditIntegrityRupture.reverifyHeading')}
             </p>
-            {!liveLoading && !liveEntryReport && !liveChainReport && !liveError && (
-              <p className="text-xs text-fg-muted">{t('alerts:detail.auditIntegrityRupture.livePending')}</p>
-            )}
-            {liveEntryReport && (
-              <>
-                <p className="text-xs font-bold">{t('alerts:detail.auditIntegrityRupture.entrySection')}</p>
-                {liveEntries.length === 0 ? (
-                  <p className="text-xs text-success">{t('alerts:detail.auditIntegrityRupture.noEntryViolations')}</p>
-                ) : (
-                  <ul className="text-xs space-y-1.5">
-                    {liveEntries.map((v) => (
-                      <EntryViolationLine key={v.auditLogId} violation={v} />
-                    ))}
-                  </ul>
-                )}
-              </>
-            )}
-            {liveChainReport && (
-              <>
-                <p className="text-xs font-bold pt-2">{t('alerts:detail.auditIntegrityRupture.chainSection')}</p>
-                {liveChains.length === 0 ? (
-                  <p className="text-xs text-success">{t('alerts:detail.auditIntegrityRupture.noChainViolations')}</p>
-                ) : (
-                  <ul className="text-xs space-y-1">
-                    {liveChains.map((v) => (
-                      <li key={`${v.checkpointId}-${v.violationType}`} className="text-error">
-                        <span className="font-mono">#{v.checkpointId}</span> — {v.violationType}
-                        {v.checkpointId != null && windowFrom && windowTo && (
-                          <Link
-                            to={buildIntegrityDeepLink({
-                              failBoundary: windowFrom,
-                              resumeBoundary: windowTo,
-                              alertId,
-                              focusCheckpointId: v.checkpointId,
-                            })}
-                            className="ml-2 text-accent underline text-[10px]"
-                          >
-                            {t('alerts:detail.auditIntegrityRupture.viewCheckpoint')}
-                          </Link>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            )}
+            <p className="text-xs text-fg-muted">
+              {t('alerts:detail.auditIntegrityRupture.reverifyHint')}
+            </p>
           </div>
         </div>
 

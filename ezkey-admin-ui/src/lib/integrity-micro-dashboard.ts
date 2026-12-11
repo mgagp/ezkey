@@ -223,7 +223,7 @@ export function decideIntegrityOpenAction(
  * True when the job carries structured D3 counters / chainStatus for a job-backed glance.
  *
  * @param job async job or last verdict
- * @returns whether the UI can skip `GET /chain-integrity` for the glance
+ * @returns whether the UI can skip a chain re-verification for the glance
  */
 export function hasJobBackedChainGlance(
   job: IntegrityAsyncJobResponse | null | undefined,

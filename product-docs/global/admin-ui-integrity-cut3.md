@@ -1,5 +1,7 @@
 # Admin UI — Integrity cut 3 (last verdict, micro-dashboard, verify cap)
 
+> **Amended by #784 (2026-12-11):** the synchronous report GETs (`GET /chain-integrity`, range `GET /integrity-check`) and `POST /integrity-validation/run` were retired; the report is read from `GET …/integrity/jobs/{jobId}/report` (capped at 25 rows + total). `max-sync-window-days` became `max-seal-window-days` (seal-archive pre-verification only) and `maxSyncWindowDays` left the bootstrap DTO. D2 and the PR plan below are the historical record.
+
 ## Metadata
 
 - **Document ID:** `admin-ui-integrity-cut3`

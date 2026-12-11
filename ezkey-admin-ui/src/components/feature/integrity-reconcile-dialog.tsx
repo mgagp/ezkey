@@ -11,13 +11,11 @@ import { Select } from '@/components/ui/select';
 import { ReasonFieldRow } from '@/components/feature/reason-field-row';
 import { EntryHmacBadge } from '@/components/feature/entry-hmac-badge';
 import { useToast } from '@/context/use-toast';
-import {
-  checkIntegrity,
-  useReconcileIntegrityRupture,
-} from '@/generated/admin-api/audit-logs/audit-logs';
+import { useGetAlert } from '@/generated/admin-api/alerts/alerts';
+import { useReconcileIntegrityRupture } from '@/generated/admin-api/audit-logs/audit-logs';
 import type {
+  AlertResponseDto,
   EntryIntegrityViolation,
-  IntegrityReport,
   IntegrityRuptureReconciliationRequestCategory,
   IntegrityRuptureReconciliationResult,
 } from '@/generated/admin-api/model';
@@ -37,6 +35,29 @@ const RECONCILE_CATEGORIES = [
   ReconcileCategory.INVESTIGATED_BENIGN,
   ReconcileCategory.OTHER,
 ] as const satisfies readonly IntegrityRuptureReconciliationRequestCategory[];
+
+interface EntrySnapshot {
+  items: EntryIntegrityViolation[];
+  truncated: boolean;
+}
+
+/** Entry violations recorded on the alert at detection (capped list with its total). */
+function parseEntrySnapshot(raw?: string | null): EntrySnapshot {
+  if (!raw) {
+    return { items: [], truncated: false };
+  }
+  try {
+    const parsed = JSON.parse(raw) as {
+      entryViolations?: { items?: EntryIntegrityViolation[]; truncated?: boolean };
+    };
+    return {
+      items: parsed.entryViolations?.items ?? [],
+      truncated: parsed.entryViolations?.truncated === true,
+    };
+  } catch {
+    return { items: [], truncated: false };
+  }
+}
 
 function InfoPair({
   label,
@@ -100,9 +121,18 @@ export function IntegrityReconcileDialog({
   );
   const [ticketRef, setTicketRef] = useState('');
   const [result, setResult] = useState<IntegrityRuptureReconciliationResult | null>(null);
-  const [liveEntries, setLiveEntries] = useState<EntryIntegrityViolation[]>([]);
-  const [liveLoading, setLiveLoading] = useState(false);
-  const [liveError, setLiveError] = useState<string | null>(null);
+  // #784: no synchronous re-verification here. The entry list is the alert's own capped
+  // snapshot; the server still requires the acknowledged ids to match every live violation,
+  // so a truncated snapshot blocks the act (fail-closed) instead of guessing.
+  const alertQuery = useGetAlert<AlertResponseDto>(alertId, { query: { enabled: open && alertId > 0 } });
+  const snapshot = useMemo(
+    () => parseEntrySnapshot(alertQuery.data?.payload),
+    [alertQuery.data?.payload],
+  );
+  const liveEntries = snapshot.items;
+  const liveLoading = alertQuery.isLoading;
+  const liveError = alertQuery.isError ? t('integrity.reconcileDialog.liveVerifyFailed') : null;
+  const snapshotTruncated = snapshot.truncated;
   const [checkedAckIds, setCheckedAckIds] = useState<number[]>([]);
   const [ackValidationError, setAckValidationError] = useState(false);
 
@@ -123,41 +153,11 @@ export function IntegrityReconcileDialog({
     || requiredAckIds.every((id) => checkedAckIds.includes(id));
 
   useEffect(() => {
-    if (!open || !failBoundary || !resumeBoundary) {
-      return;
+    if (open) {
+      setCheckedAckIds([]);
+      setAckValidationError(false);
     }
-    let cancelled = false;
-    setLiveLoading(true);
-    setLiveError(null);
-    setCheckedAckIds([]);
-    setAckValidationError(false);
-    void (async () => {
-      try {
-        const report = (await checkIntegrity({
-          from: failBoundary,
-          to: resumeBoundary,
-        })) as unknown as IntegrityReport;
-        if (cancelled) {
-          return;
-        }
-        setLiveEntries(report.entryViolations?.items ?? []);
-      } catch (e) {
-        if (!cancelled) {
-          setLiveError(
-            e instanceof Error ? e.message : t('integrity.reconcileDialog.liveVerifyFailed'),
-          );
-          setLiveEntries([]);
-        }
-      } finally {
-        if (!cancelled) {
-          setLiveLoading(false);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [open, failBoundary, resumeBoundary, t]);
+  }, [open, alertId]);
 
   const reconcileMutation = useReconcileIntegrityRupture({
     mutation: {
@@ -184,8 +184,6 @@ export function IntegrityReconcileDialog({
     setCategory(ReconcileCategory.INVESTIGATED_BENIGN);
     setTicketRef('');
     setResult(null);
-    setLiveEntries([]);
-    setLiveError(null);
     setCheckedAckIds([]);
     setAckValidationError(false);
     reconcileMutation.reset();
@@ -311,6 +309,11 @@ export function IntegrityReconcileDialog({
               </p>
             )}
             {liveError && <UiAlert variant="error">{liveError}</UiAlert>}
+            {snapshotTruncated && (
+              <UiAlert variant="warning" data-testid="integrity-reconcile-truncated">
+                {t('integrity.reconcileDialog.snapshotTruncated')}
+              </UiAlert>
+            )}
             {!liveLoading && !liveError && liveEntries.length === 0 && (
               <p className="text-xs text-success">{t('integrity.reconcileDialog.entryAckNone')}</p>
             )}
@@ -428,6 +431,7 @@ export function IntegrityReconcileDialog({
                 || justification.trim().length < 10
                 || liveLoading
                 || Boolean(liveError)
+                || snapshotTruncated
               }
             >
               {reconcileMutation.isPending

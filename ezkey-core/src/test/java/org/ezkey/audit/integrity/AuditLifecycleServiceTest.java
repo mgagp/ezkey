@@ -128,7 +128,7 @@ class AuditLifecycleServiceTest {
   @Test
   void sealArchive_whenWindowOverSyncCap_throwsOverCap() {
     OffsetDateTime start = OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC);
-    OffsetDateTime end = start.plusDays(windowCapProperties.getMaxSyncWindowDays() + 1L);
+    OffsetDateTime end = start.plusDays(windowCapProperties.getMaxSealWindowDays() + 1L);
     AuditChainCheckpoint checkpoint = activeRegularCheckpoint(11L, start, end);
     when(checkpointRepository.findByWindowRange(start, end)).thenReturn(List.of(checkpoint));
 

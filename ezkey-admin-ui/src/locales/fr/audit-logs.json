@@ -327,12 +327,10 @@
       "hydrateChainError": "Impossible de charger le résultat de vérification de la chaîne.",
       "hydrateEntryError": "Impossible de charger le résultat de vérification HMAC des entrées.",
       "hydrateBusyHint": "La vérification d'intégrité est occupée. Patientez un instant, puis utilisez « Recharger le rapport ». Le rapport détaillé apparaîtra une fois chargé.",
-      "hydrateOverCapHint": "Cette vérification couvre plus de {{maxSyncDays}} jours. Son résumé est affiché ci-dessus, mais le rapport détaillé (lacunes, violations) n'est disponible que pour {{maxSyncDays}} jours ou moins. Pour voir le détail, vérifiez une période de {{maxSyncDays}} jours ou moins.",
-      "verifyWindowOverCap": "La vérification est limitée à {{maxSyncDays}} jours pour que son rapport détaillé puisse s'afficher. Choisissez une période de {{maxSyncDays}} jours ou moins.",
       "verifyAsyncWindowOverCap": "La vérification asynchrone est limitée à {{maxWindowDays}} jours. Choisissez une période plus courte, ou découpez la fenêtre.",
       "validationWindowOverCap": "La validation est limitée à {{maxWindowDays}} jours. Choisissez une période de {{maxWindowDays}} jours ou moins.",
-      "validationSyncWindowOverCap": "La validation synchrone est limitée à {{maxSyncDays}} jours. Choisissez une période plus courte, ou utilisez un job asynchrone.",
-      "reloadReport": "Recharger le rapport"
+      "reloadReport": "Recharger le rapport",
+      "hydrateNotKeptHint": "Le rapport détaillé de cette vérification n'a pas été conservé. Lancez une nouvelle vérification pour l'afficher."
     },
     "microDashboard": {
       "verdict": {
@@ -394,6 +392,8 @@
     "violations": "Violations :",
     "structuredEntryViolations": "IDs de journaux affectés :",
     "structuredChainViolations": "Checkpoints affectés :",
+    "reportTruncated": "Les {{shown}} premiers éléments de chaque liste sont affichés. Totaux : {{violations}} violations de points de contrôle, {{gaps}} lacunes non déclarées.",
+    "entryReportTruncated": "Les {{shown}} premières violations d'entrée sur {{total}} sont affichées.",
     "hmacBadge": {
       "signed": "Signé",
       "signedTooltip": "HMAC présent — pas encore vérifié dans cette session",
@@ -428,21 +428,8 @@
       "allExplainedTooltip": "Chaque discordance HMAC listée est cryptographiquement invalide mais reconnue par un opérateur (état invalide connu). L'orange ne signifie pas que la signature est valide."
     },
     "validationRun": {
-      "title": "Exécution validation",
       "running": "Validation en cours…",
-      "error": "Échec de la validation.",
-      "intact": "Aucune violation d'intégrité dans la plage sélectionnée.",
-      "completed": "Validation terminée.",
-      "violationsNoAlert": "Des violations ont été trouvées mais aucune alerte n'a été levée (déjà expliquées ou report chaîne seule). Voir les compteurs ci-dessous.",
-      "windowBounds": "Fenêtre API : {{from}} → {{to}} (fin exclusive)",
-      "alertRaised": "Alerte #{{id}} créée ou mise à jour.",
-      "skipped": "Ignoré : {{reason}}",
-      "skippedBadge": "Ignoré",
-      "entryViolations": "HMAC entrée KO",
-      "entryAlertEligible": "Entrées alert-eligible",
-      "chainViolations": "Violations chaîne",
-      "chainStatus": "Statut chaîne",
-      "viewAlert": "Voir l'alerte #{{id}}"
+      "error": "Échec de la validation."
     },
     "lifecycleOverview": "Vue lifecycle",
     "lifecyclePolicyTitle": "Lifecycle piloté par policy",
@@ -490,6 +477,7 @@
       "entryAckValidation": "Cochez toutes les violations ouvertes avant de concilier.",
       "liveLoading": "Vérification HMAC entrée…",
       "liveVerifyFailed": "Échec de la vérification entrée en direct.",
+      "snapshotTruncated": "Cette alerte ne liste que les premières violations d'entrée ; il en existe davantage. Le serveur exige que chaque entrée violée soit reconnue : cette alerte ne peut pas être réconciliée depuis l'écran. Vérifiez une période plus courte dans Intégrité pour les passer en revue, puis demandez de l'aide si la liste reste au-dessus du plafond.",
       "categoryLabel": "Catégorie",
       "category": {
         "ACCIDENTAL_DBA_EDIT": "Modification DBA accidentelle",
