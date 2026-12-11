@@ -38,9 +38,8 @@ class AuthAttemptAtRestEncryptionReadPathTest {
   }
 
   @Test
-  @DisplayName("getAuthAttemptProofToken fails closed when encryption required and value plaintext")
+  @DisplayName("getAuthAttemptProofToken fails closed when value is plaintext (#942)")
   void getAuthAttemptProofToken_failsWhenRequiredAndPlaintext() {
-    when(encryptionOperations.isEncryptionRequired()).thenReturn(true);
     when(encryptionOperations.isEncryptionAvailable()).thenReturn(true);
     when(encryptionOperations.isEncrypted(PLAIN_TOKEN)).thenReturn(false);
     EncryptionOperationsHolder.set(encryptionOperations);

@@ -1,7 +1,7 @@
 package org.ezkey.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -141,25 +141,37 @@ class EncryptionEntityListenerTest {
   }
 
   /**
-   * I-2026-0029: when encryption is unavailable, the value is stored as plaintext and the companion
-   * key-id column must stay {@code null} — same rows a {@code LIKE 'ENC:{keyId}:%'} predicate would
-   * have already excluded.
+   * #942: when encryption is unavailable, the flush fails and the column keeps the value the setter
+   * wrote in memory; nothing reaches the database in plaintext.
    */
   @Test
-  void encrypt_leavesEncryptionKeyIdNullWhenEncryptionUnavailable() throws Exception {
+  void encrypt_failsClosedWhenEncryptionUnavailable() {
     when(encryptionOperations.isEncryptionAvailable()).thenReturn(false);
 
     Enrollment enrollment = new Enrollment(1, "test-enrollment", "proof-token-for-listener");
     enrollment.setIntegrationPrivateKey("MIIplain-integration-private-key-simulated");
 
-    listener.encrypt(enrollment);
+    assertThrows(IllegalStateException.class, () -> listener.encrypt(enrollment));
+  }
 
-    Field persistentField = Enrollment.class.getDeclaredField("encryptedIntegrationPrivateKey");
-    persistentField.setAccessible(true);
-    assertEquals("MIIplain-integration-private-key-simulated", persistentField.get(enrollment));
+  /** #942: missing encryption operations (wiring defect) also fail the flush. */
+  @Test
+  void encrypt_failsClosedWhenOperationsNotWired() {
+    EncryptionOperationsHolder.clear();
+    ApiKey apiKey = new ApiKey();
+    apiKey.setSecretKeyHash("$2a$10$N9qo8uLOickgx2ZMRZoMye");
 
-    Field keyIdField = Enrollment.class.getDeclaredField("integrationPrivateKeyEncryptionKeyId");
-    keyIdField.setAccessible(true);
-    assertNull(keyIdField.get(enrollment));
+    assertThrows(IllegalStateException.class, () -> listener.encrypt(apiKey));
+  }
+
+  /** #942: an encrypt failure is propagated, never replaced by a plaintext write. */
+  @Test
+  void encrypt_failsClosedWhenEncryptThrows() {
+    when(encryptionOperations.isEncryptionAvailable()).thenReturn(true);
+    when(encryptionOperations.encrypt(anyString())).thenThrow(new IllegalStateException("boom"));
+    ApiKey apiKey = new ApiKey();
+    apiKey.setSecretKeyHash("$2a$10$N9qo8uLOickgx2ZMRZoMye");
+
+    assertThrows(IllegalStateException.class, () -> listener.encrypt(apiKey));
   }
 }

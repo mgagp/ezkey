@@ -207,13 +207,11 @@ class EncryptionServiceTest {
   }
 
   @Test
-  void testEncryptWhenNotAvailable() {
+  void testEncryptWhenNotAvailable_failsClosed() {
     when(keyManager.isInitialized()).thenReturn(false);
-    String plaintext = "test-data";
 
-    String result = encryptionService.encrypt(plaintext);
-
-    assertEquals(plaintext, result);
+    // #942: never returns the plaintext unchanged
+    assertThrows(IllegalStateException.class, () -> encryptionService.encrypt("test-data"));
   }
 
   @Test
@@ -229,9 +227,10 @@ class EncryptionServiceTest {
   }
 
   @Test
-  void testDecryptWhenNotAvailable_plaintextPassesThrough() {
+  void testDecryptWhenNotAvailable_plaintextFailsClosed() {
     when(keyManager.isInitialized()).thenReturn(false);
-    assertEquals("plain-lab-value", encryptionService.decrypt("plain-lab-value"));
+    // #942: no plaintext passthrough when Tink is not initialized
+    assertThrows(IllegalStateException.class, () -> encryptionService.decrypt("plain-lab-value"));
   }
 
   @Test

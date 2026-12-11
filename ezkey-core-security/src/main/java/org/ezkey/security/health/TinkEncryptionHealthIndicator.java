@@ -10,7 +10,6 @@
 
 package org.ezkey.security.health;
 
-import org.ezkey.config.TinkProperties;
 import org.ezkey.security.TinkKeyManager;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthIndicator;
@@ -24,37 +23,25 @@ import org.springframework.stereotype.Component;
 @Component
 public class TinkEncryptionHealthIndicator implements HealthIndicator {
 
-  private final TinkProperties properties;
   private final TinkKeyManager keyManager;
 
   /**
    * Creates the health contributor.
    *
-   * @param properties Tink encryption configuration
+   * <p>At-rest encryption is always on (#942): there is no disabled state to report.
+   *
    * @param keyManager Tink key manager
    */
-  public TinkEncryptionHealthIndicator(TinkProperties properties, TinkKeyManager keyManager) {
-    this.properties = properties;
+  public TinkEncryptionHealthIndicator(TinkKeyManager keyManager) {
     this.keyManager = keyManager;
   }
 
   @Override
   public Health health() {
-    if (!properties.isEnabled()) {
-      return Health.up()
-          .withDetail("enabled", false)
-          .withDetail("required", properties.isRequired())
-          .withDetail("initialized", false)
-          .withDetail("status", "DISABLED_BY_CONFIG")
-          .build();
-    }
-
     boolean initialized = keyManager.isInitialized();
     boolean reloadDegraded = keyManager.isKeysetReloadDegraded();
     if (initialized && reloadDegraded) {
       return Health.down()
-          .withDetail("enabled", true)
-          .withDetail("required", properties.isRequired())
           .withDetail("initialized", true)
           .withDetail("keysetReloadDegraded", true)
           .withDetail("status", "KEYSET_RELOAD_DEGRADED")
@@ -62,8 +49,6 @@ public class TinkEncryptionHealthIndicator implements HealthIndicator {
     }
     Health.Builder builder = initialized ? Health.up() : Health.down();
     return builder
-        .withDetail("enabled", true)
-        .withDetail("required", properties.isRequired())
         .withDetail("initialized", initialized)
         .withDetail("keysetReloadDegraded", false)
         .withDetail("status", initialized ? "READY" : "NOT_INITIALIZED")

@@ -410,7 +410,8 @@ Decouple keyset synchronization from the encrypt/decrypt hot path:
    triggers entity listeners must not deadlock).
 
 Cryptographic formats, storage modes (`FILE` / `DATABASE` / `HYBRID`), and
-`ezkey.encryption.required` fail-fast (SEC-002) are unchanged.
+Tink fail-fast (SEC-002) are unchanged. **Amended #942:** at-rest encryption is always on; the
+`enabled` / `required` switches are removed.
 
 ### Alternatives Considered
 
@@ -453,7 +454,7 @@ Cryptographic formats, storage modes (`FILE` / `DATABASE` / `HYBRID`), and
 ### Related Decisions
 
 - Proof-token storage tiers (related Tink surface): [ADR-0007](#adr-0007-proof-token-storage-hash-only-where-protocol-allows).
-- Read-path fail-closed when `encryption.required=true` (orthogonal follow-up):
+- Read-path fail-closed (orthogonal follow-up; unconditional since #942):
   [`I-2026-07-09`](backlog/ideas/I-2026-07-09-encryption-required-read-path-parity.md).
 - Detective integrity windows: [ADR-0009](#adr-0009-detective-integrity-windows-align-to-checkpoint-grid).
 - **Supersession (storage modes):** dual-authority / `FILE`/`HYBRID` runtime cache statements in this
@@ -748,7 +749,7 @@ Admin API is the sole writer of `ezkey_keyset_blob` and `ezkey_encryption_key` m
 that with `ezkey.encryption.keyset.writer=true` on Admin only (default `false`). Do not reuse
 `rotation.enabled`. In DATABASE/HYBRID mode, non-writer processes poll for the blob up to
 `bootstrap-wait` (default 90s) and never generate or upsert a keyset. If the blob is still missing
-and `ezkey.encryption.required=true`, fail-closed. After the Java gate, peripheral roles are
+fail closed (unconditional since #942). After the Java gate, peripheral roles are
 SELECT-only on `ezkey_keyset_blob`. Compose `depends_on: admin-api: service_healthy` is
 acceleration for clean-start, not the HA contract.
 
@@ -1080,8 +1081,8 @@ divergence between file and blob (blockers B2, B5, B6). Real deployments already
    2026-10-21: local clean-start · Lightsail VMs · future AWS/#953; no hybrid laptop+remote-DB). It
    uses a read-only DataSource and a SELECT-only DB role on `ezkey_keyset_blob` (no
    `ezkey_encryption_key`); AEAD recovery reloads the blob; split health; never
-   `ezkey.encryption.required=false` ([#942](https://github.com/mgagp/ezkey/issues/942) property
-   purge is an adjacent thin PR). JPA for the blob is registered via Boot
+   a degraded start (the `required` switch itself is gone since
+   [#942](https://github.com/mgagp/ezkey/issues/942)). JPA for the blob is registered via Boot
    `AutoConfiguration` after `DataSourceAutoConfiguration` (not component-scanned
    `@ConditionalOnBean` alone — that ordered before the pool and yielded 0 repositories).
 4. **Online rotation** remains, **DB-CAS-first** and fail closed. Invariants 1–3 are a **new CAS

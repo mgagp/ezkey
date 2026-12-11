@@ -379,8 +379,6 @@ class KeysetBlobCasPostgresTest {
   private TinkKeyManager newWriterManager(Path masterKeyPath) throws Exception {
     Path keysetPath = tempDir.resolve("unused-keyset-" + System.nanoTime() + ".json.encrypted");
     TinkProperties properties = new TinkProperties();
-    properties.setEnabled(true);
-    properties.setRequired(true);
     properties.setMasterKeyFile(masterKeyPath.toString());
     properties.setKeysetFile(keysetPath.toString());
     properties.getKeyset().setStorageMode(TinkProperties.Keyset.StorageMode.DATABASE);

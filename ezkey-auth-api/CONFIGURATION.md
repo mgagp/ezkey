@@ -151,7 +151,6 @@ for the full description.
 | Property | default | docker | docker-test |
 |---|---|---|---|
 | `ezkey.rate-limit.enabled` | `false` | `true` | `false` |
-| `ezkey.encryption.required` | `false` | `true` | `true` (inherited from docker) |
 | `ezkey.audit.integrity.required` | `false` | `true` | `true` (inherited from docker) |
 | `ezkey.rate-limit.pending.key-strategy` | `client-ip` | `enrollment-id` | `enrollment-id` |
 | `ezkey.rate-limit.respond.requests` | `1` | `1` | `1` |
@@ -183,8 +182,8 @@ for the full description.
 1. `ezkey.rate-limit.enabled` is `false` by default — the **docker** profile sets `true` (SEC-005). Keep it on for Lightsail / production.
 2. Do not change `ezkey.rate-limit.respond.key-strategy`; `auth-attempt-id` is required for
    correct per-attempt throttling.
-3. Docker profile also sets `ezkey.encryption.required=true` and `ezkey.audit.integrity.required=true`
-   (SEC-002 / SEC-008). Behind Caddy, set `EZKEY_TRUSTED_PROXIES_REQUIRED=true` (SEC-011).
+3. At-rest encryption is always on, in every profile (#942). Docker profile also sets
+   `ezkey.audit.integrity.required=true` (SEC-008). Behind Caddy, set `EZKEY_TRUSTED_PROXIES_REQUIRED=true` (SEC-011).
 5. The unkeyed `ezkey.rate-limit.backstop.*` budgets are **per Auth process** (ADR-0010). Do not
    treat them as a cluster-wide aggregate; public hosts should also apply edge rate limiting.
 

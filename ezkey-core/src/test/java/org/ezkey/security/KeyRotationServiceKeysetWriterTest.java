@@ -65,7 +65,6 @@ class KeyRotationServiceKeysetWriterTest {
   void initializeKeysetSync_whenNotWriter_doesNotTouchRepository() {
     TinkProperties.Keyset keyset = new TinkProperties.Keyset();
     keyset.setWriter(false);
-    when(properties.isEnabled()).thenReturn(true);
     when(properties.getKeyset()).thenReturn(keyset);
 
     keyRotationService.initializeKeysetSync();

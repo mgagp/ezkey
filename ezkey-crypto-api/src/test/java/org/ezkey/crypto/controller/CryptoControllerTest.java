@@ -23,6 +23,7 @@ import org.ezkey.crypto.config.SecurityConfig;
 import org.ezkey.crypto.exception.CryptoApiProblemCatalog;
 import org.ezkey.security.EncryptionService;
 import org.ezkey.security.SensitiveDataHasher;
+import org.ezkey.security.TinkKeyManager;
 import org.ezkey.signature.ECP256KeyPair;
 import org.ezkey.signature.SignatureService;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(controllers = CryptoController.class)
@@ -41,10 +43,8 @@ import org.springframework.test.web.servlet.MockMvc;
 @Import({SecurityConfig.class, CryptoControllerTest.TestConfig.class})
 @TestPropertySource(
     properties = {
-      // Slice tests mock EncryptionService; do not boot Tink / JDBC (ADR-0016 DataSource).
+      // Slice tests mock EncryptionService and TinkKeyManager; no JDBC (ADR-0016 DataSource).
       // CryptoJpaConfig is @ConditionalOnBean(DataSource) after DataSourceAutoConfiguration.
-      "ezkey.encryption.enabled=false",
-      "ezkey.encryption.required=false",
       "spring.autoconfigure.exclude="
           + "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration,"
           + "org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration,"
@@ -58,6 +58,9 @@ class CryptoControllerTest {
   @Autowired private SignatureService signatureService;
 
   @Autowired private EncryptionService encryptionService;
+
+  // Encryption is always on (#942): the slice replaces the key manager, Tink is never off.
+  @MockitoBean private TinkKeyManager tinkKeyManager;
 
   @TestConfiguration
   static class TestConfig {

@@ -15,15 +15,10 @@ import org.springframework.context.annotation.Configuration;
 @ConfigurationProperties(prefix = "ezkey.encryption")
 public class TinkProperties {
 
-  /** Enable/disable encryption at rest. If disabled, encryption will be skipped. */
-  private boolean enabled = true;
-
-  /**
-   * When true, the application fails to start if encryption is enabled in configuration but Tink
-   * cannot initialize (SEC-002). Default true: fail startup when encryption is enabled but Tink
-   * cannot initialize.
-   */
-  private boolean required = true;
+  /** Message used when a removed off-switch is set to {@code false} (#942). */
+  static final String SWITCH_REMOVED_MESSAGE =
+      "At-rest encryption is always on (#942): %s=false is no longer supported. Remove the"
+          + " property (or its environment variable) and provide the master key file.";
 
   /** Path to the master key file (Base64-encoded 256-bit key). */
   private String masterKeyFile;
@@ -46,20 +41,40 @@ public class TinkProperties {
 
   private final Keyset keyset = new Keyset();
 
-  public boolean isEnabled() {
-    return enabled;
-  }
-
+  /**
+   * Former off-switch for at-rest encryption, removed by #942.
+   *
+   * <p>Kept only so configuration that still sets {@code ezkey.encryption.enabled=true} binds.
+   * Binding {@code false} fails startup: encryption at rest cannot be turned off.
+   *
+   * @param enabled must be {@code true}
+   * @throws IllegalArgumentException when {@code enabled} is {@code false}
+   * @deprecated always on since #942; remove the property from configuration
+   */
+  @Deprecated(since = "0.2.0")
   public void setEnabled(boolean enabled) {
-    this.enabled = enabled;
+    if (!enabled) {
+      throw new IllegalArgumentException(
+          String.format(SWITCH_REMOVED_MESSAGE, "ezkey.encryption.enabled"));
+    }
   }
 
-  public boolean isRequired() {
-    return required;
-  }
-
+  /**
+   * Former fail-fast switch for at-rest encryption, removed by #942.
+   *
+   * <p>Kept only so configuration that still sets {@code ezkey.encryption.required=true} binds.
+   * Binding {@code false} fails startup: Tink initialization is always mandatory.
+   *
+   * @param required must be {@code true}
+   * @throws IllegalArgumentException when {@code required} is {@code false}
+   * @deprecated always required since #942; remove the property from configuration
+   */
+  @Deprecated(since = "0.2.0")
   public void setRequired(boolean required) {
-    this.required = required;
+    if (!required) {
+      throw new IllegalArgumentException(
+          String.format(SWITCH_REMOVED_MESSAGE, "ezkey.encryption.required"));
+    }
   }
 
   public String getMasterKeyFile() {

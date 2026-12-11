@@ -90,12 +90,6 @@ public class EncryptionService implements EncryptionOperations {
     this.keyManager = keyManager;
     this.properties = propertiesProvider.getIfAvailable();
     this.keyRepository = keyRepositoryProvider.getIfAvailable();
-    if (!keyManager.isInitialized()) {
-      logger.warn(
-          "EncryptionService created but TinkKeyManager is not initialized. "
-              + "Encryption will be disabled. "
-              + "Check configuration and ensure master key file exists.");
-    }
   }
 
   /**
@@ -105,11 +99,6 @@ public class EncryptionService implements EncryptionOperations {
    */
   public boolean isEncryptionAvailable() {
     return keyManager.isInitialized();
-  }
-
-  @Override
-  public boolean isEncryptionRequired() {
-    return properties != null && properties.isRequired();
   }
 
   /**
@@ -129,12 +118,9 @@ public class EncryptionService implements EncryptionOperations {
    * rotation operations.
    *
    * @param plaintext the plaintext string to encrypt
-   * @return {@code ENC:keyID:Base64(ciphertext)} when encryption is initialized; the unchanged
-   *     plaintext only when {@code ezkey.encryption.enabled=false} (passthrough). With the default
-   *     {@code required=true}, startup fails if Tink cannot initialize, so encrypt does not invent
-   *     ciphertext without a live keyset. AEAD failures after initialization never fall back to
-   *     plaintext.
-   * @throws IllegalStateException if encryption is initialized but AEAD encryption fails or the
+   * @return {@code ENC:keyID:Base64(ciphertext)}; never the plaintext (at-rest encryption is always
+   *     on, #942)
+   * @throws IllegalStateException if encryption is not initialized, AEAD encryption fails or the
    *     ciphertext carries no Tink output prefix
    */
   public String encrypt(String plaintext) {
@@ -142,8 +128,8 @@ public class EncryptionService implements EncryptionOperations {
       return null;
     }
     if (!isEncryptionAvailable()) {
-      logger.debug("Encryption not available, returning plaintext unchanged");
-      return plaintext;
+      throw new IllegalStateException(
+          "Cannot encrypt; at-rest encryption is mandatory (#942) but Tink is not initialized");
     }
     if (isEncrypted(plaintext)) {
       logger.debug("Value already encrypted, skipping re-encryption");
@@ -195,12 +181,9 @@ public class EncryptionService implements EncryptionOperations {
       return null;
     }
     if (!isEncryptionAvailable()) {
-      if (isEncrypted(encryptedValue)) {
-        throw new IllegalStateException(
-            "Cannot decrypt ENC:-prefixed value; encryption is not available (fail-closed)");
-      }
-      logger.debug("Encryption not available; returning non-ENC value as plaintext");
-      return encryptedValue;
+      throw new IllegalStateException(
+          "Cannot decrypt; at-rest encryption is mandatory (#942) but Tink is not initialized"
+              + " (fail-closed)");
     }
     if (!isEncrypted(encryptedValue)) {
       logger.debug("Value not encrypted (no ENC: prefix), returning as plaintext");

@@ -20,8 +20,6 @@ encrypt/decrypt) via REST. Flyway stays off. It uses a **read-only** DataSource 
 | `server.servlet.session.cookie.name` | `EZKEY_CRYPTO_API_SESSION` | recommandé | Distinct from other localhost servlet apps (#799). |
 | `spring.datasource.*` | `ezkey_crypto` @ Postgres | requis [docker] | Read-only role; SELECT on `ezkey_keyset_blob` only. |
 | `spring.flyway.enabled` | `false` | requis | Never migrate from crypto-api. |
-| `ezkey.encryption.enabled` | `true` | optionnel | Enable Tink encryption. |
-| `ezkey.encryption.required` | `true` | requis | Never `false` (ADR-0016 Q1 / #942). |
 | `ezkey.encryption.master-key-file` | `/etc/ezkey/secrets/master.key` | requis [docker] | Path to the master key file. |
 | `ezkey.encryption.keyset.storage-mode` | `DATABASE` | requis | Blob-only authority (ADR-0016). |
 | `ezkey.encryption.keyset.writer` | `false` | requis | Non-writer; Admin API owns CAS writes. |
@@ -71,8 +69,6 @@ Full documentation: [ezkey-core/CONFIGURATION.md — Encryption at Rest](../ezke
 
 | Property | Type | Default | Obligation | Description |
 |---|---|---|---|---|
-| `ezkey.encryption.enabled` | `boolean` | `true` | optionnel | Enable/disable Tink encryption. |
-| `ezkey.encryption.required` | `boolean` | `true` | requis | Never set `false`. |
 | `ezkey.encryption.master-key-file` | `String` | `/etc/ezkey/secrets/master.key` | requis [docker] | Base64 256-bit master key on the secrets volume. |
 | `ezkey.encryption.keyset-file` | `String` | `/etc/ezkey/keysets/keyset.json.encrypted` | optionnel | Path retained for tooling; blob is authority. |
 | `ezkey.encryption.algorithm` | `String` | `AES256_GCM` | optionnel | Must match Admin API. |
@@ -92,7 +88,6 @@ Full documentation: [ezkey-core/CONFIGURATION.md — Encryption at Rest](../ezke
 | `ezkey.encryption.master-key-file` | `/etc/ezkey/secrets/master.key` | `/etc/ezkey/secrets/master.key` |
 | `ezkey.encryption.keyset.storage-mode` | `DATABASE` | `DATABASE` |
 | `ezkey.encryption.keyset.writer` | `false` | `false` |
-| `ezkey.encryption.required` | `true` | `true` |
 | `spring.datasource.username` | `ezkey_crypto` | `ezkey_crypto` |
 | `spring.flyway.enabled` | `false` | `false` |
 | Docker healthcheck | — | `/actuator/health/liveness` |

@@ -122,6 +122,9 @@ dev/test stacks with `ezkey.encryption.required=false`). A plaintext row has no 
   ever see `NULL`.
 - Revisit `NOT NULL` only if/when encryption-required becomes mandatory in every supported
   deployment posture (out of scope here).
+  **Update (#942):** that condition is now met (no switch; the listener never stores plaintext).
+  `NOT NULL` stays deferred: rows written by a former `required=false` install can still hold
+  `NULL`, so a migration would have to settle them first.
 
 ## First executable slice
 

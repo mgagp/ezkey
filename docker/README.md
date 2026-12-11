@@ -449,7 +449,7 @@ are inactive — UI badge/mask is a separate track.
 **Optional: `docker-base` (Base runtime mechanism — activate via product key above)**
 - Loaded only when `EZKEY_RUNTIME_PROFILE=base` / `--runtime=base`
 - Turns off audit-chain checkpoints + heartbeat together (★ hard coupling — never leave heartbeat on if checkpoints off)
-- Keeps encryption required / HMAC write / auth-attempt expiry scheduler
+- Keeps HMAC write / auth-attempt expiry scheduler (at-rest encryption is always on, #942)
 
 #### Using Test Mode
 
