@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { playwrightArtifactPath } from '../support/artifact-path';
 import { injectSession, mockAdminApi, paged, type WalkLocale } from '../support/mock-admin-api';
@@ -61,6 +61,7 @@ const copy = {
     success: 'New enrollment Ada phone created. It replaces enrollment #10.',
     createTitle: 'New Enrollment',
     danger: 'Danger Zone',
+    cancel: 'Cancel',
   },
   fr: {
     card: 'Après révocation',
@@ -77,6 +78,7 @@ const copy = {
     success: "Nouvel enrôlement Ada phone créé : il remplace l'enrôlement n° 10.",
     createTitle: 'Nouvel enrôlement',
     danger: 'Zone de danger',
+    cancel: 'Annuler',
   },
 } satisfies Record<WalkLocale, Record<string, string>>;
 
@@ -346,9 +348,9 @@ for (const locale of ['en', 'fr'] as const) {
       await page.keyboard.press('Escape');
     });
 
-    await test.step('#18 1280 and 1024 keep the card above the danger zone without horizontal scroll', async () => {
-      for (const width of [1280, 1024]) {
-        await page.setViewportSize({ width, height: width === 1024 ? 768 : 900 });
+    await test.step('#18 1280 and 1024 keep the card, the reason, and the actions on screen', async () => {
+      for (const [width, height] of [[1280, 900], [1024, 768]] as const) {
+        await page.setViewportSize({ width, height });
         await page.goto('/enrollments/10');
         const card = page.getByTestId('reenroll-card');
         await expect(card).toBeVisible();
@@ -358,10 +360,21 @@ for (const locale of ['en', 'fr'] as const) {
         expect(cardBox && dangerBox && cardBox.y < dangerBox.y).toBeTruthy();
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(overflow).toBeLessThanOrEqual(1);
+        await card.getByRole('button', { name: T.button }).click();
+        const dialog = page.getByRole('dialog');
+        const reason = dialog.locator('#reenroll-reason');
+        const deadline = dialog.locator('#reenroll-custom-invite-expiry');
+        const cancel = dialog.getByRole('button', { name: T.cancel });
+        const submit = dialog.getByRole('button', { name: T.button });
+        await expectFullyInViewport(page, reason);
+        await expectFullyInViewport(page, cancel);
+        await expectFullyInViewport(page, submit);
+        const reasonBox = await reason.boundingBox();
+        const deadlineBox = await deadline.boundingBox();
+        expect(reasonBox && deadlineBox && reasonBox.y < deadlineBox.y).toBeTruthy();
+        await shot(width === 1280 ? 'dialog-1280' : 'dialog-1024');
+        await page.keyboard.press('Escape');
       }
-      await page.getByTestId('reenroll-card').getByRole('button', { name: T.button }).click();
-      await expect(page.locator('#reenroll-reason')).toBeVisible();
-      await shot('dialog-1024');
     });
 
     await test.step('#19 the record does not show a proof token or the word carte', async () => {
@@ -370,6 +383,15 @@ for (const locale of ['en', 'fr'] as const) {
       await expect(page.getByTestId('reenroll-reminder')).not.toContainText(/\bcarte\b/i);
     });
   });
+}
+
+async function expectFullyInViewport(page: Page, locator: Locator) {
+  const box = await locator.boundingBox();
+  const viewport = page.viewportSize();
+  expect(box).toBeTruthy();
+  expect(viewport).toBeTruthy();
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height + 1);
 }
 
 async function openReenroll(page: Page, id: number, button: string) {

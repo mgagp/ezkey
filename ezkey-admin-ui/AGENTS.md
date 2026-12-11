@@ -318,7 +318,7 @@ The shared `Dialog` component (`@/components/ui/dialog`) accepts `dismissible` (
 ### Button placement (list toolbar and dialogs)
 
 - **List toolbar:** The primary action (Create, New, Rotate Key, etc.) is always on the **right**. Put filters, search, and Refresh on the left; use `ml-auto` on the primary action button (or a right group with `justify-between`) so it stays right-aligned.
-- **Dialogs:** Cancel (or secondary) on the left, primary Submit/Create on the right. Use `flex justify-end gap-2` (or `justify-end pt-2`) for dialog footers.
+- **Dialogs:** Cancel (or secondary) on the left, primary Submit/Create on the right. Use `flex justify-end gap-2` for dialog footers. Pass those actions as the shared `Dialog` `footer` when the body can grow past the viewport, so the actions stay on screen while the body scrolls (#1788).
 
 ### Date range filters (list / integrity)
 

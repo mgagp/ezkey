@@ -306,6 +306,9 @@ export function EnrollmentCreateDialog({
   };
 
   const field = (suffix: string) => `${idPrefix}-${suffix}`;
+  const formId = field('form');
+  const formVisible = reenroll || loadingIntegrations || integrations.length > 0;
+  const submitForm = handleSubmit(onSubmit);
 
   return (
     <Dialog
@@ -314,8 +317,83 @@ export function EnrollmentCreateDialog({
       title={reenroll ? t('reenroll.title') : t('create.title')}
       size="md"
       dismissible={false}
+      footer={
+        formVisible ? (
+          <div className="space-y-3">
+            {reenroll && (
+              <div className="space-y-1">
+                <ReasonFieldRow
+                  presetGroup="enrollment_reenroll"
+                  idPrefix={idPrefix}
+                  inputId={field('reason')}
+                  value={reason}
+                  onChange={(value) => setValue('reason', value, { shouldValidate: true, shouldDirty: true })}
+                  label={t('detail.revokeReasonLabel')}
+                  placeholder={t('reenroll.reasonPlaceholder')}
+                  showMinLengthError={reason.trim().length > 0 && reason.trim().length < 10}
+                  minLengthErrorTone="required"
+                />
+                <p className="text-xs text-fg-muted">{t('reenroll.reasonHelp', { id: source?.enrollmentId })}</p>
+              </div>
+            )}
+            <div className="space-y-2 border-2 border-fg/20 p-3">
+              <label className="flex items-start gap-3 cursor-pointer select-none">
+                <input
+                  id={field('custom-invite-expiry')}
+                  type="checkbox"
+                  className="mt-0.5 size-4 accent-accent"
+                  {...register('useCustomInvitationExpiry')}
+                />
+                <div>
+                  <p className="text-sm font-bold">{t('create.customInvitationExpiry')}</p>
+                  <p className="text-xs text-fg-muted mt-0.5 leading-relaxed">{t('create.customInvitationExpiryHint')}</p>
+                </div>
+              </label>
+              {watch('useCustomInvitationExpiry') && (
+                <div className="space-y-1 pt-1">
+                  <Label htmlFor={field('invite-exp')}>{t('create.invitationExpiryDatetime')}</Label>
+                  <Input
+                    id={field('invite-exp')}
+                    type="datetime-local"
+                    error={errors.invitationExpiresLocal?.message}
+                    {...register('invitationExpiresLocal')}
+                  />
+                </div>
+              )}
+            </div>
+            {createMutation.isError && !(reenroll && createMutation.error instanceof ApiError && createMutation.error.status === 404) && (
+              <Alert variant="error">
+                {getTranslatedApiError(createMutation.error, t, reenroll ? t('reenroll.errorGeneric') : t('create.errorCreate'))}
+                {existingEnrollmentId != null && (
+                  <>
+                    {' '}
+                    <Link to={`/enrollments/${existingEnrollmentId}`} className="font-medium underline">
+                      {t('create.openExistingEnrollment', { id: existingEnrollmentId })}
+                    </Link>
+                  </>
+                )}
+              </Alert>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={handleClose}>
+                {t('create.cancel')}
+              </Button>
+              <Button
+                type="button"
+                onClick={submitForm}
+                isLoading={createMutation.isPending}
+                disabled={
+                  createMutation.isPending || !reasonReady || integrationInactive || integrationUnconfirmed
+                }
+              >
+                {reenroll ? t('reenroll.submit') : t('create.submit')}
+              </Button>
+            </div>
+          </div>
+        ) : undefined
+      }
     >
-      {!reenroll && !loadingIntegrations && integrations.length === 0 ? (
+      {!formVisible ? (
         <Alert variant="warning">
           {t('create.noIntegration')}{' '}
           <Link to="/integrations" className="font-medium text-accent underline">
@@ -324,7 +402,7 @@ export function EnrollmentCreateDialog({
           .
         </Alert>
       ) : (
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form id={formId} onSubmit={submitForm} className="space-y-4">
           {reenroll && source && (
             <p className="text-sm text-fg-muted">
               {t('reenroll.subtitle', { id: source.enrollmentId, name: reenrollInitialValues(source).name })}
@@ -440,77 +518,6 @@ export function EnrollmentCreateDialog({
             />
           </div>
 
-          {reenroll && (
-            <div className="space-y-1">
-              <ReasonFieldRow
-                presetGroup="enrollment_reenroll"
-                idPrefix={idPrefix}
-                inputId={field('reason')}
-                value={reason}
-                onChange={(value) => setValue('reason', value, { shouldValidate: true, shouldDirty: true })}
-                label={t('detail.revokeReasonLabel')}
-                placeholder={t('reenroll.reasonPlaceholder')}
-                showMinLengthError={reason.trim().length > 0 && reason.trim().length < 10}
-                minLengthErrorTone="required"
-              />
-              <p className="text-xs text-fg-muted">{t('reenroll.reasonHelp', { id: source?.enrollmentId })}</p>
-            </div>
-          )}
-
-          <div className="space-y-2 border-2 border-fg/20 p-3">
-            <label className="flex items-start gap-3 cursor-pointer select-none">
-              <input
-                id={field('custom-invite-expiry')}
-                type="checkbox"
-                className="mt-0.5 size-4 accent-accent"
-                {...register('useCustomInvitationExpiry')}
-              />
-              <div>
-                <p className="text-sm font-bold">{t('create.customInvitationExpiry')}</p>
-                <p className="text-xs text-fg-muted mt-0.5 leading-relaxed">{t('create.customInvitationExpiryHint')}</p>
-              </div>
-            </label>
-            {watch('useCustomInvitationExpiry') && (
-              <div className="space-y-1 pt-1">
-                <Label htmlFor={field('invite-exp')}>{t('create.invitationExpiryDatetime')}</Label>
-                <Input
-                  id={field('invite-exp')}
-                  type="datetime-local"
-                  error={errors.invitationExpiresLocal?.message}
-                  {...register('invitationExpiresLocal')}
-                />
-              </div>
-            )}
-          </div>
-
-          {createMutation.isError && !(reenroll && createMutation.error instanceof ApiError && createMutation.error.status === 404) && (
-            <Alert variant="error">
-              {getTranslatedApiError(createMutation.error, t, reenroll ? t('reenroll.errorGeneric') : t('create.errorCreate'))}
-              {existingEnrollmentId != null && (
-                <>
-                  {' '}
-                  <Link to={`/enrollments/${existingEnrollmentId}`} className="font-medium underline">
-                    {t('create.openExistingEnrollment', { id: existingEnrollmentId })}
-                  </Link>
-                </>
-              )}
-            </Alert>
-          )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="ghost" onClick={handleClose}>
-              {t('create.cancel')}
-            </Button>
-            <Button
-              type="submit"
-              isLoading={createMutation.isPending}
-              disabled={
-                createMutation.isPending || !reasonReady || integrationInactive || integrationUnconfirmed
-              }
-            >
-              {reenroll ? t('reenroll.submit') : t('create.submit')}
-            </Button>
-          </div>
         </form>
       )}
     </Dialog>

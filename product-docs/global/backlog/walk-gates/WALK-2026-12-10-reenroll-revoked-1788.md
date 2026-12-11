@@ -42,15 +42,15 @@ Canon: [`../../../templates/ui-walk-gate.template.md`](../../../templates/ui-wal
 | 15 | A new source object while typing keeps the typed name (dialog unit U3); the walk keeps the typed name across the same-user lookup | reset | pass mocked | pass mocked |
 | 16 | No contact: empty fields without error | contact error | pass mocked | pass mocked |
 | 17 | List create stays blank, with select, Fill demo and the create title. A double click on list create sends one POST (`enrollment-user-id-940.walk.spec.ts`) | prefill from a record; a second POST | pass mocked | pass mocked |
-| 18 | 1280 px and 1024 px: card above the Danger Zone, no horizontal scroll. At 1024×768 the reason sits above the optional deadline (`walk-1788-*-dialog-1024.png`) | text repeating the revoked banner | pass mocked | pass mocked |
+| 18 | 1280×900 and 1024×768: card above the Danger Zone, no horizontal scroll. The reason stays above the optional deadline, and Cancel and Re-enroll are fully inside the viewport (`walk-1788-*-dialog-1280.png`, `walk-1788-*-dialog-1024.png`) | buttons below the fold; reason below the deadline | pass mocked | pass mocked |
 | 19 | No forbidden term; no token in the DOM | the word "carte"; `enrollmentProofToken` | pass mocked | pass mocked |
 
 ## Composition
 
-1280×900 and 1024×768, EN and FR: the card stays above the Danger Zone, the page does not scroll horizontally, and the re-enroll reason is above the optional invitation deadline. Captures: `walk-1788-en-dialog-1280.png`, `walk-1788-fr-dialog-1280.png`, `walk-1788-en-dialog-1024.png`, `walk-1788-fr-dialog-1024.png`, `walk-1788-en-replaces-row.png`, `walk-1788-fr-replaces-row.png`.
+1280×900 and 1024×768, EN and FR: the card stays above the Danger Zone, the page does not scroll horizontally, and the re-enroll reason stays above the optional invitation deadline. Cancel and Re-enroll sit in the dialog footer, fully inside the viewport, while the identity fields scroll. Captures: `walk-1788-en-dialog-1280.png`, `walk-1788-fr-dialog-1280.png`, `walk-1788-en-dialog-1024.png`, `walk-1788-fr-dialog-1024.png`, `walk-1788-en-replaces-row.png`, `walk-1788-fr-replaces-row.png`.
 
 ## Content re-evaluation
 
-Kept: the After revocation card text, Name, User ID and contacts. Adapted: the integration is read-only and, when the list does not contain it, loaded by id so its operational state and system flag come from that integration; the invitation deadline is not carried; the reason sits before that optional deadline. Hidden: "Fill demo", and reason presets are the re-enroll set only in this mode. A warning shows when another active enrollment already uses the same User ID (#1788).
+Kept: the After revocation card text, Name, User ID and contacts. Adapted: the integration is read-only and, when the list does not contain it, loaded by id so its operational state and system flag come from that integration; the invitation deadline is not carried; the reason sits before that optional deadline, both in the dialog footer with the actions so they stay on screen at 1280×900 and 1024×768. Hidden: "Fill demo", and reason presets are the re-enroll set only in this mode. A warning shows when another active enrollment already uses the same User ID (#1788).
 
 The mocked spec exercises the record card, the dialog, the request shape and the mocked error paths. Rows that need the phone (the reminder acted on a device) and a live stack (persistence of `replaces_enrollment_id`, Demo Login by User ID) stay for the Rootbeer walk (#1788).
