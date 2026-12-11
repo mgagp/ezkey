@@ -29,8 +29,8 @@ import org.slf4j.LoggerFactory;
  *
  * <p>When a supplier is registered but answers null (no {@link EncryptionOperations} bean: broken
  * wiring in the APIs, where {@code EncryptionService} is always a bean), the holder logs one WARN
- * per registered supplier. Encrypted fields are then stored and returned as plaintext, so that
- * state must stay observable (#1471 security opinion, follow-up to #1462).
+ * per registered supplier. Writes and reads of encrypted fields then fail closed in {@link
+ * AtRestEncryptionAccess} (#942); the WARN keeps the cause observable (#1471, follow-up to #1462).
  *
  * @since 2025
  */
@@ -88,9 +88,8 @@ public final class EncryptionOperationsHolder {
       encryptionOperations = resolved;
     } else if (NULL_RESOLUTION_WARNED.compareAndSet(false, true)) {
       logger.warn(
-          "No EncryptionOperations bean is available: encrypted fields will be stored and read as"
-              + " plaintext. Expected only when at-rest encryption is not wired (tests); in the"
-              + " APIs this means broken wiring.");
+          "No EncryptionOperations bean is available: writes and reads of encrypted fields will"
+              + " fail closed (#942). In the APIs this means broken wiring.");
     }
     return resolved;
   }

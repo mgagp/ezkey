@@ -179,6 +179,38 @@ meant to be linked from trust-facing material without inflating the top-level pi
   (for example enrollment private keys, proof tokens, API key material), not general PII
   confidentiality.
 
+### At-rest encryption always on (#942)
+
+- **No off-switch.** `ezkey.encryption.enabled` and `ezkey.encryption.required` are removed: every
+  API fails startup when Tink cannot initialize (missing master key, keyset blob unloadable or not
+  published within `bootstrap-wait`, database error on find), whatever the storage mode. Binding
+  either property, or `EZKEY_ENCRYPTION_REQUIRED`, to `false` stops startup with an error naming
+  #942; `true` is accepted and ignored. A local clean-start stack is no exception.
+- **Fail-closed paths.** `EncryptionService.encrypt` / `decrypt` throw when Tink is not
+  initialized; `EncryptionEntityListener` refuses to flush a protected column without encryption
+  (including when no `EncryptionOperations` is wired); `AtRestEncryptionAccess` refuses plaintext or
+  undecryptable values on read. Health reports no `DISABLED_BY_CONFIG` state any more.
+- **Protected columns:** `ezkey_enrollment.integration_private_key`,
+  `ezkey_enrollment.enrollment_proof_token`, `ezkey_auth_attempt.auth_attempt_proof_token`,
+  `ezkey_api_key.secret_key_hash`.
+- **Migration.** An install that ran with the default or `docker` profile since #961 already
+  behaves this way: nothing changes. An install that set `required=false` or `enabled=false` must
+  remove the setting and provide the master key before upgrading. Rows written in plaintext under
+  that mode are refused on read (the API key, enrollment or attempt fails rather than using the
+  plaintext). Detect them before upgrading and revoke or re-create the affected API keys and
+  enrollments (pending auth attempts simply expire):
+
+  ```sql
+  SELECT 'enrollment.integration_private_key', count(*) FROM ezkey_enrollment
+    WHERE integration_private_key IS NOT NULL AND integration_private_key NOT LIKE 'ENC:%'
+  UNION ALL SELECT 'enrollment.enrollment_proof_token', count(*) FROM ezkey_enrollment
+    WHERE enrollment_proof_token IS NOT NULL AND enrollment_proof_token NOT LIKE 'ENC:%'
+  UNION ALL SELECT 'auth_attempt.auth_attempt_proof_token', count(*) FROM ezkey_auth_attempt
+    WHERE auth_attempt_proof_token IS NOT NULL AND auth_attempt_proof_token NOT LIKE 'ENC:%'
+  UNION ALL SELECT 'api_key.secret_key_hash', count(*) FROM ezkey_api_key
+    WHERE secret_key_hash IS NOT NULL AND secret_key_hash NOT LIKE 'ENC:%';
+  ```
+
 ### Sending the enrollment QR by email (#1206 step 5)
 
 Sending is optional. With no connector, the QR and the challenge stay on screen and Ezkey is complete.
@@ -254,9 +286,13 @@ challenge) and an activation code are each enough to become that administrator.
   operator-triggered, peripheral capabilities; Ezkey is fully operational without them.
 - **It does not claim guaranteed delivery of every audit event.** Audit writes use a dedicated
   transaction and are sealed when persisted, but write/seal failures are absorbed so business
-  operations are not blocked (**fail-open**). Tamper-evidence applies to rows that were stored;
-  omission at the source is a separate concern (tracked in
-  [`I-2026-07-18-audit-log-fail-open-exception-swallow`](../product-docs/global/backlog/ideas/I-2026-07-18-audit-log-fail-open-exception-swallow.md)).
+  operations are not blocked (**fail-open**, for every event class). Tamper-evidence applies to rows
+  that were stored; it cannot show that an operation left a row. An absorbed write is logged at
+  ERROR (event type, exception class, SQLSTATE; no row content; the full exception only at DEBUG)
+  and raises the Global Admin alert
+  `AUDIT_WRITE_FAILED` ([`ALERTS.md`](ALERTS.md)). When the database itself is unreachable the alert
+  cannot be stored either, and the log line is the only signal
+  ([#1581](https://github.com/mgagp/ezkey/issues/1581)).
 - **It does not rely on hiding Tink keyset metadata.** Key material is secret; key IDs (**kids**),
   primary-key status, and similar Tink envelope metadata are not treated as secrets. Ezkey
   deliberately avoids a second custom envelope whose only purpose would be to hide non-secret
@@ -300,7 +336,7 @@ accepts the host-boundary limit described above.
 |---|---|
 | "Tamper-**evident** audit chain with a planned off-box verifiable export." | "Tamper-proof" / "immutable" (while export is unbuilt). |
 | "Detects accidental corruption and DB-level tampering via nightly cryptographic validation." | "Detects any tampering, including by a compromised host." |
-| "Audit rows that were stored are sealed and tamper-evident; write failures are logged and do not block business operations." | "Guaranteed audit delivery for every security-relevant operation" / "comprehensive audit trail with no omissions." |
+| "Audit rows that were stored are sealed and tamper-evident; write failures do not block business operations, and are logged and raised as an operator alert." | "Guaranteed audit delivery for every security-relevant operation" / "comprehensive audit trail with no omissions." |
 | "Self-hosted, opinionated; for your own backend-oriented applications, aims higher than TOTP (today's common baseline)." | Formal attestation chains, SOC 2 equivalence, or certification-grade assurance. |
 | "Proof tokens and at-rest AES-256/HMAC-SHA256 are symmetric and do not rely on elliptic-curve hardness." | "Post-quantum MFA" / "quantum-resistant" signatures, recovery codes, or protocol (device P-256 and integration Ed25519 are pre-quantum). |
 | "The mobile apps sign and verify; see the export analysis for what they ship." | Any export-compliance, encryption-law or ANSSI claim in public copy (position is undecided, [#1260](https://github.com/mgagp/ezkey/issues/1260); [analysis](security/mobile-encryption-export-position-2026-12.md)). |
@@ -325,6 +361,15 @@ See [`../product-docs/global/normative-posture.md`](../product-docs/global/norma
   without management-endpoint monitoring, or if management port equals business port. Spring
   Security `permitAll` on `/actuator/**` applies on the management context (health and
   `/actuator/monitoring` need no auth). Caddy deny remains defense in depth. ADR-0015.
+- **2026-12-10 ([#1581](https://github.com/mgagp/ezkey/issues/1581)):** Audit delivery stays
+  fail-open for every event class; no class fails closed (default kept, revisit when an adopter
+  needs a compliance guarantee). Reason: availability of MFA and admin paths outweighs a lost
+  entry, provided the loss is visible. `AuditLogService` reports each absorbed write to
+  `AuditWriteFailureAlert`, which raises or touches `AUDIT_WRITE_FAILED` in its own transaction, at
+  most once per 60 s per replica, skips the write when no connection can be had (no second pool
+  wait while the caller holds a connection, #1603), and absorbs its own failure. The ERROR line no
+  longer carries the exception message (a PostgreSQL message can quote the failing row); the full
+  exception, which can quote it, is logged at DEBUG only.
 - **2026-10-19 (#905):** Local/HA Docker profiles set `management.server.address=0.0.0.0` so
   HAProxy and peers can health-check management ports; IDE defaults stay `127.0.0.1`. Host
   exposure remains `127.0.0.1:port:port` (non-HA) or `expose` only (HA API replicas).

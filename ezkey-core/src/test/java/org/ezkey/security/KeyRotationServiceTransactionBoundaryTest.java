@@ -32,6 +32,7 @@ import org.ezkey.security.domain.repository.EncryptionKeyRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Answers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -72,7 +73,10 @@ class KeyRotationServiceTransactionBoundaryTest {
 
   @MockitoBean private EncryptionKeyRepository keyRepository;
 
-  @MockitoBean private TinkProperties properties;
+  // Deep stubs: the ApplicationReadyEvent sync runs at context start, before stubSyncPath(); a mock
+  // Keyset answers writer=false there, so the startup call idles (encryption is always on, #942).
+  @MockitoBean(answers = Answers.RETURNS_DEEP_STUBS)
+  private TinkProperties properties;
 
   @MockitoBean private AuditLogService auditLogService;
 
@@ -89,7 +93,6 @@ class KeyRotationServiceTransactionBoundaryTest {
     TinkProperties.Keyset keyset = new TinkProperties.Keyset();
     keyset.setWriter(true);
     when(properties.getKeyset()).thenReturn(keyset);
-    when(properties.isEnabled()).thenReturn(true);
     when(properties.getAlgorithm()).thenReturn("AES256_GCM");
     when(keyManagementOperations.isInitialized()).thenReturn(true);
     when(keyManagementOperations.getCurrentPrimaryKeyId()).thenReturn(PRIMARY_KEY_ID);

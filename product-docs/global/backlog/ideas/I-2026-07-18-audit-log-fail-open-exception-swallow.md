@@ -3,16 +3,30 @@
 ## Metadata
 
 - **ID:** `I-2026-07-18-audit-log-fail-open-exception-swallow`
-- **Status:** `captured`
+- **Status:** `done` (#1581, 2026-12-10)
 - **Priority:** `P1`, see `#1581`: the issue label is the source of truth (re-triaged 2026-11-30; was `P2`)
 - **GitHub issue:** `#1581`
 - **Created at:** `2026-07-18`
-- **Updated at:** `2026-11-30`
+- **Updated at:** `2026-12-10`
 - **Last reviewed at:** `2026-11-30`
 - **Progression markers:** `P2-hardening`
 - **Component tags:** `core`, `audit`, `admin-api`, `auth-api`, `integration-api`, `docs`, `security`
 - **Lane:** `D`
 - **Captured by:** Marc (discovered during design of `I-2026-07-18-audit-log-peripheral-insert-only-hmac-sequence`)
+
+## Outcome (2026-12-10, #1581)
+
+The grill points were settled with the defaults of the issue's goal frame:
+
+1. **Matrix:** fail-open everywhere; no event class fails closed in this slice.
+2. **Durable signal:** alert `AUDIT_WRITE_FAILED` on the existing alert path (`AuditWriteFailureAlert`,
+   throttled, own transaction, fail-open itself); the ERROR line carries class names and SQLSTATE only.
+3. **Operation→row presence test:** not added; a unit test proves that an absorbed write reaches the
+   alert and logs no row content.
+4. **Honesty edits:** `SECURITY_POSTURE.md` (limit, honest claim, dated decision), `ALERTS.md`,
+   `AuditLogService` and `AuditLogController` Javadoc.
+
+The body below is the original capture, kept as the record of the analysis.
 
 ## Intent
 

@@ -23,7 +23,7 @@ import org.ezkey.enrollment.domain.EnrollmentStatus;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
 import org.ezkey.exception.auth.EnrollmentVerifyFailedException;
-import org.ezkey.security.EncryptionOperationsHolder;
+import org.ezkey.security.TestEncryptionOperations;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -79,7 +79,7 @@ class EnrollmentExpiredAuditRequiresNewPostgresTest {
 
   @BeforeEach
   void resetRows() {
-    clearEncryptionBridge();
+    installTestCipher();
     jdbc.execute("CREATE SEQUENCE IF NOT EXISTS ezkey_audit_log_id_seq");
     jdbc.update("DELETE FROM ezkey_audit_log");
     jdbc.update("DELETE FROM ezkey_enrollment");
@@ -132,8 +132,8 @@ class EnrollmentExpiredAuditRequiresNewPostgresTest {
     return enrollmentRepository.saveAndFlush(enrollment).getEnrollmentId();
   }
 
-  private static void clearEncryptionBridge() {
-    EncryptionOperationsHolder.clear();
+  private static void installTestCipher() {
+    TestEncryptionOperations.install();
   }
 
   /**

@@ -58,7 +58,6 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest(classes = ReencryptionServiceIntegrationTest.TestConfiguration.class)
 @TestPropertySource(
     properties = {
-      "ezkey.encryption.enabled=false",
       "ezkey.encryption.reencryption.enabled=true",
       "ezkey.encryption.reencryption.batch-size=10",
       "spring.jpa.hibernate.ddl-auto=create-drop",

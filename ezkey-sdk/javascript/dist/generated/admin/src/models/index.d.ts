@@ -711,6 +711,7 @@ export declare const AlertResponseDtoAlertTypeEnum: {
     readonly AuthAttemptRejected: "AUTH_ATTEMPT_REJECTED";
     readonly AuthAttemptCapReached: "AUTH_ATTEMPT_CAP_REACHED";
     readonly PartitionCreationFailed: "PARTITION_CREATION_FAILED";
+    readonly AuditWriteFailed: "AUDIT_WRITE_FAILED";
 };
 export type AlertResponseDtoAlertTypeEnum = typeof AlertResponseDtoAlertTypeEnum[keyof typeof AlertResponseDtoAlertTypeEnum];
 /**
@@ -2050,6 +2051,7 @@ export declare const DashboardAlertItemDtoAlertTypeEnum: {
     readonly AuthAttemptRejected: "AUTH_ATTEMPT_REJECTED";
     readonly AuthAttemptCapReached: "AUTH_ATTEMPT_CAP_REACHED";
     readonly PartitionCreationFailed: "PARTITION_CREATION_FAILED";
+    readonly AuditWriteFailed: "AUDIT_WRITE_FAILED";
 };
 export type DashboardAlertItemDtoAlertTypeEnum = typeof DashboardAlertItemDtoAlertTypeEnum[keyof typeof DashboardAlertItemDtoAlertTypeEnum];
 /**

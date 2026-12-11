@@ -1114,6 +1114,9 @@ export default function EncryptionKeysPage() {
     fetchPage: (params) => listKeys(params),
     defaultSort: 'introducedAt,DESC',
     defaultSize: 20,
+    // After a 202 the background run may still be draining the old key: refresh the key table at
+    // the same pace as the batches table (#791), so IN USE / tracked count settle without Refresh.
+    refetchInterval: () => (Date.now() < awaitBatchesUntil ? 4000 : false),
   });
 
   const selectedKeyId = selectedKeyIndex !== null ? data[selectedKeyIndex]?.keyId ?? null : null;

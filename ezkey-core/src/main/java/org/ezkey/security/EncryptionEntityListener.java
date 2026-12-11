@@ -190,13 +190,8 @@ public class EncryptionEntityListener {
       return;
     }
 
-    if (operations == null || !operations.isEncryptionAvailable()) {
-      AtRestEncryptionAccess.requireEncryptionAvailableForPersist(operations, context);
-      logger.debug("Encryption unavailable, storing plaintext for {}", context);
-      setFieldValue(entity, persistentFieldName, plaintext);
-      updateEncryptionKeyIdField(entity, persistentFieldName, operations, plaintext);
-      return;
-    }
+    // Always on (#942): missing or unavailable operations fail the flush, never store plaintext.
+    AtRestEncryptionAccess.requireEncryptionAvailableForPersist(operations, context);
 
     if (operations.isEncrypted(plaintext)) {
       logger.trace("Field {} already encrypted for {}", transientFieldName, context);
@@ -214,9 +209,7 @@ public class EncryptionEntityListener {
           entity, transientFieldName, persistentFieldName, plaintext, operations, "afterEncrypt");
     } catch (IllegalArgumentException | IllegalStateException | SecurityException exception) {
       logger.error("Failed to encrypt {}", context, exception);
-      AtRestEncryptionAccess.handleEncryptFailure(operations, context, exception);
-      setFieldValue(entity, persistentFieldName, plaintext);
-      updateEncryptionKeyIdField(entity, persistentFieldName, operations, plaintext);
+      throw AtRestEncryptionAccess.encryptFailure(context, exception);
     }
   }
 

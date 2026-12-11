@@ -64,20 +64,8 @@ class KeyRotationServicePromotionGateTest {
   @Test
   @DisplayName("checkAndPromotePendingKeys returns without DB work when rotation is disabled")
   void promote_whenRotationDisabled_idlesWithoutRepositoryAccess() {
-    when(properties.isEnabled()).thenReturn(true);
     when(properties.getRotation()).thenReturn(rotation);
     rotation.setEnabled(false);
-
-    keyRotationService.checkAndPromotePendingKeys();
-
-    verifyNoInteractions(keyManagementOperations);
-    verify(keyRepository, never()).findPendingKeysReadyForPromotion(any(OffsetDateTime.class));
-  }
-
-  @Test
-  @DisplayName("checkAndPromotePendingKeys still short-circuits when encryption is disabled")
-  void promote_whenEncryptionDisabled_idlesWithoutRotationCheckSideEffects() {
-    when(properties.isEnabled()).thenReturn(false);
 
     keyRotationService.checkAndPromotePendingKeys();
 

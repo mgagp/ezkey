@@ -42,7 +42,7 @@ import org.ezkey.integration.domain.entity.Integration;
 import org.ezkey.integration.domain.entity.Tenant;
 import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.ezkey.integration.domain.repository.TenantRepository;
-import org.ezkey.security.EncryptionOperationsHolder;
+import org.ezkey.security.TestEncryptionOperations;
 import org.ezkey.signature.SignatureService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -161,7 +161,7 @@ class AuthAttemptRespondConcurrencyPostgresTest {
 
   @BeforeEach
   void resetRows() {
-    EncryptionOperationsHolder.clear();
+    TestEncryptionOperations.install();
     jdbc.execute(
         "TRUNCATE TABLE ezkey_auth_attempt, ezkey_enrollment, ezkey_integration, ezkey_tenant"
             + " RESTART IDENTITY CASCADE");

@@ -31,6 +31,7 @@ import org.ezkey.enrollment.domain.EnrollmentStatus;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.enrollment.domain.repository.EnrollmentRepository;
 import org.ezkey.exception.auth.AuthAttemptPendingExistsException;
+import org.ezkey.security.TestEncryptionOperations;
 import org.ezkey.signature.SignatureService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -123,6 +124,7 @@ class AuthAttemptCreateConcurrencyPostgresTest {
 
   @BeforeEach
   void resetRows() {
+    TestEncryptionOperations.install();
     jdbc.execute("TRUNCATE TABLE ezkey_auth_attempt RESTART IDENTITY");
   }
 

@@ -729,7 +729,8 @@ export const AlertResponseDtoAlertTypeEnum = {
     AuditIntegrityRupture: 'AUDIT_INTEGRITY_RUPTURE',
     AuthAttemptRejected: 'AUTH_ATTEMPT_REJECTED',
     AuthAttemptCapReached: 'AUTH_ATTEMPT_CAP_REACHED',
-    PartitionCreationFailed: 'PARTITION_CREATION_FAILED'
+    PartitionCreationFailed: 'PARTITION_CREATION_FAILED',
+    AuditWriteFailed: 'AUDIT_WRITE_FAILED'
 } as const;
 export type AlertResponseDtoAlertTypeEnum = typeof AlertResponseDtoAlertTypeEnum[keyof typeof AlertResponseDtoAlertTypeEnum];
 
@@ -2093,7 +2094,8 @@ export const DashboardAlertItemDtoAlertTypeEnum = {
     AuditIntegrityRupture: 'AUDIT_INTEGRITY_RUPTURE',
     AuthAttemptRejected: 'AUTH_ATTEMPT_REJECTED',
     AuthAttemptCapReached: 'AUTH_ATTEMPT_CAP_REACHED',
-    PartitionCreationFailed: 'PARTITION_CREATION_FAILED'
+    PartitionCreationFailed: 'PARTITION_CREATION_FAILED',
+    AuditWriteFailed: 'AUDIT_WRITE_FAILED'
 } as const;
 export type DashboardAlertItemDtoAlertTypeEnum = typeof DashboardAlertItemDtoAlertTypeEnum[keyof typeof DashboardAlertItemDtoAlertTypeEnum];
 

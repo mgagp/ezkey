@@ -77,8 +77,6 @@ class KeyRotationTransactionalInstallPostgresTest {
     registry.add(
         "spring.sql.init.schema-locations", () -> "classpath:keyset-blob-cas-pg-schema.sql");
     registry.add("spring.task.scheduling.enabled", () -> "false");
-    registry.add("ezkey.encryption.enabled", () -> "true");
-    registry.add("ezkey.encryption.required", () -> "true");
     registry.add("ezkey.encryption.rotation.enabled", () -> "true");
     registry.add("ezkey.encryption.rotation.backup-before-rotation", () -> "false");
     registry.add("ezkey.encryption.keyset.storage-mode", () -> "DATABASE");
@@ -101,8 +99,6 @@ class KeyRotationTransactionalInstallPostgresTest {
       TestMasterKeys.write(masterKeyPath);
       Path keysetPath = dir.resolve("unused-keyset.json.encrypted");
       TinkProperties properties = new TinkProperties();
-      properties.setEnabled(true);
-      properties.setRequired(true);
       properties.setMasterKeyFile(masterKeyPath.toString());
       properties.setKeysetFile(keysetPath.toString());
       properties.getKeyset().setStorageMode(TinkProperties.Keyset.StorageMode.DATABASE);
