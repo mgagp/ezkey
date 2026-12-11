@@ -67,6 +67,7 @@ import org.ezkey.integration.domain.entity.Tenant;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
 import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.ezkey.security.EncryptionEntityListener;
+import org.ezkey.security.TestEncryptionOperations;
 import org.ezkey.service.EntityEligibilityService;
 import org.ezkey.signature.SignatureService;
 import org.junit.jupiter.api.BeforeEach;
@@ -139,6 +140,8 @@ class EnrollmentReenrollPostgresTest {
 
   @BeforeEach
   void resetRowsAndIntegration() {
+    // At-rest encryption is always on (#942). The listener refuses a flush until operations exist.
+    TestEncryptionOperations.install();
     enrollmentRepository.deleteAll();
     Integration integration = new Integration();
     integration.setId(INTEGRATION_ID);
