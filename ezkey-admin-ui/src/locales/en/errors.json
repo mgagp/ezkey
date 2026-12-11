@@ -35,6 +35,7 @@
     "encryption-reencryption-disabled": "Re-encryption is inactive on this instance.",
     "integrity-validation-disabled": "Nightly integrity validation is inactive on this instance.",
     "integrity-async-job-busy": "Integrity verification is already running. Wait for it to finish, then try again.",
+    "heavy-action-busy": "Another heavy action is running (Integrity verification or re-encryption). Wait for it to finish, then try again.",
     "integrity-window-over-cap": "This range exceeds the 8-day Integrity window limit. Choose a range of 8 days or less.",
     "integration-code-already-exists": "An integration with this code already exists for this tenant.",
     "integration-lifecycle-state": "This action is not valid for the integration's current lifecycle state.",

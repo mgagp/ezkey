@@ -52,13 +52,22 @@ import type {
   EncryptionKeyResponse,
   KeyRotationResponse,
   ReencryptionBatchResponse,
-  ReencryptionTriggerResponse,
-  ReencryptionKeyResponse,
   BatchResumeResponse,
-  BatchCreationResponse,
 } from '@/generated/admin-api/model';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
+/**
+ * Re-encryption triggers answer 202 before any batch exists (#791: discovery runs in the
+ * background). Until this time (epoch ms), the batches table polls even when it shows no active
+ * row, so new batches appear without a manual reload.
+ */
+let awaitBatchesUntil = 0;
+const AWAIT_BATCHES_MS = 60_000;
+
+function markAwaitingNewBatches() {
+  awaitBatchesUntil = Date.now() + AWAIT_BATCHES_MS;
+}
 
 function KeyStatusBadge({ status }: { status?: string }) {
   const { t } = useTranslation('encryption-keys');
@@ -196,9 +205,9 @@ function ReencryptKeyDialog({
 
   const mutation = useTriggerReencryptionForKey({
     mutation: {
-      onSuccess: (data) => {
-        const res = data as unknown as ReencryptionKeyResponse;
-        toast(res.message ?? t('reencryptDialog.toastAccepted', { id: keyData!.keyId }), 'success');
+      onSuccess: () => {
+        markAwaitingNewBatches();
+        toast(t('reencryptDialog.toastAccepted', { id: keyData!.keyId }), 'success');
         queryClient.invalidateQueries({ queryKey: ['encryption-keys'] });
         queryClient.invalidateQueries({ queryKey: ['reencryption-batches'] });
         onClose();
@@ -676,7 +685,7 @@ function ReencryptionBatchesSection({ reencryptionEnabled }: { reencryptionEnabl
           || b.status === 'IN_PROGRESS'
           || b.status === 'PROCESSING',
       );
-      return active ? 4000 : false;
+      return active || Date.now() < awaitBatchesUntil ? 4000 : false;
     },
   });
 
@@ -714,13 +723,9 @@ function ReencryptionBatchesSection({ reencryptionEnabled }: { reencryptionEnabl
 
   const triggerMutation = useTriggerFullReencryption({
     mutation: {
-      onSuccess: (data) => {
-        const res = data as unknown as ReencryptionTriggerResponse;
-        toast(
-          res.message
-            ?? t('batchesSection.toastTriggerAccepted', { count: res.batchesEnqueued ?? 0 }),
-          'success',
-        );
+      onSuccess: () => {
+        markAwaitingNewBatches();
+        toast(t('batchesSection.toastTriggerAccepted'), 'success');
         queryClient.invalidateQueries({ queryKey: ['reencryption-batches'] });
         queryClient.invalidateQueries({ queryKey: ['encryption-keys'] });
       },
@@ -730,9 +735,9 @@ function ReencryptionBatchesSection({ reencryptionEnabled }: { reencryptionEnabl
 
   const createBatchesMutation = useCreateBatches({
     mutation: {
-      onSuccess: (data) => {
-        const res = data as unknown as BatchCreationResponse;
-        toast(res.message ?? t('batchesSection.toastCreate', { count: res.batchesCreated }), 'success');
+      onSuccess: () => {
+        markAwaitingNewBatches();
+        toast(t('batchesSection.toastCreateAccepted'), 'success');
         queryClient.invalidateQueries({ queryKey: ['reencryption-batches'] });
       },
       onError: (e) => toast(getTranslatedApiError(e, t, t('batchesSection.errorCreate')), 'error'),
@@ -1109,6 +1114,9 @@ export default function EncryptionKeysPage() {
     fetchPage: (params) => listKeys(params),
     defaultSort: 'introducedAt,DESC',
     defaultSize: 20,
+    // After a 202 the background run may still be draining the old key: refresh the key table at
+    // the same pace as the batches table (#791), so IN USE / tracked count settle without Refresh.
+    refetchInterval: () => (Date.now() < awaitBatchesUntil ? 4000 : false),
   });
 
   const selectedKeyId = selectedKeyIndex !== null ? data[selectedKeyIndex]?.keyId ?? null : null;

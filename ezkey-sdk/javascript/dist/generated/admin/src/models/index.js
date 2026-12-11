@@ -391,7 +391,8 @@ exports.IntegrityAsyncJobResponseBusyHolderEnum = {
     Nightly: 'NIGHTLY',
     ReportGet: 'REPORT_GET',
     SealArchive: 'SEAL_ARCHIVE',
-    OperatorJob: 'OPERATOR_JOB'
+    OperatorJob: 'OPERATOR_JOB',
+    Reencryption: 'REENCRYPTION'
 };
 /**
  * @export

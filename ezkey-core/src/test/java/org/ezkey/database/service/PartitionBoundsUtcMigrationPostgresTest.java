@@ -70,7 +70,7 @@ class PartitionBoundsUtcMigrationPostgresTest {
     migrate("ezkey_tz_west", "38", "America/Toronto");
     assertThat(bounds("ezkey_tz_west")).isNotEmpty().noneMatch(Bound::utcMonth);
 
-    migrate("ezkey_tz_west", null, "UTC");
+    migrate("ezkey_tz_west", "39", "UTC");
 
     List<Bound> bounds = bounds("ezkey_tz_west");
     assertThat(bounds).hasSize(4).allMatch(Bound::utcMonth);
@@ -106,7 +106,7 @@ class PartitionBoundsUtcMigrationPostgresTest {
       statement.executeUpdate();
     }
 
-    migrate(database, null, "UTC");
+    migrate(database, "39", "UTC");
 
     // V39 is the migration under test. Later migrations (V40 replaces_enrollment_id, #1788)
     // may follow it, so the applied version is at least 39.

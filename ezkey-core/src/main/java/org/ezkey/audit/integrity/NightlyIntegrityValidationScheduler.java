@@ -80,7 +80,7 @@ public class NightlyIntegrityValidationScheduler {
   private static final Logger logger =
       LoggerFactory.getLogger(NightlyIntegrityValidationScheduler.class);
 
-  /** Skip reason when the process-local heavy-crypto gate is held at attempt time. */
+  /** Skip reason when the heavy-action gate is held on any replica at attempt time. */
   static final String GATE_BUSY_SKIP_SUMMARY = "skipped: heavy crypto gate busy";
 
   /** Skip reason when an operator Integrity async job holds the slot at attempt time. */
@@ -140,7 +140,7 @@ public class NightlyIntegrityValidationScheduler {
    * @param chainProperties rolling checkpoint window size (grid alignment)
    * @param validationService retroactive validation orchestration
    * @param jobLastRunService registry updates
-   * @param heavyCryptoGate process-local exclusion vs operator async jobs
+   * @param heavyCryptoGate heavy-action gate (DB lease) vs operator async jobs
    * @param integrityAsyncJobService operator slot probe (Admin-only bean; empty on peripherals)
    * @param nightlyTerminalService nightly terminal row writer (Admin-only; empty on peripherals)
    * @param auditLogService give-up audit emission

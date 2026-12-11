@@ -96,7 +96,8 @@ class EncryptionKeyControllerRotateMockMvcTest {
             rotationService,
             reencryptionService,
             auditLogService,
-            keyUsageVerificationService);
+            keyUsageVerificationService,
+            org.mockito.Mockito.mock(org.ezkey.security.ManualReencryptionAcceptor.class));
 
     // Order annotations on the advice types are respected by AnnotationAwareOrderComparator
     // (ValidationExceptionHandler @Order(10) before GlobalExceptionHandler @Order(99)).

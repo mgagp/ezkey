@@ -1583,7 +1583,7 @@
           "Encryption Keys"
         ],
         "summary": "Trigger re-encryption for specific key",
-        "description": "Accepts re-encryption for a specific old key: creates batches and enqueues background processing. The key must not be PRIMARY. Returns immediately. Global Admin only.",
+        "description": "Accepts re-encryption for one old key and returns at once (202). The key must exist and not be PRIMARY (checked in the request). In the background, under the cross-replica heavy-action slot, it creates the key's batches, resumes its FAILED batches and enqueues processing. Busy slot → 409 heavy-action-busy. Global Admin only.",
         "operationId": "triggerReencryptionForKey",
         "parameters": [
           {
@@ -1598,21 +1598,21 @@
         ],
         "responses": {
           "202": {
-            "description": "Re-encryption accepted for background processing",
+            "description": "Accepted; batches appear in the batches list",
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReencryptionKeyResponse"
+                  "$ref": "#/components/schemas/ReencryptionAcceptedResponse"
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid request (key not found or is PRIMARY)",
+            "description": "Key not found or PRIMARY, or encryption not available",
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReencryptionKeyResponse"
+                  "$ref": "#/components/schemas/ReencryptionAcceptedResponse"
                 }
               }
             }
@@ -1622,7 +1622,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReencryptionKeyResponse"
+                  "$ref": "#/components/schemas/ReencryptionAcceptedResponse"
                 }
               }
             }
@@ -1632,27 +1632,27 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReencryptionKeyResponse"
+                  "$ref": "#/components/schemas/ReencryptionAcceptedResponse"
                 }
               }
             }
           },
-          "404": {
-            "description": "Key not found",
+          "409": {
+            "description": "Re-encryption disabled, or another heavy action holds the slot (type heavy-action-busy, busyHolder, Retry-After)",
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReencryptionKeyResponse"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
           },
           "500": {
-            "description": "Failed to enqueue re-encryption",
+            "description": "Failed to accept re-encryption",
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReencryptionKeyResponse"
+                  "$ref": "#/components/schemas/ReencryptionAcceptedResponse"
                 }
               }
             }
@@ -1823,25 +1823,25 @@
           "Encryption Keys"
         ],
         "summary": "Trigger full re-encryption",
-        "description": "Accepts a manual full re-encryption request: creates batches for old keys and enqueues background processing. Returns immediately; use the batches list for progress. Global Admin only.",
+        "description": "Accepts a manual full re-encryption and returns at once (202). In the background, one thread discovers the re-encryptable targets, counts rows per old key, creates the batches and enqueues their processing, holding the cross-replica heavy-action slot (#789, #791). Follow progress on GET /reencryption-batches. Busy slot (another heavy action on any replica) → 409 heavy-action-busy with busyHolder and Retry-After. Global Admin only.",
         "operationId": "triggerFullReencryption",
         "responses": {
           "202": {
-            "description": "Re-encryption accepted for background processing",
+            "description": "Accepted; batches appear in the batches list",
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReencryptionTriggerResponse"
+                  "$ref": "#/components/schemas/ReencryptionAcceptedResponse"
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid request (encryption not available)",
+            "description": "Encryption not available",
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReencryptionTriggerResponse"
+                  "$ref": "#/components/schemas/ReencryptionAcceptedResponse"
                 }
               }
             }
@@ -1851,7 +1851,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReencryptionTriggerResponse"
+                  "$ref": "#/components/schemas/ReencryptionAcceptedResponse"
                 }
               }
             }
@@ -1861,17 +1861,27 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReencryptionTriggerResponse"
+                  "$ref": "#/components/schemas/ReencryptionAcceptedResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Re-encryption disabled, or another heavy action holds the slot (type heavy-action-busy, busyHolder, Retry-After)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
           },
           "500": {
-            "description": "Failed to enqueue re-encryption",
+            "description": "Failed to accept re-encryption",
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReencryptionTriggerResponse"
+                  "$ref": "#/components/schemas/ReencryptionAcceptedResponse"
                 }
               }
             }
@@ -1885,15 +1895,15 @@
           "Encryption Keys"
         ],
         "summary": "Create re-encryption batches",
-        "description": "Creates re-encryption batches for all old keys without processing them. Batches will be processed by the scheduled job. Global Admin only.",
+        "description": "Accepts batch creation for all old keys and returns at once (202). In the background, under the cross-replica heavy-action slot, it creates the batches without processing them; the scheduled job processes them. Busy slot → 409 heavy-action-busy. Global Admin only.",
         "operationId": "createBatches",
         "responses": {
-          "200": {
-            "description": "Batches created successfully",
+          "202": {
+            "description": "Accepted; batches appear in the batches list",
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/BatchCreationResponse"
+                  "$ref": "#/components/schemas/ReencryptionAcceptedResponse"
                 }
               }
             }
@@ -1903,7 +1913,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/BatchCreationResponse"
+                  "$ref": "#/components/schemas/ReencryptionAcceptedResponse"
                 }
               }
             }
@@ -1913,17 +1923,27 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/BatchCreationResponse"
+                  "$ref": "#/components/schemas/ReencryptionAcceptedResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Re-encryption disabled, or another heavy action holds the slot (type heavy-action-busy, busyHolder, Retry-After)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             }
           },
           "500": {
-            "description": "Batch creation failed",
+            "description": "Failed to accept batch creation",
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/BatchCreationResponse"
+                  "$ref": "#/components/schemas/ReencryptionAcceptedResponse"
                 }
               }
             }
@@ -7739,23 +7759,12 @@
           }
         }
       },
-      "ReencryptionKeyResponse": {
+      "ReencryptionAcceptedResponse": {
         "type": "object",
         "properties": {
           "keyId": {
             "type": "integer",
             "format": "int64"
-          },
-          "batchesEnqueued": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "batchIds": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            }
           },
           "message": {
             "type": "string"
@@ -7780,37 +7789,6 @@
         "type": "object",
         "properties": {
           "batchId": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
-      "ReencryptionTriggerResponse": {
-        "type": "object",
-        "properties": {
-          "batchesEnqueued": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "batchIds": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          "message": {
-            "type": "string"
-          }
-        }
-      },
-      "BatchCreationResponse": {
-        "type": "object",
-        "properties": {
-          "batchesCreated": {
             "type": "integer",
             "format": "int32"
           },
@@ -8466,7 +8444,8 @@
               "NIGHTLY",
               "REPORT_GET",
               "SEAL_ARCHIVE",
-              "OPERATOR_JOB"
+              "OPERATOR_JOB",
+              "REENCRYPTION"
             ]
           }
         }

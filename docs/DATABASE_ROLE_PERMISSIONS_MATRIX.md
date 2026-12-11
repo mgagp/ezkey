@@ -95,6 +95,7 @@ Legend: **S**=SELECT · **I**=INSERT · **U**=UPDATE · **D**=DELETE · **X**=EX
 | `ezkey_scheduled_job_last_run` | owner | S U | — | — | — | Seeded by migration; admin updates |
 | `ezkey_integrity_async_job` | owner | S I U | — | — | — | Admin-only Integrity async operator slot. Auth/Integration must not SELECT (no runtime path; Hibernate `ddl-auto=none` + Admin-only `org.ezkey.audit.asyncjob` EntityScan). |
 | `ezkey_shedlock` | owner | S I U | — | — | — | Admin ShedLock only |
+| `ezkey_heavy_action_lease` | owner | S I U D | — | — | — | Admin-only cross-replica heavy-action slot (#790). Auth/Integration load the gate bean but never call it. |
 | `create_monthly_partition(...)` | owner | X | — | — | — | SECURITY DEFINER; admin `PartitionSchedulerService` |
 
 ### Sequences / identity

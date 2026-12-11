@@ -15,7 +15,6 @@
 
 import * as runtime from '../runtime';
 import type {
-  BatchCreationResponse,
   BatchResumeResponse,
   EncryptionKeyResponse,
   EncryptionLifecycleConfigDto,
@@ -23,8 +22,7 @@ import type {
   PagedModelEncryptionKeyResponse,
   PagedModelReencryptionBatchResponse,
   ProblemDetail,
-  ReencryptionKeyResponse,
-  ReencryptionTriggerResponse,
+  ReencryptionAcceptedResponse,
 } from '../models/index';
 
 export interface GetKeyRequest {
@@ -69,10 +67,10 @@ export interface TriggerReencryptionForKeyRequest {
 export class EncryptionKeysApi extends runtime.BaseAPI {
 
     /**
-     * Creates re-encryption batches for all old keys without processing them. Batches will be processed by the scheduled job. Global Admin only.
+     * Accepts batch creation for all old keys and returns at once (202). In the background, under the cross-replica heavy-action slot, it creates the batches without processing them; the scheduled job processes them. Busy slot → 409 heavy-action-busy. Global Admin only.
      * Create re-encryption batches
      */
-    async createBatchesRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<BatchCreationResponse>> {
+    async createBatchesRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<ReencryptionAcceptedResponse>> {
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -96,10 +94,10 @@ export class EncryptionKeysApi extends runtime.BaseAPI {
     }
 
     /**
-     * Creates re-encryption batches for all old keys without processing them. Batches will be processed by the scheduled job. Global Admin only.
+     * Accepts batch creation for all old keys and returns at once (202). In the background, under the cross-replica heavy-action slot, it creates the batches without processing them; the scheduled job processes them. Busy slot → 409 heavy-action-busy. Global Admin only.
      * Create re-encryption batches
      */
-    async createBatches(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<BatchCreationResponse> {
+    async createBatches(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ReencryptionAcceptedResponse> {
         const response = await this.createBatchesRaw(initOverrides);
         return await response.value();
     }
@@ -431,10 +429,10 @@ export class EncryptionKeysApi extends runtime.BaseAPI {
     }
 
     /**
-     * Accepts a manual full re-encryption request: creates batches for old keys and enqueues background processing. Returns immediately; use the batches list for progress. Global Admin only.
+     * Accepts a manual full re-encryption and returns at once (202). In the background, one thread discovers the re-encryptable targets, counts rows per old key, creates the batches and enqueues their processing, holding the cross-replica heavy-action slot (#789, #791). Follow progress on GET /reencryption-batches. Busy slot (another heavy action on any replica) → 409 heavy-action-busy with busyHolder and Retry-After. Global Admin only.
      * Trigger full re-encryption
      */
-    async triggerFullReencryptionRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<ReencryptionTriggerResponse>> {
+    async triggerFullReencryptionRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<ReencryptionAcceptedResponse>> {
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -458,19 +456,19 @@ export class EncryptionKeysApi extends runtime.BaseAPI {
     }
 
     /**
-     * Accepts a manual full re-encryption request: creates batches for old keys and enqueues background processing. Returns immediately; use the batches list for progress. Global Admin only.
+     * Accepts a manual full re-encryption and returns at once (202). In the background, one thread discovers the re-encryptable targets, counts rows per old key, creates the batches and enqueues their processing, holding the cross-replica heavy-action slot (#789, #791). Follow progress on GET /reencryption-batches. Busy slot (another heavy action on any replica) → 409 heavy-action-busy with busyHolder and Retry-After. Global Admin only.
      * Trigger full re-encryption
      */
-    async triggerFullReencryption(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ReencryptionTriggerResponse> {
+    async triggerFullReencryption(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ReencryptionAcceptedResponse> {
         const response = await this.triggerFullReencryptionRaw(initOverrides);
         return await response.value();
     }
 
     /**
-     * Accepts re-encryption for a specific old key: creates batches and enqueues background processing. The key must not be PRIMARY. Returns immediately. Global Admin only.
+     * Accepts re-encryption for one old key and returns at once (202). The key must exist and not be PRIMARY (checked in the request). In the background, under the cross-replica heavy-action slot, it creates the key\'s batches, resumes its FAILED batches and enqueues processing. Busy slot → 409 heavy-action-busy. Global Admin only.
      * Trigger re-encryption for specific key
      */
-    async triggerReencryptionForKeyRaw(requestParameters: TriggerReencryptionForKeyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<ReencryptionKeyResponse>> {
+    async triggerReencryptionForKeyRaw(requestParameters: TriggerReencryptionForKeyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<ReencryptionAcceptedResponse>> {
         if (requestParameters['keyId'] == null) {
             throw new runtime.RequiredError(
                 'keyId',
@@ -501,10 +499,10 @@ export class EncryptionKeysApi extends runtime.BaseAPI {
     }
 
     /**
-     * Accepts re-encryption for a specific old key: creates batches and enqueues background processing. The key must not be PRIMARY. Returns immediately. Global Admin only.
+     * Accepts re-encryption for one old key and returns at once (202). The key must exist and not be PRIMARY (checked in the request). In the background, under the cross-replica heavy-action slot, it creates the key\'s batches, resumes its FAILED batches and enqueues processing. Busy slot → 409 heavy-action-busy. Global Admin only.
      * Trigger re-encryption for specific key
      */
-    async triggerReencryptionForKey(requestParameters: TriggerReencryptionForKeyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ReencryptionKeyResponse> {
+    async triggerReencryptionForKey(requestParameters: TriggerReencryptionForKeyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ReencryptionAcceptedResponse> {
         const response = await this.triggerReencryptionForKeyRaw(requestParameters, initOverrides);
         return await response.value();
     }

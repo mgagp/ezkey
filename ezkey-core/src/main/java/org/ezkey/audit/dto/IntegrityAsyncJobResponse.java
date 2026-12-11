@@ -48,7 +48,8 @@ import org.ezkey.audit.integrity.IntegrityHeavyCryptoGate;
  *     VERIFY_CHAIN)
  * @param abandonedAt when the slot was abandoned
  * @param resumeOneLiner short line for 409 / banner resume
- * @param busyHolder process-local or ShedLock-derived busy holder (nullable; additive)
+ * @param busyHolder heavy-action gate (DB lease) or ShedLock-derived busy holder (nullable;
+ *     additive)
  * @since 2026
  */
 @Schema(description = "Integrity async job status and result summary (non-secret).")

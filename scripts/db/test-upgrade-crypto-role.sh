@@ -98,6 +98,7 @@ CREATE TABLE ezkey_auth_attempt (id INT PRIMARY KEY);
 CREATE TABLE ezkey_audit_log (id BIGINT PRIMARY KEY);
 CREATE TABLE ezkey_scheduled_job_last_run (job_name VARCHAR(64) PRIMARY KEY);
 CREATE TABLE ezkey_integrity_async_job (job_id UUID PRIMARY KEY);
+CREATE TABLE ezkey_heavy_action_lease (slot_key VARCHAR(32) PRIMARY KEY);
 INSERT INTO ezkey_keyset_blob (id, keyset_data, updated_by, version)
   VALUES (1, '\x00'::bytea, 'B1_TEST', 1);
 EOSQL

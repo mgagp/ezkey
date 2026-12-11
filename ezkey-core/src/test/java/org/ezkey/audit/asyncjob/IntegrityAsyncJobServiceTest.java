@@ -315,21 +315,58 @@ class IntegrityAsyncJobServiceTest {
   }
 
   @Test
-  void markInterruptedOnStartup_autoAbandonsSoStartIsFree() {
+  void markInterruptedOnStartup_interruptsWhenNoPeerHoldsLease() {
     IntegrityAsyncJob running = runningJob();
-    when(jobRepository.findBySlotKeyAndStatus(
-            IntegrityAsyncJob.GLOBAL_SLOT_KEY, IntegrityAsyncJobStatus.RUNNING))
-        .thenReturn(Optional.of(running));
-    when(jobRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    when(stateService.findRunningInNewTransaction()).thenReturn(Optional.of(running));
+    when(heavyCryptoGate.holder()).thenReturn(null);
+    when(stateService.markInterruptedAfterRestart(running.getJobId())).thenReturn(true);
 
     service.markInterruptedOnStartup(null);
 
-    ArgumentCaptor<IntegrityAsyncJob> captor = ArgumentCaptor.forClass(IntegrityAsyncJob.class);
-    verify(jobRepository).save(captor.capture());
-    IntegrityAsyncJob saved = captor.getValue();
-    assertEquals(IntegrityAsyncJobStatus.INTERRUPTED, saved.getStatus());
-    assertTrue(saved.getAbandonedAt() != null);
-    assertFalse(IntegrityAsyncJobService.isEscapeStickyStatus(saved.getStatus()));
+    verify(heavyCryptoGate).releaseLeftoverLeaseOfThisNode();
+    verify(stateService).markInterruptedAfterRestart(running.getJobId());
+  }
+
+  @Test
+  void markInterruptedOnStartup_leavesPeerReplicaJobRunning() {
+    IntegrityAsyncJob running = runningJob();
+    when(stateService.findRunningInNewTransaction()).thenReturn(Optional.of(running));
+    when(heavyCryptoGate.holder()).thenReturn(IntegrityHeavyCryptoGate.Holder.OPERATOR_JOB);
+
+    service.markInterruptedOnStartup(null);
+
+    verify(stateService, never()).markInterruptedAfterRestart(any());
+  }
+
+  @Test
+  void markInterruptedOnStartup_unreadableLeaseIsFailClosed() {
+    IntegrityAsyncJob running = runningJob();
+    when(stateService.findRunningInNewTransaction()).thenReturn(Optional.of(running));
+    when(heavyCryptoGate.holder()).thenThrow(new DataAccessResourceFailureException("down"));
+
+    service.markInterruptedOnStartup(null);
+
+    verify(stateService, never()).markInterruptedAfterRestart(any());
+  }
+
+  @Test
+  void recheckAfterRestart_interruptsOnceThePeerLeaseIsGone() {
+    UUID jobId = UUID.randomUUID();
+    when(heavyCryptoGate.holder()).thenReturn(null);
+
+    service.recheckAfterRestart(jobId);
+
+    verify(stateService).markInterruptedAfterRestart(jobId);
+  }
+
+  @Test
+  void recheckAfterRestart_leavesLivePeerAlone() {
+    UUID jobId = UUID.randomUUID();
+    when(heavyCryptoGate.holder()).thenReturn(IntegrityHeavyCryptoGate.Holder.OPERATOR_JOB);
+
+    service.recheckAfterRestart(jobId);
+
+    verify(stateService, never()).markInterruptedAfterRestart(any());
   }
 
   @Test
