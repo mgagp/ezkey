@@ -70,7 +70,7 @@ class PartitionBoundsUtcMigrationPostgresTest {
     migrate("ezkey_tz_west", "38", "America/Toronto");
     assertThat(bounds("ezkey_tz_west")).isNotEmpty().noneMatch(Bound::utcMonth);
 
-    migrate("ezkey_tz_west", null, "UTC");
+    migrate("ezkey_tz_west", "39", "UTC");
 
     List<Bound> bounds = bounds("ezkey_tz_west");
     assertThat(bounds).hasSize(4).allMatch(Bound::utcMonth);
@@ -106,7 +106,7 @@ class PartitionBoundsUtcMigrationPostgresTest {
       statement.executeUpdate();
     }
 
-    migrate(database, null, "UTC");
+    migrate(database, "39", "UTC");
 
     assertThat(latestVersion(database)).isEqualTo("39");
     List<Bound> after = bounds(database);
