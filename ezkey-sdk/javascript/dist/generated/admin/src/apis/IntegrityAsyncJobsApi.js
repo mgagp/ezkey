@@ -144,6 +144,39 @@ class IntegrityAsyncJobsApi extends runtime.BaseAPI {
         return await response.value();
     }
     /**
+     * Detailed report (entry violations, or checkpoint violations and undeclared gaps) of a SUCCEEDED VERIFY_ENTRY_HMAC_RANGE / VERIFY_CHAIN_RANGE job. Each list is capped at 25 items; report.truncated and the total counts say when it was cut. Global Admin only.
+     * Get the detailed report of an Integrity VERIFY job
+     */
+    async getIntegrityJobReportRaw(requestParameters, initOverrides) {
+        if (requestParameters['jobId'] == null) {
+            throw new runtime.RequiredError('jobId', 'Required parameter "jobId" was null or undefined when calling getIntegrityJobReport().');
+        }
+        const queryParameters = {};
+        const headerParameters = {};
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("bearerAuth", []);
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/v1/audit-logs/integrity/jobs/{jobId}/report`.replace(`{${"jobId"}}`, encodeURIComponent(String(requestParameters['jobId']))),
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+        return new runtime.JSONApiResponse(response);
+    }
+    /**
+     * Detailed report (entry violations, or checkpoint violations and undeclared gaps) of a SUCCEEDED VERIFY_ENTRY_HMAC_RANGE / VERIFY_CHAIN_RANGE job. Each list is capped at 25 items; report.truncated and the total counts say when it was cut. Global Admin only.
+     * Get the detailed report of an Integrity VERIFY job
+     */
+    async getIntegrityJobReport(requestParameters, initOverrides) {
+        const response = await this.getIntegrityJobReportRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+    /**
      * Latest SUCCEEDED VERIFY_CHAIN_RANGE or RUN_VALIDATION job with a verified chainStatus (not NOT_VERIFIED), including nightly terminal rows. Returns 204 when none. Global Admin only.
      * Get last Integrity chain verdict
      */

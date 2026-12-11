@@ -98,6 +98,27 @@ public class IntegrityAsyncJobStateService {
       Boolean intact,
       Long alertId,
       IntegrityChainVerdictFields chainVerdict) {
+    markSucceeded(jobId, summary, intact, alertId, chainVerdict, null);
+  }
+
+  /**
+   * Marks a RUNNING job SUCCEEDED and keeps its capped detailed report (#784).
+   *
+   * @param jobId job id
+   * @param summary short result
+   * @param intact nullable verdict
+   * @param alertId nullable alert id
+   * @param chainVerdict nullable chain counters
+   * @param reportJson nullable capped detailed report (JSON), VERIFY_* jobs only
+   */
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  public void markSucceeded(
+      UUID jobId,
+      String summary,
+      Boolean intact,
+      Long alertId,
+      IntegrityChainVerdictFields chainVerdict,
+      String reportJson) {
     jobRepository
         .findById(jobId)
         .ifPresent(job -> {
@@ -111,6 +132,7 @@ public class IntegrityAsyncJobStateService {
           job.setResultSummary(truncate(summary, 1024));
           job.setResultIntact(intact);
           job.setResultAlertId(alertId);
+          job.setReportJson(reportJson);
           if (chainVerdict != null) {
             chainVerdict.applyTo(job);
           }

@@ -22,14 +22,19 @@ import java.sql.Statement;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
+import org.ezkey.audit.dto.ChainIntegrityViolation;
+import org.ezkey.audit.dto.IntegrityJobReportPayload;
 import org.ezkey.audit.exception.IntegrityAsyncJobBusyException;
 import org.ezkey.audit.integrity.AuditChainVerificationService;
+import org.ezkey.audit.integrity.AuditChainVerificationService.ChainVerificationReport;
 import org.ezkey.audit.integrity.AuditIntegrityService;
 import org.ezkey.audit.integrity.IntegrityHeavyCryptoGate;
 import org.ezkey.audit.integrity.IntegrityWindowCapProperties;
@@ -159,6 +164,7 @@ class IntegrityAsyncJobPostgresTest {
   @Autowired private DataSource dataSource;
   @Autowired private IntegrityAsyncJobRepository jobRepository;
   @Autowired private IntegrityAsyncJobService jobService;
+  @Autowired private IntegrityAsyncJobStateService stateService;
   @Autowired private NightlyIntegrityShedLockProbe shedLockProbe;
 
   private JdbcTemplate jdbc;
@@ -454,6 +460,62 @@ class IntegrityAsyncJobPostgresTest {
     job.setScopeFrom(startedAt.minusHours(1));
     job.setScopeTo(startedAt);
     return job;
+  }
+
+  @Test
+  @DisplayName("#784: the detailed report round-trips capped, and is absent when not stored")
+  void reportRoundTripAndAbsent() {
+    OffsetDateTime t = OffsetDateTime.parse("2026-10-03T08:00:00Z");
+    IntegrityAsyncJob running = baseNightly(t);
+    running.setJobType(IntegrityAsyncJobType.VERIFY_CHAIN_RANGE);
+    running.setTrigger(IntegrityAsyncJobTrigger.MANUAL);
+    running.setStatus(IntegrityAsyncJobStatus.RUNNING);
+    running.setStartedByAdminId(1);
+    running.setStartedByUsername("ga");
+    jobRepository.saveAndFlush(running);
+
+    List<ChainIntegrityViolation> violations = new ArrayList<>();
+    for (int i = 0; i < 40; i++) {
+      violations.add(new ChainIntegrityViolation((long) i, t, t.plusHours(1), "CODE", "d" + i));
+    }
+    ChainVerificationReport full =
+        new ChainVerificationReport(
+            40, 0, 40, 0, 0, List.of(), violations, List.of(), t, t, t, t, true, false, "BAD");
+    stateService.markSucceeded(
+        running.getJobId(),
+        "Chain",
+        false,
+        null,
+        null,
+        new tools.jackson.databind.json.JsonMapper()
+            .writeValueAsString(IntegrityJobReportPayload.fromChain(full)));
+
+    var report = jobService.getReport(running.getJobId());
+    assertThat(report).isPresent();
+    assertThat(report.get().jobType()).isEqualTo("VERIFY_CHAIN_RANGE");
+    assertThat(report.get().report().chainReport().chainViolations()).hasSize(25);
+    assertThat(report.get().report().chainViolationsTotal()).isEqualTo(40);
+    assertThat(report.get().report().truncated()).isTrue();
+
+    assertThat(jobService.getReport(UUID.randomUUID())).isEmpty();
+    IntegrityAsyncJob legacy = baseNightly(t.plusDays(1));
+    legacy.setStatus(IntegrityAsyncJobStatus.SUCCEEDED);
+    legacy.setFinishedAt(t.plusDays(1));
+    jobRepository.saveAndFlush(legacy);
+    assertThat(jobService.getReport(legacy.getJobId())).isEmpty();
+
+    // A stored report that no longer matches the current shape reads as absent, not as a 500.
+    jdbc.update(
+        "UPDATE ezkey_integrity_async_job SET report_json = ? WHERE job_id = ?",
+        "{\"unknownShape\":true,\"cap\":\"not-a-number\"}",
+        running.getJobId());
+    assertThat(jobService.getReport(running.getJobId())).isEmpty();
+
+    // The type and status stay enforced on read even if report_json is set elsewhere.
+    jdbc.update(
+        "UPDATE ezkey_integrity_async_job SET report_json = '{}' WHERE job_id = ?",
+        legacy.getJobId());
+    assertThat(jobService.getReport(legacy.getJobId())).isEmpty();
   }
 
   private static IntegrityAsyncJob baseNightly(OffsetDateTime startedAt) {

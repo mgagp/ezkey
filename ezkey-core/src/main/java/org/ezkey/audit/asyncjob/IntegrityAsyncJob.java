@@ -88,6 +88,9 @@ public class IntegrityAsyncJob {
   @Column(name = "result_summary", length = 1024)
   private String resultSummary;
 
+  @Column(name = "report_json", columnDefinition = "TEXT")
+  private String reportJson;
+
   @Column(name = "error_summary", length = 512)
   private String errorSummary;
 
@@ -257,6 +260,14 @@ public class IntegrityAsyncJob {
 
   public void setResultSummary(String resultSummary) {
     this.resultSummary = resultSummary;
+  }
+
+  public String getReportJson() {
+    return reportJson;
+  }
+
+  public void setReportJson(String reportJson) {
+    this.reportJson = reportJson;
   }
 
   public String getErrorSummary() {
