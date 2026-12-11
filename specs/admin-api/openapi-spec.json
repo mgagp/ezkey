@@ -3639,7 +3639,7 @@
           "Admin Authentication"
         ],
         "summary": "Wait for passwordless authentication device response",
-        "description": "Second call of a passwordless sign-in. Blocks for up to the wait window aligned with auth attempt TTL (capped at 300s). Requires the challenge code returned by /login. Errors follow RFC 9457 Problem Details format.",
+        "description": "Second call of a passwordless sign-in. Blocks for up to the wait window aligned with auth attempt TTL (capped at the request-budget slice, 80 s by default; on 408 while the attempt is valid, call again). Requires the challenge code returned by /login. Errors follow RFC 9457 Problem Details format.",
         "operationId": "passwordlessWait",
         "requestBody": {
           "content": {
@@ -3683,7 +3683,7 @@
             }
           },
           "408": {
-            "description": "Request Timeout - No device response within the wait window (max 300 seconds). Returns RFC 9457 ProblemDetail: type='...auth-timeout'",
+            "description": "Request Timeout - No device response within the wait window (slice of the request budget, 80 s by default); the attempt may still be valid: call again. Returns RFC 9457 ProblemDetail: type='...auth-timeout'",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -54,8 +54,8 @@ Admin API logs a startup warning because the reference proxy value no longer cov
 
 ## Known limits
 
-- The experimental PAM module (P3) defaults to a 90 s wait; the server now cuts a wait at 80 s with
-  `timeoutReached=true`. PAM follow-up: lower its maximum or renew the wait.
+- The experimental PAM module (P3) already waits in chunks and continues on a pending
+  `timeoutReached`, so the 80 s slice needs no change there.
 - Tomcat keep-alive and connection timeouts are left at the Spring Boot defaults; Caddy holds the
   upstream connection pool, so they do not interact with the budget.
 

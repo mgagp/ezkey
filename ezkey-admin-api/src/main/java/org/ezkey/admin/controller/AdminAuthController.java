@@ -39,6 +39,7 @@ import org.ezkey.admin.exception.AdminAuthenticationException;
 import org.ezkey.admin.exception.AdminAuthenticationExpiredException;
 import org.ezkey.admin.exception.AdminAuthenticationRejectedException;
 import org.ezkey.admin.exception.AdminAuthenticationTimeoutException;
+import org.ezkey.admin.exception.AdminAuthenticationWaitSliceElapsedException;
 import org.ezkey.admin.exception.AdminChallengeMismatchException;
 import org.ezkey.admin.exception.AdminSessionIssuanceRefusedException;
 import org.ezkey.admin.exception.AdminWaitCapExceededException;
@@ -525,12 +526,12 @@ public class AdminAuthController {
    *
    * <ul>
    *   <li>Blocks for up to the configured wait window (remaining attempt lifetime plus slack,
-   *       capped at 300 seconds — same cap as {@link
-   *       org.ezkey.authattempt.service.AuthAttemptWaitService})
+   *       capped at the request-budget wait slice, default 80 seconds, {@code
+   *       ezkey.http.request-budget-seconds} minus 10 s)
    *   <li>Polls the database every 2 seconds
    *   <li>Returns immediately when device responds (approved, rejected, expired)
-   *   <li>Returns HTTP 408 if no response within that window (if {@code ttl-seconds} exceeds 300,
-   *       408 may occur while the attempt row is still valid)
+   *   <li>Returns HTTP 408 {@code auth-timeout} if no response within that window; while the
+   *       attempt is still valid the client asks again (the Admin UI login does)
    * </ul>
    *
    * <p><b>Error Codes (RFC 9457):</b>
@@ -569,10 +570,10 @@ public class AdminAuthController {
   @Operation(
       summary = "Wait for passwordless authentication device response",
       description =
-          "Second call of a passwordless sign-in. "
-              + "Blocks for up to the wait window aligned with auth attempt TTL (capped at 300s). "
-              + "Requires the challenge code returned by /login. "
-              + "Errors follow RFC 9457 Problem Details format.")
+          "Second call of a passwordless sign-in. Blocks for up to the wait window aligned with"
+              + " auth attempt TTL (capped at the request-budget slice, 80 s by default; on 408"
+              + " while the attempt is valid, call again). Requires the challenge code returned by"
+              + " /login. Errors follow RFC 9457 Problem Details format.")
   @ApiResponses(
       value = {
         @ApiResponse(
@@ -594,8 +595,9 @@ public class AdminAuthController {
         @ApiResponse(
             responseCode = "408",
             description =
-                "Request Timeout - No device response within the wait window (max 300 seconds). "
-                    + "Returns RFC 9457 ProblemDetail: type='...auth-timeout'"),
+                "Request Timeout - No device response within the wait window (slice of the request"
+                    + " budget, 80 s by default); the attempt may still be valid: call again."
+                    + " Returns RFC 9457 ProblemDetail: type='...auth-timeout'"),
         @ApiResponse(
             responseCode = "429",
             description =
@@ -654,6 +656,9 @@ public class AdminAuthController {
     } catch (AdminAuthenticationRejectedException e) {
       logPasswordlessMfaFailure(
           auditCtx, context, attemptId, AdminAuditConstants.LOGIN_MFA_REJECTED, e.getMessage());
+      throw e;
+    } catch (AdminAuthenticationWaitSliceElapsedException e) {
+      // Slice of the request budget, attempt still valid: the client renews; not a login failure.
       throw e;
     } catch (AdminAuthenticationTimeoutException e) {
       logPasswordlessMfaFailure(

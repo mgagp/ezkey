@@ -31,6 +31,7 @@ import org.ezkey.admin.exception.AdminAuthenticationException;
 import org.ezkey.admin.exception.AdminAuthenticationExpiredException;
 import org.ezkey.admin.exception.AdminAuthenticationRejectedException;
 import org.ezkey.admin.exception.AdminAuthenticationTimeoutException;
+import org.ezkey.admin.exception.AdminAuthenticationWaitSliceElapsedException;
 import org.ezkey.admin.exception.AdminChallengeMismatchException;
 import org.ezkey.admin.exception.AdminSessionIssuanceRefusedException;
 import org.ezkey.admin.exception.AdminSessionIssuanceRefusedException.Reason;
@@ -410,7 +411,8 @@ public class AdminAuthService {
             authAttempt, requestBudget.maxWaitSeconds());
     Integer tenantId = scopedTenantId;
     String tenantName = scopedTenantName;
-    return () -> awaitDevice(admin, authAttemptId, waitReq, tenantId, tenantName);
+    OffsetDateTime attemptExpiresAt = authAttempt.getExpiresAt();
+    return () -> awaitDevice(admin, authAttemptId, waitReq, attemptExpiresAt, tenantId, tenantName);
   }
 
   /**
@@ -444,6 +446,7 @@ public class AdminAuthService {
    * @param admin the administrator resolved before the wait (detached)
    * @param authAttemptId the attempt to wait on
    * @param waitReq the wait window
+   * @param attemptExpiresAt expiry of the attempt, to tell a slice end from a real timeout
    * @param scopedTenantId tenant id resolved before the wait, or null
    * @param scopedTenantName tenant display name resolved before the wait, or null
    * @return the login response with the bearer token
@@ -457,6 +460,7 @@ public class AdminAuthService {
       EzkeyAdmin admin,
       Integer authAttemptId,
       AuthAttemptWaitRequest waitReq,
+      OffsetDateTime attemptExpiresAt,
       Integer scopedTenantId,
       String scopedTenantName) {
     AuthAttemptWaitResponse waitResp = authAttemptService.waitForResponse(authAttemptId, waitReq);
@@ -482,6 +486,14 @@ public class AdminAuthService {
           waitResp.getWaitDuration());
       throw new AdminAuthenticationExpiredException(EXPIRED_MESSAGE);
     } else if (Boolean.TRUE.equals(waitResp.getTimeoutReached())) {
+      if (attemptExpiresAt != null && attemptExpiresAt.isAfter(OffsetDateTime.now())) {
+        // Slice of the request budget (#784): the attempt can still be approved; the client asks
+        // again.
+        logger.debug(
+            "Passwordless wait slice ended after {}s, attempt still valid",
+            waitResp.getWaitDuration());
+        throw new AdminAuthenticationWaitSliceElapsedException(TIMEOUT_MESSAGE);
+      }
       logger.warn(
           "⏱️ Passwordless auth timeout for admin: {} after {}s",
           admin.getUsername(),
@@ -905,7 +917,7 @@ public class AdminAuthService {
 
   private static RuntimeException decoyOutcomeException(AdminLoginDecoy.Outcome outcome) {
     return switch (outcome) {
-      case TIMED_OUT -> new AdminAuthenticationTimeoutException(TIMEOUT_MESSAGE);
+      case TIMED_OUT -> new AdminAuthenticationWaitSliceElapsedException(TIMEOUT_MESSAGE);
       case EXPIRED -> new AdminAuthenticationExpiredException(EXPIRED_MESSAGE);
       case CHALLENGE_MISMATCH -> invalidChallengeCode();
     };

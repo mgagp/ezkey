@@ -76,7 +76,7 @@ docs {
   - `id` (required): The authentication attempt ID returned by the create endpoint
   
   **Query Parameters:**
-  - `timeout` (optional, default 30): Maximum seconds to wait (1–300). The server-side long-poll duration.
+  - `timeout` (optional, default 30): Maximum seconds to wait (1–300). The server-side long-poll duration, capped at the request-budget slice (80 s by default, `ezkey.http.request-budget-seconds` minus 10 s): a capped wait returns `timeoutReached=true` with the status still `PENDING`, call again.
   - `polling` (optional, default 2): Internal polling interval in seconds (1–60). Must be strictly less than `timeout`.
   
   **Virtual Thread behaviour:**

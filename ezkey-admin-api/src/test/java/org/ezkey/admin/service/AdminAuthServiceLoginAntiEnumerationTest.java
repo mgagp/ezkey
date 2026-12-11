@@ -42,7 +42,7 @@ import org.ezkey.admin.dto.request.AdminLoginRequestDto;
 import org.ezkey.admin.dto.response.AdminLoginResponseDto;
 import org.ezkey.admin.exception.AdminAuthenticationException;
 import org.ezkey.admin.exception.AdminAuthenticationExpiredException;
-import org.ezkey.admin.exception.AdminAuthenticationTimeoutException;
+import org.ezkey.admin.exception.AdminAuthenticationWaitSliceElapsedException;
 import org.ezkey.authattempt.domain.AuthAttemptCreateResponse;
 import org.ezkey.authattempt.domain.AuthAttemptStatus;
 import org.ezkey.authattempt.domain.entity.AuthAttempt;
@@ -556,9 +556,9 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     AdminAuthService defaultBudget = replica(decoyKey(SHARED_DECOY_SECRET));
     stubPendingRealAttempt();
     long realStart = clock.millis();
-    AdminAuthenticationTimeoutException real =
+    AdminAuthenticationWaitSliceElapsedException real =
         assertThrows(
-            AdminAuthenticationTimeoutException.class,
+            AdminAuthenticationWaitSliceElapsedException.class,
             () ->
                 defaultBudget.waitForPasswordlessAuth(
                     REAL_ATTEMPT_ID, REAL_CHALLENGE, REAL_SECRET));
@@ -567,9 +567,9 @@ class AdminAuthServiceLoginAntiEnumerationTest {
     when(adminRepository.findByUsernameWithEnrollment("ghost")).thenReturn(Optional.empty());
     AdminLoginResponseDto decoy = defaultBudget.authenticate(new AdminLoginRequestDto("ghost"));
     long decoyStart = clock.millis();
-    AdminAuthenticationTimeoutException ghost =
+    AdminAuthenticationWaitSliceElapsedException ghost =
         assertThrows(
-            AdminAuthenticationTimeoutException.class,
+            AdminAuthenticationWaitSliceElapsedException.class,
             () ->
                 defaultBudget.waitForPasswordlessAuth(
                     decoy.authAttemptId(), decoy.challengeCode(), decoy.waiterSecret()));

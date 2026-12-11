@@ -156,7 +156,7 @@ This document analyzes the feasibility and security implications of implementing
 │  └──────────────────────────────────────────────────┘      │
 │           ↓                                                  │
 │  ┌────────── Wait for device response ─────────────┐       │
-│  │   waitForResponse(authAttemptId, 300s)           │       │
+│  │   waitForResponse(authAttemptId, slice)         │       │
 │  │   [Device approves/rejects on mobile]            │       │
 │  └──────────────────────────────────────────────────┘       │
 │           ↓                                                  │
@@ -576,8 +576,8 @@ private AdminLoginResponseDto authenticatePasswordless(AdminLoginRequestDto requ
     logger.info("⏳ Passwordless auth: waiting for device response for admin: {} (authAttemptId: {})",
         admin.getUsername(), attempt.getAuthAttemptId());
     
-    // 3. Wait for device response (blocking, up to 5 minutes)
-    AuthAttemptWaitRequest waitReq = new AuthAttemptWaitRequest(300, 2);
+    // 3. Wait for device response (one slice of the request budget; renew on 408, see REQUEST_BUDGET.md)
+    AuthAttemptWaitRequest waitReq = new AuthAttemptWaitRequest(80, 2);
     AuthAttemptWaitResponse waitResp = authAttemptService.waitForResponse(
         attempt.getAuthAttemptId(), waitReq);
     

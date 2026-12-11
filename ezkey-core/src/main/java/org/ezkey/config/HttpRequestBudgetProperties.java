@@ -52,12 +52,17 @@ public class HttpRequestBudgetProperties {
    */
   public static final int DEFAULT_REQUEST_BUDGET_SECONDS = 90;
 
+  /** Largest wait the auth-attempt wait service accepts (its own validation limit). */
+  public static final int MAX_WAIT_SLICE_SECONDS = 300;
+
   /** Seconds kept between the longest wait slice and the budget (database, serialisation, GC). */
   public static final int WAIT_MARGIN_SECONDS = 10;
 
   /**
    * Request budget in seconds. Primitive {@code int} so an empty environment value cannot remove
-   * the bound; the upper bound keeps it under the proxy timeout of the reference deployment.
+   * the bound. The upper bound only keeps the value sane for an adopter without Cloudflare; on the
+   * reference deployment the budget must stay below the proxy timeout (95 s), see the startup
+   * warning.
    */
   @Min(20)
   @Max(3600)
@@ -82,12 +87,13 @@ public class HttpRequestBudgetProperties {
   }
 
   /**
-   * Longest wait slice a long-poll endpoint may hold a request: the budget minus a safety margin.
+   * Longest wait slice a long-poll endpoint may hold a request: the budget minus a safety margin,
+   * never above the 300 s the auth-attempt wait service accepts.
    *
-   * @return seconds, at least 10
+   * @return seconds, 10 to 300
    */
   public int maxWaitSeconds() {
-    return requestBudgetSeconds - WAIT_MARGIN_SECONDS;
+    return Math.min(MAX_WAIT_SLICE_SECONDS, requestBudgetSeconds - WAIT_MARGIN_SECONDS);
   }
 
   /** Logs the effective budget once at startup, and warns when it exceeds the reference proxy. */

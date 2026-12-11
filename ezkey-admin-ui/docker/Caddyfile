@@ -22,7 +22,12 @@
 
 	# API: minimal response headers (JSON; CSP not required for fetch parsing)
 	handle /api/* {
-		reverse_proxy host.docker.internal:9080
+		reverse_proxy host.docker.internal:9080 {
+			# Request budget (#784): above ezkey.http.request-budget-seconds (docs/REQUEST_BUDGET.md).
+			transport http {
+				response_header_timeout 95s
+			}
+		}
 		# defer: replace the API's own values instead of adding a second copy.
 		header {
 			defer
