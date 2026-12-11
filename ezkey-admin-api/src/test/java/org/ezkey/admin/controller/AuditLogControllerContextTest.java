@@ -18,12 +18,8 @@ import java.util.List;
 import org.ezkey.audit.dto.AuditLogContextResponseDto;
 import org.ezkey.audit.integrity.AuditChainCheckpointService;
 import org.ezkey.audit.integrity.AuditChainIncidentService;
-import org.ezkey.audit.integrity.AuditChainVerificationService;
 import org.ezkey.audit.integrity.AuditIntegrityService;
 import org.ezkey.audit.integrity.AuditLifecycleService;
-import org.ezkey.audit.integrity.IntegrityHeavyCryptoGate;
-import org.ezkey.audit.integrity.IntegrityWindowCapProperties;
-import org.ezkey.audit.integrity.RetroactiveIntegrityValidationService;
 import org.ezkey.audit.mapper.AuditChainCheckpointMapper;
 import org.ezkey.audit.mapper.AuditLogMapper;
 import org.ezkey.audit.service.AuditLogService;
@@ -52,19 +48,13 @@ class AuditLogControllerContextTest {
   @Mock private AuditChainCheckpointService auditChainCheckpointService;
   @Mock private AuditChainCheckpointMapper auditChainCheckpointMapper;
   @Mock private AuditIntegrityService auditIntegrityService;
-  @Mock private AuditChainVerificationService auditChainVerificationService;
   @Mock private AuditLifecycleService auditLifecycleService;
-  @Mock private RetroactiveIntegrityValidationService retroactiveIntegrityValidationService;
   @Mock private AuditChainIncidentService auditChainIncidentService;
   @Mock private org.ezkey.admin.service.IntegrityBootstrapService integrityBootstrapService;
   @Mock private EzkeyAdminRepository adminRepository;
   @Mock private EnrollmentRepository enrollmentRepository;
   @Mock private IntegrationRepository integrationRepository;
   @Mock private TenantRepository tenantRepository;
-
-  private final IntegrityHeavyCryptoGate heavyCryptoGate = new IntegrityHeavyCryptoGate();
-  private final IntegrityWindowCapProperties windowCapProperties =
-      new IntegrityWindowCapProperties();
 
   private AuditLogController controller;
 
@@ -77,13 +67,9 @@ class AuditLogControllerContextTest {
             auditChainCheckpointService,
             auditChainCheckpointMapper,
             auditIntegrityService,
-            auditChainVerificationService,
             auditLifecycleService,
-            retroactiveIntegrityValidationService,
             auditChainIncidentService,
             integrityBootstrapService,
-            heavyCryptoGate,
-            windowCapProperties,
             adminRepository,
             enrollmentRepository,
             integrationRepository,

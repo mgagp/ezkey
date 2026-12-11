@@ -25,7 +25,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.ezkey.admin.dto.response.IntegrityBootstrapResponseDto;
 import org.ezkey.admin.security.AdminPrincipal;
@@ -50,18 +49,10 @@ import org.ezkey.audit.dto.GapDeclarationRequest;
 import org.ezkey.audit.dto.GapDeclarationResult;
 import org.ezkey.audit.dto.IntegrityRuptureReconciliationRequest;
 import org.ezkey.audit.dto.IntegrityRuptureReconciliationResult;
-import org.ezkey.audit.dto.RetroactiveIntegrityValidationRunRequest;
-import org.ezkey.audit.dto.RetroactiveIntegrityValidationRunResponse;
-import org.ezkey.audit.exception.IntegrityAsyncJobBusyException;
 import org.ezkey.audit.integrity.AuditChainCheckpointService;
 import org.ezkey.audit.integrity.AuditChainIncidentService;
-import org.ezkey.audit.integrity.AuditChainVerificationService;
 import org.ezkey.audit.integrity.AuditIntegrityService;
 import org.ezkey.audit.integrity.AuditLifecycleService;
-import org.ezkey.audit.integrity.IntegrityHeavyCryptoGate;
-import org.ezkey.audit.integrity.IntegrityWindowCapProperties;
-import org.ezkey.audit.integrity.RetroactiveIntegrityValidationOptions;
-import org.ezkey.audit.integrity.RetroactiveIntegrityValidationService;
 import org.ezkey.audit.mapper.AuditChainCheckpointMapper;
 import org.ezkey.audit.mapper.AuditLogMapper;
 import org.ezkey.audit.service.AuditLogService;
@@ -141,13 +132,9 @@ public class AuditLogController {
   private final AuditChainCheckpointService auditChainCheckpointService;
   private final AuditChainCheckpointMapper auditChainCheckpointMapper;
   private final AuditIntegrityService auditIntegrityService;
-  private final AuditChainVerificationService auditChainVerificationService;
   private final AuditLifecycleService auditLifecycleService;
-  private final RetroactiveIntegrityValidationService retroactiveIntegrityValidationService;
   private final AuditChainIncidentService auditChainIncidentService;
   private final IntegrityBootstrapService integrityBootstrapService;
-  private final IntegrityHeavyCryptoGate heavyCryptoGate;
-  private final IntegrityWindowCapProperties windowCapProperties;
   private final EzkeyAdminRepository adminRepository;
   private final EnrollmentRepository enrollmentRepository;
   private final IntegrationRepository integrationRepository;
@@ -161,17 +148,10 @@ public class AuditLogController {
    * @param auditChainCheckpointService the chain checkpoint search service
    * @param auditChainCheckpointMapper the mapper for checkpoint entity to response DTO
    * @param auditIntegrityService the integrity verification service
-   * @param auditChainVerificationService the chain checkpoint verification service
    * @param auditLifecycleService the chain lifecycle service for archive sealing and gap
    *     declaration
-   * @param retroactiveIntegrityValidationService retroactive detect orchestration (nightly +
-   *     operator POST)
    * @param auditChainIncidentService heartbeat operational incident listing and declaration
    * @param integrityBootstrapService thin Integrity atelier bootstrap (runtime profile + flags)
-   * @param heavyCryptoGate heavy-action gate (DB lease across replicas) shared with nightly / async
-   *     VERIFY
-   * @param windowCapProperties days-based caps (sync report GETs + sync operator POST; async VERIFY
-   *     / RUN_VALIDATION use the async cap elsewhere)
    * @param adminRepository repository for actor/target admin label enrichment
    * @param enrollmentRepository repository for enrollment label enrichment
    * @param integrationRepository repository for integration label enrichment
@@ -183,13 +163,9 @@ public class AuditLogController {
       AuditChainCheckpointService auditChainCheckpointService,
       AuditChainCheckpointMapper auditChainCheckpointMapper,
       AuditIntegrityService auditIntegrityService,
-      AuditChainVerificationService auditChainVerificationService,
       AuditLifecycleService auditLifecycleService,
-      RetroactiveIntegrityValidationService retroactiveIntegrityValidationService,
       AuditChainIncidentService auditChainIncidentService,
       IntegrityBootstrapService integrityBootstrapService,
-      IntegrityHeavyCryptoGate heavyCryptoGate,
-      IntegrityWindowCapProperties windowCapProperties,
       EzkeyAdminRepository adminRepository,
       EnrollmentRepository enrollmentRepository,
       IntegrationRepository integrationRepository,
@@ -199,13 +175,9 @@ public class AuditLogController {
     this.auditChainCheckpointService = auditChainCheckpointService;
     this.auditChainCheckpointMapper = auditChainCheckpointMapper;
     this.auditIntegrityService = auditIntegrityService;
-    this.auditChainVerificationService = auditChainVerificationService;
     this.auditLifecycleService = auditLifecycleService;
-    this.retroactiveIntegrityValidationService = retroactiveIntegrityValidationService;
     this.auditChainIncidentService = auditChainIncidentService;
     this.integrityBootstrapService = integrityBootstrapService;
-    this.heavyCryptoGate = heavyCryptoGate;
-    this.windowCapProperties = windowCapProperties;
     this.adminRepository = adminRepository;
     this.enrollmentRepository = enrollmentRepository;
     this.integrationRepository = integrationRepository;
@@ -499,60 +471,6 @@ public class AuditLogController {
   }
 
   /**
-   * Verifies HMAC integrity of audit log entries within a date range.
-   *
-   * <p>Recomputes the HMAC-SHA256 signature for each entry and compares it to the stored value.
-   * Returns a summary report indicating whether any tampered entries were detected. This endpoint
-   * is restricted to Global Admins only, as it is a system-level security operation.
-   *
-   * @param from start of the verification window (inclusive, ISO-8601)
-   * @param to end of the verification window (exclusive, ISO-8601)
-   * @return integrity verification report
-   */
-  @PreAuthorize("hasRole('GLOBAL_ADMIN')")
-  @GetMapping("/integrity-check")
-  @Operation(
-      summary = "Verify audit log integrity",
-      description =
-          "Recomputes HMAC-SHA256 signatures for audit log entries in the specified date "
-              + "range and reports any tampered or unsigned entries. Runs under the Integrity "
-              + "heavy-crypto gate (HTTP 409 when busy) with the sync window cap "
-              + "(ezkey.audit.integrity.max-sync-window-days, default 8 — "
-              + "calendar days, DST-tolerant Instant span = days×24h+1h; longer windows use async"
-              + " VERIFY under max-window-days). Global Admin only.")
-  @ApiResponses(
-      value = {
-        @ApiResponse(responseCode = "200", description = "Integrity check completed"),
-        @ApiResponse(
-            responseCode = "400",
-            description =
-                "Date range required/inverted, or exceeds max-sync-window-days"
-                    + " (type integrity-window-over-cap)"),
-        @ApiResponse(
-            responseCode = "409",
-            description =
-                "Integrity heavy crypto path busy (same contract as async job busy;"
-                    + " Retry-After present)"),
-        @ApiResponse(responseCode = "401", description = "Not authenticated"),
-        @ApiResponse(responseCode = "403", description = "Not a Global Admin")
-      })
-  public ResponseEntity<AuditIntegrityService.IntegrityReport> checkIntegrity(
-      @Parameter(description = "Start of verification window (inclusive, ISO-8601)")
-          @RequestParam(required = false)
-          @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-          OffsetDateTime from,
-      @Parameter(description = "End of verification window (exclusive, ISO-8601)")
-          @RequestParam(required = false)
-          @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-          OffsetDateTime to) {
-
-    windowCapProperties.validateSyncWindow(from, to);
-    AuditIntegrityService.IntegrityReport report =
-        withHeavyCryptoGate(() -> auditIntegrityService.verifyRange(from, to));
-    return ResponseEntity.ok(report);
-  }
-
-  /**
    * Verifies the HMAC integrity of a single audit log entry by its ID.
    *
    * <p>Recomputes the HMAC-SHA256 signature for the entry and compares it to the stored value.
@@ -596,153 +514,6 @@ public class AuditLogController {
   }
 
   /**
-   * Verifies the chain checkpoint integrity for a date range.
-   *
-   * <p>Recomputes entries_digest for each checkpoint window and verifies chain linkage between
-   * consecutive checkpoints. Detects entry insertion, deletion, reordering, and checkpoint
-   * tampering. This endpoint is restricted to Global Admins only.
-   *
-   * @param from start of the verification range (inclusive, ISO-8601)
-   * @param to end of the verification range (exclusive, ISO-8601)
-   * @return chain verification report
-   */
-  @PreAuthorize("hasRole('GLOBAL_ADMIN')")
-  @GetMapping("/chain-integrity")
-  @Operation(
-      summary = "Verify audit chain checkpoint integrity",
-      description =
-          "Verifies chain checkpoint integrity by recomputing entry digests and validating "
-              + "chain linkage. Detects entry insertion, deletion, reordering, checkpoint "
-              + "tampering, and undeclared temporal gaps (missing checkpoints between consecutive "
-              + "windows or uncovered leading/trailing periods in the requested range). "
-              + "Runs under the Integrity heavy-crypto gate (HTTP 409 when busy) with the sync "
-              + "window cap (ezkey.audit.integrity.max-sync-window-days, default 8 — "
-              + "calendar days, DST-tolerant Instant span = days×24h+1h; longer windows use async"
-              + " VERIFY under max-window-days). Global Admin only.\n\n"
-              + "**Range handling:** The requested from/to may extend before the first checkpoint "
-              + "or after the last in the database. Such periods are not reported as undeclared "
-              + "gaps (they are before/after \"EZKey time\"). Only real gaps within the system's "
-              + "checkpoint extent are reported. The response fields effectiveFrom and effectiveTo "
-              + "indicate the range actually used for boundary gap reporting (clamped to "
-              + "coverageStart/coverageEnd when the request extended beyond the first/last "
-              + "checkpoint).")
-  @ApiResponses(
-      value = {
-        @ApiResponse(responseCode = "200", description = "Chain verification completed"),
-        @ApiResponse(
-            responseCode = "400",
-            description =
-                "Date range required/inverted, or exceeds max-sync-window-days"
-                    + " (type integrity-window-over-cap)"),
-        @ApiResponse(
-            responseCode = "409",
-            description =
-                "Integrity heavy crypto path busy (same contract as async job busy;"
-                    + " Retry-After present)"),
-        @ApiResponse(responseCode = "401", description = "Not authenticated"),
-        @ApiResponse(responseCode = "403", description = "Not a Global Admin")
-      })
-  public ResponseEntity<AuditChainVerificationService.ChainVerificationReport> checkChainIntegrity(
-      @Parameter(description = "Start of verification range (inclusive, ISO-8601)")
-          @RequestParam(required = false)
-          @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-          OffsetDateTime from,
-      @Parameter(description = "End of verification range (exclusive, ISO-8601)")
-          @RequestParam(required = false)
-          @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-          OffsetDateTime to) {
-
-    windowCapProperties.validateSyncWindow(from, to);
-    AuditChainVerificationService.ChainVerificationReport report =
-        withHeavyCryptoGate(() -> auditChainVerificationService.verifyOperatorChain(from, to));
-    return ResponseEntity.ok(report);
-  }
-
-  /**
-   * Runs synchronous Integrity report work under the heavy-action gate (DB lease across replicas,
-   * #790).
-   *
-   * <p>Uses non-blocking {@link IntegrityHeavyCryptoGate#tryEnter} with {@code REPORT_GET} so a
-   * gated wait cannot exceed reverse-proxy / Tomcat request timeouts. Release is guaranteed in
-   * {@code finally} on exception.
-   *
-   * @param <T> report type
-   * @param action verify work
-   * @return action result
-   * @throws IntegrityAsyncJobBusyException when the gate is already held (HTTP 409)
-   */
-  private <T> T withHeavyCryptoGate(Supplier<T> action) {
-    if (!heavyCryptoGate.tryEnter(IntegrityHeavyCryptoGate.Holder.REPORT_GET)) {
-      // Report the holder that already owns the gate (NIGHTLY / OPERATOR_JOB / REPORT_GET),
-      // not the REPORT_GET we failed to acquire — same contract as async job start.
-      throw IntegrityAsyncJobBusyException.forHeavyCryptoBusy(heavyCryptoGate.holder());
-    }
-    try {
-      return action.get();
-    } finally {
-      heavyCryptoGate.exit(IntegrityHeavyCryptoGate.Holder.REPORT_GET);
-    }
-  }
-
-  /**
-   * Runs retroactive integrity validation (detect path) over a chosen window.
-   *
-   * <p>Same orchestration as the nightly batch: per-entry HMAC collection, checkpoint chain verify,
-   * optional {@code AUDIT_INTEGRITY_RUPTURE} raise/touch, and completion audit. Distinct from GET
-   * verify endpoints which are read-only.
-   *
-   * @param request inclusive/exclusive bounds and optional {@code raiseAlert} flag
-   * @return structured validation outcome including alert id when raised
-   */
-  @PreAuthorize("hasRole('GLOBAL_ADMIN')")
-  @PostMapping("/integrity-validation/run")
-  @Operation(
-      summary = "Run retroactive integrity validation",
-      description =
-          "Detective-layer validation over a date range: same semantics as the nightly batch."
-              + " Runs under the Integrity heavy-crypto gate (HTTP 409 when busy)."
-              + " Synchronous path: window capped by ezkey.audit.integrity.max-sync-window-days"
-              + " (default 8 — Instant span = days×24h+1h; over-cap → integrity-window-over-cap"
-              + " with capKind=SYNC + fixed asyncAlternative)."
-              + " Longer windows: async RUN_VALIDATION under max-window-days (default 92)."
-              + " May raise or touch AUDIT_INTEGRITY_RUPTURE when"
-              + " violations remain alert-eligible. Global Admin only.")
-  @ApiResponses(
-      value = {
-        @ApiResponse(
-            responseCode = "200",
-            description = "Validation completed (including skipped when HMAC inactive)"),
-        @ApiResponse(
-            responseCode = "400",
-            description =
-                "Invalid bounds, or window exceeds max-sync-window-days"
-                    + " (type integrity-window-over-cap)",
-            content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
-        @ApiResponse(
-            responseCode = "409",
-            description =
-                "Heavy-crypto gate busy (Retry-After) or nightly integrity validation inactive"
-                    + " (ezkey.audit.integrity.nightly.enabled=false)",
-            content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
-        @ApiResponse(responseCode = "401", description = "Not authenticated"),
-        @ApiResponse(responseCode = "403", description = "Not a Global Admin")
-      })
-  public ResponseEntity<RetroactiveIntegrityValidationRunResponse>
-      runRetroactiveIntegrityValidation(
-          @Valid @RequestBody RetroactiveIntegrityValidationRunRequest request) {
-    windowCapProperties.validateSyncWindow(request.from(), request.to());
-    boolean raiseAlert = request.raiseAlert() == null || request.raiseAlert();
-    var result =
-        withHeavyCryptoGate(() ->
-            retroactiveIntegrityValidationService.runValidation(
-                request.from(),
-                request.to(),
-                RetroactiveIntegrityValidationOptions.operator(
-                    raiseAlert, extractRequesterAdminId())));
-    return ResponseEntity.ok(RetroactiveIntegrityValidationRunResponse.from(result));
-  }
-
-  /**
    * Seals an audit chain period prior to archiving and dropping the corresponding DB partition.
    *
    * <p>Marks all chain checkpoints in the specified period as {@code ARCHIVE_SEAL}. Future {@code
@@ -763,22 +534,21 @@ public class AuditLogController {
   @Operation(
       summary = "Seal an audit chain period for archival",
       description =
-          "Marks all chain checkpoints in the specified period as ARCHIVE_SEAL prior to dropping "
-              + "the corresponding DB partition. Runs a mandatory pre-flight integrity check -- "
-              + "rejected if any violation is detected. Pre-flight verify is a synchronous HTTP "
-              + "path: it runs under the Integrity heavy-crypto gate (`busyHolder=SEAL_ARCHIVE`) "
-              + "and `ezkey.audit.integrity.max-sync-window-days` (default 8 — Cloudflare 100 s "
-              + "timeout floor; #781). Longer windows must use async Integrity jobs under "
-              + "`max-window-days`. Lifecycle scheduler auto-seal does not call verifyChain. "
-              + "Returns the seal HMAC to include in the Git archive manifest. Global "
-              + "Admin only.\n\n"
+          "Marks all chain checkpoints in the specified period as ARCHIVE_SEAL prior to dropping"
+              + " the corresponding DB partition. Runs a mandatory pre-flight integrity check --"
+              + " rejected if any violation is detected. Pre-flight verify is a synchronous HTTP"
+              + " path: it runs under the Integrity heavy-crypto gate (`busyHolder=SEAL_ARCHIVE`)"
+              + " and `ezkey.audit.integrity.max-seal-window-days` (default 8; #781). Longer"
+              + " windows must be sealed in several periods. Lifecycle scheduler auto-seal does not"
+              + " call verifyChain. Returns the seal HMAC to include in the Git archive manifest."
+              + " Global Admin only.\n\n"
               + "**Period identification -- two alternative modes:**\n"
-              + "- **Timestamp mode**: provide `periodStart` (inclusive) and `periodEnd` "
-              + "(exclusive) as ISO-8601 timestamps.\n"
-              + "- **Checkpoint ID mode**: provide `checkpointIdFrom` and `checkpointIdTo` "
-              + "(both inclusive integers). The service resolves the effective time range from "
-              + "those checkpoints automatically. Ergonomic when working directly with the "
-              + "database -- short IDs are easier to read than full timestamps.\n\n"
+              + "- **Timestamp mode**: provide `periodStart` (inclusive) and `periodEnd`"
+              + " (exclusive) as ISO-8601 timestamps.\n"
+              + "- **Checkpoint ID mode**: provide `checkpointIdFrom` and `checkpointIdTo` (both"
+              + " inclusive integers). The service resolves the effective time range from those"
+              + " checkpoints automatically. Ergonomic when working directly with the database --"
+              + " short IDs are easier to read than full timestamps.\n\n"
               + "Exactly one mode must be used. Providing both is an error.")
   @ApiResponses(
       value = {
@@ -787,7 +557,7 @@ public class AuditLogController {
             responseCode = "400",
             description =
                 "Invalid request: conflicting modes, missing required fields, no checkpoints "
-                    + "found for the given ID range, or period exceeds max-sync-window-days "
+                    + "found for the given ID range, or period exceeds max-seal-window-days "
                     + "(type integrity-window-over-cap, capKind=SYNC)",
             content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
         @ApiResponse(

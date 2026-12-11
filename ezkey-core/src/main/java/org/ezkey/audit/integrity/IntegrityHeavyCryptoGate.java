@@ -69,12 +69,15 @@ public class IntegrityHeavyCryptoGate {
   public enum Holder {
     /** Nightly scheduled validation batch. */
     NIGHTLY,
-    /** Synchronous report GET (chain / entry / retroactive). */
+    /**
+     * Retired in #784: no synchronous report GET remains. Kept so existing lease rows and the
+     * {@code chk_heavy_action_lease_holder} constraint stay valid.
+     */
     REPORT_GET,
     /**
      * Synchronous seal-archive pre-verification ({@code POST …/lifecycle/seal-archive}).
      *
-     * <p>Distinct from {@link #REPORT_GET} so operators can see which sync path holds the gate.
+     * <p>The only synchronous path that holds the gate; busy callers see {@code SEAL_ARCHIVE}.
      */
     SEAL_ARCHIVE,
     /** Operator Integrity async job (VERIFY_* or RUN_VALIDATION). */

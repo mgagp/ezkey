@@ -2318,7 +2318,7 @@
           "Audit Logs"
         ],
         "summary": "Seal an audit chain period for archival",
-        "description": "Marks all chain checkpoints in the specified period as ARCHIVE_SEAL prior to dropping the corresponding DB partition. Runs a mandatory pre-flight integrity check -- rejected if any violation is detected. Pre-flight verify is a synchronous HTTP path: it runs under the Integrity heavy-crypto gate (`busyHolder=SEAL_ARCHIVE`) and `ezkey.audit.integrity.max-sync-window-days` (default 8 — Cloudflare 100 s timeout floor; #781). Longer windows must use async Integrity jobs under `max-window-days`. Lifecycle scheduler auto-seal does not call verifyChain. Returns the seal HMAC to include in the Git archive manifest. Global Admin only.\n\n**Period identification -- two alternative modes:**\n- **Timestamp mode**: provide `periodStart` (inclusive) and `periodEnd` (exclusive) as ISO-8601 timestamps.\n- **Checkpoint ID mode**: provide `checkpointIdFrom` and `checkpointIdTo` (both inclusive integers). The service resolves the effective time range from those checkpoints automatically. Ergonomic when working directly with the database -- short IDs are easier to read than full timestamps.\n\nExactly one mode must be used. Providing both is an error.",
+        "description": "Marks all chain checkpoints in the specified period as ARCHIVE_SEAL prior to dropping the corresponding DB partition. Runs a mandatory pre-flight integrity check -- rejected if any violation is detected. Pre-flight verify is a synchronous HTTP path: it runs under the Integrity heavy-crypto gate (`busyHolder=SEAL_ARCHIVE`) and `ezkey.audit.integrity.max-seal-window-days` (default 8; #781). Longer windows must be sealed in several periods. Lifecycle scheduler auto-seal does not call verifyChain. Returns the seal HMAC to include in the Git archive manifest. Global Admin only.\n\n**Period identification -- two alternative modes:**\n- **Timestamp mode**: provide `periodStart` (inclusive) and `periodEnd` (exclusive) as ISO-8601 timestamps.\n- **Checkpoint ID mode**: provide `checkpointIdFrom` and `checkpointIdTo` (both inclusive integers). The service resolves the effective time range from those checkpoints automatically. Ergonomic when working directly with the database -- short IDs are easier to read than full timestamps.\n\nExactly one mode must be used. Providing both is an error.",
         "operationId": "sealArchive",
         "requestBody": {
           "content": {
@@ -2342,7 +2342,7 @@
             }
           },
           "400": {
-            "description": "Invalid request: conflicting modes, missing required fields, no checkpoints found for the given ID range, or period exceeds max-sync-window-days (type integrity-window-over-cap, capKind=SYNC)",
+            "description": "Invalid request: conflicting modes, missing required fields, no checkpoints found for the given ID range, or period exceeds max-seal-window-days (type integrity-window-over-cap, capKind=SYNC)",
             "content": {
               "*/*": {
                 "schema": {
@@ -2802,78 +2802,6 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/IntegrityAsyncJobResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/audit-logs/integrity-validation/run": {
-      "post": {
-        "tags": [
-          "Audit Logs"
-        ],
-        "summary": "Run retroactive integrity validation",
-        "description": "Detective-layer validation over a date range: same semantics as the nightly batch. Runs under the Integrity heavy-crypto gate (HTTP 409 when busy). Synchronous path: window capped by ezkey.audit.integrity.max-sync-window-days (default 8 — Instant span = days×24h+1h; over-cap → integrity-window-over-cap with capKind=SYNC + fixed asyncAlternative). Longer windows: async RUN_VALIDATION under max-window-days (default 92). May raise or touch AUDIT_INTEGRITY_RUPTURE when violations remain alert-eligible. Global Admin only.",
-        "operationId": "runRetroactiveIntegrityValidation",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RetroactiveIntegrityValidationRunRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Validation completed (including skipped when HMAC inactive)",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/RetroactiveIntegrityValidationRunResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid bounds, or window exceeds max-sync-window-days (type integrity-window-over-cap)",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Heavy-crypto gate busy (Retry-After) or nightly integrity validation inactive (ezkey.audit.integrity.nightly.enabled=false)",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetail"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/RetroactiveIntegrityValidationRunResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not a Global Admin",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/RetroactiveIntegrityValidationRunResponse"
                 }
               }
             }
@@ -6454,174 +6382,6 @@
         }
       }
     },
-    "/api/v1/audit-logs/integrity-check": {
-      "get": {
-        "tags": [
-          "Audit Logs"
-        ],
-        "summary": "Verify audit log integrity",
-        "description": "Recomputes HMAC-SHA256 signatures for audit log entries in the specified date range and reports any tampered or unsigned entries. Runs under the Integrity heavy-crypto gate (HTTP 409 when busy) with the sync window cap (ezkey.audit.integrity.max-sync-window-days, default 8 — calendar days, DST-tolerant Instant span = days×24h+1h; longer windows use async VERIFY under max-window-days). Global Admin only.",
-        "operationId": "checkIntegrity",
-        "parameters": [
-          {
-            "name": "from",
-            "in": "query",
-            "description": "Start of verification window (inclusive, ISO-8601)",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "description": "End of verification window (exclusive, ISO-8601)",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Integrity check completed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/IntegrityReport"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Date range required/inverted, or exceeds max-sync-window-days (type integrity-window-over-cap)",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/IntegrityReport"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Integrity heavy crypto path busy (same contract as async job busy; Retry-After present)",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/IntegrityReport"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/IntegrityReport"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not a Global Admin",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/IntegrityReport"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/audit-logs/chain-integrity": {
-      "get": {
-        "tags": [
-          "Audit Logs"
-        ],
-        "summary": "Verify audit chain checkpoint integrity",
-        "description": "Verifies chain checkpoint integrity by recomputing entry digests and validating chain linkage. Detects entry insertion, deletion, reordering, checkpoint tampering, and undeclared temporal gaps (missing checkpoints between consecutive windows or uncovered leading/trailing periods in the requested range). Runs under the Integrity heavy-crypto gate (HTTP 409 when busy) with the sync window cap (ezkey.audit.integrity.max-sync-window-days, default 8 — calendar days, DST-tolerant Instant span = days×24h+1h; longer windows use async VERIFY under max-window-days). Global Admin only.\n\n**Range handling:** The requested from/to may extend before the first checkpoint or after the last in the database. Such periods are not reported as undeclared gaps (they are before/after \"EZKey time\"). Only real gaps within the system's checkpoint extent are reported. The response fields effectiveFrom and effectiveTo indicate the range actually used for boundary gap reporting (clamped to coverageStart/coverageEnd when the request extended beyond the first/last checkpoint).",
-        "operationId": "checkChainIntegrity",
-        "parameters": [
-          {
-            "name": "from",
-            "in": "query",
-            "description": "Start of verification range (inclusive, ISO-8601)",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "description": "End of verification range (exclusive, ISO-8601)",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Chain verification completed",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChainVerificationReport"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Date range required/inverted, or exceeds max-sync-window-days (type integrity-window-over-cap)",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChainVerificationReport"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Integrity heavy crypto path busy (same contract as async job busy; Retry-After present)",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChainVerificationReport"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChainVerificationReport"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not a Global Admin",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChainVerificationReport"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/audit-logs/chain-checkpoints": {
       "get": {
         "tags": [
@@ -8610,80 +8370,6 @@
               "SEAL_ARCHIVE",
               "OPERATOR_JOB",
               "REENCRYPTION"
-            ]
-          }
-        }
-      },
-      "RetroactiveIntegrityValidationRunRequest": {
-        "type": "object",
-        "properties": {
-          "from": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "to": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "raiseAlert": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "from",
-          "to"
-        ]
-      },
-      "RetroactiveIntegrityValidationRunResponse": {
-        "type": "object",
-        "properties": {
-          "windowStart": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "windowEnd": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "scope": {
-            "type": "string"
-          },
-          "skipped": {
-            "type": "boolean"
-          },
-          "skipReason": {
-            "type": "string"
-          },
-          "intact": {
-            "type": "boolean"
-          },
-          "alertRaised": {
-            "type": "boolean"
-          },
-          "alertId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "chainStatus": {
-            "type": "string"
-          },
-          "entryHmacViolationCount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "entryAlertEligibleCount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "chainViolationCount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "triggerSource": {
-            "type": "string",
-            "enum": [
-              "SCHEDULED",
-              "OPERATOR"
             ]
           }
         }
@@ -11227,12 +10913,6 @@
             "format": "int32",
             "description": "Configured max async Integrity window length in calendar days (ezkey.audit.integrity.max-window-days). Instant span = days×24h+1h. Used by async VERIFY / RUN_VALIDATION. Closes the hard-coded 193 h UI cap for PR 2.",
             "example": 92
-          },
-          "maxSyncWindowDays": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Configured max sync report-GET window length in calendar days (ezkey.audit.integrity.max-sync-window-days). Instant span = days×24h+1h. Used by integrity-check / chain-integrity GETs.",
-            "example": 8
           },
           "nightlyWindowHours": {
             "type": "integer",

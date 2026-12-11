@@ -291,7 +291,7 @@ raw wall-clock `now()` with sub-second precision into chain range queries.
 **Registry:** successful runs update `NIGHTLY_INTEGRITY_VALIDATION` in `ezkey_scheduled_job_last_run`.
 Batch infrastructure failures record `FAILED` on the registry row only (C9 — no “batch did not run” alert).
 
-`enabled=false` idles the **scheduler** and fail-closes operator `POST /api/v1/audit-logs/integrity-validation/run` and async `POST …/integrity/jobs` with type `RUN_VALIDATION` with HTTP 409 (`integrity-validation-disabled`). HMAC-inactive remains a 200 skipped result when the flag is on. Gate on this flag, not on the product runtime profile name.
+`enabled=false` idles the **scheduler** and fail-closes async `POST …/integrity/jobs` with type `RUN_VALIDATION` with HTTP 409 (`integrity-validation-disabled`). HMAC-inactive remains a 200 skipped result when the flag is on. Gate on this flag, not on the product runtime profile name.
 
 ---
 
@@ -315,34 +315,34 @@ entry HMAC range verify, run validation). DB-backed (`ezkey_integrity_async_job`
 ### Integrity heavy-crypto window caps (`ezkey.audit.integrity.max-*-window-days`)
 
 **Description:** Two days-based Instant-span caps for Integrity heavy-crypto paths (#730 D2 /
-Integrity cut 3 PR 0, **amended** Christophe M1 / maintainer option A — keep two caps).
+Integrity cut 3 PR 0). The synchronous report GETs and the operator `POST …/integrity-validation/run`
+are retired (#784): the detailed report is served by the async VERIFY job, so one cap covers every
+Integrity window except seal-archive.
 
 | Cap | Property | Default | Applies to |
 |---|---|---|---|
 | **Async** | `max-window-days` | **92** | async VERIFY starts, async `RUN_VALIDATION` |
-| **Sync** | `max-sync-window-days` | **8** | all synchronous paths: report GETs (`integrity-check`, `chain-integrity`) and operator `POST …/integrity-validation/run` |
+| **Seal-archive** | `max-seal-window-days` | **8** | the synchronous pre-verification of `POST …/lifecycle/seal-archive` (#781); renamed from `max-sync-window-days` in #784 |
 
-**Why two caps:** Cloudflare Free on ezkey.org / ezkey.online has a non-raisable **100 s** origin
-timeout (HTTP 524). A synchronous call over a long window can outlive the client while the busy gate
-stays held (409s for others; skipped nightly). Longer windows must use the **async job**. The sync
-default **8** preserves the #743 Instant-span floor (`8×24+1 = 193` h). Option A + B1: sync cap
-covers every synchronous path.
+**Why a seal-archive cap:** seal-archive verifies the chain before sealing, inside the request. The
+call must stay under the request budget (Cloudflare Free on ezkey.org / ezkey.online cuts the origin
+at a non-raisable **100 s**, HTTP 524) while it holds the busy gate, so a long period is sealed in
+several windows. The default **8** preserves the #743 Instant-span floor (`8×24+1 = 193` h).
 
-Report GETs and operator retroactive POST recompute under `IntegrityHeavyCryptoGate` (HTTP 409 +
-`Retry-After` when busy — same `integrity-async-job-busy` contract as async start). Non-blocking
-`tryEnter` so gated waits cannot exceed reverse-proxy / Tomcat timeouts. Nightly scheduled window
-remains `nightly.window-hours` (not these caps).
+Seal-archive runs under `IntegrityHeavyCryptoGate` (HTTP 409 + `Retry-After` when busy — same
+`integrity-async-job-busy` contract as async start). Nightly scheduled window remains
+`nightly.window-hours` (not these caps).
 
 **Defined in:** `IntegrityWindowCapProperties` (prefix `ezkey.audit.integrity` — coexists with
 `AuditHmacProperties` on the same prefix; each `@ConfigurationProperties` type binds independently).
 
 | Property | Type | Default | Obligation | Description |
 |---|---|---|---|---|
-| `ezkey.audit.integrity.max-window-days` | `int` | `92` | optionnel | Async hard-reject (HTTP 400, type `integrity-window-over-cap`, extensions `maxWindowDays` + `capKind=ASYNC`) when `[from, to)` exceeds **`days × 24 h + 1 h`**. Primitive `int` + `@Min(1)` + `@Max(366)`. Must be **>=** `max-sync-window-days` (fail-fast at startup otherwise). |
-| `ezkey.audit.integrity.max-sync-window-days` | `int` | `8` | optionnel | Sync hard-reject for report GETs and operator `POST …/integrity-validation/run` (same problem type; `capKind=SYNC`). Same Instant-span rule. Over-cap ProblemDetail also includes fixed extension `asyncAlternative` = `POST /api/v1/audit-logs/integrity/jobs` (not from request input). Empty/`0`/`367+` fails startup. |
+| `ezkey.audit.integrity.max-window-days` | `int` | `92` | optionnel | Async hard-reject (HTTP 400, type `integrity-window-over-cap`, extensions `maxWindowDays` + `capKind=ASYNC`) when `[from, to)` exceeds **`days × 24 h + 1 h`**. Primitive `int` + `@Min(1)` + `@Max(366)`. Must be **>=** `max-seal-window-days` (fail-fast at startup otherwise). |
+| `ezkey.audit.integrity.max-seal-window-days` | `int` | `8` | optionnel | Hard-reject for the seal-archive pre-verification (HTTP 400, type `integrity-window-over-cap`, `capKind=SYNC`). Same Instant-span rule. Renamed from `max-sync-window-days` (#784): the old key is no longer read, so a deployment that set it must rename it. |
 
 Effective Instant length: async default **2209 h**
-(`92×24+1`); sync default **193 h** (`8×24+1`).
+(`92×24+1`); seal-archive default **193 h** (`8×24+1`).
 
 ---
 

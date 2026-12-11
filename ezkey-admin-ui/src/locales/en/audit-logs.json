@@ -327,7 +327,6 @@
       "hydrateChainError": "Could not load the chain verification result.",
       "hydrateEntryError": "Could not load the entry HMAC verification result.",
       "hydrateBusyHint": "Integrity verification is busy. Wait a moment, then use \"Reload report\". The detailed report will appear once it loads.",
-      "hydrateOverCapHint": "This verification covers more than {{maxSyncDays}} days. Its summary is shown above, but the detailed report (gaps, violations) is only available for {{maxSyncDays}} days or less. To see details, verify a range of {{maxSyncDays}} days or less.",
       "verifyWindowOverCap": "Verification is limited to {{maxSyncDays}} days so its detailed report can be shown. Choose a range of {{maxSyncDays}} days or less.",
       "verifyAsyncWindowOverCap": "Async verification is limited to {{maxWindowDays}} days. Choose a shorter range, or split the window.",
       "validationWindowOverCap": "Validation is limited to {{maxWindowDays}} days. Choose a range of {{maxWindowDays}} days or less.",
@@ -394,6 +393,8 @@
     "violations": "Violations:",
     "structuredEntryViolations": "Affected audit log IDs:",
     "structuredChainViolations": "Affected checkpoints:",
+    "reportTruncated": "Showing the first {{shown}} items of each list. Full counts: {{violations}} checkpoint violations, {{gaps}} undeclared gaps.",
+    "entryReportTruncated": "Showing the first {{shown}} of {{total}} entry violations.",
     "hmacBadge": {
       "signed": "Signed",
       "signedTooltip": "Entry HMAC present — not verified in this session yet",
@@ -428,21 +429,8 @@
       "allExplainedTooltip": "Every listed HMAC mismatch is cryptographically invalid but acknowledged by an operator (known invalid state). Orange does not mean the signature is valid."
     },
     "validationRun": {
-      "title": "Validation run",
       "running": "Running validation…",
-      "error": "Validation run failed.",
-      "intact": "No integrity violations in the selected window.",
-      "completed": "Validation completed.",
-      "violationsNoAlert": "Violations were found but no alert was raised (already explained or chain-only deferral). See counts below.",
-      "windowBounds": "API window: {{from}} → {{to}} (to is exclusive)",
-      "alertRaised": "Alert #{{id}} raised or updated.",
-      "skipped": "Skipped: {{reason}}",
-      "skippedBadge": "Skipped",
-      "entryViolations": "Entry HMAC KO",
-      "entryAlertEligible": "Alert-eligible entries",
-      "chainViolations": "Chain violations",
-      "chainStatus": "Chain status",
-      "viewAlert": "View alert #{{id}}"
+      "error": "Validation run failed."
     },
     "lifecycleOverview": "Lifecycle Overview",
     "lifecyclePolicyTitle": "Policy-driven lifecycle",
@@ -490,6 +478,7 @@
       "entryAckValidation": "Check every open entry violation before reconciling.",
       "liveLoading": "Verifying entry HMAC…",
       "liveVerifyFailed": "Live entry verification failed.",
+      "snapshotTruncated": "This alert lists only the first entry violations; more exist. The server requires every violated entry to be acknowledged, so this alert cannot be reconciled from the screen. Verify a smaller range on the Integrity screen to review them, then ask for help if the list stays above the cap.",
       "categoryLabel": "Category",
       "category": {
         "ACCIDENTAL_DBA_EDIT": "Accidental DBA edit",

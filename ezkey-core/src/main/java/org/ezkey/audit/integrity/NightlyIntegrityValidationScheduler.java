@@ -44,8 +44,8 @@ import org.springframework.stereotype.Component;
  * V-2026-0004}).
  *
  * <p>Delegates orchestration to {@link RetroactiveIntegrityValidationService}. Disabling {@code
- * ezkey.audit.integrity.nightly.enabled} idles this scheduler <strong>and</strong> fail-closes
- * operator {@code POST …/integrity-validation/run} (same flag, not the product profile name).
+ * ezkey.audit.integrity.nightly.enabled} idles this scheduler <strong>and</strong> fail-closes the
+ * operator {@code RUN_VALIDATION} async job (same flag, not the product profile name).
  *
  * <p><strong>Skip and retry (#745).</strong> The run is skipped when an operator Integrity async
  * job is {@code RUNNING}, when {@link IntegrityHeavyCryptoGate} is busy, or when the operator-job

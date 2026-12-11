@@ -22,7 +22,6 @@ import type {
   ArchiveSealResult,
   AuditChainIncidentResponseDto,
   AuditLogContextResponseDto,
-  ChainVerificationReport,
   DeclareAuditChainIncidentRequest,
   GapDeclarationRequest,
   GapDeclarationResult,
@@ -34,19 +33,7 @@ import type {
   PagedModelAuditChainIncidentResponseDto,
   PagedModelAuditLogResponseDto,
   ProblemDetail,
-  RetroactiveIntegrityValidationRunRequest,
-  RetroactiveIntegrityValidationRunResponse,
 } from '../models/index';
-
-export interface CheckChainIntegrityRequest {
-    from?: string;
-    to?: string;
-}
-
-export interface CheckIntegrityRequest {
-    from?: string;
-    to?: string;
-}
 
 export interface CheckSingleEntryIntegrityRequest {
     id: number;
@@ -113,10 +100,6 @@ export interface ReconcileIntegrityRuptureRequest {
     integrityRuptureReconciliationRequest: IntegrityRuptureReconciliationRequest;
 }
 
-export interface RunRetroactiveIntegrityValidationRequest {
-    retroactiveIntegrityValidationRunRequest: RetroactiveIntegrityValidationRunRequest;
-}
-
 export interface SealArchiveRequest {
     archiveSealRequest: ArchiveSealRequest;
 }
@@ -125,94 +108,6 @@ export interface SealArchiveRequest {
  * 
  */
 export class AuditLogsApi extends runtime.BaseAPI {
-
-    /**
-     * Verifies chain checkpoint integrity by recomputing entry digests and validating chain linkage. Detects entry insertion, deletion, reordering, checkpoint tampering, and undeclared temporal gaps (missing checkpoints between consecutive windows or uncovered leading/trailing periods in the requested range). Runs under the Integrity heavy-crypto gate (HTTP 409 when busy) with the sync window cap (ezkey.audit.integrity.max-sync-window-days, default 8 — calendar days, DST-tolerant Instant span = days×24h+1h; longer windows use async VERIFY under max-window-days). Global Admin only.  **Range handling:** The requested from/to may extend before the first checkpoint or after the last in the database. Such periods are not reported as undeclared gaps (they are before/after \"EZKey time\"). Only real gaps within the system\'s checkpoint extent are reported. The response fields effectiveFrom and effectiveTo indicate the range actually used for boundary gap reporting (clamped to coverageStart/coverageEnd when the request extended beyond the first/last checkpoint).
-     * Verify audit chain checkpoint integrity
-     */
-    async checkChainIntegrityRaw(requestParameters: CheckChainIntegrityRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<ChainVerificationReport>> {
-        const queryParameters: any = {};
-
-        if (requestParameters['from'] != null) {
-            queryParameters['from'] = requestParameters['from'];
-        }
-
-        if (requestParameters['to'] != null) {
-            queryParameters['to'] = requestParameters['to'];
-        }
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-        if (this.configuration && this.configuration.accessToken) {
-            const token = this.configuration.accessToken;
-            const tokenString = await token("bearerAuth", []);
-
-            if (tokenString) {
-                headerParameters["Authorization"] = `Bearer ${tokenString}`;
-            }
-        }
-        const response = await this.request({
-            path: `/api/v1/audit-logs/chain-integrity`,
-            method: 'GET',
-            headers: headerParameters,
-            query: queryParameters,
-        }, initOverrides);
-
-        return new runtime.JSONApiResponse(response);
-    }
-
-    /**
-     * Verifies chain checkpoint integrity by recomputing entry digests and validating chain linkage. Detects entry insertion, deletion, reordering, checkpoint tampering, and undeclared temporal gaps (missing checkpoints between consecutive windows or uncovered leading/trailing periods in the requested range). Runs under the Integrity heavy-crypto gate (HTTP 409 when busy) with the sync window cap (ezkey.audit.integrity.max-sync-window-days, default 8 — calendar days, DST-tolerant Instant span = days×24h+1h; longer windows use async VERIFY under max-window-days). Global Admin only.  **Range handling:** The requested from/to may extend before the first checkpoint or after the last in the database. Such periods are not reported as undeclared gaps (they are before/after \"EZKey time\"). Only real gaps within the system\'s checkpoint extent are reported. The response fields effectiveFrom and effectiveTo indicate the range actually used for boundary gap reporting (clamped to coverageStart/coverageEnd when the request extended beyond the first/last checkpoint).
-     * Verify audit chain checkpoint integrity
-     */
-    async checkChainIntegrity(requestParameters: CheckChainIntegrityRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ChainVerificationReport> {
-        const response = await this.checkChainIntegrityRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Recomputes HMAC-SHA256 signatures for audit log entries in the specified date range and reports any tampered or unsigned entries. Runs under the Integrity heavy-crypto gate (HTTP 409 when busy) with the sync window cap (ezkey.audit.integrity.max-sync-window-days, default 8 — calendar days, DST-tolerant Instant span = days×24h+1h; longer windows use async VERIFY under max-window-days). Global Admin only.
-     * Verify audit log integrity
-     */
-    async checkIntegrityRaw(requestParameters: CheckIntegrityRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<IntegrityReport>> {
-        const queryParameters: any = {};
-
-        if (requestParameters['from'] != null) {
-            queryParameters['from'] = requestParameters['from'];
-        }
-
-        if (requestParameters['to'] != null) {
-            queryParameters['to'] = requestParameters['to'];
-        }
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-        if (this.configuration && this.configuration.accessToken) {
-            const token = this.configuration.accessToken;
-            const tokenString = await token("bearerAuth", []);
-
-            if (tokenString) {
-                headerParameters["Authorization"] = `Bearer ${tokenString}`;
-            }
-        }
-        const response = await this.request({
-            path: `/api/v1/audit-logs/integrity-check`,
-            method: 'GET',
-            headers: headerParameters,
-            query: queryParameters,
-        }, initOverrides);
-
-        return new runtime.JSONApiResponse(response);
-    }
-
-    /**
-     * Recomputes HMAC-SHA256 signatures for audit log entries in the specified date range and reports any tampered or unsigned entries. Runs under the Integrity heavy-crypto gate (HTTP 409 when busy) with the sync window cap (ezkey.audit.integrity.max-sync-window-days, default 8 — calendar days, DST-tolerant Instant span = days×24h+1h; longer windows use async VERIFY under max-window-days). Global Admin only.
-     * Verify audit log integrity
-     */
-    async checkIntegrity(requestParameters: CheckIntegrityRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<IntegrityReport> {
-        const response = await this.checkIntegrityRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
 
     /**
      * Recomputes the HMAC-SHA256 signature for a single audit log entry and compares it to the stored value. Returns OK if the entry is intact, INTEGRITY_VIOLATION_DETECTED if modified, UNSIGNED if not signed, or NOT_FOUND if the ID does not exist. Global Admin only.
@@ -796,53 +691,7 @@ export class AuditLogsApi extends runtime.BaseAPI {
     }
 
     /**
-     * Detective-layer validation over a date range: same semantics as the nightly batch. Runs under the Integrity heavy-crypto gate (HTTP 409 when busy). Synchronous path: window capped by ezkey.audit.integrity.max-sync-window-days (default 8 — Instant span = days×24h+1h; over-cap → integrity-window-over-cap with capKind=SYNC + fixed asyncAlternative). Longer windows: async RUN_VALIDATION under max-window-days (default 92). May raise or touch AUDIT_INTEGRITY_RUPTURE when violations remain alert-eligible. Global Admin only.
-     * Run retroactive integrity validation
-     */
-    async runRetroactiveIntegrityValidationRaw(requestParameters: RunRetroactiveIntegrityValidationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<RetroactiveIntegrityValidationRunResponse>> {
-        if (requestParameters['retroactiveIntegrityValidationRunRequest'] == null) {
-            throw new runtime.RequiredError(
-                'retroactiveIntegrityValidationRunRequest',
-                'Required parameter "retroactiveIntegrityValidationRunRequest" was null or undefined when calling runRetroactiveIntegrityValidation().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-        headerParameters['Content-Type'] = 'application/json';
-
-        if (this.configuration && this.configuration.accessToken) {
-            const token = this.configuration.accessToken;
-            const tokenString = await token("bearerAuth", []);
-
-            if (tokenString) {
-                headerParameters["Authorization"] = `Bearer ${tokenString}`;
-            }
-        }
-        const response = await this.request({
-            path: `/api/v1/audit-logs/integrity-validation/run`,
-            method: 'POST',
-            headers: headerParameters,
-            query: queryParameters,
-            body: requestParameters['retroactiveIntegrityValidationRunRequest'],
-        }, initOverrides);
-
-        return new runtime.JSONApiResponse(response);
-    }
-
-    /**
-     * Detective-layer validation over a date range: same semantics as the nightly batch. Runs under the Integrity heavy-crypto gate (HTTP 409 when busy). Synchronous path: window capped by ezkey.audit.integrity.max-sync-window-days (default 8 — Instant span = days×24h+1h; over-cap → integrity-window-over-cap with capKind=SYNC + fixed asyncAlternative). Longer windows: async RUN_VALIDATION under max-window-days (default 92). May raise or touch AUDIT_INTEGRITY_RUPTURE when violations remain alert-eligible. Global Admin only.
-     * Run retroactive integrity validation
-     */
-    async runRetroactiveIntegrityValidation(requestParameters: RunRetroactiveIntegrityValidationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<RetroactiveIntegrityValidationRunResponse> {
-        const response = await this.runRetroactiveIntegrityValidationRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Marks all chain checkpoints in the specified period as ARCHIVE_SEAL prior to dropping the corresponding DB partition. Runs a mandatory pre-flight integrity check -- rejected if any violation is detected. Pre-flight verify is a synchronous HTTP path: it runs under the Integrity heavy-crypto gate (`busyHolder=SEAL_ARCHIVE`) and `ezkey.audit.integrity.max-sync-window-days` (default 8 — Cloudflare 100 s timeout floor; #781). Longer windows must use async Integrity jobs under `max-window-days`. Lifecycle scheduler auto-seal does not call verifyChain. Returns the seal HMAC to include in the Git archive manifest. Global Admin only.  **Period identification -- two alternative modes:** - **Timestamp mode**: provide `periodStart` (inclusive) and `periodEnd` (exclusive) as ISO-8601 timestamps. - **Checkpoint ID mode**: provide `checkpointIdFrom` and `checkpointIdTo` (both inclusive integers). The service resolves the effective time range from those checkpoints automatically. Ergonomic when working directly with the database -- short IDs are easier to read than full timestamps.  Exactly one mode must be used. Providing both is an error.
+     * Marks all chain checkpoints in the specified period as ARCHIVE_SEAL prior to dropping the corresponding DB partition. Runs a mandatory pre-flight integrity check -- rejected if any violation is detected. Pre-flight verify is a synchronous HTTP path: it runs under the Integrity heavy-crypto gate (`busyHolder=SEAL_ARCHIVE`) and `ezkey.audit.integrity.max-seal-window-days` (default 8; #781). Longer windows must be sealed in several periods. Lifecycle scheduler auto-seal does not call verifyChain. Returns the seal HMAC to include in the Git archive manifest. Global Admin only.  **Period identification -- two alternative modes:** - **Timestamp mode**: provide `periodStart` (inclusive) and `periodEnd` (exclusive) as ISO-8601 timestamps. - **Checkpoint ID mode**: provide `checkpointIdFrom` and `checkpointIdTo` (both inclusive integers). The service resolves the effective time range from those checkpoints automatically. Ergonomic when working directly with the database -- short IDs are easier to read than full timestamps.  Exactly one mode must be used. Providing both is an error.
      * Seal an audit chain period for archival
      */
     async sealArchiveRaw(requestParameters: SealArchiveRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<ArchiveSealResult>> {
@@ -879,7 +728,7 @@ export class AuditLogsApi extends runtime.BaseAPI {
     }
 
     /**
-     * Marks all chain checkpoints in the specified period as ARCHIVE_SEAL prior to dropping the corresponding DB partition. Runs a mandatory pre-flight integrity check -- rejected if any violation is detected. Pre-flight verify is a synchronous HTTP path: it runs under the Integrity heavy-crypto gate (`busyHolder=SEAL_ARCHIVE`) and `ezkey.audit.integrity.max-sync-window-days` (default 8 — Cloudflare 100 s timeout floor; #781). Longer windows must use async Integrity jobs under `max-window-days`. Lifecycle scheduler auto-seal does not call verifyChain. Returns the seal HMAC to include in the Git archive manifest. Global Admin only.  **Period identification -- two alternative modes:** - **Timestamp mode**: provide `periodStart` (inclusive) and `periodEnd` (exclusive) as ISO-8601 timestamps. - **Checkpoint ID mode**: provide `checkpointIdFrom` and `checkpointIdTo` (both inclusive integers). The service resolves the effective time range from those checkpoints automatically. Ergonomic when working directly with the database -- short IDs are easier to read than full timestamps.  Exactly one mode must be used. Providing both is an error.
+     * Marks all chain checkpoints in the specified period as ARCHIVE_SEAL prior to dropping the corresponding DB partition. Runs a mandatory pre-flight integrity check -- rejected if any violation is detected. Pre-flight verify is a synchronous HTTP path: it runs under the Integrity heavy-crypto gate (`busyHolder=SEAL_ARCHIVE`) and `ezkey.audit.integrity.max-seal-window-days` (default 8; #781). Longer windows must be sealed in several periods. Lifecycle scheduler auto-seal does not call verifyChain. Returns the seal HMAC to include in the Git archive manifest. Global Admin only.  **Period identification -- two alternative modes:** - **Timestamp mode**: provide `periodStart` (inclusive) and `periodEnd` (exclusive) as ISO-8601 timestamps. - **Checkpoint ID mode**: provide `checkpointIdFrom` and `checkpointIdTo` (both inclusive integers). The service resolves the effective time range from those checkpoints automatically. Ergonomic when working directly with the database -- short IDs are easier to read than full timestamps.  Exactly one mode must be used. Providing both is an error.
      * Seal an audit chain period for archival
      */
     async sealArchive(requestParameters: SealArchiveRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ArchiveSealResult> {

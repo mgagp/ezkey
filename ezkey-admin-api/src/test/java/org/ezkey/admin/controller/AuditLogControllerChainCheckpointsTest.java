@@ -12,7 +12,6 @@ package org.ezkey.admin.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -30,13 +29,9 @@ import org.ezkey.audit.dto.CheckpointType;
 import org.ezkey.audit.integrity.AuditChainCheckpoint;
 import org.ezkey.audit.integrity.AuditChainCheckpointService;
 import org.ezkey.audit.integrity.AuditChainIncidentService;
-import org.ezkey.audit.integrity.AuditChainVerificationService;
 import org.ezkey.audit.integrity.AuditIntegrityService;
 import org.ezkey.audit.integrity.AuditLifecycleService;
 import org.ezkey.audit.integrity.CheckpointLifecycleState;
-import org.ezkey.audit.integrity.IntegrityHeavyCryptoGate;
-import org.ezkey.audit.integrity.IntegrityWindowCapProperties;
-import org.ezkey.audit.integrity.RetroactiveIntegrityValidationService;
 import org.ezkey.audit.mapper.AuditChainCheckpointMapper;
 import org.ezkey.audit.mapper.AuditLogMapper;
 import org.ezkey.audit.service.AuditLogService;
@@ -73,19 +68,13 @@ class AuditLogControllerChainCheckpointsTest {
   @Mock private AuditChainCheckpointService auditChainCheckpointService;
   @Mock private AuditChainCheckpointMapper auditChainCheckpointMapper;
   @Mock private AuditIntegrityService auditIntegrityService;
-  @Mock private AuditChainVerificationService auditChainVerificationService;
   @Mock private AuditLifecycleService auditLifecycleService;
-  @Mock private RetroactiveIntegrityValidationService retroactiveIntegrityValidationService;
   @Mock private AuditChainIncidentService auditChainIncidentService;
   @Mock private org.ezkey.admin.service.IntegrityBootstrapService integrityBootstrapService;
   @Mock private EzkeyAdminRepository adminRepository;
   @Mock private EnrollmentRepository enrollmentRepository;
   @Mock private IntegrationRepository integrationRepository;
   @Mock private TenantRepository tenantRepository;
-
-  private final IntegrityHeavyCryptoGate heavyCryptoGate = new IntegrityHeavyCryptoGate();
-  private final IntegrityWindowCapProperties windowCapProperties =
-      new IntegrityWindowCapProperties();
 
   private AuditLogController controller;
 
@@ -104,13 +93,9 @@ class AuditLogControllerChainCheckpointsTest {
             auditChainCheckpointService,
             auditChainCheckpointMapper,
             auditIntegrityService,
-            auditChainVerificationService,
             auditLifecycleService,
-            retroactiveIntegrityValidationService,
             auditChainIncidentService,
             integrityBootstrapService,
-            heavyCryptoGate,
-            windowCapProperties,
             adminRepository,
             enrollmentRepository,
             integrationRepository,
@@ -203,31 +188,6 @@ class AuditLogControllerChainCheckpointsTest {
   }
 
   @Test
-  @DisplayName("checkIntegrity without from and to throws IllegalArgumentException (400)")
-  void checkIntegrity_withoutDateRange_throwsIllegalArgumentException() {
-    IllegalArgumentException ex =
-        assertThrows(IllegalArgumentException.class, () -> controller.checkIntegrity(null, null));
-    assertNotNull(ex.getMessage());
-    assertEquals(
-        "Date range is required for verification. Provide from (inclusive) and to (exclusive) as"
-            + " ISO-8601.",
-        ex.getMessage());
-  }
-
-  @Test
-  @DisplayName("checkChainIntegrity without from and to throws IllegalArgumentException (400)")
-  void checkChainIntegrity_withoutDateRange_throwsIllegalArgumentException() {
-    IllegalArgumentException ex =
-        assertThrows(
-            IllegalArgumentException.class, () -> controller.checkChainIntegrity(null, null));
-    assertNotNull(ex.getMessage());
-    assertEquals(
-        "Date range is required for verification. Provide from (inclusive) and to (exclusive) as"
-            + " ISO-8601.",
-        ex.getMessage());
-  }
-
-  @Test
   @DisplayName("getArchiveEligibility returns 200 and delegates to lifecycle service")
   void getArchiveEligibility_returnsSummary() {
     ArchiveEligibilityResult result =
@@ -246,7 +206,7 @@ class AuditLogControllerChainCheckpointsTest {
   void getIntegrityBootstrap_returnsPayload() {
     org.ezkey.admin.dto.response.IntegrityBootstrapResponseDto dto =
         new org.ezkey.admin.dto.response.IntegrityBootstrapResponseDto(
-            "base", false, false, 92, 8, 24);
+            "base", false, false, 92, 24);
     when(integrityBootstrapService.build()).thenReturn(dto);
 
     ResponseEntity<org.ezkey.admin.dto.response.IntegrityBootstrapResponseDto> response =

@@ -37,7 +37,7 @@ class DomainExceptionHandlerIntegrityAsyncJobBusyTest {
   void busyMapsTo409WithRetryAfter() {
     DomainExceptionHandler handler = new DomainExceptionHandler();
     MockHttpServletRequest request = new MockHttpServletRequest();
-    request.setRequestURI("/api/v1/audit-logs/chain-integrity");
+    request.setRequestURI("/api/v1/audit-logs/integrity/jobs");
 
     IntegrityAsyncJobBusyException ex =
         IntegrityAsyncJobBusyException.forHeavyCryptoBusy(

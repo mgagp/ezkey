@@ -17,9 +17,8 @@ import java.io.Serial;
  * ezkey.audit.integrity.nightly.enabled} is off.
  *
  * <p>Typical on the opt-in <strong>base</strong> runtime profile. Gate on that flag, not on the
- * product profile name. Covers both the nightly scheduler path and operator {@code POST
- * …/integrity-validation/run}. Map to HTTP 409 with RFC 9457 {@code ProblemDetail} in the Admin
- * API.
+ * product profile name. Covers both the nightly scheduler path and the operator {@code
+ * RUN_VALIDATION} async job. Map to HTTP 409 with RFC 9457 {@code ProblemDetail} in the Admin API.
  *
  * @since 2026
  */

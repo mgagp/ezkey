@@ -50,8 +50,8 @@ class IntegrityWindowCapPropertiesTest {
   void defaultsAsyncAndSyncCaps() {
     assertEquals(92, properties.getMaxWindowDays());
     assertEquals(Duration.ofHours(2209), properties.maxWindow());
-    assertEquals(8, properties.getMaxSyncWindowDays());
-    assertEquals(Duration.ofHours(193), properties.maxSyncWindow());
+    assertEquals(8, properties.getMaxSealWindowDays());
+    assertEquals(Duration.ofHours(193), properties.maxSealWindow());
   }
 
   @Test
@@ -61,7 +61,7 @@ class IntegrityWindowCapPropertiesTest {
       assertNull(context.getStartupFailure());
       IntegrityWindowCapProperties bound = context.getBean(IntegrityWindowCapProperties.class);
       assertEquals(92, bound.getMaxWindowDays());
-      assertEquals(8, bound.getMaxSyncWindowDays());
+      assertEquals(8, bound.getMaxSealWindowDays());
     });
   }
 
@@ -78,10 +78,10 @@ class IntegrityWindowCapPropertiesTest {
   }
 
   @Test
-  @DisplayName("max-sync-window-days=0 is rejected at bind time")
+  @DisplayName("max-seal-window-days=0 is rejected at bind time")
   void binding_syncZeroRejected() {
     contextRunner
-        .withPropertyValues("ezkey.audit.integrity.max-sync-window-days=0")
+        .withPropertyValues("ezkey.audit.integrity.max-seal-window-days=0")
         .run(context -> {
           Throwable failure = context.getStartupFailure();
           assertNotNull(failure, "zero must fail startup");
@@ -102,10 +102,10 @@ class IntegrityWindowCapPropertiesTest {
   }
 
   @Test
-  @DisplayName("max-sync-window-days= (empty) fails startup — cannot remove the sync cap")
+  @DisplayName("max-seal-window-days= (empty) fails startup — cannot remove the sync cap")
   void binding_syncEmptyRejected() {
     contextRunner
-        .withPropertyValues("ezkey.audit.integrity.max-sync-window-days=")
+        .withPropertyValues("ezkey.audit.integrity.max-seal-window-days=")
         .run(context -> {
           Throwable failure = context.getStartupFailure();
           assertNotNull(failure, "empty binding must fail startup");
@@ -134,7 +134,7 @@ class IntegrityWindowCapPropertiesTest {
           assertNull(context.getStartupFailure());
           IntegrityWindowCapProperties bound = context.getBean(IntegrityWindowCapProperties.class);
           assertEquals(366, bound.getMaxWindowDays());
-          assertEquals(8, bound.getMaxSyncWindowDays());
+          assertEquals(8, bound.getMaxSealWindowDays());
         });
   }
 
@@ -144,7 +144,7 @@ class IntegrityWindowCapPropertiesTest {
     contextRunner
         .withPropertyValues(
             "ezkey.audit.integrity.max-window-days=7",
-            "ezkey.audit.integrity.max-sync-window-days=8")
+            "ezkey.audit.integrity.max-seal-window-days=8")
         .run(context -> {
           Throwable failure = context.getStartupFailure();
           assertNotNull(failure, "async < sync must fail startup");
@@ -159,12 +159,12 @@ class IntegrityWindowCapPropertiesTest {
     contextRunner
         .withPropertyValues(
             "ezkey.audit.integrity.max-window-days=8",
-            "ezkey.audit.integrity.max-sync-window-days=8")
+            "ezkey.audit.integrity.max-seal-window-days=8")
         .run(context -> {
           assertNull(context.getStartupFailure());
           IntegrityWindowCapProperties bound = context.getBean(IntegrityWindowCapProperties.class);
           assertEquals(8, bound.getMaxWindowDays());
-          assertEquals(8, bound.getMaxSyncWindowDays());
+          assertEquals(8, bound.getMaxSealWindowDays());
         });
   }
 
@@ -185,14 +185,14 @@ class IntegrityWindowCapPropertiesTest {
   @Test
   @DisplayName(
       "exactly 8×24h+1h sync is accepted; +1s throws with maxWindowDays=8 + asyncAlternative")
-  void validateSyncWindow_enforcesSyncCapBoundary() {
-    Duration max = properties.maxSyncWindow();
+  void validateSealWindow_enforcesSyncCapBoundary() {
+    Duration max = properties.maxSealWindow();
     assertEquals(Duration.ofHours(193), max);
-    assertDoesNotThrow(() -> properties.validateSyncWindow(FROM, FROM.plus(max)));
+    assertDoesNotThrow(() -> properties.validateSealWindow(FROM, FROM.plus(max)));
     IntegrityWindowOverCapException ex =
         assertThrows(
             IntegrityWindowOverCapException.class,
-            () -> properties.validateSyncWindow(FROM, FROM.plus(max).plusSeconds(1)));
+            () -> properties.validateSealWindow(FROM, FROM.plus(max).plusSeconds(1)));
     assertEquals(8, ex.getMaxWindowDays());
     assertEquals(IntegrityWindowOverCapException.CAP_KIND_SYNC, ex.getCapKind());
     assertEquals(IntegrityWindowOverCapException.ASYNC_ALTERNATIVE, ex.getAsyncAlternative());
@@ -214,11 +214,11 @@ class IntegrityWindowCapPropertiesTest {
 
   @Test
   @DisplayName("sync path rejects a 92-day Instant span that async would accept")
-  void validateSyncWindow_rejectsAsyncSizedWindow() {
+  void validateSealWindow_rejectsAsyncSizedWindow() {
     IntegrityWindowOverCapException ex =
         assertThrows(
             IntegrityWindowOverCapException.class,
-            () -> properties.validateSyncWindow(FROM, FROM.plus(properties.maxWindow())));
+            () -> properties.validateSealWindow(FROM, FROM.plus(properties.maxWindow())));
     assertEquals(8, ex.getMaxWindowDays());
   }
 
@@ -236,8 +236,8 @@ class IntegrityWindowCapPropertiesTest {
   void validateWindow_requiresBothEnds() {
     assertThrows(IllegalArgumentException.class, () -> properties.validateWindow(null, FROM));
     assertThrows(IllegalArgumentException.class, () -> properties.validateWindow(FROM, null));
-    assertThrows(IllegalArgumentException.class, () -> properties.validateSyncWindow(null, FROM));
-    assertThrows(IllegalArgumentException.class, () -> properties.validateSyncWindow(FROM, null));
+    assertThrows(IllegalArgumentException.class, () -> properties.validateSealWindow(null, FROM));
+    assertThrows(IllegalArgumentException.class, () -> properties.validateSealWindow(FROM, null));
   }
 
   @Test
@@ -247,7 +247,7 @@ class IntegrityWindowCapPropertiesTest {
         IllegalArgumentException.class, () -> properties.validateWindow(FROM, FROM.minusHours(1)));
     assertThrows(
         IllegalArgumentException.class,
-        () -> properties.validateSyncWindow(FROM, FROM.minusHours(1)));
+        () -> properties.validateSealWindow(FROM, FROM.minusHours(1)));
   }
 
   private static String rootMessage(Throwable failure) {

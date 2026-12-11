@@ -33,7 +33,9 @@ import org.springframework.mock.web.MockHttpServletRequest;
 class DomainExceptionHandlerIntegrityWindowOverCapTest {
 
   @Test
-  @DisplayName("async over-cap maps to 400 with maxWindowDays, capKind=ASYNC, no asyncAlternative")
+  @DisplayName(
+      "aseal-archive (sync) over-cap maps to 400 with maxWindowDays, capKind=ASYNC, no"
+          + " asyncAlternative")
   void asyncOverCapMapsTo400WithMaxWindowDaysAndCapKindAsync() {
     DomainExceptionHandler handler = new DomainExceptionHandler();
     MockHttpServletRequest request = new MockHttpServletRequest();
@@ -58,11 +60,12 @@ class DomainExceptionHandlerIntegrityWindowOverCapTest {
 
   @Test
   @DisplayName(
-      "sync over-cap maps to 400 with maxWindowDays, capKind=SYNC, and fixed asyncAlternative")
+      "seal-archive (sync) over-cap maps to 400 with maxWindowDays, capKind=SYNC, and fixed"
+          + " asyncAlternative")
   void syncOverCapMapsTo400WithCapKindSyncAndFixedAsyncAlternative() {
     DomainExceptionHandler handler = new DomainExceptionHandler();
     MockHttpServletRequest request = new MockHttpServletRequest();
-    request.setRequestURI("/api/v1/audit-logs/chain-integrity");
+    request.setRequestURI("/api/v1/audit-logs/lifecycle/seal-archive");
 
     IntegrityWindowOverCapException ex = IntegrityWindowOverCapException.forSyncCap(8);
 

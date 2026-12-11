@@ -115,7 +115,7 @@ public class IntegrityAsyncJobService {
    * @param retroactiveIntegrityValidationService detective validation
    * @param nightlyIntegrityProperties nightly enable flag (fail-closed for RUN_VALIDATION)
    * @param windowCapProperties async days-based window cap for VERIFY_* / RUN_VALIDATION starts
-   *     ({@code max-window-days}; sync report GETs and POST use {@code max-sync-window-days})
+   *     ({@code max-window-days}; seal-archive uses {@code max-seal-window-days})
    * @param nightlyShedLockProbe cross-replica nightly ShedLock probe
    * @param auditLogService audit emission
    * @param integrityAsyncJobExecutor single-thread worker pool
@@ -272,8 +272,7 @@ public class IntegrityAsyncJobService {
       if (!nightlyIntegrityProperties.isEnabled()) {
         throw new IntegrityValidationDisabledException();
       }
-      // Async RUN_VALIDATION keeps max-window-days (default 92); sync operator POST uses
-      // max-sync-window-days (Christophe B1).
+      // Async RUN_VALIDATION uses max-window-days (default 92).
       retroactiveIntegrityValidationService.validateOperatorWindow(request.from(), request.to());
     } else {
       // VERIFY_CHAIN_RANGE / VERIFY_ENTRY_HMAC_RANGE — async days cap (#730 D2 / cut 3 PR 0).
@@ -355,7 +354,7 @@ public class IntegrityAsyncJobService {
       return Optional.of(syntheticNightlyBusyResponse());
     }
     IntegrityHeavyCryptoGate.Holder localHolder = heavyCryptoGate.holder();
-    // REPORT_GET: no synthetic; surface via 409 on sync GETs. Still attach busyHolder when present.
+    // Attach busyHolder when a local holder (for example SEAL_ARCHIVE) owns the gate.
     return jobRepository
         .findLatestActiveOperatorJob()
         .map(job -> IntegrityAsyncJobResponse.from(job, localHolder));

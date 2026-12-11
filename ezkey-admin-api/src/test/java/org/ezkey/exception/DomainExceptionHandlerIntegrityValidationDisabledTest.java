@@ -33,7 +33,7 @@ class DomainExceptionHandlerIntegrityValidationDisabledTest {
   void nightlyDisabledMapsTo409() {
     DomainExceptionHandler handler = new DomainExceptionHandler();
     MockHttpServletRequest request = new MockHttpServletRequest();
-    request.setRequestURI("/api/v1/audit-logs/integrity-validation/run");
+    request.setRequestURI("/api/v1/audit-logs/integrity/jobs");
 
     IntegrityValidationDisabledException ex = new IntegrityValidationDisabledException();
 
