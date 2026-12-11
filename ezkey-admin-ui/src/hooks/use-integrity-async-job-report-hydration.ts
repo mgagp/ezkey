@@ -8,6 +8,7 @@ import { useEffect, useRef } from 'react';
 import { getIntegrityJobReport } from '@/generated/admin-api/integrity-async-jobs/integrity-async-jobs';
 import type {
   ChainVerificationReport,
+  IntegrityJobReportResponse,
   IntegrityReport,
 } from '@/generated/admin-api/model';
 import {
@@ -55,9 +56,11 @@ export interface UseIntegrityAsyncJobReportHydrationOptions {
   ) => Promise<{ report: IntegrityReport; cap: IntegrityReportCapInfo }>;
 }
 
-async function fetchJobReport(jobId: string) {
+async function fetchJobReport(jobId: string): Promise<IntegrityJobReportResponse> {
+  // The Orval mutator (fetchApi) resolves with the response body itself, not the generated
+  // {data, status, headers} wrapper the type declares, so the DTO is the result.
   const response = await getIntegrityJobReport(jobId);
-  return response.data;
+  return response as unknown as IntegrityJobReportResponse;
 }
 
 async function fetchChainFromJob(
