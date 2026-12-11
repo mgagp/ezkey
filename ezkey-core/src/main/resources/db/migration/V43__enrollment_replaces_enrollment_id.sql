@@ -1,5 +1,5 @@
 -- ============================================================================
--- Ezkey Migration V40: enrollment replaces_enrollment_id (#1788)
+-- Ezkey Migration V43: enrollment replaces_enrollment_id (#1788)
 -- ============================================================================
 -- Description: Links a re-enrolled invitation to the REVOKED enrollment it
 --              replaces. Revocation stays irreversible: the new row has its

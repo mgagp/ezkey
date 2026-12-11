@@ -5,7 +5,7 @@
  * Licensed under the MIT License. See LICENSE file in the project root for full license information.
  *
  * Test: EnrollmentReplacesColumnMigrationPostgresTest
- * Description: V40 adds replaces_enrollment_id without rewriting existing rows (#1788).
+ * Description: V43 adds replaces_enrollment_id without rewriting existing rows (#1788).
  */
 
 package org.ezkey.enrollment.domain;
@@ -29,15 +29,15 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Applies the real V40 script to a previous-shaped {@code ezkey_enrollment} (#1788, T13, T14, T18).
+ * Applies the real V43 script to a previous-shaped {@code ezkey_enrollment} (#1788, T13, T14, T18).
  *
  * @since 2026
  */
 @Testcontainers(disabledWithoutDocker = true)
-@DisplayName("V40 replaces_enrollment_id on Postgres (#1788)")
+@DisplayName("V43 replaces_enrollment_id on Postgres (#1788)")
 class EnrollmentReplacesColumnMigrationPostgresTest {
 
-  private static final String MIGRATION = "db/migration/V40__enrollment_replaces_enrollment_id.sql";
+  private static final String MIGRATION = "db/migration/V43__enrollment_replaces_enrollment_id.sql";
 
   private static final String[] STATUSES = {
     "CREATED", "BOUND", "VERIFIED", "INVALID", "REVOKED", "EXPIRED"
@@ -212,7 +212,7 @@ class EnrollmentReplacesColumnMigrationPostgresTest {
   }
 
   /**
-   * {@code statementTimeoutMs} is a client backstop. V40 sets {@code lock_timeout} itself; if that
+   * {@code statementTimeoutMs} is a client backstop. V43 sets {@code lock_timeout} itself; if that
    * line is removed, the statement still fails inside this budget instead of waiting on the lock
    * (#1788).
    */
