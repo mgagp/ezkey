@@ -8,7 +8,7 @@ rewritten. Android remains the reference implementation.
 
 | Item | Value |
 |------|-------|
-| React Native | 0.88.1 (`ios/` regenerated from the 0.88.1 template: Swift `AppDelegate` + `SceneDelegate`) |
+| React Native | 0.88.2 (`ios/` regenerated from the 0.88.1 template: Swift `AppDelegate` + `SceneDelegate`; patch bump since, #1804) |
 | Xcode | 27.0 (27A266a), iOS Simulator SDK 27.0 |
 | Minimum iOS | **15.5** (see *Platform support floor*) |
 | Bundle identifier | Release `org.ezkey.mobile` (same as Android `applicationId`); Debug `org.ezkey.mobile.debug` (#1330, same as the Android debug package) |

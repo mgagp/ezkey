@@ -189,7 +189,7 @@ maintenance or removes a compliance trigger (project posture:
 | `O`, `P`, `R` guards in `EzkeyCryptoModule.kt` | StrongBox, device credential, `NO_PADDING` | API 26 to 30 | Done ([#1749](https://github.com/mgagp/ezkey/issues/1749)) |
 | `androidx.core:core-splashscreen` 1.2.0 | post-splash theme switch (`installSplashScreen()`) | API 31 native splash; the library still carries the theme switch | No (kept) |
 | `androidx.biometric` 1.4.0 | `BiometricPrompt` wrapper, device-credential fallback | API 23 | No |
-| React Native 0.88.1, Hermes | runtime | API 24 | No (below our floor) |
+| React Native 0.88.2, Hermes | runtime | API 24 | No (below our floor) |
 | `play:app-update` 2.1.0 | Play in-app update | Play only | No |
 
 **Conscrypt pinned the floor to the platform's Ed25519 `KeyFactory`, measured on emulators 2026-12-09 (RFC 8032 vectors through the real verifier):** absent at 33 and 34; at 35 and 36 `KeyFactory.getInstance("Ed25519")` resolves to the Android Keystore factory, which refuses an X.509 key spec; at 37 it resolves to the platform Conscrypt (`AndroidOpenSSL`) and the vectors pass. Marc decided to take API 37 (see the decision table). With a floor of 37 the `S`, `TIRAMISU` and `VANILLA_ICE_CREAM` guards in the Kotlin code are always true and go in the same change. **Reverting** (a lower floor later) means restoring Conscrypt, scoped to Ed25519: a small change.
@@ -198,7 +198,7 @@ maintenance or removes a compliance trigger (project posture:
 
 | Item | What it needs | Pinned to | Delete at 16 or 17? |
 | --- | --- | --- | --- |
-| React Native 0.88.1 | `min_ios_version_supported` | iOS 15.1 | No |
+| React Native 0.88.2 | `min_ios_version_supported` | iOS 15.1 | No |
 | `react-native-vision-camera-barcode-scanner` podspec | ML Kit floor; **not linked on iOS** (`react-native.config.js`) | iOS 15.5 | No (the 15.5 is inherited, costs nothing) |
 | Swift/Objective-C code | no `#available` or version check in `ios/EzkeyMobile` | none | Nothing to delete |
 | Xcode | rejects targets below iOS 15.0; Podfile `post_install` lifts pods to 15.5 | iOS 15.0 | No |
