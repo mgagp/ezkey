@@ -31,6 +31,7 @@ import org.ezkey.admin.exception.AdminAuthenticationException;
 import org.ezkey.admin.exception.AdminAuthenticationExpiredException;
 import org.ezkey.admin.exception.AdminAuthenticationRejectedException;
 import org.ezkey.admin.exception.AdminAuthenticationTimeoutException;
+import org.ezkey.admin.exception.AdminAuthenticationWaitSliceElapsedException;
 import org.ezkey.admin.exception.AdminChallengeMismatchException;
 import org.ezkey.admin.exception.AdminSessionIssuanceRefusedException;
 import org.ezkey.admin.exception.AdminSessionIssuanceRefusedException.Reason;
@@ -42,6 +43,7 @@ import org.ezkey.authattempt.domain.entity.AuthAttempt;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
 import org.ezkey.authattempt.service.AuthAttemptCapAlert;
 import org.ezkey.authattempt.service.AuthAttemptService;
+import org.ezkey.config.HttpRequestBudgetProperties;
 import org.ezkey.enrollment.domain.entity.Enrollment;
 import org.ezkey.exception.auth.AuthAttemptPendingExistsException;
 import org.ezkey.exception.auth.AuthAttemptStateConflictException;
@@ -108,6 +110,7 @@ public class AdminAuthService {
   private final AdminTokenRotationProperties rotationProperties;
   private final AuthAttemptService authAttemptService;
   private final AuthAttemptCapAlert capAlert;
+  private final HttpRequestBudgetProperties requestBudget;
   private final AuthAttemptRepository authAttemptRepository;
   private final AdminAuthAttemptTxHelper authAttemptTxHelper;
   private final AdminLoginDecoy loginDecoy;
@@ -129,6 +132,7 @@ public class AdminAuthService {
    * @param entityManager used for the locking refresh before session issuance
    * @param transactionManager opens the short transactions around each wait
    * @param capAlert operator alert for a create refused at the live-attempt cap
+   * @param requestBudget shared request budget, which caps each wait slice
    */
   public AdminAuthService(
       EzkeyAdminRepository adminRepository,
@@ -141,8 +145,10 @@ public class AdminAuthService {
       EntityEligibilityService eligibilityService,
       EntityManager entityManager,
       PlatformTransactionManager transactionManager,
-      AuthAttemptCapAlert capAlert) {
+      AuthAttemptCapAlert capAlert,
+      HttpRequestBudgetProperties requestBudget) {
     this.capAlert = capAlert;
+    this.requestBudget = requestBudget;
     this.adminRepository = adminRepository;
     this.tokenRepository = tokenRepository;
     this.rotationProperties = rotationProperties;
@@ -398,12 +404,15 @@ public class AdminAuthService {
       }
     }
 
-    // 6. Wait for device response (timeout aligned with persisted expiresAt, capped at 300s)
+    // 6. Wait for device response (timeout aligned with persisted expiresAt, capped at the
+    // request-budget wait slice)
     AuthAttemptWaitRequest waitReq =
-        AdminAuthAttemptWaitRequestFactory.forLoadedAttempt(authAttempt);
+        AdminAuthAttemptWaitRequestFactory.forLoadedAttempt(
+            authAttempt, requestBudget.maxWaitSeconds());
     Integer tenantId = scopedTenantId;
     String tenantName = scopedTenantName;
-    return () -> awaitDevice(admin, authAttemptId, waitReq, tenantId, tenantName);
+    OffsetDateTime attemptExpiresAt = authAttempt.getExpiresAt();
+    return () -> awaitDevice(admin, authAttemptId, waitReq, attemptExpiresAt, tenantId, tenantName);
   }
 
   /**
@@ -437,6 +446,7 @@ public class AdminAuthService {
    * @param admin the administrator resolved before the wait (detached)
    * @param authAttemptId the attempt to wait on
    * @param waitReq the wait window
+   * @param attemptExpiresAt expiry of the attempt, to tell a slice end from a real timeout
    * @param scopedTenantId tenant id resolved before the wait, or null
    * @param scopedTenantName tenant display name resolved before the wait, or null
    * @return the login response with the bearer token
@@ -450,6 +460,7 @@ public class AdminAuthService {
       EzkeyAdmin admin,
       Integer authAttemptId,
       AuthAttemptWaitRequest waitReq,
+      OffsetDateTime attemptExpiresAt,
       Integer scopedTenantId,
       String scopedTenantName) {
     AuthAttemptWaitResponse waitResp = authAttemptService.waitForResponse(authAttemptId, waitReq);
@@ -475,6 +486,14 @@ public class AdminAuthService {
           waitResp.getWaitDuration());
       throw new AdminAuthenticationExpiredException(EXPIRED_MESSAGE);
     } else if (Boolean.TRUE.equals(waitResp.getTimeoutReached())) {
+      if (attemptExpiresAt != null && attemptExpiresAt.isAfter(OffsetDateTime.now())) {
+        // Slice of the request budget (#784): the attempt can still be approved; the client asks
+        // again.
+        logger.debug(
+            "Passwordless wait slice ended after {}s, attempt still valid",
+            waitResp.getWaitDuration());
+        throw new AdminAuthenticationWaitSliceElapsedException(TIMEOUT_MESSAGE);
+      }
       logger.warn(
           "⏱️ Passwordless auth timeout for admin: {} after {}s",
           admin.getUsername(),
@@ -898,7 +917,7 @@ public class AdminAuthService {
 
   private static RuntimeException decoyOutcomeException(AdminLoginDecoy.Outcome outcome) {
     return switch (outcome) {
-      case TIMED_OUT -> new AdminAuthenticationTimeoutException(TIMEOUT_MESSAGE);
+      case TIMED_OUT -> new AdminAuthenticationWaitSliceElapsedException(TIMEOUT_MESSAGE);
       case EXPIRED -> new AdminAuthenticationExpiredException(EXPIRED_MESSAGE);
       case CHALLENGE_MISMATCH -> invalidChallengeCode();
     };

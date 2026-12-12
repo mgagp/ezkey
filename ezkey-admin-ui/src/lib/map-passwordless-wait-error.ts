@@ -64,3 +64,18 @@ export function mapPasswordlessWaitError(
 
   return { outcome: 'connectionLost', message: connectionLostMessage };
 }
+
+/**
+ * True when the server ended a wait slice before the attempt expired (HTTP 408, `auth-timeout`).
+ * The server caps each wait at the request budget (#784), so the client asks again until the
+ * attempt expires; this is not a failure.
+ *
+ * @param err - Caught error from passwordlessWait
+ * @returns whether the wait should simply be renewed
+ */
+export function isPasswordlessWaitSliceTimeout(err: unknown): boolean {
+  return (
+    err instanceof ApiError &&
+    (problemTypeMatches(err.problemDetail?.type, PROBLEM_AUTH_TIMEOUT) || err.status === 408)
+  );
+}

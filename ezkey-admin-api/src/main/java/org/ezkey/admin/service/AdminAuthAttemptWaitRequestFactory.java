@@ -22,12 +22,12 @@ import org.ezkey.authattempt.service.AuthAttemptWaitService;
  * Builds {@link AuthAttemptWaitRequest} values for admin passwordless login and wait endpoints.
  *
  * <p>Timeouts are derived from {@code ezkey.core.auth-attempt.ttl-seconds} (or remaining time until
- * {@link AuthAttempt#getExpiresAt()}) plus a small slack, capped at 300 seconds — the maximum
- * accepted by {@link AuthAttemptWaitService#waitForResponse}.
+ * {@link AuthAttempt#getExpiresAt()}) plus a small slack, capped at the caller's maximum wait slice
+ * ({@code ezkey.http.request-budget-seconds} minus a margin, #784), so a request never outlives the
+ * proxy timeout.
  *
- * <p><b>Operator note:</b> If {@code ttl-seconds} is set above 300 (allowed up to 600 in core
- * configuration), the wait loop may return HTTP 408 while the attempt row is still valid in the
- * database. In that case, clients should retry or poll status by ID.
+ * <p><b>Slices:</b> when the remaining time exceeds the slice, the wait ends with HTTP 408 while
+ * the attempt row is still valid; the Admin UI then asks again until the attempt expires.
  *
  * <p><b>Project:</b> Ezkey - Open Source Cryptographic MFA Platform
  *
@@ -43,12 +43,9 @@ public final class AdminAuthAttemptWaitRequestFactory {
    */
   public static final int POLLING_SECONDS = 2;
 
-  /** Maximum wait duration accepted by {@link AuthAttemptWaitService} validation (seconds). */
-  public static final int TIMEOUT_MAX_SECONDS = 300;
-
   /**
    * Extra seconds added to TTL or remaining time so the wait loop does not stop just before DB
-   * expiry. Capped with {@link #TIMEOUT_MAX_SECONDS}.
+   * expiry. The result is capped by the caller's maximum wait slice.
    */
   public static final int TIMEOUT_SLACK_SECONDS = 15;
 
@@ -56,14 +53,15 @@ public final class AdminAuthAttemptWaitRequestFactory {
 
   /**
    * Wait request right after {@link org.ezkey.authattempt.service.AuthAttemptService#create}:
-   * {@code min(300, ttlSeconds + slack)}.
+   * {@code min(maxWaitSeconds, ttlSeconds + slack)}.
    *
    * @param ttlSeconds from {@link org.ezkey.authattempt.domain.AuthAttemptCreateResponse
-   *     #getTimeoutSeconds()} — null or non-positive falls back to {@link #TIMEOUT_MAX_SECONDS}
+   *     #getTimeoutSeconds()} — null or non-positive falls back to {@code maxWaitSeconds}
+   * @param maxWaitSeconds longest wait slice ({@code HttpRequestBudgetProperties#maxWaitSeconds()})
    */
-  public static AuthAttemptWaitRequest forNewAttempt(Integer ttlSeconds) {
-    int ttl = ttlSeconds != null && ttlSeconds > 0 ? ttlSeconds : TIMEOUT_MAX_SECONDS;
-    int timeout = Math.min(TIMEOUT_MAX_SECONDS, Math.max(1, ttl + TIMEOUT_SLACK_SECONDS));
+  public static AuthAttemptWaitRequest forNewAttempt(Integer ttlSeconds, int maxWaitSeconds) {
+    int ttl = ttlSeconds != null && ttlSeconds > 0 ? ttlSeconds : maxWaitSeconds;
+    int timeout = Math.min(maxWaitSeconds, Math.max(1, ttl + TIMEOUT_SLACK_SECONDS));
     if (timeout < POLLING_SECONDS) {
       timeout = POLLING_SECONDS;
     }
@@ -72,28 +70,33 @@ public final class AdminAuthAttemptWaitRequestFactory {
 
   /**
    * Wait request for {@code /passwordless-wait}: remaining time until {@link
-   * AuthAttempt#getExpiresAt()} plus slack, capped at {@link #TIMEOUT_MAX_SECONDS}.
+   * AuthAttempt#getExpiresAt()} plus slack, capped at {@code maxWaitSeconds}.
+   *
+   * @param authAttempt the loaded attempt
+   * @param maxWaitSeconds longest wait slice
    */
-  public static AuthAttemptWaitRequest forLoadedAttempt(AuthAttempt authAttempt) {
-    return forExpiresAt(authAttempt.getExpiresAt(), Clock.systemUTC());
+  public static AuthAttemptWaitRequest forLoadedAttempt(
+      AuthAttempt authAttempt, int maxWaitSeconds) {
+    return forExpiresAt(authAttempt.getExpiresAt(), Clock.systemUTC(), maxWaitSeconds);
   }
 
   /**
    * Wait request for an attempt that expires at {@code expiresAt}: remaining time on {@code clock}
-   * plus slack, capped at {@link #TIMEOUT_MAX_SECONDS}. The login decoy uses it with the same clock
-   * as its wait loop (#1586 A4).
+   * plus slack, capped at {@code maxWaitSeconds}. The login decoy uses it with the same clock as
+   * its wait loop (#1586 A4).
    *
-   * @param expiresAt attempt expiry; null falls back to {@link #TIMEOUT_MAX_SECONDS}
+   * @param expiresAt attempt expiry; null falls back to {@code maxWaitSeconds}
    * @param clock time source for the remaining duration
+   * @param maxWaitSeconds longest wait slice
    * @return the wait request
    */
-  public static AuthAttemptWaitRequest forExpiresAt(OffsetDateTime expiresAt, Clock clock) {
+  public static AuthAttemptWaitRequest forExpiresAt(
+      OffsetDateTime expiresAt, Clock clock, int maxWaitSeconds) {
     if (expiresAt == null) {
-      return new AuthAttemptWaitRequest(TIMEOUT_MAX_SECONDS, POLLING_SECONDS);
+      return new AuthAttemptWaitRequest(maxWaitSeconds, POLLING_SECONDS);
     }
     long remaining = Duration.between(OffsetDateTime.now(clock), expiresAt).getSeconds();
-    int timeout =
-        (int) Math.min(TIMEOUT_MAX_SECONDS, Math.max(1, remaining + TIMEOUT_SLACK_SECONDS));
+    int timeout = (int) Math.min(maxWaitSeconds, Math.max(1, remaining + TIMEOUT_SLACK_SECONDS));
     if (timeout < POLLING_SECONDS) {
       timeout = POLLING_SECONDS;
     }

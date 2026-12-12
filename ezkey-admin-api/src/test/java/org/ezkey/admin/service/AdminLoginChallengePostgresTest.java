@@ -143,6 +143,11 @@ class AdminLoginChallengePostgresTest {
     }
 
     @Bean
+    org.ezkey.config.HttpRequestBudgetProperties httpRequestBudgetProperties() {
+      return new org.ezkey.config.HttpRequestBudgetProperties();
+    }
+
+    @Bean
     EzkeyCoreProperties ezkeyCoreProperties() {
       return new EzkeyCoreProperties();
     }

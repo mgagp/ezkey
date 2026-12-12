@@ -35,6 +35,7 @@ import org.ezkey.authattempt.domain.AuthAttemptWaitRequest;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
 import org.ezkey.authattempt.service.AuthAttemptService;
 import org.ezkey.authattempt.service.WaitPacing;
+import org.ezkey.config.HttpRequestBudgetProperties;
 import org.ezkey.exception.auth.AuthAttemptPendingExistsException;
 import org.ezkey.util.Sleeper;
 import org.slf4j.Logger;
@@ -85,6 +86,7 @@ public class AdminLoginDecoy {
   private final AuthAttemptRepository authAttemptRepository;
   private final Clock clock;
   private final Sleeper sleeper;
+  private final HttpRequestBudgetProperties requestBudget;
   private final SecretKeySpec key;
   private final Map<Integer, OffsetDateTime> cancelledUntil = new ConcurrentHashMap<>();
   private final Map<String, List<Live>> liveByName = new ConcurrentHashMap<>();
@@ -98,13 +100,16 @@ public class AdminLoginDecoy {
    * @param clock time source shared with the wait loop
    * @param sleeper pause between polls
    * @param decoyKey key that seals the waiter secret, shared by the replicas
+   * @param requestBudget shared request budget, which caps each wait slice
    */
   public AdminLoginDecoy(
       AuthAttemptService authAttemptService,
       AuthAttemptRepository authAttemptRepository,
       Clock clock,
       Sleeper sleeper,
-      AdminLoginDecoyKey decoyKey) {
+      AdminLoginDecoyKey decoyKey,
+      HttpRequestBudgetProperties requestBudget) {
+    this.requestBudget = requestBudget;
     this.authAttemptService = authAttemptService;
     this.authAttemptRepository = authAttemptRepository;
     this.clock = clock;
@@ -224,7 +229,8 @@ public class AdminLoginDecoy {
         awaitLikeAttempt(
             authAttemptId,
             expiresAt,
-            AdminAuthAttemptWaitRequestFactory.forExpiresAt(expiresAt, clock)));
+            AdminAuthAttemptWaitRequestFactory.forExpiresAt(
+                expiresAt, clock, requestBudget.maxWaitSeconds())));
   }
 
   /**

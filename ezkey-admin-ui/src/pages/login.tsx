@@ -18,7 +18,10 @@ import { fetchApi, type FetchOptions } from '@/lib/api-client';
 import { getTranslatedApiError } from '@/lib/api-error-i18n';
 import { loginCooldownMessage } from '@/lib/login-cooldown-message';
 import { isLoginRateLimitError, loginRateLimitMessage } from '@/lib/login-rate-limit-message';
-import { mapPasswordlessWaitError } from '@/lib/map-passwordless-wait-error';
+import {
+  isPasswordlessWaitSliceTimeout,
+  mapPasswordlessWaitError,
+} from '@/lib/map-passwordless-wait-error';
 import { isBrowserSessionCookieBuild, type AuthSession } from '@/lib/auth';
 import { persistUsernamePref, readUsernamePref } from '@/lib/last-username-pref';
 import { LoginActivationSection } from '@/components/feature/login-activation-section';
@@ -31,6 +34,9 @@ import {
   passwordlessWait,
 } from '@/generated/admin-api/admin-authentication/admin-authentication';
 import type { AdminLoginResponseDto } from '@/generated/admin-api/model';
+
+/** A wait call that ends sooner than this is not a budget slice: do not renew it. */
+const MIN_WAIT_SLICE_MS = 5_000;
 
 type LoginState = 'idle' | 'submitting' | 'waiting' | 'rejected' | 'expired' | 'error';
 
@@ -148,14 +154,36 @@ export default function LoginPage() {
     const doWait = async () => {
       try {
         const waitOptions: FetchOptions = { signal: controller.signal, requireAuth: false };
-        const response = await passwordlessWait(
-          {
-            authAttemptId: waitingData.authAttemptId,
-            challengeCode: waitingData.challengeCode,
-            waiterSecret: waitingData.waiterSecret,
-          },
-          waitOptions,
-        );
+        // The server holds each call for at most one slice of the request budget (#784) and then
+        // answers 408; ask again until the attempt expires. A slice that ends at once is a real
+        // failure, not a renewal, so a faulty server cannot make the client loop.
+        const waitSlice = () =>
+          passwordlessWait(
+            {
+              authAttemptId: waitingData.authAttemptId,
+              challengeCode: waitingData.challengeCode,
+              waiterSecret: waitingData.waiterSecret,
+            },
+            waitOptions,
+          );
+        let response: Awaited<ReturnType<typeof waitSlice>>;
+        for (;;) {
+          const sliceStartedAt = Date.now();
+          try {
+            response = await waitSlice();
+            break;
+          } catch (sliceError) {
+            const renew =
+              isPasswordlessWaitSliceTimeout(sliceError) &&
+              !controller.signal.aborted &&
+              finalStatusRef.current === null &&
+              Date.now() - sliceStartedAt >= MIN_WAIT_SLICE_MS &&
+              Date.now() < new Date(waitingData.expiresAt).getTime();
+            if (!renew) {
+              throw sliceError;
+            }
+          }
+        }
         const data = response as unknown as AdminLoginResponseDto;
 
         // Ignore result if the countdown or cancel already set a final state

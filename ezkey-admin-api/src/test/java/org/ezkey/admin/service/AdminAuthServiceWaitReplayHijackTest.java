@@ -45,6 +45,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.PlatformTransactionManager;
 
@@ -71,6 +72,10 @@ class AdminAuthServiceWaitReplayHijackTest {
   @Mock private EntityManager entityManager;
 
   @Mock private PlatformTransactionManager transactionManager;
+
+  @Spy
+  private org.ezkey.config.HttpRequestBudgetProperties requestBudget =
+      new org.ezkey.config.HttpRequestBudgetProperties();
 
   @InjectMocks private AdminAuthService adminAuthService;
 

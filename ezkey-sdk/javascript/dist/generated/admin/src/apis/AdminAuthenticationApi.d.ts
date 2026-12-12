@@ -80,12 +80,12 @@ export declare class AdminAuthenticationApi extends runtime.BaseAPI {
      */
     passwordlessCancel(requestParameters: PasswordlessCancelRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void>;
     /**
-     * Second call of a passwordless sign-in. Blocks for up to the wait window aligned with auth attempt TTL (capped at 300s). Requires the challenge code returned by /login. Errors follow RFC 9457 Problem Details format.
+     * Second call of a passwordless sign-in. Blocks for up to the wait window aligned with auth attempt TTL (capped at the request-budget slice, 80 s by default; on 408 while the attempt is valid, call again). Requires the challenge code returned by /login. Errors follow RFC 9457 Problem Details format.
      * Wait for passwordless authentication device response
      */
     passwordlessWaitRaw(requestParameters: PasswordlessWaitRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<AdminLoginResponseDto>>;
     /**
-     * Second call of a passwordless sign-in. Blocks for up to the wait window aligned with auth attempt TTL (capped at 300s). Requires the challenge code returned by /login. Errors follow RFC 9457 Problem Details format.
+     * Second call of a passwordless sign-in. Blocks for up to the wait window aligned with auth attempt TTL (capped at the request-budget slice, 80 s by default; on 408 while the attempt is valid, call again). Requires the challenge code returned by /login. Errors follow RFC 9457 Problem Details format.
      * Wait for passwordless authentication device response
      */
     passwordlessWait(requestParameters: PasswordlessWaitRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<AdminLoginResponseDto>;

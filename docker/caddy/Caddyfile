@@ -43,6 +43,10 @@
 	import observability_deny
 	handle {
 		reverse_proxy admin-api:9080 {
+			# Request budget (#784): above ezkey.http.request-budget-seconds (docs/REQUEST_BUDGET.md).
+			transport http {
+				response_header_timeout 95s
+			}
 			header_up -CF-Connecting-IP
 			header_up -X-Real-IP
 			header_up X-Forwarded-For {remote_host}
@@ -56,6 +60,10 @@
 	import observability_deny
 	handle {
 		reverse_proxy auth-api:8080 {
+			# Request budget (#784): above ezkey.http.request-budget-seconds (docs/REQUEST_BUDGET.md).
+			transport http {
+				response_header_timeout 95s
+			}
 			header_up -CF-Connecting-IP
 			header_up -X-Real-IP
 			header_up X-Forwarded-For {remote_host}
@@ -69,6 +77,10 @@
 	import observability_deny
 	handle {
 		reverse_proxy integration-api:7080 {
+			# Request budget (#784): above ezkey.http.request-budget-seconds (docs/REQUEST_BUDGET.md).
+			transport http {
+				response_header_timeout 95s
+			}
 			header_up -CF-Connecting-IP
 			header_up -X-Real-IP
 			header_up X-Forwarded-For {remote_host}

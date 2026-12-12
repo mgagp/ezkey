@@ -81,7 +81,8 @@ class IntegrationApiAuthAttemptControllerTest {
             integrationRepository,
             auditEntityFkResolver,
             new ApiKeyRateLimitProperties(),
-            org.mockito.Mockito.mock(org.ezkey.authattempt.service.AuthAttemptCapAlert.class));
+            org.mockito.Mockito.mock(org.ezkey.authattempt.service.AuthAttemptCapAlert.class),
+            new org.ezkey.config.HttpRequestBudgetProperties());
   }
 
   @AfterEach
@@ -252,7 +253,8 @@ class IntegrationApiAuthAttemptControllerTest {
             integrationRepository,
             new AuditEntityFkResolver(integrationRepository, enrollmentRepository),
             properties,
-            org.mockito.Mockito.mock(org.ezkey.authattempt.service.AuthAttemptCapAlert.class));
+            org.mockito.Mockito.mock(org.ezkey.authattempt.service.AuthAttemptCapAlert.class),
+            new org.ezkey.config.HttpRequestBudgetProperties());
     setupApiKeyAuthentication(77);
     when(rateLimitService.canCreateAuthAttempt(any())).thenReturn(false);
     when(rateLimitService.canWaitAuthAttempt(any())).thenReturn(false);
@@ -278,6 +280,26 @@ class IntegrationApiAuthAttemptControllerTest {
     assertEquals("CANCEL_AUTH_ATTEMPT", cancelLimit.getOperation());
     assertEquals(9, cancelLimit.getLimit());
     assertEquals(6, cancelLimit.getWindowSizeMinutes());
+  }
+
+  @Test
+  @DisplayName("wait: a long requested timeout is capped at the request-budget slice (#784)")
+  void waitCapsTimeoutAtBudgetSlice() {
+    setupApiKeyAuthentication(77);
+    when(rateLimitService.canWaitAuthAttempt(any())).thenReturn(true);
+    HttpServletRequest request = new MockHttpServletRequest();
+
+    controller.waitForResponse(1, 300, 2, request);
+    controller.waitForResponse(1, 30, 2, request);
+
+    verify(authAttemptMapper)
+        .toAuthAttemptWaitRequest(
+            argThat(
+                (org.ezkey.authattempt.dto.AuthAttemptWaitRequestDto dto) -> dto.timeout() == 80));
+    verify(authAttemptMapper)
+        .toAuthAttemptWaitRequest(
+            argThat(
+                (org.ezkey.authattempt.dto.AuthAttemptWaitRequestDto dto) -> dto.timeout() == 30));
   }
 
   private void setupApiKeyAuthentication(Integer integrationId) {
