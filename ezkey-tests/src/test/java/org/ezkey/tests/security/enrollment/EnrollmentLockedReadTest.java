@@ -58,6 +58,35 @@ class EnrollmentLockedReadTest extends AbstractSecurityTest {
   @Test
   void verifyUsesCommittedNameAndVersionAfterWaitingForRowLock() throws Exception {
     Invitation invitation = createInvitation();
+    postAfterConcurrentRename(
+        invitation.id(), "/enrollments/verify", bindAndSignVerify(invitation), "BOUND", "VERIFIED");
+  }
+
+  @Test
+  void verifyRefusesInvitationExpiredWhileWaitingForRowLock() throws Exception {
+    Invitation invitation = createInvitation();
+    WriteOutcome outcome =
+        writeWhileRequestWaits(
+            invitation.id(),
+            "/enrollments/verify",
+            bindAndSignVerify(invitation),
+            "BOUND",
+            "expires_at = now() - interval '1 minute'");
+
+    assertThat(outcome.response().statusCode()).isEqualTo(400);
+    assertThat(outcome.response().jsonPath().getString("type"))
+        .isEqualTo("https://ezkey.io/problems/auth/enrollment-verify-failed");
+    assertThat(
+            database.executeQuerySingleValue(
+                """
+                SELECT enrollment_status || '|' || version || '|' || (expires_at < now())
+                FROM ezkey_enrollment WHERE enrollment_id = %d
+                """
+                    .formatted(invitation.id())))
+        .isEqualTo("BOUND|" + outcome.committedVersion() + "|true");
+  }
+
+  private Map<String, ?> bindAndSignVerify(Invitation invitation) {
     configureForAuthApi(dockerStackConfig);
     given()
         .contentType(ContentType.JSON)
@@ -71,16 +100,11 @@ class EnrollmentLockedReadTest extends AbstractSecurityTest {
         EnrollmentVerifyDevicePayload.build(
             invitation.token(), invitation.id(), invitation.challenge(), keys.publicKey());
     String signature = cryptoApiClient.signData(payload, keys.privateKey());
-    postAfterConcurrentRename(
-        invitation.id(),
-        "/enrollments/verify",
-        Map.of(
-            "enrollmentId", invitation.id(),
-            "challengeResponse", invitation.challenge(),
-            "devicePublicKey", keys.publicKey(),
-            "enrollmentProofTokenSigned", signature),
-        "BOUND",
-        "VERIFIED");
+    return Map.of(
+        "enrollmentId", invitation.id(),
+        "challengeResponse", invitation.challenge(),
+        "devicePublicKey", keys.publicKey(),
+        "enrollmentProofTokenSigned", signature);
   }
 
   private Invitation createInvitation() {
@@ -103,6 +127,25 @@ class EnrollmentLockedReadTest extends AbstractSecurityTest {
       int id, String route, Map<String, ?> body, String lockStatus, String finalStatus)
       throws Exception {
     String committedName = "After " + id;
+    WriteOutcome outcome =
+        writeWhileRequestWaits(
+            id, route, body, lockStatus, "enrollment_name = '" + committedName + "'");
+    Response response = outcome.response();
+    assertThat(response.statusCode()).isEqualTo(200);
+    assertThat(
+            database.executeQuerySingleValue(
+                """
+                SELECT enrollment_name || '|' || enrollment_status || '|' || version
+                FROM ezkey_enrollment WHERE enrollment_id = %d
+                """
+                    .formatted(id)))
+        .isEqualTo(committedName + "|" + finalStatus + "|" + (outcome.committedVersion() + 1));
+    return response.jsonPath().getString("enrollmentName");
+  }
+
+  private WriteOutcome writeWhileRequestWaits(
+      int id, String route, Map<String, ?> body, String lockStatus, String setClause)
+      throws Exception {
     Process writer = database.startPsqlSession();
     Response response;
     long committedVersion;
@@ -115,10 +158,10 @@ class EnrollmentLockedReadTest extends AbstractSecurityTest {
           SET idle_in_transaction_session_timeout = '15s';
           BEGIN;
           SELECT pg_backend_pid();
-          UPDATE ezkey_enrollment SET enrollment_name = '%s', version = version + 1
+          UPDATE ezkey_enrollment SET %s, version = version + 1
           WHERE enrollment_id = %d AND enrollment_status = '%s' RETURNING version;
           """
-              .formatted(committedName, id, lockStatus));
+              .formatted(setClause, id, lockStatus));
       commands.flush();
       int writerPid = Integer.parseInt(replies.readLine());
       committedVersion = Long.parseLong(replies.readLine());
@@ -136,16 +179,7 @@ class EnrollmentLockedReadTest extends AbstractSecurityTest {
       writer.destroyForcibly();
     }
 
-    assertThat(response.statusCode()).isEqualTo(200);
-    assertThat(
-            database.executeQuerySingleValue(
-                """
-                SELECT enrollment_name || '|' || enrollment_status || '|' || version
-                FROM ezkey_enrollment WHERE enrollment_id = %d
-                """
-                    .formatted(id)))
-        .isEqualTo(committedName + "|" + finalStatus + "|" + (committedVersion + 1));
-    return response.jsonPath().getString("enrollmentName");
+    return new WriteOutcome(response, committedVersion);
   }
 
   private void awaitAuthApiRowLock(int writerPid) throws InterruptedException {
@@ -168,4 +202,6 @@ class EnrollmentLockedReadTest extends AbstractSecurityTest {
   }
 
   private record Invitation(int id, String token, int challenge) {}
+
+  private record WriteOutcome(Response response, long committedVersion) {}
 }

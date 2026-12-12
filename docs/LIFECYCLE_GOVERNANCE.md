@@ -100,9 +100,10 @@ Bind and verify refresh the managed enrollment after taking `FOR NO KEY UPDATE` 
 request's persistence context cannot supply stale fields (#1793). The SQL status predicates
 protect eligibility for the transition and the refreshed row supplies the proof and expiry
 checks. Verify keeps the proof values it already checked before it refreshes. A failure to
-lock or refresh aborts the transition. A changed proof or newly expired invitation is refused
-without starting a second write transaction while the enrollment lock is held.
-
+lock or refresh aborts the transition. A proof change or an expiry detected under the lock
+fails closed and leaves the enrollment untouched by the request. The refusal
+does not persist EXPIRED or emit ENROLLMENT_EXPIRED. The Auth API still audits the refusal
+after the enrollment transaction ends.
 
 ### 2.2 Reversible vs. Irreversible Actions
 
