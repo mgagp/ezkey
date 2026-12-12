@@ -134,7 +134,7 @@
           {
             "name": "timeout",
             "in": "query",
-            "description": "Maximum wait duration in seconds",
+            "description": "Maximum wait duration in seconds (1 to 300). The wait is capped at the request budget minus a margin (default 80 s, ezkey.http.request-budget-seconds): on timeoutReached=true with the status still pending, call again.",
             "required": false,
             "schema": {
               "type": "string",
