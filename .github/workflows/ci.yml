@@ -188,7 +188,6 @@ jobs:
               - 'docker/docker-compose.connector-smtp.yml'
               - 'scripts/ci-connector-scenarios.sh'
               - 'scripts/ci-seed-docker-maven-cache.sh'
-              - 'scripts/ci-warm-docker-maven-repo.sh'
 
       # Manual and nightly runs must exercise every suite; path filters alone would
       # skip all and leave ci-gate green with nothing checked.
@@ -569,32 +568,31 @@ jobs:
       # is seeded from a runner repository. That repository must hold what the image build resolves,
       # not only what `backend` used: `dependency:go-offline` also fetches the plugins declared in
       # pluginManagement, and `clean package` needs the clean plugin (#1820).
-      # This job therefore owns its cache, under an exact key (hash of the POMs):
+      # This job therefore owns its cache, under an exact key (hash of the POMs, the Dockerfile that
+      # holds the module list and Maven image, and the warm script):
       #   1. restore the exact key; else the newest `docker-maven-` cache; else the backend's
       #      setup-java cache (a start, so the warm step has little left to download);
-      #   2. ci-warm-docker-maven-repo.sh resolves the image build's set once, sequentially, and
-      #      fails here, loudly, if Central refuses, instead of inside five parallel image builds;
+      #   2. ci-warm-docker-maven-repo.sh resolves the image build's set once, sequentially, with the
+      #      Dockerfile's own Maven image, and fails here, loudly, if Central refuses, instead of
+      #      inside five parallel image builds;
       #   3. only a complete set (warm step green) is saved, so a failed run never freezes a partial
       #      cache under the exact key.
       # `path` must be the exact string setup-java uses (os.homedir() + /.m2/repository), as it is
       # part of the cache version: a different spelling finds nothing, not even by prefix (#1475).
-      - name: Set up JDK 25
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          java-version: '25'
-          distribution: 'temurin'
-
       - name: Restore the image-build Maven repository
         id: maven-restore
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: /home/runner/.m2/repository
-          key: docker-maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          key: docker-maven-${{ runner.os }}-${{ hashFiles('**/pom.xml', 'docker/Dockerfile', 'scripts/ci-warm-docker-maven-repo.sh') }}
           restore-keys: |
             docker-maven-${{ runner.os }}-
             setup-java-${{ runner.os }}-x64-maven-
 
       - name: Resolve the image build's Maven set (fails loudly on a Central refusal)
+        env:
+          # The offline completeness proof recompiles ten modules: only on a cache miss.
+          WARM_PROVE_OFFLINE: ${{ steps.maven-restore.outputs.cache-hit != 'true' }}
         run: bash scripts/ci-warm-docker-maven-repo.sh
 
       - name: Save the image-build Maven repository (exact key, complete set only)
@@ -602,7 +600,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: /home/runner/.m2/repository
-          key: docker-maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          key: docker-maven-${{ runner.os }}-${{ hashFiles('**/pom.xml', 'docker/Dockerfile', 'scripts/ci-warm-docker-maven-repo.sh') }}
 
       - name: Seed the Docker Maven cache
         run: bash scripts/ci-seed-docker-maven-cache.sh

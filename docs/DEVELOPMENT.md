@@ -509,14 +509,19 @@ seed was restored from an older fallback key and did not hold them; the image bu
 Central, got HTTP 429, and its tolerant `go-offline` (`|| true`) hid the first failure until `clean
 package` failed inside a parallel image build. `ha-smoke` now owns its cache:
 
-- the cache key is `docker-maven-<os>-<hash of the POMs>`, restored exact, else the newest
-  `docker-maven-` cache, else the backend's setup-java cache (a start);
+- the cache key is `docker-maven-<os>-<hash of the POMs, `docker/Dockerfile` and the warm script>`,
+  restored exact, else the newest `docker-maven-` cache, else the backend's setup-java cache (a start).
+  The Dockerfile is in the key because it holds the module list and the Maven image; the fallback
+  prefix is never pruned, so the cache grows with each POM change until GitHub evicts it;
 - `scripts/ci-warm-docker-maven-repo.sh` runs on the runner, once and sequentially, the same
-  `dependency:go-offline` the Dockerfile runs (the `-pl` list is read from the Dockerfile) and then an
-  offline `clean package`, which proves the set is complete. It fails loudly in this one place;
+  `dependency:go-offline` the Dockerfile runs, with the Dockerfile's own Maven image (the `-pl` list is
+  read from the Dockerfile, and the script fails if its go-offline and package steps disagree). On a
+  cache miss it then runs an offline `clean package`, without our `org/ezkey` artifacts, which proves
+  the set is complete. It fails loudly in this one place;
 - the repository is saved under the exact key only after that step is green and only on an exact
   miss, so a failed run never freezes a partial cache. A POM change costs one cold resolution; the
-  next runs restore the exact key and make no request to Central for the image builds.
+  next runs restore the exact key, and the image builds should make no request to Central (to be
+  confirmed on measured runs, see #1820).
 
 `ha-smoke` restores `actions/cache` with the exact path string setup-java uses
 (`/home/runner/.m2/repository`), because the cache version is a hash of that string. And setup-java keeps

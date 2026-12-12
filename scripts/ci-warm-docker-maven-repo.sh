@@ -10,30 +10,74 @@
 # a shared GitHub runner IP that Central throttles (HTTP 429, #1475, #1819). The Dockerfile tolerates a
 # failing go-offline (`|| true`), which hides the first failure and lets `clean package` fail later.
 #
-# This script runs that exact go-offline once, sequentially, on the runner, and fails loudly if it
-# cannot. The caller caches the result under an exact key (hash of the POMs), so the downloads happen
-# once per POM change, not once per run and per image.
+# This script runs that exact go-offline once, sequentially, and fails loudly if it cannot. The caller
+# caches the result under an exact key, so the downloads happen once per POM / Dockerfile change, not
+# once per run and per image.
 #
-# The module list is read from docker/Dockerfile (the go-offline step), so there is one owner.
+# - Same Maven as the image: it runs in the Dockerfile's `AS build` image (not the runner's Maven,
+#   whose core can resolve different plugin transitives), as the runner user so file ownership
+#   stays usable by the cache step.
+# - The module list is read from docker/Dockerfile (go-offline and package steps, which must agree),
+#   so there is one owner.
+# - Our own org/ezkey artifacts are removed from the repository first: the image build compiles them
+#   in its reactor and the seed strips them, so the offline proof must not lean on them.
+# - The offline `clean package` proof (the set is complete) runs only when WARM_PROVE_OFFLINE=true,
+#   i.e. on a cache miss; on an exact hit nothing new was resolved and it would only recompile.
 #
-# Usage (repo root): bash scripts/ci-warm-docker-maven-repo.sh
+# Usage (repo root): WARM_PROVE_OFFLINE=true bash scripts/ci-warm-docker-maven-repo.sh [repository-dir]
+#   repository-dir defaults to ~/.m2/repository
 #
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "${ROOT}"
+REPO_DIR="${1:-${HOME}/.m2/repository}"
+DOCKERFILE=docker/Dockerfile
 
-MODULES="$(awk '/dependency:go-offline/ { f = 1 } f && /-pl / { for (i = 1; i <= NF; i++) if ($i == "-pl") { print $(i + 1); exit } }' docker/Dockerfile)"
-if [[ -z "${MODULES}" ]]; then
-  echo "::error::Could not read the -pl module list of the go-offline step in docker/Dockerfile." >&2
+# Value of the -pl option on the RUN step whose command line matches $1 (the option is on a
+# continuation line after the goal).
+modules_of() {
+  awk -v goal="$1" '
+    index($0, goal) { f = 1 }
+    f { for (i = 1; i <= NF; i++) if ($i == "-pl") { print $(i + 1); exit } }
+  ' "${DOCKERFILE}"
+}
+
+OFFLINE_MODULES="$(modules_of 'dependency:go-offline')"
+PACKAGE_MODULES="$(modules_of 'clean package')"
+if [[ -z "${OFFLINE_MODULES}" || -z "${PACKAGE_MODULES}" ]]; then
+  echo "::error::Could not read the -pl module list of the go-offline / package steps in ${DOCKERFILE}." >&2
+  exit 1
+fi
+if [[ "${OFFLINE_MODULES}" != "${PACKAGE_MODULES}" ]]; then
+  echo "::error::The go-offline and package steps of ${DOCKERFILE} use different -pl lists; the warm step would not prove the build's set." >&2
   exit 1
 fi
 
-echo "==> Resolving the image build's Maven set on the runner (modules: ${MODULES})"
-mvn -B -ntp dependency:go-offline -Pno-checkstyle -pl "${MODULES}" -am
+BASE_IMAGE="$(awk '/^FROM .* AS build$/ { print $2; exit }' "${DOCKERFILE}")"
+if [[ -z "${BASE_IMAGE}" ]]; then
+  echo "::error::Could not find the 'AS build' stage in ${DOCKERFILE}." >&2
+  exit 1
+fi
 
-# The Dockerfile's `clean package` must find everything offline: this is the proof that the set
-# is complete (it would otherwise fail later, inside a parallel image build, on a 429).
-echo "==> Offline check: clean package must resolve from the repository alone"
-mvn -B -ntp -o clean package -DskipTests -Pno-checkstyle -pl "${MODULES}" -am
-echo "==> Maven set complete: $(du -sh "${HOME}/.m2/repository" | cut -f1)"
+mkdir -p "${REPO_DIR}"
+rm -rf "${REPO_DIR}/org/ezkey"
+
+# Maven of the image, runner user, repository mounted at /m2. Maven writes target/ into the checkout.
+mvn_in_image() {
+  docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+    -v "${ROOT}:/src" -v "${REPO_DIR}:/m2" -w /src "${BASE_IMAGE}" \
+    mvn -B -ntp -Dmaven.repo.local=/m2 "$@"
+}
+
+echo "==> Resolving the image build's Maven set with ${BASE_IMAGE##*/} (modules: ${OFFLINE_MODULES})"
+mvn_in_image dependency:go-offline -Pno-checkstyle -pl "${OFFLINE_MODULES}" -am
+
+if [[ "${WARM_PROVE_OFFLINE:-false}" == "true" ]]; then
+  # Proof that the set is complete: the Dockerfile's `clean package` must find everything offline
+  # (it would otherwise fail later, inside a parallel image build, on a 429).
+  echo "==> Offline check: clean package must resolve from the repository alone"
+  mvn_in_image -o clean package -DskipTests -Pno-checkstyle -pl "${PACKAGE_MODULES}" -am
+  rm -rf "${REPO_DIR}/org/ezkey"
+fi
+echo "==> Maven set ready: $(du -sh "${REPO_DIR}" | cut -f1)"
