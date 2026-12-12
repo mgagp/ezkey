@@ -19,6 +19,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.persistence.EntityManager;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import org.ezkey.enrollment.domain.EnrollmentStatus;
@@ -63,6 +64,8 @@ class EnrollmentVerifyServiceTest {
   @Mock private EntityEligibilityService eligibilityService;
 
   @Mock private EnrollmentTxHelper enrollmentTxHelper;
+
+  @Mock private EntityManager entityManager;
 
   @InjectMocks private EnrollmentVerifyService enrollmentVerifyService;
 

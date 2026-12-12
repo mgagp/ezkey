@@ -10,8 +10,10 @@
 
 package org.ezkey.enrollment.service;
 
+import jakarta.persistence.EntityManager;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import org.ezkey.enrollment.domain.EnrollmentBindRequest;
 import org.ezkey.enrollment.domain.EnrollmentBindResponse;
@@ -72,6 +74,7 @@ public class EnrollmentBindService {
   private static final Logger logger = LoggerFactory.getLogger(EnrollmentBindService.class);
 
   private final EnrollmentRepository enrollmentRepository;
+  private final EntityManager entityManager;
   private final IntegrationRepository integrationRepository;
   private final EzkeyAdminRepository ezkeyAdminRepository;
   private final EntityEligibilityService eligibilityService;
@@ -82,6 +85,7 @@ public class EnrollmentBindService {
    * Constructs the bind service with required dependencies.
    *
    * @param enrollmentRepository the JPA repository for enrollment operations
+   * @param entityManager the persistence context used to refresh the locked enrollment
    * @param integrationRepository the JPA repository for integration operations
    * @param ezkeyAdminRepository the JPA repository for admin lookup (admin MFA enrollments)
    * @param eligibilityService centralized eligibility checks for admin-linked enrollments
@@ -92,12 +96,14 @@ public class EnrollmentBindService {
    */
   public EnrollmentBindService(
       EnrollmentRepository enrollmentRepository,
+      EntityManager entityManager,
       IntegrationRepository integrationRepository,
       EzkeyAdminRepository ezkeyAdminRepository,
       EntityEligibilityService eligibilityService,
       EnrollmentTxHelper enrollmentTxHelper,
       SignatureService signatureService) {
     this.enrollmentRepository = enrollmentRepository;
+    this.entityManager = entityManager;
     this.integrationRepository = integrationRepository;
     this.ezkeyAdminRepository = ezkeyAdminRepository;
     this.eligibilityService = eligibilityService;
@@ -288,8 +294,11 @@ public class EnrollmentBindService {
       throw new EnrollmentNotAvailableAfterLockException("Enrollment not found or already bound");
     }
 
+    // The native lock query can return the managed instance already loaded above.
+    entityManager.refresh(enrollment);
+
     // Additional validation: ensure the proof token still matches after lock
-    if (!enrollment.getEnrollmentProofToken().equals(enrollmentProofToken)) {
+    if (!Objects.equals(enrollment.getEnrollmentProofToken(), enrollmentProofToken)) {
       logger.warn(
           "Validation failed: Proof token mismatch after lock acquisition for ID: {}",
           enrollmentId);
@@ -304,6 +313,10 @@ public class EnrollmentBindService {
           enrollment.getEnrollmentId(),
           enrollment.getStatus());
       throw new EnrollmentAlreadyBoundException("Enrollment already bound by a device");
+    }
+
+    if (enrollment.isExpired(OffsetDateTime.now())) {
+      throw new EnrollmentInvitationExpiredException("Enrollment invitation has expired");
     }
 
     logger.debug("Post-lock status validation passed: Status is CREATED");

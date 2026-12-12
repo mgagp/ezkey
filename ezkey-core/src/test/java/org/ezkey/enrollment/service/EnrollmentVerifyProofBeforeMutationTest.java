@@ -16,10 +16,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.persistence.EntityManager;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -62,6 +64,7 @@ class EnrollmentVerifyProofBeforeMutationTest {
   private static final String PROOF_TOKEN = "stored-proof-token";
 
   @Mock private EnrollmentRepository enrollmentRepository;
+  @Mock private EntityManager entityManager;
   @Mock private EzkeyAdminRepository ezkeyAdminRepository;
   @Mock private EnrollmentTxHelper enrollmentTxHelper;
 
@@ -76,6 +79,7 @@ class EnrollmentVerifyProofBeforeMutationTest {
     verifyService =
         new EnrollmentVerifyService(
             enrollmentRepository,
+            entityManager,
             ezkeyAdminRepository,
             new EntityEligibilityService(),
             signatureService,
@@ -235,6 +239,36 @@ class EnrollmentVerifyProofBeforeMutationTest {
             verifyService.verify(request(wrongChallenge, deviceKeys.base64PublicKey(), signature)));
 
     verify(enrollmentTxHelper).markInvalidAndClear(ENROLLMENT_ID);
+  }
+
+  @Test
+  @DisplayName("a refreshed proof challenge refuses verification without altering the enrollment")
+  void refreshedChallengeDoesNotReplaceTheProofSnapshot() {
+    Enrollment enrollment = pending(EnrollmentStatus.BOUND);
+    when(enrollmentRepository.findById(ENROLLMENT_ID)).thenReturn(Optional.of(enrollment));
+    when(ezkeyAdminRepository.findByEnrollmentId(ENROLLMENT_ID)).thenReturn(Optional.empty());
+    when(enrollmentRepository.findAndLockBoundById(ENROLLMENT_ID))
+        .thenReturn(Optional.of(enrollment));
+    doAnswer(
+            _ -> {
+              enrollment.setEnrollmentChallenge(CHALLENGE + 1);
+              return null;
+            })
+        .when(entityManager)
+        .refresh(enrollment);
+
+    String payload =
+        EnrollmentSignaturePayload.buildVerifyDevicePayload(
+            PROOF_TOKEN, ENROLLMENT_ID, CHALLENGE, deviceKeys.base64PublicKey());
+    String signature = signatureService.signEcdsaSha256(payload, deviceKeys.base64PrivateKey());
+
+    assertThrows(
+        EnrollmentVerifyStateConflictException.class,
+        () -> verifyService.verify(request(CHALLENGE, deviceKeys.base64PublicKey(), signature)));
+
+    assertEquals(EnrollmentStatus.BOUND, enrollment.getStatus());
+    verify(enrollmentTxHelper, never()).markInvalidAndClear(any());
+    verify(enrollmentRepository, never()).saveAndFlush(any());
   }
 
   private Enrollment pending(EnrollmentStatus status) {

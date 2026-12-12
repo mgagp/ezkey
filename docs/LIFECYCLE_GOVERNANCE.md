@@ -94,6 +94,16 @@ flowchart LR
 
 If any check fails, the operation is blocked. The Admin UI surfaces this as a warning when an entity looks locally healthy but is not operational due to its parent chain.
 
+#### Enrollment reads under native row locks
+
+Bind and verify refresh the managed enrollment after taking `FOR NO KEY UPDATE` so the
+request's persistence context cannot supply stale fields (#1793). The SQL status predicates
+protect eligibility for the transition and the refreshed row supplies the proof and expiry
+checks. Verify keeps the proof values it already checked before it refreshes. A failure to
+lock or refresh aborts the transition. A changed proof or newly expired invitation is refused
+without starting a second write transaction while the enrollment lock is held.
+
+
 ### 2.2 Reversible vs. Irreversible Actions
 
 Ezkey draws a clear line between actions you can undo and actions you cannot. This distinction is the operator's most important decision framework.

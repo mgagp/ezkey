@@ -12,12 +12,14 @@ package org.ezkey.enrollment.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import jakarta.persistence.EntityManager;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import org.ezkey.enrollment.domain.EnrollmentStatus;
@@ -64,6 +66,7 @@ class EnrollmentVerifyServiceChallengeLoggingTest {
     verifyService =
         new EnrollmentVerifyService(
             enrollmentRepository,
+            mock(EntityManager.class),
             ezkeyAdminRepository,
             eligibilityService,
             signatureService,

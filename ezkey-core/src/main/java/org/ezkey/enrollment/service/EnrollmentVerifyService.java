@@ -10,8 +10,10 @@
 
 package org.ezkey.enrollment.service;
 
+import jakarta.persistence.EntityManager;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Objects;
 import org.ezkey.enrollment.domain.EnrollmentStatus;
 import org.ezkey.enrollment.domain.EnrollmentVerifyRequest;
 import org.ezkey.enrollment.domain.EnrollmentVerifyResponse;
@@ -78,6 +80,7 @@ public class EnrollmentVerifyService {
   private static final String PRE_PROOF_REFUSAL = "Enrollment verification failed";
 
   private final EnrollmentRepository enrollmentRepository;
+  private final EntityManager entityManager;
   private final EzkeyAdminRepository ezkeyAdminRepository;
   private final EntityEligibilityService eligibilityService;
   private final SignatureService signatureService;
@@ -87,6 +90,7 @@ public class EnrollmentVerifyService {
    * Constructs the verify service with required dependencies.
    *
    * @param enrollmentRepository the JPA repository for enrollment operations
+   * @param entityManager the persistence context used to refresh the locked enrollment
    * @param ezkeyAdminRepository the admin repository for admin-linked enrollment checks
    * @param eligibilityService centralized eligibility checks for admin-linked enrollments
    * @param signatureService the signature service for cryptographic operations
@@ -95,11 +99,13 @@ public class EnrollmentVerifyService {
    */
   public EnrollmentVerifyService(
       EnrollmentRepository enrollmentRepository,
+      EntityManager entityManager,
       EzkeyAdminRepository ezkeyAdminRepository,
       EntityEligibilityService eligibilityService,
       SignatureService signatureService,
       EnrollmentTxHelper enrollmentTxHelper) {
     this.enrollmentRepository = enrollmentRepository;
+    this.entityManager = entityManager;
     this.ezkeyAdminRepository = ezkeyAdminRepository;
     this.eligibilityService = eligibilityService;
     this.signatureService = signatureService;
@@ -132,6 +138,9 @@ public class EnrollmentVerifyService {
 
     // Step 1: Read-only. Non-BOUND and unknown ids do not mutate (#1024).
     Enrollment enrollment = validateEnrollmentState(request);
+    // Refresh updates the managed instance in place. Keep the values used to validate the proof.
+    String proofToken = enrollment.getEnrollmentProofToken();
+    Integer challenge = enrollment.getEnrollmentChallenge();
 
     // Step 2: Proof of the stored proof token. Failure does not mutate.
     validateSignature(request, enrollment);
@@ -147,7 +156,8 @@ public class EnrollmentVerifyService {
     validateChallengeResponse(request, enrollment);
 
     // Step 5: Acquire lock and final validation
-    Enrollment lockedEnrollment = acquireLockAndValidate(request, enrollment);
+    Enrollment lockedEnrollment =
+        acquireLockAndValidate(request.getEnrollmentId(), proofToken, challenge);
 
     // Step 6: Validate uniqueness - check for existing VERIFIED enrollment
     validateUniqueness(lockedEnrollment);
@@ -365,24 +375,28 @@ public class EnrollmentVerifyService {
    * <p>This method implements the read-once guarantee by atomically locking and validating the
    * enrollment state.
    *
-   * @param request the verify request
-   * @param snapshot the enrollment snapshot from pre-checks
+   * @param enrollmentId the enrollment checked before locking
+   * @param proofToken the token used to validate the signature
+   * @param challenge the challenge checked before locking
    * @return the locked enrollment
    * @throws EnrollmentVerifyStateConflictException if enrollment is not found or in invalid state
    */
-  private Enrollment acquireLockAndValidate(EnrollmentVerifyRequest request, Enrollment snapshot) {
-    logger.debug("Step 5: Acquiring lock for enrollment ID: {}", request.getEnrollmentId());
+  private Enrollment acquireLockAndValidate(
+      Integer enrollmentId, String proofToken, Integer challenge) {
+    logger.debug("Step 5: Acquiring lock for enrollment ID: {}", enrollmentId);
 
-    Enrollment enrollment =
-        enrollmentRepository.findAndLockBoundById(request.getEnrollmentId()).orElse(null);
+    Enrollment enrollment = enrollmentRepository.findAndLockBoundById(enrollmentId).orElse(null);
 
     if (enrollment == null) {
       logger.warn(
           "Validation failed: Enrollment not found or already verified after lock acquisition for"
               + " ID: {}",
-          request.getEnrollmentId());
+          enrollmentId);
       throw new EnrollmentVerifyStateConflictException("Enrollment already verified");
     }
+
+    // The native lock query can return the managed instance already loaded above.
+    entityManager.refresh(enrollment);
 
     logger.debug("Lock acquired successfully for enrollment ID: {}", enrollment.getEnrollmentId());
 
@@ -392,7 +406,6 @@ public class EnrollmentVerifyService {
           "Validation failed: Enrollment not in BOUND state after lock - ID: {}, Status: {}",
           enrollment.getEnrollmentId(),
           enrollment.getStatus());
-      enrollmentTxHelper.markInvalidAndClear(request.getEnrollmentId());
       throw new EnrollmentVerifyStateConflictException(message);
     }
 
@@ -401,18 +414,20 @@ public class EnrollmentVerifyService {
     // Guard against state changes between snapshot and lock
     logger.debug(
         "Step 6: Validating state consistency between snapshot and locked enrollment for ID: {}",
-        request.getEnrollmentId());
-    if (!snapshot.getEnrollmentProofToken().equals(enrollment.getEnrollmentProofToken())
-        || !snapshot.getEnrollmentChallenge().equals(enrollment.getEnrollmentChallenge())) {
+        enrollmentId);
+    if (!Objects.equals(proofToken, enrollment.getEnrollmentProofToken())
+        || !Objects.equals(challenge, enrollment.getEnrollmentChallenge())) {
       logger.warn(
           "Validation failed: Enrollment state changed between snapshot and lock - ID: {}",
-          request.getEnrollmentId());
-      enrollmentTxHelper.markInvalidAndClear(request.getEnrollmentId());
+          enrollmentId);
       throw new EnrollmentVerifyStateConflictException("Enrollment state changed");
     }
 
-    logger.debug(
-        "State consistency validation passed for enrollment ID: {}", request.getEnrollmentId());
+    if (enrollment.isExpired(OffsetDateTime.now())) {
+      throw new EnrollmentVerifyFailedException("Enrollment invitation has expired");
+    }
+
+    logger.debug("State consistency validation passed for enrollment ID: {}", enrollmentId);
     return enrollment;
   }
 
