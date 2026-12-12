@@ -61,7 +61,12 @@ Admin API logs a startup warning because the reference proxy value no longer cov
 
 ## Proof
 
-`#793` (proxy harness above 100 s) is the check that a request beyond the budget gets the proxy's 504
-and not Cloudflare's 524. Unit coverage: `AdminAuthAttemptWaitRequestFactoryTest`,
+`./scripts/ops/check-request-budget-proxy.sh` (#793, about one minute, Docker + python3) proves the
+ordering without Cloudflare, at 1/5 scale (slice 16 < proxy 19 < emulated edge cut 20): a slice-length wait
+answers 200 through the pinned Caddy image, a stuck upstream is cut with **504 before the edge cut** (not
+Cloudflare's 524), and a negative control with the proxy timeout above the cut shows the harness fails when
+the ordering breaks. It also checks that the three Caddyfiles still carry `response_header_timeout 95s`.
+It is an elective check, not a CI job: run it when you change a proxy timeout or the budget default. The
+stub upstream stands for an API; the real slice length is covered by the tests below. Unit coverage: `AdminAuthAttemptWaitRequestFactoryTest`,
 `AdminAuthServiceLoginAntiEnumerationTest` (real and decoy waits end at the same slice),
 `IntegrationApiAuthAttemptControllerTest` (cap), `login-wait-slices.test.tsx` (the UI renews a slice).
