@@ -496,19 +496,41 @@ the images, whose Maven step starts from an empty BuildKit cache and would downl
 Maven Central. Central sometimes throttles GitHub runner IPs with HTTP 429: on 2026-11-23 the
 first request (the Spring Boot BOM) failed `ha-smoke` on a nightly `main` run and twice on #1458.
 Both jobs therefore run `scripts/ci-seed-docker-maven-cache.sh` first. It copies `~/.m2/repository`
-(restored by `actions/setup-java` in `connectors`; restore-only `actions/cache` in `ha-smoke`, so that
-job never writes the cache) into the BuildKit cache `id=maven-cache`, without our own `org/ezkey`
-artifacts. Fail-open: with nothing restored, the build downloads as before. Never pass `--no-cache` to
+(restored by `actions/setup-java` in `connectors`; by the `ha-smoke` cache below) into the BuildKit
+cache `id=maven-cache`, without our own `org/ezkey` artifacts. Fail-open: with nothing restored, the
+build downloads as before. Never pass `--no-cache` to
 these builds: it also discards BuildKit cache mounts.
 
-Two rules keep that cache useful (#1475). `ha-smoke` restores by `restore-keys` prefix with the exact
-path string setup-java uses (`/home/runner/.m2/repository`), because the cache version is a hash of
-that string and the expression `hashFiles()` does not reproduce setup-java's key. And setup-java keeps
+**One owner for the `ha-smoke` Maven set (#1820).** A seed built from the `backend` job's repository
+was not enough: that job never resolves everything the image build does. Since `maven-dependency-plugin`
+3.11.0, `go-offline` also fetches the plugins declared only in `pluginManagement` (clean, deploy, site,
+spotbugs, pmd, rewrite), and `clean package` needs the clean plugin. On 2026-12-11 (run 48886745935) the
+seed was restored from an older fallback key and did not hold them; the image build fetched them from
+Central, got HTTP 429, and its tolerant `go-offline` (`|| true`) hid the first failure until `clean
+package` failed inside a parallel image build. `ha-smoke` now owns its cache:
+
+- the cache key is `docker-maven-<os>-<hash of the POMs, `docker/Dockerfile` and the warm script>`,
+  restored exact, else the newest `docker-maven-` cache, else the backend's setup-java cache (a start).
+  The Dockerfile is in the key because it holds the module list and the Maven image; the fallback
+  prefix is never pruned, so the cache grows with each POM change until GitHub evicts it;
+- `scripts/ci-warm-docker-maven-repo.sh` runs on the runner, once and sequentially, the same
+  `dependency:go-offline` the Dockerfile runs, with the Dockerfile's own Maven image (the `-pl` list is
+  read from the Dockerfile, and the script fails if its go-offline and package steps disagree). On a
+  cache miss it then runs an offline `clean package`, without our `org/ezkey` artifacts, which proves
+  the set is complete. It fails loudly in this one place;
+- the repository is saved under the exact key only after that step is green and only on an exact
+  miss, so a failed run never freezes a partial cache. A POM change costs one cold resolution; the
+  next runs restore the exact key, and the image builds should make no request to Central (to be
+  confirmed on measured runs, see #1820).
+
+`ha-smoke` restores `actions/cache` with the exact path string setup-java uses
+(`/home/runner/.m2/repository`), because the cache version is a hash of that string. And setup-java keeps
 the **first** cache saved for a key: `maven-dependency-submission.yml`, which only resolves the graph,
 has its own key, otherwise its 42 MB repository wins on `main` and every PR restores almost nothing.
 Measured on #1475: 730 MB restored, 288 MB seeded; the image's `clean package` step then made 4
-requests to Central. The `dependency:go-offline` step before it still fetches plugins the runner never
-used (about 1,200 files), but it is tolerant (`|| true`), so a 429 there does not stop the build.
+requests to Central. The Dockerfile's `go-offline` stays tolerant (`|| true`, #939) for local and cloud
+builds; CI no longer depends on it. `connectors` still seeds from its own setup-java cache (a different
+module set); apply the same warm step there if it shows the same failure.
 Since `maven-dependency-plugin` 3.11.0, `go-offline` also resolves plugins declared only in
 `pluginManagement`, so Checkstyle's unpublished `org.ezkey:checkstyle-config` must resolve: the reactor
 image skips it as a reactor artifact, and the connector images (one module built alone with `-f`) install
