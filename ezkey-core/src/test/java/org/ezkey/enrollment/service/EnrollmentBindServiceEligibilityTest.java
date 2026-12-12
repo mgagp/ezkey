@@ -13,10 +13,12 @@ package org.ezkey.enrollment.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.persistence.EntityManager;
 import java.time.OffsetDateTime;
 import java.util.Collections;
 import java.util.Optional;
@@ -61,6 +63,7 @@ class EnrollmentBindServiceEligibilityTest {
     enrollmentBindService =
         new EnrollmentBindService(
             enrollmentRepository,
+            mock(EntityManager.class),
             integrationRepository,
             ezkeyAdminRepository,
             eligibilityService,

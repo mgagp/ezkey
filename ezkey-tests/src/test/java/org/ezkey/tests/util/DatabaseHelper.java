@@ -81,6 +81,30 @@ public class DatabaseHelper {
   }
 
   /**
+   * Starts an interactive PostgreSQL session for a test that owns a transaction.
+   *
+   * @return the running psql process, which the caller must close
+   * @throws java.io.IOException if psql could not be started
+   */
+  public Process startPsqlSession() throws java.io.IOException {
+    return new ProcessBuilder(
+            "docker",
+            "exec",
+            "-i",
+            detectPostgresContainer(),
+            "psql",
+            "-XAtq",
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-U",
+            USER,
+            "-d",
+            DATABASE)
+        .redirectErrorStream(true)
+        .start();
+  }
+
+  /**
    * Checks if a Docker container exists.
    *
    * @param containerName Container name to check

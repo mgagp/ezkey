@@ -447,9 +447,8 @@ public class EnrollmentController {
     } catch (EnrollmentVerifyFailedException e) {
       // Log verification failure after proof (invalid challenge, duplicate device key, expiry).
       // Invalid signatures are state conflicts and do not reach this branch (#1024).
-      // AuditLogService.log() uses REQUIRES_NEW so the audit commits independently; the service
-      // already emits ENROLLMENT_EXPIRED for expired enrollments, and having both that and
-      // enrollment_verify_failed for the same request is acceptable for traceability.
+      // This refusal audit commits independently after the service transaction has ended.
+      // The service also emits ENROLLMENT_EXPIRED when it persists expiry before locking.
       auditLogService.log(
           AuditLog.builder()
               .eventType(EventType.ENROLLMENT_VERIFY)
