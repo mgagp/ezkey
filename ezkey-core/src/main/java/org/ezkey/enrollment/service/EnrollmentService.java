@@ -518,13 +518,20 @@ public class EnrollmentService {
   /**
    * Deletes an enrollment by its ID.
    *
-   * <p>This method removes an enrollment from the system.
+   * <p>This method removes an enrollment from the system. The removal is versioned: it fails with
+   * an optimistic-lock error when the row changed after it was read. A row that is already gone is
+   * a {@link ResourceNotFoundException}, not a silent no-op (as {@code deleteById} would be), so a
+   * caller never reports a deletion this call did not perform (#1825).
    *
    * @param id the enrollment ID to delete
-   * @return number of rows affected
+   * @throws ResourceNotFoundException if the enrollment does not exist
    */
   public void delete(Integer id) {
-    enrollmentRepository.deleteById(id);
+    Enrollment enrollment =
+        enrollmentRepository
+            .findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Enrollment", id));
+    enrollmentRepository.delete(enrollment);
   }
 
   /**

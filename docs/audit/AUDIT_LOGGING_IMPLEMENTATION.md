@@ -54,6 +54,8 @@ All critical admin operations are now audited:
 - Enrollments: Creation, deletion with integration tracking
 - Auth Attempts: Creation with challenge requirements
 
+**Audit order for a mutation (#1825).** A `SUCCESS` event is written after the mutation committed, never before. The audit write runs in its own transaction and is fail-open (absorbed, logged at `ERROR`, `AUDIT_WRITE_FAILED` alert), and the table is append-only and HMAC-sealed, so an event written first cannot be corrected when the mutation then fails. A failure after the business guards passed writes a `FAILURE` event; a guard refusal writes none. For a delete, the event leaves `enrollment_id` empty (the row is gone and the foreign key would refuse the insert) and carries the id in `eventDetails`, as `IntegrationController.delete` does. Evidence: `EnrollmentDeletePostgresTest`.
+
 ### ✅ Auth API Audit Coverage
 
 Mobile device operations are tracked:

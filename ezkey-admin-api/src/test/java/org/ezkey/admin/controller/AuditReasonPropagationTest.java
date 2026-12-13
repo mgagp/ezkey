@@ -287,7 +287,8 @@ class AuditReasonPropagationTest {
 
     // Assert
     ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
-    // 1 log call: the SUCCESS audit written before deletion
+    // 1 log call: the SUCCESS audit, written after the deletion (#1825; order in
+    // EnrollmentControllerDeleteAuditTest)
     verify(auditLogService, times(1)).log(captor.capture());
 
     AuditLog logged = captor.getValue();
