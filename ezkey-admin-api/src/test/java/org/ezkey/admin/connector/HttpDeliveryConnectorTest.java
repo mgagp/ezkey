@@ -263,7 +263,11 @@ class HttpDeliveryConnectorTest {
   @DisplayName("a refused connection is rejected, since the job never reached the connector")
   void connectionRefused() throws IOException {
     int closedPort;
-    try (ServerSocket socket = new ServerSocket(0)) {
+    // Bind on the address the connector then dials. A wildcard bind may be handed a port that
+    // another process already listens on at 127.0.0.1 (seen on macOS, about 1 run in 2500): the
+    // send is then answered and the outcome is UNKNOWN instead of REJECTED (#1825).
+    try (ServerSocket socket = new ServerSocket()) {
+      socket.bind(new InetSocketAddress("127.0.0.1", 0));
       closedPort = socket.getLocalPort();
     }
 
