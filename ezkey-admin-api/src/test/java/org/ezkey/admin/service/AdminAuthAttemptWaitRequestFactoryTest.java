@@ -50,6 +50,15 @@ class AdminAuthAttemptWaitRequestFactoryTest {
   }
 
   @Test
+  @DisplayName("forNewAttempt treats zero and negative ttl as missing and uses the slice")
+  void forNewAttempt_nonPositiveTtlUsesSlice() {
+    assertThat(AdminAuthAttemptWaitRequestFactory.forNewAttempt(0, MAX_WAIT).getTimeout())
+        .isEqualTo(MAX_WAIT);
+    assertThat(AdminAuthAttemptWaitRequestFactory.forNewAttempt(-5, MAX_WAIT).getTimeout())
+        .isEqualTo(MAX_WAIT);
+  }
+
+  @Test
   @DisplayName("forLoadedAttempt uses remaining time plus slack under the slice")
   void forLoadedAttempt_usesRemainingPlusSlack() {
     AuthAttempt attempt = new AuthAttempt();

@@ -12,8 +12,14 @@ package org.ezkey.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 /**
  * Unit tests for {@link HttpRequestBudgetProperties}.
@@ -39,5 +45,37 @@ class HttpRequestBudgetPropertiesTest {
     assertThat(properties.maxWaitSeconds()).isEqualTo(300);
     properties.setRequestBudgetSeconds(20);
     assertThat(properties.maxWaitSeconds()).isEqualTo(10);
+  }
+
+  @Test
+  @DisplayName("a budget at or above the 95 s proxy timeout warns; one second under does not")
+  void warnsWhenBudgetIsNotBelowTheReferenceProxy() {
+    assertThat(warningsFor(90)).isEmpty();
+    assertThat(warningsFor(94)).isEmpty();
+    assertThat(warningsFor(95))
+        .singleElement()
+        .satisfies(event ->
+            assertThat(event.getFormattedMessage())
+                .contains("request-budget-seconds=95")
+                .contains("reference proxy timeout (95 s)"));
+    assertThat(warningsFor(96))
+        .singleElement()
+        .satisfies(
+            event -> assertThat(event.getFormattedMessage()).contains("request-budget-seconds=96"));
+  }
+
+  private static List<ILoggingEvent> warningsFor(int budgetSeconds) {
+    HttpRequestBudgetProperties properties = new HttpRequestBudgetProperties();
+    properties.setRequestBudgetSeconds(budgetSeconds);
+    Logger logger = (Logger) LoggerFactory.getLogger(HttpRequestBudgetProperties.class);
+    ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    logger.addAppender(appender);
+    try {
+      properties.logEffectiveBudget();
+    } finally {
+      logger.detachAppender(appender);
+    }
+    return appender.list.stream().filter(event -> event.getLevel() == Level.WARN).toList();
   }
 }
