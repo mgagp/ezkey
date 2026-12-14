@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -24,6 +25,7 @@ import org.ezkey.audit.service.AuditLogService;
 import org.ezkey.audit.support.AuditEntityFkResolver;
 import org.ezkey.authattempt.domain.AuthAttemptCreateRequest;
 import org.ezkey.authattempt.dto.AuthAttemptCreateRequestDto;
+import org.ezkey.authattempt.dto.AuthAttemptWaitRequestDto;
 import org.ezkey.authattempt.mapper.AuthAttemptIntegrationApiMapper;
 import org.ezkey.authattempt.service.AuthAttemptService;
 import org.ezkey.enrollment.domain.EnrollmentStatus;
@@ -34,6 +36,7 @@ import org.ezkey.exception.RateLimitExceededException;
 import org.ezkey.exception.auth.AuthAttemptCreateValidationException;
 import org.ezkey.exception.auth.AuthAttemptPendingExistsException;
 import org.ezkey.exception.auth.AuthAttemptRequestInvalidException;
+import org.ezkey.exception.auth.AuthAttemptWaitValidationException;
 import org.ezkey.integration.api.config.ApiKeyRateLimitProperties;
 import org.ezkey.integration.api.security.AccessControlService;
 import org.ezkey.integration.api.security.RateLimitService;
@@ -44,6 +47,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -300,6 +304,35 @@ class IntegrationApiAuthAttemptControllerTest {
         .toAuthAttemptWaitRequest(
             argThat(
                 (org.ezkey.authattempt.dto.AuthAttemptWaitRequestDto dto) -> dto.timeout() == 30));
+  }
+
+  @Test
+  @DisplayName("wait: a timeout outside 1 to 300 is not rewritten into the slice (#784)")
+  void waitLeavesOutOfRangeTimeoutForTheService() {
+    setupApiKeyAuthentication(77);
+    when(rateLimitService.canWaitAuthAttempt(any())).thenReturn(true);
+    HttpServletRequest request = new MockHttpServletRequest();
+
+    controller.waitForResponse(1, 301, 2, request);
+    controller.waitForResponse(1, 80, 2, request);
+    controller.waitForResponse(1, 81, 2, request);
+
+    ArgumentCaptor<AuthAttemptWaitRequestDto> captor =
+        ArgumentCaptor.forClass(AuthAttemptWaitRequestDto.class);
+    verify(authAttemptMapper, times(3)).toAuthAttemptWaitRequest(captor.capture());
+    assertEquals(
+        List.of(301, 80, 80),
+        captor.getAllValues().stream().map(AuthAttemptWaitRequestDto::timeout).toList());
+
+    // 0 and -1 stay below the polling interval, so the request is rejected instead of
+    // being lifted to the 80 s slice.
+    assertThrows(
+        AuthAttemptWaitValidationException.class,
+        () -> controller.waitForResponse(1, 0, 2, request));
+    assertThrows(
+        AuthAttemptWaitValidationException.class,
+        () -> controller.waitForResponse(1, -1, 2, request));
+    verify(authAttemptMapper, times(3)).toAuthAttemptWaitRequest(any());
   }
 
   private void setupApiKeyAuthentication(Integer integrationId) {
