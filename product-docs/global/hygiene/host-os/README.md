@@ -57,6 +57,19 @@ One line each (reason + issue):
 - **H1 post-reboot wait (2026-12-14)** — do not run `sm-public.sh` until `ezkey-exp-*`
   healthchecks are healthy (or admin-api leaves 502); early smoke is a false failure while
   Spring is still starting (~1m30–2m API outage is expected) (#909).
+- **H1 sensitive packages are a flag, not a hard stop (2026-12-14, Marc-approved)** — glibc,
+  systemd, openssl / openssl-libs, openssh, containerd, runc, and docker / docker-ce must be
+  named explicitly in the plan presented before the go; the go is then given knowing that
+  package set (reason: routine H1s often include them; blocking would invent a second gate)
+  (#909).
+- **H1 disk STOP thresholds (2026-12-14, Marc-approved)** — stop when `/` shows Use% ≥ 85 or
+  Avail < 2G (reason: upgrade + new kernel can fill the volume) (#909).
+- **H1 registry merge = docs PR merge (2026-12-14, Marc-approved)** — after success, the
+  separate merge go is for the docs PR that lands `DEPLOYED.md` Host OS + the campaign note;
+  `major-upgrades/registry.yaml` is not an H1 step (#909).
+- **H1 helper go attestation (2026-12-14, Marc-approved)** — when Deploy briefs a rootbeer
+  helper, paste Marc's go **verbatim with its timestamp**; paraphrase is invalid; relayed
+  gos from other agents still do not count (#909).
 
 ---
 
@@ -147,34 +160,38 @@ cloud agents document and open the ledger PR only (no SSH).
 - **Window go:** Marc's **explicit** go, written by Marc in the **executing** agent's own
   thread (the Deploy function that will run SSH / `dnf` / reboot), covers **this H1 window
   only**: pre-checks after go, snapshot create, `dnf upgrade --releasever=<target>`, reboot
-  when required, and post-reboot verification. Record a **verbatim quote + timestamp**
-  (America/Toronto) of that go in the campaign note.
-- **Helper brief:** if Deploy holds Marc's go and briefs a rootbeer helper to execute, the
-  brief must paste Marc's go **verbatim with timestamp** from Deploy's thread; the helper
-  copies that quote into the campaign note. A paraphrase ("Marc approved") is not a go.
-  Relayed gos from other agents still **do not** count — only Marc's words in the go-holder
-  thread, attested by verbatim quote.
+  when required, and post-reboot verification. The plan presented **before** that go must
+  name the target `releasever` and any sensitive packages in the upgrade set (see flag
+  below). Record a **verbatim quote + timestamp** (America/Toronto) of that go in the
+  campaign note.
+- **Helper brief (Marc-approved 2026-12-14):** if Deploy holds Marc's go and briefs a
+  rootbeer helper to execute, paste Marc's go **verbatim with its timestamp** into the
+  helper brief; the helper copies that quote into the campaign note. Paraphrase is
+  invalid. Relayed gos from other agents still **do not** count.
 - **Own go required (not covered by the window go):** snapshot deletion / rotation; rollback
-  (new instance from snapshot + static IP `ezkey-online-community` move); merge of the docs
-  PR that updates `DEPLOYED.md` + the campaign note.
+  (new instance from snapshot + static IP `ezkey-online-community` move); **registry merge**
+  = merge of the docs PR that lands `DEPLOYED.md` Host OS + the campaign note
+  (`major-upgrades/registry.yaml` is not an H1 step).
 
-### STOP conditions (deliberate decision — do not apply yet)
+### Sensitive-package flag (not a hard stop)
 
-Stop and return to Marc with the evidence. Do **not** create the snapshot or run `dnf upgrade`
-on a count-only or incomplete brief:
+If `dnf --releasever=<target> check-update` lists **glibc**, **systemd**, **openssl** /
+`openssl-libs`, **openssh**, **containerd**, **runc**, or **docker** / `docker-ce`, **name
+them explicitly in the plan** presented before the go. They do **not** block apply once the
+go is given knowing that set (Marc-approved 2026-12-14). A count-only brief that omits them
+is incomplete — fix the plan, then seek the go.
+
+### STOP conditions (do not create snapshot / do not upgrade yet)
+
+Hard stops — return with evidence; do not apply:
 
 | Stop when | Why |
 |-----------|-----|
-| `dnf --releasever=<target> check-update` lists **glibc**, **systemd**, **openssl** / `openssl-libs`, **openssh**, **containerd**, **runc**, or **docker** / `docker-ce`, **and** Marc's go did not see that package list (or only saw advisory counts) | Base-system / runtime churn needs a package-set-aware go |
-| Root disk tight: `df -h /` shows **Use% ≥ 85** or **Avail < 2G** | Upgrade + new kernel can fill the volume |
+| Root disk tight: `df -h /` shows **Use% ≥ 85** or **Avail < 2G** (Marc-approved 2026-12-14) | Upgrade + new kernel can fill the volume |
 | Any `ezkey-exp-*` container not `Up` / not `(healthy)` (except `caddy`, which has no healthcheck) | Do not reboot an already-broken stack |
 | Restart policy on app containers is not `unless-stopped` | Post-reboot recovery assumption fails |
 | `LATEST` / target `releasever` does not match the go (unexpected or older than installed) | Wrong pin |
 | `RELEASE_UPDATE=unknown` or probe failure | Fix the probe first |
-
-If Marc's go already replied to the full `check-update` (or an equivalent package list) that
-includes those names, the window go covers them — proceed. Kernel + `system-release` / repo
-metapackages alone are normal H1. When in doubt, stop.
 
 ### H1 cold-start checklist
 
@@ -188,9 +205,11 @@ Times are America/Toronto (ET). There is **no** `u1-upgrade.sh`.
 # Need RELEASE_UPDATE=yes and CRITICAL>0 or IMPORTANT>0; copy the line into the campaign note
 ssh ezkey-online "sudo dnf --releasever=TARGET check-update"
 # exit 100 = updates available (expected); exit 0 = none; other = probe failure — never upgrade from this
+# In the plan for Marc's go: name TARGET and any sensitive-package flags (glibc, systemd, openssl, openssh, containerd, runc, docker)
 ```
 
-**1. Marc go** — obtain and quote per § *Go semantics*. Confirm `TARGET` is named.
+**1. Marc go** — obtain and quote per § *Go semantics*. Confirm `TARGET` (and any sensitive
+packages) were named in the plan the go answered.
 
 **2. Pre-apply host posture (after go, before snapshot)**
 
@@ -198,7 +217,7 @@ ssh ezkey-online "sudo dnf --releasever=TARGET check-update"
 ssh ezkey-online 'df -h /; echo ---; docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Image}}"; echo ---; docker ps -aq | xargs -r docker inspect --format "{{.Name}} restart={{.HostConfig.RestartPolicy.Name}}"'
 ```
 
-Apply STOP table. Record `uname -r` and `gitShortSha` before change:
+Apply STOP table (hard stops only). Record `uname -r` and `gitShortSha` before change:
 
 ```bash
 ssh ezkey-online 'uname -r'
@@ -278,7 +297,10 @@ curl -sS https://admin-api.ezkey.online/api/v1/public/instance-info
 Optional hygiene (app-upgrade m6, never `cat` secrets):
 [`docs/OPERATIONAL.md`](../../../../docs/OPERATIONAL.md) § *Post-upgrade checks (m6)*.
 
-**7. Registry (docs) — after success**
+**7. Registry (docs PR) — after success**
+
+"Registry merge" means merge of the **docs PR** that lands the Host OS ledger + campaign note
+(Marc-approved 2026-12-14). Not `major-upgrades/registry.yaml`.
 
 1. Update [`DEPLOYED.md`](../../../../docs/lightsail/community/DEPLOYED.md) Host OS row:
    `releasever`, kernel, Last H1 date (keep prior dates), last pre-intervention snapshot,
@@ -292,9 +314,9 @@ aws --profile ezkey-lightsail --region ca-central-1 lightsail get-instance-snaps
 ```
 
 3. Fill a campaign note from [`campaigns/TEMPLATE.md`](campaigns/TEMPLATE.md).
-4. Open a docs PR; **merge** waits for Marc's separate go.
-5. Snapshot **rotation / deletion** waits for Marc's separate go (propose; do not delete in
-   the apply window).
+4. Open the docs PR; **merge** is a separate go (not covered by the window go).
+5. Snapshot **rotation / deletion** is a separate go (propose; do not delete in the apply
+   window).
 
 ---
 

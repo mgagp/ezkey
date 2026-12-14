@@ -18,7 +18,7 @@
 | Locked `releasever` (before) | |
 | `dnf check-release-update` | none / `2023.x.YYYYMMDD` (releases behind: ) |
 | `RELEASE_UPDATE` line | `RELEASE_UPDATE=yes / no / unknown` with `CRITICAL=` and `IMPORTANT=` |
-| Critical / Important (count + packages of interest) | _(include STOP-list hits: glibc, systemd, openssl, openssh, containerd, runc, docker)_ |
+| Critical / Important (count + packages of interest) | _(flag in the pre-go plan if present: glibc, systemd, openssl, openssh, containerd, runc, docker — not a hard stop)_ |
 | Kernel (`uname -r`) before | |
 | `needs-restarting -r` before | exit 1 = reboot required / exit 0 = no reboot |
 | `docker ps` summary | |
