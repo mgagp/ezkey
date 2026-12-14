@@ -5,6 +5,8 @@
  * @format
  */
 
+// #1838 proof: a non-Markdown change under ezkey_mobile must run the mobile job. Do not merge.
+
 import React from 'react';
 import {StatusBar} from 'react-native';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
