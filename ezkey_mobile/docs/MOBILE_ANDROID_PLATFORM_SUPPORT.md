@@ -75,7 +75,7 @@ Ezkey’s cryptographic-device posture.
 | Gradle `minSdkVersion` | **37** (aligned with policy) |
 | `targetSdkVersion` | **37** (AGP warns when `minSdk` exceeds `targetSdk`; Play publish requirements are met above 36) |
 | `compileSdkVersion` | **37** (`androidx.biometric` 1.4.0 needs 36.1 or later, #1724) |
-| NDK | **28.1.13356709** (r28+; 16 KB ELF / RELRO defaults). Known: it warns that platform 37 is beyond its maximum (35) and builds native code against 35. |
+| NDK | **28.2.13676358** (r28+; 16 KB ELF / RELRO defaults). Known: it warns that platform 37 is beyond its maximum (35) and builds native code against 35. |
 
 Debug, sideload, and Play builds from this tree refuse install on API &lt; 37. **Play device-catalog
 filtering for end users applies after a published AAB that declares `minSdk` 37.**

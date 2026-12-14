@@ -219,6 +219,15 @@ Change `project.pbxproj` and the shared scheme **only through the `xcodeproj` Ru
 with CocoaPods in `vendor/bundle`; run scripts with `bundle exec ruby` from `ezkey_mobile/`), never by
 hand. It is how the Crypto group, the test target and the Run Script phase were added.
 
+## Image assets: `RCTUseAssetCatalog` stays off (React Native 0.89)
+
+React Native 0.89 can bundle packager images into a compiled asset catalog (`RNAssets.bundle`) when
+`Info.plist` sets `RCTUseAssetCatalog` to `true`. We do not set it: the app ships no raster image
+(its only image is `assets/images/logo.svg`, rendered through the SVG transformer), so the catalog
+would add a clean-build requirement and a runtime failure mode (`RNAssets.bundle` not found) for no
+gain. Revisit it when the first PNG or JPEG asset is added. Decided with the RN 0.89 migration
+(#1835, 2026-12-14).
+
 ## Known iOS gaps (expected during the rebuild)
 
 - **Device-only, not yet proven:** Secure Enclave key generation and signing, tier `STRONG`, real

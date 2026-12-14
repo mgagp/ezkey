@@ -7,7 +7,9 @@ buildscript {
         // NDK r28+ defaults LOAD segments to 16 KB. GNU_RELRO still needs common-page-size
         // raised via android/cmake/ezkey-16kb-page-size.cmake (#659).
         // See https://developer.android.com/guide/practices/page-sizes
-        ndkVersion = "28.1.13356709"
+        ndkVersion = "28.2.13676358"
+        // Held at 2.2.0 although the RN 0.89 template uses 2.3.21: AsyncStorage 3.1.1 has no KSP for
+        // Kotlin 2.3 (its table stops at 2.2.20). Move to 2.3.x once AsyncStorage ships the fix: #1841.
         kotlinVersion = "2.2.0"
     }
     repositories {
