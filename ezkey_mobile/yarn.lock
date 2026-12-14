@@ -6810,12 +6810,12 @@ __metadata:
     eslint: "npm:9.39.4"
     eslint-config-prettier: "npm:10.2.0"
     husky: "npm:9.1.7"
-    i18next: "npm:27.2.11"
+    i18next: "npm:27.2.12"
     jest: "npm:30.5.2"
     js-sha256: "npm:1.1.0"
     lint-staged: "npm:17.7.0"
     orval: "npm:8.52.0"
-    prettier: "npm:3.10.2"
+    prettier: "npm:3.10.3"
     react: "npm:19.3.1"
     react-i18next: "npm:18.0.3"
     react-native: "npm:0.89.0"
@@ -7550,15 +7550,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"i18next@npm:27.2.11":
-  version: 27.2.11
-  resolution: "i18next@npm:27.2.11"
+"i18next@npm:27.2.12":
+  version: 27.2.12
+  resolution: "i18next@npm:27.2.12"
   peerDependencies:
     typescript: ^5 || ^6 || ^7
   peerDependenciesMeta:
     typescript:
       optional: true
-  checksum: 10c0/3ca7f5cd76e6ff7688c7b488b8a9c433c8f836a923c523c81231c9d8a6f5141a3ddc94683928bbfa003b4ba03e289e1224db68fe5c2c3cfe2b63fa3212ef7668
+  checksum: 10c0/9464185678b0f7c31bd99f290d62fb273698f57e92518a58d76727455c97aa6e6f1f3df49a7dc1e13fcaa336348452be8dfdcec5d63163a21bd969849b6311bd
   languageName: node
   linkType: hard
 
@@ -10113,12 +10113,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prettier@npm:3.10.2":
-  version: 3.10.2
-  resolution: "prettier@npm:3.10.2"
+"prettier@npm:3.10.3":
+  version: 3.10.3
+  resolution: "prettier@npm:3.10.3"
   bin:
     prettier: bin/prettier.cjs
-  checksum: 10c0/827f6f739cf44e9fda5ac2da2cb7da16687c236d92faefa6a4b7d655a6785b5f9d73b319567c4ef8c4626778a8b6a773f2324731b8f1391db83fdb808034b1dc
+  checksum: 10c0/28437b5b3df06d93413e9e058a831896d1489eb685007ce88305a859127ec756ca59d7a50869b4165b01b7f0d18c334d24976848c2f1a63259b2b94db83fa471
   languageName: node
   linkType: hard
 

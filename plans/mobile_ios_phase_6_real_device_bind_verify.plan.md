@@ -3,17 +3,17 @@ name: mobile-ios-phase-6-real-device-bind-verify
 overview: Move early to a physical iPhone once the crypto base exists, and validate the first real device path for Secure Enclave-adjacent behavior, QR scanning, bind, and verify.
 todos:
   - id: prepare-real-device-test-brief
-    content: Define the exact real-device objectives, setup, and success criteria before test execution.
-    status: pending
+    content: Overtaken by the 2026-12-12 walk record. No separate brief was written.
+    status: completed
   - id: validate-camera-and-qr
     content: Validate live camera access and QR scanning on a physical iPhone.
-    status: pending
+    status: completed
   - id: validate-bind-verify-path
     content: Execute the first real bind and verify flow with the iPhone app against the Ezkey backend.
-    status: pending
+    status: completed
   - id: capture-gap-list
-    content: Document any hardware-only gaps, failures, or trust-boundary clarifications discovered during real-device execution.
-    status: pending
+    content: Remaining checks are deferred to #1634 (owner decision 2026-12-14), outside v0.2.0.
+    status: completed
 isProject: false
 retrofitted_by: R-2026-0003
 retrofitted_at: 2026-05-24
@@ -42,6 +42,19 @@ This is the earliest phase where the cost of real-device validation is justified
 - A concise real-device test brief.
 - First real iPhone execution result for `bind` and `verify`.
 - A gap log separating fix-now issues from acceptable later-phase work.
+
+## Result (2026-12-12)
+
+1 external tester installed TestFlight `0.2.0 (202612110152)` and completed a real enrollment on a
+physical iPhone against the community instance (ezkey.online) via its Demo Login integration.
+Community-instance audit log the same day, Demo Login: attempt 367 ACCEPTED at 13:03 ET, attempt
+368 REJECTED at 13:05 ET, attempt 369 ACCEPTED at 13:06 ET. Verified by the owner as global admin.
+Tester feedback is still pending. The camera and QR capture work. The community-instance
+enrollment record shows security level Strong Isolation (Secure Enclave / `STRONG`). Essential
+path of step 6 is closed (owner decision 2026-12-14). Deferred to
+[#1634](https://github.com/mgagp/ezkey/issues/1634), outside v0.2.0: the real Face ID or passcode
+prompt, the reinstall purge, the cover during a screen recording, and the Android on-device step 6
+walk. Living status: [`ezkey_mobile/docs/IOS_ANDROID_PARITY.md`](../ezkey_mobile/docs/IOS_ANDROID_PARITY.md).
 
 ## Exit gate
 Phase 6 is complete when the team has either:

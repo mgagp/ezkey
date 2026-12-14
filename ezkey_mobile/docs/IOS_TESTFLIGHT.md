@@ -12,7 +12,7 @@ beta testers through TestFlight. App Store production is out of scope (#152).
 | Bundle ID (Release) | `org.ezkey.mobile` (Debug: `org.ezkey.mobile.debug`, never uploaded) |
 | App Store Connect name | **Ezkey Authenticator** (launcher name stays **Ezkey**) |
 | Signing | Xcode automatic signing; `DEVELOPMENT_TEAM` set in the project |
-| Export compliance | **No declaration in the app (decision pending, #1260).** `ITSAppUsesNonExemptEncryption` is absent on purpose: the position is analysed and decided first (maintainer lock on #1260), so App Store Connect asks the question for each build until then. Added by #1640 on 2026-12-03 without that decision, removed on 2026-12-09. Analysis: [`mobile-encryption-export-position-2026-12.md`](../../docs/security/mobile-encryption-export-position-2026-12.md); decision: ADR-0022 (provisional). |
+| Export compliance | **No declaration in the app.** `ITSAppUsesNonExemptEncryption` stays absent (ADR-0022). The App Store Connect answer for build `202612110152` was given per ADR-0022 (encryption limited to the Apple operating system). Added by #1640 on 2026-12-03 without that decision, removed on 2026-12-09. Analysis: [`mobile-encryption-export-position-2026-12.md`](../../docs/security/mobile-encryption-export-position-2026-12.md); decision: ADR-0022 (final, 2026-12-14, #1260). |
 
 The uploading Mac must have Xcode signed in to the team (Xcode > Settings > Accounts). The first
 archive creates the Apple Distribution certificate and registers the App ID through
@@ -56,10 +56,10 @@ The script builds with an **empty env file** (checked by
 TestFlight build; the enrollment QR carries the Auth API URL. Output goes to
 `build/testflight/<build-number>/` (git-ignored).
 
-**Before the first upload, and on every build until ADR-0022 is final:** inspect the exported
-.ipa with `./scripts/ios-ipa-crypto-inventory.sh build/testflight/<build>/export/EzkeyMobile.ipa`.
-It fails if the export-compliance key is present, a library is bundled, or any binary carries its
-own cryptography library. Result of the first run (2026-12-09, 202612091600): pass
+The pre-upload `.ipa` inventory passed on 2026-12-09 (build 202612091600) and ADR-0022 is **final**
+(2026-12-14). Repeat `./scripts/ios-ipa-crypto-inventory.sh build/testflight/<build>/export/EzkeyMobile.ipa`
+when a re-check trigger fires. It fails if the export-compliance key is present, a library is
+bundled, or any binary carries its own cryptography library
 ([ADR-0022](../../product-docs/global/architecture-decisions.md) § Validation).
 
 Two things the script does on purpose:
@@ -81,11 +81,11 @@ action, as on Play.
 Times are Eastern. The build number is the UTC timestamp of the archive. A real upload leaves no local
 `.ipa`, so the encryption inventory is run on the `--dry-run` export of the same commit just before it.
 
-| Build | Uploaded | From `main` | What it is | State (as of 2026-12-10 20:57) |
+| Build | Uploaded | From `main` | What it is | State (as of 2026-12-14) |
 |-------|----------|-------------|------------|--------------------------------|
 | `202612021411` | 2026-12-02 09:14 | before the code-selected pull (#1651) | First TestFlight build (#1640), made while the plist still carried the export-compliance key | **Expired** by the owner on 2026-12-10; never given to a tester |
-| `202612091906` | 2026-12-09 14:30 | `cca4405c9` | First build with the code-selected pull; no export-compliance key (#1740). Its dry-run twin `…1904` passed the inventory | Ready to submit. **Not for testers**: it predates #1781 (paste the enrollment code) and the iPhone wording of *What's new* (#1798), so an examiner or tester could not enroll on one device and would read "Android". To expire once `202612110152` is ready |
-| `202612110152` | 2026-12-10 20:56 | `88e6891d9` (#1798 merged; also holds #1796, docs and a Gradle comment) | Build for the first external tester. Dry-run `202612110150` on the same commit: lint, typecheck, 545 tests, `ios:lint`, signed export and inventory all passed | Processing at Apple. Encryption answer, *What to Test*, group and Beta App Review still to do (owner) |
+| `202612091906` | 2026-12-09 14:30 | `cca4405c9` | First build with the code-selected pull; no export-compliance key (#1740). Its dry-run twin `…1904` passed the inventory | Ready to submit. **Not for testers**: it predates #1781 (paste the enrollment code) and the iPhone wording of *What's new* (#1798), so an examiner or tester could not enroll on one device and would read "Android". To expire now that `202612110152` is approved and distributed. Whether this build was expired is not recorded |
+| `202612110152` | 2026-12-10 20:56 | `88e6891d9` (#1798 merged; also holds #1796, docs and a Gradle comment) | Build `0.2.0` for the first external tester. Dry-run `202612110150` on the same commit: lint, typecheck, 545 tests, `ios:lint`, signed export and inventory all passed. Encryption answer given per ADR-0022 | **Approved and distributed** to 1 external tester, who installed it on 2026-12-12. That tester completed a real enrollment on a physical iPhone against the community instance (ezkey.online) via its Demo Login integration. Community-instance audit log, 2026-12-12, Demo Login: attempt 367 ACCEPTED at 13:03 ET, attempt 368 REJECTED at 13:05 ET, attempt 369 ACCEPTED at 13:06 ET (approve and deny). Verified by the owner as global admin. Tester feedback is still pending |
 
 Order that worked on 2026-12-10: sync PR merged → worktree on `origin/main`, clean tree →
 `yarn install --immutable`, `pod install` → `yarn lint`, `typecheck`, `test`, `ios:lint` → `--dry-run` →
