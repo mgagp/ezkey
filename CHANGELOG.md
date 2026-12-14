@@ -59,8 +59,9 @@ request.
   [#268](https://github.com/mgagp/ezkey/issues/268), PR #293, PR #324). SEC-002, SEC-008.
 - Device proof tokens are stored as hashes only
   ([#296](https://github.com/mgagp/ezkey/issues/296), PR #297). SEC-007.
-- Admin login returns one uniform failure response; usernames are not enumerable by response,
-  status or timing within the measured in-process floor (PR #1586, C02)
+- Admin login failures used one generic 401 response (SEC-006); since PR #1586 a login refused
+  before MFA gets a decoy that looks like a real pending login; usernames are not enumerable by
+  response, status or timing within the measured in-process floor (PR #1586, C02)
   ([#307](https://github.com/mgagp/ezkey/issues/307), PR #308). SEC-006.
 - Trusted-proxy CIDR configuration fails fast at startup when `ezkey.trusted-proxies.required=true`
   (set by the Caddy and Lightsail stacks; default `false`)
@@ -84,8 +85,9 @@ request.
 - Admin UI: recovery state is cleared at login, logout and 401, and cookie logout fails closed
   (PR #370). SEC-026, SEC-027.
 - Backend dependency advisories in the July review were cleared, then Spring Boot carried the
-  patched lines. Spring Boot 4.1.2 brought jackson-core 2.21.7 (GHSA-p6pp-m3f8-5c89, high); the
-  release ships a later patched version
+  patched lines. Spring Boot 4.1.2 brought jackson-core 2.21.7 (GHSA-p6pp-m3f8-5c89, high);
+  jackson-core 2.x is no longer a dependency of the release, which uses Jackson 3
+  (tools.jackson.core 3.1.8)
   (PR #372, PR #1045). SEC-019.
 - Audit entries are sealed in one INSERT; the Auth and Integration database roles lose UPDATE on
   the audit log (PR #378). Tamper-evident, not tamper-proof: the Admin role keeps purge rights.
