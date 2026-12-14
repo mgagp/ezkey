@@ -17,7 +17,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, master]
+    # Proof base for #1838 only. Not part of the fix. PRs into this branch run the
+    # new filters without ci.yml in the diff (a PR to main would force every suite).
+    branches: [main, master, cursor/ci-1838-proof-base-d61d]
   push:
     branches: [main, master]
   schedule:
