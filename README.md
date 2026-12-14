@@ -5,6 +5,7 @@
 [![License: MIT](https://img.shields.io/github/license/mgagp/ezkey)](LICENSE)
 [![Security Policy](https://img.shields.io/badge/security-policy-blue)](SECURITY.md)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/mgagp/ezkey/badge)](https://scorecard.dev/viewer/?uri=github.com/mgagp/ezkey)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16614/badge)](https://www.bestpractices.dev/projects/16614)
 [![Java](https://img.shields.io/badge/Java-25-orange?logo=openjdk)](pom.xml)
 [![Dependabot](https://img.shields.io/badge/dependabot-enabled-brightgreen?logo=dependabot)](.github/dependabot.yml)
 
@@ -31,7 +32,7 @@ It also includes an Admin UI for human administration, giving operators a direct
 
 Ezkey is in **public alpha**. This repository is the product source. Product SemVer is **one version for the whole monorepo** (starts at `0.2.0`) — live deploy identity remains the **git SHA**. See [`docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md`](docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md) and [ADR-0017](product-docs/global/architecture-decisions.md#adr-0017-product-versioning-one-semver-for-the-monorepo) ([#1211](https://github.com/mgagp/ezkey/issues/1211)). Pull-request and `main` feedback from GitHub Actions is described in [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) § Continuous Integration (required-check candidate: `ci-gate`).
 
-There are **no published release packages** yet: the first release, `v0.2.0`, is in preparation. **Releases** are annotated `v*` tags; each gets a [GitHub Release](https://github.com/mgagp/ezkey/releases) with the four backend JARs (migration, Admin API, Auth API, Integration API) built by CI, one SBOM per JAR, `SHA256SUMS`, a build provenance attestation on every file, and notes from [`CHANGELOG.md`](CHANGELOG.md). Run them with [`docs/RUN_RELEASE_JARS.md`](docs/RUN_RELEASE_JARS.md); how a release is cut: [`RELEASING.md`](RELEASING.md). **Admin UI:** a release contains no Admin UI. You operate Ezkey through the APIs (then the CLI); the Admin UI arrives with the container images. Until then, run it from the source stack below.
+Releases with JARs, SBOMs, `SHA256SUMS` and attestations are published on [GitHub Releases](https://github.com/mgagp/ezkey/releases). [v0.2.0](https://github.com/mgagp/ezkey/releases/tag/v0.2.0) (2026-12-14) is a pre-release, and the Admin UI is not included yet. **Releases** are annotated `v*` tags; each gets a GitHub Release with the four backend JARs (migration, Admin API, Auth API, Integration API) built by CI, one SBOM per JAR, `SHA256SUMS`, a build provenance attestation on every file, and notes from [`CHANGELOG.md`](CHANGELOG.md). Run them with [`docs/RUN_RELEASE_JARS.md`](docs/RUN_RELEASE_JARS.md); how a release is cut: [`RELEASING.md`](RELEASING.md). **Admin UI:** a release contains no Admin UI. You operate Ezkey through the APIs (then the CLI); the Admin UI arrives with the container images. Until then, run it from the source stack below.
 
 **Try the live stack** via the community path on [ezkey.org](https://ezkey.org/) — [community instance](https://ezkey.org/community-instance.html) and [community guided tour](https://ezkey.org/community-guided-tour.html) (French under `/fr/`).
 

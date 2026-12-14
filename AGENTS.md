@@ -188,4 +188,4 @@ mandatory label groups, verified after create). An unlabeled issue is incomplete
 - **Git Bash, macOS, Linux:** run repo scripts directly; plain `git commit` with a HEREDOC and
   `gh pr create --body-file` work.
 - **Parallel worktrees:** to keep local Maven artifacts apart, copy `.mvn/maven.config.example` to
-  `.mvn/maven.config` (gitignored) and set a revision suffix such as `-Drevision=0.2.0-wt1`.
+  `.mvn/maven.config` (gitignored) and set a revision suffix such as `-Drevision=0.3.0-wt1`.

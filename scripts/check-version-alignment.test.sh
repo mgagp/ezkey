@@ -26,7 +26,7 @@ assert_eq "python SNAPSHOT→dev0" "$(ezkey_python_product_version '0.2.0-SNAPSH
 assert_eq "python release passthrough" "$(ezkey_python_product_version '0.2.0')" "0.2.0"
 assert_eq "npm passthrough" "$(ezkey_npm_product_version '0.2.0-SNAPSHOT')" "0.2.0-SNAPSHOT"
 assert_eq "versionCode floor" "${EZKEY_ANDROID_VERSION_CODE_MIN}" "7"
-assert_eq "product revision constant" "${EZKEY_PRODUCT_REVISION}" "0.2.0"
+assert_eq "product revision constant" "${EZKEY_PRODUCT_REVISION}" "0.3.0"
 assert_eq "dotnet assembly strips SNAPSHOT" "$(ezkey_dotnet_assembly_file_version '0.2.0-SNAPSHOT')" "0.2.0.0"
 assert_eq "dotnet assembly strips alpha" "$(ezkey_dotnet_assembly_file_version '0.2.0-alpha.1')" "0.2.0.0"
 

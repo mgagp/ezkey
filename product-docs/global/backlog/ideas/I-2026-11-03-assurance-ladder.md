@@ -6,7 +6,7 @@
 - **Status:** `triaged`
 - **Priority:** `P1`, see `#1220`, `#1211`: the issue label is the source of truth (re-triaged 2026-11-30; was `P3`)
 - **Created at:** `2026-11-03`
-- **Updated at:** `2026-11-30`
+- **Updated at:** `2026-12-14`
 - **Last reviewed at:** `2026-11-30`
 - **Component tags:** `docs`, `security`, `mobile`, `lab:experimental`
 - **Captured by:** Marc
@@ -136,6 +136,12 @@ repository inventory). Decisions:
 - **Next:** the necessary rung, starting with the Best Practices passing level (its one blocker,
   `release_notes`, waits on [#1211](https://github.com/mgagp/ezkey/issues/1211)). An EU Cyber
   Resilience Act readiness note for adopters joins the facilitator rung.
+
+**Update (2026-12-14).** OpenSSF Best Practices project
+[16614](https://www.bestpractices.dev/projects/16614) reached the passing level
+(`achieved_passing_at` 2026-12-14T20:40:31Z). The README carries the badge. The 2026-11-13
+"next" line above is the decision as of that date. [#1211](https://github.com/mgagp/ezkey/issues/1211)
+step 10 still records evidence URLs for `release_notes`, `version_tags` and `signed_releases`.
 
 Reason: give a credible, near-zero-cost formal path without an auditor, and keep a sponsor-funded
 penetration test or SOC 2 for an operating entity as a later, separate decision.

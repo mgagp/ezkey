@@ -10,19 +10,25 @@ Posture: public alpha, laboratory project, not for production
 contains no Admin UI: you operate Ezkey through the APIs. How releases are cut:
 [`RELEASING.md`](../RELEASING.md).
 
-Proven on 2026-12-10 by following these steps with `0.2.0` JARs built locally with the release
-workflow's Maven commands (`-Dchangelist=`), a `git archive` of the tree as the source archive,
-PostgreSQL 19 and Java 25: the migration completed and the three APIs reported `UP` (#1211). The
-first real release repeats this check on its own assets ([`RELEASING.md`](../RELEASING.md) step 5).
+Proven for `0.2.0` (#1211). On 2026-12-10, locally built JARs (`-Dchangelist=`), a `git archive`
+of the tree, PostgreSQL 19 and Java 25: the migration completed and the three APIs reported `UP`.
+On 2026-12-14, the same check on the draft release assets (checksums and `gh attestation verify`),
+empty database: PASS
+([comment on #1211](https://github.com/mgagp/ezkey/issues/1211#issuecomment-7710379978)). A draft
+has no "Source code (tar.gz)" asset; use the tag archive below.
 
 ## What you need
 
 - Java 25 and a PostgreSQL server you administer (the project tests with PostgreSQL 19), with
   `psql` on the path.
 - From the release page: the four JARs, their SBOMs (`*.cdx.json`), `SHA256SUMS` and
-  `ezkey-X.Y.Z.sigstore.json`, plus **Source code (tar.gz)**. The source archive provides each
-  API's `config/` directory and the database scripts used below.
-- To verify where the files come from: a recent GitHub CLI (`gh`; the flags below were checked against `gh` 2.89).
+  `ezkey-X.Y.Z.sigstore.json`.
+- The source archive, which provides each API's `config/` directory and the database scripts
+  used below. A draft release has no "Source code (tar.gz)" asset. Download
+  `https://github.com/mgagp/ezkey/archive/refs/tags/vX.Y.Z.tar.gz` (the same URL works after
+  publication). For `v0.2.0` it unpacks to `ezkey-0.2.0/`.
+- To verify where the files come from: a recent GitHub CLI (`gh`). The flags below, including
+  `--format json`, were checked against `gh` 2.105.0.
 
 ## 0. Verify the download
 
@@ -43,9 +49,12 @@ for f in ezkey-*-"$V".jar ezkey-*-"$V".cdx.json SHA256SUMS; do
 done
 ```
 
-Each file must print `✓ Verification succeeded!`; the loop stops at the first failure, and a
-failure means: do not run that release. The
-command fetches the attestation from GitHub; to check against the copy shipped with the release
+The loop stops at the first failure, and a failure means: do not run that release. On a terminal,
+each file prints `✓ Verification succeeded!`. Without a TTY (a log, a pipe, CI) the same command
+prints nothing and still exits 0 when verification succeeds (observed with `gh` 2.105.0 on
+`v0.2.0`'s `SHA256SUMS`). Judge success by the exit code, not by the text. To print the verified
+attestation, add `--format json` (`gh attestation verify --help`: `--format` accepts `json`).
+The command fetches the attestation from GitHub; to check against the copy shipped with the release
 instead, add `--bundle "ezkey-$V.sigstore.json"`.
 
 What it does **not** prove: that the code is free of flaws, or that the person who pushed the tag
@@ -57,8 +66,10 @@ or Dependency-Track. It lists the Maven runtime graph of the module, so it can n
 the JAR does not embed (empty Spring Boot starters, an optional annotation processor).
 
 ```bash
-tar -xzf ezkey-X.Y.Z.tar.gz          # source archive of the tag: creates ezkey-X.Y.Z/
-SRC="$PWD/ezkey-X.Y.Z"
+V=X.Y.Z                              # same value as in § 0
+curl -fsSL -o "v$V.tar.gz" "https://github.com/mgagp/ezkey/archive/refs/tags/v$V.tar.gz"
+tar -xzf "v$V.tar.gz"                # creates ezkey-X.Y.Z/ (the leading v is not in the directory name)
+SRC="$PWD/ezkey-$V"
 ```
 
 ## 1. Database and roles
