@@ -98,8 +98,27 @@ printf '## [1.2.0] - 2026-12-20\r\n\r\n### Security fixes   \r\n\r\n- None.\r\n'
 expect_ok "CRLF and trailing blanks" "${NOTES_SH}" 1.2.0 "${tmp}/crlf.md"
 grep -q $'\r' <<<"${out}" && fail "CR leaked into notes" || pass "no CR in notes"
 
-# The real CHANGELOG keeps an [Unreleased] section that would pass at tag time.
-expect_ok "CHANGELOG [Unreleased] has Security fixes" "${NOTES_SH}" Unreleased
+# Release-prep leaves [Unreleased] empty (RELEASING.md) and the tag cuts the first
+# versioned section. That section must pass release-notes.sh, including Security fixes.
+if grep -q '^## \[Unreleased\]' "${ROOT}/CHANGELOG.md"; then
+  pass "CHANGELOG keeps [Unreleased]"
+else
+  fail "CHANGELOG missing [Unreleased]"
+fi
+released="$(awk '
+  /^## \[/ && index($0, "## [Unreleased]") != 1 {
+    s = $0
+    sub(/^## \[/, "", s)
+    sub(/\].*/, "", s)
+    print s
+    exit
+  }
+' "${ROOT}/CHANGELOG.md")"
+if [[ -z "${released}" ]]; then
+  fail "CHANGELOG has no versioned section"
+else
+  expect_ok "CHANGELOG [${released}] has Security fixes" "${NOTES_SH}" "${released}"
+fi
 
 if [[ "${fails}" -gt 0 ]]; then
   echo "${fails} release helper test(s) failed" >&2
