@@ -51,14 +51,18 @@ request.
   ([#251](https://github.com/mgagp/ezkey/issues/251), PR #255). SEC-001.
 - Admin rate limiter covers passwordless-wait and bounds its failure maps
   ([#256](https://github.com/mgagp/ezkey/issues/256), PR #266). SEC-003, SEC-004.
-- At-rest encryption and audit HMAC fail fast, and Actuator health shows both
+- At-rest encryption always fails startup when Tink cannot initialize. Audit HMAC signing fails
+  startup when `ezkey.audit.integrity.required=true` (default `true` in the docker profile,
+  `false` otherwise; when `false` a missing key disables signing with a warning). Actuator health
+  shows both
   ([#267](https://github.com/mgagp/ezkey/issues/267),
-  [#268](https://github.com/mgagp/ezkey/issues/268), PR #293). SEC-002, SEC-008.
+  [#268](https://github.com/mgagp/ezkey/issues/268), PR #293, PR #324). SEC-002, SEC-008.
 - Device proof tokens are stored as hashes only
   ([#296](https://github.com/mgagp/ezkey/issues/296), PR #297). SEC-007.
 - Admin login failures use one response, so usernames are not enumerable
   ([#307](https://github.com/mgagp/ezkey/issues/307), PR #308). SEC-006.
-- Trusted-proxy CIDR configuration fails fast at startup
+- Trusted-proxy CIDR configuration fails fast at startup when `ezkey.trusted-proxies.required=true`
+  (set by the Caddy and Lightsail stacks; default `false`)
   ([#309](https://github.com/mgagp/ezkey/issues/309), PR #310). SEC-011.
 - API key secret hashes are encrypted at rest
   ([#311](https://github.com/mgagp/ezkey/issues/311), PR #312). SEC-010.
@@ -76,12 +80,13 @@ request.
   (PR #365). SEC-024.
 - Pending-count is refused to Integration API keys
   (PR #368). SEC-025.
-- Admin UI recovery state is cleared at login, logout and 401, and cookie logout fails closed
+- Admin UI: recovery state is cleared at login, logout and 401, and cookie logout fails closed
   (PR #370). SEC-026, SEC-027.
 - Backend dependency advisories in the July review were cleared, then Spring Boot carried the
-  patched lines (PR #372). SEC-019.
-- The Auth API no longer exposes native Actuator metrics and info
-  (PR #374). SEC-020.
+  patched lines. Spring Boot 4.1.2 carries jackson-core 2.21.7 (GHSA-p6pp-m3f8-5c89, high)
+  (PR #372, PR #1045). SEC-019.
+- Audit entries are sealed in one INSERT; the Auth and Integration database roles lose UPDATE on
+  the audit log (PR #378). Tamper-evident, not tamper-proof: the Admin role keeps purge rights.
 - A cross-tenant enrollment QR is hidden with 404 (PR #470).
 - Springdoc is not served on the public Caddy edge (PR #496).
 - Keyset bootstrap is Admin-first (PR #500, ADR-0012).
@@ -89,10 +94,13 @@ request.
 - The first HA Admin boot claims or adopts the Tink keyset (PR #521).
 - Replaying passwordless-wait after approval no longer mints another administrator session
   (PR #522). Follow-up to SEC-001.
+- Unsupported HTTP methods return 405 with `Allow`, IP-keyed Auth endpoints and admin login have
+  an unkeyed rate-limit backstop, and enrollment verify without `enrollmentId` returns 400
+  (PR #537).
 - Database roles are least-privilege, and API runtimes do not use `ddl-auto` (PR #625).
 - Updating last-used no longer revives a revoked administrator token (PR #637).
-- The integrity timeline no longer hides a quiet window as if the chain were empty
-  ([#673](https://github.com/mgagp/ezkey/issues/673), PR #676).
+- Admin sessions are revoked when a recovery reset unbinds the enrollment, and SESSION tokens
+  tied to a non-VERIFIED enrollment are rejected (PR #657).
 - Integrity report reads run under the heavy-crypto gate
   ([#692](https://github.com/mgagp/ezkey/issues/692), PR #743).
 - Integrity async jobs emit STARTED and COMPLETED audit entries
@@ -109,20 +117,25 @@ request.
 - The Java SDK config `toString` no longer exposes `secretKey`
   ([#755](https://github.com/mgagp/ezkey/issues/755), PR #830).
 - Secret-bearing DTO and entity `toString` values are masked
-  ([#756](https://github.com/mgagp/ezkey/issues/756), PR #1526).
+  ([#756](https://github.com/mgagp/ezkey/issues/756), PR #1521, PR #1526).
 - Seal-archive chain verification runs under the heavy-crypto gate and a window cap
   ([#781](https://github.com/mgagp/ezkey/issues/781), PR #830).
 - Re-encryption failure records no longer include the raw exception message
   ([#785](https://github.com/mgagp/ezkey/issues/785), PR #830).
 - Caller-controlled log values go through `LogSanitizer`
-  ([#801](https://github.com/mgagp/ezkey/issues/801)).
-- The Python CLI verifies TLS on its reauthentication paths
+  ([#801](https://github.com/mgagp/ezkey/issues/801), PR #944, PR #945, PR #947, PR #949,
+  PR #950, PR #1040, PR #1047).
+- Python CLI: TLS is verified on reauthentication paths
   ([#802](https://github.com/mgagp/ezkey/issues/802), PR #946).
-- Signup URLs are allowlisted, and the ACME demo page no longer has a DOM XSS (PR #804).
-- CodeQL sensitive-log and SSRF findings on stored URLs are closed (PR #810).
-- Admin and Integration APIs do not create a servlet session on 401, and the servlet cookie is
-  `Secure` and `SameSite` ([#816](https://github.com/mgagp/ezkey/issues/816), PR #830).
-- PAM debug logs are not written under `/tmp`
+- Site: community-signup URLs are allowlisted, and the ACME demo page no longer builds status with
+  HTML (PR #804).
+- The Admin API no longer logs the raw recovery token in a rate-limit debug line (PR #810;
+  CodeQL sensitive-log).
+- Admin and Integration APIs do not create a servlet session on 401. The servlet cookie is
+  `HttpOnly` and `SameSite=Strict`; `Secure` is set through `EZKEY_SERVLET_SESSION_COOKIE_SECURE`
+  (default `false`, so enable it behind TLS)
+  ([#816](https://github.com/mgagp/ezkey/issues/816), PR #830).
+- PAM module: debug logs are not written under `/tmp`
   ([#818](https://github.com/mgagp/ezkey/issues/818), PR #829).
 - An attempt is expired only after ownership is established
   ([#895](https://github.com/mgagp/ezkey/issues/895), PR #911).
@@ -146,28 +159,45 @@ request.
   ([#1123](https://github.com/mgagp/ezkey/issues/1123), PR #1356).
 - The pending rate-limit budget is spent only after enrollment ownership
   ([#1124](https://github.com/mgagp/ezkey/issues/1124), PR #1357).
-- Client IP is taken from the trusted proxy, not the leftmost forwarded header; HA replicas do
-  not share one rate-limit counter; Postgres is published on `127.0.0.1` only
+- Client IP comes from the trusted proxy (X-Forwarded-For walked right to left, CF-Connecting-IP
+  off by default); Postgres is published on `127.0.0.1` only. Rate-limit counters stay in memory
+  per replica; the effective limit scales with the replica count (documented)
   ([#1140](https://github.com/mgagp/ezkey/issues/1140),
   [#1141](https://github.com/mgagp/ezkey/issues/1141),
+  [#1142](https://github.com/mgagp/ezkey/issues/1142),
   [#1143](https://github.com/mgagp/ezkey/issues/1143), PR #1146).
-- Android blocks the ML Kit usage-telemetry upload
+- Android app (store track): the ML Kit usage-telemetry upload is blocked
   ([#1147](https://github.com/mgagp/ezkey/issues/1147), PR #1150).
-- Android pending-authentication screens exclude device transfer and overlays, and use
-  `FLAG_SECURE` ([#1154](https://github.com/mgagp/ezkey/issues/1154), PR #1163).
+- Android app (store track): pending-authentication screens exclude device transfer and overlays,
+  and use `FLAG_SECURE` ([#1154](https://github.com/mgagp/ezkey/issues/1154), PR #1163).
 - Admin and Integration APIs return only operator-useful crypto material
   ([#1180](https://github.com/mgagp/ezkey/issues/1180), PR #1225).
 - Admin onboarding returns bind material only while enrollment still needs it
   ([#1266](https://github.com/mgagp/ezkey/issues/1266), PR #1271).
 - The respond audit records the outcome, not the device's intention
   ([#1314](https://github.com/mgagp/ezkey/issues/1314), PR #1522).
-- IPv6 rate limiting groups addresses on /64
+- Auth API pending and respond rate limits group IPv6 clients on /64
   ([#1361](https://github.com/mgagp/ezkey/issues/1361), PR #1564).
 - Anonymous evaluator self-registration and the temporary evaluator console are removed
   ([#1368](https://github.com/mgagp/ezkey/issues/1368),
   [#1365](https://github.com/mgagp/ezkey/issues/1365), PR #1410).
 - A key stays enabled while any ciphertext still names it
   ([#1551](https://github.com/mgagp/ezkey/issues/1551), PR #1566).
+- Application logs truncate client IPs to /24 and /48 (PR #1733,
+  [#1722](https://github.com/mgagp/ezkey/issues/1722)). Privacy hardening.
+- Audit records for enrollment deletion are written after commit; the chain gap check no longer
+  rolls back with the caller (PR #1826, PR #1778,
+  [#1542](https://github.com/mgagp/ezkey/issues/1542)).
+- The Auth API denies by default: an explicit permit list replaces `anyRequest().permitAll()`
+  (PR #1586, C01).
+- Admin login unknown-user and known-user attempts are indistinguishable (decoy attempt, shared
+  decoy key across replicas, response floor); usernames are not enumerable by response, status or
+  timing within the measured in-process floor (PR #1586, C02).
+- An administrator session can no longer be issued, nor an Auth respond completed, after the
+  account, enrollment or tenant was deactivated or revoked while the request waited (row locks,
+  revalidation) (PR #1586, C07).
+- JSON bodies are capped at 256 KiB (413); Admin pagination caps at 100 rows (400); a public
+  deployment fails closed if rate limiting is disabled for a listed key (PR #1586, C09).
 - Audit delivery states its guarantee and stays observable when delivery fails open
   ([#1581](https://github.com/mgagp/ezkey/issues/1581), PR #1794).
 - Unauthenticated decoy waits no longer hold JDBC connections until the pool is exhausted
@@ -175,13 +205,6 @@ request.
 - The device respond path does not take a second pool connection
   ([#1620](https://github.com/mgagp/ezkey/issues/1620),
   [#1618](https://github.com/mgagp/ezkey/issues/1618), PR #1625).
-- Admin sign-in requires a challenge code
-  ([#1648](https://github.com/mgagp/ezkey/issues/1648), PR #1675).
-- Every authentication attempt carries a challenge code
-  ([#1649](https://github.com/mgagp/ezkey/issues/1649), PR #1687).
-- The code typed on the phone selects the pending attempt
-  ([#1651](https://github.com/mgagp/ezkey/issues/1651), PR #1691).
-- Attempts coexist up to a cap, each with its own code
-  ([#1652](https://github.com/mgagp/ezkey/issues/1652), PR #1697).
-- Android `minSdk` is 37 and the bundled Conscrypt provider is removed
+- Android app (store track): `minSdk` is 37 and the bundled Conscrypt provider is removed, so a
+  device below API 37 can no longer install the app
   ([#1744](https://github.com/mgagp/ezkey/issues/1744), PR #1756).
