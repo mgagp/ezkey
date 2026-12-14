@@ -14,7 +14,7 @@
 #   2. GNU_RELRO end (VirtAddr + MemSiz) % 0x4000 == 0 (when RELRO present)
 #   3. For APK only: zipalign -c -P 16 -v 4
 #
-# Residual policy (Decision A / #659): React Native 0.87.1 Maven prebuilts may still
+# Residual policy (Decision A / #659): React Native Maven prebuilts may still
 # fail GNU_RELRO. Those basenames are allowlisted with an explicit upstream link.
 # Any other failing .so (including locally built libs) fails the gate hard.
 # Do NOT use packagingOptions.jniLibs.useLegacyPackaging as a substitute.
@@ -29,7 +29,7 @@ set -uo pipefail
 PAGE_SIZE=$((0x4000))
 SCRIPT_NAME="$(basename "$0")"
 
-# --- Allowlist A: RN 0.87.1 Maven prebuilts (Decision A / #659) ---
+# --- Allowlist A: RN Maven prebuilts (Decision A / #659; measurements: docs/MOBILE_ANDROID_PLATFORM_SUPPORT.md) ---
 # react-android / hermes-android: PT_LOAD often OK, GNU_RELRO end still misaligned.
 # Upstream: https://developer.android.com/guide/practices/page-sizes
 # Related:  https://github.com/facebook/react-native/issues/52594
@@ -47,7 +47,7 @@ RN_PREBUILT_RELRO_ALLOWLIST=(
 # Measured FAIL on current dependency AARs; cannot fix without vendor rebuild / RN bump
 # (Fresco is pulled by react-android). Keep this list tiny and documented.
 # - libimagepipeline.so / libnative-imagetranscoder.so / libnative-filters.so: Fresco
-#   (RN 0.87.1 pins fresco 3.7.0; 3.8.0 still RELRO-FAIL)
+#   (still RELRO-FAIL on Fresco 3.9.0, the version RN 0.89.0 pins; checked 2026-12-14)
 # - libsurface_util_jni.so: AndroidX Camera (VisionCamera); 1.4–1.7-alpha still FAIL
 # - libbarhopper_v3.so: ML Kit barcode-scanning (arm64 OK; x86_64 FAIL on 17.3.0)
 THIRD_PARTY_PREBUILT_RELRO_ALLOWLIST=(
@@ -64,7 +64,7 @@ Usage: ${SCRIPT_NAME} <apk-or-aab>
 
 Extracts arm64-v8a and x86_64 .so files, fails if any PT_LOAD p_align < 0x4000,
 fails if GNU_RELRO end % 0x4000 != 0 (unless basename is a documented residual —
-RN 0.87.1 Maven prebuilts or third-party AAR prebuilts), and for APK runs
+RN Maven prebuilts or third-party AAR prebuilts), and for APK runs
 zipalign -c -P 16 -v 4.
 
 Archive extract prefers unzip; if unzip is missing, falls back to Python
@@ -123,7 +123,7 @@ allowlist_bucket() {
 allowlist_reason() {
   local base="$1"
   case "$(allowlist_bucket "$base" || true)" in
-    rn) printf '%s' "RN 0.87.1 prebuilt residual; Decision A / #659" ;;
+    rn) printf '%s' "RN prebuilt residual; Decision A / #659" ;;
     third_party) printf '%s' "third-party Maven prebuilt residual; #659" ;;
     *) printf '%s' "allowlisted" ;;
   esac
@@ -400,7 +400,7 @@ ALLOWLISTED_TOTAL=$((ALLOWLISTED_RN + ALLOWLISTED_THIRD_PARTY))
 echo
 echo "==> Summary"
 echo "    PASS:                                    ${PASS_COUNT}"
-echo "    ALLOW (RN 0.87.1 prebuilt residual):     ${ALLOWLISTED_RN}"
+echo "    ALLOW (RN prebuilt residual):            ${ALLOWLISTED_RN}"
 echo "    ALLOW (third-party AAR residual):        ${ALLOWLISTED_THIRD_PARTY}"
 echo "    ALLOW total (documented residual):       ${ALLOWLISTED_TOTAL}"
 echo "    FAIL (hard):                             ${HARD_FAIL}"
@@ -409,7 +409,7 @@ echo "    zipalign:                                ${ZIPALIGN_STATUS}"
 if [[ "$ALLOWLISTED_TOTAL" -gt 0 ]]; then
   echo
   echo "Note: documented RELRO residuals remain (#659)."
-  echo "      RN 0.87.1 Decision A + third-party Maven AAR prebuilts (Fresco/CameraX/ML Kit)."
+  echo "      RN Decision A + third-party Maven AAR prebuilts (Fresco/CameraX/ML Kit)."
   echo "      Upstream: https://developer.android.com/guide/practices/page-sizes"
   echo "      Related:  https://github.com/facebook/react-native/issues/52594"
   echo "      Locally built .so must NOT appear here — raise common-page-size / rebuild."

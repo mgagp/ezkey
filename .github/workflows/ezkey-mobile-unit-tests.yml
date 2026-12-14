@@ -222,7 +222,7 @@ jobs:
           retention-days: 7
 
   # 16 KB page-size gate (#659): release APK must pass ELF PT_LOAD + GNU_RELRO checks
-  # (RN 0.87.1 Maven prebuilts may be allowlisted residuals only). No useLegacyPackaging.
+  # (RN Maven prebuilts may be allowlisted residuals only). No useLegacyPackaging.
   android-16kb-alignment:
     # Direct workflow_dispatch has no inputs: null != false, so the gate runs.
     if: inputs.run-heavy != false

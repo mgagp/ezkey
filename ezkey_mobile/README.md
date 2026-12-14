@@ -5,7 +5,7 @@
 ## Overview
 
 - **Current scope note**: The current mobile product and security posture are **Android-first**. iOS remains a later planned milestone and is **not** a short-term parity or release target. Review Android as the current implementation of record; do not treat missing iOS parity as a present defect unless documentation overclaims it.
-- **Stack**: React Native 0.87.1, React 19.3.0, and TypeScript with dedicated Android (Kotlin) and iOS (Swift/Obj-C++) native modules
+- **Stack**: React Native 0.89.0, React 19.3.1, and TypeScript with dedicated Android (Kotlin) and iOS (Swift/Obj-C++) native modules
 - **Primary Flows**: Enrollment via QR, secure key generation, pending authentication approvals/denials, challenge handling
 - **APIs Consumed**: `auth-api` endpoints documented in [`docs/ENDPOINT.md`](../docs/ENDPOINT.md)
 - **Security Alignment**: Tracks the current guarantees and constraints documented in [`docs/CRYPTO.md`](../docs/CRYPTO.md) and [`docs/features/AUTH_SECURITY.md`](../docs/features/AUTH_SECURITY.md)

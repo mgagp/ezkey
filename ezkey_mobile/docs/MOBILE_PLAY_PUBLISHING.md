@@ -130,8 +130,9 @@ Exact track lists vary; these lines must appear (from `play_upload_internal.py` 
 - [x] **Target API level** — `targetSdkVersion` **37**, `compileSdkVersion` **37**. `minSdkVersion` **37** (Android 17+; about 0.9% of devices, accepted, #1744).
 - [x] **16 KB page-size** — NDK r28+, datastore 1.2.1 force, `yarn android:bundle:release` runs
   `scripts/check-16kb-alignment.sh` (see [`MOBILE_ANDROID_PLATFORM_SUPPORT.md`](MOBILE_ANDROID_PLATFORM_SUPPORT.md)).
-  Do not use `useLegacyPackaging`. RN 0.87.1 prebuilt RELRO residuals are an explicit Decision A
-  allowlist (#659) until an RN bump.
+  Do not use `useLegacyPackaging`. RN prebuilt RELRO residuals are an explicit Decision A
+  allowlist (#659), re-measured at each RN bump (last result: the Decision A entry in
+  [`MOBILE_ANDROID_PLATFORM_SUPPORT.md`](MOBILE_ANDROID_PLATFORM_SUPPORT.md)).
 - [x] **Open source notices**: run `yarn license:app-data` after dependency changes; commit
   `app/data/thirdPartyLicenses.json` with the candidate. See *In-app third-party licenses
   snapshot* below.
