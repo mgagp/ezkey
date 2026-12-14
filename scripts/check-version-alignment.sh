@@ -107,7 +107,7 @@ check_eq "ezkey-cli-python/setup.py (ezkey-cli)" \
 # --- Jenkins lab ---
 # ADR-0017 exception (#1211): Jenkins lab plugins (ezkey-lab-auth / ezkey-lab-hello) keep their
 # own HPI SemVer outside the product line. This gate only checks that lab scripts/POMs consume
-# the Java SDK at the product Maven coordinate — not that plugin <version> matches 0.2.0.
+# the Java SDK at the product Maven coordinate — not that plugin <version> matches the product train.
 JENKINS_AUTH_POM="${ROOT}/ezkey-jenkins/ezkey-lab-auth/pom.xml"
 if [[ -f "$JENKINS_AUTH_POM" ]]; then
   jver="$(python3 - "$JENKINS_AUTH_POM" <<'PY'

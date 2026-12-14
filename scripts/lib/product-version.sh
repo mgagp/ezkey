@@ -7,7 +7,7 @@
 # Product-train base revision — must match parent pom <revision> (ADR-0017).
 # Bump this constant when advancing the product SemVer train; the alignment gate
 # compares parent <revision> to this value (do not hard-code the train in the gate).
-readonly EZKEY_PRODUCT_REVISION="0.2.0"
+readonly EZKEY_PRODUCT_REVISION="0.3.0"
 
 # Minimum Android versionCode for product line 0.2.0 (Play already shipped vc6 = 0.1.2-alpha).
 # Must stay strictly greater than the highest shipped Play versionCode.
@@ -306,12 +306,9 @@ new2, n2 = re.subn(
     count=1,
 )
 if n2 == 0:
-    new2, _ = re.subn(
-        r"(?m)^(\s*)versionCode\s+\d+\s*$",
-        rf"\1// Next Play upload: versionCode {code} / versionName {name} (see MOBILE_PLAY_PUBLISHING.md).\n\1versionCode {code}",
-        new,
-        count=1,
-    )
+    # Do not invent a version-specific "Next Play upload" line. build.gradle points at
+    # MOBILE_PLAY_PUBLISHING.md instead (that file forbids restamping the line here).
+    new2 = new
 open(path, "w", encoding="utf-8", newline="\n").write(new2)
 PY
 }
