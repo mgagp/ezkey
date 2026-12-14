@@ -35,7 +35,7 @@ There are **no published release packages** yet: the first release, `v0.2.0`, is
 
 **Try the live stack** via the community path on [ezkey.org](https://ezkey.org/) — [community instance](https://ezkey.org/community-instance.html) and [community guided tour](https://ezkey.org/community-guided-tour.html) (French under `/fr/`).
 
-**Mobile app:** still in **internal testing** — not on app stores. For the community walkthrough, build and sideload the Android app from this monorepo in developer mode, or run the [Ezkey Demo Device](ezkey-demo-device/README.md) from this monorepo (simulated phone for evaluation and tests; not a store client).
+**Mobile app:** the Android and iOS 0.2.0 apps are in **closed beta** via the Play internal test track and TestFlight, and are not publicly listed. For the community walkthrough, build and sideload the Android app from this monorepo in developer mode, or run the [Ezkey Demo Device](ezkey-demo-device/README.md) from this monorepo (simulated phone for evaluation and tests; not a store client).
 
 ## What Exists Today
 

@@ -10,7 +10,7 @@ todos:
     status: pending
   - id: validate-bind-verify-path
     content: Execute the first real bind and verify flow with the iPhone app against the Ezkey backend.
-    status: pending
+    status: completed
   - id: capture-gap-list
     content: Document any hardware-only gaps, failures, or trust-boundary clarifications discovered during real-device execution.
     status: pending
@@ -42,6 +42,16 @@ This is the earliest phase where the cost of real-device validation is justified
 - A concise real-device test brief.
 - First real iPhone execution result for `bind` and `verify`.
 - A gap log separating fix-now issues from acceptable later-phase work.
+
+## Result (2026-12-12)
+
+1 external tester installed TestFlight `0.2.0 (202612110152)` and completed a real enrollment on a
+physical iPhone against the community instance (ezkey.online) via its Demo Login integration.
+Community-instance audit log the same day, Demo Login: attempt 367 ACCEPTED at 13:03 ET, attempt
+368 REJECTED at 13:05 ET, attempt 369 ACCEPTED at 13:06 ET. Verified by the owner as global admin.
+Tester feedback is still pending. Not recorded on that walk: camera and QR, Secure Enclave tier
+`STRONG`, the real Face ID or passcode prompt, reinstall purge, and cover during a screen
+recording. Living status: [`ezkey_mobile/docs/IOS_ANDROID_PARITY.md`](../ezkey_mobile/docs/IOS_ANDROID_PARITY.md).
 
 ## Exit gate
 Phase 6 is complete when the team has either:

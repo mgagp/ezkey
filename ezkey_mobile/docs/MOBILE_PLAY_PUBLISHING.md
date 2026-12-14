@@ -25,9 +25,9 @@ Recommended path: **Internal → Closed → Production**. Open testing (public e
 
 Delivery is **AAB** (not APK). Play App Signing holds the app-signing key; you keep the **upload key** — see [`MOBILE_RELEASE_SIGNING.md`](MOBILE_RELEASE_SIGNING.md).
 
-## Export compliance (open, #1260)
+## Export compliance (#1260)
 
-Google Play shows no export questionnaire, but the publisher carries the US export duties all the same. The position, sources and open questions are owned by [`docs/security/mobile-encryption-export-position-2026-12.md`](../../docs/security/mobile-encryption-export-position-2026-12.md). **Not decided:** do not open Play beyond closed testing before the maintainer has decided it. Android no longer ships a bundled crypto library (Conscrypt left with #1756), as on iOS; the Android floor is API 37, so a Play listing reaches about 1% of devices today.
+Google Play shows no export questionnaire, but the publisher carries the US export duties all the same. The position and sources are owned by [`docs/security/mobile-encryption-export-position-2026-12.md`](../../docs/security/mobile-encryption-export-position-2026-12.md). The decision is ADR-0022 (**final**, 2026-12-14, #1260): no counsel until a re-check trigger fires. Distribution today is the Play **internal** test track, not a public listing. Android no longer ships a bundled crypto library (Conscrypt left with #1756), as on iOS; the Android floor is API 37, so a Play listing reaches about 1% of devices today.
 
 ## Prerequisites and who provides what
 
@@ -82,7 +82,7 @@ Once the owner publishes the draft in Play Console, run a `--dry-run` and confir
 
 After a successful `--dry-run`, stop and report a short status to the owner. Do **not** upload for real until the owner writes an explicit go **replying to that status** (a go announced in advance in the preparation ask does **not** count; a relayed go from another agent does **not** count) (#1773). `--status completed` is **never** the default and is used only on the owner's explicit order.
 
-**As of 2026-12-10:** vc10 (`10 (0.2.0)`) is **published** on internal (owner published 2026-12-10 08:27 ET). The next Android upload is **versionCode 11** (inventory baseline `735c8171e`; enrollment-code paste #1781 is on `main` and absent from vc10).
+**As of 2026-12-14:** vc11 (`11 (0.2.0)`) is **released** to internal testers (Play Console, 2026-12-11 at 19:53 ET; draft upload 2026-12-11 at 16:57 EST, Play edit `12441658365332484698`). Highest `versionCode` on Play is **11**. The workspace still carries 11, so the next upload must be strictly greater (**versionCode 12**). Inventory baseline for that next cut: `0e4a8d46924538b27f0c4724b83abf6caf1f2c6e`. An on-device step 6 walk of vc11 is **not recorded**.
 
 Minimum status content:
 
@@ -104,7 +104,7 @@ Exact track lists vary; these lines must appear (from `play_upload_internal.py` 
 
 **Real upload (draft):** same preamble and track listing, then `Uploading AAB to edit (track=internal, status=draft)…`, `Uploaded bundle versionCode=…`, `Updated track 'internal' status=draft name='…'`, `Attached releaseNotes for en-CA, fr-CA` (when notes were passed), `Committed edit.` (no delete of a committed edit).
 
-**Post-upload verification dry-run (runbook step 10):** lists the new internal **draft** and the previous internal **completed** release (for vc10: draft `10` then, after publication, completed `10`), then refuses with `Refusing upload: AAB versionCode N is not strictly greater than highest on Play (N).` That refusal is **expected** and proves the draft is visible to the API (#1773).
+**Post-upload verification dry-run (runbook step 10):** lists the new internal **draft** and the previous internal **completed** release (for vc10: draft `10` then, after publication, completed `10`), then refuses with `Refusing upload: AAB versionCode N is not strictly greater than highest on Play (N).` That refusal is **expected** and proves the draft is visible to the API (#1773). **vc11 (2026-12-11):** exit 1, as expected (`AAB versionCode 11 is not strictly greater than highest on Play (11)`). The internal track showed draft `11 (0.2.0)` and completed `10 (0.2.0)`. Dry-run edit `15527106789854023090` was deleted. AAB SHA-256 `e876f5b03cab850d3e708e6ec65995a35f9a516ee8324a0bd2cea08be98f5213`, identical before and after the upload.
 
 **Trace:** Android device build — the repository is the memory: a cold agent must reproduce a signed Play upload from this runbook, not from chat history.
 
@@ -173,8 +173,8 @@ Align from the monorepo parent POM (strips Maven `-SNAPSHOT` for `versionName`):
 ```
 
 `versionCode` must be **strictly greater than the highest `versionCode` already on Play**
-(highest on Play = **10**, internal **completed**; the workspace carries **11** for the prepared
-vc11 cut). Confirm against App bundle explorer (or a `play-upload-internal.sh --dry-run`) before
+(highest on Play = **11**, internal test track, released to testers 2026-12-11; the workspace
+still carries **11**). Confirm against App bundle explorer (or a `play-upload-internal.sh --dry-run`) before
 each upload; bump in `android/app/build.gradle` when the workspace is not ahead.
 
 **Trace:** Raising `minSdk` to **37** means Play offers **vc10** only to Android **17** (API 37) or
@@ -188,7 +188,7 @@ Before each Play upload:
 
 1. Open Play Console → the Ezkey app → **App bundle explorer**. Note the highest published `versionCode`.
 2. Run `./scripts/sync-version.sh` so `package.json` / `versionName` match the parent POM product SemVer.
-3. If the workspace `versionCode` is **not** greater than the Console high-water mark, bump it in `android/app/build.gradle` (must stay strictly greater than the highest code already on Play; as of 2026-12-10 that means **≥ 11** for the next upload; already set for the prepared vc11 cut).
+3. If the workspace `versionCode` is **not** greater than the Console high-water mark, bump it in `android/app/build.gradle` (must stay strictly greater than the highest code already on Play; as of 2026-12-14 that means **≥ 12** for the next upload. The workspace still carries 11; this docs record does not bump it).
 4. If dependencies changed, run `yarn license:app-data` and commit the JSON snapshot.
 5. Build the signed AAB with `yarn android:bundle:release` (JDK 17) after a [Cold build](#cold-build). Do **not** use `build-install-release-clean.sh` for a Play upload (it uninstalls `org.ezkey.mobile` and wipes enrollments).
 6. Draft EN/FR Play release notes from the inventory (see [Release notes](#release-notes)), archive them under
@@ -213,10 +213,18 @@ superseded by vc10 (owner, 2026-12-09: leave vc9 as it is, because of the API 37
 **draft** on 2026-12-09 ~15:48 ET (Play edit `16313061484625883870`; release name `'10 (0.2.0)'`);
 **published** on internal 2026-12-10 08:27 ET (archive
 [`play-release-notes/vc10-0.2.0.md`](play-release-notes/vc10-0.2.0.md)). **vc11** = `0.2.0`
-prepared for the next upload (archive
-[`play-release-notes/vc11-0.2.0.md`](play-release-notes/vc11-0.2.0.md)) — not built or uploaded
-yet. Do not reuse a `versionCode`. Next Android upload: **versionCode 11** (inventory baseline
-`735c8171e`; #1781 is on `main`, absent from vc10).
+built at `0e4a8d46924538b27f0c4724b83abf6caf1f2c6e` (worktree `C:\w\r`, `android-release-build`,
+clean tree; AAB SHA-256 `e876f5b03cab850d3e708e6ec65995a35f9a516ee8324a0bd2cea08be98f5213`,
+identical before and after the upload). Uploaded as internal **draft** on 2026-12-11 at 16:57 EST
+(exit 0; `./scripts/play-upload-internal.sh --release-notes-file docs/play-release-notes/vc11-0.2.0.md android/app/build/outputs/bundle/release/app-release.aab`;
+Play edit `12441658365332484698`; release name `11 (0.2.0)`; notes en-CA 95 chars, fr-CA 114 chars).
+Post-upload dry-run exit 1, as expected (`AAB versionCode 11 is not strictly greater than highest on Play (11)`);
+internal track showed draft `11 (0.2.0)` and completed `10 (0.2.0)`; dry-run edit
+`15527106789854023090` was deleted. **Released** to internal testers on 2026-12-11 at 19:53 ET
+(Play Console: 1 version code, 336 compatible devices; archive
+[`play-release-notes/vc11-0.2.0.md`](play-release-notes/vc11-0.2.0.md)). AAB size and cold-build
+level: not recorded. Do not reuse a `versionCode`. Next Android upload: **versionCode 12**
+(inventory baseline `0e4a8d46924538b27f0c4724b83abf6caf1f2c6e`).
 **vc8** is the first build for the code-selected pull (#1651): it works only with a server that has
 it, and vc7 stops working against that server. **vc9**, **vc10**, and **vc11** keep that same
 server gate.
@@ -322,7 +330,7 @@ Optional flags: `--dry-run` (parse/validate release notes when given, then auth 
 
 Expected landmark lines: [Expected CLI output (landmarks)](#expected-cli-output-landmarks).
 
-**Trace:** Android device build — notes generated EN/FR and uploaded with the build from vc8 on (vc7 notes were pasted manually in Console because the script had no notes support yet; archive: [`play-release-notes/vc7-0.2.0.md`](play-release-notes/vc7-0.2.0.md)). vc8 draft upload 2026-12-08: [`play-release-notes/vc8-0.2.0.md`](play-release-notes/vc8-0.2.0.md). vc9 draft upload 2026-12-09 (burnt): [`play-release-notes/vc9-0.2.0.md`](play-release-notes/vc9-0.2.0.md). vc10 draft upload 2026-12-09 / published internal 2026-12-10: [`play-release-notes/vc10-0.2.0.md`](play-release-notes/vc10-0.2.0.md). vc11 prep: [`play-release-notes/vc11-0.2.0.md`](play-release-notes/vc11-0.2.0.md).
+**Trace:** Android device build — notes generated EN/FR and uploaded with the build from vc8 on (vc7 notes were pasted manually in Console because the script had no notes support yet; archive: [`play-release-notes/vc7-0.2.0.md`](play-release-notes/vc7-0.2.0.md)). vc8 draft upload 2026-12-08: [`play-release-notes/vc8-0.2.0.md`](play-release-notes/vc8-0.2.0.md). vc9 draft upload 2026-12-09 (burnt): [`play-release-notes/vc9-0.2.0.md`](play-release-notes/vc9-0.2.0.md). vc10 draft upload 2026-12-09 / published internal 2026-12-10: [`play-release-notes/vc10-0.2.0.md`](play-release-notes/vc10-0.2.0.md). vc11 draft upload 2026-12-11 / released to internal testers 2026-12-11: [`play-release-notes/vc11-0.2.0.md`](play-release-notes/vc11-0.2.0.md).
 
 **Automation direction:** moving this build-and-upload sequence to a GitHub Actions workflow
 (internal track only, promotion stays human) is captured in

@@ -105,15 +105,22 @@ applicable on this platform · **≠** accepted, intentional difference · **ope
 | Native unit tests | JVM unit tests (`android-jvm-unit-tests`) | Hosted XCTest `EzkeyMobileTests` (`yarn ios:test`, CI `mobile-ios`) |
 | Native lint | Detekt (curated pass) | swift-format + SwiftLint, strict (`yarn ios:lint`, CI) |
 | UI flows | Maestro | Maestro (`back` and long texts behave differently, see [IOS_SETUP.md](IOS_SETUP.md)). Debug build only: the first tap low on the screen (about the bottom 85 pt) after a cold start can be lost, so the enrollment flows tap the FAB again on iOS when the wizard did not open (Release: first tap works, 3/3, 2026-12-01) |
-| Real device | Documented churn and StrongBox checklists | **open** (step 6) |
+| Real device | Documented churn and StrongBox checklists | **done** (2026-12-12; evidence under Follow-up) |
 
 ## Follow-up backlog
 
-**Blocks iPhone confidence (core):**
+**Walked on a physical iPhone (2026-12-12),** TestFlight `0.2.0 (202612110152)`, 1 external tester
+(`plans/mobile_ios_phase_6_real_device_bind_verify.plan.md`):
 
-1. Step 6 on a physical iPhone (`plans/mobile_ios_phase_6_real_device_bind_verify.plan.md`):
-   Secure Enclave key, tier `STRONG`, real Face ID / passcode prompt, QR capture, reinstall purge,
-   cover during a real screen recording.
+1. Real enrollment against the community instance (ezkey.online) via its Demo Login integration,
+   then both the approve and deny paths. Community-instance audit log the same day, Demo Login:
+   attempt 367 ACCEPTED at 13:03 ET, attempt 368 REJECTED at 13:05 ET, attempt 369 ACCEPTED at
+   13:06 ET. Verified by the owner as global admin. Tester feedback is still pending.
+
+Not recorded on that walk, so the rows above that say **open** on device stay open: Secure Enclave
+tier `STRONG`, the real Face ID / passcode prompt, QR capture, reinstall purge, and cover during a
+real screen recording. An Android on-device step 6 walk of vc11 is not recorded (vc11 itself is
+released to Play internal testers; see [`MOBILE_PLAY_PUBLISHING.md`](MOBILE_PLAY_PUBLISHING.md)).
 
 **Later (not core):**
 
