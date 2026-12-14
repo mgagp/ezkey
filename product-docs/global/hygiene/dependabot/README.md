@@ -56,7 +56,7 @@ Dependabot alone cannot prove current:
 | GitHub Actions | `github-actions` at `/` (weekly); group `codeql-action` (`github/codeql-action/*`) so init/analyze bump together (#1061/#1063 failed alone; fixed by #1072) | — |
 | Python CLI | `pip` at `/ezkey-cli-python` (weekly) | — |
 | Compose service images | `docker-compose` at `/docker`, `/experimental-hybrid/lightsail` (weekly); local `ezkey-*` images ignored by name, because looking up a versioned local tag failed the whole job (#1670) | — |
-| Admin UI Playwright | `@playwright/test` (npm group `admin-ui-playwright`) and the `playwright` test image (solo docker PR) move separately; `scripts/check-playwright-image.sh` fails CI until both match | Complete either PR with the other half; image tag and digest change together |
+| Admin UI Playwright | `@playwright/test` (npm group `admin-ui-playwright`) and the `playwright` test image (solo docker PR) move separately, the npm PR usually first (npm daily, docker weekly); `scripts/check-playwright-image.sh` fails CI until both match | The lockfile leads. On the red npm PR, run `./scripts/sync-playwright-image.sh` (needs network; tag and digest change together) and commit the one-line Dockerfile change. If the registry has no image for that release yet, the script says so and changes nothing: retry later. An image PR that arrives before its npm PR waits for it (the script would move the image back) |
 | Delivery connectors | Reactor modules since #1278, so `maven` at `/` covers them; their Dockerfiles in the `docker` entry | Same **Java BOM pulse** as the core; licences in root `THIRD-PARTY.txt` |
 | Jenkins lab plugin image | `docker` at `/ezkey-jenkins/docker` (weekly), separate from the shared docker entry. `maven` major, minor, and patch are ignored so the JDK 21 tag stays (#1664). Digest-only refresh is checked in Dependabot logs after merge. | — |
 
@@ -373,7 +373,7 @@ ranges `">= 3.9.26, < 3.9.29"` / `3.10.*` / `4.0.*` (JDK 26–28 on those Maven 
 `@dependabot ignore this version`. Shell globs in docker `versions` fail the
 `.github/dependabot.yml` check (#762). Widened after #1614 (JDK 25 LTS; `3.10.0-eclipse-temurin-27` folds to `3.10.0.27`, which is below #764's `>= 3.10.26`): each Maven slot is its own Bundler interval so the last segment is Temurin N>=26, kept to a short list after the exhaustive 1,163-range version failed Dependabot's config validation (#1626 follow-up): major-only 3, floating 3.9–3.12, patches 3.10.0–3.10.9 and 3.11.0–3.11.9; extend one line per new Maven line, `eclipse-temurin` uses `>= 26`, and Temurin 25 tags (including Maven 3.9.x/3.10.x) stay allowed. Align Playwright
 `mcr.microsoft.com/playwright:vX.Y.Z-noble` with the Admin UI lockfile `@playwright/test`
-version — do not jump the image ahead of npm.
+version — do not jump the image ahead of npm. How: row *Admin UI Playwright* of the table above.
 
 Authority: skill `dependabot-curated` § *Java BOM pulse*. Provenance: Boot 4.1.1 pass
 [`2026-08-21-pass-1.md`](2026-08-21-pass-1.md) (hygiene branch; no Dependabot PR).
