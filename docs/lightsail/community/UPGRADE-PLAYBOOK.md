@@ -19,6 +19,9 @@ PRs; they do not touch the host, Cloudflare, or AWS.
 - API Shield: [`../../cloudflare/auth-api-schema-validation.md`](../../cloudflare/auth-api-schema-validation.md),
   [`../../cloudflare/integration-api-schema-validation.md`](../../cloudflare/integration-api-schema-validation.md)
 
+**Not this playbook:** Host OS H1/H2/H3 (AL2023 `dnf upgrade --releasever=…`). Cold-start
+checklist: [`product-docs/global/hygiene/host-os/README.md`](../../../product-docs/global/hygiene/host-os/README.md).
+
 **Placeholders only.** Never paste origin IPs, secrets, tokens, PEM contents, or keystores into
 tickets, chat, or git. Use `<ssh-host>`, `<compose-dir>`, `<operator-backup-dir>`,
 `<operator-window-dir>`, `<pages-token>`, `<shield-token>`.
