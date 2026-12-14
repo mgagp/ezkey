@@ -171,7 +171,7 @@ cd android && ./gradlew :app:testDebugUnitTest --no-daemon
 
 ### Continuous integration (GitHub)
 
-Pull requests that touch `ezkey_mobile/**` run the workflow [`.github/workflows/ezkey-mobile-unit-tests.yml`](../.github/workflows/ezkey-mobile-unit-tests.yml):
+Pull requests that touch `ezkey_mobile/**` except Markdown run the workflow [`.github/workflows/ezkey-mobile-unit-tests.yml`](../.github/workflows/ezkey-mobile-unit-tests.yml) (#1838; when each suite runs: [`docs/DEVELOPMENT.md`](../docs/DEVELOPMENT.md) § Continuous Integration):
 
 | Job | What it runs |
 |-----|----------------|
