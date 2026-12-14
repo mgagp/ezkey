@@ -221,8 +221,11 @@ hand. It is how the Crypto group, the test target and the Run Script phase were 
 
 ## Known iOS gaps (expected during the rebuild)
 
-- **Device-only, not yet proven:** Secure Enclave key generation and signing, tier `STRONG`, real
-  Face ID / passcode prompts. Needs a physical iPhone (step 6).
+- **Device proof (2026-12-12):** camera and QR capture work, and the community-instance enrollment
+  record shows security level Strong Isolation (Secure Enclave / `STRONG`). See
+  [IOS_ANDROID_PARITY.md](IOS_ANDROID_PARITY.md).
+- **Deferred to [#1634](https://github.com/mgagp/ezkey/issues/1634)** (owner decision 2026-12-14,
+  outside v0.2.0): the real Face ID or passcode prompt.
 - **Orphaned secrets after reinstall:** `react-native-keychain` items (enrollment proof token,
   integration key) also survive uninstall while their AsyncStorage metadata does not. Unreachable;
   removed by the next Danger Zone clear-all, which sweeps every enrollment secret item (ADR-MOB-0007).

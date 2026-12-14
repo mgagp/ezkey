@@ -68,24 +68,24 @@ applicable on this platform · **≠** accepted, intentional difference · **ope
 | Area | Android | iOS | Status | Evidence |
 |------|---------|-----|--------|----------|
 | Enrollment key (EC P-256, one per enrollment) | Android Keystore, StrongBox when available | Keychain item holding a Secure Enclave key (device) or a software key (simulator) | **≈** | XCTest key lifecycle |
-| Storage tier reported to the Auth API | `STRONG` (StrongBox) / `STANDARD` (TEE) / `NONE` | `STRONG` (Secure Enclave) / `NONE` (simulator, by policy) | **≈** | iOS has no TEE-without-SE tier; a simulator never claims `STRONG` |
-| Local authentication before signing | BiometricPrompt | `LAContext` `.deviceOwnerAuthentication` | **≈** / **open** on device | Simulator only (Face ID simulation); real prompt needs step 6 |
+| Storage tier reported to the Auth API | `STRONG` (StrongBox) / `STANDARD` (TEE) / `NONE` | `STRONG` (Secure Enclave) / `NONE` (simulator, by policy) | **done** (2026-12-12) | iOS has no TEE-without-SE tier; a simulator never claims `STRONG`. On the 2026-12-12 iPhone walk the community-instance enrollment record shows security level Strong Isolation, the Secure Enclave / `STRONG` tier (owner, 2026-12-14) |
+| Local authentication before signing | BiometricPrompt | `LAContext` `.deviceOwnerAuthentication` | **≈**; deferred to #1634 (owner decision 2026-12-14) | Simulator only (Face ID simulation). The real Face ID or passcode prompt is deferred to [#1634](https://github.com/mgagp/ezkey/issues/1634), outside v0.2.0 |
 | Long-lived secrets (proof token, integration public key) | AES/GCM seal key per installation, ciphertext in AsyncStorage (ADR-MOB-0006, MOB-017) | One Keychain item per secret per enrollment, `AfterFirstUnlockThisDeviceOnly`, never synchronizable (`cloudSync: false`, react-native-keychain 11, #1384) (ADR-MOB-0007) | **≈** | Isolation is per enrollment on iOS (the item name contains the installation-scoped local enrollment id), finer than per installation. Simulator, 2026-12-01: items carry `sync=0`, `pdmn=cku`; an enrollment made by the #1236 build (Keychain 10) is read, signs an approval (`ACCEPTED`) and is wiped by clear-all after an in-place upgrade to the Keychain 11 build |
 | Clear-all (Danger Zone) is a true local reset (MOB-015) | Deletes metadata, sealed payloads, every `ezkey_seal_*` key | Deletes metadata and every enrollment secret item in the Keychain, orphans included (prefix sweep) | **=** | Jest `enrollmentStorage` / `secureStorage` (sweep, fail-open) |
-| Reinstall | The OS deletes the app's Keystore keys | Keychain survives uninstall: enrollment keys are purged before first use (fail-closed); orphaned secret items stay unreachable until the next clear-all | **≈** | XCTest purge probe (seed → uninstall → check) |
+| Reinstall | The OS deletes the app's Keystore keys | Keychain survives uninstall: enrollment keys are purged before first use (fail-closed); orphaned secret items stay unreachable until the next clear-all | **≈**; physical purge deferred to #1634 (owner decision 2026-12-14) | XCTest purge probe (seed → uninstall → check). The physical reinstall purge is deferred to [#1634](https://github.com/mgagp/ezkey/issues/1634), outside v0.2.0 |
 
 ## Platform features
 
 | Area | Android | iOS | Status | Note |
 |------|---------|-----|--------|------|
-| QR enrollment capture | VisionCamera + ML Kit | VisionCamera + AVFoundation object output; `NSCameraUsageDescription` restored 2026-11-06 (lost in the rebuild, iOS ends an app that requests the camera without it) | **≈** / **open** on device | The simulator has no camera; F2a bypass for tests |
+| QR enrollment capture | VisionCamera + ML Kit | VisionCamera + AVFoundation object output; `NSCameraUsageDescription` restored 2026-11-06 (lost in the rebuild, iOS ends an app that requests the camera without it) | **done** (2026-12-12) | The simulator has no camera; F2a bypass for tests. On the physical iPhone walk the camera and QR capture work (1 external tester, TestFlight `0.2.0 (202612110152)`, owner 2026-12-14) |
 | What's new screen (Settings) | `releaseNotes.*`, Android wording ("Ezkey Mobile for Android", "Android 17 or later") | iPhone wording through the same keys with the `ios` i18next context (`title_ios`, `intro_ios`, `requirementsBody_ios`); "iOS 15.5 or later" must follow `IPHONEOS_DEPLOYMENT_TARGET` | **=** | Found 2026-12-10: the screen is shared and said Android on iPhone. Jest `ReleaseNotesScreen` (both platforms) and `releaseNotesContext` (the real i18next library on the real resources) |
 | Paste the enrollment code (#1185, #1781) | Shared TypeScript: "Can't scan?" field on the scan stage, release builds | Same screen; system paste only, no clipboard library | **=** | Jest `EnrollmentWizardScreen`, `useEnrollmentWizard`; Maestro `enrollment_paste_code_release.yaml` on an iPhone simulator, 2026-12-10 (field visible in Release, malformed code rejected, no bind); the happy path with a real code is the device walk |
 | No-telemetry guard | CI: no `datatransport` in the APK (#1147, #1150) | CI: no telemetry pod, privacy manifests declare no tracking or collection (`ios-privacy-check.sh`) | **≈** | iOS does not link ML Kit |
 | App language (#1157) | Settings → App languages (Android 13+), `LocaleManager` | Settings → Ezkey → Language, `AppleLanguages` in the app's own defaults; declared in `CFBundleLocalizations` | **≈** | XCTest `EzkeyLocaleModuleTests`, Maestro `ios_language.yaml`, `ios_language_system_settings.yaml`. iOS relaunches the app after a change in Settings, hides the row on a phone with one language, and treats the phone's first language as no choice (the app then shows System default). Permission prompts (`fr.lproj/InfoPlist.strings`) follow an in-app change at the next launch. Time format seen on the simulator with a fr-CA phone: `09:02` (Android: `09 h 02`) |
 | Screenshots on Approve / Deny (#1154) | Blocked (`FLAG_SECURE`) | **Not blocked**: iOS has no public API for this | **≠** | Accepted as intentional with Marc, 2026-11-06: the request is short-lived and the key signature carries the guarantee. The known workaround (a secure text field layer) relies on undocumented behavior: judged too fragile for now, so not a final decision on it |
 | App switcher / Recents thumbnail on Approve / Deny (#1154) | Hidden (`FLAG_SECURE`) | Hidden: cover window shown when the scene deactivates | **≈** | Simulator, 2026-11-06: snapshot in `Library/SplashBoard` is blank on Approve / Deny, normal on other screens; XCTest `EzkeyWindowSecurityModuleTests` |
-| Screen recording / mirroring on Approve / Deny (#1154) | Black in the recording, the user keeps the screen | Cover with a notice on the phone too; Approve and Deny are blocked until the capture stops | **≈** / **open** on device | XCTest only: the simulator does not report a capture (`UIScreen.isCaptured`). Real capture needs step 6 |
+| Screen recording / mirroring on Approve / Deny (#1154) | Black in the recording, the user keeps the screen | Cover with a notice on the phone too; Approve and Deny are blocked until the capture stops | **≈**; deferred to #1634 (owner decision 2026-12-14) | XCTest only: the simulator does not report a capture (`UIScreen.isCaptured`). Cover during a real screen recording is deferred to [#1634](https://github.com/mgagp/ezkey/issues/1634), outside v0.2.0 |
 | Third-party overlays on Approve / Deny (#1154) | Hidden, obscured touches dropped | No third-party overlays on iOS | **—** | |
 | Backup and device transfer of enrollment metadata (#1154) | Excluded (`data_extraction_rules.xml`) | AsyncStorage directory excluded from backup by the library's default; Keychain items are `ThisDeviceOnly` | **=** | Simulator, 2026-11-06: attribute `com_apple_backup_excludeItem` on `RCTAsyncLocalStorage_V1`. `Library/Preferences` is backed up: no secret there (install marker, language, appearance) |
 | Open source notices | Maven + JS + C/C++ in `react-android` | CocoaPods (RN, Hermes) + JS + C/C++ in `ReactNativeDependencies` | **=** | #1149, #1153; Maestro `ios_licenses.yaml` |
@@ -109,18 +109,25 @@ applicable on this platform · **≠** accepted, intentional difference · **ope
 
 ## Follow-up backlog
 
-**Walked on a physical iPhone (2026-12-12),** TestFlight `0.2.0 (202612110152)`, 1 external tester
+**Essential path closed (owner decision 2026-12-14).** Step 6 is closed for v0.2.0. Walked on a
+physical iPhone on 2026-12-12, TestFlight `0.2.0 (202612110152)`, 1 external tester
 (`plans/mobile_ios_phase_6_real_device_bind_verify.plan.md`):
 
 1. Real enrollment against the community instance (ezkey.online) via its Demo Login integration,
    then both the approve and deny paths. Community-instance audit log the same day, Demo Login:
    attempt 367 ACCEPTED at 13:03 ET, attempt 368 REJECTED at 13:05 ET, attempt 369 ACCEPTED at
-   13:06 ET. Verified by the owner as global admin. Tester feedback is still pending.
+   13:06 ET. Verified by the owner as global admin. The camera and QR capture work. The
+   community-instance enrollment record shows security level Strong Isolation (Secure Enclave /
+   `STRONG`). Tester feedback is still pending.
 
-Not recorded on that walk, so the rows above that say **open** on device stay open: Secure Enclave
-tier `STRONG`, the real Face ID / passcode prompt, QR capture, reinstall purge, and cover during a
-real screen recording. An Android on-device step 6 walk of vc11 is not recorded (vc11 itself is
-released to Play internal testers; see [`MOBILE_PLAY_PUBLISHING.md`](MOBILE_PLAY_PUBLISHING.md)).
+Deferred to [#1634](https://github.com/mgagp/ezkey/issues/1634) (owner decision 2026-12-14), outside
+the v0.2.0 release, and not blocking:
+
+- the real Face ID or passcode prompt
+- the reinstall purge
+- the cover during a screen recording
+- the Android on-device step 6 walk (vc11 is released to Play internal testers; see
+  [`MOBILE_PLAY_PUBLISHING.md`](MOBILE_PLAY_PUBLISHING.md))
 
 **Later (not core):**
 

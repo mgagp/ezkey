@@ -95,4 +95,4 @@ This tracer bullet covers what was originally Phase 1 + Phase 2 of the iOS plan.
 - With "Confirm before approvals" enabled: the app showed the Face ID prompt before sending; a
   simulated matching face let `signWithAuthentication` sign → auth attempt #5 `ACCEPTED`, app shows
   "Latest response: Approved", no Auth API errors.
-- Still open: Secure Enclave and real biometrics on a physical iPhone (step 6).
+- Secure Enclave / `STRONG` is recorded (community-instance security level Strong Isolation, 2026-12-12). Real biometrics on a physical iPhone are deferred to [#1634](https://github.com/mgagp/ezkey/issues/1634) (owner decision 2026-12-14).
