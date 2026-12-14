@@ -55,7 +55,7 @@ Avoid these phrases unless a future implementation and verification justify them
 
 ## Export position
 
-What this app provides itself versus what the OS provides decides its encryption export position (US, France, stores). Owner and sources: [`docs/security/mobile-encryption-export-position-2026-12.md`](../../docs/security/mobile-encryption-export-position-2026-12.md) (#1260, not decided). Reopen it when a crypto dependency or the at-rest model changes.
+What this app provides itself versus what the OS provides decides its encryption export position (US, France, stores). Owner and sources: [`docs/security/mobile-encryption-export-position-2026-12.md`](../../docs/security/mobile-encryption-export-position-2026-12.md). Decision: ADR-0022 (final, 2026-12-14, #1260). Reopen it when a re-check trigger fires (a crypto dependency, the at-rest model, or publishing new compiled artifacts).
 
 ## Android Summary
 

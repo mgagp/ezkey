@@ -38,7 +38,7 @@ Each decision is recorded with enough context to be understood years later: why 
 | [ADR-0019](#adr-0019--enrollment-invitation-is-the-proof-token) | Enrollment invitation is the proof token | accepted | 2026-11-08 |
 | [ADR-0020](#adr-0020--database-errors-reach-the-api-through-three-paths-not-a-code-table) | Database errors reach the API through three paths, not a code table | accepted | 2026-11-26 |
 | [ADR-0021](#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist) | The challenge code selects the attempt; attempts coexist | accepted | 2026-12-02 |
-| [ADR-0022](#adr-0022--mobile-encryption-export-position-no-own-confidentiality-cryptography-in-the-apps) | Mobile encryption export position: no own confidentiality cryptography in the apps | provisional | 2026-12-09 |
+| [ADR-0022](#adr-0022--mobile-encryption-export-position-no-own-confidentiality-cryptography-in-the-apps) | Mobile encryption export position: no own confidentiality cryptography in the apps | final | 2026-12-09 |
 
 ## ADR-0001 — Backend-first cryptographic protocol
 
@@ -1625,10 +1625,12 @@ the create side only. Variations weighed: [`TB-2026-12-02-code-selected-pull-and
 
 - **ID:** ADR-0022.
 - **Date:** 2026-12-09.
-- **Status:** provisional. Accepted by Marc in #1260 on the strength of the analysis in
+- **Status:** final (2026-12-14). Accepted by the owner in #1260 on the strength of the analysis in
   [`docs/security/mobile-encryption-export-position-2026-12.md`](../../docs/security/mobile-encryption-export-position-2026-12.md)
-  (an engineering reading, not legal advice). It becomes final when the pre-upload check below
-  passes and the Android work in #1744 lands.
+  (an engineering reading, not legal advice). It was provisional until the pre-upload check below
+  passed and the Android work in #1744 landed. Both conditions are met: the pre-upload `.ipa`
+  check passed on 2026-12-09, and #1744 is closed. Owner decisions the same day:
+  [comment on #1260](https://github.com/mgagp/ezkey/issues/1260#issuecomment-7701461836).
 - **Scope:** global (iOS app, Android app, App Store Connect and Play Console answers, public source).
 - **Owners:** Mobile, Platform architecture.
 
@@ -1663,12 +1665,28 @@ provider, which is the one Android-only trigger.
    floor review tracks the API 37 share; about 25% is the soft signal that the floor suits a wider
    audience. The AES/GCM seal of the stored secrets stays; the cipher is the platform's and the
    secret it protects is a credential. Implementation: #1744. No move past Play closed testing before it lands.
+   It has landed (#1744 closed). Distribution on 2026-12-14 is the Play **internal** test track,
+   not a closed test and not a public listing.
 4. **Distribution reach.** Availability of our own store listings is limited, in App Store Connect
    and Play, to the countries the maintainer lists: initially Canada, the United States, the
    European Union and the United Kingdom, extended case by case. The stores can enforce it. It does
    not limit self-hosting by an adopter and is not a licence restriction on the MIT source.
-5. **No counsel for now.** The bounded questions in section 8 of the analysis are kept and are asked
-   only when a re-check trigger fires.
+5. **No counsel until a re-check trigger fires** (Q5, confirmed 2026-12-14). The bounded questions
+   in section 8 of the analysis are kept and are asked only when a trigger fires.
+
+### Recorded 2026-12-14 (#1260)
+
+- **Q3 (a).** No annual 740.17(e)(3) self-classification report, relying on the "outside 5D002"
+  reading. Revisit it when a re-check trigger fires.
+- **Q5.** No counsel until a re-check trigger fires.
+- **Q6.** The store-country reference list is Canada, the United States, the European Union (France
+  included) and the United Kingdom, extended case by case and set in the consoles at public listing.
+- **Q7.** v0.2.0 publishes four compiled JARs (migration, Admin API, Auth API, Integration API) on
+  GitHub Releases, with GHCR images later. They use standard cryptography only, and the source is
+  public (MIT). Publishing new compiled artifacts is a re-check trigger.
+- **Q2** is overtaken by events.
+- Play distribution is the **internal** test track, not a closed test. Remaining legal doubts are
+  accepted and deferred to the triggers.
 
 ### Pre-upload check (condition for the first TestFlight upload)
 
@@ -1679,7 +1697,7 @@ inspect the binary). If one is found, stop and reopen this ADR.
 
 A first adopter; a public store listing; commercial use; any new confidentiality cryptography in an
 app; a new availability country outside the chosen list; a change in the rules or in Apple's or
-Google's questionnaire.
+Google's questionnaire; publishing new compiled artifacts (Q7, 2026-12-14).
 
 ### Alternatives Considered
 
@@ -1700,7 +1718,8 @@ Google's questionnaire.
 - **Positive.** The iOS and Android positions match and are simple to state; a hostile reader finds
   one owner document and a list of what was not verified.
 - **Negative.** About 99% of Android devices cannot install the app until API 37 spreads; accepted while there is no Android adopter. Unverified: Canadian rules,
-  LCEN text, ANSSI live pages, Apple's questionnaire wording, the binary inventory.
+  LCEN text, ANSSI live pages, Apple's questionnaire wording. The `.ipa` inventory passed on 2026-12-09
+  (see Validation).
 - **Neutral.** The public source stays MIT and open; distribution reach is the lever.
 
 ### Validation
@@ -1711,7 +1730,8 @@ Google's questionnaire.
   wolfSSL, libsodium or libgcrypt symbol in any Mach-O; the only OS cryptography imports are
   `SecItem*` and `SecRandomCopyBytes` (app) and `CC_SHA1`, `SecRandomCopyBytes` (React Native
   dependencies); the app's own cryptography is CryptoKit and Security. Repeatable with
-  `ezkey_mobile/scripts/ios-ipa-crypto-inventory.sh <ipa>` (run it on every build until ADR-0022 is final).
+  `ezkey_mobile/scripts/ios-ipa-crypto-inventory.sh <ipa>` (ADR-0022 is final as of 2026-12-14; repeat
+  the inventory when a re-check trigger fires).
   Limit: the JavaScript bundle is Hermes bytecode, so it was checked by dependency list (no
   cryptography package in `package.json`) and string markers, not by decompilation.
 - Ed25519 with no bundled provider: **failed on API 33 and 34, failed on 35 and 36 (Keystore-only factory), passed on 37** (instrumented test, RFC 8032 vectors, emulators, 2026-12-09, #1744). The implementation adds that test permanently and an APK/AAB inventory with no Conscrypt `.so`.

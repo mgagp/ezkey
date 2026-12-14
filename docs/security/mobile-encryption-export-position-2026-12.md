@@ -1,12 +1,12 @@
 # Mobile encryption export and import position (iOS, Android, France)
 
 **Issue:** [#1260](https://github.com/mgagp/ezkey/issues/1260) (owner of the decision: the maintainer)
-**Status:** analysis (one conclusion corrected by measurement, see §6.2). **Update 2026-12-09 (#1744, PR #1756):** Android `minSdk` is 37 and the bundled Conscrypt is deleted; the Android rows below (R4, §5, §6.2, §7, Q4) describe the state before that change and are kept as the record. The decision is recorded in ADR-0022 (provisional, PR #1746, owner: `product-docs/global/architecture-decisions.md`); this document keeps the sources and the reasoning. Written 2026-12-09 against `origin/main` at `66712692c`; Q1 answered the same day.
+**Status:** analysis (one conclusion corrected by measurement, see §6.2). **Update 2026-12-09 (#1744, PR #1756):** Android `minSdk` is 37 and the bundled Conscrypt is deleted; the Android rows below (R4, §5, §6.2, §7, Q4) describe the state before that change and are kept as the record. The decision is recorded in ADR-0022 (final 2026-12-14, PR #1746, owner: `product-docs/global/architecture-decisions.md`); this document keeps the sources and the reasoning. Written 2026-12-09 against `origin/main` at `66712692c`; Q1 answered the same day. **Update 2026-12-14:** §8 is answered ([#1260 comment](https://github.com/mgagp/ezkey/issues/1260#issuecomment-7701461836)). README now says the 0.2.0 apps are in closed beta (Play internal test track and TestFlight) and are not publicly listed; R8 below records the 2026-12-09 reading.
 **Not legal advice.** This is a sourced reading by an engineering agent. Where the sources leave real doubt it
 says so (see [§8](#8-open-questions-for-the-maintainer-and-counsel)). A reader from another model family is invited to
 attack every row of [§3](#3-claims-and-sources) and [§4](#4-hypotheses-h1-to-h10-and-verdicts).
 
-**Scope and depth.** Deep: iOS, TestFlight, France, because the TestFlight upload is blocked on it. Medium: Android
+**Scope and depth.** Deep: iOS, TestFlight, France, because the first TestFlight upload was blocked on it (no longer blocked; ADR-0022 is final). Medium: Android
 and Google Play. **Light, marked as such:** the publisher's own jurisdiction (H8) and the public MIT source (H9).
 
 | Reader | Start here |
@@ -128,10 +128,10 @@ recorded trigger over a pre-emptive filing.
 
 ### 1.8 Questions only the maintainer can answer
 
-Full list with context in [§8](#8-open-questions-for-the-maintainer-and-counsel). The ones that gate work:
-**Q1** publisher jurisdiction and status; **Q2** who gets the first TestFlight build; **Q3** annual
-self-classification report yes or no; **Q4** minSdk 31 versus 33 (G versus H); **Q5** consult counsel, and on which
-exact questions.
+Full list with context in [§8](#8-open-questions-for-the-maintainer-and-counsel). The ones that gated work,
+all answered (see §8): **Q1** publisher jurisdiction and status; **Q2** who gets the first TestFlight
+build; **Q3** annual self-classification report yes or no; **Q4** minSdk 31 versus 33 (G versus H);
+**Q5** consult counsel, and on which exact questions.
 
 ---
 
@@ -256,7 +256,7 @@ Decision table, store by jurisdiction. "Position" is the **supported reading**, 
 | Channel | Jurisdiction | Classification (supported reading) | Obligation | Paperwork | Renewal | Evidence to keep |
 |---|---|---|---|---|---|---|
 | **TestFlight / App Store (iOS)** | Apple process | Encryption limited to the OS ([C13](#3-claims-and-sources)) | Answer the per-build question | None uploaded | Per build, until a plist value is set | This document, the ADR, the ASC answers |
-| iOS | US (EAR) | Probably outside 5D002 (signatures and OS use); fallback reading: 5D992.c mass market | **Open (Q3):** possible annual self-classification report | One email, 1 Feb, if owed ([C2](#3-claims-and-sources)) | Yearly | Product description, algorithm list, this analysis |
+| iOS | US (EAR) | Probably outside 5D002 (signatures and OS use); fallback reading: 5D992.c mass market | **Q3 (a), 2026-12-14:** no annual 740.17(e)(3) report; rely on the outside-5D002 reading ([§8](#8-open-questions-for-the-maintainer-and-counsel)) | None under that reading | Revisit at a re-check trigger | Product description, algorithm list, this analysis |
 | iOS | France | Apple asks no French declaration for OS-limited encryption ([C13](#3-claims-and-sources)); statute unread ([C19](#3-claims-and-sources)) | None per Apple's flow; statutory position open | ANSSI declaration only if counsel disagrees | On functional change | Same; any ANSSI correspondence |
 | iOS | Rest of EU | Not analysed beyond ANSSI's intra-EU note ([C18](#3-claims-and-sources)); 2021/821 unread | Open | Open | Open | Open |
 | **Google Play** internal and closed tracks | US (EAR) | Android is **not** OS-only: Conscrypt is bundled ([R4](#36-repository-facts-not-claims-about-law)). If classified: 5D992.c mass market | Same duty as Play's own page ([C22](#3-claims-and-sources)); no form | Self-classification, then annual report if exported and classified ([C2](#3-claims-and-sources)) | Yearly | Classification note, Conscrypt version, tester list countries |
@@ -343,7 +343,8 @@ follow-up if the step proves skipped (not built here).
 | First external TestFlight testers, first Play closed or production track beyond current, or a new country | Changes who receives an export and where supply happens |
 | Publisher becomes a legal entity, or the jurisdiction changes (Q1) | Changes who the exporter and supplier are |
 | Apple, BIS, ANSSI or Google publish a rule or wording change | Sources dated 2026-12-09 |
-| A year passes since the last review, or 1 February arrives while Q3 is "yes" | Annual report date ([C2](#3-claims-and-sources)) |
+| A year passes since the last review, or 1 February arrives while Q3 is "yes" | Annual report date ([C2](#3-claims-and-sources)). Q3 is "no" as of 2026-12-14, so the February date is not an obligation until a trigger reopens it |
+| Publishing new compiled artifacts | A built artifact is not the same as public source ([C9](#3-claims-and-sources)). Decided 2026-12-14 (Q7): v0.2.0 publishes four compiled JARs, and GHCR images come later; a further new compiled artifact reopens this position |
 
 **Checklist step (proposal).** Before each store upload: diff `Podfile.lock` and the Android runtime classpath
 against the last release; grep for the trigger list; answer "same position?" in the release note. Suggested commands
@@ -362,17 +363,21 @@ unzip -l app-release.aab | grep -E "\.so$"
 
 ## 8. Open questions for the maintainer and counsel
 
-| # | Question | Why only you or counsel can answer | Blocks |
-|---|---|---|---|
-| Q1 | What is the publisher's legal status and country (natural person, Québec or elsewhere)? Is Canada the home jurisdiction? | **Answered 2026-12-09:** natural person, Canada. Decides who is "exporter" and "supplier" and which national rules apply (H8) | The home-jurisdiction row |
-| Q2 | Who receives the first TestFlight build: you alone, internal testers, external testers, which countries? | Decides when an export begins in practice | Timing |
-| Q3 | Do you want to file the **annual self-classification report** (740.17(e)(3)) as a precaution, or rely on the "outside 5D002" reading? | The text does not say whether an app that only **calls** OS TLS "performs" 5A002.a functions (C6); Apple itself says a report "might" be required (C12) | iOS paperwork |
-| Q4 | Android floor: scope Conscrypt (G) and keep API 31, or raise `minSdk` to 33 and delete it (H)? | Reverses the 2026 product floor | Android position, Play beyond closed |
-| Q5 | Consult counsel? If yes, the bounded questions are in the next block. | Legal interpretation | All "open" rows |
-| Q6 | Which countries are enabled on the App Store and Play listings? | France stays; the rest is not recorded | Decision table |
-| Q7 | Do you publish any compiled artifact besides the apps (Docker images, release binaries)? | A built artifact is not the same as public source (C9) | H9 |
+Answered 2026-12-14 by the owner
+([#1260 comment](https://github.com/mgagp/ezkey/issues/1260#issuecomment-7701461836)). The question
+text stays; the answer is in the third column.
 
-**Questions for counsel (suggested, bounded):**
+| # | Question | Answer | Blocks |
+|---|---|---|---|
+| Q1 | What is the publisher's legal status and country (natural person, Québec or elsewhere)? Is Canada the home jurisdiction? | **Answered 2026-12-09:** natural person, Canada. | The home-jurisdiction row |
+| Q2 | Who receives the first TestFlight build: you alone, internal testers, external testers, which countries? | **Overtaken by events (2026-12-14).** External testers are invited by email (decision of 2026-12-02), and 1 external tester has enrolled on an iPhone. | Timing |
+| Q3 | Do you want to file the **annual self-classification report** (740.17(e)(3)) as a precaution, or rely on the "outside 5D002" reading? | **Answered 2026-12-14, (a).** No annual 740.17(e)(3) self-classification report, relying on the "outside 5D002" reading. Revisit at a re-check trigger. | iOS paperwork |
+| Q4 | Android floor: scope Conscrypt (G) and keep API 31, or raise `minSdk` to 33 and delete it (H)? | **Answered 2026-12-09 (#1744):** `minSdk` 37 and Conscrypt deleted. The rows above that still describe Conscrypt are the record of the state before that change. | Android position |
+| Q5 | Consult counsel? If yes, the bounded questions are in the next block. | **Answered 2026-12-14.** No counsel until a re-check trigger fires. | All "open" rows |
+| Q6 | Which countries are enabled on the App Store and Play listings? | **Answered 2026-12-14.** The store-country reference list is Canada, the US, the EU (France included) and the UK, extended case by case and set in the consoles at public listing. Neither listing is public today. Play distribution is the **internal** test track, not a closed test. | Decision table |
+| Q7 | Do you publish any compiled artifact besides the apps (Docker images, release binaries)? | **Answered 2026-12-14.** v0.2.0 publishes four compiled JARs (migration, Admin API, Auth API, Integration API) on GitHub Releases, with GHCR images later. They use standard cryptography only, and the source is public (MIT). Publishing new compiled artifacts is a re-check trigger. | H9 |
+
+**Questions for counsel (suggested, bounded).** 2026-12-14: these remaining legal doubts are accepted and deferred until a re-check trigger fires. No counsel until then (#1260).
 
 1. Does an authentication app that performs no confidentiality cryptography itself, but calls OS-provided TLS over
    HTTPS, fall outside ECCN 5D002 under 5D002.c.1 and 5A002.a.1, or is it 5D992.c mass market with an annual report?
