@@ -9,9 +9,9 @@ For honest product-level security claims and limits, see [`docs/SECURITY_POSTURE
 Security attention focuses on:
 
 - the **`main`** branch (current development line), and
-- the **latest published release**, once GitHub Releases exist.
+- the published GitHub Release. [v0.2.0](https://github.com/mgagp/ezkey/releases/tag/v0.2.0) (2026-12-14) is a pre-release: four backend JARs, one SBOM per JAR, `SHA256SUMS` and build attestations. It is not shown as Latest, and it does not include the Admin UI.
 
-There are **no published release packages yet**. Do not treat historical tags or third-party builds as supported unless they match `main` or a later published release.
+Do not treat historical non-product tags (`methodology/*`, `deploy/*`) or third-party builds as supported unless they match `main` or a published release.
 
 ## Reporting a vulnerability
 

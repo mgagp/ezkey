@@ -165,7 +165,7 @@ alerts + dependency-review land). Record the choice in the Monday campaign note 
 | **Alert #9 (`java/ssrf`)** | Barrier model + stored-URL revalidation in [#810](https://github.com/mgagp/ezkey/pull/810) (`AuthApiUrlValidator` / demo-device) | **Addressed** (confirm closure under `security-extended`) |
 | **Code scanning as required check / ruleset `code_scanning` rule** | Not on ruleset `7558701` | Policy-only by decision (G24) |
 | **Security advisory / SECURITY.md** | Present; public alpha honesty | Good |
-| **OpenSSF Best Practices badge** | Answers drafted 2026-11-08 against `main`, with evidence; Marc holds the draft and his approved personal declarations outside the repo. Only blocker: `release_notes`, until the first product release (#1211). First-response promise: [`report-intake`](../../product-docs/global/hygiene/report-intake/README.md) | **In progress** (Scorecard alert 220 reads `InProgress`, 2026-12-08) |
+| **OpenSSF Best Practices badge** | Passing level reached 2026-12-14 (project [16614](https://www.bestpractices.dev/projects/16614), `achieved_passing_at` 2026-12-14T20:40:31Z). Badge on the README. [#1211](https://github.com/mgagp/ezkey/issues/1211) step 10 still records evidence URLs for `release_notes`, `version_tags` and `signed_releases`. First-response promise: [`report-intake`](../../product-docs/global/hygiene/report-intake/README.md) | **Passing** (2026-12-14) |
 | **Security Insights file** | [`.github/security-insights.yml`](../../.github/security-insights.yml), spec 2.2.0, schema-validated (2026-11-06). Lets the OSPS Baseline scanner evaluate controls it previously skipped; review `last-reviewed` in the Monday full pass | **Present** |
 
 ### 1.4 Process and hygiene (repo memory)
@@ -176,7 +176,7 @@ alerts + dependency-review land). Record the choice in the Monday campaign note 
 | Peer review | Soft process (“Manual Review”); **not** ruleset-enforced (solo: author cannot approve own PR) |
 | Dependabot curation | [#678](https://github.com/mgagp/ezkey/pull/678) risk model: tiers **T1–T4**; Orval **O0–O3** grid; Docker + Android Gradle under HITL until [#702](https://github.com/mgagp/ezkey/pull/702); labels `deferred:later-train` and `deferred:rn-upgrade`; weekday **autonomous light** passes for **T1–T3** and Orval **O0/O1**. Canon: [`product-docs/global/hygiene/dependabot/`](../../product-docs/global/hygiene/dependabot/) + skill `dependabot-curated` |
 | CodeQL triage | Hygiene lane `product-docs/global/hygiene/code-scanning/` + SLAs in `SECURITY_POSTURE` |
-| Deploy traceability | Git SHA ledger + monorepo product SemVer decision (ADR-0017 / [#1211](https://github.com/mgagp/ezkey/issues/1211); [`VERSIONING_AND_DEPLOY_TRACEABILITY.md`](../VERSIONING_AND_DEPLOY_TRACEABILITY.md)); **no** GitHub Releases / signed publish train yet |
+| Deploy traceability | Git SHA ledger + monorepo product SemVer (ADR-0017 / [#1211](https://github.com/mgagp/ezkey/issues/1211); [`VERSIONING_AND_DEPLOY_TRACEABILITY.md`](../VERSIONING_AND_DEPLOY_TRACEABILITY.md)). GitHub Releases: pre-release [v0.2.0](https://github.com/mgagp/ezkey/releases/tag/v0.2.0) (2026-12-14) with four JARs, one SBOM per JAR, `SHA256SUMS` and attestations. The Admin UI and container images are not in that release |
 | Labels | Rich lane/type/component/priority/status set (verified via `gh label list`) |
 | Stale bot | Not present (diminishing returns) |
 
@@ -251,7 +251,7 @@ Value: evaluator / supply-chain / operator impact (High / Med / Low).
 | G11 | Strict status checks (branch up to date) | `strict: false` | Skip for now — daily Dependabot PRs would force serial rebases | S | Low | **Skip / P3** |
 | G13 | Harden-runner (egress audit) | Absent | Optional later; see diminishing-returns | M | Low–Med | **P3** |
 | G19 | Signed commits | Not required | Optional ruleset rule; costly for AI agents / Dependabot | S | Low | P3 |
-| G20 | GitHub Releases + signed artifacts / image attestations (SLSA) | Explicitly not implemented; SHA ledger only | Needed when publishing packages — not for alpha SHA deploys | L | High *when releasing* | P3 / later |
+| G20 | GitHub Releases + signed artifacts / image attestations (SLSA) | GitHub Releases started with pre-release v0.2.0 (2026-12-14): JARs, SBOMs, `SHA256SUMS`, artifact attestations. Container images and public registries are still later ([#1853](https://github.com/mgagp/ezkey/issues/1853), [#1220](https://github.com/mgagp/ezkey/issues/1220) milestone 4) | Image publication and registries | L | High *when releasing images* | P3 / later |
 | G21 | Deploy environments + OIDC (no long-lived cloud secrets) | Manual Lightsail/Pages; `copilot` env empty | When automation lands: environments + OIDC | L | High *when automating deploy* | P3 / later |
 | G16 | Pin Docker base digests | Floating tags (`eclipse-temurin:25-jre-alpine`, etc.) | Digest pins + Dependabot digest updates | M | Med | **Phase 3** |
 | G25 | `pull_request_target` / over-privileged tokens | Already avoided | Keep regression watch in Scorecard / review | — | — | Maintain |
@@ -303,7 +303,13 @@ Scorecard signal; Settings still documented.
 
 ### Phase 3 — Release-shaped supply chain (when publishing justifies it)
 
-Defer until GitHub Releases / Maven Central / Play / signed images are real product goals
+GitHub Releases exist as of 2026-12-14 (pre-release v0.2.0: JARs, CycloneDX SBOMs, `SHA256SUMS`,
+attestations). SBOM attach and JAR attestations (items that were "absent" above) shipped with that
+release. Still deferred: container images and public registries
+([#1220](https://github.com/mgagp/ezkey/issues/1220) milestone 4,
+[#1853](https://github.com/mgagp/ezkey/issues/1853)).
+
+The remaining items wait on those goals
 ([`VERSIONING_AND_DEPLOY_TRACEABILITY.md`](../VERSIONING_AND_DEPLOY_TRACEABILITY.md)):
 
 1. SBOM attach on release tags (Fred) (G15).
