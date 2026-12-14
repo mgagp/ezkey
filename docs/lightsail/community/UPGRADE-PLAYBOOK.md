@@ -297,6 +297,11 @@ Non-blocking log checks: `h3-logs.sh`, `h4-logs.sh` — expect 0
 - Do **not** delete the dump or the snapshot in the same window. After a successful window,
   **propose** older pre-intervention snapshots to Marc for deletion; delete only after his go.
 
+### Known gaps (2026-12-14 window)
+
+- **§4.4 `--stop-apis-first`:** the 2026-12-11 gap recurred on the `1fec3938` → `c2e509c7` window: `demo-login` was stopped even though it was not in `--services`, and nothing restarted it. Mitigated again with `docker start ezkey-exp-demo-login` (healthy 17:23:30Z). Still no dedicated GitHub issue for a script fix.
+- **Caddy-only recreate:** `d3-deploy.sh --also-caddy` without `--services` also recreates the three APIs. For a Caddyfile-only change (for example `response_header_timeout` 95s, #784), recreate caddy alone with `$C up -d --no-deps --no-build --force-recreate caddy` after syncing the file (a plain `up -d` does not reload a bind-mounted Caddyfile). Closed 2026-12-14 13:18 ET under Marc's Caddy go.
+
 ### Known gaps (2026-12-11 window)
 
 - **§4.4 `--stop-apis-first`:** it stops `demo-login` together with the three APIs even when `demo-login` is not in `--services`, and nothing restarts it. When `demo-login` stays on its previous image, restart it after deploy (`docker start ezkey-exp-demo-login`) and check `/healthz`.
