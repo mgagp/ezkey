@@ -146,6 +146,7 @@ sections the work needs.
 | Strategic positioning, public copy | [`PROJECT_POSITIONING.md`](docs/PROJECT_POSITIONING.md) |
 | Public alpha label, what is deployed | [`VERSIONING_AND_DEPLOY_TRACEABILITY.md`](docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md), [`DEPLOYED.md`](docs/lightsail/community/DEPLOYED.md) |
 | Community kept-DB upgrade window (cold-agent playbook) | [`UPGRADE-PLAYBOOK.md`](docs/lightsail/community/UPGRADE-PLAYBOOK.md), [`community-host.md`](docs/lightsail/community-host.md) § Window model, [`scripts/lightsail/window/`](scripts/lightsail/window/) |
+| Community Host OS H1/H2/H3 (rootbeer-local only) | [`host-os/README.md`](product-docs/global/hygiene/host-os/README.md) § H1 cold-start checklist; signal [`os-patch-check.sh`](scripts/lightsail/os-patch-check.sh); ledger [`DEPLOYED.md`](docs/lightsail/community/DEPLOYED.md) § Host OS (#909) |
 | Test hosts, stack ports, ngrok | [`LOCAL_STACK_PORTS.md`](docs/LOCAL_STACK_PORTS.md) (Rootbeer runs one fixed-port stack; one ngrok session at a time) |
 | Verification functions (reviews, walk, decisions) | [`team-roles.md`](product-docs/global/team-roles.md) |
 | Publishing the methodology product | [`product-docs/GOVERNANCE.md`](product-docs/GOVERNANCE.md) § Methodology publication boundary |
@@ -174,6 +175,7 @@ time** with the operator (HITL). Hygiene index and cadence:
 | `critical-review` | Read-only adversarial review by a different model family |
 | `corpus-ablation` | Prune ephemeral scaffolds into canon |
 | `monthly-digest` | Monthly activity digest for ezkey.org |
+| `host-os` | Community Lightsail AL2023 H1/H2/H3; rootbeer-local only (#909) |
 
 Opening a GitHub issue: use the [`github-issue`](.claude/skills/github-issue/SKILL.md) skill (five
 mandatory label groups, verified after create). An unlabeled issue is incomplete.

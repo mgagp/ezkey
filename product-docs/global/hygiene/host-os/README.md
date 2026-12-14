@@ -30,8 +30,8 @@ One line each (reason + issue):
   `ezkey-lightsail` before applying OS changes so rollback has a known disk image (#909).
 - **Snapshot retention** — keep the latest pre-intervention snapshot; delete older ones to
   bound Lightsail snapshot cost and operator clutter (#909).
-- **Create permission not yet exercised** — first H1 run validates `CreateInstanceSnapshot`;
-  scoping Resource to the instance ARN is a Christophe follow-up (#909).
+- **CreateInstanceSnapshot exercised** — first H1 runs validated create; IAM Resource ARN
+  scoping remains a Christophe follow-up (#909).
 - **pg_dump before H2 and H3 only** — logical DB backup on rootbeer complements the disk
   snapshot when reboot or host move can leave Postgres mid-flight; H1 security patches do not
   require it (#909).
@@ -50,6 +50,13 @@ One line each (reason + issue):
 - **Execution boundary** — the weekly read-only check and H1/H2 apply run from rootbeer
   (SSH + AWS profile). Fred owns the weekly check; Edgar owns the apply window. Cloud
   agents document and open PRs only (#909).
+- **H1 go scope (2026-12-14)** — Marc's go in the executing agent's own thread covers
+  snapshot + `dnf upgrade` + reboot + post verification; snapshot rotation, rollback, and
+  the docs PR merge each need their own go (reason: one window must not silently delete
+  rollback assets or land ledger edits) (#909).
+- **H1 post-reboot wait (2026-12-14)** — do not run `sm-public.sh` until `ezkey-exp-*`
+  healthchecks are healthy (or admin-api leaves 502); early smoke is a false failure while
+  Spring is still starting (~1m30–2m API outage is expected) (#909).
 
 ---
 
@@ -122,50 +129,172 @@ Live ledger fields: [`docs/lightsail/community/DEPLOYED.md`](../../../../docs/li
 
 ## H1 — dated release with Important or Critical advisories
 
-Apply is not the weekly check. Fred's check only reports. Edgar runs this window after Marc go.
+Apply is not the weekly check. Fred's check only reports. Deploy / Edgar runs this window
+from **rootbeer** after Marc go. Cold agents: follow § *H1 cold-start checklist* exactly;
+cloud agents document and open the ledger PR only (no SSH).
 
-### Pre
+### Rootbeer execution
 
-1. Weekly signal shows `RELEASE_UPDATE=yes` with `CRITICAL` or `IMPORTANT` greater than 0.
-   Copy the check output into the campaign note.
-2. Read-only `dnf --releasever=<target> check-update` (see § Signals) so kernel / openssl /
-   glibc are visible even when the brief only quoted counts.
-3. **Marc go.**
-4. Create Lightsail instance snapshot (AWS CLI profile `ezkey-lightsail`, region `ca-central-1`),
-   name e.g. `pre-al-<target>-YYYYMMDD-HHMM`. Wait until snapshot state is available.
-   (`scripts/lightsail/window/g1-snapshot.sh` names app-window snapshots `pre-<git-sha>-…`;
-   for H1 use the same `aws lightsail` create/wait calls with the `pre-al-…` name.)
-5. Confirm Docker stack healthy (`docker ps` via the check script).
+- Windows workstation; run every script from the **repo root via Git Bash** (not PowerShell
+  `bash`, not WSL).
+- AWS CLI profile `ezkey-lightsail`, region `ca-central-1`, SSH Host alias `ezkey-online`
+  (from the operator SSH config). Instance name for Lightsail APIs: `ezkey-online`.
+- Never print `.env`, PEMs, Origin CA material, AWS keys, or the origin / static IP into chat,
+  commits, or campaign notes.
 
-### Apply (Edgar, rootbeer)
+### Go semantics (H1)
 
-There is no `u1-upgrade.sh`; run the command below directly.
+- **Window go:** Marc's **explicit** go, written by Marc in the **executing** agent's own
+  thread (the Deploy function that will run SSH / `dnf` / reboot), covers **this H1 window
+  only**: pre-checks after go, snapshot create, `dnf upgrade --releasever=<target>`, reboot
+  when required, and post-reboot verification. Record a **verbatim quote + timestamp**
+  (America/Toronto) of that go in the campaign note.
+- **Helper brief:** if Deploy holds Marc's go and briefs a rootbeer helper to execute, the
+  brief must paste Marc's go **verbatim with timestamp** from Deploy's thread; the helper
+  copies that quote into the campaign note. A paraphrase ("Marc approved") is not a go.
+  Relayed gos from other agents still **do not** count — only Marc's words in the go-holder
+  thread, attested by verbatim quote.
+- **Own go required (not covered by the window go):** snapshot deletion / rotation; rollback
+  (new instance from snapshot + static IP `ezkey-online-community` move); merge of the docs
+  PR that updates `DEPLOYED.md` + the campaign note.
+
+### STOP conditions (deliberate decision — do not apply yet)
+
+Stop and return to Marc with the evidence. Do **not** create the snapshot or run `dnf upgrade`
+on a count-only or incomplete brief:
+
+| Stop when | Why |
+|-----------|-----|
+| `dnf --releasever=<target> check-update` lists **glibc**, **systemd**, **openssl** / `openssl-libs`, **openssh**, **containerd**, **runc**, or **docker** / `docker-ce`, **and** Marc's go did not see that package list (or only saw advisory counts) | Base-system / runtime churn needs a package-set-aware go |
+| Root disk tight: `df -h /` shows **Use% ≥ 85** or **Avail < 2G** | Upgrade + new kernel can fill the volume |
+| Any `ezkey-exp-*` container not `Up` / not `(healthy)` (except `caddy`, which has no healthcheck) | Do not reboot an already-broken stack |
+| Restart policy on app containers is not `unless-stopped` | Post-reboot recovery assumption fails |
+| `LATEST` / target `releasever` does not match the go (unexpected or older than installed) | Wrong pin |
+| `RELEASE_UPDATE=unknown` or probe failure | Fix the probe first |
+
+If Marc's go already replied to the full `check-update` (or an equivalent package list) that
+includes those names, the window go covers them — proceed. Kernel + `system-release` / repo
+metapackages alone are normal H1. When in doubt, stop.
+
+### H1 cold-start checklist
+
+Replace `TARGET` with the dated release from the signal (example shape `2023.12.YYYYMMDD`).
+Times are America/Toronto (ET). There is **no** `u1-upgrade.sh`.
+
+**0. Pre-go signal (Fred or Deploy, read-only)**
 
 ```bash
-# Pin the dated release from the check. Never `latest`. Never plain `dnf update`
-# (that stays on the locked repo and installs nothing).
-ssh ezkey-online 'sudo dnf upgrade -y --releasever=2023.x.YYYYMMDD'
+./scripts/lightsail/os-patch-check.sh --target community
+# Need RELEASE_UPDATE=yes and CRITICAL>0 or IMPORTANT>0; copy the line into the campaign note
+ssh ezkey-online "sudo dnf --releasever=TARGET check-update"
+# exit 100 = updates available (expected); exit 0 = none; other = probe failure — never upgrade from this
 ```
 
-### Reboot or docker restart
+**1. Marc go** — obtain and quote per § *Go semantics*. Confirm `TARGET` is named.
 
-- If `needs-restarting -r` exits **1** (reboot required), or `dnf` reports a reboot-required
-  kernel / glibc change: `sudo reboot` under the same Marc go. `unless-stopped` containers
-  come back.
-- If the host stays up, restart the Docker stack so processes pick up upgraded libraries.
-- Do not leave a kernel or glibc upgrade running on the old userspace.
+**2. Pre-apply host posture (after go, before snapshot)**
 
-### Post
+```bash
+ssh ezkey-online 'df -h /; echo ---; docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Image}}"; echo ---; docker ps -aq | xargs -r docker inspect --format "{{.Name}} restart={{.HostConfig.RestartPolicy.Name}}"'
+```
 
-1. `./scripts/lightsail/os-patch-check.sh --target community`
-2. Post-upgrade checklist from [`docs/OPERATIONAL.md`](../../../../docs/OPERATIONAL.md)
-   § *Post-upgrade checks (m6)* (log hygiene, Caddyfile identity, bootstrap-credentials mode —
-   never `cat` secrets).
-3. Public smoke: Admin API / Auth API / Integration API / demo-acme `/` expectations per
-   [`community-host.md`](../../../../docs/lightsail/community-host.md) hostname table.
-4. Update `DEPLOYED.md` Host OS fields; fill a campaign note from
-   [`campaigns/TEMPLATE.md`](campaigns/TEMPLATE.md).
-5. Snapshot rotation: keep this pre-H1 snapshot; delete older pre-intervention snapshots.
+Apply STOP table. Record `uname -r` and `gitShortSha` before change:
+
+```bash
+ssh ezkey-online 'uname -r'
+curl -sS https://admin-api.ezkey.online/api/v1/public/instance-info
+# note gitShortSha — must be unchanged after H1
+```
+
+**3. Snapshot (create + wait until `available`)**
+
+Same AWS pattern as [`g1-snapshot.sh`](../../../../scripts/lightsail/window/g1-snapshot.sh), but
+name `pre-al-<target>-YYYYMMDD-HHMM` (ET), not a git SHA.
+
+```bash
+PROFILE=ezkey-lightsail
+REGION=ca-central-1
+INSTANCE=ezkey-online
+TS=$(TZ=America/Toronto date +%Y%m%d-%H%M)
+N="pre-al-TARGET-${TS}"
+aws --profile "$PROFILE" --region "$REGION" lightsail create-instance-snapshot \
+  --instance-name "$INSTANCE" --instance-snapshot-name "$N" \
+  --query 'operations[0].[resourceName,status]' --output text
+for _ in $(seq 1 40); do
+  st=$(aws --profile "$PROFILE" --region "$REGION" lightsail get-instance-snapshot \
+    --instance-snapshot-name "$N" --query 'instanceSnapshot.state' --output text)
+  echo "snapshot $N state=$st"
+  [ "$st" = available ] && break
+  [ "$st" = error ] && exit 1
+  sleep 15
+done
+# require state=available before continuing
+```
+
+**4. Apply (never `latest`, never plain `dnf update`)**
+
+```bash
+ssh ezkey-online 'sudo dnf upgrade -y --releasever=TARGET'
+```
+
+**5. Reboot** when `needs-restarting -r` exits 1, or the upgrade installed a new kernel /
+glibc — under the **same** window go. Do not leave a new kernel on the old userspace.
+
+```bash
+ssh ezkey-online 'sudo reboot' || true
+# wait for SSH (often ~20–40 s)
+until ssh -o ConnectTimeout=5 ezkey-online 'echo up'; do sleep 5; done
+```
+
+If the host stayed up and no reboot was required, restart the Docker stack so processes pick
+up upgraded libraries (`unless-stopped` containers).
+
+**6. Post-reboot wait gate (before smoke)**
+
+Expect **~1 min 30 s – 2 min** of Spring API 502 while containers are `health: starting`
+(observed 2026-12-14: ~1 min 45 s). demo-login `/healthz` may return 200 earlier; that is
+**not** enough to run public smoke.
+
+```bash
+# Poll until every ezkey-exp-* with a healthcheck is healthy (caddy has none — running is enough)
+ssh ezkey-online 'docker ps --format "{{.Names}} {{.Status}}" | sort'
+# and/or: leave 502
+until code=$(curl -sS -o /dev/null -w "%{http_code}" https://admin-api.ezkey.online/); \
+  [ "$code" != "502" ]; do echo "admin-api=$code"; sleep 5; done
+```
+
+**Only then:**
+
+```bash
+./scripts/lightsail/window/sm-public.sh
+# expect: 401 403 401 200 200 200
+./scripts/lightsail/os-patch-check.sh --target community
+# expect: RELEASE_UPDATE=no … BEHIND=0 CRITICAL=0 IMPORTANT=0
+ssh ezkey-online 'uname -r'
+curl -sS https://admin-api.ezkey.online/api/v1/public/instance-info
+# gitShortSha must match the pre-H1 value
+```
+
+Optional hygiene (app-upgrade m6, never `cat` secrets):
+[`docs/OPERATIONAL.md`](../../../../docs/OPERATIONAL.md) § *Post-upgrade checks (m6)*.
+
+**7. Registry (docs) — after success**
+
+1. Update [`DEPLOYED.md`](../../../../docs/lightsail/community/DEPLOYED.md) Host OS row:
+   `releasever`, kernel, Last H1 date (keep prior dates), last pre-intervention snapshot,
+   dated note line, and **snapshots kept** list.
+2. Sync the kept list with live AWS (do not invent names from memory):
+
+```bash
+aws --profile ezkey-lightsail --region ca-central-1 lightsail get-instance-snapshots \
+  --query 'instanceSnapshots[?fromInstanceName==`ezkey-online`].[name,createdAt,state]' \
+  --output table
+```
+
+3. Fill a campaign note from [`campaigns/TEMPLATE.md`](campaigns/TEMPLATE.md).
+4. Open a docs PR; **merge** waits for Marc's separate go.
+5. Snapshot **rotation / deletion** waits for Marc's separate go (propose; do not delete in
+   the apply window).
 
 ---
 
@@ -242,11 +371,13 @@ the replacement path is verified.
 
 ## Related
 
-- Runbook: [`docs/lightsail/community-host.md`](../../../../docs/lightsail/community-host.md)
+- Runbook pointer: [`docs/lightsail/community-host.md`](../../../../docs/lightsail/community-host.md) § Host OS hygiene
 - Live ledger: [`docs/lightsail/community/DEPLOYED.md`](../../../../docs/lightsail/community/DEPLOYED.md)
-- Post-upgrade: [`docs/OPERATIONAL.md`](../../../../docs/OPERATIONAL.md) § Post-upgrade checks (m6)
-- Bootstrap: [`scripts/lightsail/bootstrap-host.sh`](../../../../scripts/lightsail/bootstrap-host.sh)
-- Signal script: [`scripts/lightsail/os-patch-check.sh`](../../../../scripts/lightsail/os-patch-check.sh)
+- App-upgrade m6 (optional after H1): [`docs/OPERATIONAL.md`](../../../../docs/OPERATIONAL.md) § Post-upgrade checks (m6)
+- App kept-DB windows (not H1): [`docs/lightsail/community/UPGRADE-PLAYBOOK.md`](../../../../docs/lightsail/community/UPGRADE-PLAYBOOK.md)
+- Signal: [`scripts/lightsail/os-patch-check.sh`](../../../../scripts/lightsail/os-patch-check.sh)
+- Public smoke: [`scripts/lightsail/window/sm-public.sh`](../../../../scripts/lightsail/window/sm-public.sh)
+- App-window snapshot helper (SHA names): [`scripts/lightsail/window/g1-snapshot.sh`](../../../../scripts/lightsail/window/g1-snapshot.sh)
 - Cadence index: [`../README.md`](../README.md)
-- Platform register: [`../major-upgrades/registry.yaml`](../major-upgrades/registry.yaml)
+- Platform register (H3 / EOL; not an H1 step): [`../major-upgrades/registry.yaml`](../major-upgrades/registry.yaml)
 - Issue: [#909](https://github.com/mgagp/ezkey/issues/909)
