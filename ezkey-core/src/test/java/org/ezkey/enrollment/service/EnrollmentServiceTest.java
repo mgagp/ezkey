@@ -737,11 +737,28 @@ class EnrollmentServiceTest {
   @Test
   @DisplayName("delete() - Should delete enrollment successfully")
   void delete_WhenValidId_ShouldDeleteEnrollment() {
+    // Arrange
+    Enrollment existing = new Enrollment();
+    existing.setEnrollmentId(456);
+    when(enrollmentRepository.findById(456)).thenReturn(Optional.of(existing));
+
     // Act
     enrollmentService.delete(456);
 
     // Assert
-    verify(enrollmentRepository, times(1)).deleteById(456);
+    verify(enrollmentRepository, times(1)).delete(existing);
+  }
+
+  @Test
+  @DisplayName("delete() - A row that is already gone is not found, never a silent no-op (#1825)")
+  void delete_WhenRowAlreadyGone_ThrowsNotFoundAndDeletesNothing() {
+    // Arrange
+    when(enrollmentRepository.findById(456)).thenReturn(Optional.empty());
+
+    // Act + Assert
+    assertThrows(ResourceNotFoundException.class, () -> enrollmentService.delete(456));
+    verify(enrollmentRepository, never()).delete(any(Enrollment.class));
+    verify(enrollmentRepository, never()).deleteById(any());
   }
 
   // ===== FIND BY INTEGRATION ID TESTS =====

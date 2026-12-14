@@ -29,10 +29,12 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.ezkey.admin.constants.AdminAuditConstants;
 import org.ezkey.admin.dto.request.EnrollmentUpdateRequestDto;
+import org.ezkey.admin.exception.EnrollmentCannotBeDeletedException;
 import org.ezkey.admin.exception.EnrollmentLinkedAsAdminException;
 import org.ezkey.admin.exception.ReenrollPendingNameConflictException;
 import org.ezkey.admin.exception.ReenrollReplacementPendingException;
 import org.ezkey.admin.exception.ReenrollSourceNotRevokedException;
+import org.ezkey.admin.exception.SelfRevocationNotAllowedException;
 import org.ezkey.admin.security.AccessControlService;
 import org.ezkey.admin.security.AdminPrincipal;
 import org.ezkey.admin.service.AdminProvisioningService;
@@ -74,6 +76,8 @@ import org.ezkey.integration.domain.entity.Integration;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
 import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.ezkey.integration.exception.IntegrationLifecycleStateException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -82,6 +86,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -132,6 +137,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/enrollments")
 @Tag(name = "Enrollments", description = "Enrollment management API")
 public class EnrollmentController {
+
+  private static final Logger logger = LoggerFactory.getLogger(EnrollmentController.class);
 
   private final EnrollmentService enrollmentService;
   private final EnrollmentAdminMapper enrollmentMapper;
@@ -822,7 +829,16 @@ public class EnrollmentController {
    * <p>Removes an enrollment from the system, effectively unlinking the device from the
    * integration. Returns 204 No Content on successful deletion, or 404 if not found.
    *
+   * <p><b>Audit order (#1825):</b> the {@code ENROLLMENT_DELETED} {@code SUCCESS} event is written
+   * after the deletion committed, never before, because the audit table is append-only and sealed:
+   * an event written first cannot be corrected when the deletion then fails. A failure after the
+   * guard passed (version conflict, integrity violation) writes a {@code FAILURE} event instead,
+   * and an integrity violation caused by a row that became referenced answers 409 like the guard.
+   * Guard refusals write no event.
+   *
    * @param id the enrollment ID to delete
+   * @param reason the audit justification (10 to 500 characters)
+   * @param httpRequest the request, for the client context stored on the audit event
    * @return ResponseEntity with HTTP 204 No Content on success, or 404 if not found
    */
   @Operation(summary = "Delete enrollment", description = "Removes an enrollment from the system")
@@ -866,11 +882,47 @@ public class EnrollmentController {
       // Get enrollment details after access validation
       var enrollment = enrollmentService.getById(id);
       Integer deleteTenantId = resolveTenantId(enrollment.getIntegrationId());
+      // Keep what the audit needs: the row is gone once the deletion commits
+      Integer integrationId = enrollment.getIntegrationId();
+      String enrollmentName = enrollment.getEnrollmentName();
+      Integer adminId = principal != null ? principal.adminId() : null;
 
       // Business guards: return RFC 9457 instead of DB constraint violation
       enrollmentRevocationService.validateDelete(principal, id);
 
-      // Create audit log BEFORE deletion to avoid foreign key constraint violation
+      try {
+        enrollmentService.delete(id);
+      } catch (ObjectOptimisticLockingFailureException e) {
+        // Another connection changed the row after it was read: nothing was deleted (409)
+        auditDeletionFailure(
+            context,
+            adminId,
+            deleteTenantId,
+            id,
+            integrationId,
+            reason,
+            "Optimistic lock conflict");
+        throw e;
+      } catch (DataIntegrityViolationException e) {
+        // ADR-0020 path 2: the failed transaction is over, so read the guard again in a new one.
+        // A row that became referenced since the first check is a refusal (409), not a bad request.
+        RuntimeException refusal = guardRefusalAfterIntegrityViolation(principal, id);
+        auditDeletionFailure(
+            context,
+            adminId,
+            deleteTenantId,
+            id,
+            integrationId,
+            reason,
+            refusal != null ? refusal.getMessage() : "Integrity constraint violation");
+        throw refusal != null ? refusal : e;
+      }
+
+      // SUCCESS is written only now, after the deletion committed (#1825). The audit write is
+      // fail-open (absorbed, logged at ERROR, AUDIT_WRITE_FAILED alert): a lost write leaves a
+      // deletion without an event, never an event without a deletion. enrollment_id stays empty
+      // on purpose: the row is gone, ezkey_audit_log.enrollment_id references it, and an insert
+      // naming it would be refused and lost. The id is carried in the signed event details.
       auditLogService.log(
           AuditHelper.createAdminAudit(
                   context,
@@ -878,15 +930,12 @@ public class EnrollmentController {
                   AdminAuditConstants.ENROLLMENT_DELETED,
                   deleteTenantId)
               .eventStatus(EventStatus.SUCCESS)
-              .adminId(principal != null ? principal.adminId() : null)
-              .enrollmentId(id)
-              .integrationId(enrollment.getIntegrationId())
-              .eventDetails("Enrollment name: " + enrollment.getEnrollmentName())
+              .adminId(adminId)
+              .integrationId(integrationId)
+              .eventDetails("Enrollment name: " + enrollmentName + "; enrollment id: " + id)
               .reason(reason)
               .build());
-
-      // Delete enrollment after audit log is created
-      enrollmentService.delete(id);
+      logger.info("Enrollment {} deleted by admin {}", id, adminId);
 
       return ResponseEntity.noContent().build();
     } catch (ResourceNotFoundException e) {
@@ -908,6 +957,66 @@ public class EnrollmentController {
 
       return ResponseEntity.notFound().build();
     }
+  }
+
+  /**
+   * Re-reads the delete guard after the deletion failed on a database integrity violation.
+   *
+   * <p>The first guard check can pass and an authentication attempt can still appear before the
+   * {@code DELETE} runs. That violation means "refused", so it answers with the same typed 409 as
+   * the guard (ADR-0020 path 2). The controller has no transaction around the call, so every read
+   * here runs in a new one, never in the failed one.
+   *
+   * @param principal the admin performing the deletion
+   * @param id the enrollment ID
+   * @return the typed refusal when the guard now refuses, or {@code null} when it still passes
+   */
+  private RuntimeException guardRefusalAfterIntegrityViolation(
+      AdminPrincipal principal, Integer id) {
+    try {
+      enrollmentRevocationService.validateDelete(principal, id);
+      return null;
+    } catch (EnrollmentCannotBeDeletedException
+        | EnrollmentLinkedAsAdminException
+        | SelfRevocationNotAllowedException refusal) {
+      return refusal;
+    }
+  }
+
+  /**
+   * Records a deletion that failed after the guard passed. The enrollment still exists, so its ID
+   * can be stored when the audit foreign key accepts it. {@code errorMessage} is a fixed text: a
+   * database message can quote row content.
+   *
+   * @param context client context of the request
+   * @param adminId the admin performing the deletion, or {@code null}
+   * @param tenantId the tenant of the enrollment's integration, or {@code null}
+   * @param id the enrollment ID
+   * @param integrationId the enrollment's integration ID
+   * @param reason the audit justification supplied by the admin
+   * @param errorMessage fixed text describing the failure
+   */
+  private void auditDeletionFailure(
+      ClientContext context,
+      Integer adminId,
+      Integer tenantId,
+      Integer id,
+      Integer integrationId,
+      String reason,
+      String errorMessage) {
+    auditLogService.log(
+        AuditHelper.createAdminAudit(
+                context,
+                EventType.ENROLLMENT_DELETED,
+                AdminAuditConstants.ENROLLMENT_DELETION_FAILED,
+                tenantId)
+            .eventStatus(EventStatus.FAILURE)
+            .adminId(adminId)
+            .enrollmentId(auditEntityFkResolver.enrollmentIdForAuditOrNull(id))
+            .integrationId(integrationId)
+            .reason(reason)
+            .errorMessage(errorMessage)
+            .build());
   }
 
   /**
