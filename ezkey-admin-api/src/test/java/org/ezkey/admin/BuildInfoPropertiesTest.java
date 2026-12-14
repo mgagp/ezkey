@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test;
 class BuildInfoPropertiesTest {
 
   @Test
-  @DisplayName("META-INF/build-info.properties carries product line 0.2.x")
+  @DisplayName("META-INF/build-info.properties carries product line 0.3.x")
   void buildInfoVersionMatchesProductLine() throws Exception {
     try (InputStream in = getClass().getResourceAsStream("/META-INF/build-info.properties")) {
       assertThat(in)
@@ -34,7 +34,8 @@ class BuildInfoPropertiesTest {
           .isNotNull();
       Properties props = new Properties();
       props.load(in);
-      assertThat(props.getProperty("build.version")).startsWith("0.2.");
+      // Moves with the parent POM <revision>. The 0.3 train opened after v0.2.0 (#1211 step 9).
+      assertThat(props.getProperty("build.version")).startsWith("0.3.");
       assertThat(props.getProperty("build.artifact")).isEqualTo("ezkey-admin-api");
     }
   }
