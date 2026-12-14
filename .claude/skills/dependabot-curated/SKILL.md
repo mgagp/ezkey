@@ -322,7 +322,9 @@ That encoding made #718 propose temurin-26 as a patch. A Maven patch on Temurin 
 opens, curated pass closes it with `@dependabot ignore this version`. Do **not** use
 shell-style globs in docker `ignore.versions` — they fail `.github/dependabot.yml`
 validation (#762). Widened after #1614 (JDK 25 LTS; `3.10.0-eclipse-temurin-27` folds to `3.10.0.27`, which is below #764's `>= 3.10.26`): on the docker ecosystem entry, each Maven slot is its own Bundler interval so the last segment is Temurin N>=26, kept to a short list after the exhaustive 1,163-range version failed Dependabot's config validation (#1626 follow-up): major-only 3, floating 3.9–3.12, patches 3.10.0–3.10.9 and 3.11.0–3.11.9; extend one line per new Maven line, `eclipse-temurin` uses `>= 26`, and Temurin 25 tags (including Maven 3.9.x/3.10.x) stay allowed. Playwright browser-test image tags must match `@playwright/test` in the
-Admin UI lockfile.
+Admin UI lockfile; a red `version-alignment` on the Playwright npm PR is fixed with
+`./scripts/sync-playwright-image.sh` (owner: `product-docs/global/hygiene/dependabot/README.md`,
+row *Admin UI Playwright*).
 
 Tink / ShedLock / ipaddress now live in parent properties (`tink.version`, `shedlock.version`,
 `ipaddress.version`). Do not re-propose that lift; see

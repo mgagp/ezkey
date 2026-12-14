@@ -508,6 +508,10 @@ jobs:
       - name: Release helper unit tests
         run: bash scripts/release/release.test.sh
 
+      # Offline: fake registry, throwaway fixtures. Covers the gate and its fixer.
+      - name: Playwright image helper unit tests
+        run: bash scripts/sync-playwright-image.test.sh
+
       - name: Playwright test image matches the locked @playwright/test
         run: bash scripts/check-playwright-image.sh
 
