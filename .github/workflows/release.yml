@@ -11,12 +11,24 @@
 # has a Security fixes entry, and none without the attestation. Tests are not run again here:
 # ci-gate on the same commit ran them. No registry yet. The OIDC token that signs (id-token: write)
 # exists only in the draft job, which runs no build code.
+#
+# cache_proof (workflow_dispatch) builds the same JARs and SBOMs from the selected
+# ref and uploads them as workflow artifacts. It does not create a tag, draft, or
+# GitHub release, and it does not save the runner Maven cache (#1829).
 name: Release
 
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      cache_proof:
+        description: >-
+          Build the four release JARs and their CycloneDX SBOMs from this ref.
+          Does not create a tag, draft, or GitHub release (#1829).
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,11 +44,14 @@ defaults:
 jobs:
   build:
     name: build
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.cache_proof)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
       checks: read
+    env:
+      MAVEN_REPO: /home/runner/.m2/repository
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -46,16 +61,34 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Resolve the version from the tag and the parent POM
+      - name: Resolve the release version
         id: version
         env:
           TAG: ${{ github.ref_name }}
-        run: bash scripts/release/release-version.sh "$TAG" | tee -a "$GITHUB_OUTPUT"
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == "push" ]]; then
+            bash scripts/release/release-version.sh "$TAG" | tee -a "$GITHUB_OUTPUT"
+          else
+            # cache_proof uses the plain release coordinate (changelist cleared) and
+            # does not require a tag. Nothing is published.
+            # shellcheck source=scripts/lib/product-version.sh
+            source scripts/lib/product-version.sh
+            IFS=$'\t' read -r revision _cl < <(ezkey_read_pom_ci_versions pom.xml)
+            revision="${revision//$'\r'/}"
+            {
+              echo "version=${revision}"
+              echo "changelist="
+            } | tee -a "$GITHUB_OUTPUT"
+            echo "cache_proof builds ${revision} artifacts only. No tag, draft, or GitHub release."
+          fi
 
       # Any successful ci-gate run on the SHA counts (filter=all): a later flaky nightly run on the
       # same commit must not hide the push-event gate that validated it. Only GitHub Actions runs
       # count. These gates catch mistakes; who may push a v* tag is the tag ruleset's job.
       - name: Require an annotated tag on a main commit with a green ci-gate
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
@@ -82,6 +115,7 @@ jobs:
           echo "OK: annotated ${TAG} on main at ${SHA}, ci-gate green"
 
       - name: Generate the release notes (fails without a Security fixes entry)
+        if: github.event_name == 'push'
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -96,14 +130,40 @@ jobs:
           java-version: '25'
           distribution: 'temurin'
 
+      # Read-only. Correctness does not depend on a cache hit (#1829).
+      - name: Freeze the runner Maven cache key
+        id: maven-key
+        run: bash scripts/ci-maven-cache.sh key >> "$GITHUB_OUTPUT"
+
+      - name: Restore the runner Maven repository
+        id: maven-restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: /home/runner/.m2/repository
+          key: ${{ steps.maven-key.outputs.key }}
+          restore-keys: |
+            ${{ steps.maven-key.outputs.prefix }}
+
+      - name: Record the runner Maven restore
+        env:
+          MAVEN_CACHE_KEY: ${{ steps.maven-key.outputs.key }}
+          MAVEN_CACHE_PREFIX: ${{ steps.maven-key.outputs.prefix }}
+          MAVEN_CACHE_HIT: ${{ steps.maven-restore.outputs.cache-hit }}
+          MAVEN_CACHE_MATCHED: ${{ steps.maven-restore.outputs.cache-matched-key }}
+          MAVEN_CACHE_PROOF: ${{ github.event_name }}
+        run: bash scripts/ci-maven-cache.sh report-restore
+
       # makeBom is not bound to a phase (parent POM pluginManagement): only releases produce SBOMs.
+      # No -ntp: the step evidence is how CycloneDX-only additions are counted (#1829).
       - name: Build the four JARs and their SBOMs from the tag
         env:
           CHANGELIST: ${{ steps.version.outputs.changelist }}
         run: |
           set -euo pipefail
-          mvn -B -ntp "-Dchangelist=${CHANGELIST}" -pl checkstyle-config install -DskipTests
-          mvn -B -ntp "-Dchangelist=${CHANGELIST}" -DskipTests \
+          bash scripts/ci-maven-cache.sh run release-checkstyle-config -- \
+            mvn -B "-Dchangelist=${CHANGELIST}" -pl checkstyle-config install -DskipTests
+          bash scripts/ci-maven-cache.sh run release-package-sbom -- \
+            mvn -B "-Dchangelist=${CHANGELIST}" -DskipTests \
             -pl ezkey-migration,ezkey-admin-api,ezkey-auth-api,ezkey-integration-api -am \
             package org.cyclonedx:cyclonedx-maven-plugin:makeBom
 
@@ -112,6 +172,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
+          mkdir -p dist
           for module in ezkey-migration ezkey-admin-api ezkey-auth-api ezkey-integration-api; do
             jar="${module}/target/${module}-${VERSION}.jar"
             test -f "$jar" || { echo "::error::missing ${jar}"; exit 1; }
@@ -134,9 +195,16 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+      - name: Record that this job does not save the runner Maven repository
+        if: always()
+        env:
+          SAVE_REASON: release restores only
+        run: bash scripts/ci-maven-cache.sh report-outcome skipped
+
   draft:
     name: draft
     needs: build
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

@@ -35,7 +35,12 @@ while [[ $# -gt 0 ]]; do
 done
 
 export SPRING_PROFILES_ACTIVE="docker,docker-dev,docker-test"
-MVN_ARGS=(-q -B -pl ezkey-tests -am test -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true)
+# CI sets EZKEY_MAVEN_TRANSFER_LOG=1 so Central attempts are visible. Local runs stay quiet.
+if [[ "${EZKEY_MAVEN_TRANSFER_LOG:-}" == "1" ]]; then
+  MVN_ARGS=(-B -pl ezkey-tests -am test -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true)
+else
+  MVN_ARGS=(-q -B -pl ezkey-tests -am test -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true)
+fi
 
 compose() {
   (cd "${ROOT}/docker" && docker compose \

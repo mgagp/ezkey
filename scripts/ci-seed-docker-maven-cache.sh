@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # CI: seed the BuildKit cache mount that docker/Dockerfile uses for Maven (id=maven-cache) from
-# the Maven repository already restored on the runner (actions/setup-java or actions/cache).
+# the Maven repository already restored on the runner (runner cache or the ha-smoke cache, #1829).
 #
 # Why: the image build runs `mvn dependency:go-offline` inside Docker with an empty cache, so every
 # CI run downloads the whole dependency tree from Maven Central. GitHub-hosted runners share IP

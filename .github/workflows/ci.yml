@@ -4,7 +4,8 @@
 # is the single check intended to become required on `main` (no "Expected —
 # waiting" on unrelated PRs). A change to this file runs every job; a change to
 # a reusable workflow runs only the job that calls it.
-# workflow_dispatch always runs every suite (never an empty green gate).
+# workflow_dispatch runs every suite (never an empty green gate), except cache_proof,
+# which runs the runner Maven proof and never saves a cache (#1829).
 #
 # Proportionality (2026-11-02): heavy jobs (Android 16 KB release build, iOS
 # simulator XCTest, HA load-balancer smoke, PAM) run on pull requests, where they
@@ -24,6 +25,20 @@ on:
     # Nightly full run on main (UTC 07:23, ~03:23 Montreal). No-op without new commits.
     - cron: "23 7 * * *"
   workflow_dispatch:
+    inputs:
+      cache_proof:
+        description: >-
+          Runner Maven cache proof (#1829). off runs every suite. cold skips
+          the restore. restore expects an exact or fallback hit and runs the
+          offline checks. format-fail introduces a Spotless defect and must
+          go red. Proof runs never save a cache.
+        type: choice
+        default: off
+        options:
+          - off
+          - cold
+          - restore
+          - format-fail
 
 permissions:
   contents: read
@@ -122,6 +137,8 @@ jobs:
               - 'scripts/ci-ha-lb-smoke.sh'
               - 'scripts/ci-seed-docker-maven-cache.sh'
               - 'scripts/ci-warm-docker-maven-repo.sh'
+              - 'scripts/ci-maven-cache.sh'
+              - 'scripts/ci-maven-cache.test.sh'
               - 'scripts/ci-ha-lb-smoke.test.sh'
               - 'scripts/lib/ci-ha-lb-smoke-lib.sh'
               - 'scripts/db/verify-grants.sh'
@@ -213,6 +230,8 @@ jobs:
               - 'docker/docker-compose.connector-smtp.yml'
               - 'scripts/ci-connector-scenarios.sh'
               - 'scripts/ci-seed-docker-maven-cache.sh'
+              - 'scripts/ci-maven-cache.sh'
+              - 'scripts/ci-maven-cache.test.sh'
               # Delivery scenarios do not read Markdown (#1838).
               - '!**/*.md'
 
@@ -223,13 +242,25 @@ jobs:
         run: |
           set -euo pipefail
           event="${{ github.event_name }}"
+          proof="${{ inputs.cache_proof }}"
           # Heavy jobs are skipped only on the post-merge push (the PR already ran them).
-          if [[ "$event" == "push" ]]; then
+          # cache_proof is narrower still: backend only, so a proof does not start
+          # mobile, HA or a second Maven resolution (#1829).
+          if [[ "$proof" == "cold" || "$proof" == "restore" || "$proof" == "format-fail" ]]; then
+            echo "heavy=false" >> "$GITHUB_OUTPUT"
+          elif [[ "$event" == "push" ]]; then
             echo "heavy=false" >> "$GITHUB_OUTPUT"
           else
             echo "heavy=true" >> "$GITHUB_OUTPUT"
           fi
-          if [[ "$event" == "schedule" ]] &&
+          if [[ "$proof" == "cold" || "$proof" == "restore" || "$proof" == "format-fail" ]]; then
+            for suite in admin-ui demo-login backend mobile mobile-ios cli-python ezkey-pam lightsail \
+              dart-sdk ezkey-jenkins connectors quality-gate product-docs workflows; do
+              echo "$suite=false" >> "$GITHUB_OUTPUT"
+            done
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "Proof mode ${proof}: backend only, no cache save (#1829)"
+          elif [[ "$event" == "schedule" ]] &&
             (( $(date +%s) - $(git log -1 --format=%ct) > 86400 )); then
             for suite in admin-ui demo-login backend mobile mobile-ios cli-python ezkey-pam lightsail \
               dart-sdk ezkey-jenkins connectors quality-gate product-docs workflows; do
@@ -405,6 +436,9 @@ jobs:
     if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      # Same path string the cache actions use. The cache version hashes this path (#1475, #1829).
+      MAVEN_REPO: /home/runner/.m2/repository
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -426,41 +460,131 @@ jobs:
       - name: Assert ezkey.org API portal OpenAPI copies match specs/
         run: bash scripts/check-ezkey-org-api-specs.sh
 
+      - name: Runner Maven cache contract
+        run: bash scripts/ci-maven-cache.test.sh
+
+      # JDK only. cache: maven would restore and save on its own key, including from a
+      # pull request, which is the implicit writer this job replaces (#1829).
       - name: Set up JDK 25
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '25'
           distribution: 'temurin'
-          cache: maven
 
       - name: Confirm JDK 25
         run: |
           java -version
           test "$(java -XshowSettings:properties -version 2>&1 | sed -n 's/.*java.specification.version = //p')" = "25"
 
+      # Freeze the key before Maven. The save below reuses this output; it does not hash again.
+      - name: Freeze the runner Maven cache key
+        id: maven-key
+        run: bash scripts/ci-maven-cache.sh key >> "$GITHUB_OUTPUT"
+
+      - name: Restore the runner Maven repository
+        id: maven-restore
+        if: inputs.cache_proof != 'cold'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: /home/runner/.m2/repository
+          key: ${{ steps.maven-key.outputs.key }}
+          restore-keys: |
+            ${{ steps.maven-key.outputs.prefix }}
+
+      - name: Record the runner Maven restore
+        env:
+          MAVEN_CACHE_KEY: ${{ steps.maven-key.outputs.key }}
+          MAVEN_CACHE_PREFIX: ${{ steps.maven-key.outputs.prefix }}
+          MAVEN_CACHE_HIT: ${{ steps.maven-restore.outputs.cache-hit }}
+          MAVEN_CACHE_MATCHED: ${{ steps.maven-restore.outputs.cache-matched-key }}
+          MAVEN_CACHE_PROOF: ${{ inputs.cache_proof }}
+        run: bash scripts/ci-maven-cache.sh report-restore
+
+      - name: Decide whether this run may save the runner Maven repository
+        id: maven-writer
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REPOSITORY: ${{ github.repository }}
+          CACHE_HIT: ${{ steps.maven-restore.outputs.cache-hit }}
+          CACHE_PROOF: ${{ inputs.cache_proof }}
+          HEAD_SHA: ${{ github.sha }}
+          PUSH_AFTER: ${{ github.event.after }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci-maven-cache.sh writer-decision >> "$GITHUB_OUTPUT"
+
+      # Proof only. A real formatting defect must fail the job, so a failed check cannot save.
+      - name: Prove Spotless rejects a genuine formatting defect
+        if: inputs.cache_proof == 'format-fail'
+        run: |
+          set -euo pipefail
+          file="ezkey-core/src/main/java/org/ezkey/util/Sleeper.java"
+          sed -i 's/^package org.ezkey.util;$/package org.ezkey.util;  /' "$file"
+          if bash scripts/ci-maven-cache.sh run spotless-defect -- mvn -B spotless:check; then
+            echo "::error::Spotless accepted a deliberately misformatted file"
+            exit 1
+          fi
+          if ! grep -q 'spotless:apply' "${RUNNER_TEMP}/mvn-spotless-defect.log"; then
+            echo "::error::Spotless failed, but not with a formatting violation"
+            exit 1
+          fi
+          echo "Spotless rejected the defect. The job is red on purpose (#1829)."
+          exit 1
+
+      - name: Require a restored runner repository
+        if: inputs.cache_proof == 'restore'
+        env:
+          MAVEN_CACHE_MATCHED: ${{ steps.maven-restore.outputs.cache-matched-key }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${MAVEN_CACHE_MATCHED}" ]]; then
+            echo "::error::restore proof found no maven-backend cache. Exact and fallback need the main save; proof runs do not create one (#1829)."
+            exit 1
+          fi
+
+      # Offline on a fresh restore: org/ezkey is absent, as it is in a saved archive.
+      # Not a normal gate. Normal commands below stay online (#1829).
+      - name: Offline completeness on a fresh restore
+        if: inputs.cache_proof == 'restore'
+        run: |
+          set -euo pipefail
+          rm -rf "${MAVEN_REPO}/org/ezkey"
+          bash scripts/ci-maven-cache.sh run offline-install -- mvn -B -o -Pno-checkstyle -DskipTests install
+          bash scripts/ci-maven-cache.sh run offline-spotless -- mvn -B -o spotless:check
+          bash scripts/ci-maven-cache.sh run offline-licenses -- mvn -B -o -Plicenses -DskipTests generate-resources
+          bash scripts/ci-maven-cache.sh run offline-connector-test -- \
+            mvn -B -o -pl ezkey-tests -am test -Dtest=ShedLockTestHelperMappingTest \
+            -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true
+
       # Mirror scripts/build.sh for CI: checkstyle-config first, spotless:check (not apply),
       # then Checkstyle, full-reactor install (so ezkey-tests compiles), unit tests excluding
-      # ezkey-tests (needs the Docker stack).
+      # ezkey-tests (needs the Docker stack). No -ntp: transfer lines are the traffic evidence.
       - name: Install checkstyle-config
-        run: mvn -B -ntp -pl checkstyle-config install -DskipTests
+        if: inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
+        run: bash scripts/ci-maven-cache.sh run checkstyle-config -- mvn -B -pl checkstyle-config install -DskipTests
 
       - name: Spotless check
-        run: mvn -B -ntp spotless:check
+        if: inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
+        run: bash scripts/ci-maven-cache.sh run spotless -- mvn -B spotless:check
 
       - name: Checkstyle
-        run: mvn -B -ntp checkstyle:check
+        if: inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
+        run: bash scripts/ci-maven-cache.sh run checkstyle -- mvn -B checkstyle:check
 
       - name: Build full reactor (skip tests)
-        run: mvn -B -ntp clean install -DskipTests
+        if: inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
+        run: bash scripts/ci-maven-cache.sh run install -- mvn -B clean install -DskipTests
 
       - name: Unit tests (H2; exclude ezkey-tests)
-        run: mvn -B -ntp test -pl '!ezkey-tests'
+        if: inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
+        run: bash scripts/ci-maven-cache.sh run unit-tests -- mvn -B test -pl '!ezkey-tests'
 
       # #698: AdminOpenApiSpecDriftTest (in the step above) boots the real AdminApplication on a
       # Testcontainers PostgreSQL and fails when specs/admin-api/ no longer matches the code. It
       # skips silently without Docker, so this step fails closed when it did not run, and checks
       # the committed file byte for byte (same jq formatting as update-specs.sh).
       - name: Admin OpenAPI spec generated from code matches specs/ (#698)
+        if: inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
         run: |
           set -euo pipefail
           GEN=ezkey-admin-api/target/openapi/admin-api-openapi-spec.json
@@ -479,7 +603,8 @@ jobs:
       # #757 item 5: the one stack-free class in ezkey-tests (ShedLock replica mapping used by
       # the quality gate's kill proof); the rest of the module needs the Docker stack.
       - name: ShedLock replica-mapping unit test (stack-free, #757)
-        run: mvn -B -ntp test -pl ezkey-tests -Dtest=ShedLockTestHelperMappingTest
+        if: inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
+        run: bash scripts/ci-maven-cache.sh run shedlock -- mvn -B test -pl ezkey-tests -Dtest=ShedLockTestHelperMappingTest
 
       - name: Bootstrap-init idempotency (null-token / disabled → exit 0)
         run: bash docker/bootstrap-init/bootstrap-init-idempotent-test.sh
@@ -502,6 +627,36 @@ jobs:
 
       - name: Pentest curator unsupported-method filter (#1586 A8)
         run: node --test scripts/lib/security-pentest-unsupported-methods.test.mjs
+
+      # Only after every check above succeeded, and only on an exact miss. The license
+      # goal is not part of the normal gate; it fills plugin artifacts the saved
+      # archive must contain. A failure here skips the save (#1829).
+      - name: Fill license-plugin artifacts before saving
+        if: success() && steps.maven-writer.outputs.save == 'true'
+        run: bash scripts/ci-maven-cache.sh run licenses-fill -- mvn -B -Plicenses -DskipTests generate-resources
+
+      - name: Strip reactor artifacts and failed transfers
+        if: success() && steps.maven-writer.outputs.save == 'true'
+        run: bash scripts/ci-maven-cache.sh prepare-save
+
+      - name: Save the runner Maven repository
+        id: maven-save
+        if: success() && steps.maven-writer.outputs.save == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: /home/runner/.m2/repository
+          key: ${{ steps.maven-key.outputs.key }}
+
+      - name: Record the runner Maven save outcome
+        if: always() && steps.maven-writer.conclusion == 'success'
+        env:
+          SAVE_REASON: ${{ steps.maven-writer.outputs.reason }}
+        run: |
+          if [[ "${{ steps.maven-save.outcome }}" == "success" ]]; then
+            bash scripts/ci-maven-cache.sh report-outcome saved
+          else
+            bash scripts/ci-maven-cache.sh report-outcome skipped
+          fi
 
       - name: Upload Surefire reports
         if: always()
@@ -547,11 +702,18 @@ jobs:
   licenses-drift:
     name: licenses-drift
     needs: changes
-    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true'
+    # Proof dispatches stay on backend. This job remains the independent drift check (#1829).
+    if: >-
+      (needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true')
+      && inputs.cache_proof != 'cold'
+      && inputs.cache_proof != 'restore'
+      && inputs.cache_proof != 'format-fail'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
+    env:
+      MAVEN_REPO: /home/runner/.m2/repository
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -563,21 +725,48 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
-          cache: maven
+
+      - name: Freeze the runner Maven cache key
+        id: maven-key
+        run: bash scripts/ci-maven-cache.sh key >> "$GITHUB_OUTPUT"
+
+      - name: Restore the runner Maven repository
+        id: maven-restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: /home/runner/.m2/repository
+          key: ${{ steps.maven-key.outputs.key }}
+          restore-keys: |
+            ${{ steps.maven-key.outputs.prefix }}
+
+      - name: Record the runner Maven restore
+        env:
+          MAVEN_CACHE_KEY: ${{ steps.maven-key.outputs.key }}
+          MAVEN_CACHE_PREFIX: ${{ steps.maven-key.outputs.prefix }}
+          MAVEN_CACHE_HIT: ${{ steps.maven-restore.outputs.cache-hit }}
+          MAVEN_CACHE_MATCHED: ${{ steps.maven-restore.outputs.cache-matched-key }}
+        run: bash scripts/ci-maven-cache.sh report-restore
 
       # generate-resources walks the multi-module reactor; child modules need
       # reactor jars installed. The licenses profile itself skips Checkstyle.
+      # This job restores only. It does not save (#1829).
       - name: Install reactor (warm jars for generate-resources)
-        run: mvn -B -ntp -Pno-checkstyle -DskipTests install
+        run: bash scripts/ci-maven-cache.sh run licenses-install -- mvn -B -Pno-checkstyle -DskipTests install
 
       - name: Regenerate THIRD-PARTY.txt and fail on drift
         run: |
           set -euo pipefail
-          mvn -B -ntp -Plicenses -DskipTests generate-resources
+          bash scripts/ci-maven-cache.sh run licenses-drift -- mvn -B -Plicenses -DskipTests generate-resources
           if ! git diff --exit-code THIRD-PARTY.txt; then
             echo "::error::THIRD-PARTY.txt drifted. Regenerate with: mvn -Plicenses generate-resources"
             exit 1
           fi
+
+      - name: Record that this job does not save the runner Maven repository
+        if: always()
+        env:
+          SAVE_REASON: reader restores only
+        run: bash scripts/ci-maven-cache.sh report-outcome skipped
 
   # Live HA stack smoke: catch management bind regressions that unit tests miss (#905).
   ha-smoke:
@@ -601,15 +790,20 @@ jobs:
       # pluginManagement, and `clean package` needs the clean plugin (#1820).
       # This job therefore owns its cache, under an exact key (hash of the POMs, the Dockerfile that
       # holds the module list and Maven image, and the warm script):
-      #   1. restore the exact key; else the newest `docker-maven-` cache; else the backend's
-      #      setup-java cache (a start, so the warm step has little left to download);
+      #   1. restore the exact key; else the newest `docker-maven-` cache; else the runner
+      #      prefix maven-backend-<os>-v1- (a start, until the Docker family has its own
+      #      writer in the follow-up). Superseded setup-java caches are not restored (#1829);
       #   2. ci-warm-docker-maven-repo.sh resolves the image build's set once, sequentially, with the
       #      Dockerfile's own Maven image, and fails here, loudly, if Central refuses, instead of
       #      inside five parallel image builds;
       #   3. only a complete set (warm step green) is saved, so a failed run never freezes a partial
       #      cache under the exact key.
-      # `path` must be the exact string setup-java uses (os.homedir() + /.m2/repository), as it is
-      # part of the cache version: a different spelling finds nothing, not even by prefix (#1475).
+      # `path` must stay /home/runner/.m2/repository. The cache version hashes that string:
+      # a different spelling finds nothing, not even by prefix (#1475).
+      - name: Freeze the runner Maven cache prefix
+        id: runner-key
+        run: bash scripts/ci-maven-cache.sh key >> "$GITHUB_OUTPUT"
+
       - name: Restore the image-build Maven repository
         id: maven-restore
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -618,7 +812,7 @@ jobs:
           key: docker-maven-${{ runner.os }}-${{ hashFiles('**/pom.xml', 'docker/Dockerfile', 'scripts/ci-warm-docker-maven-repo.sh') }}
           restore-keys: |
             docker-maven-${{ runner.os }}-
-            setup-java-${{ runner.os }}-x64-maven-
+            ${{ steps.runner-key.outputs.prefix }}
 
       - name: Resolve the image build's Maven set (fails loudly on a Central refusal)
         env:
@@ -827,6 +1021,10 @@ jobs:
       && needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      MAVEN_REPO: /home/runner/.m2/repository
+      # Host mvn in the scenario script drops -q so transfer lines are visible (#1829).
+      EZKEY_MAVEN_TRANSFER_LOG: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -838,15 +1036,42 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
-          cache: maven
 
-      # Same reason as ha-smoke: the scenarios build images; seed their Maven cache from the
-      # repository setup-java just restored instead of downloading it all from Central.
+      - name: Freeze the runner Maven cache key
+        id: maven-key
+        run: bash scripts/ci-maven-cache.sh key >> "$GITHUB_OUTPUT"
+
+      - name: Restore the runner Maven repository
+        id: maven-restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: /home/runner/.m2/repository
+          key: ${{ steps.maven-key.outputs.key }}
+          restore-keys: |
+            ${{ steps.maven-key.outputs.prefix }}
+
+      - name: Record the runner Maven restore
+        env:
+          MAVEN_CACHE_KEY: ${{ steps.maven-key.outputs.key }}
+          MAVEN_CACHE_PREFIX: ${{ steps.maven-key.outputs.prefix }}
+          MAVEN_CACHE_HIT: ${{ steps.maven-restore.outputs.cache-hit }}
+          MAVEN_CACHE_MATCHED: ${{ steps.maven-restore.outputs.cache-matched-key }}
+        run: bash scripts/ci-maven-cache.sh report-restore
+
+      # The scenarios build images. Seed BuildKit from the restored runner repository.
+      # This job does not save that repository (#1829). Docker cache ownership stays
+      # with ha-smoke until the follow-up.
       - name: Seed the Docker Maven cache
-        run: bash scripts/ci-seed-docker-maven-cache.sh
+        run: bash scripts/ci-maven-cache.sh run docker-seed -- bash scripts/ci-seed-docker-maven-cache.sh
 
       - name: Delivery scenarios and log canary
-        run: ./scripts/ci-connector-scenarios.sh
+        run: bash scripts/ci-maven-cache.sh run connectors-host -- ./scripts/ci-connector-scenarios.sh
+
+      - name: Record that this job does not save the runner Maven repository
+        if: always()
+        env:
+          SAVE_REASON: reader restores only
+        run: bash scripts/ci-maven-cache.sh report-outcome skipped
 
   # Quality-gate helpers (HA fake-docker + secret allowlist) — no Docker stack / Maven.
   # Patrick #904: dedicated job so pipefail / proof-path regressions are not buried in backend.

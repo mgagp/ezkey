@@ -44,6 +44,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+    env:
+      MAVEN_REPO: /home/runner/.m2/repository
     outputs:
       changed: ${{ steps.diff.outputs.changed }}
     steps:
@@ -54,31 +56,47 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      # JDK only. No cache: maven, and no save step: this job is a reader (#1829).
       - name: Set up JDK 25
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '25'
           distribution: 'temurin'
-          cache: maven
 
-      # Dependabot branches often start from an empty Maven cache. Restoring the
-      # newest setup-java cache by prefix reduces Maven Central throttling (HTTP
-      # 429 on Spring Boot BOM downloads, #1458) during the warm install.
-      - name: Restore backend Maven repository (restore only)
+      - name: Freeze the runner Maven cache key
+        id: maven-key
+        run: bash scripts/ci-maven-cache.sh key >> "$GITHUB_OUTPUT"
+
+      - name: Restore the runner Maven repository
+        id: maven-restore
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: /home/runner/.m2/repository
-          key: setup-java-${{ runner.os }}-x64-maven-${{ hashFiles('**/pom.xml') }}
+          key: ${{ steps.maven-key.outputs.key }}
           restore-keys: |
-            setup-java-${{ runner.os }}-x64-maven-
+            ${{ steps.maven-key.outputs.prefix }}
+
+      - name: Record the runner Maven restore
+        env:
+          MAVEN_CACHE_KEY: ${{ steps.maven-key.outputs.key }}
+          MAVEN_CACHE_PREFIX: ${{ steps.maven-key.outputs.prefix }}
+          MAVEN_CACHE_HIT: ${{ steps.maven-restore.outputs.cache-hit }}
+          MAVEN_CACHE_MATCHED: ${{ steps.maven-restore.outputs.cache-matched-key }}
+        run: bash scripts/ci-maven-cache.sh report-restore
 
       # generate-resources walks the multi-module reactor; child modules need
       # reactor jars installed. The licenses profile itself skips Checkstyle.
       - name: Install reactor (warm jars for generate-resources)
-        run: mvn -B -ntp -Pno-checkstyle -DskipTests install
+        run: bash scripts/ci-maven-cache.sh run dependabot-install -- mvn -B -Pno-checkstyle -DskipTests install
 
       - name: Regenerate THIRD-PARTY.txt
-        run: mvn -B -ntp -Plicenses -DskipTests generate-resources
+        run: bash scripts/ci-maven-cache.sh run dependabot-licenses -- mvn -B -Plicenses -DskipTests generate-resources
+
+      - name: Record that this job does not save the runner Maven repository
+        if: always()
+        env:
+          SAVE_REASON: reader restores only
+        run: bash scripts/ci-maven-cache.sh report-outcome skipped
 
       - name: Detect drift
         id: diff
@@ -176,8 +194,9 @@ jobs:
           BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
           set -euo pipefail
-          # workflow_dispatch on ci.yml forces every suite (backend + workflows=true),
-          # so licenses-drift runs on the new head. CodeQL workflow_dispatch analyzes
+          # workflow_dispatch on ci.yml with no inputs uses cache_proof=off, which forces
+          # every suite (backend + workflows=true), so licenses-drift runs on the new head.
+          # Do not pass cache_proof here. CodeQL workflow_dispatch analyzes
           # all languages (see .github/workflows/codeql.yml).
           gh workflow run ci.yml --repo "${GITHUB_REPOSITORY}" --ref "${BRANCH}"
           gh workflow run codeql.yml --repo "${GITHUB_REPOSITORY}" --ref "${BRANCH}"
