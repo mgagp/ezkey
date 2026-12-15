@@ -80,8 +80,8 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
-    "@babel/core": "7.29.17",
-    "@babel/runtime": "7.29.17",
+    "@babel/core": "7.29.19",
+    "@babel/runtime": "7.29.19",
     "@react-native-community/cli": "21.1.2",
     "@react-native/babel-preset": "0.89.0",
     "@react-native/community-cli-plugin": "0.89.0",
