@@ -311,6 +311,13 @@ else
   echo "FAIL: connectors does not wait for ha-smoke" >&2
   failures=$((failures + 1))
 fi
+jenkins_job="$(awk '/^  ezkey-jenkins:/{f=1} f && /^  [a-z0-9-]+:$/ && !/^  ezkey-jenkins:/{exit} f' "${ci_yml}")"
+if grep -q 'needs: \[changes, ha-smoke, connectors\]' <<<"${jenkins_job}"; then
+  echo "PASS: jenkins waits until the Docker warms have finished"
+else
+  echo "FAIL: jenkins does not wait for the Docker warms" >&2
+  failures=$((failures + 1))
+fi
 for dockerfile in \
   "${ROOT}/ezkey-connectors/ezkey-connector-mock/Dockerfile" \
   "${ROOT}/ezkey-connectors/ezkey-connector-smtp/Dockerfile"; do

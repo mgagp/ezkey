@@ -595,7 +595,8 @@ resolves the `-pl` list from `docker/Dockerfile` (the go-offline and package lis
 and the mock and SMTP modules the connector Dockerfiles build with `-f`. A Central HTTP 429
 fails that invocation, because Maven does not retry it. The warm script retries the invocation
 up to three more times, with a pause, and does not retry a different failure. The Jenkins
-plugin build resolves the same parent POM on a workflow change, so it uses the same retry.
+plugin build resolves the same parent POM on a workflow change, so it uses the same retry
+and starts only after `ha-smoke` and `connectors` have finished.
 On a miss the warm script then runs those packages offline and drops `org/ezkey`. The connector Dockerfiles mount the BuildKit cache
 `id=maven-cache` read-only as `maven.repo.local.tail` and install the parent POM and
 `checkstyle-config` into a stage-local repository. An empty tail is a normal local build: Maven

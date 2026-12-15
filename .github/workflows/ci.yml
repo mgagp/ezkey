@@ -1148,10 +1148,17 @@ jobs:
         run: ./ezkey_dart/scripts/test.sh
 
   # Experimental Jenkins lab plugins (#972): Docker Temurin 21 + mvn test.
+  # Starts after the Docker warms. A parallel resolve of the Spring Boot BOM gets HTTP 429
+  # while ha-smoke or connectors is filling a cold repository (#1829).
   ezkey-jenkins:
     name: ezkey-jenkins
-    needs: changes
-    if: needs.changes.outputs.ezkey-jenkins == 'true' || needs.changes.outputs.workflows == 'true'
+    needs: [changes, ha-smoke, connectors]
+    if: >-
+      always() &&
+      needs.changes.result == 'success' &&
+      (needs.ha-smoke.result == 'success' || needs.ha-smoke.result == 'failure' || needs.ha-smoke.result == 'skipped') &&
+      (needs.connectors.result == 'success' || needs.connectors.result == 'failure' || needs.connectors.result == 'skipped') &&
+      (needs.changes.outputs.ezkey-jenkins == 'true' || needs.changes.outputs.workflows == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
