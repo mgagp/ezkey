@@ -246,7 +246,13 @@ wiring="$(
     END { classify(); printf "%d %d %d\n", guarded + 0, docker + 0, other + 0 }
   ' "${ci_yml}"
 )"
-assert_eq "one writer-guarded save and one ha-smoke save" "${wiring}" "1 1 0"
+assert_eq "rehearsal drops the runner save action and keeps ha-smoke" "${wiring}" "0 1 0"
+if grep -q 'NOOP save: actions/cache/save is not invoked' "${ci_yml}"; then
+  echo "PASS: runner save is a no-op"
+else
+  echo "FAIL: rehearsal did not replace the runner save" >&2
+  failures=$((failures + 1))
+fi
 reader_cache="$(grep -E '^[^#]*cache: maven' "${ci_yml}" "${release_yml}" "${dependabot_yml}" || true)"
 if [[ -n "${reader_cache}" ]]; then
   echo "FAIL: a reader workflow sets cache: maven" >&2

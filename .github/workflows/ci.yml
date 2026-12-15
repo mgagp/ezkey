@@ -21,7 +21,7 @@ on:
   pull_request:
     branches: [main, master]
   push:
-    branches: [main, master]
+    branches: [main, master, cursor/1829-save-path-proof-257e]
   schedule:
     # Nightly full run on main (UTC 07:23, ~03:23 Montreal). No-op without new commits.
     - cron: "23 7 * * *"
@@ -246,6 +246,19 @@ jobs:
           set -euo pipefail
           event="${{ github.event_name }}"
           proof="${{ inputs.cache_proof }}"
+          # Disposable rehearsal of licenses-fill, strip, and a no-op save.
+          # Backend only, so the other Maven jobs do not add a second Central load.
+          # This branch is not the pull request (#1829).
+          if [[ "${{ github.ref }}" == "refs/heads/cursor/1829-save-path-proof-257e" ]]; then
+            echo "heavy=false" >> "$GITHUB_OUTPUT"
+            for suite in admin-ui demo-login backend mobile mobile-ios cli-python ezkey-pam lightsail \
+              dart-sdk ezkey-jenkins connectors quality-gate product-docs workflows; do
+              echo "$suite=false" >> "$GITHUB_OUTPUT"
+            done
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            echo "Save-path rehearsal: backend only, actions/cache/save is a no-op (#1829)"
+            exit 0
+          fi
           # Heavy jobs are skipped only on the post-merge push (the PR already ran them).
           # cache_proof is narrower still: backend only, so a proof does not start
           # mobile, HA or a second Maven resolution (#1829).
@@ -529,7 +542,9 @@ jobs:
         id: maven-writer
         env:
           EVENT_NAME: ${{ github.event_name }}
-          REF: ${{ github.ref }}
+          # Rehearsal only: the writer gate requires refs/heads/main. The save
+          # step below does not call actions/cache/save (#1829).
+          REF: refs/heads/main
           REPOSITORY: ${{ github.repository }}
           CACHE_HIT: ${{ steps.maven-restore.outputs.cache-hit }}
           CACHE_PROOF: ${{ inputs.cache_proof }}
@@ -671,25 +686,36 @@ jobs:
       - name: Save the runner Maven repository
         id: maven-save
         if: success() && steps.maven-writer.outputs.save == 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: /home/runner/.m2/repository
-          key: ${{ steps.maven-key.outputs.key }}
+        run: |
+          set -euo pipefail
+          echo "NOOP save: actions/cache/save is not invoked. Budget untouched (#1829 C1)."
+          echo "key=${{ steps.maven-key.outputs.key }}"
 
-      # actions/cache/save has no output for a refused reservation. It can exit 0
-      # after "Failed to save" and never print "Cache saved with key". save=saved
-      # below means the step outcome was success. The archive exists only when the
-      # job log contains "Cache saved with key" (#1829).
+      # The stripped tree is what a real save would upload. Prove it offline.
+      # ShedLockTestHelperMappingTest is the stack-free stand-in (#1829).
+      - name: Offline completeness of the stripped archive
+        if: success() && steps.maven-writer.outputs.save == 'true'
+        run: |
+          set -euo pipefail
+          count="$(find "${MAVEN_REPO}" \( -path '*/org/ezkey/*' -o -name '*.lastUpdated' -o -name '*.part' \) | wc -l)"
+          count="${count//[[:space:]]/}"
+          echo "clean-archive count=${count}"
+          if [[ "${count}" != "0" ]]; then
+            echo "::error::stripped archive is not clean (org/ezkey, *.lastUpdated, or *.part): ${count}"
+            exit 1
+          fi
+          bash scripts/ci-maven-cache.sh run offline-install -- mvn -B -o -Pno-checkstyle -DskipTests install
+          bash scripts/ci-maven-cache.sh run offline-spotless -- mvn -B -o spotless:check
+          bash scripts/ci-maven-cache.sh run offline-licenses -- mvn -B -o -Plicenses -DskipTests generate-resources
+          bash scripts/ci-maven-cache.sh run offline-connector-test -- \
+            mvn -B -o -pl ezkey-tests -am test -Dtest=ShedLockTestHelperMappingTest \
+            -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true
+
       - name: Record the runner Maven save outcome
         if: always() && steps.maven-writer.conclusion == 'success'
         env:
-          SAVE_REASON: ${{ steps.maven-writer.outputs.reason }}
-        run: |
-          if [[ "${{ steps.maven-save.outcome }}" == "success" ]]; then
-            bash scripts/ci-maven-cache.sh report-outcome saved
-          else
-            bash scripts/ci-maven-cache.sh report-outcome skipped
-          fi
+          SAVE_REASON: rehearsal does not call actions/cache/save
+        run: bash scripts/ci-maven-cache.sh report-outcome skipped
 
       - name: Upload Surefire reports
         if: always()
