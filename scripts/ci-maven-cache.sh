@@ -5,8 +5,11 @@
 # One writer: a successful backend job on trusted main, and only on an exact
 # miss. Readers restore the same key and the same path and never save.
 # The key is frozen before Maven runs. ezkey-jenkins is omitted: that lab uses
-# JDK 21 and its own container cache. Bump v1 to v2 in this prefix and in every
-# restore that uses it when the toolchain changes or a bad fill must be dropped.
+# JDK 21 and its own container cache. scripts/lib/fixtures is omitted: those
+# POMs are cookie-name samples, not dependencies, and they are outside the
+# backend path filter, so hashing them would rotate the key with no save.
+# Bump v1 to v2 in this prefix and in every restore that uses it when the
+# toolchain changes, a bad fill must be dropped, or the archive passes 1.2 GiB.
 #
 # Usage:
 #   ci-maven-cache.sh key
@@ -61,6 +64,7 @@ freeze_hash() {
     cd "${KEY_ROOT}"
     find . -name pom.xml \
       -not -path '*/ezkey-jenkins/*' \
+      -not -path '*/scripts/lib/fixtures/*' \
       -not -path '*/target/*' \
       -not -path '*/.git/*' \
       -print0 |
@@ -216,13 +220,17 @@ diff_snapshots() {
   ' "${before}" "${after}"
 }
 
+# downloading, downloaded, and the *_get counters are "Downloading/Downloaded
+# from central:" lines only. jvnet, flyway and MavenFeed do not increment them.
+# could_not_transfer, http_429 and retries are whatever the log says, any host.
 classify_log() {
   local log="$1"
   local downloading=0 downloaded=0 jar_get=0 pom_get=0 metadata_get=0 prefixes_get=0 other_get=0
   local could_not=0 http_429=0 retries=0
   local line url
+  local central_fields="central_only=downloading,downloaded,jar_get,pom_get,metadata_get,prefixes_get,other_get"
   if [[ ! -f "${log}" ]]; then
-    echo "downloading=0 downloaded=0 jar_get=0 pom_get=0 metadata_get=0 prefixes_get=0 other_get=0 could_not_transfer=0 http_429=0 retries=0"
+    echo "downloading=0 downloaded=0 jar_get=0 pom_get=0 metadata_get=0 prefixes_get=0 other_get=0 could_not_transfer=0 http_429=0 retries=0 ${central_fields}"
     return 0
   fi
   downloaded="$(grep -c 'Downloaded from central:' "${log}" || true)"
@@ -248,7 +256,7 @@ classify_log() {
       *) other_get=$((other_get + 1)) ;;
     esac
   done <"${log}"
-  echo "downloading=${downloading} downloaded=${downloaded} jar_get=${jar_get} pom_get=${pom_get} metadata_get=${metadata_get} prefixes_get=${prefixes_get} other_get=${other_get} could_not_transfer=${could_not} http_429=${http_429} retries=${retries}"
+  echo "downloading=${downloading} downloaded=${downloaded} jar_get=${jar_get} pom_get=${pom_get} metadata_get=${metadata_get} prefixes_get=${prefixes_get} other_get=${other_get} could_not_transfer=${could_not} http_429=${http_429} retries=${retries} ${central_fields}"
 }
 
 cmd_run() {
@@ -330,6 +338,12 @@ cmd_prepare_save() {
     exit 1
   fi
   bytes="$(repo_bytes)"
+  # 1.2 GiB. Nothing prunes an old generation before v2, so a larger archive is
+  # the signal to bump the prefix rather than to keep saving (#1829).
+  limit="${MAVEN_ARCHIVE_LIMIT:-1288490188}"
+  if [[ "${bytes}" -gt "${limit}" ]]; then
+    echo "::warning title=Maven archive size::${bytes} bytes is above 1.2 GiB. Bump maven-backend v1 to v2 in scripts/ci-maven-cache.sh (#1829)." >&2
+  fi
   note "EVIDENCE kind=prepare scope=runner bytes=${bytes} stripped=org/ezkey,lastUpdated,part kept=_remote.repositories"
   echo "::notice title=Maven save prepare::bytes=${bytes} org/ezkey and failed-transfer markers removed"
 }

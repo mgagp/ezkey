@@ -4,8 +4,9 @@
 # is the single check intended to become required on `main` (no "Expected —
 # waiting" on unrelated PRs). A change to this file runs every job; a change to
 # a reusable workflow runs only the job that calls it.
-# workflow_dispatch runs every suite (never an empty green gate), except cache_proof,
-# which runs the runner Maven proof and never saves a cache (#1829).
+# workflow_dispatch runs every suite (never an empty green gate), except cache_proof.
+# cold, restore and format-fail run the runner Maven proof, never save a cache, and
+# fail ci-gate. A proof must not leave a hollow green gate that release.yml accepts (#1829).
 #
 # Proportionality (2026-11-02): heavy jobs (Android 16 KB release build, iOS
 # simulator XCTest, HA load-balancer smoke, PAM) run on pull requests, where they
@@ -28,10 +29,12 @@ on:
     inputs:
       cache_proof:
         description: >-
-          Runner Maven cache proof (#1829). off runs every suite. cold skips
-          the restore. restore expects an exact or fallback hit and runs the
+          Runner Maven cache proof (#1829). off runs every suite and is the
+          only value that can leave ci-gate green. cold skips the restore.
+          restore expects an exact or fallback hit, a clean archive, and the
           offline checks. format-fail introduces a Spotless defect and must
-          go red. Proof runs never save a cache.
+          go red. Proof runs never save, and ci-gate fails for any value
+          other than off.
         type: choice
         default: off
         options:
@@ -503,6 +506,25 @@ jobs:
           MAVEN_CACHE_PROOF: ${{ inputs.cache_proof }}
         run: bash scripts/ci-maven-cache.sh report-restore
 
+      # Right after restore, restore mode only. A saved archive must not carry
+      # reactor artifacts or partial downloads. A miss has no directory; the
+      # next step fails that proof (#1829).
+      - name: Restored archive has no reactor artifacts or partial downloads
+        if: success() && inputs.cache_proof == 'restore'
+        run: |
+          set -euo pipefail
+          if [[ ! -d "${MAVEN_REPO}" ]]; then
+            echo "clean-archive count=0 (no repository directory)"
+            exit 0
+          fi
+          count="$(find "${MAVEN_REPO}" \( -path '*/org/ezkey/*' -o -name '*.lastUpdated' -o -name '*.part' \) | wc -l)"
+          count="${count//[[:space:]]/}"
+          echo "clean-archive count=${count}"
+          if [[ "${count}" != "0" ]]; then
+            echo "::error::restored maven-backend archive is not clean (org/ezkey, *.lastUpdated, or *.part): ${count} (#1829)."
+            exit 1
+          fi
+
       - name: Decide whether this run may save the runner Maven repository
         id: maven-writer
         env:
@@ -557,6 +579,8 @@ jobs:
           bash scripts/ci-maven-cache.sh run offline-install -- mvn -B -o -Pno-checkstyle -DskipTests install
           bash scripts/ci-maven-cache.sh run offline-spotless -- mvn -B -o spotless:check
           bash scripts/ci-maven-cache.sh run offline-licenses -- mvn -B -o -Plicenses -DskipTests generate-resources
+          # ShedLockTestHelperMappingTest is the stack-free stand-in for this
+          # proof. The connectors job is the real host-test proof (post-merge P5, #1829).
           bash scripts/ci-maven-cache.sh run offline-connector-test -- \
             mvn -B -o -pl ezkey-tests -am test -Dtest=ShedLockTestHelperMappingTest \
             -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true
@@ -652,6 +676,10 @@ jobs:
           path: /home/runner/.m2/repository
           key: ${{ steps.maven-key.outputs.key }}
 
+      # actions/cache/save has no output for a refused reservation. It can exit 0
+      # after "Failed to save" and never print "Cache saved with key". save=saved
+      # below means the step outcome was success. The archive exists only when the
+      # job log contains "Cache saved with key" (#1829).
       - name: Record the runner Maven save outcome
         if: always() && steps.maven-writer.conclusion == 'success'
         env:
@@ -827,6 +855,8 @@ jobs:
           WARM_PROVE_OFFLINE: ${{ steps.maven-restore.outputs.cache-hit != 'true' }}
         run: bash scripts/ci-warm-docker-maven-repo.sh
 
+      # Allow-listed until PR 2. This save still runs on pull requests, so each
+      # PR can keep its own docker-maven copy. It is not the runner writer (#1829).
       - name: Save the image-build Maven repository (exact key, complete set only)
         if: steps.maven-restore.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -1193,6 +1223,17 @@ jobs:
           echo "quality-gate=${{ needs.quality-gate.result }}"
           echo "product-docs=${{ needs.product-docs.result }}"
 
+          # Empty on push, pull_request and schedule: those events are the real gate.
+          # A proof dispatch skips most jobs, and skipped counts as success below,
+          # which would leave a hollow green ci-gate that release.yml accepts (#1829).
+          proof="${{ inputs.cache_proof }}"
+          if [[ -n "${proof}" && "${proof}" != "off" ]]; then
+            echo "::error::cache_proof=${proof} is not a release gate. ci-gate fails so this run cannot satisfy release.yml (#1829)."
+            proof_blocks_release=1
+          else
+            proof_blocks_release=0
+          fi
+
           if [[ "${{ needs.changes.result }}" != "success" ]]; then
             echo "::error::changes job did not succeed (${{ needs.changes.result }})"
             exit 1
@@ -1228,5 +1269,9 @@ jobs:
                 ;;
             esac
           done
+
+          if [[ "${proof_blocks_release}" == "1" ]]; then
+            exit 1
+          fi
 
           echo "ci-gate passed"

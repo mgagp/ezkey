@@ -65,6 +65,11 @@ printf '%s\n' '<project>generated-2</project>' >"${key_root}/target/generated/po
 hash_target="$(field "$(MAVEN_KEY_ROOT="${key_root}" RUNNER_OS=Linux bash "${SCRIPT}" key)" hash)"
 assert_eq "target pom is not part of the key" "${hash_target}" "${hash1}"
 
+mkdir -p "${key_root}/scripts/lib/fixtures/session-cookie-names/sample"
+printf '%s\n' '<project>fixture</project>' >"${key_root}/scripts/lib/fixtures/session-cookie-names/sample/pom.xml"
+hash_fixture="$(field "$(MAVEN_KEY_ROOT="${key_root}" RUNNER_OS=Linux bash "${SCRIPT}" key)" hash)"
+assert_eq "fixture pom is not part of the key" "${hash_fixture}" "${hash1}"
+
 printf '%s\n' '<project>core-2</project>' >"${key_root}/ezkey-core/pom.xml"
 hash_core="$(field "$(MAVEN_KEY_ROOT="${key_root}" RUNNER_OS=Linux bash "${SCRIPT}" key)" hash)"
 if [[ "${hash_core}" == "${hash1}" ]]; then
@@ -134,6 +139,7 @@ run_out="$(
     echo "[WARNING] Could not transfer artifact org.example:a:jar:1 from/to central (https://repo.maven.apache.org/maven2): status code: 429, reason phrase: Too Many Requests (429)"
     echo "Retrying request, waiting 5000 ms"
     echo "[WARNING] GET request to https://repo.maven.apache.org/maven2/.meta/prefixes.txt failed (attempt 1 of 4) due to status 429. Retrying in 5000 ms"
+    echo "Downloading from mavenfeed: https://red-gate.example/org/example/a/a-1.jar"
   '
 )"
 run_status=$?
@@ -150,6 +156,9 @@ assert_contains "prefixes GET" "${evidence}" "prefixes_get=1"
 assert_contains "429" "${evidence}" "http_429=2"
 assert_contains "retry" "${evidence}" "retries=2"
 assert_contains "could not transfer" "${evidence}" "could_not_transfer=1"
+assert_contains "central download count ignores other hosts" "${evidence}" "downloading=4"
+assert_contains "central-only marker" "${evidence}" \
+  "central_only=downloading,downloaded,jar_get,pom_get,metadata_get,prefixes_get,other_get"
 if printf '%s\n' "${run_out}" | grep -q 'org/ezkey/hidden'; then
   echo "FAIL: org/ezkey path was reported as an external addition" >&2
   failures=$((failures + 1))
@@ -191,6 +200,82 @@ assert_eq "reader does not save" \
 assert_eq "other repository does not save" \
   "$(field "$(decision writer push refs/heads/main elsewhere/ezkey false off abc abc)" save)" \
   "false"
+assert_eq "merge group does not save" \
+  "$(field "$(decision writer merge_group refs/heads/main mgagp/ezkey false off abc abc)" save)" \
+  "false"
+assert_eq "dispatch on main saves" \
+  "$(field "$(decision writer workflow_dispatch refs/heads/main mgagp/ezkey false off abc "")" save)" \
+  "true"
+assert_eq "dispatch off main does not save" \
+  "$(field "$(decision writer workflow_dispatch refs/heads/feature mgagp/ezkey false off abc "")" save)" \
+  "false"
+assert_eq "tag ref does not save" \
+  "$(field "$(decision writer push refs/tags/v0.3.0 mgagp/ezkey false off abc abc)" save)" \
+  "false"
+
+# Archive-size warning. The default ceiling is 1.2 GiB; the test hook lowers it.
+small_warn="$(MAVEN_REPO="${repo}" bash "${SCRIPT}" prepare-save 2>&1 >/dev/null || true)"
+if [[ "${small_warn}" == *"above 1.2 GiB"* ]]; then
+  echo "FAIL: a small repository warned about archive size" >&2
+  failures=$((failures + 1))
+else
+  echo "PASS: a small repository stays under the archive ceiling"
+fi
+large_warn="$(MAVEN_REPO="${repo}" MAVEN_ARCHIVE_LIMIT=1 bash "${SCRIPT}" prepare-save 2>&1 >/dev/null || true)"
+assert_contains "archive ceiling warns" "${large_warn}" "above 1.2 GiB"
+
+# Workflow wiring. One runner save, guarded by the writer decision. The ha-smoke
+# docker-maven save is allow-listed until PR 2. Readers have no cache: maven and
+# no save. ci-gate fails when cache_proof is not off.
+ci_yml="${ROOT}/.github/workflows/ci.yml"
+release_yml="${ROOT}/.github/workflows/release.yml"
+dependabot_yml="${ROOT}/.github/workflows/dependabot-maven-licenses.yml"
+submission_yml="${ROOT}/.github/workflows/maven-dependency-submission.yml"
+wiring="$(
+  awk '
+    function classify() {
+      if (!saw) return
+      if (step ~ /maven-writer\.outputs\.save/) guarded++
+      else if (step ~ /docker-maven-/) docker++
+      else other++
+      saw = 0
+    }
+    /^      - name:/ { classify(); step = $0; next }
+    /^        / { step = step "\n" $0 }
+    /uses: actions\/cache\/save@/ { saw = 1 }
+    END { classify(); printf "%d %d %d\n", guarded + 0, docker + 0, other + 0 }
+  ' "${ci_yml}"
+)"
+assert_eq "one writer-guarded save and one ha-smoke save" "${wiring}" "1 1 0"
+reader_cache="$(grep -E '^[^#]*cache: maven' "${ci_yml}" "${release_yml}" "${dependabot_yml}" || true)"
+if [[ -n "${reader_cache}" ]]; then
+  echo "FAIL: a reader workflow sets cache: maven" >&2
+  echo "${reader_cache}" >&2
+  failures=$((failures + 1))
+else
+  echo "PASS: reader workflows do not set cache: maven"
+fi
+if grep -E '^[^#]*cache: maven' "${submission_yml}" >/dev/null; then
+  echo "PASS: dependency submission keeps its own setup-java cache"
+else
+  echo "FAIL: dependency submission lost its allow-listed cache: maven" >&2
+  failures=$((failures + 1))
+fi
+if grep -q 'uses: actions/cache/save@' "${release_yml}" || grep -q 'uses: actions/cache/save@' "${dependabot_yml}"; then
+  echo "FAIL: release or dependabot saves a cache" >&2
+  failures=$((failures + 1))
+else
+  echo "PASS: release and dependabot do not save a cache"
+fi
+gate="$(awk '/^  ci-gate:/{found=1} found{print} found && /^[^ ]/{if (!/^  ci-gate:/) exit}' "${ci_yml}")"
+assert_contains "ci-gate rejects a proof" "${gate}" 'cache_proof=${proof} is not a release gate'
+assert_contains "ci-gate treats only off as a real gate" "${gate}" '[[ -n "${proof}" && "${proof}" != "off" ]]'
+if grep -q 'github.event_name == '"'"'workflow_dispatch'"'"' && '"'"'release'"'"'' "${release_yml}"; then
+  echo "PASS: release evidence does not label the event as a proof mode"
+else
+  echo "FAIL: release.yml still labels the restore with the event name" >&2
+  failures=$((failures + 1))
+fi
 
 # Restore classification.
 restore_line() {

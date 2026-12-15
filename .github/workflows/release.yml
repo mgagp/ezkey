@@ -46,6 +46,9 @@ jobs:
     name: build
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.cache_proof)
     runs-on: ubuntu-24.04
+    # A cold Central resolution of the four modules, plus the resolver's own
+    # retry waits, can pass the previous 30 minutes. A cache hit finishes
+    # well inside that (#1829).
     timeout-minutes: 45
     permissions:
       contents: read
@@ -87,6 +90,7 @@ jobs:
       # Any successful ci-gate run on the SHA counts (filter=all): a later flaky nightly run on the
       # same commit must not hide the push-event gate that validated it. Only GitHub Actions runs
       # count. These gates catch mistakes; who may push a v* tag is the tag ruleset's job.
+      # A cache_proof dispatch fails ci-gate on purpose, so it cannot satisfy this check (#1829).
       - name: Require an annotated tag on a main commit with a green ci-gate
         if: github.event_name == 'push'
         env:
@@ -151,7 +155,9 @@ jobs:
           MAVEN_CACHE_PREFIX: ${{ steps.maven-key.outputs.prefix }}
           MAVEN_CACHE_HIT: ${{ steps.maven-restore.outputs.cache-hit }}
           MAVEN_CACHE_MATCHED: ${{ steps.maven-restore.outputs.cache-matched-key }}
-          MAVEN_CACHE_PROOF: ${{ github.event_name }}
+          # off on a tag push. release on the unpublished dispatch. The event
+          # name made this line read proof=push, which is not a proof mode (#1829).
+          MAVEN_CACHE_PROOF: ${{ github.event_name == 'workflow_dispatch' && 'release' || 'off' }}
         run: bash scripts/ci-maven-cache.sh report-restore
 
       # makeBom is not bound to a phase (parent POM pluginManagement): only releases produce SBOMs.
