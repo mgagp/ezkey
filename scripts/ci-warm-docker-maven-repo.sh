@@ -66,8 +66,9 @@ rm -rf "${REPO_DIR}/org/ezkey"
 
 # Maven of the image, runner user, repository mounted at /m2. Maven writes target/ into the checkout.
 # Transfer progress stays on so CI can count Central downloads (#1829).
-# A Central 429 fails the invocation (Maven did not retry it). ha-smoke and connectors both
-# cold-warm on a pull request, so the shared runner IP is throttled. Retry that case only.
+# Maven Resolver already retries a 429 (three further attempts by default). When those
+# are spent the invocation still fails. ha-smoke and connectors both cold-warm on a pull
+# request, so the shared runner IP stays throttled. Retry that case only.
 central_throttled() {
   grep -Eq 'status code: 429|status 429|Too Many Requests \(429\)|HTTP Status: 429' "$1"
 }

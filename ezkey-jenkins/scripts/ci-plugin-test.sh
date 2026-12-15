@@ -24,8 +24,9 @@ HOST_SRC="${REPO_ROOT}"
 if command -v cygpath >/dev/null 2>&1; then
   HOST_SRC="$(cygpath -w "${REPO_ROOT}")"
 fi
-# The parent POM resolve shares the runner IP with the Docker warm. Maven reports a Central
-# 429 as a hard failure, so retry that case only (#1829).
+# The parent POM resolve shares the runner IP with the Docker warm. Maven Resolver retries
+# a 429, and the invocation still fails once those attempts are spent, so retry that case
+# only (#1829).
 attempt=1
 max_attempts=4
 while true; do

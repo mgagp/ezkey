@@ -936,7 +936,10 @@ jobs:
       (needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true')
       && needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # Cold warm, image builds and the HA stack. The green run finished in 4 minutes.
+    # 60 covers a slow Central plus the resolver and script 429 pauses. 120 was not
+    # earned (#1829).
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1148,16 +1151,20 @@ jobs:
         run: ./ezkey_dart/scripts/test.sh
 
   # Experimental Jenkins lab plugins (#972): Docker Temurin 21 + mvn test.
-  # Starts after the Docker warms. A parallel resolve of the Spring Boot BOM gets HTTP 429
-  # while ha-smoke or connectors is filling a cold repository (#1829).
+  # Starts after the Docker warm that is actually running. On a pull request that is
+  # ha-smoke then connectors. On a main push those two are skipped (heavy=false) and
+  # maven-docker-cache is the warm, so Jenkins waits for it too. That does not add a
+  # writer. The extra wait on main is this job (about two minutes once the BOM resolves).
+  # A parallel resolve of the Spring Boot BOM gets HTTP 429 (#1829).
   ezkey-jenkins:
     name: ezkey-jenkins
-    needs: [changes, ha-smoke, connectors]
+    needs: [changes, ha-smoke, connectors, maven-docker-cache]
     if: >-
-      always() &&
+      !cancelled() &&
       needs.changes.result == 'success' &&
       (needs.ha-smoke.result == 'success' || needs.ha-smoke.result == 'failure' || needs.ha-smoke.result == 'skipped') &&
       (needs.connectors.result == 'success' || needs.connectors.result == 'failure' || needs.connectors.result == 'skipped') &&
+      (needs.maven-docker-cache.result == 'success' || needs.maven-docker-cache.result == 'failure' || needs.maven-docker-cache.result == 'skipped') &&
       (needs.changes.outputs.ezkey-jenkins == 'true' || needs.changes.outputs.workflows == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -1180,13 +1187,16 @@ jobs:
     # (connectors-only path, or heavy=false) still lets this job run.
     needs: [changes, ha-smoke]
     if: >-
-      always() &&
+      !cancelled() &&
       needs.changes.result == 'success' &&
       (needs.ha-smoke.result == 'success' || needs.ha-smoke.result == 'failure' || needs.ha-smoke.result == 'skipped') &&
       (needs.changes.outputs.connectors == 'true' || needs.changes.outputs.workflows == 'true')
       && needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # Cold warm, --network=none builds and the delivery scenarios. The green run
+    # finished in 7 minutes. 45 covers a slow Central plus the 429 pauses. 120 was
+    # not earned (#1829).
+    timeout-minutes: 45
     env:
       MAVEN_REPO: /home/runner/.m2/repository
       # Host mvn in the scenario script drops -q so transfer lines are visible (#1829).

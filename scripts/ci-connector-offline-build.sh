@@ -12,6 +12,21 @@
 #
 set -euo pipefail
 
+# BuildKit plain progress prints the RUN instruction, with the expanded cachebust,
+# even when that step is CACHED. Four of those headers meet a threshold of 4 and
+# hide the cached case. Only the timed stdout is the command actually running:
+# "#18 0.043 cachebust <bust>" (#1829).
+count_executed_cachebust() {
+  local log="$1"
+  local bust="$2"
+  grep -Ec "^#[0-9]+ [0-9]+([.][0-9]+)? cachebust ${bust}$" "${log}" || true
+}
+
+if [[ "${1:-}" == "count-executed" ]]; then
+  count_executed_cachebust "${2:?}" "${3:?}"
+  exit 0
+fi
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "${ROOT}"
 
@@ -53,16 +68,17 @@ set -e
 downloading="$(grep -c 'Downloading from central:' "${log}" || true)"
 jar_get="$(grep -c 'Downloading from central: .*\.jar' "${log}" || true)"
 pom_get="$(grep -c 'Downloading from central: .*\.pom' "${log}" || true)"
-executed="$(grep -c "cachebust ${bust}" "${log}" || true)"
+executed="$(count_executed_cachebust "${log}" "${bust}")"
 echo "EVIDENCE kind=step scope=docker step=connector-offline-build status=${status} downloading=${downloading} jar_get=${jar_get} pom_get=${pom_get} executed=${executed}"
 
 if [[ "${status}" -ne 0 ]]; then
   echo "::error::connector image build failed with --network=none (status ${status}) (#1829)." >&2
   exit "${status}"
 fi
-# Each image echoes cachebust in the go-offline RUN and the package RUN.
+# Each image echoes cachebust from the go-offline RUN and the package RUN.
+# RUN headers are not counted: a fully cached build prints four of them and no stdout.
 if [[ "${executed}" -lt 4 ]]; then
-  echo "::error::Maven RUN did not execute in both images (cachebust lines=${executed}, want 4). A CACHED layer does not prove the seed (#1829)." >&2
+  echo "::error::Maven RUN did not execute in both images (cachebust stdout lines=${executed}, want 4). A CACHED layer does not prove the seed (#1829)." >&2
   exit 1
 fi
 if [[ "${jar_get}" -ne 0 || "${pom_get}" -ne 0 ]]; then

@@ -312,10 +312,18 @@ else
   failures=$((failures + 1))
 fi
 jenkins_job="$(awk '/^  ezkey-jenkins:/{f=1} f && /^  [a-z0-9-]+:$/ && !/^  ezkey-jenkins:/{exit} f' "${ci_yml}")"
-if grep -q 'needs: \[changes, ha-smoke, connectors\]' <<<"${jenkins_job}"; then
+if grep -q 'needs: \[changes, ha-smoke, connectors, maven-docker-cache\]' <<<"${jenkins_job}"; then
   echo "PASS: jenkins waits until the Docker warms have finished"
 else
   echo "FAIL: jenkins does not wait for the Docker warms" >&2
+  failures=$((failures + 1))
+fi
+if grep -q '!cancelled()' <<<"${connectors_job}" && grep -q '!cancelled()' <<<"${jenkins_job}" \
+  && ! grep -q '^      always()' <<<"${connectors_job}" \
+  && ! grep -q '^      always()' <<<"${jenkins_job}"; then
+  echo "PASS: connectors and jenkins skip a cancelled run"
+else
+  echo "FAIL: connectors or jenkins still uses always() as its job condition" >&2
   failures=$((failures + 1))
 fi
 for dockerfile in \
@@ -351,6 +359,39 @@ if grep -q -- '--network=none' "${ROOT}/scripts/ci-connector-offline-build.sh"; 
 else
   echo "FAIL: the connector proof does not pass --network=none" >&2
   failures=$((failures + 1))
+fi
+offline="${ROOT}/scripts/ci-connector-offline-build.sh"
+cachebust_fixture="$(mktemp)"
+cat >"${cachebust_fixture}" <<'EOF'
+#18 [build 10/12] RUN echo "cachebust 99" && mvn
+#18 CACHED
+#20 [build 12/12] RUN echo "cachebust 99" && mvn
+#20 CACHED
+#18 [build 10/12] RUN echo "cachebust 99" && mvn
+#18 CACHED
+#20 [build 12/12] RUN echo "cachebust 99" && mvn
+#20 CACHED
+EOF
+cached_n="$(bash "${offline}" count-executed "${cachebust_fixture}" 99)"
+assert_eq "cached RUN headers do not count as execution" "${cached_n}" "0"
+cat >"${cachebust_fixture}" <<'EOF'
+#18 [build 10/12] RUN echo "cachebust 99" && mvn
+#18 0.043 cachebust 99
+#20 [build 12/12] RUN echo "cachebust 99" && mvn
+#20 0.040 cachebust 99
+#18 [build 10/12] RUN echo "cachebust 99" && mvn
+#18 0.046 cachebust 99
+#20 [build 12/12] RUN echo "cachebust 99" && mvn
+#20 0.040 cachebust 99
+EOF
+executed_n="$(bash "${offline}" count-executed "${cachebust_fixture}" 99)"
+assert_eq "timed cachebust stdout counts as execution" "${executed_n}" "4"
+rm -f "${cachebust_fixture}"
+if grep -q 'Maven does not retry' "${ROOT}/docs/DEVELOPMENT.md" "${warm}"; then
+  echo "FAIL: a doc still says Maven does not retry a 429" >&2
+  failures=$((failures + 1))
+else
+  echo "PASS: the 429 wording matches Maven Resolver retries"
 fi
 reader_cache="$(grep -E '^[^#]*cache: maven' "${ci_yml}" "${release_yml}" "${dependabot_yml}" || true)"
 if [[ -n "${reader_cache}" ]]; then

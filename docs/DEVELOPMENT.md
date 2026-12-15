@@ -592,17 +592,27 @@ and for the save. The runner family stays on `/home/runner/.m2/repository`.
 
 `scripts/ci-warm-docker-maven-repo.sh` runs in the Dockerfile's Maven image, without `-ntp`. It
 resolves the `-pl` list from `docker/Dockerfile` (the go-offline and package lists must agree)
-and the mock and SMTP modules the connector Dockerfiles build with `-f`. A Central HTTP 429
-fails that invocation, because Maven does not retry it. The warm script retries the invocation
-up to three more times, with a pause, and does not retry a different failure. The Jenkins
-plugin build resolves the same parent POM on a workflow change, so it uses the same retry
-and starts only after `ha-smoke` and `connectors` have finished.
+and the mock and SMTP modules the connector Dockerfiles build with `-f`. Maven Resolver retries
+an HTTP 429 before the build fails. The default is three further attempts, for 429 and 503.
+The first wait is 5 seconds and grows with each attempt, capped at 5 minutes, and a
+`Retry-After` header is used when Central sends one. Maven 3.10 (the image warm) reads
+`aether.transport.http.retryHandler.*`. Maven 3.9 (the Jenkins image) reads
+`aether.connector.http.retryHandler.*`. When those attempts are spent, the invocation fails.
+The resolver's default waits are about half a minute, which did not outlast a sustained
+throttle. The warm script and the Jenkins build then retry that whole invocation up to three
+more times, with a pause, and do not retry a different failure. The Jenkins plugin build
+resolves the same parent POM, so it starts after the warm that is actually running:
+`ha-smoke` and `connectors` on a pull request, and `maven-docker-cache` on a main push
+(those two readers are skipped there, because they are heavy).
 On a miss the warm script then runs those packages offline and drops `org/ezkey`. The connector Dockerfiles mount the BuildKit cache
 `id=maven-cache` read-only as `maven.repo.local.tail` and install the parent POM and
 `checkstyle-config` into a stage-local repository. An empty tail is a normal local build: Maven
 downloads. `scripts/ci-connector-offline-build.sh` pulls the base images, then builds both
 connector images with `--network=none` and a cache-bust argument so the Maven `RUN` executes.
-`connectors` runs that proof. `cache_proof=docker` runs it on the writer and does not save.
+The proof counts the timed `cachebust` stdout lines (`#18 0.043 cachebust <bust>`). It does
+not count the `RUN` header BuildKit prints for a `CACHED` step: four headers alone used to
+satisfy the threshold of 4. `connectors` runs that proof. `cache_proof=docker` runs it on the
+writer and does not save.
 
 The reactor Dockerfile's `go-offline` stays tolerant (`|| true`, #939) for local and cloud builds.
 Never pass `--no-cache` to these builds: it also discards BuildKit cache mounts.
