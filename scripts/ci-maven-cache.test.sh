@@ -133,6 +133,7 @@ run_out="$(
     echo "Downloading from central: https://repo.maven.apache.org/maven2/.meta/prefixes.txt"
     echo "[WARNING] Could not transfer artifact org.example:a:jar:1 from/to central (https://repo.maven.apache.org/maven2): status code: 429, reason phrase: Too Many Requests (429)"
     echo "Retrying request, waiting 5000 ms"
+    echo "[WARNING] GET request to https://repo.maven.apache.org/maven2/.meta/prefixes.txt failed (attempt 1 of 4) due to status 429. Retrying in 5000 ms"
   '
 )"
 run_status=$?
@@ -146,8 +147,8 @@ assert_contains "jar GET" "${evidence}" "jar_get=1"
 assert_contains "pom GET" "${evidence}" "pom_get=1"
 assert_contains "metadata GET" "${evidence}" "metadata_get=1"
 assert_contains "prefixes GET" "${evidence}" "prefixes_get=1"
-assert_contains "429" "${evidence}" "http_429=1"
-assert_contains "retry" "${evidence}" "retries=1"
+assert_contains "429" "${evidence}" "http_429=2"
+assert_contains "retry" "${evidence}" "retries=2"
 assert_contains "could not transfer" "${evidence}" "could_not_transfer=1"
 if printf '%s\n' "${run_out}" | grep -q 'org/ezkey/hidden'; then
   echo "FAIL: org/ezkey path was reported as an external addition" >&2
