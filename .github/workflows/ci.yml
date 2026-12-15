@@ -70,10 +70,16 @@ jobs:
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
+      # Default quantifier `some` does not exclude: picomatch treats a leading `!` as its
+      # own match. This pin (v4.0.3) needs `some-with-excludes`, which keeps a file that
+      # matches one positive pattern and no negated pattern. An exclusion is final, and it
+      # applies to every filter in this step. Filters with no `!` pattern are unchanged.
+      # workflow_dispatch and the nightly schedule ignore these outputs (Resolve path outputs).
       - name: Detect changed paths
         id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
+          predicate-quantifier: 'some-with-excludes'
           filters: |
             # Only this file: a reusable workflow is listed under its own job's filter.
             workflows:
@@ -81,11 +87,16 @@ jobs:
             admin-ui:
               - 'ezkey-admin-ui/**'
               - 'specs/**'
+              # Markdown is not an input to lint, Vitest, or the production build (#1838).
+              - '!**/*.md'
             demo-login:
               - 'ezkey-demo-login/**'
               - 'ezkey-sdk/javascript/**'
               - 'specs/admin-api/**'
               - 'specs/auth-api/**'
+              # npm test / build do not read Markdown. package.json `files` lists README.md
+              # for publish only; this job does not pack (#1838).
+              - '!**/*.md'
             backend:
               - 'pom.xml'
               - 'checkstyle-config/**'
@@ -123,6 +134,8 @@ jobs:
               - '.mvn/**'
               - 'THIRD-PARTY.txt'
               - 'src/license/**'
+              # Maven, Checkstyle, and the shell checks do not read Markdown (#1838).
+              - '!**/*.md'
             quality-gate:
               - 'scripts/quality-gate.sh'
               - 'scripts/quality-gate-*.sh'
@@ -131,12 +144,16 @@ jobs:
               - 'scripts/lib/quality-gate-*.sh'
               - 'config/quality-gate/**'
             # Methodology site and its publication boundary audit (#1402).
+            # Markdown stays included: this job is the docs gate (#1838).
             product-docs:
               - 'product-docs/**'
             mobile:
               - 'ezkey_mobile/**'
               - '.github/workflows/ezkey-mobile-unit-tests.yml'
               - '.github/actions/android-ndk/**'
+              # yarn validate:ci, license:ci, and Gradle do not open Markdown. The optional
+              # crypto fixtures are .txt; ios-sync-report.sh reads a doc but is not this job (#1838).
+              - '!**/*.md'
             # iOS native surface only (macOS runner); JS-only changes do not need it.
             mobile-ios:
               - 'ezkey_mobile/ios/**'
@@ -146,10 +163,14 @@ jobs:
               - 'ezkey_mobile/Gemfile.lock'
               - 'ezkey_mobile/scripts/ios-*.sh'
               - '.github/workflows/ezkey-mobile-ios.yml'
+            # No Markdown exclusion: setup.py reads README.md during the CI install, and an
+            # exclusion is final, so other Markdown in this tree cannot be dropped alone (#1838).
             cli-python:
               - 'ezkey-cli-python/**'
             ezkey-pam:
               - 'ezkey-pam/**'
+              # make test and the image COPY lists do not read Markdown (#1838).
+              - '!**/*.md'
             lightsail:
               - 'scripts/lightsail/**'
               - 'scripts/cloudflare/deploy-admin-ui-production.sh'
@@ -176,8 +197,12 @@ jobs:
               - 'scripts/ops/check-caddyfiles.sh'
             dart-sdk:
               - 'ezkey_dart/**'
+              # test.sh formats and tests lib/, bin/, and test/ only (#1838).
+              - '!**/*.md'
             ezkey-jenkins:
               - 'ezkey-jenkins/**'
+              # ci-plugin-test.sh is Maven; it does not read Markdown (#1838).
+              - '!**/*.md'
             connectors:
               - 'ezkey-connectors/**'
               - 'ezkey-admin-api/src/main/java/org/ezkey/admin/connector/**'
@@ -188,6 +213,8 @@ jobs:
               - 'docker/docker-compose.connector-smtp.yml'
               - 'scripts/ci-connector-scenarios.sh'
               - 'scripts/ci-seed-docker-maven-cache.sh'
+              # Delivery scenarios do not read Markdown (#1838).
+              - '!**/*.md'
 
       # Manual and nightly runs must exercise every suite; path filters alone would
       # skip all and leave ci-gate green with nothing checked.
@@ -507,6 +534,10 @@ jobs:
       # Release tag grammar vs POM, and CHANGELOG notes with Security fixes (#1211).
       - name: Release helper unit tests
         run: bash scripts/release/release.test.sh
+
+      # Offline: fake registry, throwaway fixtures. Covers the gate and its fixer.
+      - name: Playwright image helper unit tests
+        run: bash scripts/sync-playwright-image.test.sh
 
       - name: Playwright test image matches the locked @playwright/test
         run: bash scripts/check-playwright-image.sh

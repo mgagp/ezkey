@@ -2,9 +2,9 @@
 <html lang="fr"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Emplacement pour les notes techniques versionnées Ezkey.">
+    <meta name="description" content="Les notes de version Ezkey sont dans le CHANGELOG du dépôt et sur GitHub Releases.">
     <meta property="og:title" content="Ezkey — Notes de version">
-    <meta property="og:description" content="Emplacement pour les notes techniques versionnées Ezkey.">
+    <meta property="og:description" content="Les notes de version Ezkey sont dans le CHANGELOG du dépôt et sur GitHub Releases.">
     <meta property="og:url" content="https://ezkey.org/fr/changelog.html">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Ezkey">
@@ -12,7 +12,7 @@
     <meta property="og:locale" content="fr_FR">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Ezkey — Notes de version">
-    <meta name="twitter:description" content="Emplacement pour les notes techniques versionnées Ezkey.">
+    <meta name="twitter:description" content="Les notes de version Ezkey sont dans le CHANGELOG du dépôt et sur GitHub Releases.">
     <meta name="twitter:image" content="https://ezkey.org/logo.svg">
 
     <link rel="alternate" hreflang="en" href="https://ezkey.org/changelog.html">
@@ -186,10 +186,11 @@
 
         <div class="page-panel">
             <h1>Notes de version</h1>
-            <p>Cette page est réservée aux notes techniques de version — changements numérotés, notes de migration et ruptures de compatibilité une fois les sorties publiques commencées.</p>
-            <p>Le SemVer produit est une seule version pour tout le monorepo (départ à <code>0.2.0</code>, car Play a déjà publié <code>versionName</code> <code>0.1.2-alpha</code> ; premier tag annoté <code>v*</code> pas encore coupé). L’identité d’un déploiement live reste le SHA git. Détails dans la doc du dépôt (VERSIONING_AND_DEPLOY_TRACEABILITY / ADR-0017).</p>
-            <p>Ce rôle est volontairement distinct des <a href="/fr/monthly-digest.html" style="color:white;font-weight:600;text-decoration:underline;">Sommaires mensuels</a>, qui portent un récit d’avancement entre les sorties (avec un <a href="/fr/monthly-digest.rss" style="color:white;font-weight:600;text-decoration:underline;">flux RSS</a>).</p>
-            <p>Pour l’instant, cette page reste accessible par URL et depuis les <a href="/fr/monthly-digest.html" style="color:white;font-weight:600;text-decoration:underline;">Sommaires mensuels</a> ; elle n’apparaît pas dans la navigation principale pour éviter un libellé vide à côté des sections déjà publiées.</p>
+            <p>Les notes de version numérotées vivent dans le dépôt, pas sur cette page : <a href="https://github.com/mgagp/ezkey/blob/main/CHANGELOG.md" style="color:white;font-weight:600;text-decoration:underline;">CHANGELOG.md</a>, et chaque <a href="https://github.com/mgagp/ezkey/releases" style="color:white;font-weight:600;text-decoration:underline;">GitHub Release</a>.</p>
+            <p>La première version produit est <a href="https://github.com/mgagp/ezkey/releases/tag/v0.2.0" style="color:white;font-weight:600;text-decoration:underline;"><code>v0.2.0</code></a>, publiée le 2026-12-14 comme préversion. Elle comprend les quatre JAR du backend, un SBOM par JAR, <code>SHA256SUMS</code> et des attestations de build. L’Admin UI n’y est pas. Une préversion n’apparaît pas comme Latest.</p>
+            <p>Le SemVer produit est une seule version pour tout le monorepo. Il part de <code>0.2.0</code>, car Play a déjà publié <code>versionName</code> <code>0.1.2-alpha</code>. L’identité d’un déploiement live reste le SHA git.</p>
+            <p>Ce rôle reste distinct des <a href="/fr/monthly-digest.html" style="color:white;font-weight:600;text-decoration:underline;">Sommaires mensuels</a>, qui portent un récit d’avancement entre les sorties (avec un <a href="/fr/monthly-digest.rss" style="color:white;font-weight:600;text-decoration:underline;">flux RSS</a>).</p>
+            <p>Cette page reste hors de la navigation principale. Les notes sont dans le dépôt ; cette page ne fait qu’y renvoyer. Les sommaires mensuels y renvoient aussi.</p>
         </div>
 
         <p style="text-align:center;margin-bottom:20px;"><a href="/fr/" style="color:rgba(255,255,255,0.9);font-weight:600;text-decoration:underline;">← Retour à l’accueil</a></p>

@@ -16,13 +16,18 @@ publishes the draft.
    advisory, or says `None`; the **security review** function confirms it in the PR. Preview the
    notes with `./scripts/release/release-notes.sh X.Y.Z`. Merge on the maintainer's go.
 2. **Wait for `ci-gate`** to succeed on that merge commit on `main`.
-3. **Tag** (maintainer):
+3. **Tag** (maintainer). `<SHA>` is the release-prep merge commit. Tag that commit, not
+   `origin/main`: `main` can move between the `ci-gate` check and the tag.
 
    ```bash
    git fetch origin main
-   git tag -a vX.Y.Z -m "Ezkey X.Y.Z" origin/main   # the release-prep merge commit
+   git merge-base --is-ancestor <SHA> origin/main
+   git tag -a vX.Y.Z -m "Ezkey X.Y.Z" <SHA>
    git push origin vX.Y.Z
    ```
+
+   `git merge-base --is-ancestor` exits 0 when `<SHA>` is contained in `origin/main`, and
+   non-zero otherwise. Do not tag if it fails.
 
 4. **Draft.** The `Release` workflow (`.github/workflows/release.yml`) checks the tag, builds the
    four JARs and one CycloneDX SBOM per JAR from it, writes `SHA256SUMS`, signs every file with a
@@ -32,27 +37,34 @@ publishes the draft.
 5. **Check, then publish.** Download the assets and follow
    [`docs/RUN_RELEASE_JARS.md`](docs/RUN_RELEASE_JARS.md) from § 0 (checksums and
    `gh attestation verify` on every file) on an empty database: the migration passes and the
-   three APIs report `UP`. Record the result in a comment on the release issue,
-   then publish the draft.
+   three APIs report `UP`. A draft release has no "Source code (tar.gz)" asset. The source
+   archive is `https://github.com/mgagp/ezkey/archive/refs/tags/vX.Y.Z.tar.gz`.
+   `gh attestation verify` prints nothing when stdout is not a terminal and still exits 0 on
+   success; read the exit code, or pass `--format json` (see the run guide). Record the result
+   in a comment on the release issue, then publish the draft.
+   On the publish form, **Release label** is **None** or **Pre-release**. Choose
+   **Pre-release**. A pre-release is never shown as **Latest** in the repository sidebar.
+   `v0.2.0` (2026-12-14) was published as a pre-release, and that label stays until a release
+   includes the Admin UI (product decision on
+   [#1211](https://github.com/mgagp/ezkey/issues/1211), 2026-12-14).
 6. **Open the next train.** A PR sets the next version in `EZKEY_PRODUCT_REVISION`
    (`scripts/lib/product-version.sh`) and the parent POM `<revision>`, then runs
    `./scripts/sync-version.sh`. Android `versionCode` only ever goes up.
-   **First release only:** the same PR updates the statements that say no release exists yet
-   (`git grep -n "no published release packages"`: `README.md`, `SECURITY.md`, ezkey.org pages), and the
-   ezkey.org changelog page links to `CHANGELOG.md` instead of restating it.
 
 ## Rules
 
-- **Who may release.** A repository tag ruleset on `refs/tags/v*` (creation, update and deletion
-  restricted, maintainer bypass) is the access control; set it up before the first tag (Settings ›
-  Rules › Rulesets). Not in place on 2026-12-10. The workflow's checks (annotated tag on
-  `main`, green `ci-gate`, version, Security fixes) catch mistakes, they do not stop a writer who
-  edits the workflow on another commit.
+- **Who may release.** Repository ruleset "Protect release tags (v*)" is active on
+  `refs/tags/v*` (creation, update, deletion and non-fast-forward restricted; repository admins
+  can bypass). Verified via the rulesets API on 2026-12-14. The workflow's checks (annotated tag
+  on `main`, green `ci-gate`, version, Security fixes) catch mistakes, they do not stop a writer
+  who edits the workflow on another commit.
 - **A published release is never changed.** Its tag never moves and its assets are never
   replaced; a fix ships as the next patch version.
 - **An unpublished draft can be redone.** If the workflow failed or the draft is wrong, delete
   the draft and the tag (`git push origin :refs/tags/vX.Y.Z`), fix `main`, and tag again.
-- **Pre-releases** use `vX.Y.Z-alpha.N`; their CHANGELOG section is `## [X.Y.Z-alpha.N]`.
+- **SemVer pre-release tags** use `vX.Y.Z-alpha.N`; their CHANGELOG section is `## [X.Y.Z-alpha.N]`.
+  The GitHub **Release label** Pre-release (step 5) is separate: a tag such as `v0.2.0` can
+  still be published with that label, and then it is not shown as Latest.
 - **Mobile apps** ship through the store tracks under the same `versionName`, not as release
   assets: [`MOBILE_PLAY_PUBLISHING.md`](ezkey_mobile/docs/MOBILE_PLAY_PUBLISHING.md),
   [`IOS_TESTFLIGHT.md`](ezkey_mobile/docs/IOS_TESTFLIGHT.md).

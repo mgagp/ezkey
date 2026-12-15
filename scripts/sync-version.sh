@@ -129,7 +129,7 @@ PY
 import re,sys
 path,ver=sys.argv[1],sys.argv[2]
 t=open(path,encoding="utf-8").read()
-n,t2=re.subn(r"(<ezkey\.sdk\.version>)[^<]+(</ezkey\.sdk\.version>)",rf"\g<1>{ver}\2",t,count=1)
+t2,n=re.subn(r"(<ezkey\.sdk\.version>)[^<]+(</ezkey\.sdk\.version>)",rf"\g<1>{ver}\2",t,count=1)
 assert n==1
 open(path,"w",encoding="utf-8",newline="\n").write(t2)
 PY

@@ -1,6 +1,6 @@
 {
   "name": "ezkey-javascript-sdk",
-  "version": "0.2.0-SNAPSHOT",
+  "version": "0.3.0-SNAPSHOT",
   "description": "JavaScript/TypeScript SDK for Ezkey: Integration API client, and generated Admin and Auth API clients",
   "main": "dist/src/index.js",
   "types": "dist/src/index.d.ts",

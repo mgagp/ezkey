@@ -66,7 +66,7 @@ aws lightsail get-static-ip \
 
 `scripts/lightsail/` still do **not** allocate, attach, or release static IPs — attach/detach remains an operator/console action. After any attach or detach, update Cloudflare **A** records and SSH `HostName` values immediately (see **Deploy pitfalls**).
 
-**IAM:** workstation profile `ezkey-lightsail` / policy **EzkeyLightsailOperator** (instance lifecycle + ports + key pairs; no static-IP API in that policy). **Decision (2026-10-19, #909):** Marc added `lightsail:CreateInstanceSnapshot`, `GetInstanceSnapshot` / `GetInstanceSnapshots`, and `DeleteInstanceSnapshot` (Resource `*`) for Host OS hygiene pre-intervention snapshots. Read verified from rootbeer: 0 snapshots present; Lightsail **automatic** snapshots are **not** enabled. Create has not been exercised yet — the first H1 run validates it. Scoping Resource to the instance ARN is a Christophe follow-up. Snapshot rotation: keep the latest pre-intervention snapshot, delete older ones. Canon: [`product-docs/global/hygiene/host-os/README.md`](../../product-docs/global/hygiene/host-os/README.md).
+**IAM:** workstation profile `ezkey-lightsail` / policy **EzkeyLightsailOperator** (instance lifecycle + ports + key pairs; no static-IP API in that policy). **Decision (2026-10-19, #909):** Marc added `lightsail:CreateInstanceSnapshot`, `GetInstanceSnapshot` / `GetInstanceSnapshots`, and `DeleteInstanceSnapshot` (Resource `*`) for Host OS hygiene pre-intervention snapshots. Lightsail **automatic** snapshots are **not** enabled. `CreateInstanceSnapshot` has been exercised on H1 windows since 2026-11; scoping Resource to the instance ARN is a Christophe follow-up. Snapshot rotation: keep the latest pre-intervention snapshot, delete older ones only on Marc's go. Canon: [`product-docs/global/hygiene/host-os/README.md`](../../product-docs/global/hygiene/host-os/README.md).
 
 ---
 
@@ -469,10 +469,14 @@ After delete, static IP `ezkey-online-community` detaches and stays allocated (~
 ## Host OS hygiene (#909)
 
 Community host OS patching and AL2023 minor/major moves are a separate hygiene lane (not
-app deploy). Canon: [`product-docs/global/hygiene/host-os/README.md`](../../product-docs/global/hygiene/host-os/README.md).
+app deploy / not [`community/UPGRADE-PLAYBOOK.md`](community/UPGRADE-PLAYBOOK.md)). Canon and
+**H1 cold-start checklist** (copy-paste commands, STOP conditions, post-reboot wait before
+`sm-public.sh`, go semantics, ledger sync):
+[`product-docs/global/hygiene/host-os/README.md`](../../product-docs/global/hygiene/host-os/README.md).
 Read-only signal: `./scripts/lightsail/os-patch-check.sh --target community` (rootbeer-local
-agent only — cloud agents have no SSH route). Live Host OS fields:
-[`community/DEPLOYED.md`](community/DEPLOYED.md).
+only — cloud agents have no SSH route). Public smoke after the wait gate:
+[`scripts/lightsail/window/sm-public.sh`](../../scripts/lightsail/window/sm-public.sh). Live
+Host OS fields: [`community/DEPLOYED.md`](community/DEPLOYED.md).
 
 ## Related
 

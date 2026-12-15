@@ -16,10 +16,10 @@ For repo-wide rules (Maven, Java, etc.), see **[../../AGENTS.md](../../AGENTS.md
 - **Landing pages (compact):** [`index.html`](index.html) (en), [`fr/index.html`](fr/index.html) (fr) — hero, pillars, primary navigation, evaluation CTAs (run locally, docs, trust), and secondary links into product writing. They are **not** the archive for updates or articles.
 - **Trust / diligence (short):** [`trust.html`](trust.html) / [`fr/trust.html`](fr/trust.html) — plain-language trust model, disclosure posture, security reporting (`security@ezkey.org`), and pointers to the **public** GitHub repository plus on-site evaluation pages.
 - **Source & evaluation hub:** [`source-and-evaluation.html`](source-and-evaluation.html) / [`fr/source-and-evaluation.html`](fr/source-and-evaluation.html) — public MIT repo (`https://github.com/mgagp/ezkey`), alpha status, docs and **Run locally** (clean-start); anchors `#documentation` and `#run-locally` are the nav targets for **Docs** / **Run locally**.
-- **Monthly digests (reverse chronological):** [`monthly-digest.html`](monthly-digest.html) / [`fr/monthly-digest.html`](fr/monthly-digest.html) — distilled month-by-month activity. Commits on the working branch are the central signal; from the November 2026 digest on, a short optional note may name significant unfinished work and issue themes. Still a distilled summary, not a log. Optional type pill on legacy index-only entries. Full months link to detail pages (`monthly-digest-YYYY-MM.html`). Cross-links to the changelog for future versioned release notes.
+- **Monthly digests (reverse chronological):** [`monthly-digest.html`](monthly-digest.html) / [`fr/monthly-digest.html`](fr/monthly-digest.html) — distilled month-by-month activity. Commits on the working branch are the central signal; from the November 2026 digest on, a short optional note may name significant unfinished work and issue themes. Still a distilled summary, not a log. Optional type pill on legacy index-only entries. Full months link to detail pages (`monthly-digest-YYYY-MM.html`). Cross-links to the changelog page, which points at `CHANGELOG.md` and GitHub Releases.
 - **Guides & walkthroughs hub:** [`guides.html`](guides.html) / [`fr/guides.html`](fr/guides.html) — dedicated hub for evaluator-oriented step-by-step content (community guided tour, upcoming guides). Linked from the primary nav as **Guides**.
 - **Articles & notes index:** [`articles.html`](articles.html) / [`fr/articles.html`](fr/articles.html) — three labeled sections: **About Ezkey** (product-explaining content, newest first), **Craft & engineering** (independent essays, newest first), and **Lab papers** (pointer card into `/lab.html` / `/fr/labo.html`). No longer contains a guides lane.
-- **Changelog placeholder (technical release notes later):** [`changelog.html`](changelog.html) / [`fr/changelog.html`](fr/changelog.html) — reserved for versioned technical notes. **Not** listed on the primary navigation of the landing page or content hubs so an empty section does not dilute IA integrity; the changelog page itself repeats full nav **plus** a contextual “Changelog” / “Notes de version” item with `aria-current="page"`. Discoverable by URL and from copy on **Monthly digests**.
+- **Changelog pointer:** [`changelog.html`](changelog.html) / [`fr/changelog.html`](fr/changelog.html) — points at the repository [`CHANGELOG.md`](../../CHANGELOG.md) and at GitHub Releases. It does not host a second copy of the notes. **Not** listed on the primary navigation of the landing page or content hubs; the changelog page itself repeats full nav **plus** a contextual “Changelog” / “Notes de version” item with `aria-current="page"`. Discoverable by URL and from copy on **Monthly digests**.
 - **Discovery & sharing (static):** [`sitemap.xml`](sitemap.xml) and [`robots.txt`](robots.txt) at the site root; [`monthly-digest.rss`](monthly-digest.rss) / [`fr/monthly-digest.rss`](fr/monthly-digest.rss) mirror the monthly digest entries (newest items first in the feed). All published `*.html` pages include **Open Graph** and **Twitter Card** meta tags (`og:*`, `twitter:*`), using `https://ezkey.org/logo.svg` as the share image unless you introduce a dedicated social image later.
 - **Logo / hero signature:** landing and inner hub pages reuse the same gradient, floating logo treatment, and particle background as before (`<img src="/logo.svg">` on published pages).
 - **Response headers:** [`_headers`](_headers) is part of the Wrangler upload (CSP, `nosniff`, referrer policy, `X-Frame-Options`, `Permissions-Policy`, HSTS). Do not hand-edit a second copy elsewhere. `style-src` allows `'unsafe-inline'` because pages keep inline CSS and ReDoc CE injects styles. Scripts do not: the API reference bootstrap is [`api-reference.js`](api-reference.js). On `ezkey.org`, zone HSTS still sends `max-age=0` until the dashboard Max Age changes — see [docs/cloudflare/ezkey-org-site.md](../../docs/cloudflare/ezkey-org-site.md).
@@ -50,14 +50,15 @@ Hub pages (`index`, `monthly-digest`, `articles`, `trust`) share a consistent **
 | Articles | Articles | `/articles.html` / `/fr/articles.html` |
 | Methodology | Méthodologie | `/methodology.html` / `/fr/methodologie.html` |
 
-**Changelog** is intentionally **omitted** from that primary strip until the page carries real versioned notes. **Methodology** (`/methodology.html` / `/fr/methodologie.html`) is a short hand-written pointer to the canonical explorer at **`https://methodology.ezkey.org`** (v2.0.0+ after the 2026-08 ablation). Do **not** regenerate a rich view or revive `scripts/publish-methodology-view.ps1` — that pipeline was retired with the ablation. Update the explorer via `product-docs/site` and `scripts/cloudflare/deploy-methodology-*.sh`. On **changelog** pages only, append the changelog item with `aria-current="page"`.
+**Changelog** stays **omitted** from that primary strip: the canonical notes are `CHANGELOG.md` and the GitHub Release, and the site page only points there. **Methodology** (`/methodology.html` / `/fr/methodologie.html`) is a short hand-written pointer to the canonical explorer at **`https://methodology.ezkey.org`** (v2.0.0+ after the 2026-08 ablation). Do **not** regenerate a rich view or revive `scripts/publish-methodology-view.ps1` — that pipeline was retired with the ablation. Update the explorer via `product-docs/site` and `scripts/cloudflare/deploy-methodology-*.sh`. On **changelog** pages only, append the changelog item with `aria-current="page"`.
 
 **Public site and public repository:** The main monorepo is **public** under MIT at
 [`https://github.com/mgagp/ezkey`](https://github.com/mgagp/ezkey). Hub pages (**Docs** /
 **Run locally** / **Trust**) may link to that repository, the README Quick Start
 (`./ezkey-tests/clean-start.sh`), in-repo `docs/`, and `SECURITY.md`. Keep product copy
-**alpha-honest**: no published release packages yet; never claim Duo/Okta/Keycloak parity or
-production-ready status.
+**alpha-honest**: releases with JARs, SBOMs, SHA256SUMS and attestations are published on
+GitHub Releases (`v0.2.0` is a pre-release; the Admin UI is not included yet); never claim
+Duo/Okta/Keycloak parity or production-ready status.
 
 When editing evaluation CTAs, keep **Source & evaluation** as the on-site hub and point
 evaluators at the public README / clean-start path rather than inventing parallel setup docs
@@ -197,14 +198,14 @@ When generating HTML from a draft, **omit** the YAML front matter and **omit** e
 | `/integration-api-reference.html` | `/fr/integration-api-reference.html` | Integration API public reference |
 | `/community-guided-tour.html` | `/fr/community-guided-tour.html` | Community guided tour (bilingual)
 | `/community-instance.html` | `/fr/community-instance.html` | Alpha community instance overview (ezkey.online)
-| `/changelog.html` | `/fr/changelog.html` | Technical changelog (placeholder) |
+| `/changelog.html` | `/fr/changelog.html` | Pointer to `CHANGELOG.md` and GitHub Releases |
 
 **Rules:**
 
 1. **Parallel URLs:** use the **same filename** under `fr/` as under the site root for hub pages (`monthly-digest.html`, `articles.html`, `changelog.html`, `trust.html`, `source-and-evaluation.html`).
 2. **Pair every hub page with `hreflang`:** each of these files includes `link rel="alternate" hreflang="en"`, `hreflang="fr"`, and `hreflang="x-default"` (x-default follows the English canonical for the site).
 3. **Pair article slugs:** English articles live at `/some-slug.html`; French translations at `/fr/some-slug.html` when both exist (same slug, `fr/` prefix).
-4. **Navigation:** use the **Primary navigation** table above for hub pages; do not add **Changelog** to that strip until the page has substantive versioned content (changelog HTML pages may still list the item for `aria-current` on that route only).
+4. **Navigation:** use the **Primary navigation** table above for hub pages; do not add **Changelog** to that strip. The notes live in `CHANGELOG.md` and on GitHub Releases; the site page points there (changelog HTML pages may still list the item for `aria-current` on that route only).
 5. **New monthly digests:** add a `<li class="digest-entry" id="digest-YYYY-MM">` at the **top** of the list on **both** `monthly-digest.html` and `fr/monthly-digest.html`; keep wording aligned across locales. Publish bilingual detail pages at `monthly-digest-YYYY-MM.html`. Add a matching **RSS `<item>`** at the **top** of [`monthly-digest.rss`](monthly-digest.rss) and [`fr/monthly-digest.rss`](fr/monthly-digest.rss). Bump `lastmod` for the index, detail pages, and RSS URLs in [`sitemap.xml`](sitemap.xml) when you publish.
 6. **New standalone HTML pages:** copy the Open Graph / Twitter block from an existing hub page and set `og:url`, `og:title`, `og:description`, and `og:locale` (`en_US` vs `fr_FR`) to match; add the page URL to [`sitemap.xml`](sitemap.xml).
 
@@ -253,7 +254,7 @@ not a log of commits, pull requests, or issues.
 | **Monthly digests** | Month-over-month activity signal (index + detail when published) |
 | **Articles** | Long-form essays and craft writing (reflection / meaning) |
 | **Lab Papers** | Experimental sub-project accounts (what happened / what was measured) |
-| **Changelog** | Versioned technical release notes (future) |
+| **Changelog** | Pointer to `CHANGELOG.md` and GitHub Releases (the site does not copy the notes) |
 
 ---
 
@@ -388,7 +389,7 @@ The site uses a **single coherent palette** derived from the background gradient
 | [../ezkey-org-editorial/LAB-PAPERS.md](../ezkey-org-editorial/LAB-PAPERS.md) | Lab Papers method canon (not deployed) |
 | [community-guided-tour.html](community-guided-tour.html) / [fr/community-guided-tour.html](fr/community-guided-tour.html) | Community guided tour (EN/FR)
 | [community-instance.html](community-instance.html) / [fr/community-instance.html](fr/community-instance.html) | Alpha community instance (EN/FR)
-| [changelog.html](changelog.html) / [fr/changelog.html](fr/changelog.html) | Changelog placeholder |
+| [changelog.html](changelog.html) / [fr/changelog.html](fr/changelog.html) | Pointer to CHANGELOG.md and GitHub Releases |
 | [sitemap.xml](sitemap.xml) | Sitemap for crawlers |
 | [robots.txt](robots.txt) | Robots + sitemap URL |
 | [monthly-digest.rss](monthly-digest.rss) / [fr/monthly-digest.rss](fr/monthly-digest.rss) | Monthly digests RSS |

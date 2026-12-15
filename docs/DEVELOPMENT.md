@@ -382,7 +382,7 @@ Ezkey uses **CI-friendly Maven versions** with branch-specific qualifiers to pre
   - `changelist`: Suffix (default: `-SNAPSHOT`)
 - **Flatten**: `flatten-maven-plugin` (`resolveCiFriendliesOnly`) resolves those placeholders in installed/deployed POMs
 - **Cross-ecosystem sync**: `./scripts/sync-version.sh` aligns npm / Python / Android / Jenkins SDK pins; `./scripts/check-version-alignment.sh` is the CI divergence gate. .NET is deferred until a client exists (#1219; empty shell removed in #1232). Details: [`VERSIONING_AND_DEPLOY_TRACEABILITY.md`](VERSIONING_AND_DEPLOY_TRACEABILITY.md) § Alignment mechanisms.
-- **Defaults**: Parent POM properties supply the defaults; `mvn` / `./scripts/build.sh` work without a local config file. Optional per-checkout overrides: copy `.mvn/maven.config.example` → gitignored `.mvn/maven.config` (e.g. `-Drevision=0.2.0-wt1`). See root `AGENTS.md` § Local Maven version properties.
+- **Defaults**: Parent POM properties supply the defaults; `mvn` / `./scripts/build.sh` work without a local config file. Optional per-checkout overrides: copy `.mvn/maven.config.example` → gitignored `.mvn/maven.config` (e.g. `-Drevision=0.3.0-wt1`). See root `AGENTS.md` § Local Maven version properties.
 - **Branch isolation**: `scripts/mvn-branch.sh` appends `-<branch>` to `revision` so local `install` coordinates do not collide across branches
 
 #### Building Without Collisions
@@ -400,16 +400,16 @@ mvn clean install
 
 #### How Branch Qualifiers Are Generated
 
-- **Feature branches**: `0.2.0-feature-login-SNAPSHOT` (branch name sanitized)
-- **Main/master**: `0.2.0-SNAPSHOT` (no qualifier)
-- **Detached HEAD**: `0.2.0-abc1234-SNAPSHOT` (fallback to git SHA)
+- **Feature branches**: `0.3.0-feature-login-SNAPSHOT` (branch name sanitized)
+- **Main/master**: `0.3.0-SNAPSHOT` (no qualifier)
+- **Detached HEAD**: `0.3.0-abc1234-SNAPSHOT` (fallback to git SHA)
 
 #### IDE Configuration
 
 For IntelliJ IDEA or other IDEs, you can configure Maven to use the wrapper:
 
 1. **IntelliJ IDEA**: Settings → Build, Execution, Deployment → Build Tools → Maven → Runner
-   - Prefer `scripts/mvn-branch.sh` as the Maven executable, or set `-Drevision=0.2.0-<branch>` for local isolation
+   - Prefer `scripts/mvn-branch.sh` as the Maven executable, or set `-Drevision=0.3.0-<branch>` for local isolation
 
 2. **Alternative**: Use the wrapper script as your Maven executable path in IDE settings
 
@@ -423,7 +423,7 @@ and the PR `CI` workflow only.
 **Branch conventions (local version isolation only):**
 - **`main`**: `X.Y.Z-SNAPSHOT` (next development version)
 - **Feature branches**: optional branch-specific revision via `scripts/mvn-branch.sh` or
-  `.mvn/maven.config` (e.g. `-Drevision=0.2.0-feature-login`)
+  `.mvn/maven.config` (e.g. `-Drevision=0.3.0-feature-login`)
 - Feature branches do **not** publish to Maven Central
 
 Living entry points: this section, root `AGENTS.md` § Local Maven version properties,
@@ -451,7 +451,9 @@ PR and `main` pushes run the aggregate workflow [`.github/workflows/ci.yml`](../
 A `changes` job (path filter) decides which suites run. Unrelated areas are **skipped**, not left
 pending. Manual `workflow_dispatch` and the **nightly schedule** on `main` (UTC 07:23, no-op when
 `main` had no commit in the last 24 h) force **every** suite. A change to `ci.yml` runs every job;
-a change to a reusable workflow runs only the job that calls it.
+a change to a reusable workflow runs only the job that calls it. Build suites skip Markdown-only
+changes under their trees (#1838) because those checks do not read Markdown, except `cli-python`,
+whose install reads `README.md`; `product-docs/**` stays the docs gate.
 
 **Heavy jobs skip the post-merge push.** `ha-smoke`, `connectors`, `ezkey-pam`, `mobile-ios` and the mobile
 `android-16kb-alignment` job run on pull requests (where they gate the change) and nightly, but not
@@ -470,13 +472,13 @@ inventory and improvement plan:
 | Job | When it runs | What it checks |
 |-----|--------------|----------------|
 | `changes` | Always | Path filter outputs (one per suite, plus `workflows` = `ci.yml` and `heavy` = not a push); all forced on `workflow_dispatch` and nightly |
-| `admin-ui` | `ezkey-admin-ui/**`, `specs/**`, or a `ci.yml` change | `cmp` of `specs/admin-api/openapi-spec.json` vs `ezkey-admin-ui/openapi-spec.json`; Node from root `.nvmrc` (24 LTS); `npm ci`; `generate:api`; `tsc -b`; lint; Vitest; `vite build`; no-demo assert on `dist/` |
-| `backend` | Java reactor paths / root `pom.xml` / `scripts/build.sh` / `.mvn/**` / `docker/**` or workflows | JDK 25; install `checkstyle-config`; `spotless:check`; Checkstyle; full-reactor `install -DskipTests` (so `ezkey-tests` **compiles**); `test -pl '!ezkey-tests'` (H2 unit tests plus the Testcontainers real-Postgres classes, since the runner has Docker; **does not run** the Docker `ezkey-tests` suite) |
+| `admin-ui` | `ezkey-admin-ui/**`, `specs/**` (except `*.md`), or a `ci.yml` change | `cmp` of `specs/admin-api/openapi-spec.json` vs `ezkey-admin-ui/openapi-spec.json`; Node from root `.nvmrc` (24 LTS); `npm ci`; `generate:api`; `tsc -b`; lint; Vitest; `vite build`; no-demo assert on `dist/` |
+| `backend` | Java reactor paths / root `pom.xml` / `scripts/build.sh` / `.mvn/**` / `docker/**` (except `*.md`) or workflows | JDK 25; install `checkstyle-config`; `spotless:check`; Checkstyle; full-reactor `install -DskipTests` (so `ezkey-tests` **compiles**); `test -pl '!ezkey-tests'` (H2 unit tests plus the Testcontainers real-Postgres classes, since the runner has Docker; **does not run** the Docker `ezkey-tests` suite) |
 | `ha-smoke` | Same path filter as `backend` (or `ci.yml`); PRs and nightly only | Live HA clean-start + HTTP probes through each HAProxy LB (and crypto management); expect documented status codes, never 503 (#905). On failure it prints the state and logs of unhealthy or restarted containers before teardown (#1259). Script: `scripts/ci-ha-lb-smoke.sh` |
-| `connectors` | `ezkey-connectors/**`, the Admin API delivery port, its functional tests and `scripts/ci-connector-scenarios.sh` (or `ci.yml`); PRs and nightly only | Mock connector unit tests, then the Docker delivery scenarios and the log canary (#1206) |
-| `mobile` | `ezkey_mobile/**`, its reusable workflow, the local action `.github/actions/android-ndk/`, or `ci.yml` | Calls reusable [`.github/workflows/ezkey-mobile-unit-tests.yml`](../.github/workflows/ezkey-mobile-unit-tests.yml): Yarn validate, Android JVM unit tests, **16 KB APK alignment** (PRs and nightly only). Both Android jobs take the NDK pinned in `android/build.gradle` from the Actions cache, or install it with sdkmanager and a bounded retry ([`android-ndk`](../.github/actions/android-ndk/action.yml), #1403) |
+| `connectors` | `ezkey-connectors/**` (except `*.md`), the Admin API delivery port, its functional tests and `scripts/ci-connector-scenarios.sh` (or `ci.yml`); PRs and nightly only | Mock connector unit tests, then the Docker delivery scenarios and the log canary (#1206) |
+| `mobile` | `ezkey_mobile/**` (except `*.md`), its reusable workflow, the local action `.github/actions/android-ndk/`, or `ci.yml` | Calls reusable [`.github/workflows/ezkey-mobile-unit-tests.yml`](../.github/workflows/ezkey-mobile-unit-tests.yml): Yarn validate, Android JVM unit tests, **16 KB APK alignment** (PRs and nightly only). Both Android jobs take the NDK pinned in `android/build.gradle` from the Actions cache, or install it with sdkmanager and a bounded retry ([`android-ndk`](../.github/actions/android-ndk/action.yml), #1403) |
 | `mobile-ios` | iOS native surface (`ezkey_mobile/ios/**`, `package.json`, `yarn.lock`, `Gemfile*`, `scripts/ios-*.sh`), its reusable workflow, or `ci.yml`; PRs and nightly only | Calls reusable [`.github/workflows/ezkey-mobile-ios.yml`](../.github/workflows/ezkey-mobile-ios.yml) on `macos-26`: `yarn ios:lint` (swift-format + SwiftLint, strict), `pod install`, `yarn ios:test` (simulator build + XCTest) |
-| `dart-sdk` | `ezkey_dart/**` or workflows | Experimental Dart SDK offline gate in a pinned `dart` image: `ezkey_dart/scripts/test.sh` (format check, `analyze --fatal-infos`, unit tests). The live-stack suite `ezkey_dart/scripts/e2e.sh` stays local ([`ezkey_dart/README.md`](../ezkey_dart/README.md) §6) |
+| `dart-sdk` | `ezkey_dart/**` (except `*.md`) or workflows | Experimental Dart SDK offline gate in a pinned `dart` image: `ezkey_dart/scripts/test.sh` (format check, `analyze --fatal-infos`, unit tests). The live-stack suite `ezkey_dart/scripts/e2e.sh` stays local ([`ezkey_dart/README.md`](../ezkey_dart/README.md) §6) |
 | `product-docs` | `product-docs/**` or `ci.yml` | Methodology site: Node from root `.nvmrc`; `npm ci` and `npm run build` in `product-docs/site`, which runs the publication boundary audit. Added because the build broke silently for two weeks (#1402) |
 | `ci-gate` | Always | Aggregate pass/fail for the jobs above |
 

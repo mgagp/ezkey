@@ -22,7 +22,7 @@ This folder is the **source of truth** for the static public site served at **ez
 | `articles.html` / `fr/articles.html` | About Ezkey + Craft & engineering + Lab papers pointer (cards link to standalone HTML pages). |
 | `lab.html` / `fr/labo.html` | Lab Papers / Cahiers du labo hub (no primary-nav tab yet). Method docs live in `sites/ezkey-org-editorial/`. |
 | `lab-paper-template-example.html` / `fr/lab-paper-template-example.html` | Sample Lab Paper reading layout (template/example only). |
-| `changelog.html` / `fr/changelog.html` | Placeholder for future technical release notes; linked from Monthly digests; omitted from primary nav until filled. |
+| `changelog.html` / `fr/changelog.html` | Pointer to `CHANGELOG.md` and GitHub Releases; linked from Monthly digests; omitted from primary nav. |
 | `*.html` under root / `fr/` | Article bodies and other standalone pages (each includes Open Graph + Twitter Card meta for sharing). |
 
 | File | Purpose |

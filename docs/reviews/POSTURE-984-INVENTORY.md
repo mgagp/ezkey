@@ -3,6 +3,9 @@
 - **Issue:** [#984](https://github.com/mgagp/ezkey/issues/984) — align project presentation with the
   2026-10-22 posture compass
 - **Step:** 1 of 4 (inventory only). No passage is rewritten here.
+- **Note (2026-12-14):** row B quotes a README sentence ("no published release packages") that
+  the #1211 step 9 follow-up replaced. `v0.2.0` is a published pre-release. This inventory stays
+  a historical record; the quote is not rewritten.
 - **Status (2026-12-10):** the P1 rows are settled. The posture Marc decided on 2026-12-09 (PR
   #1747, *Nature and Ambition* in `product-intent.md`, README box) covers R1, R5 and P1; the #984
   closing PR covers the niche and Duo line (R3, R4, P2, P5, in product intent, which the README box links to), the SOC 2 assumption (P6), PP1, V1,
