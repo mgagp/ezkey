@@ -349,8 +349,9 @@ export EZKEY_BUILD_CA_PEM="$(cat /path/to/interception-ca.pem)"
   connections to Maven Central answered 404 to every request (curl showed `200 200 200 404 404…`, one
   verdict per connection), while the direct path answered 200 every time. `clean-start.sh` also seeds
   the image build's Maven cache from the host repository in cloud sessions
-  ([`scripts/ci-seed-docker-maven-cache.sh`](../scripts/ci-seed-docker-maven-cache.sh), the CI
-  `ha-smoke` script), so the image downloads only what the host build never needed.
+  ([`scripts/ci-seed-docker-maven-cache.sh`](../scripts/ci-seed-docker-maven-cache.sh); in CI the
+  `maven-docker-cache` job on `main` is the writer, and `ha-smoke` and `connectors` only restore),
+  so the image downloads only what that repository does not already hold.
 
 ## Direct Docker Compose Usage
 

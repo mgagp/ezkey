@@ -18,7 +18,8 @@
 #   whose core can resolve different plugin transitives), as the runner user so file ownership
 #   stays usable by the cache step.
 # - The module list is read from docker/Dockerfile (go-offline and package steps, which must agree),
-#   so there is one owner.
+#   so there is one owner. The connector images are not in that list: each is built alone
+#   with -f, so this script also resolves mock and SMTP the way their Dockerfiles do (#1829).
 # - Our own org/ezkey artifacts are removed from the repository first: the image build compiles them
 #   in its reactor and the seed strips them, so the offline proof must not lean on them.
 # - The offline `clean package` proof (the set is complete) runs only when WARM_PROVE_OFFLINE=true,
@@ -67,17 +68,31 @@ rm -rf "${REPO_DIR}/org/ezkey"
 mvn_in_image() {
   docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
     -v "${ROOT}:/src" -v "${REPO_DIR}:/m2" -w /src "${BASE_IMAGE}" \
-    mvn -B -ntp -Dmaven.repo.local=/m2 "$@"
+    # Transfer progress stays on so CI can count Central downloads (#1829).
+    mvn -B -Dmaven.repo.local=/m2 "$@"
 }
 
 echo "==> Resolving the image build's Maven set with ${BASE_IMAGE##*/} (modules: ${OFFLINE_MODULES})"
 mvn_in_image dependency:go-offline -Pno-checkstyle -pl "${OFFLINE_MODULES}" -am
+
+# Connector Dockerfiles install the parent and checkstyle-config into a stage-local
+# repository, then go-offline. Resolve that third-party set into this repository.
+echo "==> Resolving connector image Maven sets (mock, smtp)"
+mvn_in_image -N -DskipTests install
+mvn_in_image -f checkstyle-config/pom.xml -DskipTests install
+mvn_in_image -Pno-checkstyle -f ezkey-connectors/ezkey-connector-mock/pom.xml dependency:go-offline
+mvn_in_image -Pno-checkstyle -f ezkey-connectors/ezkey-connector-smtp/pom.xml dependency:go-offline
 
 if [[ "${WARM_PROVE_OFFLINE:-false}" == "true" ]]; then
   # Proof that the set is complete: the Dockerfile's `clean package` must find everything offline
   # (it would otherwise fail later, inside a parallel image build, on a 429).
   echo "==> Offline check: clean package must resolve from the repository alone"
   mvn_in_image -o clean package -DskipTests -Pno-checkstyle -pl "${PACKAGE_MODULES}" -am
+  echo "==> Offline check: connector packages must resolve from the repository alone"
+  mvn_in_image -o -N -DskipTests install
+  mvn_in_image -o -f checkstyle-config/pom.xml -DskipTests install
+  mvn_in_image -o -Pno-checkstyle -DskipTests -f ezkey-connectors/ezkey-connector-mock/pom.xml package
+  mvn_in_image -o -Pno-checkstyle -DskipTests -f ezkey-connectors/ezkey-connector-smtp/pom.xml package
   rm -rf "${REPO_DIR}/org/ezkey"
 fi
 echo "==> Maven set ready: $(du -sh "${REPO_DIR}" | cut -f1)"

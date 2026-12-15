@@ -24,6 +24,9 @@ later), so they keep its quality bar. The rules come from the `checkstyle-config
 dependency, which the enforcer rule does not cover and which never reaches the connector at runtime. The images build
 a connector alone, so their build stage installs the parent POM and `checkstyle-config` before `dependency:go-offline`
 (which resolves managed plugins since 3.11.0); Checkstyle itself does not run there (`-Pno-checkstyle`).
+Those installs go to a stage-local repository. CI seeds BuildKit cache `id=maven-cache` and the
+Dockerfiles use it read-only (`maven.repo.local.tail`). A local build with an empty cache still
+downloads (#1829).
 
 ## Trial with a real provider
 

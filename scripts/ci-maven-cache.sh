@@ -2,28 +2,33 @@
 #
 # Runner Maven repository contract (#1829).
 #
-# One writer: a successful backend job on trusted main, and only on an exact
+# One writer per family: a successful job on trusted main, and only on an exact
 # miss. Readers restore the same key and the same path and never save.
 # The key is frozen before Maven runs. ezkey-jenkins is omitted: that lab uses
 # JDK 21 and its own container cache. scripts/lib/fixtures is omitted: those
 # POMs are cookie-name samples, not dependencies, and they are outside the
 # backend path filter, so hashing them would rotate the key with no save.
-# Bump v1 to v2 in this prefix and in every restore that uses it when the
-# toolchain changes, a bad fill must be dropped, or the archive passes 1.2 GiB.
+# MAVEN_CACHE_FAMILY=docker is the image-build repository. Its key also covers
+# docker/Dockerfile, both connector Dockerfiles and the warm script.
+# Bump v1 to v2 in that family's prefix and in every restore that uses it when
+# the toolchain changes, a bad fill must be dropped, or the archive passes 1.2 GiB.
 #
 # Usage:
 #   ci-maven-cache.sh key
 #   ci-maven-cache.sh report-restore
 #   ci-maven-cache.sh writer-decision
+#   ci-maven-cache.sh clean-archive
 #   ci-maven-cache.sh run <label> -- <command...>
 #   ci-maven-cache.sh prepare-save
 #   ci-maven-cache.sh report-outcome <saved|skipped>
 #
 # Environment:
-#   MAVEN_REPO       local repository (default: $HOME/.m2/repository)
-#   MAVEN_KEY_ROOT   tree whose pom.xml files form the key (default: repo root)
-#   RUNNER_OS        GitHub runner OS (Linux on ubuntu-24.04)
-#   ROLE             writer (default) or reader
+#   MAVEN_REPO         local repository (default: $HOME/.m2/repository)
+#   MAVEN_KEY_ROOT     tree whose pom.xml files form the key (default: repo root)
+#   MAVEN_CACHE_FAMILY backend (default) or docker
+#   MAVEN_CACHE_SCOPE  evidence label (default: runner)
+#   RUNNER_OS          GitHub runner OS (Linux on ubuntu-24.04)
+#   ROLE               writer (default) or reader
 #   EVENT_NAME REF REPOSITORY CACHE_HIT CACHE_PROOF HEAD_SHA PUSH_AFTER
 #   MAVEN_CACHE_KEY MAVEN_CACHE_PREFIX MAVEN_CACHE_HIT MAVEN_CACHE_MATCHED
 #   SAVE_REASON GH_TOKEN GITHUB_STEP_SUMMARY RUNNER_TEMP
@@ -34,10 +39,18 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO_DIR="${MAVEN_REPO:-${HOME}/.m2/repository}"
 KEY_ROOT="${MAVEN_KEY_ROOT:-${ROOT}}"
 OS_NAME="${RUNNER_OS:-Linux}"
-PREFIX="maven-backend-${OS_NAME}-v1-"
+FAMILY="${MAVEN_CACHE_FAMILY:-backend}"
+case "${FAMILY}" in
+  backend) PREFIX="maven-backend-${OS_NAME}-v1-" ;;
+  docker) PREFIX="maven-docker-${OS_NAME}-v1-" ;;
+  *)
+    echo "unknown MAVEN_CACHE_FAMILY ${FAMILY}" >&2
+    exit 2
+    ;;
+esac
 
 usage() {
-  echo "usage: $0 key|report-restore|writer-decision|run|prepare-save|report-outcome" >&2
+  echo "usage: $0 key|report-restore|writer-decision|clean-archive|run|prepare-save|report-outcome" >&2
   exit 2
 }
 
@@ -58,18 +71,38 @@ repo_bytes() {
 
 # Hash pom contents with repo-relative paths so the key does not depend on the
 # checkout directory. target/ is excluded so a local build cannot move the key.
+# Docker family files, in a fixed order, on top of the POM hash. A missing file
+# fails the key: the image build and the warm script must move together.
+DOCKER_KEY_FILES=(
+  docker/Dockerfile
+  ezkey-connectors/ezkey-connector-mock/Dockerfile
+  ezkey-connectors/ezkey-connector-smtp/Dockerfile
+  scripts/ci-warm-docker-maven-repo.sh
+)
+
 freeze_hash() {
   local hash
   hash="$(
     cd "${KEY_ROOT}"
-    find . -name pom.xml \
-      -not -path '*/ezkey-jenkins/*' \
-      -not -path '*/scripts/lib/fixtures/*' \
-      -not -path '*/target/*' \
-      -not -path '*/.git/*' \
-      -print0 |
-      sort -z |
-      xargs -0 -r sha256sum |
+    {
+      find . -name pom.xml \
+        -not -path '*/ezkey-jenkins/*' \
+        -not -path '*/scripts/lib/fixtures/*' \
+        -not -path '*/target/*' \
+        -not -path '*/.git/*' \
+        -print0 |
+        sort -z |
+        xargs -0 -r sha256sum
+      if [[ "${FAMILY}" == "docker" ]]; then
+        for extra in "${DOCKER_KEY_FILES[@]}"; do
+          if [[ ! -f "${extra}" ]]; then
+            echo "docker cache key is missing ${extra}" >&2
+            exit 1
+          fi
+          sha256sum "${extra}"
+        done
+      fi
+    } |
       sha256sum |
       awk '{print $1}'
   )"
@@ -109,7 +142,7 @@ cmd_report_restore() {
   if [[ "${hit}" == "true" && "${result}" != "exact" && "${result}" != "skipped" ]]; then
     echo "cache-hit is true but the matched key differs from the requested key" >&2
   fi
-  note "EVIDENCE kind=restore scope=runner requested=${requested} matched=${matched:-none} result=${result} cache_hit=${hit:-none} bytes=${bytes} proof=${proof}"
+  note "EVIDENCE kind=restore scope=${MAVEN_CACHE_SCOPE:-runner} requested=${requested} matched=${matched:-none} result=${result} cache_hit=${hit:-none} bytes=${bytes} proof=${proof}"
   echo "::notice title=Maven restore::${result} matched=${matched:-none} bytes=${bytes}"
 }
 
@@ -153,6 +186,23 @@ cmd_writer_decision() {
   echo "save gate: save=${save} reason=${reason}" >&2
   echo "save=${save}"
   echo "reason=${reason}"
+}
+
+# A restored archive must not carry reactor artifacts or partial downloads.
+# A missing directory is a miss: count 0, and the caller decides what a miss means.
+cmd_clean_archive() {
+  local count
+  if [[ ! -d "${REPO_DIR}" ]]; then
+    echo "clean-archive count=0 (no repository directory)"
+    return 0
+  fi
+  count="$(find "${REPO_DIR}" \( -path '*/org/ezkey/*' -o -name '*.lastUpdated' -o -name '*.part' \) | wc -l)"
+  count="${count//[[:space:]]/}"
+  echo "clean-archive count=${count}"
+  if [[ "${count}" != "0" ]]; then
+    echo "::error::restored ${FAMILY} archive is not clean (org/ezkey, *.lastUpdated, or *.part): ${count} (#1829)." >&2
+    exit 1
+  fi
 }
 
 warn_cache_budget() {
@@ -342,7 +392,7 @@ cmd_prepare_save() {
   # the signal to bump the prefix rather than to keep saving (#1829).
   limit="${MAVEN_ARCHIVE_LIMIT:-1288490188}"
   if [[ "${bytes}" -gt "${limit}" ]]; then
-    echo "::warning title=Maven archive size::${bytes} bytes is above 1.2 GiB. Bump maven-backend v1 to v2 in scripts/ci-maven-cache.sh (#1829)." >&2
+    echo "::warning title=Maven archive size::${bytes} bytes is above 1.2 GiB. Bump ${FAMILY} cache v1 to v2 in scripts/ci-maven-cache.sh (#1829)." >&2
   fi
   note "EVIDENCE kind=prepare scope=runner bytes=${bytes} stripped=org/ezkey,lastUpdated,part kept=_remote.repositories"
   echo "::notice title=Maven save prepare::bytes=${bytes} org/ezkey and failed-transfer markers removed"
@@ -370,6 +420,7 @@ main() {
     key) cmd_key "$@" ;;
     report-restore) cmd_report_restore "$@" ;;
     writer-decision) cmd_writer_decision "$@" ;;
+    clean-archive) cmd_clean_archive "$@" ;;
     run) cmd_run "$@" ;;
     prepare-save) cmd_prepare_save "$@" ;;
     report-outcome) cmd_report_outcome "$@" ;;
