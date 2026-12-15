@@ -129,6 +129,7 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
+          show-download-progress: true
 
       # Read-only. Correctness does not depend on a cache hit (#1829).
       - name: Freeze the runner Maven cache key

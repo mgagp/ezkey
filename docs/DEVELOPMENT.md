@@ -531,8 +531,10 @@ its own small setup-java key and is not a fallback for this repository.
 offline checks), `format-fail` (a genuine Spotless defect; the job must go red). `release.yml`
 has `cache_proof` as a boolean. Checked, it builds the four JARs and their CycloneDX SBOMs and
 uploads workflow artifacts. It does not draft or publish a release. Participating Maven steps
-omit `-ntp` and print an `EVIDENCE` line: requested key, matched key, exact, fallback or miss,
-save or skip, bytes, elapsed time, JAR and POM additions, Central attempts, retries and 429s.
+omit `-ntp` and set `show-download-progress: true` on `setup-java`, because that action otherwise
+exports `MAVEN_ARGS=-ntp` and the transfer lines disappear. Each step prints an `EVIDENCE` line:
+requested key, matched key, exact, fallback or miss, save or skip, bytes, elapsed time, JAR and
+POM additions, Central attempts, retries and 429s.
 
 **Docker image builds in CI reuse the runner's Maven repository.** `ha-smoke` and `connectors` build
 the images, whose Maven step starts from an empty BuildKit cache and would download everything from
