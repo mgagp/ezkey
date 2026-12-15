@@ -227,8 +227,10 @@ classify_log() {
   fi
   downloaded="$(grep -c 'Downloaded from central:' "${log}" || true)"
   could_not="$(grep -c 'Could not transfer' "${log}" || true)"
-  http_429="$(grep -Ec 'status code: 429|Too Many Requests \(429\)|HTTP Status: 429' "${log}" || true)"
-  retries="$(grep -Ec 'Retrying request|waiting [0-9]+ ms' "${log}" || true)"
+  # Resolver warnings say "status 429" and "Retrying in 5000 ms". The older
+  # wagon line says "status code: 429" and "waiting 5000 ms". Count lines.
+  http_429="$(grep -Ec 'status code: 429|status 429|Too Many Requests \(429\)|HTTP Status: 429' "${log}" || true)"
+  retries="$(grep -Ec 'Retrying request|Retrying in [0-9]+ ms|waiting [0-9]+ ms' "${log}" || true)"
   while IFS= read -r line; do
     case "${line}" in
       *"Downloading from central:"*) ;;
