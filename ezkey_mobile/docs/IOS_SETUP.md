@@ -8,7 +8,7 @@ rewritten. Android remains the reference implementation.
 
 | Item | Value |
 |------|-------|
-| React Native | 0.88.2 (`ios/` regenerated from the 0.88.1 template: Swift `AppDelegate` + `SceneDelegate`; patch bump since, #1804) |
+| React Native | 0.89.0 (`ios/` regenerated from the 0.88.1 template: Swift `AppDelegate` + `SceneDelegate`; bumped since: 0.88.2 in #1804, 0.89.0 in #1835) |
 | Xcode | 27.0 (27A266a), iOS Simulator SDK 27.0 |
 | Minimum iOS | **15.5** (see *Platform support floor*) |
 | Bundle identifier | Release `org.ezkey.mobile` (same as Android `applicationId`); Debug `org.ezkey.mobile.debug` (#1330, same as the Android debug package) |
@@ -218,6 +218,15 @@ standard macOS runner minutes are free.
 Change `project.pbxproj` and the shared scheme **only through the `xcodeproj` Ruby gem** (installed
 with CocoaPods in `vendor/bundle`; run scripts with `bundle exec ruby` from `ezkey_mobile/`), never by
 hand. It is how the Crypto group, the test target and the Run Script phase were added.
+
+## Image assets: `RCTUseAssetCatalog` stays off (React Native 0.89)
+
+React Native 0.89 can bundle packager images into a compiled asset catalog (`RNAssets.bundle`) when
+`Info.plist` sets `RCTUseAssetCatalog` to `true`. We do not set it: the app ships no raster image
+(its only image is `assets/images/logo.svg`, rendered through the SVG transformer), so the catalog
+would add a clean-build requirement and a runtime failure mode (`RNAssets.bundle` not found) for no
+gain. Revisit it when the first PNG or JPEG asset is added. Decided with the RN 0.89 migration
+(#1835, 2026-12-14).
 
 ## Known iOS gaps (expected during the rebuild)
 

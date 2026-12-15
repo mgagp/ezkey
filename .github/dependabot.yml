@@ -151,14 +151,11 @@ updates:
       # TypeScript 7 has its own gate (Marc 2026-10-30) — no Dependabot major PRs.
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
-      # Hold RN CLI 21+ until the RN 0.89 migration block lands (see #1415).
-      - dependency-name: "@react-native-community/cli*"
-        update-types: ["version-update:semver-major"]
       # ESLint 10 breaks eslint-plugin-eslint-comments (context.getSourceCode removed);
       # wait for @eslint-community migration (Marc 2026-10-30, was #1007).
       - dependency-name: "eslint"
         update-types: ["version-update:semver-major"]
-      # React Native 0.88 (Metro, jest, codegen, babel-preset) runs on Babel 7; stay on 7.x
+      # React Native (Metro, jest, codegen, babel-preset) runs on Babel 7; stay on 7.x
       # until RN officially supports Babel 8 (see hygiene/dependabot/README.md).
       - dependency-name: "@babel/*"
         update-types: ["version-update:semver-major"]
@@ -182,6 +179,7 @@ updates:
           - "@types/react"
           - "@types/react-test-renderer"
           - "@react-native/babel-preset"
+          - "@react-native/community-cli-plugin"
           - "@react-native/eslint-config"
           - "@react-native/jest-preset"
           - "@react-native/metro-config"

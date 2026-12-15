@@ -187,7 +187,7 @@ The check extracts `arm64-v8a` / `x86_64` `.so` files and fails the build if:
 
 - any `PT_LOAD` `p_align` &lt; `0x4000`, or
 - any `GNU_RELRO` end (`VirtAddr + MemSiz`) is not 16 KB aligned (except documented residuals —
-  RN 0.87.1 Maven prebuilts Decision A / #659, plus Fresco/CameraX/ML Kit AAR prebuilts), or
+  RN Maven prebuilts Decision A / #659, plus Fresco/CameraX/ML Kit AAR prebuilts), or
 - for APK inputs, `zipalign -c -P 16 -v 4` fails.
 
 Standalone: `./scripts/check-16kb-alignment.sh path/to/app-release.apk|aab`.

@@ -270,7 +270,7 @@ Alerts API 403. See [`2026-11-16-pass-1.md`](2026-11-16-pass-1.md).
 
 Routine peel still skips any PR labeled `deferred:rn-upgrade`. To park *future* RN-coupled mobile
 deps until a line bump: comment + `gh pr edit <n> --add-label deferred:rn-upgrade`.
-Dependabot ignores semver-major `@react-native-community/cli*` in `/ezkey_mobile` (CLI 21 targets RN `^0.89`; reference `#1415`, closed unmerged). **2026-12-14:** RN **0.89.0** is GA (`npm` `latest` since 2026-12-09) — propose a **T4 HITL** RN upgrade lot (CLI 21 + vision-camera / worklets / nitro); do not reopen `#1415` (Monday note `2026-12-14-pass-1`).
+The semver-major ignore on `@react-native-community/cli*` in `/ezkey_mobile` (CLI 21 targets RN `^0.89`; reference `#1415`, closed unmerged) was lifted with the RN 0.89 migration block (`#1835`): `react-native`, CLI 21 and `@react-native/community-cli-plugin` (now an explicit devDependency, no longer auto-detected) move together in the `mobile-rn-core` group. **2026-12-14:** RN **0.89.0** is GA (`npm` `latest` since 2026-12-09); the T4 HITL lot proposed in the Monday note `2026-12-14-pass-1` is that migration (vision-camera / worklets / nitro were already at their latest release and compatible with 0.89, so they needed no change). Do not reopen `#1415`.
 
 **Process rule:** when Dependabot closes a deferred lot (supersede / recreate) but human
 validation remains, open a tracking **issue** (like `#627`) so residual work stays visible — open
