@@ -328,6 +328,8 @@ else
   echo "FAIL: a comment follows a continued line in the warm script" >&2
   failures=$((failures + 1))
 fi
+assert_contains "warm retries a Central 429" "$(cat "${warm}")" "Central returned 429"
+assert_contains "jenkins retries a Central 429" "$(cat "${ROOT}/ezkey-jenkins/scripts/ci-plugin-test.sh")" "Central returned 429"
 assert_contains "warm resolves the mock connector" "$(cat "${warm}")" "ezkey-connector-mock/pom.xml"
 assert_contains "warm resolves the smtp connector" "$(cat "${warm}")" "ezkey-connector-smtp/pom.xml"
 if grep -q -- '--network=none' "${ROOT}/scripts/ci-connector-offline-build.sh"; then

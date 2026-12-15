@@ -590,8 +590,11 @@ and for the save. The runner family stays on `/home/runner/.m2/repository`.
 
 `scripts/ci-warm-docker-maven-repo.sh` runs in the Dockerfile's Maven image, without `-ntp`. It
 resolves the `-pl` list from `docker/Dockerfile` (the go-offline and package lists must agree)
-and the mock and SMTP modules the connector Dockerfiles build with `-f`. On a miss it then runs
-those packages offline and drops `org/ezkey`. The connector Dockerfiles mount the BuildKit cache
+and the mock and SMTP modules the connector Dockerfiles build with `-f`. A Central HTTP 429
+fails that invocation, because Maven does not retry it. The warm script retries the invocation
+up to three more times, with a pause, and does not retry a different failure. The Jenkins
+plugin build resolves the same parent POM on a workflow change, so it uses the same retry.
+On a miss the warm script then runs those packages offline and drops `org/ezkey`. The connector Dockerfiles mount the BuildKit cache
 `id=maven-cache` read-only as `maven.repo.local.tail` and install the parent POM and
 `checkstyle-config` into a stage-local repository. An empty tail is a normal local build: Maven
 downloads. `scripts/ci-connector-offline-build.sh` pulls the base images, then builds both

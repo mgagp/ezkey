@@ -24,14 +24,20 @@ HOST_SRC="${REPO_ROOT}"
 if command -v cygpath >/dev/null 2>&1; then
   HOST_SRC="$(cygpath -w "${REPO_ROOT}")"
 fi
-MSYS_NO_PATHCONV=1 docker run --rm \
-  --network host \
-  -v "${HOST_SRC}:/src" \
-  -v "${VOLUME}:/root/.m2" \
-  -w /src \
-  -e JAVA_TOOL_OPTIONS="-Djava.net.preferIPv4Stack=true" \
-  "${IMAGE}" \
-  bash -lc '
+# The parent POM resolve shares the runner IP with the Docker warm. Maven reports a Central
+# 429 as a hard failure, so retry that case only (#1829).
+attempt=1
+max_attempts=4
+while true; do
+  attempt_log="$(mktemp)"
+  if MSYS_NO_PATHCONV=1 docker run --rm \
+    --network host \
+    -v "${HOST_SRC}:/src" \
+    -v "${VOLUME}:/root/.m2" \
+    -w /src \
+    -e JAVA_TOOL_OPTIONS="-Djava.net.preferIPv4Stack=true" \
+    "${IMAGE}" \
+    bash -lc '
     set -euo pipefail
     mvn -pl ezkey-sdk/java -am package -DskipTests -q \
       -Dlicense.skipAggregateAddThirdParty=true \
@@ -48,5 +54,17 @@ MSYS_NO_PATHCONV=1 docker run --rm \
       -DpomFile=ezkey-jenkins/maven/ezkey-sdk-standalone.pom \
       -q
     mvn -f ezkey-jenkins/ezkey-lab-auth/pom.xml -s ezkey-jenkins/maven-settings.xml test
-  '
+  ' 2>&1 | tee "${attempt_log}"; then
+    rm -f "${attempt_log}"
+    break
+  fi
+  if [[ "${attempt}" -ge "${max_attempts}" ]] || ! grep -Eq 'status code: 429|status 429|Too Many Requests \(429\)|HTTP Status: 429' "${attempt_log}"; then
+    rm -f "${attempt_log}"
+    exit 1
+  fi
+  rm -f "${attempt_log}"
+  echo "==> Central returned 429; pausing $((attempt * 20))s before retry ${attempt} of $((max_attempts - 1))"
+  sleep $((attempt * 20))
+  attempt=$((attempt + 1))
+done
 echo "ezkey-jenkins plugin tests OK"

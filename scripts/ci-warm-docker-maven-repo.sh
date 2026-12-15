@@ -66,10 +66,33 @@ rm -rf "${REPO_DIR}/org/ezkey"
 
 # Maven of the image, runner user, repository mounted at /m2. Maven writes target/ into the checkout.
 # Transfer progress stays on so CI can count Central downloads (#1829).
+# A Central 429 fails the invocation (Maven did not retry it). ha-smoke and connectors both
+# cold-warm on a pull request, so the shared runner IP is throttled. Retry that case only.
+central_throttled() {
+  grep -Eq 'status code: 429|status 429|Too Many Requests \(429\)|HTTP Status: 429' "$1"
+}
+
 mvn_in_image() {
-  docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
-    -v "${ROOT}:/src" -v "${REPO_DIR}:/m2" -w /src "${BASE_IMAGE}" \
-    mvn -B -Dmaven.repo.local=/m2 "$@"
+  local attempt=1
+  local max_attempts=4
+  local attempt_log
+  while true; do
+    attempt_log="$(mktemp)"
+    if docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+      -v "${ROOT}:/src" -v "${REPO_DIR}:/m2" -w /src "${BASE_IMAGE}" \
+      mvn -B -Dmaven.repo.local=/m2 "$@" 2>&1 | tee "${attempt_log}"; then
+      rm -f "${attempt_log}"
+      return 0
+    fi
+    if [[ "${attempt}" -ge "${max_attempts}" ]] || ! central_throttled "${attempt_log}"; then
+      rm -f "${attempt_log}"
+      return 1
+    fi
+    rm -f "${attempt_log}"
+    echo "==> Central returned 429; pausing $((attempt * 20))s before retry ${attempt} of $((max_attempts - 1))"
+    sleep $((attempt * 20))
+    attempt=$((attempt + 1))
+  done
 }
 
 echo "==> Resolving the image build's Maven set with ${BASE_IMAGE##*/} (modules: ${OFFLINE_MODULES})"
