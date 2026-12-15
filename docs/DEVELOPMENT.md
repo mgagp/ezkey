@@ -584,6 +584,8 @@ them; the image build fetched them from Central, got HTTP 429, and its tolerant 
 saves that same key. The save step requires `success()`. Pull requests, readers and every
 `cache_proof` value never save. `ha-smoke` and `connectors` restore the key, warm on a miss, and
 seed BuildKit. They do not save, so a pull request no longer keeps its own `docker-maven-` copy.
+On a pull request both miss. `connectors` waits until `ha-smoke` has finished, so the two cold
+resolutions do not share the runner egress and Central does not answer the second with HTTP 429.
 Old `docker-maven-*` keys are not restored; they age out after 7 days unused or go first when a
 main save needs the room. The path is `/home/runner/maven-docker/repository` for every restore
 and for the save. The runner family stays on `/home/runner/.m2/repository`.

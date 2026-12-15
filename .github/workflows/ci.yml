@@ -1168,8 +1168,14 @@ jobs:
   # Heavy: runs on pull requests and nightly, not on the post-merge push.
   connectors:
     name: connectors
-    needs: changes
+    # Wait for ha-smoke so the two cold Docker warms do not share the runner egress.
+    # A parallel miss gets HTTP 429 on the Spring Boot BOM (#1829). A skipped ha-smoke
+    # (connectors-only path, or heavy=false) still lets this job run.
+    needs: [changes, ha-smoke]
     if: >-
+      always() &&
+      needs.changes.result == 'success' &&
+      (needs.ha-smoke.result == 'success' || needs.ha-smoke.result == 'failure' || needs.ha-smoke.result == 'skipped') &&
       (needs.changes.outputs.connectors == 'true' || needs.changes.outputs.workflows == 'true')
       && needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-24.04

@@ -304,6 +304,13 @@ if grep -q 'uses: actions/cache/save@' <<<"${ha_smoke}"; then
 else
   echo "PASS: ha-smoke does not save a cache"
 fi
+connectors_job="$(awk '/^  connectors:/{f=1} f && /^  [a-z0-9-]+:$/ && !/^  connectors:/{exit} f' "${ci_yml}")"
+if grep -q 'needs: \[changes, ha-smoke\]' <<<"${connectors_job}" && grep -q 'needs.ha-smoke.result' <<<"${connectors_job}"; then
+  echo "PASS: connectors waits until ha-smoke has finished its warm"
+else
+  echo "FAIL: connectors does not wait for ha-smoke" >&2
+  failures=$((failures + 1))
+fi
 for dockerfile in \
   "${ROOT}/ezkey-connectors/ezkey-connector-mock/Dockerfile" \
   "${ROOT}/ezkey-connectors/ezkey-connector-smtp/Dockerfile"; do
