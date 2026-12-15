@@ -57,11 +57,13 @@ jobs:
           persist-credentials: false
 
       # JDK only. No cache: maven, and no save step: this job is a reader (#1829).
+      # show-download-progress keeps MAVEN_ARGS from hiding transfer lines.
       - name: Set up JDK 25
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '25'
           distribution: 'temurin'
+          show-download-progress: true
 
       - name: Freeze the runner Maven cache key
         id: maven-key

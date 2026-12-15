@@ -261,6 +261,12 @@ cmd_run() {
     echo "run ${label}: missing command" >&2
     exit 2
   fi
+  # setup-java exports MAVEN_ARGS=-ntp unless show-download-progress is true.
+  # -ntp removes the transfer lines this counter is here to read (#1829).
+  if [[ "${MAVEN_ARGS:-} ${MAVEN_OPTS:-}" == *-ntp* || "${MAVEN_ARGS:-} ${MAVEN_OPTS:-}" == *--no-transfer-progress* ]]; then
+    echo "::error::MAVEN_ARGS or MAVEN_OPTS hides transfer progress, so Central lines cannot be counted (#1829)." >&2
+    exit 1
+  fi
   local tmp before after log start end elapsed status diff_out counts traffic listed
   tmp="${RUNNER_TEMP:-/tmp}"
   mkdir -p "${tmp}"

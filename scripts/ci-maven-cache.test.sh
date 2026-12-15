@@ -210,6 +210,13 @@ assert_contains "cold skips restore" \
   "$(restore_line maven-backend-Linux-v1-bbb "" "" cold)" \
   "result=skipped"
 
+set +e
+MAVEN_ARGS="-ntp" bash "${SCRIPT}" run hidden-transfer -- true >/dev/null 2>&1
+ntp_status=$?
+set -e
+unset MAVEN_ARGS
+assert_eq "hidden transfer progress is refused" "${ntp_status}" "1"
+
 if [[ "${failures}" -ne 0 ]]; then
   echo "${failures} failed" >&2
   exit 1
