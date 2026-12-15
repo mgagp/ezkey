@@ -480,7 +480,7 @@ inventory and improvement plan:
 | `mobile-ios` | iOS native surface (`ezkey_mobile/ios/**`, `package.json`, `yarn.lock`, `Gemfile*`, `scripts/ios-*.sh`), its reusable workflow, or `ci.yml`; PRs and nightly only | Calls reusable [`.github/workflows/ezkey-mobile-ios.yml`](../.github/workflows/ezkey-mobile-ios.yml) on `macos-26`: `yarn ios:lint` (swift-format + SwiftLint, strict), `pod install`, `yarn ios:test` (simulator build + XCTest) |
 | `dart-sdk` | `ezkey_dart/**` (except `*.md`) or workflows | Experimental Dart SDK offline gate in a pinned `dart` image: `ezkey_dart/scripts/test.sh` (format check, `analyze --fatal-infos`, unit tests). The live-stack suite `ezkey_dart/scripts/e2e.sh` stays local ([`ezkey_dart/README.md`](../ezkey_dart/README.md) §6) |
 | `product-docs` | `product-docs/**` or `ci.yml` | Methodology site: Node from root `.nvmrc`; `npm ci` and `npm run build` in `product-docs/site`, which runs the publication boundary audit. Added because the build broke silently for two weeks (#1402) |
-| `ci-gate` | Always | Aggregate pass/fail for the jobs above |
+| `ci-gate` | Always | Aggregate pass/fail for the jobs above. A `cache_proof` value other than `off` fails this gate, so a proof dispatch cannot satisfy the release check (#1829) |
 
 **Testcontainers is the unit-level real-Postgres tier** (decision #1446, 2026-11-25). A test that
 must prove behaviour H2 cannot reproduce (CAS and row locks, Flyway migrations, concurrency,
@@ -493,14 +493,84 @@ silently and `./scripts/build.sh` stays green; CI runners have Docker, so `ci-ga
 them. Locally, start Docker before relying on a green build for a change those tests cover. This
 supersedes the "no Testcontainers" line of `I-2026-07-18` (kept as written).
 
+**Runner Maven repository (#1829).** The `backend` job is the only writer. The key is
+`maven-backend-<os>-v1-<hash>`. The name is the runner repository; the final plan's
+`maven-host-` name covered this family and the Docker family while they were one change.
+The hash covers every `pom.xml` except under `ezkey-jenkins` (that lab uses JDK 21 and its
+own container) and `scripts/lib/fixtures/` (cookie-name samples, not dependencies, and outside
+the backend path filter, so hashing them would rotate the key on a push that does not save).
+The key is computed once in `scripts/ci-maven-cache.sh` before Maven runs, and the save reuses
+that value. Readers restore the same path (`/home/runner/.m2/repository`) and the same key, and
+fall back to `maven-backend-<os>-v1-`: `licenses-drift`, Dependabot's `generate` job, the
+`connectors` host tests, and the tag build in `release.yml`. They do not save. `setup-java`'s
+`cache: maven` is not set on these jobs, so a pull request cannot publish a cache from a
+post-step either. The privileged Dependabot `push` job stays Maven-free. Dependabot's dispatch
+of `ci.yml` does not pass `cache_proof`, so that run stays `off`.
+
+A save runs only after a successful `backend` job on trusted `main` (`push`, the nightly
+schedule, or a manual dispatch with `cache_proof` left `off`) and only on an exact miss. Before
+that save, the job reuses the installed reactor for `mvn -Plicenses -DskipTests generate-resources`,
+then removes `org/ezkey` and failed-transfer markers (`*.lastUpdated`, `*.part`) and keeps Maven
+provenance (`_remote.repositories`). A failed check or a failed fill skips the save. Pull
+requests, Dependabot, and any `cache_proof` value other than `off` never save. `ci-gate` fails
+whenever `cache_proof` is not `off` (it is empty on push, pull request and schedule). Proof
+dispatches run backend only, skipped jobs would otherwise count as success, and that hollow
+green would satisfy `release.yml`. Resolver retries stay at Maven's default. Failures stay
+blocking. The normal backend commands stay online; `-o` is only the `cache_proof=restore`
+completeness check. Its connector step runs `ShedLockTestHelperMappingTest`, a stack-free
+stand-in. The real connector host tests stay in the `connectors` job.
+
+On `main`, a miss restores by the `maven-backend-<os>-v1-` prefix and then saves the exact key,
+so each generation is the previous archive plus the new files. Nothing deletes the old files
+before a `v1` to `v2` bump. The prepare step prints the archive size in bytes. Confirm the first
+save is at most 1.2 GiB (1288490188 bytes). Above that, bump `v1` to `v2` in the prefix. The
+`EVIDENCE kind=save save=saved` line means the `actions/cache/save` step's outcome was success.
+That action can exit 0 when the reservation is refused and then does not print `Cache saved
+with key`. The archive is real only when the job log contains that line.
+
+A POM-changing `main` run that is cancelled before the save leaves the new key unfilled. The
+nightly run does nothing when `main` had no commit in the last 24 hours. Recovery is a manual
+dispatch of `ci.yml` on `main` with `cache_proof` left `off`: every suite runs, and an exact
+miss saves.
+
+**Invalidate a bad fill, or a toolchain change,** by bumping `v1` to `v2` in the prefix inside
+`scripts/ci-maven-cache.sh`. The key does not embed the JDK or Maven version, so a runner-image
+bump does not silently fork the cache; the bump is the lever, and the primary key and the
+fallback prefix move together. After an eviction, a reader restores the newest visible
+`maven-backend-<os>-v1-` entry, or resolves from Central when none is visible, and does not
+save. The next successful `main` backend run fills the exact key again.
+
+**Cache budget.** The repository limit is 10 GiB. Warn at 80 percent. Act at 90 percent, or when
+free space is below one measured runner-plus-Docker pair (about 1.1 GiB): do not add proof
+caches, and do not delete entries by hand. Superseded `setup-java-*-maven-*` and `docker-maven-*`
+entries are left to expire after 7 days unused, or to go first under GitHub's least-recently-used
+eviction. Gradle's share of the budget is out of scope. `maven-dependency-submission.yml` keeps
+its own small setup-java key and is not a fallback for this repository.
+
+**Proof.** The `workflow_dispatch` input `cache_proof` is permanent: `off` (every suite; on
+`main`, the recovery save; the only value that can leave `ci-gate` green), `cold` (skip the
+restore), `restore` (exact or fallback, the restored tree has no `org/ezkey`, `*.lastUpdated`
+or `*.part`, then the offline checks), `format-fail` (a genuine Spotless defect; the job must
+go red). `cold`, `restore` and `format-fail` fail `ci-gate` even when `backend` is green.
+`release.yml` has `cache_proof` as a boolean. Checked, it builds the four JARs and their
+CycloneDX SBOMs and uploads workflow artifacts. It does not draft or publish a release. The
+build job allows 45 minutes so a cold resolution plus the resolver's own retry waits can finish.
+Participating Maven steps omit `-ntp` and set `show-download-progress: true` on `setup-java`,
+because that action otherwise exports `MAVEN_ARGS=-ntp` and the transfer lines disappear. Each
+step prints an `EVIDENCE` line: requested key, matched key, exact, fallback or miss, save or
+skip, bytes, elapsed time, JAR and POM additions. `downloading`, `downloaded` and the `*_get`
+counters are Central lines only (`central_only=` names them). `could_not_transfer` is any host,
+which is where jvnet, flyway and MavenFeed show up. Retries and 429s are counted from the log
+wording, any host.
+
 **Docker image builds in CI reuse the runner's Maven repository.** `ha-smoke` and `connectors` build
 the images, whose Maven step starts from an empty BuildKit cache and would download everything from
 Maven Central. Central sometimes throttles GitHub runner IPs with HTTP 429: on 2026-11-23 the
 first request (the Spring Boot BOM) failed `ha-smoke` on a nightly `main` run and twice on #1458.
 Both jobs therefore run `scripts/ci-seed-docker-maven-cache.sh` first. It copies `~/.m2/repository`
-(restored by `actions/setup-java` in `connectors`; by the `ha-smoke` cache below) into the BuildKit
-cache `id=maven-cache`, without our own `org/ezkey` artifacts. Fail-open: with nothing restored, the
-build downloads as before. Never pass `--no-cache` to
+(`connectors` restores the runner repository above, read-only; `ha-smoke` restores its own cache
+below) into the BuildKit cache `id=maven-cache`, without our own `org/ezkey` artifacts. Fail-open:
+with nothing restored, the build downloads as before. Never pass `--no-cache` to
 these builds: it also discards BuildKit cache mounts.
 
 **One owner for the `ha-smoke` Maven set (#1820).** A seed built from the `backend` job's repository
@@ -512,8 +582,9 @@ Central, got HTTP 429, and its tolerant `go-offline` (`|| true`) hid the first f
 package` failed inside a parallel image build. `ha-smoke` now owns its cache:
 
 - the cache key is `docker-maven-<os>-<hash of the POMs, `docker/Dockerfile` and the warm script>`,
-  restored exact, else the newest `docker-maven-` cache, else the backend's setup-java cache (a start).
-  The Dockerfile is in the key because it holds the module list and the Maven image; the fallback
+  restored exact, else the newest `docker-maven-` cache, else the runner prefix
+  `maven-backend-<os>-v1-` (a start, until the Docker family has its own writer). The Dockerfile
+  is in the key because it holds the module list and the Maven image; the fallback
   prefix is never pruned, so the cache grows with each POM change until GitHub evicts it;
 - `scripts/ci-warm-docker-maven-repo.sh` runs on the runner, once and sequentially, the same
   `dependency:go-offline` the Dockerfile runs, with the Dockerfile's own Maven image (the `-pl` list is
@@ -521,23 +592,25 @@ package` failed inside a parallel image build. `ha-smoke` now owns its cache:
   cache miss it then runs an offline `clean package`, without our `org/ezkey` artifacts, which proves
   the set is complete. It fails loudly in this one place;
 - the repository is saved under the exact key only after that step is green and only on an exact
-  miss, so a failed run never freezes a partial cache. A POM change costs one cold resolution; the
-  next runs restore the exact key, and the image builds should make no request to Central (to be
-  confirmed on measured runs, see #1820).
+  miss, so a failed run never freezes a partial cache. That save still runs on pull requests until
+  the Docker follow-up (PR 2 of #1829). Each pull request can keep its own `docker-maven-` copy.
+  A POM change costs one cold resolution; the next runs restore the exact key, and the image
+  builds should make no request to Central (to be confirmed on measured runs, see #1820).
 
-`ha-smoke` restores `actions/cache` with the exact path string setup-java uses
-(`/home/runner/.m2/repository`), because the cache version is a hash of that string. And setup-java keeps
-the **first** cache saved for a key: `maven-dependency-submission.yml`, which only resolves the graph,
-has its own key, otherwise its 42 MB repository wins on `main` and every PR restores almost nothing.
+`ha-smoke` restores `actions/cache` with the path `/home/runner/.m2/repository`, because the cache
+version is a hash of that string. `maven-dependency-submission.yml`, which only resolves the graph,
+keeps its own setup-java key: setup-java saves the first cache for a key, and sharing one let its
+42 MB repository win on `main` (#1475). It is not a reader or a writer of `maven-backend-`.
 Measured on #1475: 730 MB restored, 288 MB seeded; the image's `clean package` step then made 4
 requests to Central. The Dockerfile's `go-offline` stays tolerant (`|| true`, #939) for local and cloud
-builds; CI no longer depends on it. `connectors` still seeds from its own setup-java cache (a different
-module set); apply the same warm step there if it shows the same failure.
+builds; CI no longer depends on it. `connectors` seeds from the runner repository it restored and
+does not save it. Docker cache ownership for both jobs stays with `ha-smoke` until the Docker
+follow-up under #1829.
 Since `maven-dependency-plugin` 3.11.0, `go-offline` also resolves plugins declared only in
 `pluginManagement`, so Checkstyle's unpublished `org.ezkey:checkstyle-config` must resolve: the reactor
 image skips it as a reactor artifact, and the connector images (one module built alone with `-f`) install
 the parent POM and `checkstyle-config` first (#1576).
-To check a run: `grep -E "Cache restored from|Cache not found|seeded:"` in the job log.
+To check a run: `grep -E "EVIDENCE kind=|Cache restored from|Cache not found|seeded:"` in the job log.
 
 **Admin API OpenAPI freshness (#698).** The `backend` job's unit tests include
 `AdminOpenApiSpecDriftTest`: it boots the real `AdminApplication` (same controllers, exception
@@ -568,9 +641,13 @@ resolution succeeds. It is **not** part of `ci-gate`.
 refuses a lightweight tag, a tag off `main`, a tag that differs from the POM `<revision>`, a commit
 without a green `ci-gate`, and a CHANGELOG section without Security fixes. Then it builds the four
 backend JARs and their CycloneDX SBOMs from the tag, writes `SHA256SUMS`, attests every file (SLSA
-build provenance, #1220) and opens a draft pre-release. The build job has `contents: read` and
-`checks: read`; only the draft job, which runs no build code, has `contents: write`, `id-token:
-write` and `attestations: write` (no `artifact-metadata`: storage records are for registry pushes). Runbook:
+build provenance, #1220) and opens a draft pre-release. The build restores the runner Maven
+repository and does not save it (#1829); a miss still builds. Manual `cache_proof` builds those
+JARs and SBOMs from the selected ref and uploads workflow artifacts. It does not draft or publish
+a release. The build job has `contents: read` and
+`checks: read`; only the draft job, which runs no build code and does not run for `cache_proof`,
+has `contents: write`, `id-token: write` and `attestations: write` (no `artifact-metadata`: storage
+records are for registry pushes). Runbook:
 [`RELEASING.md`](../RELEASING.md) (#1211).
 
 **Vulnerability recheck (not a PR check):** workflow
