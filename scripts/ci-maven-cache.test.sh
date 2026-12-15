@@ -321,6 +321,13 @@ if grep -q -- '-ntp' "${warm}"; then
 else
   echo "PASS: the warm script does not pass -ntp"
 fi
+# A comment on the line after a continuation is part of that command, so the next line never runs.
+if awk 'cont && $0 ~ /^[[:space:]]*#/ { bad = 1 } { cont = ($0 ~ /\\[[:space:]]*$/) } END { exit bad ? 1 : 0 }' "${warm}"; then
+  echo "PASS: the warm script does not comment out a continued command"
+else
+  echo "FAIL: a comment follows a continued line in the warm script" >&2
+  failures=$((failures + 1))
+fi
 assert_contains "warm resolves the mock connector" "$(cat "${warm}")" "ezkey-connector-mock/pom.xml"
 assert_contains "warm resolves the smtp connector" "$(cat "${warm}")" "ezkey-connector-smtp/pom.xml"
 if grep -q -- '--network=none' "${ROOT}/scripts/ci-connector-offline-build.sh"; then

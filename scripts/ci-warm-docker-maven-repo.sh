@@ -65,10 +65,10 @@ mkdir -p "${REPO_DIR}"
 rm -rf "${REPO_DIR}/org/ezkey"
 
 # Maven of the image, runner user, repository mounted at /m2. Maven writes target/ into the checkout.
+# Transfer progress stays on so CI can count Central downloads (#1829).
 mvn_in_image() {
   docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
     -v "${ROOT}:/src" -v "${REPO_DIR}:/m2" -w /src "${BASE_IMAGE}" \
-    # Transfer progress stays on so CI can count Central downloads (#1829).
     mvn -B -Dmaven.repo.local=/m2 "$@"
 }
 
