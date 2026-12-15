@@ -70,6 +70,31 @@ printf '%s\n' '<project>fixture</project>' >"${key_root}/scripts/lib/fixtures/se
 hash_fixture="$(field "$(MAVEN_KEY_ROOT="${key_root}" RUNNER_OS=Linux bash "${SCRIPT}" key)" hash)"
 assert_eq "fixture pom is not part of the key" "${hash_fixture}" "${hash1}"
 
+mkdir -p "${key_root}/docker" \
+  "${key_root}/ezkey-connectors/ezkey-connector-mock" \
+  "${key_root}/ezkey-connectors/ezkey-connector-smtp" \
+  "${key_root}/scripts"
+printf '%s\n' 'FROM main' >"${key_root}/docker/Dockerfile"
+printf '%s\n' 'FROM mock' >"${key_root}/ezkey-connectors/ezkey-connector-mock/Dockerfile"
+printf '%s\n' 'FROM smtp' >"${key_root}/ezkey-connectors/ezkey-connector-smtp/Dockerfile"
+printf '%s\n' 'warm' >"${key_root}/scripts/ci-warm-docker-maven-repo.sh"
+docker_out="$(MAVEN_CACHE_FAMILY=docker MAVEN_KEY_ROOT="${key_root}" RUNNER_OS=Linux bash "${SCRIPT}" key)"
+docker_hash="$(field "${docker_out}" hash)"
+assert_eq "docker prefix" "$(field "${docker_out}" prefix)" "maven-docker-Linux-v1-"
+assert_eq "docker key joins prefix and hash" "$(field "${docker_out}" key)" "maven-docker-Linux-v1-${docker_hash}"
+backend_after_docker_files="$(field "$(MAVEN_KEY_ROOT="${key_root}" RUNNER_OS=Linux bash "${SCRIPT}" key)" hash)"
+assert_eq "docker files do not move the backend key" "${backend_after_docker_files}" "${hash1}"
+printf '%s\n' 'FROM mock-2' >"${key_root}/ezkey-connectors/ezkey-connector-mock/Dockerfile"
+docker_hash_moved="$(field "$(MAVEN_CACHE_FAMILY=docker MAVEN_KEY_ROOT="${key_root}" RUNNER_OS=Linux bash "${SCRIPT}" key)" hash)"
+if [[ "${docker_hash_moved}" == "${docker_hash}" ]]; then
+  echo "FAIL: connector Dockerfile change did not move the docker key" >&2
+  failures=$((failures + 1))
+else
+  echo "PASS: connector Dockerfile change moves the docker key"
+fi
+backend_after_dockerfile="$(field "$(MAVEN_KEY_ROOT="${key_root}" RUNNER_OS=Linux bash "${SCRIPT}" key)" hash)"
+assert_eq "connector Dockerfile does not move the backend key" "${backend_after_dockerfile}" "${hash1}"
+
 printf '%s\n' '<project>core-2</project>' >"${key_root}/ezkey-core/pom.xml"
 hash_core="$(field "$(MAVEN_KEY_ROOT="${key_root}" RUNNER_OS=Linux bash "${SCRIPT}" key)" hash)"
 if [[ "${hash_core}" == "${hash1}" ]]; then
@@ -224,9 +249,28 @@ fi
 large_warn="$(MAVEN_REPO="${repo}" MAVEN_ARCHIVE_LIMIT=1 bash "${SCRIPT}" prepare-save 2>&1 >/dev/null || true)"
 assert_contains "archive ceiling warns" "${large_warn}" "above 1.2 GiB"
 
-# Workflow wiring. One runner save, guarded by the writer decision. The ha-smoke
-# docker-maven save is allow-listed until PR 2. Readers have no cache: maven and
-# no save. ci-gate fails when cache_proof is not off.
+clean_out="$(MAVEN_REPO="${repo}" bash "${SCRIPT}" clean-archive)"
+assert_contains "prepared archive is clean" "${clean_out}" "clean-archive count=0"
+missing_out="$(MAVEN_REPO="${tmp}/no-such-repo" bash "${SCRIPT}" clean-archive)"
+assert_contains "missing archive is a zero count" "${missing_out}" "clean-archive count=0 (no repository directory)"
+dirty="${tmp}/dirty-m2"
+mkdir -p "${dirty}/org/ezkey"
+printf '%s\n' 'reactor' >"${dirty}/org/ezkey/a.jar"
+set +e
+dirty_out="$(MAVEN_REPO="${dirty}" bash "${SCRIPT}" clean-archive 2>&1)"
+dirty_code=$?
+set -e
+if [[ "${dirty_code}" -eq 0 ]]; then
+  echo "FAIL: a dirty archive was accepted" >&2
+  failures=$((failures + 1))
+else
+  echo "PASS: a dirty archive is rejected"
+fi
+assert_contains "dirty archive names the count" "${dirty_out}" "clean-archive count=1"
+
+# Workflow wiring. Two writer-guarded saves (runner and docker). No pull-request
+# docker-maven save. Readers have no cache: maven. ci-gate fails when cache_proof
+# is not off.
 ci_yml="${ROOT}/.github/workflows/ci.yml"
 release_yml="${ROOT}/.github/workflows/release.yml"
 dependabot_yml="${ROOT}/.github/workflows/dependabot-maven-licenses.yml"
@@ -235,7 +279,7 @@ wiring="$(
   awk '
     function classify() {
       if (!saw) return
-      if (step ~ /maven-writer\.outputs\.save/) guarded++
+      if (step ~ /maven-writer\.outputs\.save/ && step ~ /success\(\)/) guarded++
       else if (step ~ /docker-maven-/) docker++
       else other++
       saw = 0
@@ -246,7 +290,109 @@ wiring="$(
     END { classify(); printf "%d %d %d\n", guarded + 0, docker + 0, other + 0 }
   ' "${ci_yml}"
 )"
-assert_eq "one writer-guarded save and one ha-smoke save" "${wiring}" "1 1 0"
+assert_eq "two writer-guarded saves and no pull-request docker save" "${wiring}" "2 0 0"
+if grep -q 'key: docker-maven-' "${ci_yml}"; then
+  echo "FAIL: ci.yml still restores or saves a docker-maven- key" >&2
+  failures=$((failures + 1))
+else
+  echo "PASS: ci.yml does not use a docker-maven- key"
+fi
+ha_smoke="$(awk '/^  ha-smoke:/{f=1} f && /^  [a-z0-9-]+:$/ && !/^  ha-smoke:/{exit} f' "${ci_yml}")"
+if grep -q 'uses: actions/cache/save@' <<<"${ha_smoke}"; then
+  echo "FAIL: ha-smoke still saves a cache" >&2
+  failures=$((failures + 1))
+else
+  echo "PASS: ha-smoke does not save a cache"
+fi
+connectors_job="$(awk '/^  connectors:/{f=1} f && /^  [a-z0-9-]+:$/ && !/^  connectors:/{exit} f' "${ci_yml}")"
+if grep -q 'needs: \[changes, ha-smoke\]' <<<"${connectors_job}" && grep -q 'needs.ha-smoke.result' <<<"${connectors_job}"; then
+  echo "PASS: connectors waits until ha-smoke has finished its warm"
+else
+  echo "FAIL: connectors does not wait for ha-smoke" >&2
+  failures=$((failures + 1))
+fi
+jenkins_job="$(awk '/^  ezkey-jenkins:/{f=1} f && /^  [a-z0-9-]+:$/ && !/^  ezkey-jenkins:/{exit} f' "${ci_yml}")"
+if grep -q 'needs: \[changes, ha-smoke, connectors, maven-docker-cache\]' <<<"${jenkins_job}"; then
+  echo "PASS: jenkins waits until the Docker warms have finished"
+else
+  echo "FAIL: jenkins does not wait for the Docker warms" >&2
+  failures=$((failures + 1))
+fi
+if grep -q '!cancelled()' <<<"${connectors_job}" && grep -q '!cancelled()' <<<"${jenkins_job}" \
+  && ! grep -q '^      always()' <<<"${connectors_job}" \
+  && ! grep -q '^      always()' <<<"${jenkins_job}"; then
+  echo "PASS: connectors and jenkins skip a cancelled run"
+else
+  echo "FAIL: connectors or jenkins still uses always() as its job condition" >&2
+  failures=$((failures + 1))
+fi
+for dockerfile in \
+  "${ROOT}/ezkey-connectors/ezkey-connector-mock/Dockerfile" \
+  "${ROOT}/ezkey-connectors/ezkey-connector-smtp/Dockerfile"; do
+  if grep -q 'maven.repo.local.tail' "${dockerfile}" && ! grep -q 'mvn-proxy -q' "${dockerfile}"; then
+    echo "PASS: $(basename "$(dirname "${dockerfile}")") uses a read-only tail and is not quiet"
+  else
+    echo "FAIL: ${dockerfile} is missing the tail or still passes -q" >&2
+    failures=$((failures + 1))
+  fi
+done
+warm="${ROOT}/scripts/ci-warm-docker-maven-repo.sh"
+if grep -q -- '-ntp' "${warm}"; then
+  echo "FAIL: the warm script still passes -ntp" >&2
+  failures=$((failures + 1))
+else
+  echo "PASS: the warm script does not pass -ntp"
+fi
+# A comment on the line after a continuation is part of that command, so the next line never runs.
+if awk 'cont && $0 ~ /^[[:space:]]*#/ { bad = 1 } { cont = ($0 ~ /\\[[:space:]]*$/) } END { exit bad ? 1 : 0 }' "${warm}"; then
+  echo "PASS: the warm script does not comment out a continued command"
+else
+  echo "FAIL: a comment follows a continued line in the warm script" >&2
+  failures=$((failures + 1))
+fi
+assert_contains "warm retries a Central 429" "$(cat "${warm}")" "Central returned 429"
+assert_contains "jenkins retries a Central 429" "$(cat "${ROOT}/ezkey-jenkins/scripts/ci-plugin-test.sh")" "Central returned 429"
+assert_contains "warm resolves the mock connector" "$(cat "${warm}")" "ezkey-connector-mock/pom.xml"
+assert_contains "warm resolves the smtp connector" "$(cat "${warm}")" "ezkey-connector-smtp/pom.xml"
+if grep -q -- '--network=none' "${ROOT}/scripts/ci-connector-offline-build.sh"; then
+  echo "PASS: the connector proof builds with no network"
+else
+  echo "FAIL: the connector proof does not pass --network=none" >&2
+  failures=$((failures + 1))
+fi
+offline="${ROOT}/scripts/ci-connector-offline-build.sh"
+cachebust_fixture="$(mktemp)"
+cat >"${cachebust_fixture}" <<'EOF'
+#18 [build 10/12] RUN echo "cachebust 99" && mvn
+#18 CACHED
+#20 [build 12/12] RUN echo "cachebust 99" && mvn
+#20 CACHED
+#18 [build 10/12] RUN echo "cachebust 99" && mvn
+#18 CACHED
+#20 [build 12/12] RUN echo "cachebust 99" && mvn
+#20 CACHED
+EOF
+cached_n="$(bash "${offline}" count-executed "${cachebust_fixture}" 99)"
+assert_eq "cached RUN headers do not count as execution" "${cached_n}" "0"
+cat >"${cachebust_fixture}" <<'EOF'
+#18 [build 10/12] RUN echo "cachebust 99" && mvn
+#18 0.043 cachebust 99
+#20 [build 12/12] RUN echo "cachebust 99" && mvn
+#20 0.040 cachebust 99
+#18 [build 10/12] RUN echo "cachebust 99" && mvn
+#18 0.046 cachebust 99
+#20 [build 12/12] RUN echo "cachebust 99" && mvn
+#20 0.040 cachebust 99
+EOF
+executed_n="$(bash "${offline}" count-executed "${cachebust_fixture}" 99)"
+assert_eq "timed cachebust stdout counts as execution" "${executed_n}" "4"
+rm -f "${cachebust_fixture}"
+if grep -q 'Maven does not retry' "${ROOT}/docs/DEVELOPMENT.md" "${warm}"; then
+  echo "FAIL: a doc still says Maven does not retry a 429" >&2
+  failures=$((failures + 1))
+else
+  echo "PASS: the 429 wording matches Maven Resolver retries"
+fi
 reader_cache="$(grep -E '^[^#]*cache: maven' "${ci_yml}" "${release_yml}" "${dependabot_yml}" || true)"
 if [[ -n "${reader_cache}" ]]; then
   echo "FAIL: a reader workflow sets cache: maven" >&2
