@@ -483,7 +483,7 @@ jobs:
 
       - name: Restore the runner Maven repository
         id: maven-restore
-        if: inputs.cache_proof != 'cold'
+        if: success() && inputs.cache_proof != 'cold'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: /home/runner/.m2/repository
@@ -515,7 +515,7 @@ jobs:
 
       # Proof only. A real formatting defect must fail the job, so a failed check cannot save.
       - name: Prove Spotless rejects a genuine formatting defect
-        if: inputs.cache_proof == 'format-fail'
+        if: success() && inputs.cache_proof == 'format-fail'
         run: |
           set -euo pipefail
           file="ezkey-core/src/main/java/org/ezkey/util/Sleeper.java"
@@ -532,7 +532,7 @@ jobs:
           exit 1
 
       - name: Require a restored runner repository
-        if: inputs.cache_proof == 'restore'
+        if: success() && inputs.cache_proof == 'restore'
         env:
           MAVEN_CACHE_MATCHED: ${{ steps.maven-restore.outputs.cache-matched-key }}
         run: |
@@ -544,8 +544,10 @@ jobs:
 
       # Offline on a fresh restore: org/ezkey is absent, as it is in a saved archive.
       # Not a normal gate. Normal commands below stay online (#1829).
+      # success() is required: a custom if replaces the default, and a miss must
+      # stop here instead of starting an offline resolution.
       - name: Offline completeness on a fresh restore
-        if: inputs.cache_proof == 'restore'
+        if: success() && inputs.cache_proof == 'restore'
         run: |
           set -euo pipefail
           rm -rf "${MAVEN_REPO}/org/ezkey"
@@ -560,23 +562,23 @@ jobs:
       # then Checkstyle, full-reactor install (so ezkey-tests compiles), unit tests excluding
       # ezkey-tests (needs the Docker stack). No -ntp: transfer lines are the traffic evidence.
       - name: Install checkstyle-config
-        if: inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
+        if: success() && inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
         run: bash scripts/ci-maven-cache.sh run checkstyle-config -- mvn -B -pl checkstyle-config install -DskipTests
 
       - name: Spotless check
-        if: inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
+        if: success() && inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
         run: bash scripts/ci-maven-cache.sh run spotless -- mvn -B spotless:check
 
       - name: Checkstyle
-        if: inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
+        if: success() && inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
         run: bash scripts/ci-maven-cache.sh run checkstyle -- mvn -B checkstyle:check
 
       - name: Build full reactor (skip tests)
-        if: inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
+        if: success() && inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
         run: bash scripts/ci-maven-cache.sh run install -- mvn -B clean install -DskipTests
 
       - name: Unit tests (H2; exclude ezkey-tests)
-        if: inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
+        if: success() && inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
         run: bash scripts/ci-maven-cache.sh run unit-tests -- mvn -B test -pl '!ezkey-tests'
 
       # #698: AdminOpenApiSpecDriftTest (in the step above) boots the real AdminApplication on a
@@ -584,7 +586,7 @@ jobs:
       # skips silently without Docker, so this step fails closed when it did not run, and checks
       # the committed file byte for byte (same jq formatting as update-specs.sh).
       - name: Admin OpenAPI spec generated from code matches specs/ (#698)
-        if: inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
+        if: success() && inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
         run: |
           set -euo pipefail
           GEN=ezkey-admin-api/target/openapi/admin-api-openapi-spec.json
@@ -603,7 +605,7 @@ jobs:
       # #757 item 5: the one stack-free class in ezkey-tests (ShedLock replica mapping used by
       # the quality gate's kill proof); the rest of the module needs the Docker stack.
       - name: ShedLock replica-mapping unit test (stack-free, #757)
-        if: inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
+        if: success() && inputs.cache_proof != 'restore' && inputs.cache_proof != 'format-fail'
         run: bash scripts/ci-maven-cache.sh run shedlock -- mvn -B test -pl ezkey-tests -Dtest=ShedLockTestHelperMappingTest
 
       - name: Bootstrap-init idempotency (null-token / disabled → exit 0)
@@ -704,6 +706,7 @@ jobs:
     needs: changes
     # Proof dispatches stay on backend. This job remains the independent drift check (#1829).
     if: >-
+      success() &&
       (needs.changes.outputs.backend == 'true' || needs.changes.outputs.workflows == 'true')
       && inputs.cache_proof != 'cold'
       && inputs.cache_proof != 'restore'
