@@ -13,11 +13,14 @@ buildscript {
         kotlinVersion = "2.2.0"
     }
     repositories {
-        // Google only for what it hosts (#1874).
+        // Google only for what it hosts (#1874), for the build classpath. Project repositories added by
+        // the React Native Gradle plugin are not filtered here.
         google {
             content {
                 includeGroupByRegex("com\\.android.*")
                 includeGroupByRegex("androidx.*")
+                includeGroupByRegex("com\\.google\\.android.*")
+                includeGroupByRegex("com\\.google\\.testing.*")
             }
         }
         mavenCentral()

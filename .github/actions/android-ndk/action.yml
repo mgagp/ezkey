@@ -7,7 +7,8 @@
 # Run after android-actions/setup-android (needs ANDROID_HOME and sdkmanager on PATH).
 # One writer (#1874): only a run on refs/heads/main saves, right after a successful install, so
 # a later failure in the job still leaves it warm. Every PR reads and never writes. When the
-# runner image already has the pinned NDK, nothing is restored, installed or saved.
+# runner image already has the pinned NDK, nothing is restored, installed or saved. A PR that
+# bumps ndkVersion installs through sdkmanager until the first main run saves the new key.
 name: Android NDK (cached)
 description: Restore or install the NDK version pinned in ezkey_mobile/android/build.gradle.
 
@@ -30,7 +31,8 @@ runs:
         fi
         echo "version=$version" >> "$GITHUB_OUTPUT"
         echo "dir=$sdk/ndk/$version" >> "$GITHUB_OUTPUT"
-        if grep -q "^Pkg.Revision *= *${version}$" "$sdk/ndk/$version/source.properties" 2>/dev/null; then
+        installed="$(sed -n 's/^Pkg\.Revision *= *//p' "$sdk/ndk/$version/source.properties" 2>/dev/null | tr -d '\r ')"
+        if [ "$installed" = "$version" ]; then
           echo "NDK ${version} is already on the runner image; no restore, install or save"
           echo "preinstalled=true" >> "$GITHUB_OUTPUT"
         else
