@@ -348,13 +348,13 @@ Content-Type: application/json
 
 `isSystemIntegration` is `true` when the enrollment belongs to the system integration (admin MFA). `adminType` is `GLOBAL_ADMIN` or `TENANT_ADMIN` when the enrollment is linked to an `EzkeyAdmin`; omit or null for regular enrollments. Both segments are part of the signed bind payload. Mobile persists them and shows a localized Purpose / Role; it does not parse role out of `enrollmentName`.
 
-`integrationPublicKey` is the **raw 32-byte** Ed25519 public key, **Base64URL without padding** (43 characters). `integrationKeyAlgorithm` is a **required** JSON field in the Auth API contract (OpenAPI); for phase 1 it is always the literal string `ed25519` (lowercase). **Clients should treat it as part of the cryptographic contract:** validate that the value is exactly `ed25519` before decoding `integrationPublicKey` or verifying `enrollmentBindPayloadSignedByIntegration`. If the field is missing or any other string is received, **fail closed** (abort enrollment)—do not assume Ed25519 wire format. `enrollmentBindPayloadSignedByIntegration` is an Ed25519 signature over the canonical bind payload; clients must verify it before trusting the integration key (see `docs/ENROLLMENT_SIGNATURE_PAYLOAD.md`). Device keys in verify requests remain **EC P-256** SPKI (standard Base64).
+`integrationPublicKey` is the **raw 32-byte** Ed25519 public key, **Base64URL without padding** (43 characters). `integrationKeyAlgorithm` is a **required** JSON field in the Auth API contract (OpenAPI); for phase 1 it is always the literal string `ed25519` (lowercase). **Clients should treat it as part of the cryptographic contract:** validate that the value is exactly `ed25519` before decoding `integrationPublicKey` or verifying `enrollmentBindPayloadSignedByIntegration`. If the field is missing or any other string is received, **fail closed** (abort enrollment)—do not assume Ed25519 wire format. `enrollmentBindPayloadSignedByIntegration` is an Ed25519 signature over the canonical bind payload; clients must verify it before trusting the integration key (see `docs/ENROLLMENT_SIGNATURE_PAYLOAD.md`). Device keys in verify requests are **EC P-256** SPKI (standard Base64), named by `deviceKeyAlgorithm: "ec-p256"` on verify (§ d).
 
 ### d) Enrollment verification
 
 **POST /api/v1/enrollments/verify**
 
-- **Description**: Finalizes the enrollment process by submitting the device's cryptographic keys and an ECDSA signature over the canonical verify payload (`enrollmentProofToken|enrollmentId|challengeResponse|devicePublicKey`; see `docs/ENROLLMENT_SIGNATURE_PAYLOAD.md`).
+- **Description**: Finalizes the enrollment process by submitting the device's cryptographic keys and an ECDSA signature over the canonical verify payload (`enrollmentProofToken|enrollmentId|challengeResponse|devicePublicKey|deviceKeyAlgorithm`; see `docs/ENROLLMENT_SIGNATURE_PAYLOAD.md`).
 
 **Request**
 ```http
@@ -365,10 +365,13 @@ Content-Type: application/json
   "enrollmentId": 456,
   "challengeResponse": 987654,
   "devicePublicKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+  "deviceKeyAlgorithm": "ec-p256",
   "enrollmentProofTokenSigned": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
   "devicePrivateKeyStorageTier": "STANDARD"
 }
 ```
+
+`deviceKeyAlgorithm` is **required** (#1165): the algorithm of the device key, lowercase token like `integrationKeyAlgorithm`. The only value today is `ec-p256` (EC P-256, ECDSA-SHA256, X.509 SPKI public key). It is the last segment of the signed canonical line, so it cannot be downgraded in transit. A missing or unknown value (exact match, case-sensitive) is refused with **400** `enrollment-verify-failed` before any proof or state change, and the enrollment is left as it was. The server persists the value on the enrollment (`device_key_algorithm`) and **pending / respond verify the device signature with the routine the stored value selects**; there is no implicit default.
 
 `devicePrivateKeyStorageTier` is optional. When present, it must be one of `NONE`, `STANDARD`, or `STRONG`. It is **client-reported only** — the server does not independently verify hardware or Key Attestation; see trust model in `docs/MOBILE_DEVELOPER_GUIDE.md` (**Device private key storage tier — trust model and proof boundary**). Invalid values yield **400**.
 

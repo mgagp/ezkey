@@ -170,7 +170,7 @@ class AdminLoginChallengePostgresTest {
           .thenAnswer(_ -> "proof-" + tokens.incrementAndGet() + "-" + UUID.randomUUID());
       // The victim signs in first, the attacker second: two different codes.
       when(signatureService.generateSecureChallenge(anyInt())).thenReturn(VICTIM_CODE);
-      when(signatureService.validateSignature(anyString(), anyString(), anyString()))
+      when(signatureService.validateDeviceSignature(any(), anyString(), anyString(), anyString()))
           .thenReturn(true);
       when(signatureService.signIntegrationPayload(anyString(), anyString()))
           .thenReturn("integration-signature");

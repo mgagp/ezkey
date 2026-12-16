@@ -58,6 +58,7 @@ Translate the Auth API bind/verify DTOs into the mobile enrollment state and UI,
 | `enrollmentId` | `enrollmentId` | identity | — |
 | `challengeResponse` (user input) | `challengeResponse` | integer | — |
 | Device public key (from keystore) | `devicePublicKey` | Base64 (standard) of SPKI X.509 | — |
+| Device key algorithm (constant `ec-p256`) | `deviceKeyAlgorithm` | literal token, also signed as the last payload segment | Required; refused when missing or unknown (#1165). |
 | Device signature over canonical payload | `enrollmentProofTokenSigned` | Base64 (standard) | Canonical payload per linked doc. |
 | Reported storage tier | `devicePrivateKeyStorageTier` | enum (`NONE`, `STANDARD`, `STRONG`) | Client-reported only. |
 
@@ -68,6 +69,7 @@ Translate the Auth API bind/verify DTOs into the mobile enrollment state and UI,
 | `integrationKeyAlgorithm != "ed25519"` | Abort enrollment (fail-closed). |
 | `enrollmentBindPayloadSignedByIntegration` fails Ed25519 verify | Abort enrollment. |
 | Bind payload missing canonical fields | Abort enrollment. |
+| Verify: the app always sends `deviceKeyAlgorithm: "ec-p256"` and signs it | The backend refuses a missing or unknown token (400); nothing to negotiate (#1165). |
 
 ### Constraints and Invariants
 

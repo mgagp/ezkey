@@ -69,6 +69,7 @@ describe('enrollmentsApi', () => {
       enrollmentId: '123',
       challengeResponse: '654321',
       devicePublicKey: 'device-public-key',
+      deviceKeyAlgorithm: 'ec-p256',
       enrollmentProofTokenSigned: 'signed-proof',
     };
     const responseData: VerifyEnrollmentResponse = {
@@ -85,6 +86,7 @@ describe('enrollmentsApi', () => {
         enrollmentId: 123,
         challengeResponse: 654321,
         devicePublicKey: 'device-public-key',
+        deviceKeyAlgorithm: 'ec-p256',
         enrollmentProofTokenSigned: 'signed-proof',
       },
       undefined,
@@ -97,6 +99,7 @@ describe('enrollmentsApi', () => {
       enrollmentId: '789',
       challengeResponse: '123456',
       devicePublicKey: 'device-pk',
+      deviceKeyAlgorithm: 'ec-p256',
       enrollmentProofTokenSigned: 'signed',
     };
     const responseData: VerifyEnrollmentResponse = {
@@ -113,6 +116,7 @@ describe('enrollmentsApi', () => {
         enrollmentId: 789,
         challengeResponse: 123456,
         devicePublicKey: 'device-pk',
+        deviceKeyAlgorithm: 'ec-p256',
         enrollmentProofTokenSigned: 'signed',
       },
       {baseURL: 'https://ezkey.initech.com'},
@@ -125,6 +129,7 @@ describe('enrollmentsApi', () => {
       enrollmentId: '42',
       challengeResponse: '111111',
       devicePublicKey: 'pk',
+      deviceKeyAlgorithm: 'ec-p256',
       enrollmentProofTokenSigned: 'sig',
       devicePrivateKeyStorageTier: 'STRONG',
     };
@@ -142,6 +147,7 @@ describe('enrollmentsApi', () => {
         enrollmentId: 42,
         challengeResponse: 111111,
         devicePublicKey: 'pk',
+        deviceKeyAlgorithm: 'ec-p256',
         enrollmentProofTokenSigned: 'sig',
         devicePrivateKeyStorageTier: 'STRONG',
       },

@@ -27,6 +27,7 @@ import {DEFAULT_ENROLLMENT_APPROVAL_POLICY} from '../services/security/approvalR
 import {StoredEnrollment} from '../services/storage/enrollmentStorage';
 import {env} from '../config/env';
 import {readIsDebugBuild} from '../config/buildFlavor';
+import {DEVICE_KEY_ALGORITHM} from '../utils/deviceKeyAlgorithm';
 import {integrationKeyAlgorithmBindError} from '../utils/integrationKeyAlgorithm';
 import {
   buildInstallation,
@@ -360,12 +361,14 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
         serverEnrollmentNumber,
         challengeNum,
         publicKey,
+        DEVICE_KEY_ALGORITHM,
       );
       const proofTokenSigned = await cryptoService.sign(localEnrollmentId, verifyDevicePayload);
       const verifyResponse = await enrollmentsApi.verify(
         {
           enrollmentId: serverEnrollmentId,
           devicePublicKey: publicKey,
+          deviceKeyAlgorithm: DEVICE_KEY_ALGORITHM,
           enrollmentProofTokenSigned: proofTokenSigned,
           challengeResponse,
           devicePrivateKeyStorageTier,

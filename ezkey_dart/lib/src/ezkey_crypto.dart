@@ -118,12 +118,14 @@ class EzKeyCrypto {
     int enrollmentId,
     int challengeResponse,
     String devicePublicKey,
+    String deviceKeyAlgorithm,
   ) {
     return payloads.buildEnrollmentVerifyDevicePayload(
       enrollmentProofToken,
       enrollmentId,
       challengeResponse,
       devicePublicKey,
+      deviceKeyAlgorithm,
     );
   }
 

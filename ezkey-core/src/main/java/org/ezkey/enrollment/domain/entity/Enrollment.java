@@ -11,6 +11,7 @@
 package org.ezkey.enrollment.domain.entity;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
@@ -24,6 +25,8 @@ import jakarta.persistence.Version;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.Map;
+import org.ezkey.enrollment.domain.DeviceKeyAlgorithm;
+import org.ezkey.enrollment.domain.DeviceKeyAlgorithmConverter;
 import org.ezkey.enrollment.domain.DevicePrivateKeyStorageTier;
 import org.ezkey.enrollment.domain.EnrollmentStatus;
 import org.ezkey.security.AtRestEncryptionAccess;
@@ -285,6 +288,15 @@ public class Enrollment implements Reencryptable {
   @Enumerated(EnumType.STRING)
   @Column(name = "device_private_key_storage_tier", length = 32)
   private DevicePrivateKeyStorageTier devicePrivateKeyStorageTier;
+
+  /**
+   * Algorithm of the device key, stored at verify from the signed {@code deviceKeyAlgorithm}
+   * (#1165). Pending and respond verify the device signature with the routine this value selects.
+   * Null until VERIFIED.
+   */
+  @Convert(converter = DeviceKeyAlgorithmConverter.class)
+  @Column(name = "device_key_algorithm", length = 32)
+  private DeviceKeyAlgorithm deviceKeyAlgorithm;
 
   // Default constructor
   public Enrollment() {
@@ -735,5 +747,13 @@ public class Enrollment implements Reencryptable {
   @Override
   public String getTableName() {
     return "ezkey_enrollment";
+  }
+
+  public DeviceKeyAlgorithm getDeviceKeyAlgorithm() {
+    return deviceKeyAlgorithm;
+  }
+
+  public void setDeviceKeyAlgorithm(DeviceKeyAlgorithm deviceKeyAlgorithm) {
+    this.deviceKeyAlgorithm = deviceKeyAlgorithm;
   }
 }

@@ -168,6 +168,7 @@ class EzkeyAuthenticator {
         bind.enrollmentId,
         enrollmentChallenge,
         devicePublicKey,
+        deviceKeyAlgorithmEcP256,
       );
       final signed = await _signLowS(alias, devicePayload);
       final response = await _api(bound.authApiBaseUrl).verify(
@@ -175,6 +176,7 @@ class EzkeyAuthenticator {
           enrollmentId: bind.enrollmentId,
           challengeResponse: enrollmentChallenge,
           devicePublicKey: devicePublicKey,
+          deviceKeyAlgorithm: deviceKeyAlgorithmEcP256,
           enrollmentProofTokenSigned: signed,
           devicePrivateKeyStorageTier: keyStore.storageTier.wireValue,
         ),

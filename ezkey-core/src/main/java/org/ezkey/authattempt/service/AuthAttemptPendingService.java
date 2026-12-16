@@ -269,7 +269,8 @@ public class AuthAttemptPendingService {
     // The device signs deviceProofToken|code: the code that selects the attempt is part of the
     // signed data
     boolean isValid =
-        signatureService.validateSignature(
+        signatureService.validateDeviceSignature(
+            enrollment.getDeviceKeyAlgorithm(),
             AuthAttemptSignaturePayload.buildPendingRequestPayload(
                 request.getDeviceProofToken(), request.getAuthAttemptChallengeResponse()),
             request.getDeviceProofTokenSigned(),

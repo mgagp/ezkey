@@ -309,7 +309,7 @@ self-hosting model, and a known limitation:
 - Future protocol evolution may add a verifiable attestation path (e.g., Key Attestation chain
   validated server-side), but this is not part of the current protocol.
 
-**Signature scope (verify):** `devicePrivateKeyStorageTier` is **not** included in the ECDSA payload. The server validates `enrollmentProofTokenSigned` against the **canonical verify device payload** (UTF-8 bytes): `{enrollmentProofToken}|{enrollmentId}|{challengeResponse}|{devicePublicKey}`. The tier is sent in the same JSON body but is **outside** that signed message, so its integrity is **not** cryptographically bound to the device signature. See [ENROLLMENT_SIGNATURE_PAYLOAD.md](ENROLLMENT_SIGNATURE_PAYLOAD.md).
+**Signature scope (verify):** `devicePrivateKeyStorageTier` is **not** included in the ECDSA payload. The server validates `enrollmentProofTokenSigned` against the **canonical verify device payload** (UTF-8 bytes): `{enrollmentProofToken}|{enrollmentId}|{challengeResponse}|{devicePublicKey}|{deviceKeyAlgorithm}`. The tier is sent in the same JSON body but is **outside** that signed message, so its integrity is **not** cryptographically bound to the device signature. See [ENROLLMENT_SIGNATURE_PAYLOAD.md](ENROLLMENT_SIGNATURE_PAYLOAD.md).
 
 ### Integration-Side Cryptography
 
@@ -379,7 +379,7 @@ sequenceDiagram
     Auth-->>Mobile: enrollment metadata + integrationPublicKey
     Mobile->>Mobile: Generate EC P-256 key pair in Android Keystore
     Mobile->>Mobile: Sign canonical verify payload with device private key
-    Mobile->>Auth: POST /api/v1/enrollments/verify\n(enrollmentId, challengeResponse, devicePublicKey, enrollmentProofTokenSigned, devicePrivateKeyStorageTier?)
+    Mobile->>Auth: POST /api/v1/enrollments/verify\n(enrollmentId, challengeResponse, devicePublicKey, deviceKeyAlgorithm, enrollmentProofTokenSigned, devicePrivateKeyStorageTier?)
     Auth-->>Mobile: { active: true }
 ```
 
@@ -469,7 +469,7 @@ Before this call, the mobile app must:
 
 1. Generate a device key pair in Android Keystore.
 2. Export the device public key as SPKI Base64.
-3. Build the canonical verify device payload (see [ENROLLMENT_SIGNATURE_PAYLOAD.md](ENROLLMENT_SIGNATURE_PAYLOAD.md)): `{enrollmentProofToken}|{enrollmentId}|{challengeResponse}|{devicePublicKey}` (UTF-8), then sign that string with the device private key. Optional `devicePrivateKeyStorageTier` is **not** part of the signed message — see **Device private key storage tier — trust model and proof boundary**.
+3. Build the canonical verify device payload (see [ENROLLMENT_SIGNATURE_PAYLOAD.md](ENROLLMENT_SIGNATURE_PAYLOAD.md)): `{enrollmentProofToken}|{enrollmentId}|{challengeResponse}|{devicePublicKey}|{deviceKeyAlgorithm}` (UTF-8), then sign that string with the device private key. Optional `devicePrivateKeyStorageTier` is **not** part of the signed message — see **Device private key storage tier — trust model and proof boundary**.
 
 Request body:
 
@@ -492,7 +492,8 @@ Field semantics:
 | `enrollmentId` | number | Yes | Enrollment identifier |
 | `challengeResponse` | number | Yes | Mandatory six-digit numeric challenge shown during enrollment setup |
 | `devicePublicKey` | string | Yes | SPKI Base64 for the generated EC P-256 public key |
-| `enrollmentProofTokenSigned` | string | Yes | ECDSA DER Base64 signature over the canonical verify payload (UTF-8): `{enrollmentProofToken}\|{enrollmentId}\|{challengeResponse}\|{devicePublicKey}`; does **not** cover `devicePrivateKeyStorageTier` or other JSON fields |
+| `deviceKeyAlgorithm` | string | Yes | Device key algorithm token; only `ec-p256`. Signed as the last segment of the verify payload; a missing or unknown value is refused with 400 (#1165) |
+| `enrollmentProofTokenSigned` | string | Yes | ECDSA DER Base64 signature over the canonical verify payload (UTF-8): `{enrollmentProofToken}\|{enrollmentId}\|{challengeResponse}\|{devicePublicKey}\|{deviceKeyAlgorithm}`; does **not** cover `devicePrivateKeyStorageTier` or other JSON fields |
 | `devicePrivateKeyStorageTier` | string | No | `NONE`, `STANDARD`, or `STRONG` — client-reported tier; **not** included in the proof-token signature; omit for legacy clients |
 
 Successful response:

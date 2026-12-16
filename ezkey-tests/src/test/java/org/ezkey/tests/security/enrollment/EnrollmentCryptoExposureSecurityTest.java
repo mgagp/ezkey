@@ -88,11 +88,18 @@ public class EnrollmentCryptoExposureSecurityTest extends AbstractSecurityTest {
         .contentType(ContentType.JSON)
         .body(
             Map.of(
-                "enrollmentId", enrollmentId,
-                "challengeResponse", challenge,
-                "devicePublicKey", deviceKeyPair.publicKey(),
-                "enrollmentProofTokenSigned", signature,
-                "devicePrivateKeyStorageTier", "STANDARD"))
+                "enrollmentId",
+                enrollmentId,
+                "challengeResponse",
+                challenge,
+                "devicePublicKey",
+                deviceKeyPair.publicKey(),
+                "deviceKeyAlgorithm",
+                org.ezkey.tests.util.EnrollmentVerifyDevicePayload.DEVICE_KEY_ALGORITHM,
+                "enrollmentProofTokenSigned",
+                signature,
+                "devicePrivateKeyStorageTier",
+                "STANDARD"))
         .when()
         .post("/enrollments/verify")
         .then()

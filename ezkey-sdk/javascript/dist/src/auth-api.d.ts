@@ -18,7 +18,7 @@ export declare class EzkeyAuthAPI {
     /**
      * Verifies and completes the enrollment process.
      */
-    verifyEnrollment(enrollmentId: number, challengeResponse: number, devicePublicKey: string, enrollmentProofTokenSigned: string): Promise<EnrollmentVerifyResponseDto>;
+    verifyEnrollment(enrollmentId: number, challengeResponse: number, devicePublicKey: string, deviceKeyAlgorithm: string, enrollmentProofTokenSigned: string): Promise<EnrollmentVerifyResponseDto>;
     /**
      * Claims the live pending attempt that carries the code the person typed.
      *

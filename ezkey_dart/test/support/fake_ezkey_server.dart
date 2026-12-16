@@ -251,11 +251,19 @@ class FakeEzkeyServer {
         'https://ezkey.io/problems/auth/enrollment-state-conflict',
       );
     }
+    if (request.deviceKeyAlgorithm != deviceKeyAlgorithmEcP256) {
+      // Fail closed like the Auth API: a missing or unknown token is refused before proof.
+      return _problem(
+        400,
+        'https://ezkey.io/problems/auth/enrollment-verify-failed',
+      );
+    }
     final payload = buildEnrollmentVerifyDevicePayload(
       enrollment.proofToken,
       enrollment.id,
       request.challengeResponse,
       request.devicePublicKey,
+      request.deviceKeyAlgorithm,
     );
     if (!_verifyDeviceSignature(
           ecPublicKeyFromSpkiBase64(request.devicePublicKey),

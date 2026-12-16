@@ -387,4 +387,27 @@ class SignatureServiceTest {
         () -> signatureService.signIntegrationPayload(payload, corruptedKey),
         "Should throw RuntimeException for corrupted Ed25519 key");
   }
+
+  @Test
+  @DisplayName("validateDeviceSignature dispatches ec-p256 and fails closed without an algorithm")
+  void validateDeviceSignatureDispatchesOnStoredAlgorithm() {
+    ECP256KeyPair keys = signatureService.generateECP256KeyPair();
+    String sig = signatureService.signEcdsaSha256("data", keys.base64PrivateKey());
+
+    assertTrue(
+        signatureService.validateDeviceSignature(
+            org.ezkey.enrollment.domain.DeviceKeyAlgorithm.EC_P256,
+            "data",
+            sig,
+            keys.base64PublicKey()));
+    assertFalse(
+        signatureService.validateDeviceSignature(
+            org.ezkey.enrollment.domain.DeviceKeyAlgorithm.EC_P256,
+            "other",
+            sig,
+            keys.base64PublicKey()));
+    assertFalse(
+        signatureService.validateDeviceSignature(null, "data", sig, keys.base64PublicKey()),
+        "no stored algorithm: nothing is assumed");
+  }
 }

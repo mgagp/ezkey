@@ -88,7 +88,7 @@ class AuthAttemptPendingOwnershipRateLimitTest {
         .isInstanceOf(AuthAttemptRequestFailedException.class)
         .hasMessage("Authentication request failed");
     verify(enrollmentRepository, never()).findByEnrollmentProofTokenHashAndActive(any(), any());
-    verify(signatureService, never()).validateSignature(any(), any(), any());
+    verify(signatureService, never()).validateDeviceSignature(any(), any(), any(), any());
     verify(ownershipRateLimiter, never()).getIfAvailable();
   }
 
@@ -105,7 +105,7 @@ class AuthAttemptPendingOwnershipRateLimitTest {
     assertThatThrownBy(() -> service.pending(request, client()))
         .isInstanceOf(AuthAttemptRequestFailedException.class)
         .hasMessage("Authentication request failed");
-    verify(signatureService, never()).validateSignature(any(), any(), any());
+    verify(signatureService, never()).validateDeviceSignature(any(), any(), any(), any());
     verify(ownershipRateLimiter, never()).getIfAvailable();
     verify(authAttemptRepository, never())
         .findAndLockLiveByEnrollmentIdAndStatusAndChallenge(any(), any(), any(), any());
@@ -117,7 +117,8 @@ class AuthAttemptPendingOwnershipRateLimitTest {
     Enrollment enrollment = enrollment();
     when(enrollmentRepository.findByEnrollmentProofTokenHashAndActive(any(), eq(true)))
         .thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq("device-pk"))).thenReturn(false);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq("device-pk")))
+        .thenReturn(false);
 
     assertThatThrownBy(() -> service.pending(request(), client()))
         .isInstanceOf(AuthAttemptRequestFailedException.class);
@@ -135,7 +136,8 @@ class AuthAttemptPendingOwnershipRateLimitTest {
     when(limiter.tryConsumeAfterOwnership(42)).thenReturn(OptionalLong.empty());
     when(enrollmentRepository.findByEnrollmentProofTokenHashAndActive(any(), eq(true)))
         .thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq("device-pk"))).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq("device-pk")))
+        .thenReturn(true);
     when(authAttemptRepository.existsByDeviceProofTokenHash(any())).thenReturn(false);
     when(authAttemptRepository.findAndLockLiveByEnrollmentIdAndStatusAndChallenge(
             eq(42), eq(AuthAttemptStatus.PENDING.name()), eq(42), any()))
@@ -165,7 +167,8 @@ class AuthAttemptPendingOwnershipRateLimitTest {
     when(limiter.tryConsumeAfterOwnership(42)).thenReturn(OptionalLong.of(45L));
     when(enrollmentRepository.findByEnrollmentProofTokenHashAndActive(any(), eq(true)))
         .thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq("device-pk"))).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq("device-pk")))
+        .thenReturn(true);
     when(authAttemptRepository.existsByDeviceProofTokenHash(any())).thenReturn(false);
 
     assertThatThrownBy(() -> service.pending(request(), client()))
@@ -187,7 +190,8 @@ class AuthAttemptPendingOwnershipRateLimitTest {
     when(enrollment.getIntegrationPublicKey()).thenReturn("int-pub");
     when(enrollmentRepository.findByEnrollmentProofTokenHashAndActive(any(), eq(true)))
         .thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(eq("device-token|42"), any(), eq("device-pk")))
+    when(signatureService.validateDeviceSignature(
+            any(), eq("device-token|42"), any(), eq("device-pk")))
         .thenReturn(true);
     when(authAttemptRepository.existsByDeviceProofTokenHash(any())).thenReturn(false);
     when(authAttemptRepository.findAndLockLiveByEnrollmentIdAndStatusAndChallenge(
@@ -212,7 +216,8 @@ class AuthAttemptPendingOwnershipRateLimitTest {
     Enrollment enrollment = enrollment();
     when(enrollmentRepository.findByEnrollmentProofTokenHashAndActive(any(), eq(true)))
         .thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq("device-pk"))).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq("device-pk")))
+        .thenReturn(true);
     when(authAttemptRepository.existsByDeviceProofTokenHash(any())).thenReturn(false);
     when(authAttemptRepository.findAndLockLiveByEnrollmentIdAndStatusAndChallenge(
             eq(42), eq(AuthAttemptStatus.PENDING.name()), eq(42), any()))
@@ -238,7 +243,7 @@ class AuthAttemptPendingOwnershipRateLimitTest {
           .isInstanceOf(AuthAttemptRequestFailedException.class)
           .hasMessage("Authentication request failed");
     }
-    verify(signatureService, never()).validateSignature(any(), any(), any());
+    verify(signatureService, never()).validateDeviceSignature(any(), any(), any(), any());
   }
 
   private static AuthAttemptPendingRequest request() {

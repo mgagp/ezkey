@@ -136,6 +136,7 @@ def enroll_device(ctx, enrollment_id, enrollment_proof_token, challenge):
             "enrollmentId": enrollment_id,
             "challengeResponse": challenge,
             "devicePublicKey": device_public_key,
+            "deviceKeyAlgorithm": "ec-p256",
             "enrollmentProofTokenSigned": enrollment_proof_token_signed
         }
 

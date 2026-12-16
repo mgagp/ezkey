@@ -143,7 +143,8 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
     when(signatureService.signIntegrationPayload(any(), eq(INTEGRATION_PRIVATE_KEY)))
         .thenReturn("signed-result-b64");
     when(authAttemptRepository.updateStatusIfCurrent(
@@ -183,7 +184,8 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(false);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(false);
 
     assertThatThrownBy(() -> respondService.respond(approveRequest(), clientContext))
         .isInstanceOf(AuthAttemptStateConflictException.class)
@@ -214,7 +216,8 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
 
     assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
         .isInstanceOf(AuthRespondRateLimitExceededException.class)
@@ -238,7 +241,8 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
 
     ClientContext clientContext = new ClientContext("203.0.113.10", "EzkeyTestAgent/1.0");
     assertThatThrownBy(() -> respondService.respond(approveRequest(), clientContext))
@@ -257,7 +261,8 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(false);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(false);
 
     assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
         .isInstanceOf(AuthAttemptStateConflictException.class);
@@ -278,7 +283,8 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(false);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(false);
 
     assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
         .isInstanceOf(AuthAttemptStateConflictException.class)
@@ -304,7 +310,7 @@ class AuthAttemptRespondServiceTest {
         .isInstanceOf(AuthAttemptStateConflictException.class)
         .hasMessageContaining("not authorized");
     verify(authAttemptTxHelper, never()).markAsInvalid(any());
-    verify(signatureService, never()).validateSignature(any(), any(), any());
+    verify(signatureService, never()).validateDeviceSignature(any(), any(), any(), any());
     verify(auditLogService, never()).log(any());
   }
 
@@ -322,7 +328,7 @@ class AuthAttemptRespondServiceTest {
         .isInstanceOf(AuthAttemptStateConflictException.class)
         .hasMessageContaining("not found");
     verify(authAttemptTxHelper, never()).markAsInvalid(any());
-    verify(signatureService, never()).validateSignature(any(), any(), any());
+    verify(signatureService, never()).validateDeviceSignature(any(), any(), any(), any());
     verify(auditLogService, never()).log(any());
   }
 
@@ -335,7 +341,8 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
     when(signatureService.signIntegrationPayload(any(), eq(INTEGRATION_PRIVATE_KEY)))
         .thenReturn("signed-failed-challenge-b64");
 
@@ -358,7 +365,8 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
     when(signatureService.signIntegrationPayload(any(), eq(INTEGRATION_PRIVATE_KEY)))
         .thenReturn("signed-failed-challenge-b64");
 
@@ -436,7 +444,8 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
     when(authAttemptRepository.updateStatusIfCurrent(
             eq(42), eq(AuthAttemptStatus.READ), eq(AuthAttemptStatus.ACCEPTED), any()))
         .thenReturn(1);
@@ -459,7 +468,8 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
 
     AuthAttemptRespondRequest request = approveRequest();
     request.setAuthAttemptChallengeResponse(99);
@@ -478,7 +488,8 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
     when(authAttemptRepository.updateStatusIfCurrent(
             eq(42), eq(AuthAttemptStatus.READ), eq(AuthAttemptStatus.ACCEPTED), any()))
         .thenReturn(0);
@@ -506,12 +517,13 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
 
     assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
         .isInstanceOf(AuthAttemptExpiredException.class)
         .hasMessageContaining("expired");
-    verify(signatureService).validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY));
+    verify(signatureService).validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY));
     verify(authAttemptRepository, never()).updateStatusIfCurrent(any(), any(), any(), any());
     verify(signatureService, never()).signIntegrationPayload(any(), any());
     verify(authAttemptTxHelper, never()).markAsInvalid(any());
@@ -530,7 +542,8 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
     AuthAttemptRespondRequest request = approveRequest();
     request.setAuthAttemptAccepted(accepted);
 
@@ -552,7 +565,8 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(false);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(false);
 
     assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
         .isInstanceOf(AuthAttemptStateConflictException.class);
@@ -572,7 +586,8 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
 
     assertThatThrownBy(() ->
             respondService.respond(
@@ -593,7 +608,8 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(false);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(false);
 
     assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
         .isInstanceOf(AuthAttemptStateConflictException.class)
@@ -615,12 +631,13 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
 
     assertThatThrownBy(() -> respondService.respond(denyRequest(), null))
         .isInstanceOf(AuthAttemptExpiredException.class)
         .hasMessageContaining("expired");
-    verify(signatureService).validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY));
+    verify(signatureService).validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY));
     verify(authAttemptRepository, never()).updateStatusIfCurrent(any(), any(), any(), any());
     verify(signatureService, never()).signIntegrationPayload(any(), any());
     verify(authAttemptTxHelper, never()).markAsInvalid(any());
@@ -638,7 +655,8 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
 
     AuthAttemptRespondRequest request = approveRequest();
     request.setAuthAttemptChallengeResponse(99);
@@ -646,7 +664,7 @@ class AuthAttemptRespondServiceTest {
     assertThatThrownBy(() -> respondService.respond(request, null))
         .isInstanceOf(AuthAttemptExpiredException.class)
         .hasMessageContaining("expired");
-    verify(signatureService).validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY));
+    verify(signatureService).validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY));
     verify(authAttemptTxHelper, never()).markAsInvalid(any());
     verify(authAttemptRepository, never()).updateStatusIfCurrent(any(), any(), any(), any());
     verify(signatureService, never()).signIntegrationPayload(any(), any());
@@ -669,7 +687,7 @@ class AuthAttemptRespondServiceTest {
         .isInstanceOf(AuthAttemptStateConflictException.class)
         .hasMessageContaining("not authorized");
     verify(authAttemptTxHelper, never()).markAsInvalid(any());
-    verify(signatureService, never()).validateSignature(any(), any(), any());
+    verify(signatureService, never()).validateDeviceSignature(any(), any(), any(), any());
     verify(authAttemptRepository, never()).updateStatusIfCurrent(any(), any(), any(), any());
   }
 
@@ -681,7 +699,8 @@ class AuthAttemptRespondServiceTest {
 
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
     when(authAttemptRepository.updateStatusIfCurrent(
             eq(42), eq(AuthAttemptStatus.READ), eq(AuthAttemptStatus.ACCEPTED), any()))
         .thenReturn(0);
@@ -709,7 +728,7 @@ class AuthAttemptRespondServiceTest {
     assertThatThrownBy(() -> respondService.respond(approveRequest(), null))
         .isInstanceOf(AuthAttemptStateConflictException.class);
 
-    verify(signatureService, never()).validateSignature(any(), any(), any());
+    verify(signatureService, never()).validateDeviceSignature(any(), any(), any(), any());
     verify(authAttemptRepository, never()).updateStatusIfCurrent(any(), any(), any(), any());
   }
 
@@ -761,7 +780,8 @@ class AuthAttemptRespondServiceTest {
     Enrollment enrollment = enrollmentWithKeys();
     when(authAttemptRepository.findById(42)).thenAnswer(invocation -> Optional.of(readAttempt()));
     when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), eq(DEVICE_PUBLIC_KEY))).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
     when(signatureService.signIntegrationPayload(any(), eq(INTEGRATION_PRIVATE_KEY)))
         .thenReturn("signed-result-b64");
     when(authAttemptRepository.updateStatusIfCurrent(

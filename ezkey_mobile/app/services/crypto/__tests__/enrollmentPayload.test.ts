@@ -43,7 +43,9 @@ describe('enrollmentPayload', () => {
   });
 
   it('buildVerifyDevicePayload matches server format', () => {
-    expect(buildVerifyDevicePayload('tok', 42, 123456, 'spki')).toBe('tok|42|123456|spki');
+    expect(buildVerifyDevicePayload('tok', 42, 123456, 'spki', 'ec-p256')).toBe(
+      'tok|42|123456|spki|ec-p256',
+    );
   });
 
   it('buildVerifyResultPayload NFC-normalizes message', () => {

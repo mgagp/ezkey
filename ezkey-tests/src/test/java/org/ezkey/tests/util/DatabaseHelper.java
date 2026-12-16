@@ -433,7 +433,8 @@ public class DatabaseHelper {
     String sqlUpdate =
         String.format(
             "UPDATE ezkey_enrollment SET enrollment_status = 'CREATED', device_public_key = NULL,"
-                + " device_public_key_hash = NULL WHERE enrollment_id = %d;",
+                + " device_key_algorithm = NULL, device_public_key_hash = NULL WHERE enrollment_id"
+                + " = %d;",
             enrollmentId);
 
     boolean success = executeUpdate(sqlUpdate);

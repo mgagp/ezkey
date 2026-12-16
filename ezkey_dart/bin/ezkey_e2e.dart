@@ -331,8 +331,15 @@ class _Suite {
           'enrollmentId': 7,
           'challengeResponse': 123456,
           'devicePublicKey': 'spki',
+          'deviceKeyAlgorithm': deviceKeyAlgorithmEcP256,
         },
-        buildEnrollmentVerifyDevicePayload(token, 7, 123456, 'spki'),
+        buildEnrollmentVerifyDevicePayload(
+          token,
+          7,
+          123456,
+          'spki',
+          deviceKeyAlgorithmEcP256,
+        ),
       ),
       'enrollment-verify-result': (
         <String, Object?>{

@@ -92,6 +92,7 @@ class EnrollmentVerifyRequest {
     required this.enrollmentId,
     required this.challengeResponse,
     required this.devicePublicKey,
+    required this.deviceKeyAlgorithm,
     required this.enrollmentProofTokenSigned,
     this.devicePrivateKeyStorageTier,
   });
@@ -99,6 +100,7 @@ class EnrollmentVerifyRequest {
   final int enrollmentId;
   final int challengeResponse;
   final String devicePublicKey;
+  final String deviceKeyAlgorithm;
   final String enrollmentProofTokenSigned;
   final String? devicePrivateKeyStorageTier;
 
@@ -106,6 +108,7 @@ class EnrollmentVerifyRequest {
     'enrollmentId': enrollmentId,
     'challengeResponse': challengeResponse,
     'devicePublicKey': devicePublicKey,
+    'deviceKeyAlgorithm': deviceKeyAlgorithm,
     'enrollmentProofTokenSigned': enrollmentProofTokenSigned,
     if (devicePrivateKeyStorageTier != null)
       'devicePrivateKeyStorageTier': devicePrivateKeyStorageTier,
@@ -116,6 +119,7 @@ class EnrollmentVerifyRequest {
       enrollmentId: _requiredInt(json, 'enrollmentId'),
       challengeResponse: _requiredInt(json, 'challengeResponse'),
       devicePublicKey: _requiredString(json, 'devicePublicKey'),
+      deviceKeyAlgorithm: _requiredString(json, 'deviceKeyAlgorithm'),
       enrollmentProofTokenSigned: _requiredString(
         json,
         'enrollmentProofTokenSigned',

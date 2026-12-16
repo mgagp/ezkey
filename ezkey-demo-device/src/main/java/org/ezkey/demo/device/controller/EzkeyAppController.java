@@ -548,10 +548,15 @@ public class EzkeyAppController {
         return "phone/ezkey/bind_enrollment";
       }
 
-      // Canonical payload (must match Auth API / mobile): token|id|challenge|devicePublicKey
+      // Canonical payload (must match Auth API / mobile):
+      // token|id|challenge|devicePublicKey|deviceKeyAlgorithm
       String verifyPayload =
           EnrollmentVerifyPayloadUtil.buildVerifyDevicePayload(
-              proofToken, enrollmentId, challenge, rec.devicePublicKey());
+              proofToken,
+              enrollmentId,
+              challenge,
+              rec.devicePublicKey(),
+              EnrollmentVerifyPayloadUtil.DEVICE_KEY_ALGORITHM);
       String enrollmentProofTokenSigned =
           cryptoService.signStringToBase64(verifyPayload, rec.devicePrivateKey());
 
@@ -561,6 +566,7 @@ public class EzkeyAppController {
               .enrollmentId(enrollmentId)
               .challengeResponse(challenge)
               .devicePublicKey(rec.devicePublicKey())
+              .deviceKeyAlgorithm(EnrollmentVerifyPayloadUtil.DEVICE_KEY_ALGORITHM)
               .enrollmentProofTokenSigned(enrollmentProofTokenSigned)
               .devicePrivateKeyStorageTier(
                   EnrollmentVerifyRequestDto.DevicePrivateKeyStorageTierEnum.NONE);

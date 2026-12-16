@@ -11,6 +11,7 @@
 package org.ezkey.authattempt.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -270,7 +271,7 @@ class AuthAttemptRespondBurstPostgresTest {
     assertThat(dataSource.unwrap(HikariDataSource.class).getMaximumPoolSize())
         .as("the Auth API leaves Hikari's pool at its default, which is the production size")
         .isEqualTo(POOL);
-    when(signatureService.validateSignature(anyString(), anyString(), anyString()))
+    when(signatureService.validateDeviceSignature(any(), anyString(), anyString(), anyString()))
         .thenReturn(false);
     List<Integer> attempts = seed(BURST, false);
     SECOND_CONNECTION_REQUESTS.clear();
@@ -300,7 +301,7 @@ class AuthAttemptRespondBurstPostgresTest {
   @Test
   @DisplayName("3x the pool in simultaneous wrong-challenge responds: invalidation stays outside")
   void simultaneousWrongChallengesNeverWaitForASecondConnection() throws Exception {
-    when(signatureService.validateSignature(anyString(), anyString(), anyString()))
+    when(signatureService.validateDeviceSignature(any(), anyString(), anyString(), anyString()))
         .thenReturn(true);
     when(signatureService.signIntegrationPayload(anyString(), anyString())).thenReturn("signed");
     List<Integer> attempts = seed(BURST, true);

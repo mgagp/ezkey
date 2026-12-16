@@ -83,6 +83,8 @@ export type VerifyEnrollmentRequest = {
   enrollmentId: string;
   challengeResponse: string;
   devicePublicKey: EnrollmentVerifyRequestDto['devicePublicKey'];
+  /** Device key algorithm token (`ec-p256`), also signed inside the verify-device line (#1165). */
+  deviceKeyAlgorithm: EnrollmentVerifyRequestDto['deviceKeyAlgorithm'];
   enrollmentProofTokenSigned: EnrollmentVerifyRequestDto['enrollmentProofTokenSigned'];
   /** Reported from native keystore introspection (Android); sent on verify so the server can persist tier. */
   devicePrivateKeyStorageTier?: DevicePrivateKeyStorageTier;

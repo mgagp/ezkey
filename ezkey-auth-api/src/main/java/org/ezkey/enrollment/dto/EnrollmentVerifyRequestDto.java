@@ -38,6 +38,7 @@ import org.ezkey.enrollment.domain.DevicePrivateKeyStorageTier;
  * @param enrollmentId The enrollment ID being verified
  * @param challengeResponse User's response to the enrollment challenge
  * @param devicePublicKey The mobile device's generated public key
+ * @param deviceKeyAlgorithm Device key algorithm token (ec-p256), part of the signed payload
  * @param enrollmentProofTokenSigned Device-signed enrollment proof token
  * @param devicePrivateKeyStorageTier Optional client-reported storage tier for the device private
  *     key
@@ -66,6 +67,15 @@ public record EnrollmentVerifyRequestDto(
             example = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA...",
             requiredMode = RequiredMode.REQUIRED)
         String devicePublicKey,
+    @NotNull
+        @Schema(
+            description =
+                "Device key algorithm token, signed inside the verify canonical line. The only"
+                    + " supported value is ec-p256 (EC P-256, ECDSA SHA-256). A missing or unknown"
+                    + " value is refused.",
+            example = "ec-p256",
+            requiredMode = RequiredMode.REQUIRED)
+        String deviceKeyAlgorithm,
     @NotNull
         @Schema(
             description = "Device-signed enrollment proof token",
@@ -98,6 +108,8 @@ public record EnrollmentVerifyRequestDto(
         + ", devicePublicKey='"
         + devicePublicKey
         + '\''
+        + ", deviceKeyAlgorithm="
+        + deviceKeyAlgorithm
         + ", enrollmentProofTokenSigned="
         + (enrollmentProofTokenSigned != null ? "[PROTECTED]" : "null")
         + ", devicePrivateKeyStorageTier="

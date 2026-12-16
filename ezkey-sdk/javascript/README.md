@@ -169,7 +169,7 @@ await adminAPI.deleteAuthAttempt(authAttemptId);
 const binding = await authAPI.bindEnrollment(enrollmentProofToken);
 
 const verification = await authAPI.verifyEnrollment(
-  enrollmentId, challengeResponse, devicePublicKey, enrollmentProofTokenSigned
+  enrollmentId, challengeResponse, devicePublicKey, "ec-p256", enrollmentProofTokenSigned
 );
 
 // Authentication operations

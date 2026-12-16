@@ -257,6 +257,9 @@ public class OperationalChurnTest extends AbstractSecurityTest {
     verifyRequest.put("enrollmentId", enrollmentId);
     verifyRequest.put("challengeResponse", challengeCode);
     verifyRequest.put("devicePublicKey", deviceKeyPair.publicKey());
+    verifyRequest.put(
+        "deviceKeyAlgorithm",
+        org.ezkey.tests.util.EnrollmentVerifyDevicePayload.DEVICE_KEY_ALGORITHM);
     verifyRequest.put("enrollmentProofTokenSigned", bindSignature);
 
     given()

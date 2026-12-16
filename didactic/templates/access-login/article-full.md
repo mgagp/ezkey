@@ -99,7 +99,7 @@ The preceding JSON summarizes human-visible labels and PEM material. Integrity e
 
 ### Device keys and verify-device canonical line (`enrollment-verify-device`)
 
-The handset provisions an **EC P‑256** keypair (here via Crypto API `GET /keypair`; shipping apps use keystore / secure enclave surfaces). `payload-helper` type `enrollment-verify-device` concatenates `enrollmentProofToken|enrollmentId|challengeResponse|devicePublicKey` as one canonical UTF‑8 line. **`POST /crypto/sign`** produces ECDSA over that exact string; the signature populates **`enrollmentProofTokenSigned`** on **POST `/api/v1/enrollments/verify`**.
+The handset provisions an **EC P‑256** keypair (here via Crypto API `GET /keypair`; shipping apps use keystore / secure enclave surfaces). `payload-helper` type `enrollment-verify-device` concatenates `enrollmentProofToken|enrollmentId|challengeResponse|devicePublicKey|deviceKeyAlgorithm` as one canonical UTF‑8 line. **`POST /crypto/sign`** produces ECDSA over that exact string; the signature populates **`enrollmentProofTokenSigned`** on **POST `/api/v1/enrollments/verify`**.
 
 <<<ARTIFACT crypto.device_keypair request>>>
 

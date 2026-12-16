@@ -32,12 +32,14 @@ The mobile device receives `enrollmentBindPayloadSignedByIntegration` (Base64URL
 ## Verify request (device signs)
 
 **Payload to sign:**  
-`{enrollmentProofToken}|{enrollmentId}|{challengeResponse}|{devicePublicKey}`
+`{enrollmentProofToken}|{enrollmentId}|{challengeResponse}|{devicePublicKey}|{deviceKeyAlgorithm}`
 
 - **enrollmentProofToken**: Same secret token as returned at bind (UTF-8 bytes; not re-sent in the verify JSON body; device uses the stored value when signing).
 - **enrollmentId**: Decimal string.
 - **challengeResponse**: Decimal string of the six-digit (or configured) challenge.
 - **devicePublicKey**: Exact Base64 SPKI string as sent in JSON (standard Base64 for EC P-256 public key).
+
+- **deviceKeyAlgorithm**: Exact lowercase token as sent in JSON; the only value is `ec-p256` (#1165). Required and signed, so an in-transit change breaks the signature, and a missing or unknown token is refused (fail closed) before the signature is checked. The server stores it and uses it to pick the device-signature routine on pending and respond.
 
 The backend verifies `enrollmentProofTokenSigned` with ECDSA-SHA256 over these UTF-8 bytes using the submitted device public key.
 

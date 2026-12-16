@@ -66,12 +66,14 @@ void main() {
           enrollmentId: 3,
           challengeResponse: 123456,
           devicePublicKey: 'spki',
+          deviceKeyAlgorithm: 'ec-p256',
           enrollmentProofTokenSigned: 'sig',
           devicePrivateKeyStorageTier: 'STRONG',
         ),
       );
       expect(response.active, isTrue);
       expect(body['challengeResponse'], 123456);
+      expect(body['deviceKeyAlgorithm'], 'ec-p256');
       expect(body['devicePrivateKeyStorageTier'], 'STRONG');
     },
   );

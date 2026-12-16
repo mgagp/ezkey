@@ -198,6 +198,7 @@ def run_scenario(
     "enrollmentId": enrollment_id,
     "challengeResponse": enrollment_challenge,
     "devicePublicKey": device_public,
+    "deviceKeyAlgorithm": "ec-p256",
   }
   vd, vd_hr = crypto.post_json("/api/v1/crypto/payload-helper", vd_body)
   ledger.emit(_crypto_http_step("crypto.enrollment_verify_device_payload", vd_hr))
@@ -214,6 +215,7 @@ def run_scenario(
     "enrollmentId": enrollment_id,
     "challengeResponse": enrollment_challenge,
     "devicePublicKey": device_public,
+    "deviceKeyAlgorithm": "ec-p256",
     "enrollmentProofTokenSigned": proof_token_signed,
     "devicePrivateKeyStorageTier": cfg.device_storage_tier,
   }

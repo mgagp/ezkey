@@ -399,7 +399,8 @@ class CryptoControllerTest {
           "proofToken": "ptok",
           "enrollmentId": 42,
           "challengeResponse": 123456,
-          "devicePublicKey": "MIIBDevice"
+          "devicePublicKey": "MIIBDevice",
+          "deviceKeyAlgorithm": "ec-p256"
         }
         """;
 
@@ -410,7 +411,7 @@ class CryptoControllerTest {
                 .content(requestBody))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.type").value("enrollment-verify-device"))
-        .andExpect(jsonPath("$.payload").value("ptok|42|123456|MIIBDevice"));
+        .andExpect(jsonPath("$.payload").value("ptok|42|123456|MIIBDevice|ec-p256"));
   }
 
   @Test

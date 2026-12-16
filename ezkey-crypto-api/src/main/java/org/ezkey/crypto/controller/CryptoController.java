@@ -602,11 +602,16 @@ public class CryptoController {
       throw new IllegalArgumentException(
           "devicePublicKey is required for enrollment-verify-device payloads");
     }
+    if (request.getDeviceKeyAlgorithm() == null || request.getDeviceKeyAlgorithm().isBlank()) {
+      throw new IllegalArgumentException(
+          "deviceKeyAlgorithm is required for enrollment-verify-device payloads");
+    }
     return EnrollmentSignaturePayload.buildVerifyDevicePayload(
         request.getProofToken(),
         request.getEnrollmentId(),
         request.getChallengeResponse(),
-        request.getDevicePublicKey());
+        request.getDevicePublicKey(),
+        request.getDeviceKeyAlgorithm());
   }
 
   private static String buildEnrollmentVerifyResultPayload(PayloadHelperRequestDto request) {

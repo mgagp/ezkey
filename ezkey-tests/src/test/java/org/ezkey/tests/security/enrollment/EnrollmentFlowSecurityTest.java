@@ -116,6 +116,9 @@ public class EnrollmentFlowSecurityTest extends AbstractSecurityTest {
       verifyRequest.put("enrollmentId", enrollmentId);
       verifyRequest.put("challengeResponse", challengeCode);
       verifyRequest.put("devicePublicKey", deviceKeyPair.publicKey());
+      verifyRequest.put(
+          "deviceKeyAlgorithm",
+          org.ezkey.tests.util.EnrollmentVerifyDevicePayload.DEVICE_KEY_ALGORITHM);
       verifyRequest.put("enrollmentProofTokenSigned", signature);
       verifyRequest.put("devicePrivateKeyStorageTier", "STANDARD");
 
@@ -238,6 +241,9 @@ public class EnrollmentFlowSecurityTest extends AbstractSecurityTest {
       verifyRequest.put("enrollmentId", enrollmentId);
       verifyRequest.put("challengeResponse", wrongChallenge);
       verifyRequest.put("devicePublicKey", deviceKeyPair.publicKey());
+      verifyRequest.put(
+          "deviceKeyAlgorithm",
+          org.ezkey.tests.util.EnrollmentVerifyDevicePayload.DEVICE_KEY_ALGORITHM);
       verifyRequest.put("enrollmentProofTokenSigned", signature);
 
       Response verifyResponse =
@@ -350,6 +356,9 @@ public class EnrollmentFlowSecurityTest extends AbstractSecurityTest {
       verifyRequest.put("enrollmentId", enrollmentId);
       verifyRequest.put("challengeResponse", wrongChallenge);
       verifyRequest.put("devicePublicKey", deviceKeyPair.publicKey());
+      verifyRequest.put(
+          "deviceKeyAlgorithm",
+          org.ezkey.tests.util.EnrollmentVerifyDevicePayload.DEVICE_KEY_ALGORITHM);
       verifyRequest.put("enrollmentProofTokenSigned", signature);
 
       // First attempt: wrong challenge -> 400

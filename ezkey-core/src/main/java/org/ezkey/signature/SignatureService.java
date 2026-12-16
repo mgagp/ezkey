@@ -27,6 +27,7 @@ import java.security.spec.X509EncodedKeySpec;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Objects;
+import org.ezkey.enrollment.domain.DeviceKeyAlgorithm;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -228,6 +229,29 @@ public class SignatureService {
       logger.debug("ECDSA signature validation failed", e);
       return false;
     }
+  }
+
+  /**
+   * Verifies a device signature with the routine the stored device key algorithm selects (#1165).
+   *
+   * <p>Fail closed: a {@code null} algorithm (no stored value) returns {@code false}; nothing is
+   * assumed. Today the only value is {@link DeviceKeyAlgorithm#EC_P256}.
+   *
+   * @param algorithm the algorithm stored on the enrollment (or the one just validated at verify)
+   * @param data the data that was signed (UTF-8)
+   * @param signatureBase64 Base64-encoded signature
+   * @param base64PublicKey device public key (format defined by the algorithm)
+   * @return {@code true} if the signature verifies under that algorithm
+   */
+  public boolean validateDeviceSignature(
+      DeviceKeyAlgorithm algorithm, String data, String signatureBase64, String base64PublicKey) {
+    if (algorithm == null) {
+      logger.warn("Device signature refused: no device key algorithm stored");
+      return false;
+    }
+    return switch (algorithm) {
+      case EC_P256 -> validateSignature(data, signatureBase64, base64PublicKey);
+    };
   }
 
   /**

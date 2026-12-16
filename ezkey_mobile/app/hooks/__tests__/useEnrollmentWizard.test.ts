@@ -515,7 +515,18 @@ describe('handlePrimary — verify', () => {
     });
 
     expect(mockCryptoService.ensureEnrollmentKeyPair).toHaveBeenCalled();
-    expect(mockEnrollmentsApi.verify).toHaveBeenCalled();
+    expect(mockEnrollmentsApi.verify).toHaveBeenCalledWith(
+      expect.objectContaining({deviceKeyAlgorithm: 'ec-p256'}),
+      expect.anything(),
+    );
+    // The algorithm token is part of the signed verify-device line (#1165).
+    expect(mockBuildVerifyDevicePayload).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      'ec-p256',
+    );
     expect(mockSaveEnrollmentMutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({
         tenantId: 3,
