@@ -16,12 +16,12 @@ import type { PublicInstanceInfoResponseDto } from '../models/index';
  */
 export declare class PublicApi extends runtime.BaseAPI {
     /**
-     * Returns read-only instance metadata for the Admin UI (login shell) and operators. authApiPublicBaseUrl matches the authUrl embedded in enrollment QR codes when ezkey.qr.auth-base-url is set.
+     * Returns read-only instance metadata for the Admin UI (login shell) and operators. authApiPublicBaseUrl is the authUrl embedded in enrollment QR codes (ezkey.qr.auth-base-url, required on the Admin API).
      * Get public instance info
      */
     getInstanceInfoRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PublicInstanceInfoResponseDto>>;
     /**
-     * Returns read-only instance metadata for the Admin UI (login shell) and operators. authApiPublicBaseUrl matches the authUrl embedded in enrollment QR codes when ezkey.qr.auth-base-url is set.
+     * Returns read-only instance metadata for the Admin UI (login shell) and operators. authApiPublicBaseUrl is the authUrl embedded in enrollment QR codes (ezkey.qr.auth-base-url, required on the Admin API).
      * Get public instance info
      */
     getInstanceInfo(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PublicInstanceInfoResponseDto>;
