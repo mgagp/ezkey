@@ -53,7 +53,7 @@ public class QrCodeProperties {
    *
    * <ul>
    *   <li>{@code https://ezkey.acme.com:8080} — production with TLS
-   *   <li>{@code http://192.168.1.100:8080} — local network development
+   *   <li>{@code http://localhost:8080} — this machine only (the mobile app accepts plain http for loopback hosts only)
    *   <li>{@code https://ezkey.example.com} — behind reverse proxy
    * </ul>
    *
