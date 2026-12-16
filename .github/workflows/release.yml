@@ -122,7 +122,6 @@ jobs:
         if: github.event_name == 'push'
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          TAG_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           mkdir -p dist
@@ -166,10 +165,10 @@ jobs:
       - name: Build the four JARs and their SBOMs from the tag
         env:
           CHANGELIST: ${{ steps.version.outputs.changelist }}
-          # Commit the tag points at (the job checks the tag out): stamped into build-info (#1852).
-          TAG_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          # Commit of the checked-out tag, read from the tree itself: stamped into build-info (#1852).
+          TAG_SHA="$(git rev-parse HEAD)"
           bash scripts/ci-maven-cache.sh run release-checkstyle-config -- \
             mvn -B "-Dchangelist=${CHANGELIST}" -pl checkstyle-config install -DskipTests
           bash scripts/ci-maven-cache.sh run release-package-sbom -- \
@@ -182,6 +181,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
+          TAG_SHA="$(git rev-parse HEAD)"
           mkdir -p dist
           for module in ezkey-migration ezkey-admin-api ezkey-auth-api ezkey-integration-api; do
             jar="${module}/target/${module}-${VERSION}.jar"

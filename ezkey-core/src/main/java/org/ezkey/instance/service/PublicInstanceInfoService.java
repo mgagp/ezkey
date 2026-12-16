@@ -65,12 +65,12 @@ public class PublicInstanceInfoService {
     this.organizationProperties = organizationProperties;
     BuildProperties build = buildProperties.getIfAvailable();
     this.productVersion = build == null ? null : blankToNull(build.getVersion());
-    String short1 = toShortSha(buildRevision);
-    if (short1 == null && build != null) {
+    String shortSha = toShortSha(buildRevision);
+    if (shortSha == null && build != null) {
       // Release JARs carry the tag commit in build-info.properties (#1852), no runtime setting.
-      short1 = toShortSha(build.get("revision"));
+      shortSha = toShortSha(build.get("revision"));
     }
-    this.gitShortSha = short1;
+    this.gitShortSha = shortSha;
   }
 
   /**
