@@ -98,9 +98,10 @@ export const getInstanceInfo = async ( options?: Parameters<typeof customInstanc
 
 
 export const getGetInstanceInfoQueryKey = () => {
-    return [
+    const queryKey = [
     `/api/v1/public/instance-info`
     ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getInstanceInfo>>, ErrorType<unknown>>;
     }
 
 
@@ -119,7 +120,7 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInstanceInfo>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInstanceInfo>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInstanceInfo>>, TError> }
 }
 
 export type GetInstanceInfoQueryResult = NonNullable<Awaited<ReturnType<typeof getInstanceInfo>>>
@@ -139,7 +140,7 @@ export function useGetInstanceInfo<TData = Awaited<ReturnType<typeof getInstance
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInstanceInfo>>, TError> }
 /**
  * Returns read-only instance metadata for mobile clients and operators. Same payload as the Admin API public instance-info. authApiPublicBaseUrl matches the authUrl embedded in enrollment QR codes when ezkey.qr.auth-base-url is set.
  * @summary Get public instance info
@@ -153,7 +154,7 @@ export function useGetInstanceInfo<TData = Awaited<ReturnType<typeof getInstance
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInstanceInfo>>, TError> }
 /**
  * Returns read-only instance metadata for mobile clients and operators. Same payload as the Admin API public instance-info. authApiPublicBaseUrl matches the authUrl embedded in enrollment QR codes when ezkey.qr.auth-base-url is set.
  * @summary Get public instance info
@@ -161,7 +162,7 @@ export function useGetInstanceInfo<TData = Awaited<ReturnType<typeof getInstance
 export function useGetInstanceInfo<TData = Awaited<ReturnType<typeof getInstanceInfo>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstanceInfo>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInstanceInfo>>, TError> }
 /**
  * Returns read-only instance metadata for mobile clients and operators. Same payload as the Admin API public instance-info. authApiPublicBaseUrl matches the authUrl embedded in enrollment QR codes when ezkey.qr.auth-base-url is set.
  * @summary Get public instance info
@@ -169,11 +170,11 @@ export function useGetInstanceInfo<TData = Awaited<ReturnType<typeof getInstance
 export function useGetInstanceInfo<TData = Awaited<ReturnType<typeof getInstanceInfo>>, TError = ErrorType<unknown>>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInstanceInfo>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInstanceInfo>>, TError> } {
 
   const queryOptions = getGetInstanceInfoQueryOptions(options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getInstanceInfo>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
