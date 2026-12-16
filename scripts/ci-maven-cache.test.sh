@@ -95,6 +95,38 @@ fi
 backend_after_dockerfile="$(field "$(MAVEN_KEY_ROOT="${key_root}" RUNNER_OS=Linux bash "${SCRIPT}" key)" hash)"
 assert_eq "connector Dockerfile does not move the backend key" "${backend_after_dockerfile}" "${hash1}"
 
+# Jenkins family (#1874): every pom.xml, ezkey-jenkins included, plus the lab files.
+jenkins_key() { MAVEN_CACHE_FAMILY=jenkins MAVEN_KEY_ROOT="${key_root}" RUNNER_OS=Linux bash "${SCRIPT}" key 2>&1; }
+missing_out="$(jenkins_key || true)"
+assert_contains "jenkins key fails when a lab file is missing" "${missing_out}" "jenkins cache key is missing ezkey-jenkins/maven-settings.xml"
+mkdir -p "${key_root}/ezkey-jenkins/maven" "${key_root}/ezkey-jenkins/docker" "${key_root}/ezkey-jenkins/scripts"
+printf '%s
+' 'settings' >"${key_root}/ezkey-jenkins/maven-settings.xml"
+printf '%s
+' 'sdk' >"${key_root}/ezkey-jenkins/maven/ezkey-sdk-standalone.pom"
+printf '%s
+' 'FROM maven' >"${key_root}/ezkey-jenkins/docker/Dockerfile.plugin-build"
+printf '%s
+' 'test' >"${key_root}/ezkey-jenkins/scripts/ci-plugin-test.sh"
+jenkins_out="$(jenkins_key)"
+jenkins_hash="$(field "${jenkins_out}" hash)"
+assert_eq "jenkins prefix" "$(field "${jenkins_out}" prefix)" "maven-jenkins-Linux-v1-"
+assert_eq "jenkins key joins prefix and hash" "$(field "${jenkins_out}" key)" "maven-jenkins-Linux-v1-${jenkins_hash}"
+printf '%s
+' '<project>jenkins-3</project>' >"${key_root}/ezkey-jenkins/mod/pom.xml"
+jenkins_hash_pom="$(field "$(jenkins_key)" hash)"
+printf '%s
+' 'FROM maven-2' >"${key_root}/ezkey-jenkins/docker/Dockerfile.plugin-build"
+jenkins_hash_image="$(field "$(jenkins_key)" hash)"
+if [[ "${jenkins_hash_pom}" != "${jenkins_hash}" && "${jenkins_hash_image}" != "${jenkins_hash_pom}" ]]; then
+  echo "PASS: a jenkins POM or the pinned image moves the jenkins key"
+else
+  echo "FAIL: a jenkins POM or the pinned image did not move the jenkins key" >&2
+  failures=$((failures + 1))
+fi
+backend_after_jenkins="$(field "$(MAVEN_KEY_ROOT="${key_root}" RUNNER_OS=Linux bash "${SCRIPT}" key)" hash)"
+assert_eq "jenkins files do not move the backend key" "${backend_after_jenkins}" "${hash1}"
+
 printf '%s\n' '<project>core-2</project>' >"${key_root}/ezkey-core/pom.xml"
 hash_core="$(field "$(MAVEN_KEY_ROOT="${key_root}" RUNNER_OS=Linux bash "${SCRIPT}" key)" hash)"
 if [[ "${hash_core}" == "${hash1}" ]]; then
@@ -268,7 +300,7 @@ else
 fi
 assert_contains "dirty archive names the count" "${dirty_out}" "clean-archive count=1"
 
-# Workflow wiring. Two writer-guarded saves (runner and docker). No pull-request
+# Workflow wiring. Three writer-guarded saves (runner, docker, jenkins). No pull-request
 # docker-maven save. Readers have no cache: maven. ci-gate fails when cache_proof
 # is not off.
 ci_yml="${ROOT}/.github/workflows/ci.yml"
@@ -290,7 +322,7 @@ wiring="$(
     END { classify(); printf "%d %d %d\n", guarded + 0, docker + 0, other + 0 }
   ' "${ci_yml}"
 )"
-assert_eq "two writer-guarded saves and no pull-request docker save" "${wiring}" "2 0 0"
+assert_eq "three writer-guarded saves and no pull-request docker save" "${wiring}" "3 0 0"
 if grep -q 'key: docker-maven-' "${ci_yml}"; then
   echo "FAIL: ci.yml still restores or saves a docker-maven- key" >&2
   failures=$((failures + 1))
@@ -318,6 +350,10 @@ else
   echo "FAIL: jenkins does not wait for the Docker warms" >&2
   failures=$((failures + 1))
 fi
+assert_contains "jenkins freezes its own family key" "${jenkins_job}" "MAVEN_CACHE_FAMILY: jenkins"
+assert_contains "jenkins mounts the restored repository" "${jenkins_job}" "EZKEY_JENKINS_M2_REPO: /home/runner/maven-jenkins/repository"
+assert_contains "jenkins saves the path it restores" "${jenkins_job}" "path: /home/runner/maven-jenkins/repository"
+assert_contains "jenkins decides through the writer gate" "${jenkins_job}" "ci-maven-cache.sh writer-decision"
 if grep -q '!cancelled()' <<<"${connectors_job}" && grep -q '!cancelled()' <<<"${jenkins_job}" \
   && ! grep -q '^      always()' <<<"${connectors_job}" \
   && ! grep -q '^      always()' <<<"${jenkins_job}"; then

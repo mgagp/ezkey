@@ -4,12 +4,17 @@
 #
 # One writer per family: a successful job on trusted main, and only on an exact
 # miss. Readers restore the same key and the same path and never save.
-# The key is frozen before Maven runs. ezkey-jenkins is omitted: that lab uses
-# JDK 21 and its own container cache. scripts/lib/fixtures is omitted: those
+# The key is frozen before Maven runs. ezkey-jenkins POMs are omitted from the
+# backend and docker keys: that lab uses JDK 21 and has its own family.
+# scripts/lib/fixtures is omitted: those
 # POMs are cookie-name samples, not dependencies, and they are outside the
 # backend path filter, so hashing them would rotate the key with no save.
 # MAVEN_CACHE_FAMILY=docker is the image-build repository. Its key also covers
 # docker/Dockerfile, both connector Dockerfiles and the warm script.
+# MAVEN_CACHE_FAMILY=jenkins is the ezkey-jenkins plugin-test repository. Its key
+# covers every pom.xml (ezkey-jenkins included: the test builds the SDK through
+# the reactor), the lab settings, the standalone SDK POM, the pinned Maven image
+# and the test script (#1874).
 # Bump v1 to v2 in that family's prefix and in every restore that uses it when
 # the toolchain changes, a bad fill must be dropped, or the archive passes 1.2 GiB.
 #
@@ -25,7 +30,7 @@
 # Environment:
 #   MAVEN_REPO         local repository (default: $HOME/.m2/repository)
 #   MAVEN_KEY_ROOT     tree whose pom.xml files form the key (default: repo root)
-#   MAVEN_CACHE_FAMILY backend (default) or docker
+#   MAVEN_CACHE_FAMILY backend (default), docker or jenkins
 #   MAVEN_CACHE_SCOPE  evidence label (default: runner)
 #   RUNNER_OS          GitHub runner OS (Linux on ubuntu-24.04)
 #   ROLE               writer (default) or reader
@@ -43,6 +48,7 @@ FAMILY="${MAVEN_CACHE_FAMILY:-backend}"
 case "${FAMILY}" in
   backend) PREFIX="maven-backend-${OS_NAME}-v1-" ;;
   docker) PREFIX="maven-docker-${OS_NAME}-v1-" ;;
+  jenkins) PREFIX="maven-jenkins-${OS_NAME}-v1-" ;;
   *)
     echo "unknown MAVEN_CACHE_FAMILY ${FAMILY}" >&2
     exit 2
@@ -71,43 +77,55 @@ repo_bytes() {
 
 # Hash pom contents with repo-relative paths so the key does not depend on the
 # checkout directory. target/ is excluded so a local build cannot move the key.
-# Docker family files, in a fixed order, on top of the POM hash. A missing file
-# fails the key: the image build and the warm script must move together.
+# Docker and Jenkins family files, in a fixed order, on top of the POM hash. A
+# missing file fails the key: the build and the script that fills it move together.
 DOCKER_KEY_FILES=(
   docker/Dockerfile
   ezkey-connectors/ezkey-connector-mock/Dockerfile
   ezkey-connectors/ezkey-connector-smtp/Dockerfile
   scripts/ci-warm-docker-maven-repo.sh
 )
+JENKINS_KEY_FILES=(
+  ezkey-jenkins/maven-settings.xml
+  ezkey-jenkins/maven/ezkey-sdk-standalone.pom
+  ezkey-jenkins/docker/Dockerfile.plugin-build
+  ezkey-jenkins/scripts/ci-plugin-test.sh
+)
 
 freeze_hash() {
   local hash
+  local -a extras=() skip_jenkins=(-not -path '*/ezkey-jenkins/*')
+  case "${FAMILY}" in
+    docker) extras=("${DOCKER_KEY_FILES[@]}") ;;
+    jenkins)
+      extras=("${JENKINS_KEY_FILES[@]}")
+      skip_jenkins=()
+      ;;
+  esac
   hash="$(
     cd "${KEY_ROOT}"
     {
       find . -name pom.xml \
-        -not -path '*/ezkey-jenkins/*' \
+        ${skip_jenkins[@]+"${skip_jenkins[@]}"} \
         -not -path '*/scripts/lib/fixtures/*' \
         -not -path '*/target/*' \
         -not -path '*/.git/*' \
         -print0 |
         sort -z |
         xargs -0 -r sha256sum
-      if [[ "${FAMILY}" == "docker" ]]; then
-        for extra in "${DOCKER_KEY_FILES[@]}"; do
-          if [[ ! -f "${extra}" ]]; then
-            echo "docker cache key is missing ${extra}" >&2
-            exit 1
-          fi
-          sha256sum "${extra}"
-        done
-      fi
+      for extra in ${extras[@]+"${extras[@]}"}; do
+        if [[ ! -f "${extra}" ]]; then
+          echo "${FAMILY} cache key is missing ${extra}" >&2
+          exit 1
+        fi
+        sha256sum "${extra}"
+      done
     } |
       sha256sum |
       awk '{print $1}'
   )"
   if [[ -z "${hash}" ]]; then
-    echo "no pom.xml files under ${KEY_ROOT} (outside ezkey-jenkins)" >&2
+    echo "no pom.xml files under ${KEY_ROOT}" >&2
     exit 1
   fi
   printf '%s\n' "${hash}"

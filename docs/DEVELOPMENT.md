@@ -546,8 +546,8 @@ save. The next successful `main` backend run fills the exact key again.
 free space is below one measured runner-plus-Docker pair (about 1.1 GiB): do not add proof
 caches, and do not delete entries by hand. Superseded `setup-java-*-maven-*` and `docker-maven-*`
 entries are left to expire after 7 days unused, or to go first under GitHub's least-recently-used
-eviction. The Docker family adds one `maven-docker-` entry, and only on `main`. A pull request
-does not save it. When free space is below that archive, the main save still proceeds and GitHub
+eviction. The Docker and Jenkins families each add one entry (`maven-docker-`, `maven-jenkins-`),
+and only on `main`. A pull request does not save them. When free space is below that archive, the main save still proceeds and GitHub
 evicts the least recently used entries rather than refusing the save. Gradle's share of the budget
 is out of scope. `maven-dependency-submission.yml` keeps
 its own small setup-java key and is not a fallback for this repository.
@@ -590,6 +590,13 @@ resolutions do not share the runner egress and Central does not answer the secon
 Old `docker-maven-*` keys are not restored; they age out after 7 days unused or go first when a
 main save needs the room. The path is `/home/runner/maven-docker/repository` for every restore
 and for the save. The runner family stays on `/home/runner/.m2/repository`.
+
+**One writer for the Jenkins family (#1874).** The key is
+`maven-jenkins-<os>-v1-<hash of every pom.xml, ezkey-jenkins included, the lab maven-settings.xml, the standalone SDK POM, Dockerfile.plugin-build and ci-plugin-test.sh>`.
+The `ezkey-jenkins` job restores it at `/home/runner/maven-jenkins/repository`, mounts that
+directory as the container's `/root/.m2/repository` (`EZKEY_JENKINS_M2_REPO`), and is its own
+writer: after green tests on trusted `main` and an exact miss, it saves the same key. Pull
+requests restore only. Locally, `ci-plugin-test.sh` keeps the named volume `ezkey-jenkins-m2`.
 
 `scripts/ci-warm-docker-maven-repo.sh` runs in the Dockerfile's Maven image, without `-ntp`. It
 resolves the `-pl` list from `docker/Dockerfile` (the go-offline and package lists must agree)
