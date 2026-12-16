@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import jakarta.validation.constraints.NotNull;
 import org.ezkey.enrollment.domain.DevicePrivateKeyStorageTier;
+import org.ezkey.util.LogSanitizer;
 
 /**
  * Request DTO for enrollment verification completion in auth API.
@@ -108,8 +109,9 @@ public record EnrollmentVerifyRequestDto(
         + ", devicePublicKey='"
         + devicePublicKey
         + '\''
-        + ", deviceKeyAlgorithm="
-        + deviceKeyAlgorithm
+        + ", deviceKeyAlgorithm='"
+        + LogSanitizer.sanitizeForLog(deviceKeyAlgorithm)
+        + '\''
         + ", enrollmentProofTokenSigned="
         + (enrollmentProofTokenSigned != null ? "[PROTECTED]" : "null")
         + ", devicePrivateKeyStorageTier="

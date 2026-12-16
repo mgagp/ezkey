@@ -387,7 +387,7 @@
             <p><strong>Bind.</strong> L'application se présente avec un <code>enrollmentProofToken</code> — un jeton opaque fourni hors bande par l'équipe d'administration lors de la création du compte. Ce jeton est anti-énumération : impossible de deviner l'existence d'une inscription en essayant des valeurs arbitraires.</p>
             <p>Le back-end répond en fournissant sa clé publique d'intégration et une signature de la réponse. L'application vérifie cette signature <strong>avant d'aller plus loin</strong>. C'est la première protection contre un intermédiaire malveillant : si une réponse injestée est forgée, la vérification de la signature échoue et le flux s'arrête là.</p>
             <p><strong>Verify.</strong> L'application génère une paire de clés EC P-256 directement dans l'Android Keystore. Elle construit ensuite une charge signée canonique :</p>
-            <pre><code>enrollmentProofToken|enrollmentId|challengeResponse|devicePublicKey</code></pre>
+            <pre><code>enrollmentProofToken|enrollmentId|challengeResponse|devicePublicKey|deviceKeyAlgorithm</code></pre>
             <p>Elle signe cette chaîne avec sa clé privée et envoie la signature au back-end avec la clé publique correspondante. Ce qui est signé ici, ce n'est pas juste un challenge : c'est <strong>l'intégralité du contexte de l'inscription</strong>. La normalisation est stricte — séparateur <code>|</code>, encodage UTF-8, aucune ambiguïté sur ce que couvre la signature.</p>
             <p>Ce niveau de précision n'est pas de la rigueur pour la rigueur : c'est ce qui rend la preuve vérifiable et non réinterprétable. Le back-end vérifie et contre-signe à son tour. L'application valide cette dernière signature avant de considérer l'inscription comme complète. À ce stade, les deux parties ont prouvé leur identité cryptographique dans les deux sens.</p>
             <p>Schématiquement, le flux d'inscription ressemble à ceci :</p>
@@ -411,7 +411,7 @@
                 <div class="sig-row">
                     <span class="sig-actor">App</span>
                     <span class="sig-arrow">→</span>
-                    <span class="sig-desc"><code>verify</code> · clé publique + <em class="sig-tag">contexte signé ECDSA</em> · <code>enrollmentProofToken|enrollmentId|challenge|devicePublicKey</code></span>
+                    <span class="sig-desc"><code>verify</code> · clé publique + <em class="sig-tag">contexte signé ECDSA</em> · <code>enrollmentProofToken|enrollmentId|challenge|devicePublicKey|deviceKeyAlgorithm</code></span>
                     <span class="sig-actor">Back-end</span>
                 </div>
                 <div class="sig-row">

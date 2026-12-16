@@ -167,7 +167,7 @@ public class EnrollmentVerifyService {
     validateUniqueness(lockedEnrollment);
 
     // Step 7: Mark as verified and activate
-    markAsVerified(lockedEnrollment, request);
+    markAsVerified(lockedEnrollment, request, algorithm);
 
     // Step 8: Build and return response
     return buildVerifyResponse(lockedEnrollment);
@@ -511,16 +511,17 @@ public class EnrollmentVerifyService {
    *
    * @param enrollment the enrollment to mark as verified
    * @param request the verify request containing device public key
+   * @param algorithm the device key algorithm validated and signed at verify (same value)
    */
-  private void markAsVerified(Enrollment enrollment, EnrollmentVerifyRequest request) {
+  private void markAsVerified(
+      Enrollment enrollment, EnrollmentVerifyRequest request, DeviceKeyAlgorithm algorithm) {
     logger.info("Step 7: Marking enrollment as VERIFIED - ID: {}", enrollment.getEnrollmentId());
 
     enrollment.setStatus(EnrollmentStatus.VERIFIED);
     enrollment.setActive(true);
     enrollment.setVerifiedAt(OffsetDateTime.now());
     enrollment.setDevicePublicKey(request.getDevicePublicKey());
-    enrollment.setDeviceKeyAlgorithm(
-        DeviceKeyAlgorithm.fromWire(request.getDeviceKeyAlgorithm()).orElseThrow());
+    enrollment.setDeviceKeyAlgorithm(algorithm);
 
     // Calculate and store SHA-256 hash of device public key for uniqueness
     // validation
