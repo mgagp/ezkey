@@ -327,6 +327,16 @@ jobs:
             > "${RUNNER_TEMP}/images-meta/admin-ui.cdx.json"
           test -s "${RUNNER_TEMP}/images-meta/admin-ui.cdx.json"
 
+      # No demo artifact is published (#1853): build the production SPA before any login, and fail the
+      # release if demo-only strings are bundled. The image build below reuses these layers.
+      - name: Check the Admin UI build carries no demo code
+        run: |
+          set -euo pipefail
+          docker buildx build --target builder -f ezkey-admin-ui/docker/Dockerfile \
+            --build-arg BUILD_MODE=production --build-arg "VITE_GIT_SHA=$(git rev-parse --short=7 HEAD)" \
+            --provenance=false --sbom=false -o "type=local,dest=${RUNNER_TEMP}/ui-build" ezkey-admin-ui
+          bash ezkey-admin-ui/scripts/assert-no-demo-in-build.sh "${RUNNER_TEMP}/ui-build/app/dist"
+
       - name: Log in to GHCR
         env:
           GH_TOKEN: ${{ github.token }}
