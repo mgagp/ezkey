@@ -646,7 +646,9 @@ checkout of every job that pulls an image (`backend`, `maven-docker-cache`, `ha-
 `ezkey-pam`, `lightsail`, `dart-sdk`, `ezkey-jenkins`, `connectors`). Why (#1874): anonymous
 pulls from the shared runner IPs got `toomanyrequests` and `unauthorized` from Docker Hub on
 2026-12-16 and turned those jobs red on `main` and on pull requests. No Docker Hub account or
-secret is involved. Fail-open: the daemon falls back to Docker Hub for an image the mirror lacks.
+secret is involved. Fail-open: the daemon falls back to Docker Hub for an image the mirror lacks,
+and a failed daemon change is rolled back. Digest pins are verified by the daemon; a tag-only
+reference can be served stale by the mirror.
 
 `scripts/ci-warm-docker-maven-repo.sh` runs in the Dockerfile's Maven image, without `-ntp`. It
 resolves the `-pl` list from `docker/Dockerfile` (the go-offline and package lists must agree)
