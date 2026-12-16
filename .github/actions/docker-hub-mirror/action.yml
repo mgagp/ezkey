@@ -1,22 +1,35 @@
-# Pull Docker Hub images through Google's public mirror (#1874).
+# Make Docker Hub pulls work on the runners (#1874).
 #
-# Anonymous pulls from the shared GitHub runner IPs hit Docker Hub's rate limit and its
-# "too many failed login attempts" throttle (toomanyrequests / unauthorized), which turned
-# dart-sdk, ha-smoke, lightsail, backend and the Docker warms red on main and on PRs. The
-# repository has no Docker Hub login and needs none: mirror.gcr.io answered 200 without
-# credentials for every image those jobs pull, digest pins included (checked 2026-12-16).
+# Root cause, shown on 2026-12-16 by a diagnostic run on this branch: the hosted runner carries
+# Docker Hub credentials for https://index.docker.io/v1/ in ~/.docker/config.json that this
+# repository did not put there (it has no docker login). Docker Hub rejects them ("unauthorized:
+# incorrect username or password", then "toomanyrequests: too many failed login attempts for
+# username"), and the daemon also sends them to a mirror, which answers "authentication failed".
+# That turned dart-sdk, ha-smoke, lightsail, backend and the Docker warms red on main and on PRs.
+# After `docker logout` the same digest-pinned pull succeeded.
 #
-# Fail-open on purpose: the daemon falls back to Docker Hub for an image the mirror does not
-# have, and a failed change is rolled back to the original daemon.json, so a mirror gap costs
-# the old behaviour and never blocks a job. Residual risk: for a tag-only reference (no
-# @sha256 pin) the mirror is a cache and can serve an older tag than Docker Hub; digest pins
-# are verified by the daemon. Reads no secret and writes no cache.
+# Two steps, in this order:
+# 1. Drop those credentials, so pulls are anonymous. Local to the ephemeral runner; nothing
+#    else uses them. Fail-open: a logout that fails only warns.
+# 2. Pull Docker Hub images through mirror.gcr.io, which serves them without credentials, to cut
+#    the anonymous Docker Hub requests from the shared runner IPs. The daemon falls back to
+#    Docker Hub for an image the mirror lacks, and a failed daemon change is rolled back.
+#    Residual risk: for a tag-only reference (no @sha256 pin) the mirror is a cache and can
+#    serve an older tag than Docker Hub; digest pins are verified by the daemon.
+#
+# Reads no secret and writes no cache.
 name: Docker Hub mirror
-description: Point the runner's Docker daemon at mirror.gcr.io before any pull.
+description: Drop the runner's stale Docker Hub login and point the Docker daemon at mirror.gcr.io.
 
 runs:
   using: composite
   steps:
+    - name: Drop the runner's stale Docker Hub credentials
+      shell: bash
+      run: |
+        docker logout || echo "::warning::docker logout failed; pulls keep the runner's credentials"
+        exit 0
+
     - name: Use mirror.gcr.io for Docker Hub pulls
       shell: bash
       run: |
