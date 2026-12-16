@@ -13,7 +13,13 @@ buildscript {
         kotlinVersion = "2.2.0"
     }
     repositories {
-        google()
+        // Google only for what it hosts (#1874).
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
         mavenCentral()
     }
     dependencies {

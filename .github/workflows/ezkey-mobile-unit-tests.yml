@@ -125,7 +125,14 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-          cache: 'gradle'
+
+      # Gradle User Home cache (#1874): one writer. The basic provider saves only on the default
+      # branch (cache-read-only defaults to true elsewhere), so pull requests read and never write.
+      # basic has no cleanup and no restore keys: a changed key starts from an empty cache.
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
 
       - name: Confirm JDK 17 on PATH
         run: |
@@ -244,7 +251,14 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-          cache: 'gradle'
+
+      # Gradle User Home cache (#1874): one writer. The basic provider saves only on the default
+      # branch (cache-read-only defaults to true elsewhere), so pull requests read and never write.
+      # basic has no cleanup and no restore keys: a changed key starts from an empty cache.
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
 
       - name: Confirm JDK 17 on PATH
         run: |

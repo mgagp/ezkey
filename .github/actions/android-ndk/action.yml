@@ -5,8 +5,9 @@
 # "Error reading Zip content" often enough to cost manual re-runs.
 #
 # Run after android-actions/setup-android (needs ANDROID_HOME and sdkmanager on PATH).
-# The cache is saved right after a successful install, so a later failure in the job still
-# leaves it warm. Caches saved on main are readable by every PR; a PR's own save stays in it.
+# One writer (#1874): only a run on refs/heads/main saves, right after a successful install, so
+# a later failure in the job still leaves it warm. Every PR reads and never writes. When the
+# runner image already has the pinned NDK, nothing is restored, installed or saved.
 name: Android NDK (cached)
 description: Restore or install the NDK version pinned in ezkey_mobile/android/build.gradle.
 
@@ -29,16 +30,23 @@ runs:
         fi
         echo "version=$version" >> "$GITHUB_OUTPUT"
         echo "dir=$sdk/ndk/$version" >> "$GITHUB_OUTPUT"
+        if grep -q "^Pkg.Revision *= *${version}$" "$sdk/ndk/$version/source.properties" 2>/dev/null; then
+          echo "NDK ${version} is already on the runner image; no restore, install or save"
+          echo "preinstalled=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "preinstalled=false" >> "$GITHUB_OUTPUT"
+        fi
 
     - name: Restore NDK cache
       id: restore
+      if: steps.ndk.outputs.preinstalled != 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: ${{ steps.ndk.outputs.dir }}
         key: ${{ runner.os }}-android-ndk-${{ steps.ndk.outputs.version }}
 
     - name: Install NDK with retry
-      if: steps.restore.outputs.cache-hit != 'true'
+      if: steps.ndk.outputs.preinstalled != 'true' && steps.restore.outputs.cache-hit != 'true'
       shell: bash
       env:
         NDK_VERSION: ${{ steps.ndk.outputs.version }}
@@ -65,7 +73,10 @@ runs:
         exit 1
 
     - name: Save NDK cache
-      if: steps.restore.outputs.cache-hit != 'true'
+      if: >-
+        steps.ndk.outputs.preinstalled != 'true'
+        && steps.restore.outputs.cache-hit != 'true'
+        && github.ref == 'refs/heads/main'
       # A parallel job may have saved the same key first; that is not a failure.
       continue-on-error: true
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
