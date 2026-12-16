@@ -17,6 +17,7 @@ This document is the canonical source for the vocabulary used across the product
 | **Boundary** | Any interface where a translation happens: module to module, module to API, API to external system. |
 | **Architecture decision** | A recorded decision explaining rationale, alternatives, and consequences. |
 | **Lifecycle model** | Description of entities and their state transitions over time. |
+| **Decision frame** | The section of a backlog idea or tracer-bullet brief that lets an agent decide on its own: owner locks, accepted risks, delegated decisions (each with the compass rule that settles it), stop conditions and deferred opportunities. Canonical definition: [methodology § Autonomy within a frame](methodology/README.md#autonomy-within-a-frame). |
 | **Spec-test traceability** | Matrix that links a feature or workflow to its specification artifacts and verifying tests. |
 
 ## Document Naming Conventions

@@ -3,7 +3,7 @@
 ## Metadata
 
 - **ID:** `I-2026-12-16-qr-sign-in-fluid-path`
-- **Status:** `captured`
+- **Status:** `triaged` (value, scope and tags clarified; the decision frame is set)
 - **Priority:** `P2` (a potential adopter's signal, not a blocker; agent decision, see § Delegated
   decisions)
 - **Created at:** `2026-12-16`
@@ -72,7 +72,8 @@ this is the "real-time proxy" residual already named by ADR-0021.
 **Why the fluid path does not widen it.** A browser sends a cookie only to the site that set it. In
 QRLjacking the attempt is created by the attacker's browser, which does not hold the victim's
 "known browser" cookie. A relayed QR therefore always lands on the explicit path (Approve and Deny),
-never on auto-accept. The pattern is borrowed from the mobile pinning design
+never on auto-accept. That argument rests on the cookie properties fixed in § Delegated decisions
+(host-only, `Secure`, `SameSite`, bound to the username). The pattern is borrowed from the mobile pinning design
 ([`mobile-certificate-pinning-design-pack.md`](../../mobile-certificate-pinning-design-pack.md)):
 remember what was observed at first contact, require it afterwards, and on a mismatch fall back to
 an explicit path instead of failing blindly. Here the pinned thing is the login context, not a
@@ -130,7 +131,7 @@ The implementing agent decides these with the compass and names each one in the 
 |--------|------------|
 | QR content: a high-entropy random selector, its encoding, how the app finds the enrollment for that integration; inside the device-signed data like the code | §15, ADR-0021 |
 | QR lifetime: the attempt's existing TTL, no new timer | §14 |
-| Known browser: an httpOnly cookie of the integrating site, with a helper in the TypeScript SDK | §7, §4 (the integration's trust boundary) |
+| Known browser: a cookie of the integrating site, with a helper in the TypeScript SDK. Its properties are fixed, not delegated: `HttpOnly`, `Secure`, host-only (no `Domain`), `SameSite=Lax` or `Strict`, and bound server-side to the username it was set for | §7, §4 (the integration's trust boundary), §12 |
 | Mobile scan step, copy, and the integration name shown on the card | 3-second rule, [`operator-alignment-guide.md`](../../operator-alignment-guide.md) |
 | Admin UI setting: Tenant Admin, on the integration record | Global vs Tenant split (`AGENTS.md`) |
 | `bruno/`, generated specs, SDKs, canonical docs (`ENDPOINT.md`, `AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`, mobile state machine) | Contract rules in `AGENTS.md` |
