@@ -13,10 +13,11 @@ void main() {
       expect(code.authUrl, 'https://auth.example.org');
     });
 
-    test('JSON with proof token and no authUrl', () {
-      final code = EnrollmentCode.parse('{"enrollmentProofToken": "t"}');
-      expect(code.enrollmentProofToken, 't');
-      expect(code.authUrl, isNull);
+    test('JSON with proof token and no authUrl is refused (#1300)', () {
+      expect(
+        () => EnrollmentCode.parse('{"enrollmentProofToken": "t"}'),
+        throwsA(isA<EzkeyValidationException>()),
+      );
     });
 
     test('legacy id|token format is rejected', () {

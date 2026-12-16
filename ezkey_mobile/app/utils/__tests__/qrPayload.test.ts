@@ -11,12 +11,25 @@ describe('parseQrPayload', () => {
 
   it('parses a proof token and ignores a leftover enrollmentId', () => {
     const result = parseQrPayload(
-      JSON.stringify({enrollmentId: '123', enrollmentProofToken: 'token-abc'}),
+      JSON.stringify({
+        enrollmentId: '123',
+        enrollmentProofToken: 'token-abc',
+        authUrl: 'https://ezkey.example.com',
+      }),
     );
     expect(result).toEqual({
       enrollmentProofToken: 'token-abc',
-      authUrl: undefined,
+      authUrl: 'https://ezkey.example.com',
     });
+  });
+
+  it('refuses an invitation without authUrl (#1300)', () => {
+    expect(() => parseQrPayload(JSON.stringify({enrollmentProofToken: 'token-abc'}))).toThrow(
+      'Missing Auth API URL in QR payload.',
+    );
+    expect(() =>
+      parseQrPayload(JSON.stringify({enrollmentProofToken: 'token-abc', authUrl: ''})),
+    ).toThrow('Missing Auth API URL in QR payload.');
   });
 
   it('parses JSON with a valid HTTPS authUrl', () => {

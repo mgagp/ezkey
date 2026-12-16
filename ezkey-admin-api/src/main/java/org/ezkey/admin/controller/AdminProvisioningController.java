@@ -1178,8 +1178,8 @@ public class AdminProvisioningController {
    * Generates a QR code for administrator onboarding.
    *
    * <p>This endpoint generates a PNG QR code image containing enrollment credentials
-   * (enrollmentProofToken, optional authUrl) that can be scanned by the mobile application for
-   * passwordless enrollment binding.
+   * (enrollmentProofToken, authUrl) that can be scanned by the mobile application for passwordless
+   * enrollment binding.
    *
    * <p><b>Authorization:</b>
    *
@@ -1247,7 +1247,7 @@ public class AdminProvisioningController {
             "Invalid Request");
       }
 
-      // Compose JSON payload with optional authUrl
+      // Compose JSON payload (proof token and authUrl)
       String qrContent = qrCodePayloadService.composePayload(result.enrollmentProofToken());
 
       // Generate QR code (300x300 pixels)

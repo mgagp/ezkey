@@ -20,15 +20,16 @@ import {validateAuthUrl} from './urlValidation';
  */
 export type QrPayload = {
   enrollmentProofToken: string;
-  /** Validated and normalized Auth API base URL when present in the QR code. */
-  authUrl?: string;
+  /** Validated and normalized Auth API base URL carried by the QR code (required, #1300). */
+  authUrl: string;
 };
 
 /**
  * Parses the enrollment QR payload which may be JSON or a pipe-delimited fallback.
  *
- * The JSON format is the primary format and may include an `authUrl` field pointing to the Ezkey Auth API
- * host for this enrollment. When present the URL is validated (HTTPS enforced, dev loopback tolerated).
+ * The JSON format is the primary format and requires an `authUrl` field pointing to the Ezkey Auth API
+ * host for this enrollment (#1300). The URL is validated (HTTPS enforced, dev loopback tolerated). There
+ * is no fallback host: an invitation without `authUrl` cannot say which server to call, so it is refused.
  *
  * A leftover `enrollmentId` key is ignored. The enrollment id is returned by bind, not carried in the
  * invitation (ADR-0019). A `proofToken|authUrl` paste is normalized by the enrollment wizard before parse.
@@ -37,8 +38,8 @@ export type QrPayload = {
  * without introducing alternate parsing paths that could weaken enrollment verification.
  *
  * @param value Raw QR code payload string.
- * @return Structured enrollment payload including the optional validated `authUrl`.
- * @throws Error when the payload is empty, contains an invalid Auth API URL, or matches no supported format.
+ * @return Structured enrollment payload including the validated `authUrl`.
+ * @throws Error when the payload is empty, lacks an Auth API URL, contains an invalid one, or matches no supported format.
  * @since 2025
  */
 export const parseQrPayload = (value: string): QrPayload => {
@@ -58,11 +59,15 @@ export const parseQrPayload = (value: string): QrPayload => {
   if (!parsed?.enrollmentProofToken) {
     throw new Error('Unsupported QR format');
   }
-  if (parsed.authUrl !== undefined && validateAuthUrl(parsed.authUrl) == null) {
+  if (parsed.authUrl === undefined || parsed.authUrl === null || parsed.authUrl === '') {
+    throw new Error('Missing Auth API URL in QR payload.');
+  }
+  const authUrl = validateAuthUrl(parsed.authUrl);
+  if (authUrl == null) {
     throw new Error('Invalid Auth API URL in QR payload.');
   }
   return {
     enrollmentProofToken: String(parsed.enrollmentProofToken),
-    authUrl: validateAuthUrl(parsed.authUrl),
+    authUrl,
   };
 };

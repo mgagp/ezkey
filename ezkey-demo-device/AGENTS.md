@@ -69,8 +69,8 @@ When an Admin UI enrollment QR includes `authUrl`, the demo device routes **bind
 | Entry path | Auth API base used | Persisted `enrollmentUrl` |
 |------------|-------------------|---------------------------|
 | QR with valid `authUrl` | QR URL | QR URL |
-| QR without `authUrl` (pipe format) | `ezkey.auth.api.url` | null |
-| Manual ID + token only | `ezkey.auth.api.url` | null |
+| QR without `authUrl` | refused by the QR import (#1300) | none |
+| Manual token entry (no QR) | `ezkey.auth.api.url` | null |
 | Later ops (verify, auth) | stored `enrollmentUrl` or config default | unchanged |
 
 - Client: `enrollment-qr-import.js` populates hidden form field `authApiBaseUrl`.

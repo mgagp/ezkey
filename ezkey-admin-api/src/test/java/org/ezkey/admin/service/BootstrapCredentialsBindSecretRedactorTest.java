@@ -77,8 +77,7 @@ class BootstrapCredentialsBindSecretRedactorTest {
     mfaProperties.getBootstrap().setCredentialsOutputMode(BootstrapCredentialsOutputMode.FULL);
 
     exporter =
-        new BootstrapCredentialsFileExporter(
-            exportProperties, new QrCodeProperties(), mfaProperties);
+        new BootstrapCredentialsFileExporter(exportProperties, qrProperties(), mfaProperties);
     redactor =
         new BootstrapCredentialsBindSecretRedactor(
             exportProperties, initialGlobalAdminProperties, adminRepository, exporter);
@@ -208,5 +207,12 @@ class BootstrapCredentialsBindSecretRedactorTest {
     enrollment.setStatus(status);
     enrollment.setEnrollmentChallenge(112233);
     return enrollment;
+  }
+
+  /** The Auth API address every invitation carries (#1300). */
+  private static QrCodeProperties qrProperties() {
+    QrCodeProperties properties = new QrCodeProperties();
+    properties.setAuthBaseUrl("https://auth.test.example");
+    return properties;
   }
 }

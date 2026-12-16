@@ -35,8 +35,8 @@ import org.springframework.stereotype.Service;
  * {"enrollmentProofToken":"abc...","authUrl":"https://..."}
  * </pre>
  *
- * <p>The {@code authUrl} field is included only when {@code ezkey.qr.auth-base-url} is configured.
- * Payload composition is handled by {@link QrCodePayloadService}.
+ * <p>The {@code authUrl} field is always included ({@code ezkey.qr.auth-base-url} is required,
+ * #1300). Payload composition is handled by {@link QrCodePayloadService}.
  *
  * @author Ezkey contributors
  * @since 2025

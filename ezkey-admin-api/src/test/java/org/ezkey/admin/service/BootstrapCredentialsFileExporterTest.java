@@ -60,8 +60,7 @@ class BootstrapCredentialsFileExporterTest {
     mfaProperties.getBootstrap().setCredentialsOutputMode(BootstrapCredentialsOutputMode.FULL);
 
     BootstrapCredentialsFileExporter exporter =
-        new BootstrapCredentialsFileExporter(
-            exportProperties, new QrCodeProperties(), mfaProperties);
+        new BootstrapCredentialsFileExporter(exportProperties, qrProperties(), mfaProperties);
 
     Enrollment enrollment = new Enrollment();
     enrollment.setEnrollmentId(7);
@@ -97,8 +96,7 @@ class BootstrapCredentialsFileExporterTest {
     mfaProperties.getBootstrap().setCredentialsOutputMode(BootstrapCredentialsOutputMode.FULL);
 
     BootstrapCredentialsFileExporter exporter =
-        new BootstrapCredentialsFileExporter(
-            exportProperties, new QrCodeProperties(), mfaProperties);
+        new BootstrapCredentialsFileExporter(exportProperties, qrProperties(), mfaProperties);
 
     Enrollment enrollment = new Enrollment();
     enrollment.setEnrollmentId(7);
@@ -126,8 +124,7 @@ class BootstrapCredentialsFileExporterTest {
         .setCredentialsOutputMode(BootstrapCredentialsOutputMode.RECOVERY_PRIMARY);
 
     BootstrapCredentialsFileExporter exporter =
-        new BootstrapCredentialsFileExporter(
-            exportProperties, new QrCodeProperties(), mfaProperties);
+        new BootstrapCredentialsFileExporter(exportProperties, qrProperties(), mfaProperties);
 
     Enrollment enrollment = new Enrollment();
     enrollment.setEnrollmentId(3);
@@ -162,8 +159,7 @@ class BootstrapCredentialsFileExporterTest {
     mfaProperties.getBootstrap().setCredentialsOutputMode(BootstrapCredentialsOutputMode.FULL);
 
     BootstrapCredentialsFileExporter exporter =
-        new BootstrapCredentialsFileExporter(
-            exportProperties, new QrCodeProperties(), mfaProperties);
+        new BootstrapCredentialsFileExporter(exportProperties, qrProperties(), mfaProperties);
 
     Enrollment enrollment = new Enrollment();
     enrollment.setEnrollmentId(7);
@@ -198,8 +194,7 @@ class BootstrapCredentialsFileExporterTest {
         .getBootstrap()
         .setCredentialsOutputMode(BootstrapCredentialsOutputMode.RECOVERY_PRIMARY);
     BootstrapCredentialsFileExporter exporter =
-        new BootstrapCredentialsFileExporter(
-            exportProperties, new QrCodeProperties(), mfaProperties);
+        new BootstrapCredentialsFileExporter(exportProperties, qrProperties(), mfaProperties);
 
     Enrollment enrollment = new Enrollment();
     enrollment.setEnrollmentId(7);
@@ -236,8 +231,7 @@ class BootstrapCredentialsFileExporterTest {
         .getBootstrap()
         .setCredentialsOutputMode(BootstrapCredentialsOutputMode.RECOVERY_PRIMARY);
     BootstrapCredentialsFileExporter exporter =
-        new BootstrapCredentialsFileExporter(
-            exportProperties, new QrCodeProperties(), mfaProperties);
+        new BootstrapCredentialsFileExporter(exportProperties, qrProperties(), mfaProperties);
     exporter.setPosixCreateSupportedForTests(false);
 
     Enrollment enrollment = new Enrollment();
@@ -267,7 +261,7 @@ class BootstrapCredentialsFileExporterTest {
     exportProperties.setAllowNonPosixPermissions(true);
     BootstrapCredentialsFileExporter exporter =
         new BootstrapCredentialsFileExporter(
-            exportProperties, new QrCodeProperties(), new AdminMfaProperties());
+            exportProperties, qrProperties(), new AdminMfaProperties());
 
     Logger exporterLogger =
         (Logger) LoggerFactory.getLogger(BootstrapCredentialsFileExporter.class);
@@ -304,8 +298,7 @@ class BootstrapCredentialsFileExporterTest {
         .getBootstrap()
         .setCredentialsOutputMode(BootstrapCredentialsOutputMode.RECOVERY_PRIMARY);
     BootstrapCredentialsFileExporter exporter =
-        new BootstrapCredentialsFileExporter(
-            exportProperties, new QrCodeProperties(), mfaProperties);
+        new BootstrapCredentialsFileExporter(exportProperties, qrProperties(), mfaProperties);
     exporter.setPosixCreateSupportedForTests(false);
 
     Logger exporterLogger =
@@ -349,8 +342,7 @@ class BootstrapCredentialsFileExporterTest {
         .getBootstrap()
         .setCredentialsOutputMode(BootstrapCredentialsOutputMode.RECOVERY_PRIMARY);
     BootstrapCredentialsFileExporter exporter =
-        new BootstrapCredentialsFileExporter(
-            exportProperties, new QrCodeProperties(), mfaProperties);
+        new BootstrapCredentialsFileExporter(exportProperties, qrProperties(), mfaProperties);
     exporter.setPosixCreateSupportedForTests(false);
 
     Logger exporterLogger =
@@ -398,8 +390,7 @@ class BootstrapCredentialsFileExporterTest {
     AdminMfaProperties mfaProperties = new AdminMfaProperties();
     mfaProperties.getBootstrap().setCredentialsOutputMode(BootstrapCredentialsOutputMode.FULL);
     BootstrapCredentialsFileExporter exporter =
-        new BootstrapCredentialsFileExporter(
-            exportProperties, new QrCodeProperties(), mfaProperties);
+        new BootstrapCredentialsFileExporter(exportProperties, qrProperties(), mfaProperties);
     exporter.replaceAtomicWriterForTests((path, json) -> {
       throw new IllegalArgumentException("jackson-like unchecked (test seam)");
     });
@@ -498,8 +489,7 @@ class BootstrapCredentialsFileExporterTest {
     allowNonPosixForPortableContentTests(exportProperties);
     AdminMfaProperties mfaProperties = new AdminMfaProperties();
     mfaProperties.getBootstrap().setCredentialsOutputMode(BootstrapCredentialsOutputMode.FULL);
-    return new BootstrapCredentialsFileExporter(
-        exportProperties, new QrCodeProperties(), mfaProperties);
+    return new BootstrapCredentialsFileExporter(exportProperties, qrProperties(), mfaProperties);
   }
 
   /**
@@ -549,8 +539,7 @@ class BootstrapCredentialsFileExporterTest {
     AdminMfaProperties mfaProperties = new AdminMfaProperties();
     mfaProperties.getBootstrap().setCredentialsOutputMode(BootstrapCredentialsOutputMode.FULL);
     BootstrapCredentialsFileExporter exporter =
-        new BootstrapCredentialsFileExporter(
-            exportProperties, new QrCodeProperties(), mfaProperties);
+        new BootstrapCredentialsFileExporter(exportProperties, qrProperties(), mfaProperties);
 
     Logger exporterLogger =
         (Logger) LoggerFactory.getLogger(BootstrapCredentialsFileExporter.class);
@@ -594,7 +583,7 @@ class BootstrapCredentialsFileExporterTest {
     exportProperties.setPath(file.toString());
     BootstrapCredentialsFileExporter exporter =
         new BootstrapCredentialsFileExporter(
-            exportProperties, new QrCodeProperties(), new AdminMfaProperties());
+            exportProperties, qrProperties(), new AdminMfaProperties());
 
     Logger exporterLogger =
         (Logger) LoggerFactory.getLogger(BootstrapCredentialsFileExporter.class);
@@ -615,5 +604,12 @@ class BootstrapCredentialsFileExporterTest {
       exporterLogger.detachAppender(appender);
       exporterLogger.setLevel(previous);
     }
+  }
+
+  /** The Auth API address every invitation carries (#1300). */
+  private static QrCodeProperties qrProperties() {
+    QrCodeProperties properties = new QrCodeProperties();
+    properties.setAuthBaseUrl("https://auth.test.example");
+    return properties;
   }
 }

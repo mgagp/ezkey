@@ -465,7 +465,7 @@ When `true`, Admin API emits a startup WARN in addition to the write-time WARN.
 | `ezkey.organization.name` | `EZKEY_ORGANIZATION_NAME` | `Ezkey System` |
 | `ezkey.organization.description` | `EZKEY_ORGANIZATION_DESCRIPTION` | `Ezkey MFA instance for your organization` |
 | `ezkey.organization.about-url` | `EZKEY_ORGANIZATION_ABOUT_URL` | *(empty)* |
-| `ezkey.qr.auth-base-url` | `EZKEY_QR_AUTH_BASE_URL` | *(empty)* |
+| `ezkey.qr.auth-base-url` | `EZKEY_QR_AUTH_BASE_URL` | *(none, **required**; compose default `http://localhost:8080`)* |
 | `ezkey.audit.integrity.instance-id` | `EZKEY_INSTANCE_ID` | `admin-api` |
 | `ezkey.trusted-proxies.cidrs` | `EZKEY_TRUSTED_PROXIES_CIDRS` | *(see compose; comma-separated CIDRs)* |
 | `ezkey.trusted-proxies.required` | `EZKEY_TRUSTED_PROXIES_REQUIRED` | `false` (direct ports); `true` on Lightsail / `--with-proxy` |

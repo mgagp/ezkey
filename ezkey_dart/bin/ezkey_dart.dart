@@ -107,7 +107,7 @@ class _EnrollCommand extends _BaseCommand {
       ..addOption(
         'code',
         help:
-            'QR JSON: {"enrollmentProofToken", optional "authUrl"}. '
+            'QR JSON: {"enrollmentProofToken", "authUrl"}. '
             'A leftover enrollmentId is ignored.',
       )
       ..addOption(

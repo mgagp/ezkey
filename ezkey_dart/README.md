@@ -98,8 +98,9 @@ Invitation contract (ADR-0019). The QR or pasted code is JSON only:
 ```
 
 - `enrollmentProofToken` is required. A leftover `enrollmentId` key is ignored and is not sent to the server.
-- `authUrl` may be omitted from the code. This SDK has no built-in default host: pass
-  `authApiBaseUrlOverride` to `bindEnrollment` when the code has no `authUrl`.
+- `authUrl` is required in the code (#1300): a code without it is refused at parse. This SDK has no
+  built-in default host. `authApiBaseUrlOverride` on `bindEnrollment` stays available when the
+  calling app wants to pin the server itself.
 - `POST /api/v1/enrollments/bind` sends only `{ "enrollmentProofToken" }`. Store `enrollmentId`
   from that response. Verify, pending, respond, the local id (`<authApiBaseUrl>#<enrollmentId>`),
   and the device-key alias all use that returned id.
@@ -485,7 +486,7 @@ $D run bin/ezkey_dart.dart forget --enrollment 7
 
 `check --decide` accepts `ask` | `approve` | `deny` | `none`, and `--challenge N` supplies the
 code. Exit codes: `0` ok, `1` error / FAILED / no longer active, `2` usage, `3` nothing pending.
-The QR JSON is the Admin UI invitation content (`enrollmentProofToken`, optional `authUrl`); the
+The QR JSON is the Admin UI invitation content (`enrollmentProofToken`, `authUrl`); the
 challenge is shown next to it. Bind returns `enrollmentId`.
 
 ---

@@ -39,23 +39,23 @@ enum DevicePrivateKeyStorageTier {
 /// application.
 ///
 /// Primary format (JSON): `{"enrollmentProofToken": "...", "authUrl": "https://..."}`
-/// (`authUrl` optional). A leftover `enrollmentId` key is ignored. The id is returned by bind
-/// (ADR-0019).
+/// (`authUrl` required, #1300). A leftover `enrollmentId` key is ignored. The id is returned by
+/// bind (ADR-0019).
 ///
 /// The 6-digit enrollment challenge is **not** in the code: it is shown separately to the user
 /// (out of band) and typed into the authenticator.
 class EnrollmentCode {
-  EnrollmentCode({required this.enrollmentProofToken, this.authUrl});
+  EnrollmentCode({required this.enrollmentProofToken, required this.authUrl});
 
   /// Secret bearer token for this enrollment. Never log it.
   final String enrollmentProofToken;
 
-  /// Normalized Auth API base URL from the code, when present.
-  final String? authUrl;
+  /// Normalized Auth API base URL from the code.
+  final String authUrl;
 
-  /// Parses [value]. Throws [EzkeyValidationException] when the code is malformed or carries an
-  /// `authUrl` that [policy] rejects (fail closed: a crafted QR must not redirect the device to an
-  /// insecure server).
+  /// Parses [value]. Throws [EzkeyValidationException] when the code is malformed, carries no
+  /// `authUrl`, or carries one that [policy] rejects (fail closed: a crafted QR must not redirect
+  /// the device to an insecure server).
   factory EnrollmentCode.parse(
     String value, {
     EzkeyUrlPolicy policy = const EzkeyUrlPolicy(),
@@ -74,14 +74,16 @@ class EnrollmentCode {
     if (decoded is Map<String, dynamic> &&
         decoded['enrollmentProofToken'] != null) {
       final rawAuthUrl = decoded['authUrl'];
-      String? authUrl;
-      if (rawAuthUrl != null) {
-        authUrl = policy.normalize(rawAuthUrl.toString());
-        if (authUrl == null) {
-          throw const EzkeyValidationException(
-            'Invalid Auth API URL in enrollment code',
-          );
-        }
+      if (rawAuthUrl == null) {
+        throw const EzkeyValidationException(
+          'Enrollment code has no authUrl',
+        );
+      }
+      final authUrl = policy.normalize(rawAuthUrl.toString());
+      if (authUrl == null) {
+        throw const EzkeyValidationException(
+          'Invalid Auth API URL in enrollment code',
+        );
       }
       return EnrollmentCode(
         enrollmentProofToken: _requireToken(

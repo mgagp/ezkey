@@ -57,7 +57,6 @@ jest.mock('../../utils/installationMetadata', () => ({
 
 jest.mock('../../config/env', () => ({
   env: {
-    configuredApiBaseUrl: 'https://ezkey.example.com',
     enrollmentSeedRawDump: false,
     enrollmentSeedBypassEnabled: false,
     enrollmentSeedBypassAck: undefined,

@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.ezkey.config.QrCodeProperties;
@@ -26,8 +27,8 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Unit tests for {@link QrCodePayloadService}.
  *
- * <p>Tests validate JSON payload composition with and without the optional {@code authUrl} field,
- * ensuring backward compatibility and correct JSON structure.
+ * <p>Tests validate JSON payload composition with the required {@code authUrl} field (#1300) and
+ * the refusal when it is not configured.
  *
  * @author Ezkey contributors
  * @since 2025
@@ -38,56 +39,29 @@ class QrCodePayloadServiceTest {
   private final ObjectMapper objectMapper = new ObjectMapper();
 
   @Nested
-  @DisplayName("Payload without authBaseUrl")
+  @DisplayName("Payload without authBaseUrl (#1300)")
   class WithoutAuthUrl {
 
     @Test
-    @DisplayName("Should produce JSON with enrollmentProofToken only")
-    void composePayload_withoutAuthUrl_shouldProduceMinimalJson() throws Exception {
-      // Arrange
-      QrCodeProperties properties = new QrCodeProperties();
-      QrCodePayloadService service = new QrCodePayloadService(properties);
+    @DisplayName("Should refuse to compose when the property is unset")
+    void composePayload_withoutAuthUrl_isRefused() {
+      QrCodePayloadService service = new QrCodePayloadService(new QrCodeProperties());
 
-      // Act
-      String payload = service.composePayload("test-proof-token-abc123");
-
-      // Assert
-      assertNotNull(payload);
-      JsonNode json = objectMapper.readTree(payload);
-      assertEquals("test-proof-token-abc123", json.get("enrollmentProofToken").asString());
-      assertFalse(json.has("authUrl"), "authUrl should not be present when not configured");
+      IllegalStateException e =
+          assertThrows(IllegalStateException.class, () -> service.composePayload("token123"));
+      assertTrue(e.getMessage().contains("ezkey.qr.auth-base-url"));
     }
 
     @Test
-    @DisplayName("Should produce JSON without authUrl when property is empty string")
-    void composePayload_withEmptyAuthUrl_shouldOmitAuthUrl() throws Exception {
-      // Arrange
-      QrCodeProperties properties = new QrCodeProperties();
-      properties.setAuthBaseUrl("");
-      QrCodePayloadService service = new QrCodePayloadService(properties);
+    @DisplayName("Should refuse to compose when the property is empty or blank")
+    void composePayload_withBlankAuthUrl_isRefused() {
+      for (String value : new String[] {"", "   "}) {
+        QrCodeProperties properties = new QrCodeProperties();
+        properties.setAuthBaseUrl(value);
+        QrCodePayloadService service = new QrCodePayloadService(properties);
 
-      // Act
-      String payload = service.composePayload("token123");
-
-      // Assert
-      JsonNode json = objectMapper.readTree(payload);
-      assertFalse(json.has("authUrl"), "authUrl should not be present when empty");
-    }
-
-    @Test
-    @DisplayName("Should produce JSON without authUrl when property is blank")
-    void composePayload_withBlankAuthUrl_shouldOmitAuthUrl() throws Exception {
-      // Arrange
-      QrCodeProperties properties = new QrCodeProperties();
-      properties.setAuthBaseUrl("   ");
-      QrCodePayloadService service = new QrCodePayloadService(properties);
-
-      // Act
-      String payload = service.composePayload("token123");
-
-      // Assert
-      JsonNode json = objectMapper.readTree(payload);
-      assertFalse(json.has("authUrl"), "authUrl should not be present when blank");
+        assertThrows(IllegalStateException.class, () -> service.composePayload("token123"));
+      }
     }
   }
 
@@ -156,6 +130,7 @@ class QrCodePayloadServiceTest {
     void composePayload_withSpecialCharsInToken_shouldEscapeProperly() throws Exception {
       // Arrange
       QrCodeProperties properties = new QrCodeProperties();
+      properties.setAuthBaseUrl("https://example.com");
       QrCodePayloadService service = new QrCodePayloadService(properties);
       String tokenWithSpecialChars = "abc+/=.123456789.def+/=";
 
@@ -172,6 +147,7 @@ class QrCodePayloadServiceTest {
     void composePayload_shouldOmitEnrollmentId() throws Exception {
       // Arrange
       QrCodeProperties properties = new QrCodeProperties();
+      properties.setAuthBaseUrl("https://example.com");
       QrCodePayloadService service = new QrCodePayloadService(properties);
 
       // Act
@@ -200,13 +176,14 @@ class QrCodePayloadServiceTest {
     }
 
     @Test
-    @DisplayName("Should be null when auth-base-url is not configured")
-    void composeEnrollmentCode_withoutAuthUrl_isNull() {
+    @DisplayName("Should refuse, not omit authUrl, when auth-base-url is not configured")
+    void composeEnrollmentCode_withoutAuthUrl_isRefused() {
       QrCodeProperties properties = new QrCodeProperties();
       properties.setAuthBaseUrl("  ");
       QrCodePayloadService service = new QrCodePayloadService(properties);
 
-      assertNull(service.composeEnrollmentCode("proof-token-xyz"));
+      assertThrows(
+          IllegalStateException.class, () -> service.composeEnrollmentCode("proof-token-xyz"));
     }
 
     @Test

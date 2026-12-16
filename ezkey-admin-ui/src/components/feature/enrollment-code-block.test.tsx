@@ -49,11 +49,11 @@ describe('EnrollmentCodeBlock (#1494)', () => {
     expect(screen.getByTestId('enrollment-code').textContent).toContain('another channel');
   });
 
-  it('offers no copy and says why when there is no code', () => {
+  it('offers no copy and says so when the server returned no code', () => {
     renderBlock(null, 'fr');
     expect(screen.queryByTestId('enrollment-code-copy')).toBeNull();
     expect(screen.getByTestId('enrollment-code-unavailable').textContent).toContain(
-      "adresse publique d'Auth API",
+      "le serveur n'en a pas renvoyé",
     );
   });
 });

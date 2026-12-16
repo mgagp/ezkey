@@ -60,7 +60,7 @@ Transfer QR uses a **distinct JSON kind** so mobile parsers never route it to th
 | `version` | yes | Integer protocol version for this ceremony QR (`1` for R1). |
 | `ceremonyId` | yes | Opaque ceremony identifier (UUID string). Correlates audit events. |
 | `joinToken` | yes | Single-use public join handle; validated server-side; **not** a secret key. |
-| `authUrl` | recommended | Same semantics as enrollment invite QR (`ezkey.qr.auth-base-url`). HTTPS enforced in production parsers. |
+| `authUrl` | recommended | Same semantics as enrollment invite QR (`ezkey.qr.auth-base-url`, required on the Admin API since #1300; this ceremony QR is a separate contract, not changed here). HTTPS enforced in production parsers. |
 
 **Explicitly excluded from QR:** `enrollmentId`, `enrollmentProofToken`, device public keys, export signatures, 6-digit challenge.
 

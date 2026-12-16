@@ -277,8 +277,7 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
       }
       const urlForBind =
         (override?.authUrl !== undefined ? override.authUrl : authUrl)?.trim() || undefined;
-      const hasGlobalBase = Boolean(env.configuredApiBaseUrl?.trim());
-      if (!urlForBind && !hasGlobalBase) {
+      if (!urlForBind) {
         setScannerVisible(false);
         setBindError(t('enrollmentWizard.missingAuthUrl'));
         return;
@@ -312,7 +311,7 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
         const nextDraft = buildDraft(
           response,
           {enrollmentProofToken},
-          urlForBind ?? env.configuredApiBaseUrl,
+          urlForBind,
         );
         if (!nextDraft) {
           setBindError(t('enrollmentWizard.missingAuthUrl'));

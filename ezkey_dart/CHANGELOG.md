@@ -6,13 +6,16 @@ Breaking invitation contract (ADR-0019). Any app that vendors this package and s
 `enrollmentId` from the QR, or sends it on bind, must switch to the response id.
 
 - `EnrollmentCode` no longer has `enrollmentId`. `EnrollmentCode.parse` accepts JSON
-  `{"enrollmentProofToken", "authUrl"?}` only. A leftover `enrollmentId` key is ignored. The pipe
+  `{"enrollmentProofToken", "authUrl"}` only. A leftover `enrollmentId` key is ignored. The pipe
   form `enrollmentId|enrollmentProofToken` throws `EzkeyValidationException`.
 - `EnrollmentBindRequest` / `POST /api/v1/enrollments/bind` sends `enrollmentProofToken` only.
 - The id for local storage, the key alias, verify, pending, and respond is
   `EnrollmentBindResponse.enrollmentId`. Signed payloads still include that id.
 - `bindEnrollment` still requires an Auth API URL: the code's `authUrl`, or
   `authApiBaseUrlOverride`. This package has no default host.
+- `authUrl` is required in the code (#1300): `EnrollmentCode.parse` throws
+  `EzkeyValidationException` without it, and `EnrollmentCode.authUrl` is no longer nullable.
+  `authApiBaseUrlOverride` stays as an explicit choice of the calling app.
 - A rescan of a consumed invitation fails at the server (`enrollment-already-bound`) before the
   local store is consulted. If the server accepts bind again, the local store still refuses a
   duplicate returned `enrollmentId`.

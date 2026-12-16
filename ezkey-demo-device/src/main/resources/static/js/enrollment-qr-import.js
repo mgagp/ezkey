@@ -101,7 +101,7 @@
    * Parses enrollment QR text (JSON or pipe-delimited).
    *
    * @param {string} raw decoded QR string
-   * @returns {{ enrollmentProofToken: string, language?: string, authUrl?: string }}
+   * @returns {{ enrollmentProofToken: string, language?: string, authUrl: string }}
    */
   function parseQrPayload(raw) {
     var trimmed = String(raw).trim();
@@ -117,7 +117,10 @@
     if (json == null || json.enrollmentProofToken == null) {
       throw new Error('Unsupported QR format');
     }
-    if (json.authUrl !== undefined && validateAuthUrl(json.authUrl) == null) {
+    if (json.authUrl === undefined || json.authUrl === null || json.authUrl === '') {
+      throw new Error('Missing Auth API URL in QR payload.');
+    }
+    if (validateAuthUrl(json.authUrl) == null) {
       throw new Error('Invalid Auth API URL in QR payload.');
     }
     return {

@@ -90,6 +90,6 @@
     "hide": "Hide",
     "copy": "Copy enrollment code",
     "copied": "Copied!",
-    "unavailable": "No enrollment code to copy: this instance has no public Auth API address (ezkey.qr.auth-base-url), so the text could not say which server to use. Scan the QR code instead."
+    "unavailable": "No enrollment code to copy: the server did not return one. Scan the QR code instead."
   }
 }

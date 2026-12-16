@@ -59,8 +59,8 @@ public record AdminActivationResponseDto(
             description =
                 "Enrollment code: the exact JSON the enrollment QR code holds"
                     + " ({enrollmentProofToken, authUrl}), for an authenticator that cannot scan."
-                    + " Present only with the proof token and when ezkey.qr.auth-base-url is"
-                    + " configured; never contains the challenge code (#1494)",
+                    + " Present only with the proof token (authUrl is always set, #1300); never"
+                    + " contains the challenge code (#1494)",
             nullable = true)
         String enrollmentCode) {
 

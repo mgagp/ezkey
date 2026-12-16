@@ -240,10 +240,7 @@ public class BootstrapCredentialsFileExporter {
       if (!recoveryPrimary) {
         jsonNode.put("enrollmentProofToken", enrollmentProofToken);
         jsonNode.put("enrollmentChallengeCode", enrollment.getEnrollmentChallenge());
-        String authBaseUrl = qrCodeProperties.getAuthBaseUrl();
-        if (authBaseUrl != null && !authBaseUrl.isBlank()) {
-          jsonNode.put("authUrl", authBaseUrl.strip());
-        }
+        jsonNode.put("authUrl", qrCodeProperties.requireAuthBaseUrl());
       }
 
       if (hasRecoveryCodes) {

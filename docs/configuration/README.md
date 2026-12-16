@@ -101,7 +101,7 @@ Central registry for all `ezkey.*` configuration properties across the backend m
 | `EZKEY_ADMIN_INITIAL_EMAIL` | `ezkey.admin.initial.email` | admin-api docker profile |
 | `EZKEY_ADMIN_INITIAL_FIRST_NAME` | `ezkey.admin.initial.first-name` | admin-api docker profile |
 | `EZKEY_ADMIN_INITIAL_LAST_NAME` | `ezkey.admin.initial.last-name` | admin-api docker profile |
-| `EZKEY_QR_AUTH_BASE_URL` | `ezkey.qr.auth-base-url` | admin-api and auth-api docker profile |
+| `EZKEY_QR_AUTH_BASE_URL` | `ezkey.qr.auth-base-url` | admin-api (required, #1300) and auth-api docker profile |
 | `EZKEY_ORGANIZATION_NAME` | `ezkey.organization.name` | admin-api and auth-api docker profile |
 | `EZKEY_ORGANIZATION_DESCRIPTION` | `ezkey.organization.description` | admin-api and auth-api docker profile |
 | `EZKEY_ORGANIZATION_ABOUT_URL` | `ezkey.organization.about-url` | admin-api and auth-api docker profile |

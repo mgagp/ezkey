@@ -217,8 +217,8 @@ public record EnrollmentResponseDto(
                 "Enrollment code: the exact JSON the enrollment QR code holds"
                     + " ({enrollmentProofToken, authUrl}), for an authenticator that cannot scan."
                     + " Set only on detail responses (GET and PATCH by ID), while the proof token"
-                    + " is returned and ezkey.qr.auth-base-url is configured; null otherwise. It"
-                    + " never contains the challenge code (#1494)",
+                    + " is returned (authUrl is always set, #1300); null otherwise. It never"
+                    + " contains the challenge code (#1494)",
             nullable = true)
         String enrollmentCode,
     @Schema(

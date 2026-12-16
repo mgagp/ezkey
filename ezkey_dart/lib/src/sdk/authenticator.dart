@@ -85,19 +85,15 @@ class EzkeyAuthenticator {
 
   /// Step 1: bind the invitation in [code] to this device and authenticate the answer.
   ///
-  /// The Auth API URL is [authApiBaseUrlOverride] when given, else the code's `authUrl`; it must
-  /// pass [urlPolicy]. Throws [EzkeyValidationException] when no URL is available or the
-  /// enrollment already exists locally.
+  /// The Auth API URL is [authApiBaseUrlOverride] when the caller gives one (an explicit choice of
+  /// the integrating app), else the code's `authUrl` (always present, #1300); it must pass
+  /// [urlPolicy]. Throws [EzkeyValidationException] when the URL is refused or the enrollment
+  /// already exists locally.
   Future<EzkeyBoundEnrollment> bindEnrollment(
     EnrollmentCode code, {
     String? authApiBaseUrlOverride,
   }) async {
     final rawUrl = authApiBaseUrlOverride ?? code.authUrl;
-    if (rawUrl == null) {
-      throw const EzkeyValidationException(
-        'Enrollment code has no authUrl; an Auth API base URL must be configured',
-      );
-    }
     final baseUrl = urlPolicy.require(rawUrl).toString();
 
     final response = await _api(baseUrl).bind(

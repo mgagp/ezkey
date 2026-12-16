@@ -13,8 +13,6 @@ interface ImportMetaEnv {
   readonly VITE_ADMIN_AUTH_CSRF_HEADER_NAME?: string;
   /** When 'true', enables demo mode (Fill-demo in create dialogs, Ctrl+click on sidebar). Stripped in production. */
   readonly VITE_DEMO_MODE?: string;
-  /** Optional `authUrl` in enrollment QR JSON; mirrors Admin API `ezkey.qr.auth-base-url` when set. */
-  readonly VITE_QR_AUTH_BASE_URL?: string;
   /**
    * Short git SHA stamped at build time for Public alpha chrome.
    * Set explicitly for Docker/CI (`git rev-parse --short=7 HEAD`); Vite also resolves from git when available.

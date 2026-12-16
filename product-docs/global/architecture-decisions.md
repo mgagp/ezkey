@@ -1349,13 +1349,13 @@ Unauthenticated `POST /verify` can still mark a `CREATED` row `INVALID` from a g
 any proof check. That burn is a separate issue. Dropping the id from the QR does not fix it and
 must not weaken one-shot invalidation after a real bind.
 
-`authUrl` stays optional in this decision. Real installs set `ezkey.qr.auth-base-url`. Making it
-required touches the mobile `EZKEY_API_BASE_URL` fallback and local stacks, so it is a successor
-issue, not this change.
+`authUrl` stayed optional in this decision. Making it required touched the mobile
+`EZKEY_API_BASE_URL` fallback and local stacks, so it was a successor change: see *Successor:
+`authUrl` required* below (#1300).
 
 ### Decision
 
-1. The invitation is `enrollmentProofToken` and, when `ezkey.qr.auth-base-url` is set, `authUrl`.
+1. The invitation is `enrollmentProofToken` and `authUrl` (`authUrl` required since #1300).
    `enrollmentId` is not an invitation field. A leftover `enrollmentId` key is ignored. It is not
    documented and it is not sent to the server.
 2. `POST /api/v1/enrollments/bind` accepts the proof token only. The server loads the row with
@@ -1373,7 +1373,25 @@ issue, not this change.
 - Copy-token in Admin UI was already the proof token alone. That clipboard value is enough to bind.
   That was true before this decision as well, once the id was known or omitted by a client that
   only sent the token.
-- `authUrl` optionality is unchanged.
+- `authUrl` optionality was unchanged here; #1300 changed it (below).
+
+### Successor: `authUrl` required (#1300)
+
+1. `authUrl` is a required field of the invitation. An invitation without a server address cannot
+   say which Auth API to call, and a real install, a desktop authenticator or a third-party
+   authenticator has no `EZKEY_API_BASE_URL` fallback. Lab posture: fail closed over reach.
+2. The Admin API refuses to start without a valid `ezkey.qr.auth-base-url` (absolute `http` or
+   `https` URL with a host, no user info, query or fragment). The check is the shape only; whether
+   plain `http` is acceptable stays the authenticator's rule (the mobile app: loopback hosts only).
+   Failing at startup keeps the failure with the operator, not with the first enrollment.
+3. Authenticators refuse an invitation without `authUrl` (mobile, `ezkey_dart`, Demo Device QR
+   import) and the mobile app drops the `EZKEY_API_BASE_URL` fallback for enrollment. A stored
+   enrollment keeps the `authUrl` it was bound with.
+4. Local Docker defaults the property to `http://localhost:8080` (this machine only). Phones and
+   real installs set the public URL. The Auth API keeps its property optional: it composes no
+   invitation.
+5. Rollout: an old mobile build still binds a new invitation (it ignores nothing it needs), but a
+   new mobile build refuses an old invitation printed without `authUrl`. No wire change on bind.
 
 ### Related Decisions
 

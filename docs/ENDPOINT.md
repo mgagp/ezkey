@@ -175,7 +175,7 @@ Returns the same read-only JSON as the Admin API public instance-info (see **§2
 
 | Field | Source | Notes |
 | ----- | ------ | ----- |
-| `authApiPublicBaseUrl` | `ezkey.qr.auth-base-url` | Same value embedded as `authUrl` in enrollment QR JSON; `null` when unset |
+| `authApiPublicBaseUrl` | `ezkey.qr.auth-base-url` | Same value embedded as `authUrl` in enrollment QR JSON. Required on the Admin API (#1300); `null` on an Auth API that does not set it |
 | `instanceName` | `ezkey.organization.name` | Instance / organization display name |
 | `instanceDescription` | `ezkey.organization.description` | Human-facing blurb for this **deployment** |
 | `aboutUrl` | `ezkey.organization.about-url` | Optional link for “Learn more”; `null` when unset |
@@ -411,7 +411,7 @@ vs enrolled instance-info).
 
 | Field | Source | Notes |
 | ----- | ------ | ----- |
-| `authApiPublicBaseUrl` | `ezkey.qr.auth-base-url` | Same value embedded as `authUrl` in enrollment QR JSON; `null` when unset |
+| `authApiPublicBaseUrl` | `ezkey.qr.auth-base-url` | Same value embedded as `authUrl` in enrollment QR JSON. Required on the Admin API (#1300); `null` on an Auth API that does not set it |
 | `instanceName` | `ezkey.organization.name` | Instance / organization display name |
 | `instanceDescription` | `ezkey.organization.description` | Human-facing blurb for this **deployment** (not the logged-in role); may appear on login / About |
 | `aboutUrl` | `ezkey.organization.about-url` | Optional link for “Learn more”; `null` when unset |
@@ -746,7 +746,7 @@ Content-Type: application/json
 }
 ```
 
-`enrollmentCode` is the exact JSON of the enrollment QR code; null when `ezkey.qr.auth-base-url` is not set (#1494).
+`enrollmentCode` is the exact JSON of the enrollment QR code (#1494); `authUrl` is always in it (#1300).
 
 **No recovery codes are created at activation** (`recoveryCodes` stays null and the admin reads
 `hasRecoveryCodes = false`). Until a set is issued, the administrator has no emergency access. After
@@ -844,7 +844,7 @@ Content-Type: application/json
 }
 ```
 
-`enrollmentCode` is the exact JSON of the new enrollment QR code; null when `ezkey.qr.auth-base-url` is not set (#1494).
+`enrollmentCode` is the exact JSON of the new enrollment QR code (#1494); `authUrl` is always in it (#1300).
 
 **Usage Flow:**
 1. Use recovery code to get recovery token (30 min validity)
@@ -1394,7 +1394,7 @@ The QR code contains enrollment credentials as a JSON payload:
 {"enrollmentProofToken":"abc...","authUrl":"https://ezkey.acme.com:8080"}
 ```
 
-The `authUrl` field is included only when `ezkey.qr.auth-base-url` is configured. When absent, the mobile app falls back to its default base URL.
+The `authUrl` field is always included (#1300): `ezkey.qr.auth-base-url` is required, and the Admin API refuses to start without a valid value (absolute `http`/`https` URL with a host, no user info, query or fragment). An invitation without `authUrl` is refused by the mobile app; there is no `EZKEY_API_BASE_URL` fallback.
 
 This allows the mobile app to automatically populate enrollment credentials and connect to the correct auth-api instance when scanning the QR code, eliminating manual entry and reducing errors.
 
@@ -1755,7 +1755,7 @@ Authorization: Bearer ezkey_admin_token...
 
 #### **GET /api/v1/enrollments/{id}/qrcode** (Enrollment bind-handle QR)
 
-Returns a PNG QR encoding the bind invitation (`enrollmentProofToken`, plus optional `authUrl`). The enrollment id is not in the QR; bind returns it (ADR-0019). Same tenant gate as JSON GET (`canAccessEnrollment`). Cross-tenant and unknown ids return **404** (hide-existence), not 403. Auth API bind stays token-gated and is not tenant-filtered.
+Returns a PNG QR encoding the bind invitation (`enrollmentProofToken`, plus `authUrl`). The enrollment id is not in the QR; bind returns it (ADR-0019). Same tenant gate as JSON GET (`canAccessEnrollment`). Cross-tenant and unknown ids return **404** (hide-existence), not 403. Auth API bind stays token-gated and is not tenant-filtered.
 
 **Request:**
 ```http

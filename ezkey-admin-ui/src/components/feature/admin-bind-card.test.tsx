@@ -102,7 +102,7 @@ describe('AdminBindCard (#1313)', () => {
     );
   });
 
-  it('says why there is no enrollment code when the Auth API address is not configured', async () => {
+  it('says there is nothing to copy when the server returns no enrollment code', async () => {
     onboardingReturns({ enrollmentProofToken: 'token-abc', enrollmentChallenge: 123456, enrollmentCode: null });
     renderCard('CREATED');
 
@@ -112,7 +112,7 @@ describe('AdminBindCard (#1313)', () => {
 
     expect(screen.queryByTestId('admin-bind-code-copy')).toBeNull();
     expect(screen.getByTestId('admin-bind-code-unavailable').textContent).toContain(
-      'ezkey.qr.auth-base-url',
+      'did not return one',
     );
   });
 

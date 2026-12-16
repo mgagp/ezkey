@@ -16,12 +16,15 @@ describe('resolveEnrollmentAuthUrl', () => {
     expect(resolveEnrollmentAuthUrl(undefined)).toBeUndefined();
   });
 
-  it('uses the configured base URL when one is explicitly provided', () => {
+  it('ignores EZKEY_API_BASE_URL: the invitation carries its own server (#1300)', () => {
     const resolveEnrollmentAuthUrl = loadResolveEnrollmentAuthUrl({
       EZKEY_API_BASE_URL: ' https://EZKEY.Example.com:443/ ',
     });
 
-    expect(resolveEnrollmentAuthUrl(undefined)).toBe('https://ezkey.example.com');
+    expect(resolveEnrollmentAuthUrl(undefined)).toBeUndefined();
+    expect(resolveEnrollmentAuthUrl('https://EZKEY.Example.com:443/')).toBe(
+      'https://ezkey.example.com',
+    );
   });
 });
 
