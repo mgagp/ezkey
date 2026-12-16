@@ -513,7 +513,9 @@ A save runs only after a successful `backend` job on trusted `main` (`push`, the
 schedule, or a manual dispatch with `cache_proof` left `off`) and only on an exact miss. Before
 that save, the job reuses the installed reactor for `mvn -Plicenses -DskipTests generate-resources`,
 then removes `org/ezkey` and failed-transfer markers (`*.lastUpdated`, `*.part`) and keeps Maven
-provenance (`_remote.repositories`). A failed check or a failed fill skips the save. Pull
+provenance (`_remote.repositories`). A failed check or a failed fill skips the save. The
+checked-out SHA must still be the tip of `main` (a re-run of an old run never saves an old
+generation); if the tip cannot be read, the gate fails closed and one dispatch on `main` refills (#1874). Pull
 requests, Dependabot, and any `cache_proof` value other than `off` never save. `ci-gate` fails
 whenever `cache_proof` is not `off` (it is empty on push, pull request and schedule). Proof
 dispatches run backend only, skipped jobs would otherwise count as success, and that hollow

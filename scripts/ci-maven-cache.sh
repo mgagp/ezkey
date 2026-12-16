@@ -164,10 +164,21 @@ cmd_report_restore() {
   echo "::notice title=Maven restore::${result} matched=${matched:-none} bytes=${bytes}"
 }
 
+# Tip of main, so a re-run of an old push or dispatch cannot save an old generation.
+# MAIN_TIP_SHA is the test hook; CI asks the API with GH_TOKEN.
+main_tip_sha() {
+  if [[ -n "${MAIN_TIP_SHA:-}" ]]; then
+    printf '%s' "${MAIN_TIP_SHA}"
+    return 0
+  fi
+  [[ -n "${GH_TOKEN:-}" && -n "${REPOSITORY:-}" ]] || return 1
+  gh api "repos/${REPOSITORY}/git/ref/heads/main" --jq '.object.sha' 2>/dev/null
+}
+
 # stdout is GitHub output (save=, reason=). The decision is the gate; the
 # outcome line is report-outcome, after the save step has run or been skipped.
 cmd_writer_decision() {
-  local save reason proof event ref repo hit sha pushed role
+  local save reason proof event ref repo hit sha pushed role tip
   save="false"
   reason=""
   proof="${CACHE_PROOF:-off}"
@@ -195,6 +206,11 @@ cmd_writer_decision() {
     reason="checked-out SHA does not match the pushed commit"
   elif [[ "${hit}" == "true" ]]; then
     reason="exact hit; keep the existing entry"
+  elif ! tip="$(main_tip_sha)" || [[ -z "${tip}" ]]; then
+    # Fail closed: a lost save is cured by one dispatch on main, a stale save is not.
+    reason="tip of main unknown"
+  elif [[ "${tip}" != "${sha}" ]]; then
+    reason="checked-out SHA is no longer the tip of main"
   else
     save="true"
     reason="trusted main exact miss"

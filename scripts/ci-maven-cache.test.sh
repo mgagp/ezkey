@@ -221,7 +221,7 @@ fi
 
 # Writer gate.
 decision() {
-  env -u GH_TOKEN ROLE="${1}" EVENT_NAME="${2}" REF="${3}" REPOSITORY="${4}" CACHE_HIT="${5}" \
+  env -u GH_TOKEN MAIN_TIP_SHA="${MAIN_TIP_SHA-abc}" ROLE="${1}" EVENT_NAME="${2}" REF="${3}" REPOSITORY="${4}" CACHE_HIT="${5}" \
     CACHE_PROOF="${6}" HEAD_SHA="${7}" PUSH_AFTER="${8}" \
     bash "${SCRIPT}" writer-decision 2>/dev/null
 }
@@ -261,6 +261,12 @@ assert_eq "dispatch on main saves" \
   "true"
 assert_eq "dispatch off main does not save" \
   "$(field "$(decision writer workflow_dispatch refs/heads/feature mgagp/ezkey false off abc "")" save)" \
+  "false"
+assert_eq "stale re-run (main moved on) does not save" \
+  "$(field "$(MAIN_TIP_SHA=def decision writer workflow_dispatch refs/heads/main mgagp/ezkey false off abc "")" save)" \
+  "false"
+assert_eq "unknown main tip does not save" \
+  "$(field "$(MAIN_TIP_SHA= decision writer schedule refs/heads/main mgagp/ezkey false off abc "")" save)" \
   "false"
 assert_eq "tag ref does not save" \
   "$(field "$(decision writer push refs/tags/v0.3.0 mgagp/ezkey false off abc abc)" save)" \
