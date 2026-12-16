@@ -273,8 +273,9 @@ public class TenantDeactivationSecurityTest extends AbstractSecurityTest {
    * <p>Attempting to login with a TenantAdmin whose tenant has been deactivated must fail. Since
    * SEC-006, pre-authentication login attempts return an indistinguishable pending decoy. Its
    * {@code /passwordless-wait} never creates a session and ends like a real attempt nobody answers:
-   * 400 {@code auth-expired} once the attempt TTL has run (#1586 A7). The elapsed time is checked
-   * against a lower bound only (A6).
+   * 408 {@code auth-timeout} at the end of each wait slice while the attempt is live (#784), so the
+   * client asks again, then 400 {@code auth-expired} once the attempt TTL has run (#1586 A7). The
+   * elapsed time is checked against a lower bound only (A6).
    */
   @Test
   @Order(4)
@@ -323,20 +324,28 @@ public class TenantDeactivationSecurityTest extends AbstractSecurityTest {
     waitRequest.put("challengeCode", response.jsonPath().getInt("challengeCode"));
     waitRequest.put("waiterSecret", response.jsonPath().getString("waiterSecret"));
 
-    Response waitResponse =
-        given()
-            .contentType(ContentType.JSON)
-            .body(waitRequest)
-            .when()
-            .post("/admin/auth/passwordless-wait")
-            .then()
-            .extract()
-            .response();
-
-    Duration elapsed = Duration.ofNanos(System.nanoTime() - loginNanos);
     Duration ttl =
         Duration.between(
             loginTime, OffsetDateTime.parse(response.jsonPath().getString("expiresAt")));
+
+    // Ask again after each 408 slice, as the Admin UI login does; bounded past the attempt TTL.
+    Response waitResponse;
+    Duration elapsed;
+    do {
+      waitResponse =
+          given()
+              .contentType(ContentType.JSON)
+              .body(waitRequest)
+              .when()
+              .post("/admin/auth/passwordless-wait")
+              .then()
+              .extract()
+              .response();
+      elapsed = Duration.ofNanos(System.nanoTime() - loginNanos);
+      if (waitResponse.statusCode() == 408) {
+        assertThat(waitResponse.jsonPath().getString("type")).contains("auth-timeout");
+      }
+    } while (waitResponse.statusCode() == 408 && elapsed.compareTo(ttl.plusSeconds(30)) < 0);
 
     assertThat(waitResponse.statusCode())
         .as("The decoy wait ends like an unanswered real attempt, without a session")
