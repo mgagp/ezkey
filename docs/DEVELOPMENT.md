@@ -2,9 +2,8 @@
 
 ## Table of Contents
 1. [OpenAPI Documentation](#openapi-documentation)
-2. [Testing Strategy](#testing-strategy)
-3. [Development Workflow](#development-workflow) — [first clone](#first-clone-on-a-new-workstation)
-4. [Quality Assurance](#quality-assurance)
+2. [Development Workflow](#development-workflow) — [first clone](#first-clone-on-a-new-workstation) · [Codex Cloud](#codex-cloud)
+3. [Quality Assurance](#quality-assurance) — [CI checks](#continuous-integration)
 
 ---
 
@@ -275,6 +274,44 @@ On macOS, Temurin via SDKMAN is not registered with `/usr/libexec/java_home`. `b
 **Postgres major line change (18 → 19, #1421):** a data volume created by the previous major is not readable by the new one. After pulling a change that moves the `postgres` image to a new major, `./docker/start.sh` on the old `postgres-data` volume leaves Postgres failing to start (`database files are incompatible with server`). Run clean-start (wipes the volume), or dump and restore first if the local data matters (see `docker/README.md`).
 
 Without a host JDK, use [`./scripts/build-docker.sh`](../scripts/build-docker.sh) instead ([Docker-only Java validation](#docker-only-java-validation-no-host-jdkmaven)).
+
+### Codex Cloud
+
+For a task in the [implementation queue](../product-docs/global/backlog/issue-priority.md#hosts-and-waves),
+check the host labels, open PRs and ordering constraints first. Work on one issue or slice at a
+time so two tasks do not edit the same contract (#1879).
+
+1. Select **Work in → Cloud → ezkey** for `mgagp/ezkey`. Start from the requested GitHub ref
+   (normally `main`). Local edits and unpushed commits stay on the original machine.
+2. Give the task the issue URL, the [goal frame](../product-docs/methodology/README.md#autonomy-within-a-frame),
+   files to avoid and the expected handoff. For example, “Implement the agreed slice on a dedicated branch.
+   Report the base SHA, decisions and reasons, checks and gaps in one draft PR. Leave the merge
+   to the owner.” Include the relevant issue text if the task cannot read GitHub.
+3. In the existing checkout, check `git status --short --branch` and `git rev-parse HEAD`.
+   Follow [the evidence table](../AGENTS.md#evidence) for the files you change. A docs-only task
+   can check links and search for stale wording without starting services.
+
+The published environment supplies the install script and start instructions. In each new shell that runs
+Maven, load the cache and proxy settings before using the [first-clone commands](#first-clone-on-a-new-workstation).
+
+```bash
+. /workspace/.ezkey-tools/maven-env
+./scripts/build.sh --diagnose-only
+```
+
+If the helper is missing, check the selected environment and its installation report. For Java
+changes, run `./scripts/build.sh` on the working tree including your edits. Check Docker availability,
+Surefire skips and the [Admin OpenAPI check](#continuous-integration) before claiming PostgreSQL
+coverage. Report the separate `ezkey-tests` suite only if it ran. Clean Start removes test volumes.
+
+For Admin UI work, run `npm run generate:api` in `ezkey-admin-ui/` after each checkout. For mobile
+JavaScript, use the pinned Yarn version and `yarn install --immutable` in `ezkey_mobile/`. The
+environment's start instructions cover the proxy and Yarn fallback if Corepack cannot resolve DNS.
+Hand off device and host checks with the commit and remaining steps.
+
+Keep credentials and deployment access out of the environment. After changing the
+[Cloud setup](https://learn.chatgpt.com/docs/environments/cloud-environments), republish it and
+verify it in a new task.
 
 ### Code Quality Standards
 - **Java 25+**: Use modern Java features
@@ -773,7 +810,7 @@ warnings** during `mvn compile` (for example: `Unmapped target property: "fieldN
 - **[Cryptographic Implementation](CRYPTO.md)** - Detailed crypto specifications
 - **[Main Project README](../README.md)** - Project overview and quick start
 - **[Monitoring Setup](monitoring/README.md)** - Production monitoring guide
-- **[Documentation Templates](dev-tools/README_TEMPLATE.md)** - Standardized README template
+- **[Documentation Guidelines](../.github/DOCUMENTATION_GUIDELINES.md)** - Language and formatting conventions
 
 ---
 

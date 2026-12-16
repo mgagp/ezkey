@@ -108,8 +108,7 @@ one follow-up issue when anything remains. Canon:
 
 ## Evidence
 
-Run what the change touches and report the command and its result. Say what you did not run and
-why.
+Run the relevant checks. Report commands, results and reasons for any skipped checks.
 
 | Touched | Check | Detail |
 |---|---|---|
@@ -130,6 +129,7 @@ sections the work needs.
 
 | Need | Read |
 |------|------|
+| Delegating to Codex Cloud or running there | [Codex Cloud](docs/DEVELOPMENT.md#codex-cloud) covers task scope, Maven setup and handoff. |
 | First build on a new workstation | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) § *First clone on a new workstation*; `./scripts/build.sh` (`--diagnose-only` if JDK/Maven look wrong) |
 | Rootbeer permissions and Clean Start | [Rootbeer preflight](docs/DEVELOPMENT.md#rootbeer-preflight). From `ezkey-tests/`, run `./clean-start.sh` or `./clean-start.sh --ha` for HA. Clean Start removes the test volumes. |
 | Node.js / Yarn | [`.nvmrc`](.nvmrc) (24). nvm-windows ignores it: `nvm install 24`, `nvm use 24`, `corepack enable` |
