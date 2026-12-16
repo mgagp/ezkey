@@ -46,12 +46,13 @@ class EzkeyAuthAPI {
     /**
      * Verifies and completes the enrollment process.
      */
-    async verifyEnrollment(enrollmentId, challengeResponse, devicePublicKey, enrollmentProofTokenSigned) {
+    async verifyEnrollment(enrollmentId, challengeResponse, devicePublicKey, deviceKeyAlgorithm, enrollmentProofTokenSigned) {
         try {
             const request = {
                 enrollmentId,
                 challengeResponse,
                 devicePublicKey,
+                deviceKeyAlgorithm,
                 enrollmentProofTokenSigned
             };
             return await this.enrollmentApi.verify({ enrollmentVerifyRequestDto: request });

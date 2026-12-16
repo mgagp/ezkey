@@ -113,7 +113,7 @@ class EnrollmentVerifyProofBeforeMutationTest {
     ECP256KeyPair attacker = signatureService.generateECP256KeyPair();
     String attackerPayload =
         EnrollmentSignaturePayload.buildVerifyDevicePayload(
-            "guessed-token", ENROLLMENT_ID, CHALLENGE, attacker.base64PublicKey());
+            "guessed-token", ENROLLMENT_ID, CHALLENGE, attacker.base64PublicKey(), "ec-p256");
     String attackerSignature =
         signatureService.signEcdsaSha256(attackerPayload, attacker.base64PrivateKey());
     assertTrue(
@@ -142,7 +142,7 @@ class EnrollmentVerifyProofBeforeMutationTest {
     ECP256KeyPair attacker = signatureService.generateECP256KeyPair();
     String attackerPayload =
         EnrollmentSignaturePayload.buildVerifyDevicePayload(
-            "guessed-token", ENROLLMENT_ID, CHALLENGE, attacker.base64PublicKey());
+            "guessed-token", ENROLLMENT_ID, CHALLENGE, attacker.base64PublicKey(), "ec-p256");
     String attackerSignature =
         signatureService.signEcdsaSha256(attackerPayload, attacker.base64PrivateKey());
 
@@ -171,7 +171,7 @@ class EnrollmentVerifyProofBeforeMutationTest {
     ECP256KeyPair attacker = signatureService.generateECP256KeyPair();
     String attackerPayload =
         EnrollmentSignaturePayload.buildVerifyDevicePayload(
-            "guessed-token", ENROLLMENT_ID, CHALLENGE, attacker.base64PublicKey());
+            "guessed-token", ENROLLMENT_ID, CHALLENGE, attacker.base64PublicKey(), "ec-p256");
     String attackerSignature =
         signatureService.signEcdsaSha256(attackerPayload, attacker.base64PrivateKey());
     EnrollmentVerifyStateConflictException forged =
@@ -206,17 +206,61 @@ class EnrollmentVerifyProofBeforeMutationTest {
 
     String payload =
         EnrollmentSignaturePayload.buildVerifyDevicePayload(
-            PROOF_TOKEN, ENROLLMENT_ID, CHALLENGE, deviceKeys.base64PublicKey());
+            PROOF_TOKEN, ENROLLMENT_ID, CHALLENGE, deviceKeys.base64PublicKey(), "ec-p256");
     String signature = signatureService.signEcdsaSha256(payload, deviceKeys.base64PrivateKey());
 
     EnrollmentVerifyResponse response =
         verifyService.verify(request(CHALLENGE, deviceKeys.base64PublicKey(), signature));
 
     assertTrue(response.isActive());
+    assertEquals(
+        org.ezkey.enrollment.domain.DeviceKeyAlgorithm.EC_P256, enrollment.getDeviceKeyAlgorithm());
     assertEquals(EnrollmentStatus.VERIFIED, enrollment.getStatus());
     assertEquals(Boolean.TRUE, enrollment.getActive());
     verify(enrollmentTxHelper, never()).markInvalidAndClear(any());
     verify(enrollmentRepository).saveAndFlush(enrollment);
+  }
+
+  @Test
+  @DisplayName("missing or unknown deviceKeyAlgorithm is refused before proof, nothing mutated")
+  void missingOrUnknownAlgorithmIsRefusedFailClosed() {
+    Enrollment enrollment = pending(EnrollmentStatus.BOUND);
+    when(enrollmentRepository.findById(ENROLLMENT_ID)).thenReturn(Optional.of(enrollment));
+
+    for (String bad : new String[] {null, "", "EC-P256", "ec-p256 ", "ed25519", "rsa"}) {
+      String payload =
+          EnrollmentSignaturePayload.buildVerifyDevicePayload(
+              PROOF_TOKEN, ENROLLMENT_ID, CHALLENGE, deviceKeys.base64PublicKey(), bad);
+      String signature = signatureService.signEcdsaSha256(payload, deviceKeys.base64PrivateKey());
+      EnrollmentVerifyRequest req = request(CHALLENGE, deviceKeys.base64PublicKey(), signature);
+      req.setDeviceKeyAlgorithm(bad);
+
+      assertThrows(EnrollmentVerifyFailedException.class, () -> verifyService.verify(req));
+    }
+
+    assertEquals(EnrollmentStatus.BOUND, enrollment.getStatus());
+    org.junit.jupiter.api.Assertions.assertNull(enrollment.getDeviceKeyAlgorithm());
+    verify(enrollmentTxHelper, never()).markInvalidAndClear(any());
+    verify(enrollmentRepository, never()).saveAndFlush(any());
+  }
+
+  @Test
+  @DisplayName("algorithm is signed: a signature over another token cannot be replayed (downgrade)")
+  void algorithmIsPartOfTheSignedLine() {
+    Enrollment enrollment = pending(EnrollmentStatus.BOUND);
+    when(enrollmentRepository.findById(ENROLLMENT_ID)).thenReturn(Optional.of(enrollment));
+
+    // The device signed a line carrying a different algorithm token; the request claims ec-p256.
+    String payload =
+        EnrollmentSignaturePayload.buildVerifyDevicePayload(
+            PROOF_TOKEN, ENROLLMENT_ID, CHALLENGE, deviceKeys.base64PublicKey(), "hybrid-future");
+    String signature = signatureService.signEcdsaSha256(payload, deviceKeys.base64PrivateKey());
+
+    assertThrows(
+        EnrollmentVerifyStateConflictException.class,
+        () -> verifyService.verify(request(CHALLENGE, deviceKeys.base64PublicKey(), signature)));
+    assertEquals(EnrollmentStatus.BOUND, enrollment.getStatus());
+    verify(enrollmentTxHelper, never()).markInvalidAndClear(any());
   }
 
   @Test
@@ -230,7 +274,7 @@ class EnrollmentVerifyProofBeforeMutationTest {
     int wrongChallenge = CHALLENGE + 1;
     String payload =
         EnrollmentSignaturePayload.buildVerifyDevicePayload(
-            PROOF_TOKEN, ENROLLMENT_ID, wrongChallenge, deviceKeys.base64PublicKey());
+            PROOF_TOKEN, ENROLLMENT_ID, wrongChallenge, deviceKeys.base64PublicKey(), "ec-p256");
     String signature = signatureService.signEcdsaSha256(payload, deviceKeys.base64PrivateKey());
 
     assertThrows(
@@ -259,7 +303,7 @@ class EnrollmentVerifyProofBeforeMutationTest {
 
     String payload =
         EnrollmentSignaturePayload.buildVerifyDevicePayload(
-            PROOF_TOKEN, ENROLLMENT_ID, CHALLENGE, deviceKeys.base64PublicKey());
+            PROOF_TOKEN, ENROLLMENT_ID, CHALLENGE, deviceKeys.base64PublicKey(), "ec-p256");
     String signature = signatureService.signEcdsaSha256(payload, deviceKeys.base64PrivateKey());
 
     assertThrows(
@@ -293,6 +337,7 @@ class EnrollmentVerifyProofBeforeMutationTest {
     request.setEnrollmentId(ENROLLMENT_ID);
     request.setChallengeResponse(challengeResponse);
     request.setDevicePublicKey(devicePublicKey);
+    request.setDeviceKeyAlgorithm("ec-p256");
     request.setEnrollmentProofTokenSigned(signature);
     return request;
   }

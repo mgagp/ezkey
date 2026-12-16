@@ -65,19 +65,23 @@ export function buildBindPayload(response: BindEnrollmentResponseLike): string {
 }
 
 /**
- * Builds the payload the device signs for verify.
+ * Builds the payload the device signs for verify:
+ * `enrollmentProofToken|enrollmentId|challengeResponse|devicePublicKey|deviceKeyAlgorithm`.
+ * The algorithm token is signed so it cannot be downgraded in transit (#1165).
  */
 export function buildVerifyDevicePayload(
   enrollmentProofToken: string,
   enrollmentId: number,
   challengeResponse: number,
   devicePublicKey: string,
+  deviceKeyAlgorithm: string,
 ): string {
   return [
     enrollmentProofToken,
     String(enrollmentId),
     String(challengeResponse),
     devicePublicKey,
+    deviceKeyAlgorithm,
   ].join(SEP);
 }
 

@@ -403,6 +403,7 @@ public class AdminRecoveryService {
 
     // 3. Reset enrollment (unbind device). EXPIRED (scheduler) and VERIFIED both become CREATED.
     enrollment.setDevicePublicKey(null);
+    enrollment.setDeviceKeyAlgorithm(null); // no device key, no algorithm (#1165)
     enrollment.setStatus(EnrollmentStatus.CREATED);
 
     // 4. Generate new credentials

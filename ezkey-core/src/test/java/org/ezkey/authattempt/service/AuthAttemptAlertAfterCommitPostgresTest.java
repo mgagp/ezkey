@@ -129,7 +129,7 @@ class AuthAttemptAlertAfterCommitPostgresTest {
     @Bean
     SignatureService signatureService() {
       SignatureService signatureService = mock(SignatureService.class);
-      when(signatureService.validateSignature(any(), any(), any())).thenReturn(true);
+      when(signatureService.validateDeviceSignature(any(), any(), any(), any())).thenReturn(true);
       when(signatureService.signIntegrationPayload(any(), any())).thenReturn("signed");
       when(signatureService.generateProofToken()).thenReturn("proof-created");
       return signatureService;

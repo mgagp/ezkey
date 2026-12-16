@@ -78,6 +78,7 @@ class EnrollmentVerifyServiceTest {
     verifyRequest = new EnrollmentVerifyRequest();
     verifyRequest.setEnrollmentId(100);
     verifyRequest.setDevicePublicKey("device-public-key");
+    verifyRequest.setDeviceKeyAlgorithm("ec-p256");
     verifyRequest.setEnrollmentProofTokenSigned("signature");
     verifyRequest.setChallengeResponse(123456);
   }
@@ -116,7 +117,7 @@ class EnrollmentVerifyServiceTest {
         "Pre-proof refusal is generic: " + exception.getMessage());
     assertEquals(EnrollmentStatus.CREATED, enrollment.getStatus());
     verify(enrollmentTxHelper, never()).markInvalidAndClear(any());
-    verify(signatureService, never()).validateSignature(any(), any(), any());
+    verify(signatureService, never()).validateDeviceSignature(any(), any(), any(), any());
   }
 
   @Test
@@ -179,7 +180,7 @@ class EnrollmentVerifyServiceTest {
     enrollment.setExpiresAt(expiresAt);
 
     when(enrollmentRepository.findById(100)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), any())).thenReturn(true);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), any())).thenReturn(true);
     doThrow(new DataAccessResourceFailureException("repository unavailable"))
         .when(enrollmentTxHelper)
         .markExpiredAndEmitAudit(100, 7, expiresAt, "enrollment_expired_verify_rejected");
@@ -195,7 +196,7 @@ class EnrollmentVerifyServiceTest {
     verify(enrollmentTxHelper)
         .markExpiredAndEmitAudit(100, 7, expiresAt, "enrollment_expired_verify_rejected");
     verify(enrollmentTxHelper, never()).markInvalidAndClear(any());
-    verify(signatureService).validateSignature(any(), any(), any());
+    verify(signatureService).validateDeviceSignature(any(), any(), any(), any());
   }
 
   @Test
@@ -212,7 +213,7 @@ class EnrollmentVerifyServiceTest {
     enrollment.setExpiresAt(OffsetDateTime.now().minusMinutes(1));
 
     when(enrollmentRepository.findById(100)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(any(), any(), any())).thenReturn(false);
+    when(signatureService.validateDeviceSignature(any(), any(), any(), any())).thenReturn(false);
 
     assertThrows(
         EnrollmentVerifyStateConflictException.class,

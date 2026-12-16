@@ -99,13 +99,14 @@ class EnrollmentVerifyUniquenessTest {
     verifyRequest = new EnrollmentVerifyRequest();
     verifyRequest.setEnrollmentId(200);
     verifyRequest.setDevicePublicKey("device-public-key");
+    verifyRequest.setDeviceKeyAlgorithm("ec-p256");
     verifyRequest.setEnrollmentProofTokenSigned("proof-token-signature");
     verifyRequest.setChallengeResponse(123456);
   }
 
   private String expectedVerifyDevicePayload() {
     return EnrollmentSignaturePayload.buildVerifyDevicePayload(
-        "test-proof-token", 200, 123456, "device-public-key");
+        "test-proof-token", 200, 123456, "device-public-key", "ec-p256");
   }
 
   @Test
@@ -123,7 +124,8 @@ class EnrollmentVerifyUniquenessTest {
     when(enrollmentRepository.findById(200)).thenReturn(Optional.of(enrollment));
 
     // Step 2: Mock validateSignature - signature validation passes
-    when(signatureService.validateSignature(
+    when(signatureService.validateDeviceSignature(
+            any(),
             eq(expectedVerifyDevicePayload()),
             eq("proof-token-signature"),
             eq("device-public-key")))
@@ -181,7 +183,8 @@ class EnrollmentVerifyUniquenessTest {
     when(enrollmentRepository.findById(200)).thenReturn(Optional.of(enrollment));
 
     // Step 2: Mock validateSignature
-    when(signatureService.validateSignature(
+    when(signatureService.validateDeviceSignature(
+            any(),
             eq(expectedVerifyDevicePayload()),
             eq("proof-token-signature"),
             eq("device-public-key")))
@@ -217,7 +220,8 @@ class EnrollmentVerifyUniquenessTest {
     when(enrollmentRepository.findById(200)).thenReturn(Optional.of(enrollment));
 
     // Step 2: Mock validateSignature
-    when(signatureService.validateSignature(
+    when(signatureService.validateDeviceSignature(
+            any(),
             eq(expectedVerifyDevicePayload()),
             eq("proof-token-signature"),
             eq("device-public-key")))
@@ -273,7 +277,8 @@ class EnrollmentVerifyUniquenessTest {
     when(enrollmentRepository.findById(200)).thenReturn(Optional.of(enrollment));
 
     // Step 2: Mock validateSignature
-    when(signatureService.validateSignature(
+    when(signatureService.validateDeviceSignature(
+            any(),
             eq(expectedVerifyDevicePayload()),
             eq("proof-token-signature"),
             eq("device-public-key")))
@@ -322,7 +327,8 @@ class EnrollmentVerifyUniquenessTest {
     existingVerified.setActive(true);
 
     when(enrollmentRepository.findById(200)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(
+    when(signatureService.validateDeviceSignature(
+            any(),
             eq(expectedVerifyDevicePayload()),
             eq("proof-token-signature"),
             eq("device-public-key")))
@@ -362,7 +368,8 @@ class EnrollmentVerifyUniquenessTest {
     existingVerified.setActive(true);
 
     when(enrollmentRepository.findById(200)).thenReturn(Optional.of(enrollment));
-    when(signatureService.validateSignature(
+    when(signatureService.validateDeviceSignature(
+            any(),
             eq(expectedVerifyDevicePayload()),
             eq("proof-token-signature"),
             eq("device-public-key")))

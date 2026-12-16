@@ -126,7 +126,8 @@ surface the bind result and allow the user to enter the six-digit challenge.
 | `enrollmentId` | Enrollment identifier | Yes | From `EnrollmentDraft.id` | Serialized to JSON number before sending. |
 | `challengeResponse` | User-entered enrollment challenge | Yes | Enrollment Wizard challenge input | Locally validated for length before submission. |
 | `devicePublicKey` | Device EC P-256 public key | Yes | `cryptoService.getPublicKey(enrollmentId)` | Must match the private key used to sign the verify payload. |
-| `enrollmentProofTokenSigned` | Device signature on canonical verify payload | Yes | `cryptoService.sign(...)` over `buildVerifyDevicePayload(...)` | Critical device proof that binds proof token, challenge, and public key. |
+| `deviceKeyAlgorithm` | Device key algorithm token (`ec-p256`) | Yes | `DEVICE_KEY_ALGORITHM` (`utils/deviceKeyAlgorithm.ts`) | Also the last segment of the signed verify payload (#1165); the backend refuses a missing or unknown value. |
+| `enrollmentProofTokenSigned` | Device signature on canonical verify payload | Yes | `cryptoService.sign(...)` over `buildVerifyDevicePayload(...)` | Critical device proof that binds proof token, challenge, public key, and algorithm token. |
 | `devicePrivateKeyStorageTier` | Client-reported storage tier | Optional | `cryptoService.getEnrollmentPrivateKeyStorageTier(...)` | Informational only; not independently verified by the backend. |
 
 ### Verify Response Fields

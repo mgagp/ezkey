@@ -104,6 +104,8 @@ class EnrollmentLockedReadTest extends AbstractSecurityTest {
         "enrollmentId", invitation.id(),
         "challengeResponse", invitation.challenge(),
         "devicePublicKey", keys.publicKey(),
+        "deviceKeyAlgorithm",
+            org.ezkey.tests.util.EnrollmentVerifyDevicePayload.DEVICE_KEY_ALGORITHM,
         "enrollmentProofTokenSigned", signature);
   }
 

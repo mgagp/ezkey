@@ -95,6 +95,7 @@ describe('generated auth client contract', () => {
       enrollmentId: 7,
       challengeResponse: 654321,
       devicePublicKey: 'device-public-key',
+      deviceKeyAlgorithm: 'ec-p256',
       enrollmentProofTokenSigned: 'signed-proof',
     };
     await expectOperation(options => verify(body, options), '/api/v1/enrollments/verify', body);

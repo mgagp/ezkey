@@ -14,11 +14,14 @@ public final class EnrollmentVerifyDevicePayload {
 
   private static final String SEP = "|";
 
+  /** Device key algorithm token sent and signed by the test devices (#1165). */
+  public static final String DEVICE_KEY_ALGORITHM = "ec-p256";
+
   private EnrollmentVerifyDevicePayload() {}
 
   /**
    * Canonical verify payload: {@code
-   * enrollmentProofToken|enrollmentId|challengeResponse|devicePublicKey}.
+   * enrollmentProofToken|enrollmentId|challengeResponse|devicePublicKey|deviceKeyAlgorithm}.
    */
   public static String build(
       String enrollmentProofToken,
@@ -27,6 +30,14 @@ public final class EnrollmentVerifyDevicePayload {
       String devicePublicKey) {
     String pt = enrollmentProofToken != null ? enrollmentProofToken : "";
     String pk = devicePublicKey != null ? devicePublicKey : "";
-    return pt + SEP + enrollmentId + SEP + challengeResponse + SEP + pk;
+    return pt
+        + SEP
+        + enrollmentId
+        + SEP
+        + challengeResponse
+        + SEP
+        + pk
+        + SEP
+        + DEVICE_KEY_ALGORITHM;
   }
 }

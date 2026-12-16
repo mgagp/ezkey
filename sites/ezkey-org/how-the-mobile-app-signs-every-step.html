@@ -389,7 +389,7 @@
             <p><strong>Bind.</strong> The app presents an <code>enrollmentProofToken</code> — an opaque token provided out-of-band by the administration team when the account is created. This token is anti-enumeration: it is impossible to guess the existence of an enrollment by trying arbitrary values.</p>
             <p>The backend responds by providing its integration public key and a signature over the response. The app verifies this signature <strong>before going any further</strong>. This is the first protection against a malicious intermediary: if an injected response is forged, signature verification fails and the flow stops there.</p>
             <p><strong>Verify.</strong> The app generates an EC P-256 key pair directly in the Android Keystore. It then builds a canonical signed payload:</p>
-            <pre><code>enrollmentProofToken|enrollmentId|challengeResponse|devicePublicKey</code></pre>
+            <pre><code>enrollmentProofToken|enrollmentId|challengeResponse|devicePublicKey|deviceKeyAlgorithm</code></pre>
             <p>It signs this string with its private key and sends the signature to the backend along with the corresponding public key. What is signed here is not just a challenge: it is <strong>the full context of the enrollment</strong>. The normalization is strict — separator <code>|</code>, UTF-8 encoding, no ambiguity about what the signature covers.</p>
             <p>This level of precision is not rigor for its own sake: it is what makes the proof verifiable and non-reinterpretable. The backend verifies and counter-signs in turn. The app validates that final signature before treating enrollment as complete. At this point, both parties have proven their cryptographic identity in both directions.</p>
             <p>Schematically, the enrollment flow looks like this:</p>
@@ -413,7 +413,7 @@
                 <div class="sig-row">
                     <span class="sig-actor">App</span>
                     <span class="sig-arrow">→</span>
-                    <span class="sig-desc"><code>verify</code> · public key + <em class="sig-tag">full context signed ECDSA</em> · <code>enrollmentProofToken|enrollmentId|challenge|devicePublicKey</code></span>
+                    <span class="sig-desc"><code>verify</code> · public key + <em class="sig-tag">full context signed ECDSA</em> · <code>enrollmentProofToken|enrollmentId|challenge|devicePublicKey|deviceKeyAlgorithm</code></span>
                     <span class="sig-actor">Backend</span>
                 </div>
                 <div class="sig-row">

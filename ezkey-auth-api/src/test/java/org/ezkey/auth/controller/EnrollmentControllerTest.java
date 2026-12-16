@@ -169,7 +169,7 @@ class EnrollmentControllerTest {
     // Setup verify request test data
     verifyRequestDto =
         new EnrollmentVerifyRequestDto(
-            123, null, "device-public-key", "proof-token-signature", null);
+            123, null, "device-public-key", "ec-p256", "proof-token-signature", null);
 
     verifyRequest = new EnrollmentVerifyRequest();
     verifyRequest.setEnrollmentId(123);

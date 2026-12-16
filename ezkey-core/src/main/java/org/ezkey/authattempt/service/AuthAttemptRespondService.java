@@ -497,8 +497,11 @@ public class AuthAttemptRespondService {
     String payload =
         AuthAttemptSignaturePayload.buildRespondPayload(
             authAttempt.getAuthAttemptProofToken(), accepted);
-    return signatureService.validateSignature(
-        payload, request.getAuthAttemptProofTokenSignedByDevice(), enrollment.getDevicePublicKey());
+    return signatureService.validateDeviceSignature(
+        enrollment.getDeviceKeyAlgorithm(),
+        payload,
+        request.getAuthAttemptProofTokenSignedByDevice(),
+        enrollment.getDevicePublicKey());
   }
 
   /**

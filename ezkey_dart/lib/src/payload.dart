@@ -46,15 +46,20 @@ String buildEnrollmentBindPayload({
   ].join('|');
 }
 
+/// Device key algorithm token sent on verify and signed inside the verify line (#1165).
+const String deviceKeyAlgorithmEcP256 = 'ec-p256';
+
 /// Verify request payload (device signs, ECDSA-SHA256):
-/// `proofToken|enrollmentId|challengeResponse|devicePublicKey`.
+/// `proofToken|enrollmentId|challengeResponse|devicePublicKey|deviceKeyAlgorithm`.
 String buildEnrollmentVerifyDevicePayload(
   String enrollmentProofToken,
   int enrollmentId,
   int challengeResponse,
   String devicePublicKey,
+  String deviceKeyAlgorithm,
 ) {
-  return '$enrollmentProofToken|$enrollmentId|$challengeResponse|$devicePublicKey';
+  return '$enrollmentProofToken|$enrollmentId|$challengeResponse|$devicePublicKey|'
+      '$deviceKeyAlgorithm';
 }
 
 /// Verify response payload (integration signs): `proofToken|enrollmentId|outcome|message`.

@@ -71,8 +71,14 @@ void main() {
 
     test('verify device payload', () {
       expect(
-        buildEnrollmentVerifyDevicePayload('pt', 7, 123456, 'spki'),
-        'pt|7|123456|spki',
+        buildEnrollmentVerifyDevicePayload(
+          'pt',
+          7,
+          123456,
+          'spki',
+          deviceKeyAlgorithmEcP256,
+        ),
+        'pt|7|123456|spki|ec-p256',
       );
     });
 

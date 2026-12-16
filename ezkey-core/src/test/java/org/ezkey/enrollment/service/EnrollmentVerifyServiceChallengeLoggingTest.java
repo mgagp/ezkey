@@ -91,6 +91,7 @@ class EnrollmentVerifyServiceChallengeLoggingTest {
     EnrollmentVerifyRequest request = new EnrollmentVerifyRequest();
     request.setEnrollmentId(42);
     request.setDevicePublicKey("device-public-key");
+    request.setDeviceKeyAlgorithm("ec-p256");
     request.setEnrollmentProofTokenSigned("signature");
     request.setChallengeResponse(RECEIVED_CHALLENGE);
 
@@ -105,7 +106,8 @@ class EnrollmentVerifyServiceChallengeLoggingTest {
 
     when(enrollmentRepository.findById(42)).thenReturn(Optional.of(enrollment));
     when(ezkeyAdminRepository.findByEnrollmentId(42)).thenReturn(Optional.empty());
-    when(signatureService.validateSignature(
+    when(signatureService.validateDeviceSignature(
+            org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.anyString(),
             org.mockito.ArgumentMatchers.eq("signature"),
             org.mockito.ArgumentMatchers.eq("device-public-key")))

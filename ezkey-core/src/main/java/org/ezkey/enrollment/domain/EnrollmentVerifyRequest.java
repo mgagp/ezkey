@@ -76,6 +76,12 @@ public class EnrollmentVerifyRequest {
   private String devicePublicKey;
 
   /**
+   * Wire token of the device key algorithm (for example {@code ec-p256}), signed inside the verify
+   * canonical line (#1165). Required: a missing or unknown value is refused.
+   */
+  private String deviceKeyAlgorithm;
+
+  /**
    * Cryptographically signed enrollment proof token.
    *
    * <p>Contains the enrollment proof token that has been cryptographically signed by the device
@@ -161,6 +167,14 @@ public class EnrollmentVerifyRequest {
    */
   public void setEnrollmentProofTokenSigned(String enrollmentProofTokenSigned) {
     this.enrollmentProofTokenSigned = enrollmentProofTokenSigned;
+  }
+
+  public String getDeviceKeyAlgorithm() {
+    return deviceKeyAlgorithm;
+  }
+
+  public void setDeviceKeyAlgorithm(String deviceKeyAlgorithm) {
+    this.deviceKeyAlgorithm = deviceKeyAlgorithm;
   }
 
   public DevicePrivateKeyStorageTier getDevicePrivateKeyStorageTier() {

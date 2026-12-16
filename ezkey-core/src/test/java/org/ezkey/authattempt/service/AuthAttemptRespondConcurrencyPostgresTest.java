@@ -11,6 +11,7 @@
 package org.ezkey.authattempt.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -105,7 +106,7 @@ class AuthAttemptRespondConcurrencyPostgresTest {
     @Bean
     SignatureService signatureService() {
       SignatureService signatureService = mock(SignatureService.class);
-      when(signatureService.validateSignature(anyString(), anyString(), anyString()))
+      when(signatureService.validateDeviceSignature(any(), anyString(), anyString(), anyString()))
           .thenReturn(true);
       when(signatureService.signIntegrationPayload(anyString(), anyString()))
           .thenReturn("integration-signature");

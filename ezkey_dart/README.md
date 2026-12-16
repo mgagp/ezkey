@@ -63,7 +63,7 @@ all of them. You never assemble these strings yourself.
 | Payload | Segments | Signed by |
 |---------|----------|-----------|
 | Bind | `enrollmentProofToken\|enrollmentId\|integrationPublicKey\|integrationKeyAlgorithm\|integrationName\|integrationDescription\|enrollmentName\|tenantId\|tenantName\|tenantDescription\|isSystemIntegration\|adminType` | integration |
-| Verify (device) | `enrollmentProofToken\|enrollmentId\|enrollmentChallenge\|devicePublicKey` | device |
+| Verify (device) | `enrollmentProofToken\|enrollmentId\|enrollmentChallenge\|devicePublicKey\|deviceKeyAlgorithm` | device |
 | Verify result | `enrollmentProofToken\|enrollmentId\|VERIFIED\|enrollmentVerifyMessage` | integration |
 | Instance info | `enrollmentProofToken\|enrollmentId\|INSTANCE_INFO\|authApiPublicBaseUrl\|instanceName\|instanceDescription\|aboutUrl` | integration |
 | Pending (device) | `deviceProofToken\|code` (the code the person typed, decimal) | device |
@@ -85,7 +85,7 @@ Admin UI / app           User                 Phone (this SDK)                 A
      |                     |-- types challenge ---->|                              |
      |                     |                        |  generate P-256 key in       |
      |                     |                        |  platform keystore           |
-     |                     |                        |-- POST /enrollments/verify ->|  {challengeResponse, devicePublicKey,
+     |                     |                        |-- POST /enrollments/verify ->|  {challengeResponse, devicePublicKey, deviceKeyAlgorithm,
      |                     |                        |                              |   enrollmentProofTokenSigned, tier}
      |                     |                        |<-- active=true, signed ------|  (verify-result payload)
      |                     |                        |  verify signature, persist   |

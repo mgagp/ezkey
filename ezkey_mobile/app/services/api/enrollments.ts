@@ -24,6 +24,7 @@ function verifyBody(payload: VerifyEnrollmentRequest) {
     enrollmentId: Number(payload.enrollmentId),
     challengeResponse: Number(payload.challengeResponse),
     devicePublicKey: payload.devicePublicKey,
+    deviceKeyAlgorithm: payload.deviceKeyAlgorithm,
     enrollmentProofTokenSigned: payload.enrollmentProofTokenSigned,
     ...(payload.devicePrivateKeyStorageTier != null
       ? {devicePrivateKeyStorageTier: payload.devicePrivateKeyStorageTier}

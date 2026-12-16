@@ -71,6 +71,7 @@ class EnrollmentVerifyServiceEligibilityTest {
     EnrollmentVerifyRequest verifyRequest = new EnrollmentVerifyRequest();
     verifyRequest.setEnrollmentId(100);
     verifyRequest.setDevicePublicKey("device-public-key");
+    verifyRequest.setDeviceKeyAlgorithm("ec-p256");
     verifyRequest.setEnrollmentProofTokenSigned("signature");
     verifyRequest.setChallengeResponse(123456);
 
@@ -89,7 +90,8 @@ class EnrollmentVerifyServiceEligibilityTest {
 
     when(enrollmentRepository.findById(100)).thenReturn(Optional.of(enrollment));
     when(ezkeyAdminRepository.findByEnrollmentId(100)).thenReturn(Optional.of(admin));
-    when(signatureService.validateSignature(
+    when(signatureService.validateDeviceSignature(
+            org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.any()))
@@ -108,7 +110,8 @@ class EnrollmentVerifyServiceEligibilityTest {
     verify(ezkeyAdminRepository).findByEnrollmentId(100);
     verify(enrollmentTxHelper, never()).markInvalidAndClear(org.mockito.ArgumentMatchers.any());
     verify(signatureService)
-        .validateSignature(
+        .validateDeviceSignature(
+            org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.any());

@@ -32,6 +32,14 @@ The mobile app verifies **integration** signatures with **Ed25519** (`Integratio
 - Backend verifies device material with `SignatureService.validateSignature` (JCA `SHA256withECDSA`).
 - When the server signs ECDSA for diagnostics or crypto-api helpers, signatures use **low-S** normalization where applicable for **Conscrypt/Android** parity.
 
+### Device algorithm identifier (`deviceKeyAlgorithm`, #1165)
+
+The device algorithm is named on the wire, like the integration one. `POST /api/v1/enrollments/verify` carries a **required** `deviceKeyAlgorithm` (today only `ec-p256`, lowercase, exact match), and the token is the **last segment of the signed verify-device line** (`docs/ENROLLMENT_SIGNATURE_PAYLOAD.md`), so it cannot be downgraded in transit.
+
+- **Fail closed:** a missing or unknown value is refused with 400 before the proof is checked and before any state change. There is no server-side default or guess.
+- **Stored, then dispatched:** the value is persisted on the enrollment (`ezkey_enrollment.device_key_algorithm`, Flyway V45; rows verified before it get `ec-p256`). Pending and respond verify the device signature with the routine the stored value selects (`SignatureService#validateDeviceSignature`). An enrollment without a stored value refuses the signature.
+- **Adding an algorithm** (for example a hybrid, once the platform keystores allow it): a new token and enum constant, a branch in the dispatch, a new CHECK value in a migration, and a doc row here. Mobile builds that do not send the new token keep working. Negotiation across versions stays out of scope until I-2026-0025.
+
 ## Integration: Ed25519 (minimal wire)
 
 ### Key generation (backend)

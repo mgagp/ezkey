@@ -49,11 +49,11 @@ class EnrollmentSignaturePayloadTest {
   }
 
   @Test
-  @DisplayName("buildVerifyDevicePayload concatenates four segments")
+  @DisplayName("buildVerifyDevicePayload concatenates five segments, algorithm last (#1165)")
   void buildVerifyDevicePayload_Format() {
     assertEquals(
-        "tok|42|123456|spki",
-        EnrollmentSignaturePayload.buildVerifyDevicePayload("tok", 42, 123456, "spki"));
+        "tok|42|123456|spki|ec-p256",
+        EnrollmentSignaturePayload.buildVerifyDevicePayload("tok", 42, 123456, "spki", "ec-p256"));
   }
 
   @Test

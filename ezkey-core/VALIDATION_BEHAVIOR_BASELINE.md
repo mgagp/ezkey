@@ -46,6 +46,7 @@ All DTOs in `ezkey-core` currently have **zero validation annotations**. This me
 - **enrollmentId**: No validation (accepts null, negative, zero)
 - **challengeResponse**: No validation (accepts null, negative)
 - **devicePublicKey**: No validation (accepts null, empty, invalid format)
+- **deviceKeyAlgorithm**: Required (#1165). The Auth API DTO rejects null; the service refuses a missing or unsupported token (anything but exactly `ec-p256`) with `EnrollmentVerifyFailedException` before the proof and before any state change
 - **enrollmentProofTokenSigned**: No validation (accepts null, empty)
 
 ### 6. IntegrationCreateRequest

@@ -263,6 +263,9 @@ public class TenantAdminTestHelper {
     verifyRequest.put("enrollmentId", enrollmentId);
     verifyRequest.put("challengeResponse", enrollmentChallenge);
     verifyRequest.put("devicePublicKey", keyPair.publicKey());
+    verifyRequest.put(
+        "deviceKeyAlgorithm",
+        org.ezkey.tests.util.EnrollmentVerifyDevicePayload.DEVICE_KEY_ALGORITHM);
     verifyRequest.put("enrollmentProofTokenSigned", bindSignature);
 
     Response verifyResponse =

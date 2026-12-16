@@ -316,6 +316,12 @@ export interface EnrollmentVerifyRequestDto {
      */
     devicePublicKey: string;
     /**
+     * Device key algorithm token, signed inside the verify canonical line. The only supported value is ec-p256 (EC P-256, ECDSA SHA-256). A missing or unknown value is refused.
+     * @type {string}
+     * @memberof EnrollmentVerifyRequestDto
+     */
+    deviceKeyAlgorithm: string;
+    /**
      * Device-signed enrollment proof token
      * @type {string}
      * @memberof EnrollmentVerifyRequestDto

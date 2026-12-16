@@ -69,6 +69,7 @@ export class EzkeyAuthAPI {
     enrollmentId: number,
     challengeResponse: number,
     devicePublicKey: string,
+    deviceKeyAlgorithm: string,
     enrollmentProofTokenSigned: string
   ): Promise<EnrollmentVerifyResponseDto> {
     try {
@@ -76,6 +77,7 @@ export class EzkeyAuthAPI {
         enrollmentId,
         challengeResponse,
         devicePublicKey,
+        deviceKeyAlgorithm,
         enrollmentProofTokenSigned
       };
 

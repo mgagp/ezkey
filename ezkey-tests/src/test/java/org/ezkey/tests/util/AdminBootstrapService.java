@@ -865,6 +865,9 @@ public class AdminBootstrapService {
     verifyRequest.put("enrollmentId", enrollmentId);
     verifyRequest.put("challengeResponse", challengeCode);
     verifyRequest.put("devicePublicKey", deviceKeyPair.publicKey());
+    verifyRequest.put(
+        "deviceKeyAlgorithm",
+        org.ezkey.tests.util.EnrollmentVerifyDevicePayload.DEVICE_KEY_ALGORITHM);
     verifyRequest.put("enrollmentProofTokenSigned", signature);
     // Explicit NONE: test device keys are not hardware-backed (matches Docker bootstrap-init.sh).
     verifyRequest.put("devicePrivateKeyStorageTier", "NONE");

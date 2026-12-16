@@ -14,6 +14,7 @@ import jakarta.persistence.EntityManager;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Objects;
+import org.ezkey.enrollment.domain.DeviceKeyAlgorithm;
 import org.ezkey.enrollment.domain.EnrollmentStatus;
 import org.ezkey.enrollment.domain.EnrollmentVerifyRequest;
 import org.ezkey.enrollment.domain.EnrollmentVerifyResponse;
@@ -142,8 +143,11 @@ public class EnrollmentVerifyService {
     String proofToken = enrollment.getEnrollmentProofToken();
     Integer challenge = enrollment.getEnrollmentChallenge();
 
+    // Step 1b: Fail closed on a missing or unknown device key algorithm (#1165). Read-only.
+    DeviceKeyAlgorithm algorithm = resolveDeviceKeyAlgorithm(request);
+
     // Step 2: Proof of the stored proof token. Failure does not mutate.
-    validateSignature(request, enrollment);
+    validateSignature(request, enrollment, algorithm);
 
     // Steps below may change enrollment state. They run only after proof.
     validateAdminLinkedEnrollmentEligibility(enrollment);
@@ -163,7 +167,7 @@ public class EnrollmentVerifyService {
     validateUniqueness(lockedEnrollment);
 
     // Step 7: Mark as verified and activate
-    markAsVerified(lockedEnrollment, request);
+    markAsVerified(lockedEnrollment, request, algorithm);
 
     // Step 8: Build and return response
     return buildVerifyResponse(lockedEnrollment);
@@ -270,6 +274,23 @@ public class EnrollmentVerifyService {
   }
 
   /**
+   * Parses the requested device key algorithm. A missing or unsupported token is a validation
+   * failure (HTTP 400) before any proof or mutation: the value is not secret, so the refusal can be
+   * specific (#1165, fail closed, no default).
+   */
+  private DeviceKeyAlgorithm resolveDeviceKeyAlgorithm(EnrollmentVerifyRequest request) {
+    return DeviceKeyAlgorithm.fromWire(request.getDeviceKeyAlgorithm())
+        .orElseThrow(() -> {
+          logger.warn(
+              "Validation failed: missing or unsupported device key algorithm for enrollment ID:"
+                  + " {}",
+              request.getEnrollmentId());
+          return new EnrollmentVerifyFailedException(
+              "Unsupported or missing deviceKeyAlgorithm; supported: ec-p256");
+        });
+  }
+
+  /**
    * Validates the device signature for the enrollment.
    *
    * <p>This method ensures that the device signature is valid and corresponds to the enrollment
@@ -284,9 +305,11 @@ public class EnrollmentVerifyService {
    *
    * @param request the verify request containing device signature
    * @param enrollment the enrollment containing proof token
+   * @param algorithm the validated device key algorithm (signed inside the payload)
    * @throws EnrollmentVerifyStateConflictException if the signature does not prove the stored token
    */
-  private void validateSignature(EnrollmentVerifyRequest request, Enrollment enrollment) {
+  private void validateSignature(
+      EnrollmentVerifyRequest request, Enrollment enrollment, DeviceKeyAlgorithm algorithm) {
     logger.debug("Step 2: Validating signature for enrollment ID: {}", request.getEnrollmentId());
 
     String signedPayload =
@@ -294,10 +317,14 @@ public class EnrollmentVerifyService {
             enrollment.getEnrollmentProofToken(),
             request.getEnrollmentId(),
             request.getChallengeResponse(),
-            request.getDevicePublicKey());
+            request.getDevicePublicKey(),
+            algorithm.wireValue());
     boolean valid =
-        signatureService.validateSignature(
-            signedPayload, request.getEnrollmentProofTokenSigned(), request.getDevicePublicKey());
+        signatureService.validateDeviceSignature(
+            algorithm,
+            signedPayload,
+            request.getEnrollmentProofTokenSigned(),
+            request.getDevicePublicKey());
 
     if (!valid) {
       logger.warn(
@@ -484,14 +511,17 @@ public class EnrollmentVerifyService {
    *
    * @param enrollment the enrollment to mark as verified
    * @param request the verify request containing device public key
+   * @param algorithm the device key algorithm validated and signed at verify (same value)
    */
-  private void markAsVerified(Enrollment enrollment, EnrollmentVerifyRequest request) {
+  private void markAsVerified(
+      Enrollment enrollment, EnrollmentVerifyRequest request, DeviceKeyAlgorithm algorithm) {
     logger.info("Step 7: Marking enrollment as VERIFIED - ID: {}", enrollment.getEnrollmentId());
 
     enrollment.setStatus(EnrollmentStatus.VERIFIED);
     enrollment.setActive(true);
     enrollment.setVerifiedAt(OffsetDateTime.now());
     enrollment.setDevicePublicKey(request.getDevicePublicKey());
+    enrollment.setDeviceKeyAlgorithm(algorithm);
 
     // Calculate and store SHA-256 hash of device public key for uniqueness
     // validation

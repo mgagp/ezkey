@@ -68,6 +68,11 @@ public class PayloadHelperRequestDto {
       description = "Device EC P-256 public key (SPKI Base64) for enrollment-verify-device payload")
   private String devicePublicKey;
 
+  @Schema(
+      description = "Device key algorithm token for enrollment-verify-device payload",
+      example = "ec-p256")
+  private String deviceKeyAlgorithm;
+
   @Schema(description = "Integration Ed25519 public key (Base64URL) for enrollment-bind payload")
   private String integrationPublicKey;
 
@@ -197,6 +202,14 @@ public class PayloadHelperRequestDto {
 
   public void setDevicePublicKey(String devicePublicKey) {
     this.devicePublicKey = devicePublicKey;
+  }
+
+  public String getDeviceKeyAlgorithm() {
+    return deviceKeyAlgorithm;
+  }
+
+  public void setDeviceKeyAlgorithm(String deviceKeyAlgorithm) {
+    this.deviceKeyAlgorithm = deviceKeyAlgorithm;
   }
 
   public String getIntegrationPublicKey() {

@@ -151,8 +151,9 @@ if [ "$BIND_PROOF_TOKEN" != "SKIPPED_ALREADY_BOUND" ]; then
   echo "Step 5: Verifying enrollment..."
   
   # Canonical verify device payload (must match docs/ENROLLMENT_SIGNATURE_PAYLOAD.md and
-  # EnrollmentSignaturePayload.buildVerifyDevicePayload): proofToken|enrollmentId|challenge|devicePublicKey
-  VERIFY_SIGN_DATA="${BIND_PROOF_TOKEN}|${ENROLLMENT_ID}|${ENROLLMENT_CHALLENGE}|${DEVICE_PUBLIC_KEY}"
+  # EnrollmentSignaturePayload.buildVerifyDevicePayload): proofToken|enrollmentId|challenge|devicePublicKey|deviceKeyAlgorithm
+  DEVICE_KEY_ALGORITHM="ec-p256"
+  VERIFY_SIGN_DATA="${BIND_PROOF_TOKEN}|${ENROLLMENT_ID}|${ENROLLMENT_CHALLENGE}|${DEVICE_PUBLIC_KEY}|${DEVICE_KEY_ALGORITHM}"
   
   # Sign canonical payload with device private key (ECDSA-SHA256 via Crypto API)
   SIGN_REQUEST=$(jq -n \
@@ -178,8 +179,9 @@ if [ "$BIND_PROOF_TOKEN" != "SKIPPED_ALREADY_BOUND" ]; then
     --arg enrollmentId "$ENROLLMENT_ID" \
     --arg challengeResponse "$ENROLLMENT_CHALLENGE" \
     --arg devicePublicKey "$DEVICE_PUBLIC_KEY" \
+    --arg deviceKeyAlgorithm "$DEVICE_KEY_ALGORITHM" \
     --arg enrollmentProofTokenSigned "$SIGNATURE" \
-    '{enrollmentId: ($enrollmentId | tonumber), challengeResponse: ($challengeResponse | tonumber), devicePublicKey: $devicePublicKey, enrollmentProofTokenSigned: $enrollmentProofTokenSigned, devicePrivateKeyStorageTier: "NONE"}')
+    '{enrollmentId: ($enrollmentId | tonumber), challengeResponse: ($challengeResponse | tonumber), devicePublicKey: $devicePublicKey, deviceKeyAlgorithm: $deviceKeyAlgorithm, enrollmentProofTokenSigned: $enrollmentProofTokenSigned, devicePrivateKeyStorageTier: "NONE"}')
   
   VERIFY_RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
     -H "Content-Type: application/json" \

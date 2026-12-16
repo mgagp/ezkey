@@ -102,18 +102,22 @@ public final class EnrollmentSignaturePayload {
   /**
    * Builds the payload the device signs on verify.
    *
-   * <p>Format: {@code enrollmentProofToken|enrollmentId|challengeResponse|devicePublicKey}
+   * <p>Format: {@code
+   * enrollmentProofToken|enrollmentId|challengeResponse|devicePublicKey|deviceKeyAlgorithm}. The
+   * algorithm token ({@code ec-p256}) is signed so it cannot be downgraded in transit (#1165).
    */
   public static String buildVerifyDevicePayload(
       String enrollmentProofToken,
       Integer enrollmentId,
       Integer challengeResponse,
-      String devicePublicKey) {
+      String devicePublicKey,
+      String deviceKeyAlgorithm) {
     String pt = enrollmentProofToken != null ? enrollmentProofToken : "";
     String idStr = enrollmentId != null ? String.valueOf(enrollmentId) : "";
     String ch = challengeResponse != null ? String.valueOf(challengeResponse) : "";
     String pk = devicePublicKey != null ? devicePublicKey : "";
-    return pt + SEP + idStr + SEP + ch + SEP + pk;
+    String algo = deviceKeyAlgorithm != null ? deviceKeyAlgorithm : "";
+    return pt + SEP + idStr + SEP + ch + SEP + pk + SEP + algo;
   }
 
   /**

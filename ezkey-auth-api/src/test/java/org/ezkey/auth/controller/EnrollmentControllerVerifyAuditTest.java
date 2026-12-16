@@ -86,7 +86,7 @@ class EnrollmentControllerVerifyAuditTest {
   void setUp() {
     requestDto =
         new EnrollmentVerifyRequestDto(
-            200, 123456, "device-public-key", "proof-token-signature", null);
+            200, 123456, "device-public-key", "ec-p256", "proof-token-signature", null);
 
     verifyRequest = new EnrollmentVerifyRequest();
     verifyRequest.setEnrollmentId(200);

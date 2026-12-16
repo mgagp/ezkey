@@ -71,7 +71,7 @@ this note explains it.
 | Integration API secret keys | `ezkey_skey_` + 40 hex = 160 bits, BCrypt (`ApiKeyService`) | Adequate in practice (see Decisions: no Grover-driven lengthening) |
 | **Device signature** | EC P-256, `SHA256withECDSA`, Android Keystore / StrongBox, generated once per enrollment | **Pre-quantum (Shor)** |
 | **Integration signature** | Ed25519, server-held, Tink-encrypted private key, generated once per enrollment | **Pre-quantum (Shor)** |
-| Algorithm identifiers on the wire | Integration: `integrationKeyAlgorithm` (`ed25519`), in the signed bind line, mobile fail-closed. Device: **none** (the server assumes P-256). | Asymmetric. Fixed by #1165 |
+| Algorithm identifiers on the wire | Integration: `integrationKeyAlgorithm` (`ed25519`), in the signed bind line, mobile fail-closed. Device: `deviceKeyAlgorithm` (`ec-p256`) on verify, in the signed verify line, stored per enrollment and used to dispatch pending/respond (#1165, done). | Symmetric on the wire. |
 | No other asymmetric primitive | No JWT, no RSA in product code | — |
 
 ## Threat framing (corrected)

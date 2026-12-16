@@ -137,6 +137,9 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
     verifyRequest.put("enrollmentId", enrollmentId);
     verifyRequest.put("challengeResponse", challengeCode);
     verifyRequest.put("devicePublicKey", deviceKeyPair.publicKey());
+    verifyRequest.put(
+        "deviceKeyAlgorithm",
+        org.ezkey.tests.util.EnrollmentVerifyDevicePayload.DEVICE_KEY_ALGORITHM);
     verifyRequest.put("enrollmentProofTokenSigned", signature);
 
     given()
@@ -624,6 +627,9 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
       verifyRequest.put("enrollmentId", bound.enrollmentId());
       verifyRequest.put("challengeResponse", bound.challengeCode());
       verifyRequest.put("devicePublicKey", bound.deviceKeyPair().publicKey());
+      verifyRequest.put(
+          "deviceKeyAlgorithm",
+          org.ezkey.tests.util.EnrollmentVerifyDevicePayload.DEVICE_KEY_ALGORITHM);
       verifyRequest.put("enrollmentProofTokenSigned", signature);
       Response verifyAfterRevoke =
           given()
@@ -856,6 +862,9 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
       verifyRequest.put("challengeResponse", newChallenge);
       verifyRequest.put("devicePublicKey", deviceKeyPair.publicKey());
       verifyRequest.put(
+          "deviceKeyAlgorithm",
+          org.ezkey.tests.util.EnrollmentVerifyDevicePayload.DEVICE_KEY_ALGORITHM);
+      verifyRequest.put(
           "enrollmentProofTokenSigned",
           cryptoApiClient.signData(verifyPayload, deviceKeyPair.privateKey()));
       given()
@@ -987,6 +996,9 @@ public class EnrollmentRevocationSecurityTest extends AbstractSecurityTest {
       verifyRequest.put("enrollmentId", sourceId);
       verifyRequest.put("challengeResponse", challengeCode);
       verifyRequest.put("devicePublicKey", deviceKeyPair.publicKey());
+      verifyRequest.put(
+          "deviceKeyAlgorithm",
+          org.ezkey.tests.util.EnrollmentVerifyDevicePayload.DEVICE_KEY_ALGORITHM);
       verifyRequest.put(
           "enrollmentProofTokenSigned",
           cryptoApiClient.signData(verifyPayload, deviceKeyPair.privateKey()));

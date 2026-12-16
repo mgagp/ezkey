@@ -15,6 +15,7 @@ body:json {
       "enrollmentId": {{enrollmentId}},
       "challengeResponse": {{enrollmentChallenge}},
       "devicePublicKey": "{{device_publicKey}}",
+      "deviceKeyAlgorithm": "ec-p256",
       "enrollmentProofTokenSigned": "{{enrollmentProofTokenSigned}}",
       "devicePrivateKeyStorageTier": "STANDARD"
   }
@@ -43,7 +44,7 @@ settings {
 }
 
 docs {
-  Completes enrollment verification. `enrollmentProofTokenSigned` must be ECDSA over the canonical verify-device string from step 5–6.
+  Completes enrollment verification. `enrollmentProofTokenSigned` must be ECDSA over the canonical verify-device string from step 5–6. `deviceKeyAlgorithm` (required, `ec-p256`) is the last segment of that string; a missing or unknown value is refused with 400 (#1165).
   
   **Next:** **8** and **9** validate the integration signature on the verify HTTP response.
 }

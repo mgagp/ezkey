@@ -111,6 +111,7 @@ def verify_enrollment(
     json_data.setdefault('enrollmentId', enrollment_id)
     json_data.setdefault('challengeResponse', challenge_response)
     json_data.setdefault('devicePublicKey', device_public_key)
+    json_data.setdefault('deviceKeyAlgorithm', 'ec-p256')
     json_data.setdefault('enrollmentProofTokenSigned', enrollment_proof_token_signed)
     
     url = f"{auth_url}/api/v1/enrollments/verify"

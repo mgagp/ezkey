@@ -434,6 +434,11 @@
             "description": "Mobile device's generated public key",
             "example": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA..."
           },
+          "deviceKeyAlgorithm": {
+            "type": "string",
+            "description": "Device key algorithm token, signed inside the verify canonical line. The only supported value is ec-p256 (EC P-256, ECDSA SHA-256). A missing or unknown value is refused.",
+            "example": "ec-p256"
+          },
           "enrollmentProofTokenSigned": {
             "type": "string",
             "description": "Device-signed enrollment proof token",
@@ -452,6 +457,7 @@
         },
         "required": [
           "challengeResponse",
+          "deviceKeyAlgorithm",
           "devicePublicKey",
           "enrollmentId",
           "enrollmentProofTokenSigned"
