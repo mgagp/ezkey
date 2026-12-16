@@ -3,6 +3,10 @@
 # ============================================
 # External bases use tag@sha256 of the multi-arch index (not a single-platform
 # manifest) so Dependabot can keep bumping the tag and the digest together.
+# JAR_SOURCE picks where the four service images take their JARs (and config/) from: `build` (default,
+# the Maven stage below) or `release-jars` (the JARs the Release workflow built, attested and published,
+# placed by scripts/release/image-context.sh; #1853). Same runtime stages either way.
+ARG JAR_SOURCE=build
 # Stage 1: Build all modules with Maven
 FROM maven:3.10.0-eclipse-temurin-25@sha256:84bd96155bf37d1be2858433aee89320f487c2d21faf06406640e7dc2b82d686 AS build
 WORKDIR /build
@@ -100,6 +104,23 @@ RUN --mount=type=cache,target=/root/.m2,id=maven-cache,sharing=shared \
     echo "✅ Reactor validation completed successfully"
 
 # ============================================
+# Stage: release JARs (Release workflow only, #1853)
+# The build context is the directory made by scripts/release/image-context.sh: jars/ (the attested
+# release JARs) and <module>/config. Never built by a development build (no stage depends on it).
+# ============================================
+FROM scratch AS release-jars
+COPY jars/ezkey-migration-*.jar /build/ezkey-migration/target/
+COPY jars/ezkey-admin-api-*.jar /build/ezkey-admin-api/target/
+COPY ezkey-admin-api/config /build/ezkey-admin-api/config
+COPY jars/ezkey-auth-api-*.jar /build/ezkey-auth-api/target/
+COPY ezkey-auth-api/config /build/ezkey-auth-api/config
+COPY jars/ezkey-integration-api-*.jar /build/ezkey-integration-api/target/
+COPY ezkey-integration-api/config /build/ezkey-integration-api/config
+
+# The four service images read /build/<module>/... from this stage (docker has no --from=$VAR).
+FROM ${JAR_SOURCE} AS jars
+
+# ============================================
 # Stage 2: Runtime image for migration service
 # ============================================
 FROM eclipse-temurin:25-jre-alpine@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89 AS migration
@@ -108,7 +129,7 @@ ARG OCI_IMAGE_REVISION=unknown
 LABEL org.opencontainers.image.revision=${OCI_IMAGE_REVISION}
 USER spring:spring
 WORKDIR /app
-COPY --from=build /build/ezkey-migration/target/*.jar app.jar
+COPY --from=jars /build/ezkey-migration/target/*.jar app.jar
 ENTRYPOINT ["java", "-jar", "app.jar"]
 
 # ============================================
@@ -128,8 +149,8 @@ LABEL org.opencontainers.image.revision=${OCI_IMAGE_REVISION}
 # Short SHA on public instance-info (#1477): ezkey.build.revision; "unknown" is exposed as null.
 ENV EZKEY_BUILD_REVISION=${OCI_IMAGE_REVISION}
 WORKDIR /app
-COPY --chown=spring:spring --from=build /build/ezkey-admin-api/target/*.jar app.jar
-COPY --chown=spring:spring --from=build /build/ezkey-admin-api/config ./config
+COPY --chown=spring:spring --from=jars /build/ezkey-admin-api/target/*.jar app.jar
+COPY --chown=spring:spring --from=jars /build/ezkey-admin-api/config ./config
 USER spring:spring
 EXPOSE 9080
 EXPOSE 9081
@@ -154,8 +175,8 @@ LABEL org.opencontainers.image.revision=${OCI_IMAGE_REVISION}
 # Short SHA on public instance-info (#1477): ezkey.build.revision; "unknown" is exposed as null.
 ENV EZKEY_BUILD_REVISION=${OCI_IMAGE_REVISION}
 WORKDIR /app
-COPY --chown=spring:spring --from=build /build/ezkey-auth-api/target/*.jar app.jar
-COPY --chown=spring:spring --from=build /build/ezkey-auth-api/config ./config
+COPY --chown=spring:spring --from=jars /build/ezkey-auth-api/target/*.jar app.jar
+COPY --chown=spring:spring --from=jars /build/ezkey-auth-api/config ./config
 USER spring:spring
 EXPOSE 8080
 EXPOSE 8085
@@ -178,8 +199,8 @@ RUN --mount=type=secret,id=build_ca --mount=type=bind,source=docker/build-ca.sh,
 ARG OCI_IMAGE_REVISION=unknown
 LABEL org.opencontainers.image.revision=${OCI_IMAGE_REVISION}
 WORKDIR /app
-COPY --chown=spring:spring --from=build /build/ezkey-integration-api/target/*.jar app.jar
-COPY --chown=spring:spring --from=build /build/ezkey-integration-api/config ./config
+COPY --chown=spring:spring --from=jars /build/ezkey-integration-api/target/*.jar app.jar
+COPY --chown=spring:spring --from=jars /build/ezkey-integration-api/config ./config
 USER spring:spring
 EXPOSE 7080
 EXPOSE 7081

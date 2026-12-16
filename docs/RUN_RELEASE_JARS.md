@@ -177,3 +177,26 @@ the enrollment material is also printed in `admin-api.log`
 Every property is documented per module (`ezkey-*/CONFIGURATION.md`, index in
 [`docs/configuration/README.md`](configuration/README.md)) and can be set as an environment
 variable.
+
+## Verify the images
+
+From `0.3.0` the release also publishes five images, `ghcr.io/mgagp/ezkey-<service>:X.Y.Z` for
+`migration`, `admin-api`, `auth-api`, `integration-api` and `admin-ui` (#1853). The service images contain the JARs of this release, byte for byte.
+
+```bash
+V=X.Y.Z
+bad=0
+for s in migration admin-api auth-api integration-api admin-ui; do
+  img="oci://ghcr.io/mgagp/ezkey-$s:$V"
+  gh attestation verify "$img" --repo mgagp/ezkey \
+    --signer-workflow mgagp/ezkey/.github/workflows/release.yml \
+    --source-ref "refs/tags/v$V" --deny-self-hosted-runners \
+    && gh attestation verify "$img" --repo mgagp/ezkey --predicate-type https://cyclonedx.org/bom \
+    || { echo "FAILED: $s (do not run it)"; bad=1; break; }
+done
+[ "$bad" = 0 ]   # exit status 0 only when every image verified
+```
+
+The images are `linux/amd64` only. The SBOM attestation of a service image is the CycloneDX file of its JAR; the Admin UI's lists its
+production npm dependencies. Neither lists the layers of the base image. No demo image exists: the
+Demo Device is built from a clone of the repository.

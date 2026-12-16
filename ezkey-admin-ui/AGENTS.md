@@ -351,7 +351,7 @@ the main Java `docker/docker-compose.yml` / daily `clean-start` (would slow ever
 - **Port:** Default host port is **3090** (avoids 3000 Grafana, **3080** standalone Demo Device repo, 5173 Vite dev, 8080/9090/9100). Override with `-p PORT` or `--port PORT`.
 - Served by **Caddy** on port 8080 inside the container; host port is configurable.
 - `VITE_API_BASE_URL` is **empty** in production/test envs → all `/api/*` calls are relative.
-- Caddy reverse-proxies `/api/*` → `host.docker.internal:9080` (Admin API on the Docker host).
+- Caddy reverse-proxies `/api/*` → `EZKEY_ADMIN_API_UPSTREAM` (`host:port`, no scheme; default `host.docker.internal:9080`, the Admin API on the Docker host; #1853).
 - SPA fallback to `index.html` for all non-API routes (React Router client-side routing).
 
 **Verification (production build, no demo leakage):**
