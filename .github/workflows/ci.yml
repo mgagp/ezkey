@@ -1398,6 +1398,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Evaluate aggregate gate
+        env:
+          CACHE_PROOF: ${{ inputs.cache_proof }}
         run: |
           set -euo pipefail
           echo "changes=${{ needs.changes.result }}"
@@ -1423,7 +1425,7 @@ jobs:
           # Empty on push, pull_request and schedule: those events are the real gate.
           # A proof dispatch skips most jobs, and skipped counts as success below,
           # which would leave a hollow green ci-gate that release.yml accepts (#1829).
-          proof="${{ inputs.cache_proof }}"
+          proof="${CACHE_PROOF}"
           if [[ -n "${proof}" && "${proof}" != "off" ]]; then
             echo "::error::cache_proof=${proof} is not a release gate. ci-gate fails so this run cannot satisfy release.yml (#1829)."
             proof_blocks_release=1
