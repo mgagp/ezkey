@@ -911,6 +911,7 @@ jobs:
       - name: Resolve the image build's Maven set (fails loudly on a Central refusal)
         env:
           MAVEN_REPO: /home/runner/maven-docker/repository
+          MAVEN_CACHE_SCOPE: docker
           WARM_PROVE_OFFLINE: ${{ steps.maven-restore.outputs.cache-hit != 'true' }}
         run: bash scripts/ci-maven-cache.sh run docker-warm -- bash scripts/ci-warm-docker-maven-repo.sh /home/runner/maven-docker/repository
 
@@ -925,6 +926,7 @@ jobs:
         env:
           MAVEN_REPO: /home/runner/maven-docker/repository
           MAVEN_CACHE_FAMILY: docker
+          MAVEN_CACHE_SCOPE: docker
         run: bash scripts/ci-maven-cache.sh prepare-save
 
       - name: Save the Docker Maven repository
@@ -939,6 +941,7 @@ jobs:
         if: always() && steps.maven-writer.conclusion == 'success'
         env:
           MAVEN_REPO: /home/runner/maven-docker/repository
+          MAVEN_CACHE_SCOPE: docker
           SAVE_REASON: ${{ steps.maven-writer.outputs.reason }}
         run: |
           if [[ "${{ steps.maven-save.outcome }}" == "success" ]]; then
@@ -1000,6 +1003,7 @@ jobs:
       - name: Resolve the image build's Maven set (fails loudly on a Central refusal)
         env:
           MAVEN_REPO: /home/runner/maven-docker/repository
+          MAVEN_CACHE_SCOPE: docker
           WARM_PROVE_OFFLINE: ${{ steps.maven-restore.outputs.cache-hit != 'true' }}
         run: bash scripts/ci-maven-cache.sh run docker-warm -- bash scripts/ci-warm-docker-maven-repo.sh /home/runner/maven-docker/repository
 
@@ -1246,6 +1250,7 @@ jobs:
       - name: ezkey-lab-auth mvn test (Docker maven:3.9-eclipse-temurin-21)
         env:
           MAVEN_REPO: /home/runner/maven-jenkins/repository
+          MAVEN_CACHE_SCOPE: jenkins
           EZKEY_JENKINS_M2_REPO: /home/runner/maven-jenkins/repository
         run: bash scripts/ci-maven-cache.sh run jenkins-test -- ./ezkey-jenkins/scripts/ci-plugin-test.sh
 
@@ -1263,6 +1268,7 @@ jobs:
         env:
           MAVEN_REPO: /home/runner/maven-jenkins/repository
           MAVEN_CACHE_FAMILY: jenkins
+          MAVEN_CACHE_SCOPE: jenkins
         run: bash scripts/ci-maven-cache.sh prepare-save
 
       - name: Save the Jenkins Maven repository
@@ -1277,6 +1283,7 @@ jobs:
         if: always() && steps.maven-writer.conclusion == 'success'
         env:
           MAVEN_REPO: /home/runner/maven-jenkins/repository
+          MAVEN_CACHE_SCOPE: jenkins
           SAVE_REASON: ${{ steps.maven-writer.outputs.reason }}
         run: |
           if [[ "${{ steps.maven-save.outcome }}" == "success" ]]; then
@@ -1375,6 +1382,7 @@ jobs:
       - name: Resolve the image build's Maven set (fails loudly on a Central refusal)
         env:
           MAVEN_REPO: /home/runner/maven-docker/repository
+          MAVEN_CACHE_SCOPE: docker
           WARM_PROVE_OFFLINE: ${{ steps.docker-restore.outputs.cache-hit != 'true' }}
         run: bash scripts/ci-maven-cache.sh run docker-warm -- bash scripts/ci-warm-docker-maven-repo.sh /home/runner/maven-docker/repository
 

@@ -100,23 +100,17 @@ jenkins_key() { MAVEN_CACHE_FAMILY=jenkins MAVEN_KEY_ROOT="${key_root}" RUNNER_O
 missing_out="$(jenkins_key || true)"
 assert_contains "jenkins key fails when a lab file is missing" "${missing_out}" "jenkins cache key is missing ezkey-jenkins/maven-settings.xml"
 mkdir -p "${key_root}/ezkey-jenkins/maven" "${key_root}/ezkey-jenkins/docker" "${key_root}/ezkey-jenkins/scripts"
-printf '%s
-' 'settings' >"${key_root}/ezkey-jenkins/maven-settings.xml"
-printf '%s
-' 'sdk' >"${key_root}/ezkey-jenkins/maven/ezkey-sdk-standalone.pom"
-printf '%s
-' 'FROM maven' >"${key_root}/ezkey-jenkins/docker/Dockerfile.plugin-build"
-printf '%s
-' 'test' >"${key_root}/ezkey-jenkins/scripts/ci-plugin-test.sh"
+printf '%s\n' 'settings' >"${key_root}/ezkey-jenkins/maven-settings.xml"
+printf '%s\n' 'sdk' >"${key_root}/ezkey-jenkins/maven/ezkey-sdk-standalone.pom"
+printf '%s\n' 'FROM maven' >"${key_root}/ezkey-jenkins/docker/Dockerfile.plugin-build"
+printf '%s\n' 'test' >"${key_root}/ezkey-jenkins/scripts/ci-plugin-test.sh"
 jenkins_out="$(jenkins_key)"
 jenkins_hash="$(field "${jenkins_out}" hash)"
 assert_eq "jenkins prefix" "$(field "${jenkins_out}" prefix)" "maven-jenkins-Linux-v1-"
 assert_eq "jenkins key joins prefix and hash" "$(field "${jenkins_out}" key)" "maven-jenkins-Linux-v1-${jenkins_hash}"
-printf '%s
-' '<project>jenkins-3</project>' >"${key_root}/ezkey-jenkins/mod/pom.xml"
+printf '%s\n' '<project>jenkins-3</project>' >"${key_root}/ezkey-jenkins/mod/pom.xml"
 jenkins_hash_pom="$(field "$(jenkins_key)" hash)"
-printf '%s
-' 'FROM maven-2' >"${key_root}/ezkey-jenkins/docker/Dockerfile.plugin-build"
+printf '%s\n' 'FROM maven-2' >"${key_root}/ezkey-jenkins/docker/Dockerfile.plugin-build"
 jenkins_hash_image="$(field "$(jenkins_key)" hash)"
 if [[ "${jenkins_hash_pom}" != "${jenkins_hash}" && "${jenkins_hash_image}" != "${jenkins_hash_pom}" ]]; then
   echo "PASS: a jenkins POM or the pinned image moves the jenkins key"
@@ -214,6 +208,8 @@ assert_contains "429" "${evidence}" "http_429=2"
 assert_contains "retry" "${evidence}" "retries=2"
 assert_contains "could not transfer" "${evidence}" "could_not_transfer=1"
 assert_contains "central download count ignores other hosts" "${evidence}" "downloading=4"
+assert_contains "other-repository downloads are counted apart" "${evidence}" "downloading_other=1"
+assert_contains "step evidence defaults to the runner scope" "${evidence}" "kind=step scope=runner"
 assert_contains "central-only marker" "${evidence}" \
   "central_only=downloading,downloaded,jar_get,pom_get,metadata_get,prefixes_get,other_get"
 if printf '%s\n' "${run_out}" | grep -q 'org/ezkey/hidden'; then

@@ -290,15 +290,18 @@ diff_snapshots() {
 
 # downloading, downloaded, and the *_get counters are "Downloading/Downloaded
 # from central:" lines only. jvnet, flyway and MavenFeed do not increment them.
+# downloading_other counts "Downloading from <other id>:" lines, such as the
+# Jenkins lab's repo.jenkins-ci.org (#1874).
 # could_not_transfer, http_429 and retries are whatever the log says, any host.
 classify_log() {
   local log="$1"
   local downloading=0 downloaded=0 jar_get=0 pom_get=0 metadata_get=0 prefixes_get=0 other_get=0
+  local downloading_other=0
   local could_not=0 http_429=0 retries=0
   local line url
   local central_fields="central_only=downloading,downloaded,jar_get,pom_get,metadata_get,prefixes_get,other_get"
   if [[ ! -f "${log}" ]]; then
-    echo "downloading=0 downloaded=0 jar_get=0 pom_get=0 metadata_get=0 prefixes_get=0 other_get=0 could_not_transfer=0 http_429=0 retries=0 ${central_fields}"
+    echo "downloading=0 downloaded=0 jar_get=0 pom_get=0 metadata_get=0 prefixes_get=0 other_get=0 downloading_other=0 could_not_transfer=0 http_429=0 retries=0 ${central_fields}"
     return 0
   fi
   downloaded="$(grep -c 'Downloaded from central:' "${log}" || true)"
@@ -310,6 +313,10 @@ classify_log() {
   while IFS= read -r line; do
     case "${line}" in
       *"Downloading from central:"*) ;;
+      *"Downloading from "*)
+        downloading_other=$((downloading_other + 1))
+        continue
+        ;;
       *) continue ;;
     esac
     downloading=$((downloading + 1))
@@ -324,7 +331,7 @@ classify_log() {
       *) other_get=$((other_get + 1)) ;;
     esac
   done <"${log}"
-  echo "downloading=${downloading} downloaded=${downloaded} jar_get=${jar_get} pom_get=${pom_get} metadata_get=${metadata_get} prefixes_get=${prefixes_get} other_get=${other_get} could_not_transfer=${could_not} http_429=${http_429} retries=${retries} ${central_fields}"
+  echo "downloading=${downloading} downloaded=${downloaded} jar_get=${jar_get} pom_get=${pom_get} metadata_get=${metadata_get} prefixes_get=${prefixes_get} other_get=${other_get} downloading_other=${downloading_other} could_not_transfer=${could_not} http_429=${http_429} retries=${retries} ${central_fields}"
 }
 
 cmd_run() {
@@ -363,7 +370,7 @@ cmd_run() {
   diff_out="$(diff_snapshots "${before}" "${after}")"
   counts="$(printf '%s\n' "${diff_out}" | awk '/^COUNTS / { sub(/^COUNTS /, ""); print; exit }')"
   traffic="$(classify_log "${log}")"
-  note "EVIDENCE kind=step scope=runner step=${label} elapsed_s=${elapsed} status=${status} ${counts} ${traffic} log=${log}"
+  note "EVIDENCE kind=step scope=${MAVEN_CACHE_SCOPE:-runner} step=${label} elapsed_s=${elapsed} status=${status} ${counts} ${traffic} log=${log}"
   listed=0
   while IFS= read -r line; do
     case "${line}" in
@@ -412,7 +419,7 @@ cmd_prepare_save() {
   if [[ "${bytes}" -gt "${limit}" ]]; then
     echo "::warning title=Maven archive size::${bytes} bytes is above 1.2 GiB. Bump ${FAMILY} cache v1 to v2 in scripts/ci-maven-cache.sh (#1829)." >&2
   fi
-  note "EVIDENCE kind=prepare scope=runner bytes=${bytes} stripped=org/ezkey,lastUpdated,part kept=_remote.repositories"
+  note "EVIDENCE kind=prepare scope=${MAVEN_CACHE_SCOPE:-runner} bytes=${bytes} stripped=org/ezkey,lastUpdated,part kept=_remote.repositories"
   echo "::notice title=Maven save prepare::bytes=${bytes} org/ezkey and failed-transfer markers removed"
 }
 
@@ -424,7 +431,7 @@ cmd_report_outcome() {
     exit 2
   fi
   bytes="$(repo_bytes)"
-  note "EVIDENCE kind=save scope=runner save=${outcome} reason=${SAVE_REASON:-unspecified} bytes=${bytes}"
+  note "EVIDENCE kind=save scope=${MAVEN_CACHE_SCOPE:-runner} save=${outcome} reason=${SAVE_REASON:-unspecified} bytes=${bytes}"
   echo "::notice title=Maven save::${outcome} reason=${SAVE_REASON:-unspecified} bytes=${bytes}"
 }
 

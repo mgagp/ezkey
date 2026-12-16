@@ -546,8 +546,9 @@ save. The next successful `main` backend run fills the exact key again.
 free space is below one measured runner-plus-Docker pair (about 1.1 GiB): do not add proof
 caches, and do not delete entries by hand. Superseded `setup-java-*-maven-*` and `docker-maven-*`
 entries are left to expire after 7 days unused, or to go first under GitHub's least-recently-used
-eviction. The Docker and Jenkins families each add one entry (`maven-docker-`, `maven-jenkins-`),
-and only on `main`. A pull request does not save them. When free space is below that archive, the main save still proceeds and GitHub
+eviction. The Docker and Jenkins families each add one entry (`maven-docker-`,
+`maven-jenkins-`), and only on `main`. A pull request does not save them. When free space is
+below the archive being saved, the main save still proceeds and GitHub
 evicts the least recently used entries rather than refusing the save. Gradle's share of the budget
 is out of scope. `maven-dependency-submission.yml` keeps
 its own small setup-java key and is not a fallback for this repository.
@@ -566,7 +567,9 @@ Participating Maven steps omit `-ntp` and set `show-download-progress: true` on 
 because that action otherwise exports `MAVEN_ARGS=-ntp` and the transfer lines disappear. Each
 step prints an `EVIDENCE` line: requested key, matched key, exact, fallback or miss, save or
 skip, bytes, elapsed time, JAR and POM additions. `downloading`, `downloaded` and the `*_get`
-counters are Central lines only (`central_only=` names them). `could_not_transfer` is any host,
+counters are Central lines only (`central_only=` names them); `downloading_other` counts
+downloads from any other repository id, such as the Jenkins lab's `repo.jenkins-ci.org`.
+`could_not_transfer` is any host,
 which is where jvnet, flyway and MavenFeed show up. Retries and 429s are counted from the log
 wording, any host.
 
