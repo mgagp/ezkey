@@ -911,6 +911,7 @@ jobs:
       - name: Resolve the image build's Maven set (fails loudly on a Central refusal)
         env:
           MAVEN_REPO: /home/runner/maven-docker/repository
+          MAVEN_CACHE_SCOPE: docker
           WARM_PROVE_OFFLINE: ${{ steps.maven-restore.outputs.cache-hit != 'true' }}
         run: bash scripts/ci-maven-cache.sh run docker-warm -- bash scripts/ci-warm-docker-maven-repo.sh /home/runner/maven-docker/repository
 
@@ -925,6 +926,7 @@ jobs:
         env:
           MAVEN_REPO: /home/runner/maven-docker/repository
           MAVEN_CACHE_FAMILY: docker
+          MAVEN_CACHE_SCOPE: docker
         run: bash scripts/ci-maven-cache.sh prepare-save
 
       - name: Save the Docker Maven repository
@@ -939,6 +941,7 @@ jobs:
         if: always() && steps.maven-writer.conclusion == 'success'
         env:
           MAVEN_REPO: /home/runner/maven-docker/repository
+          MAVEN_CACHE_SCOPE: docker
           SAVE_REASON: ${{ steps.maven-writer.outputs.reason }}
         run: |
           if [[ "${{ steps.maven-save.outcome }}" == "success" ]]; then
@@ -1000,6 +1003,7 @@ jobs:
       - name: Resolve the image build's Maven set (fails loudly on a Central refusal)
         env:
           MAVEN_REPO: /home/runner/maven-docker/repository
+          MAVEN_CACHE_SCOPE: docker
           WARM_PROVE_OFFLINE: ${{ steps.maven-restore.outputs.cache-hit != 'true' }}
         run: bash scripts/ci-maven-cache.sh run docker-warm -- bash scripts/ci-warm-docker-maven-repo.sh /home/runner/maven-docker/repository
 
@@ -1175,7 +1179,8 @@ jobs:
   # ha-smoke then connectors. On a main push those two are skipped (heavy=false) and
   # maven-docker-cache is the warm, so Jenkins waits for it too. That does not add a
   # writer. The extra wait on main is this job (about two minutes once the BOM resolves).
-  # A parallel resolve of the Spring Boot BOM gets HTTP 429 (#1829).
+  # A parallel resolve of the Spring Boot BOM gets HTTP 429 (#1829). The wait goes once the
+  # maven-jenkins family has shown an exact hit (#1874).
   ezkey-jenkins:
     name: ezkey-jenkins
     needs: [changes, ha-smoke, connectors, maven-docker-cache]
@@ -1194,8 +1199,98 @@ jobs:
         with:
           persist-credentials: false
 
+      # Family maven-jenkins (#1874): this job is its own writer, on trusted main only
+      # (nightly, dispatch, or a push that touches ezkey-jenkins). Pull requests restore.
+      - name: Freeze the Jenkins Maven cache key
+        id: maven-key
+        env:
+          MAVEN_CACHE_FAMILY: jenkins
+        run: bash scripts/ci-maven-cache.sh key >> "$GITHUB_OUTPUT"
+
+      - name: Restore the Jenkins Maven repository
+        id: maven-restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: /home/runner/maven-jenkins/repository
+          key: ${{ steps.maven-key.outputs.key }}
+          restore-keys: |
+            ${{ steps.maven-key.outputs.prefix }}
+
+      - name: Record the Jenkins Maven restore
+        env:
+          MAVEN_REPO: /home/runner/maven-jenkins/repository
+          MAVEN_CACHE_SCOPE: jenkins
+          MAVEN_CACHE_KEY: ${{ steps.maven-key.outputs.key }}
+          MAVEN_CACHE_PREFIX: ${{ steps.maven-key.outputs.prefix }}
+          MAVEN_CACHE_HIT: ${{ steps.maven-restore.outputs.cache-hit }}
+          MAVEN_CACHE_MATCHED: ${{ steps.maven-restore.outputs.cache-matched-key }}
+          MAVEN_CACHE_PROOF: ${{ inputs.cache_proof }}
+        run: bash scripts/ci-maven-cache.sh report-restore
+
+      - name: Restored Jenkins archive has no reactor artifacts or partial downloads
+        if: success() && steps.maven-restore.outputs.cache-matched-key != ''
+        env:
+          MAVEN_REPO: /home/runner/maven-jenkins/repository
+          MAVEN_CACHE_FAMILY: jenkins
+        run: bash scripts/ci-maven-cache.sh clean-archive
+
+      - name: Decide whether this run may save the Jenkins Maven repository
+        id: maven-writer
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REPOSITORY: ${{ github.repository }}
+          CACHE_HIT: ${{ steps.maven-restore.outputs.cache-hit }}
+          CACHE_PROOF: ${{ inputs.cache_proof }}
+          HEAD_SHA: ${{ github.sha }}
+          PUSH_AFTER: ${{ github.event.after }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci-maven-cache.sh writer-decision >> "$GITHUB_OUTPUT"
+
       - name: ezkey-lab-auth mvn test (Docker maven:3.9-eclipse-temurin-21)
-        run: ./ezkey-jenkins/scripts/ci-plugin-test.sh
+        env:
+          MAVEN_REPO: /home/runner/maven-jenkins/repository
+          MAVEN_CACHE_SCOPE: jenkins
+          EZKEY_JENKINS_M2_REPO: /home/runner/maven-jenkins/repository
+        run: bash scripts/ci-maven-cache.sh run jenkins-test -- ./ezkey-jenkins/scripts/ci-plugin-test.sh
+
+      # The container runs as root, so the files it wrote are root's. Give them back
+      # to the runner user before the save step strips and archives them.
+      - name: Return the Jenkins Maven repository to the runner user
+        if: always()
+        run: |
+          if [[ -d /home/runner/maven-jenkins/repository ]]; then
+            sudo chown -R "$(id -u):$(id -g)" /home/runner/maven-jenkins/repository
+          fi
+
+      - name: Strip reactor artifacts and failed transfers
+        if: success() && steps.maven-writer.outputs.save == 'true'
+        env:
+          MAVEN_REPO: /home/runner/maven-jenkins/repository
+          MAVEN_CACHE_FAMILY: jenkins
+          MAVEN_CACHE_SCOPE: jenkins
+        run: bash scripts/ci-maven-cache.sh prepare-save
+
+      - name: Save the Jenkins Maven repository
+        id: maven-save
+        if: success() && steps.maven-writer.outputs.save == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: /home/runner/maven-jenkins/repository
+          key: ${{ steps.maven-key.outputs.key }}
+
+      - name: Record the Jenkins Maven save outcome
+        if: always() && steps.maven-writer.conclusion == 'success'
+        env:
+          MAVEN_REPO: /home/runner/maven-jenkins/repository
+          MAVEN_CACHE_SCOPE: jenkins
+          SAVE_REASON: ${{ steps.maven-writer.outputs.reason }}
+        run: |
+          if [[ "${{ steps.maven-save.outcome }}" == "success" ]]; then
+            bash scripts/ci-maven-cache.sh report-outcome saved
+          else
+            bash scripts/ci-maven-cache.sh report-outcome skipped
+          fi
 
   # Connector program (#1206): thin and path-filtered. The Docker scenarios and the log canary;
   # the connectors' unit tests run in the backend job, since they are reactor modules (#1278).
@@ -1287,6 +1382,7 @@ jobs:
       - name: Resolve the image build's Maven set (fails loudly on a Central refusal)
         env:
           MAVEN_REPO: /home/runner/maven-docker/repository
+          MAVEN_CACHE_SCOPE: docker
           WARM_PROVE_OFFLINE: ${{ steps.docker-restore.outputs.cache-hit != 'true' }}
         run: bash scripts/ci-maven-cache.sh run docker-warm -- bash scripts/ci-warm-docker-maven-repo.sh /home/runner/maven-docker/repository
 

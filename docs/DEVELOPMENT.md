@@ -513,7 +513,9 @@ A save runs only after a successful `backend` job on trusted `main` (`push`, the
 schedule, or a manual dispatch with `cache_proof` left `off`) and only on an exact miss. Before
 that save, the job reuses the installed reactor for `mvn -Plicenses -DskipTests generate-resources`,
 then removes `org/ezkey` and failed-transfer markers (`*.lastUpdated`, `*.part`) and keeps Maven
-provenance (`_remote.repositories`). A failed check or a failed fill skips the save. Pull
+provenance (`_remote.repositories`). A failed check or a failed fill skips the save. The
+checked-out SHA must still be the tip of `main` (a re-run of an old run never saves an old
+generation); if the tip cannot be read, the gate fails closed and one dispatch on `main` refills (#1874). Pull
 requests, Dependabot, and any `cache_proof` value other than `off` never save. `ci-gate` fails
 whenever `cache_proof` is not `off` (it is empty on push, pull request and schedule). Proof
 dispatches run backend only, skipped jobs would otherwise count as success, and that hollow
@@ -546,8 +548,9 @@ save. The next successful `main` backend run fills the exact key again.
 free space is below one measured runner-plus-Docker pair (about 1.1 GiB): do not add proof
 caches, and do not delete entries by hand. Superseded `setup-java-*-maven-*` and `docker-maven-*`
 entries are left to expire after 7 days unused, or to go first under GitHub's least-recently-used
-eviction. The Docker family adds one `maven-docker-` entry, and only on `main`. A pull request
-does not save it. When free space is below that archive, the main save still proceeds and GitHub
+eviction. The Docker and Jenkins families each add one entry (`maven-docker-`,
+`maven-jenkins-`), and only on `main`. A pull request does not save them. When free space is
+below the archive being saved, the main save still proceeds and GitHub
 evicts the least recently used entries rather than refusing the save. Gradle's share of the budget
 is out of scope. `maven-dependency-submission.yml` keeps
 its own small setup-java key and is not a fallback for this repository.
@@ -566,7 +569,9 @@ Participating Maven steps omit `-ntp` and set `show-download-progress: true` on 
 because that action otherwise exports `MAVEN_ARGS=-ntp` and the transfer lines disappear. Each
 step prints an `EVIDENCE` line: requested key, matched key, exact, fallback or miss, save or
 skip, bytes, elapsed time, JAR and POM additions. `downloading`, `downloaded` and the `*_get`
-counters are Central lines only (`central_only=` names them). `could_not_transfer` is any host,
+counters are Central lines only (`central_only=` names them); `downloading_other` counts
+downloads from any other repository id, such as the Jenkins lab's `repo.jenkins-ci.org`.
+`could_not_transfer` is any host,
 which is where jvnet, flyway and MavenFeed show up. Retries and 429s are counted from the log
 wording, any host.
 
@@ -590,6 +595,13 @@ resolutions do not share the runner egress and Central does not answer the secon
 Old `docker-maven-*` keys are not restored; they age out after 7 days unused or go first when a
 main save needs the room. The path is `/home/runner/maven-docker/repository` for every restore
 and for the save. The runner family stays on `/home/runner/.m2/repository`.
+
+**One writer for the Jenkins family (#1874).** The key is
+`maven-jenkins-<os>-v1-<hash of every pom.xml, ezkey-jenkins included, the lab maven-settings.xml, the standalone SDK POM, Dockerfile.plugin-build and ci-plugin-test.sh>`.
+The `ezkey-jenkins` job restores it at `/home/runner/maven-jenkins/repository`, mounts that
+directory as the container's `/root/.m2/repository` (`EZKEY_JENKINS_M2_REPO`), and is its own
+writer: after green tests on trusted `main` and an exact miss, it saves the same key. Pull
+requests restore only. Locally, `ci-plugin-test.sh` keeps the named volume `ezkey-jenkins-m2`.
 
 `scripts/ci-warm-docker-maven-repo.sh` runs in the Dockerfile's Maven image, without `-ntp`. It
 resolves the `-pl` list from `docker/Dockerfile` (the go-offline and package lists must agree)

@@ -4,12 +4,17 @@
 #
 # One writer per family: a successful job on trusted main, and only on an exact
 # miss. Readers restore the same key and the same path and never save.
-# The key is frozen before Maven runs. ezkey-jenkins is omitted: that lab uses
-# JDK 21 and its own container cache. scripts/lib/fixtures is omitted: those
+# The key is frozen before Maven runs. ezkey-jenkins POMs are omitted from the
+# backend and docker keys: that lab uses JDK 21 and has its own family.
+# scripts/lib/fixtures is omitted: those
 # POMs are cookie-name samples, not dependencies, and they are outside the
 # backend path filter, so hashing them would rotate the key with no save.
 # MAVEN_CACHE_FAMILY=docker is the image-build repository. Its key also covers
 # docker/Dockerfile, both connector Dockerfiles and the warm script.
+# MAVEN_CACHE_FAMILY=jenkins is the ezkey-jenkins plugin-test repository. Its key
+# covers every pom.xml (ezkey-jenkins included: the test builds the SDK through
+# the reactor), the lab settings, the standalone SDK POM, the pinned Maven image
+# and the test script (#1874).
 # Bump v1 to v2 in that family's prefix and in every restore that uses it when
 # the toolchain changes, a bad fill must be dropped, or the archive passes 1.2 GiB.
 #
@@ -25,7 +30,7 @@
 # Environment:
 #   MAVEN_REPO         local repository (default: $HOME/.m2/repository)
 #   MAVEN_KEY_ROOT     tree whose pom.xml files form the key (default: repo root)
-#   MAVEN_CACHE_FAMILY backend (default) or docker
+#   MAVEN_CACHE_FAMILY backend (default), docker or jenkins
 #   MAVEN_CACHE_SCOPE  evidence label (default: runner)
 #   RUNNER_OS          GitHub runner OS (Linux on ubuntu-24.04)
 #   ROLE               writer (default) or reader
@@ -43,6 +48,7 @@ FAMILY="${MAVEN_CACHE_FAMILY:-backend}"
 case "${FAMILY}" in
   backend) PREFIX="maven-backend-${OS_NAME}-v1-" ;;
   docker) PREFIX="maven-docker-${OS_NAME}-v1-" ;;
+  jenkins) PREFIX="maven-jenkins-${OS_NAME}-v1-" ;;
   *)
     echo "unknown MAVEN_CACHE_FAMILY ${FAMILY}" >&2
     exit 2
@@ -71,43 +77,55 @@ repo_bytes() {
 
 # Hash pom contents with repo-relative paths so the key does not depend on the
 # checkout directory. target/ is excluded so a local build cannot move the key.
-# Docker family files, in a fixed order, on top of the POM hash. A missing file
-# fails the key: the image build and the warm script must move together.
+# Docker and Jenkins family files, in a fixed order, on top of the POM hash. A
+# missing file fails the key: the build and the script that fills it move together.
 DOCKER_KEY_FILES=(
   docker/Dockerfile
   ezkey-connectors/ezkey-connector-mock/Dockerfile
   ezkey-connectors/ezkey-connector-smtp/Dockerfile
   scripts/ci-warm-docker-maven-repo.sh
 )
+JENKINS_KEY_FILES=(
+  ezkey-jenkins/maven-settings.xml
+  ezkey-jenkins/maven/ezkey-sdk-standalone.pom
+  ezkey-jenkins/docker/Dockerfile.plugin-build
+  ezkey-jenkins/scripts/ci-plugin-test.sh
+)
 
 freeze_hash() {
   local hash
+  local -a extras=() skip_jenkins=(-not -path '*/ezkey-jenkins/*')
+  case "${FAMILY}" in
+    docker) extras=("${DOCKER_KEY_FILES[@]}") ;;
+    jenkins)
+      extras=("${JENKINS_KEY_FILES[@]}")
+      skip_jenkins=()
+      ;;
+  esac
   hash="$(
     cd "${KEY_ROOT}"
     {
       find . -name pom.xml \
-        -not -path '*/ezkey-jenkins/*' \
+        ${skip_jenkins[@]+"${skip_jenkins[@]}"} \
         -not -path '*/scripts/lib/fixtures/*' \
         -not -path '*/target/*' \
         -not -path '*/.git/*' \
         -print0 |
         sort -z |
         xargs -0 -r sha256sum
-      if [[ "${FAMILY}" == "docker" ]]; then
-        for extra in "${DOCKER_KEY_FILES[@]}"; do
-          if [[ ! -f "${extra}" ]]; then
-            echo "docker cache key is missing ${extra}" >&2
-            exit 1
-          fi
-          sha256sum "${extra}"
-        done
-      fi
+      for extra in ${extras[@]+"${extras[@]}"}; do
+        if [[ ! -f "${extra}" ]]; then
+          echo "${FAMILY} cache key is missing ${extra}" >&2
+          exit 1
+        fi
+        sha256sum "${extra}"
+      done
     } |
       sha256sum |
       awk '{print $1}'
   )"
   if [[ -z "${hash}" ]]; then
-    echo "no pom.xml files under ${KEY_ROOT} (outside ezkey-jenkins)" >&2
+    echo "no pom.xml files under ${KEY_ROOT}" >&2
     exit 1
   fi
   printf '%s\n' "${hash}"
@@ -146,10 +164,21 @@ cmd_report_restore() {
   echo "::notice title=Maven restore::${result} matched=${matched:-none} bytes=${bytes}"
 }
 
+# Tip of main, so a re-run of an old push or dispatch cannot save an old generation.
+# MAIN_TIP_SHA is the test hook; CI asks the API with GH_TOKEN.
+main_tip_sha() {
+  if [[ -n "${MAIN_TIP_SHA:-}" ]]; then
+    printf '%s' "${MAIN_TIP_SHA}"
+    return 0
+  fi
+  [[ -n "${GH_TOKEN:-}" && -n "${REPOSITORY:-}" ]] || return 1
+  gh api "repos/${REPOSITORY}/git/ref/heads/main" --jq '.object.sha' 2>/dev/null
+}
+
 # stdout is GitHub output (save=, reason=). The decision is the gate; the
 # outcome line is report-outcome, after the save step has run or been skipped.
 cmd_writer_decision() {
-  local save reason proof event ref repo hit sha pushed role
+  local save reason proof event ref repo hit sha pushed role tip
   save="false"
   reason=""
   proof="${CACHE_PROOF:-off}"
@@ -177,6 +206,11 @@ cmd_writer_decision() {
     reason="checked-out SHA does not match the pushed commit"
   elif [[ "${hit}" == "true" ]]; then
     reason="exact hit; keep the existing entry"
+  elif ! tip="$(main_tip_sha)" || [[ -z "${tip}" ]]; then
+    # Fail closed: a lost save is cured by one dispatch on main, a stale save is not.
+    reason="tip of main unknown"
+  elif [[ "${tip}" != "${sha}" ]]; then
+    reason="checked-out SHA is no longer the tip of main"
   else
     save="true"
     reason="trusted main exact miss"
@@ -272,15 +306,18 @@ diff_snapshots() {
 
 # downloading, downloaded, and the *_get counters are "Downloading/Downloaded
 # from central:" lines only. jvnet, flyway and MavenFeed do not increment them.
+# downloading_other counts "Downloading from <other id>:" lines, such as the
+# Jenkins lab's repo.jenkins-ci.org (#1874).
 # could_not_transfer, http_429 and retries are whatever the log says, any host.
 classify_log() {
   local log="$1"
   local downloading=0 downloaded=0 jar_get=0 pom_get=0 metadata_get=0 prefixes_get=0 other_get=0
+  local downloading_other=0
   local could_not=0 http_429=0 retries=0
   local line url
   local central_fields="central_only=downloading,downloaded,jar_get,pom_get,metadata_get,prefixes_get,other_get"
   if [[ ! -f "${log}" ]]; then
-    echo "downloading=0 downloaded=0 jar_get=0 pom_get=0 metadata_get=0 prefixes_get=0 other_get=0 could_not_transfer=0 http_429=0 retries=0 ${central_fields}"
+    echo "downloading=0 downloaded=0 jar_get=0 pom_get=0 metadata_get=0 prefixes_get=0 other_get=0 downloading_other=0 could_not_transfer=0 http_429=0 retries=0 ${central_fields}"
     return 0
   fi
   downloaded="$(grep -c 'Downloaded from central:' "${log}" || true)"
@@ -292,6 +329,10 @@ classify_log() {
   while IFS= read -r line; do
     case "${line}" in
       *"Downloading from central:"*) ;;
+      *"Downloading from "*)
+        downloading_other=$((downloading_other + 1))
+        continue
+        ;;
       *) continue ;;
     esac
     downloading=$((downloading + 1))
@@ -306,7 +347,7 @@ classify_log() {
       *) other_get=$((other_get + 1)) ;;
     esac
   done <"${log}"
-  echo "downloading=${downloading} downloaded=${downloaded} jar_get=${jar_get} pom_get=${pom_get} metadata_get=${metadata_get} prefixes_get=${prefixes_get} other_get=${other_get} could_not_transfer=${could_not} http_429=${http_429} retries=${retries} ${central_fields}"
+  echo "downloading=${downloading} downloaded=${downloaded} jar_get=${jar_get} pom_get=${pom_get} metadata_get=${metadata_get} prefixes_get=${prefixes_get} other_get=${other_get} downloading_other=${downloading_other} could_not_transfer=${could_not} http_429=${http_429} retries=${retries} ${central_fields}"
 }
 
 cmd_run() {
@@ -345,7 +386,7 @@ cmd_run() {
   diff_out="$(diff_snapshots "${before}" "${after}")"
   counts="$(printf '%s\n' "${diff_out}" | awk '/^COUNTS / { sub(/^COUNTS /, ""); print; exit }')"
   traffic="$(classify_log "${log}")"
-  note "EVIDENCE kind=step scope=runner step=${label} elapsed_s=${elapsed} status=${status} ${counts} ${traffic} log=${log}"
+  note "EVIDENCE kind=step scope=${MAVEN_CACHE_SCOPE:-runner} step=${label} elapsed_s=${elapsed} status=${status} ${counts} ${traffic} log=${log}"
   listed=0
   while IFS= read -r line; do
     case "${line}" in
@@ -394,7 +435,7 @@ cmd_prepare_save() {
   if [[ "${bytes}" -gt "${limit}" ]]; then
     echo "::warning title=Maven archive size::${bytes} bytes is above 1.2 GiB. Bump ${FAMILY} cache v1 to v2 in scripts/ci-maven-cache.sh (#1829)." >&2
   fi
-  note "EVIDENCE kind=prepare scope=runner bytes=${bytes} stripped=org/ezkey,lastUpdated,part kept=_remote.repositories"
+  note "EVIDENCE kind=prepare scope=${MAVEN_CACHE_SCOPE:-runner} bytes=${bytes} stripped=org/ezkey,lastUpdated,part kept=_remote.repositories"
   echo "::notice title=Maven save prepare::bytes=${bytes} org/ezkey and failed-transfer markers removed"
 }
 
@@ -406,7 +447,7 @@ cmd_report_outcome() {
     exit 2
   fi
   bytes="$(repo_bytes)"
-  note "EVIDENCE kind=save scope=runner save=${outcome} reason=${SAVE_REASON:-unspecified} bytes=${bytes}"
+  note "EVIDENCE kind=save scope=${MAVEN_CACHE_SCOPE:-runner} save=${outcome} reason=${SAVE_REASON:-unspecified} bytes=${bytes}"
   echo "::notice title=Maven save::${outcome} reason=${SAVE_REASON:-unspecified} bytes=${bytes}"
 }
 
