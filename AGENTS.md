@@ -1,9 +1,7 @@
 # Ezkey — agent guide (repo-wide)
 
-For agents (Claude Code, Cursor) working anywhere in the repo. Module conventions live in each
-module's `AGENTS.md` (for example `ezkey-admin-ui/`, `ezkey-core/`, `ezkey_mobile/`,
-`sites/ezkey-org/`). Keep this file under about 200 lines: a longer guide is followed less well
-(lane [`agent-surface`](product-docs/global/hygiene/agent-surface/README.md)).
+Module conventions live in each module's `AGENTS.md`. Keep this guide under about 200 lines
+([agent-surface](product-docs/global/hygiene/agent-surface/README.md)).
 
 ## Mission and compass
 
@@ -48,13 +46,14 @@ Values for every analysis and design: the decision compass is
   primary path continue (keep the failure observable) or stops it (when continuing would silently
   weaken a claimed guarantee). A light compass, not a matrix (§17).
 
-**Autonomy within a frame:** read the compass yourself at every mandate. Inside the decision frame
-of the idea or brief (an issue alone: its four-line goal frame), decide details with the compass
-and name each decision with its rule in the PR. Stop and ask the owner only for a security gap
-beyond the accepted risks, a lock that would bend, a stronger public claim, or a new dependency or
-contract. Merge, TestFlight and Play uploads, and ezkey.online deploys stay the owner's acts. Leave
-one follow-up issue when anything remains. Canon:
-[methodology § Autonomy within a frame](product-docs/methodology/README.md#autonomy-within-a-frame).
+**Autonomy within a frame.** Read the compass and check the current issue and PR against it.
+For a takeover, multi-step slice or issue-only task, agree four lines with Marc before editing:
+**objective**, **quality criteria**, **done** (Marc authorizes merge), **constraints** (scope,
+contract, worktree). Use the issue or existing PR and reuse an agreed frame.
+Inside the frame, name decisions and their rules in the PR. Stop for security gaps beyond accepted
+risks, a lock change, a stronger public claim or a new dependency or contract outside the frame.
+Marc owns merges, TestFlight and Play uploads and ezkey.online deploys. Leave one follow-up issue
+for remaining work. See [Autonomy within a frame](product-docs/methodology/README.md#autonomy-within-a-frame).
 
 ## Rules
 

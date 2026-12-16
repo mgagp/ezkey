@@ -7,11 +7,7 @@ Java file. Project skills are in [`.claude/skills/`](.claude/skills/).
 
 ## Taking over a task: goal frame
 
-Before a takeover or a multi-step slice (a Cursor handoff, an open PR, an issue), read the issue and
-the PR as they stand, challenge them against the project values, then agree with Marc on four lines
-before coding: **objective**, **quality criteria**, **what done means** (always ending on Marc's
-explicit merge go) and **constraints** (scope, contract, worktree). Record the frame in a PR
-comment so the next agent finds it. First used on #1455.
+Follow the shared [goal frame](AGENTS.md#mission-and-compass) before starting work.
 
 ## Verification functions in Claude Code
 

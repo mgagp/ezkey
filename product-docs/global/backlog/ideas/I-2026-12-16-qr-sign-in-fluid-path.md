@@ -43,8 +43,8 @@ no phishing exposure compared with today's typed code (lock L5).
   the screen as **hardening** for the Global Admin. ADR-0021 rejected it: selection by code already
   removes blind substitution, and the QR does not stop real-time proxy phishing.
 - 2026-12-16 (Marc, adopter signal): the QR comes back as **fluidity** for consumer integrations.
-  This idea does not reverse ADR-0021's rejection, whose reason was hardening; it adds a second way
-  to enter the selector. A tracer bullet amends ADR-0021 or records a new ADR.
+  This proposal leaves the accepted ADR and shipped behavior unchanged. The future brief must
+  amend ADR-0021 (preferred if the selector model stays the same) or supersede it with a new ADR.
 
 ## How it works (sketch)
 
@@ -133,7 +133,7 @@ The implementing agent decides these with the compass and names each one in the 
 | QR lifetime: the attempt's existing TTL, no new timer | §14 |
 | Known browser: a cookie of the integrating site, with a helper in the TypeScript SDK. Its properties are fixed, not delegated: `HttpOnly`, `Secure`, host-only (no `Domain`), `SameSite=Lax` or `Strict`, and bound server-side to the username it was set for | §7, §4 (the integration's trust boundary), §12 |
 | Mobile scan step, copy, and the integration name shown on the card | 3-second rule, [`operator-alignment-guide.md`](../../operator-alignment-guide.md) |
-| Admin UI setting: Tenant Admin, on the integration record | Global vs Tenant split (`AGENTS.md`) |
+| Admin UI setting: the Tenant Admin controls integration eligibility. On the enrollment, the brief may choose read-only status or also let the Tenant Admin turn auto-accept off. Only the person can turn it on in the app. Admin enablement would bend L3 and must go back to Marc. | L3, Global vs Tenant split (`AGENTS.md`) |
 | `bruno/`, generated specs, SDKs, canonical docs (`ENDPOINT.md`, `AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`, mobile state machine) | Contract rules in `AGENTS.md` |
 | First consumer: `ezkey-demo-login` ([`I-2026-11-21`](I-2026-11-21-demo-login-reference-integration.md)) | Dogfood, §15 |
 | Fail-closed for auto-accept (any missing condition means the explicit path); fail-open for the known-browser signal (its absence never blocks a sign-in) | §17 |
@@ -173,8 +173,9 @@ lost.
 
 Ready for a `TB-*` when the brief maps L1 to L5 to sections, keeps R1 to R4 word for word, and has
 a critical review by a different model family (a protocol change on the authentication path).
-Review findings that touch no lock, risk or claim go to the follow-up issue, not back into this
-frame.
+At that first review, test the [soft cut-off](../../../methodology/README.md#autonomy-within-a-frame)
+against the findings marked for follow-up (#1877). Did any warrant reopening the frame? Bring
+any missed stop condition to Marc, even if the finding was tagged `none`.
 
 ## Links
 

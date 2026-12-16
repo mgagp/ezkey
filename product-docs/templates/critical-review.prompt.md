@@ -64,6 +64,10 @@ When the target is a vision or G1 brief, report on these even if the artifact is
    considered? What happens if we do nothing?
 2. Findings, ranked S1 (blocks the decision) / S2 (should fix before next gate) / S3 (minor).
    For each: claim · evidence · compass anchor · consequence · proposed amendment · confidence.
+   Tag each finding `lock`, `accepted risk`, `claim` (cite each affected item) or `none`.
+   Flag any stop condition for the owner even with `none` (e.g. a new dependency outside the
+   frame). Tags never lower severity or override a gate. Apply the soft cut-off in
+   product-docs/methodology/README.md § Autonomy within a frame.
 3. Accidental complexity / over-process (what to remove).
 4. Internal or cross-corpus inconsistencies.
 5. What I could not verify (and how to verify it).
