@@ -28,8 +28,11 @@ this:
   called ready; the walk is a Playwright spec (EN and FR) that executes it. Sizing and records:
   `product-docs/global/ui-walk-done-gate.md`.
 - **Product decision:** a "Decision needed" line with a recommended option; Marc decides.
-- Sub-agents are the same model family as the author. Where the `critical-review` canon requires
-  a different family (P0/P1 visions, G1 briefs), keep that review in Cursor.
+- Sub-agents are the same model family as the author: a fresh one serves as the cold agent of an
+  engineering review. Where the `critical-review` canon requires a different family (P0/P1
+  visions, G1 briefs), prepare the review prompt and hand it to Marc, who runs it in another
+  family's tool (Codex or Cursor) unless he says none is available. Wait for it; never substitute
+  a same-family review.
 
 In an issue or PR, a short **Verifications** block lists the functions that apply, each with its
 check (for example: `/code-review`; a security mandate in two to four lines; `npm run test:walk --
