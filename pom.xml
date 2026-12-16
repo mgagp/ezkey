@@ -64,6 +64,9 @@
 		-->
 		<revision>0.3.0</revision>
 		<changelist>-SNAPSHOT</changelist>
+		<!-- Full git SHA stamped into META-INF/build-info.properties (revision) by the release build (#1852);
+		     "unknown" elsewhere (exposed as null, never empty: build-info rejects null): the Docker images stamp EZKEY_BUILD_REVISION instead (#1477). -->
+		<ezkey.build.revision>unknown</ezkey.build.revision>
 		<flatten-maven-plugin.version>1.10.1</flatten-maven-plugin.version>
 		<java.version>25</java.version>
 		<maven.compiler.source>25</maven.compiler.source>
@@ -380,6 +383,18 @@
 						</includes>
 					</configuration>
 					<executions>
+						<!-- Merged by id into each module's own build-info execution (#1852). -->
+						<execution>
+							<id>build-info</id>
+							<goals>
+								<goal>build-info</goal>
+							</goals>
+							<configuration>
+								<additionalProperties>
+									<revision>${ezkey.build.revision}</revision>
+								</additionalProperties>
+							</configuration>
+						</execution>
 						<execution>
 							<goals>
 								<goal>repackage</goal>

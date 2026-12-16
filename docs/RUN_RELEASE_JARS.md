@@ -161,7 +161,8 @@ The initial Global Admin must name a real person: startup fails on a generic use
 | Integration API | 7080 | `curl -s localhost:7081/actuator/health` |
 
 Each answers `"status":"UP"`. `curl -s localhost:9080/api/v1/public/instance-info` shows the
-release version in `productVersion`.
+release version in `productVersion` and the first 7 characters of the tag commit in `gitShortSha`
+(compare with `git rev-parse --short=7 "v$V^{commit}"`).
 
 ## 6. First Global Admin
 

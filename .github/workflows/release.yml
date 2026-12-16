@@ -167,10 +167,12 @@ jobs:
           CHANGELIST: ${{ steps.version.outputs.changelist }}
         run: |
           set -euo pipefail
+          # Commit of the checked-out tag, read from the tree itself: stamped into build-info (#1852).
+          TAG_SHA="$(git rev-parse HEAD)"
           bash scripts/ci-maven-cache.sh run release-checkstyle-config -- \
             mvn -B "-Dchangelist=${CHANGELIST}" -pl checkstyle-config install -DskipTests
           bash scripts/ci-maven-cache.sh run release-package-sbom -- \
-            mvn -B "-Dchangelist=${CHANGELIST}" -DskipTests \
+            mvn -B "-Dchangelist=${CHANGELIST}" "-Dezkey.build.revision=${TAG_SHA}" -DskipTests \
             -pl ezkey-migration,ezkey-admin-api,ezkey-auth-api,ezkey-integration-api -am \
             package org.cyclonedx:cyclonedx-maven-plugin:makeBom
 
@@ -179,6 +181,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
+          TAG_SHA="$(git rev-parse HEAD)"
           mkdir -p dist
           for module in ezkey-migration ezkey-admin-api ezkey-auth-api ezkey-integration-api; do
             jar="${module}/target/${module}-${VERSION}.jar"
@@ -186,6 +189,11 @@ jobs:
             built="$(unzip -p "$jar" META-INF/build-info.properties | sed -n 's/^build.version=//p')"
             if [[ "$built" != "$VERSION" ]]; then
               echo "::error::${jar} carries build.version='${built}', expected ${VERSION}"
+              exit 1
+            fi
+            rev="$(unzip -p "$jar" META-INF/build-info.properties | sed -n 's/^build.revision=//p')"
+            if [[ "$rev" != "$TAG_SHA" ]]; then
+              echo "::error::${jar} carries build.revision='${rev}', expected ${TAG_SHA} (#1852)"
               exit 1
             fi
             sbom="${module}/target/${module}-${VERSION}.cdx.json"

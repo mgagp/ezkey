@@ -105,7 +105,7 @@ Central registry for all `ezkey.*` configuration properties across the backend m
 | `EZKEY_ORGANIZATION_NAME` | `ezkey.organization.name` | admin-api and auth-api docker profile |
 | `EZKEY_ORGANIZATION_DESCRIPTION` | `ezkey.organization.description` | admin-api and auth-api docker profile |
 | `EZKEY_ORGANIZATION_ABOUT_URL` | `ezkey.organization.about-url` | admin-api and auth-api docker profile |
-| `EZKEY_BUILD_REVISION` | `ezkey.build.revision` | admin-api and auth-api images (`ENV` from `OCI_IMAGE_REVISION`, #1477) |
+| `EZKEY_BUILD_REVISION` | `ezkey.build.revision` | admin-api and auth-api images (`ENV` from `OCI_IMAGE_REVISION`, #1477); release JARs use build-info `revision` instead (#1852) |
 | `EZKEY_RUNTIME_PROFILE` | *(ops key; `base` appends Spring profile `docker-base`)* | clean-start / `docker/start.sh` / Lightsail `.env` — [docker/README.md](../../docker/README.md) § Runtime profiles |
 | `EZKEY_ADMIN_MFA_BOOTSTRAP_CREDENTIALS_OUTPUT_MODE` | `ezkey.admin.mfa.bootstrap.credentials-output-mode` | admin-api docker profile |
 | `EZKEY_ADMIN_MFA_BOOTSTRAP_ENROLLMENT_EXPIRATION_HOURS` | `ezkey.admin.mfa.bootstrap.enrollment-expiration-hours` | admin-api docker profile |
