@@ -180,9 +180,12 @@ written before design, and a soft cut-off that stops refinement where returns di
   blocks: **owner locks** (strategic choices only the owner changes), **accepted risks** (each with
   its context and justification), **delegated decisions** (each detail paired with the compass rule
   that settles it), **stop conditions**, and **deferred opportunities**. The templates carry the
-  section. A mandate that is only an issue, with no `I-*` or `TB-*`, is framed by four lines agreed
-  in the issue (objective, quality criteria, what done means, constraints); a small change needs
-  nothing more.
+  section. Add it to existing ideas and briefs when they next reach design. Revisit automation
+  only if a brief is promoted without a frame (#1877).
+- **Goal frame.** For a takeover, multi-step slice or issue-only task, agree four lines with the
+  owner before editing: **objective**, **quality criteria**, **done** (including explicit owner
+  approval to merge), **constraints** (scope, contract, worktree). Record them in the issue or
+  existing PR. Reuse an agreed frame. For an issue alone, these four lines suffice.
 - **Inside the frame, decide.** A detail or a mild ambiguity that the values compass settles
   reasonably is decided by the agent, not escalated. The agent names each such decision, with the
   rule that settled it, in the pull request description. Reading the compass is part of every
@@ -197,10 +200,10 @@ written before design, and a soft cut-off that stops refinement where returns di
   Where a gate requires a different model family, the agent prepares the review request and hands
   it to the owner, who runs it in another family's tool unless none is available. The agent waits
   for that review; it neither skips it nor substitutes a same-family one.
-- **Soft cut-off.** When more detail would change no lock, no accepted risk and no claim, stop
-  refining and record the point instead. Adversarial review is still required where the gates ask
-  for it; its findings that touch none of the three go to the follow-up issue, not back into the
-  frame.
+- **Soft cut-off.** Check stop conditions first, including for adversarial findings. If any
+  applies, stop and return to the owner even for a finding tagged `none`. Otherwise, when further
+  refinement affects no lock, accepted risk or claim, record it in the follow-up issue without
+  reopening the frame. This never changes severity, waives a required review or clears a blocker.
 - **Follow-up issue.** When a delivery leaves anything behind, the agent opens one follow-up issue
   without being asked, links it from the pull request, and sorts its points under three headings:
   *settled with residual ambiguity*, *small points to challenge*, *opportunities*. Each point gives
