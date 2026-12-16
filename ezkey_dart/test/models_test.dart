@@ -13,10 +13,11 @@ void main() {
       expect(code.authUrl, 'https://auth.example.org');
     });
 
-    test('JSON with proof token and no authUrl', () {
-      final code = EnrollmentCode.parse('{"enrollmentProofToken": "t"}');
-      expect(code.enrollmentProofToken, 't');
-      expect(code.authUrl, isNull);
+    test('JSON with proof token and no authUrl is refused (#1300)', () {
+      expect(
+        () => EnrollmentCode.parse('{"enrollmentProofToken": "t"}'),
+        throwsA(isA<EzkeyValidationException>()),
+      );
     });
 
     test('legacy id|token format is rejected', () {
@@ -58,7 +59,7 @@ void main() {
         '1|',
         '1|to ken',
         '{"enrollmentId": 1}',
-        '{"enrollmentProofToken": "has space"}',
+        '{"enrollmentProofToken": "has space","authUrl": "https://auth.example.org"}',
         '{"enrollmentId": 1, "enrollmentProofToken": "t", "authUrl": "javascript:alert(1)"}',
         '{"enrollmentId": 1, "enrollmentProofToken": "t", "authUrl": "https://u:p@host"}',
       ]) {
@@ -72,7 +73,7 @@ void main() {
 
     test('toString does not reveal the proof token', () {
       final code = EnrollmentCode.parse(
-        '{"enrollmentProofToken":"super-secret-token"}',
+        '{"enrollmentProofToken":"super-secret-token","authUrl":"https://auth.example.org"}',
       );
       expect('$code', isNot(contains('super-secret-token')));
     });

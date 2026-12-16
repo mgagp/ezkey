@@ -31,8 +31,10 @@ import org.springframework.stereotype.Component;
  * deployments, this is NOT the internal Docker network URL (e.g. {@code http://auth-api:8080}), but
  * the external URL reachable from outside the Docker network.
  *
- * <p>If not configured, QR codes omit the {@code authUrl} field. The mobile application will fall
- * back to its configured default base URL.
+ * <p>The Admin API requires this URL (#1300): an enrollment invitation without a server address
+ * cannot say which Auth API to call, and a real install, a desktop authenticator or a third-party
+ * authenticator has no fallback. The Admin API refuses to start without a valid value; see {@link
+ * #requireAuthBaseUrl()}.
  *
  * @since 2025
  */
@@ -51,11 +53,12 @@ public class QrCodeProperties {
    *
    * <ul>
    *   <li>{@code https://ezkey.acme.com:8080} — production with TLS
-   *   <li>{@code http://192.168.1.100:8080} — local network development
+   *   <li>{@code http://localhost:8080} — this machine only (the mobile app accepts plain http for
+   *       loopback hosts only)
    *   <li>{@code https://ezkey.example.com} — behind reverse proxy
    * </ul>
    *
-   * <p><b>Default:</b> null (QR codes will not include auth URL)
+   * <p><b>Default:</b> none. Required by the Admin API (invitations always carry {@code authUrl}).
    */
   private String authBaseUrl;
 
@@ -66,6 +69,45 @@ public class QrCodeProperties {
    */
   public String getAuthBaseUrl() {
     return authBaseUrl;
+  }
+
+  /**
+   * Returns the configured Auth API base URL, trimmed, or fails when it is missing or malformed.
+   *
+   * <p>The rule is the shape only: an absolute {@code http} or {@code https} URL with a host and no
+   * user info, query or fragment. Whether {@code http} is acceptable is the authenticator's rule
+   * (the mobile app accepts it for loopback hosts only), so it is not duplicated here.
+   *
+   * @return the trimmed base URL, never null or blank
+   * @throws IllegalStateException when the value is missing or not a valid base URL
+   */
+  public String requireAuthBaseUrl() {
+    String value = authBaseUrl == null ? "" : authBaseUrl.strip();
+    if (value.isEmpty()) {
+      throw new IllegalStateException(
+          "ezkey.qr.auth-base-url (EZKEY_QR_AUTH_BASE_URL) is required: set the public Auth API"
+              + " base URL that enrollment invitations carry as authUrl (#1300)");
+    }
+    try {
+      java.net.URI uri = java.net.URI.create(value);
+      String scheme = uri.getScheme();
+      boolean httpScheme = "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
+      if (!httpScheme
+          || uri.getHost() == null
+          || uri.getUserInfo() != null
+          || uri.getRawQuery() != null
+          || uri.getRawFragment() != null) {
+        throw new IllegalStateException(invalidMessage());
+      }
+    } catch (IllegalArgumentException e) {
+      throw new IllegalStateException(invalidMessage(), e);
+    }
+    return value;
+  }
+
+  private static String invalidMessage() {
+    return "ezkey.qr.auth-base-url must be an absolute http or https URL with a host and no user"
+        + " info, query or fragment (the value is not logged)";
   }
 
   /**

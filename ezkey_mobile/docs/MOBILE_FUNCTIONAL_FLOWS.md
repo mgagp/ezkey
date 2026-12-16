@@ -57,7 +57,7 @@ flowchart TD
 | --- | --- | --- | --- | --- |
 | Missing proof token | Enrollment Wizard before bind | QR or pasted payload incomplete | Bind error shown | Re-scan or paste again |
 | Pasted text is not an enrollment code, or its `authUrl` is refused | Enrollment Wizard before bind | Parse failure on the `paste` source (#1185) | *Invalid enrollment code* alert, no bind | Copy the code again from the Admin UI, or scan |
-| Missing Auth API URL | Enrollment Wizard before bind | No per-enrollment or global base URL available | Bind error shown | Use QR with `authUrl` or configure `EZKEY_API_BASE_URL` |
+| Missing Auth API URL | Enrollment Wizard before bind | The invitation carries no `authUrl` (required, #1300; no global fallback) | Parse or bind error shown, no bind | Get a new invitation from a server that sets `ezkey.qr.auth-base-url` |
 | Bind request failure | Enrollment Wizard | Backend or transport failure | Bind error shown | Retry bind |
 | Unsupported `integrationKeyAlgorithm` | Enrollment Wizard after bind | App cannot trust the integration key semantics | Bind error shown; flow stops | None until contract aligns |
 | Invalid bind signature | Enrollment Wizard after bind | Server identity cannot be trusted for this response | Bind error shown; flow stops | Retry from scan if appropriate |

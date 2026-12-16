@@ -52,7 +52,7 @@ docs {
   {"enrollmentProofToken":"...","authUrl":"https://ezkey.acme.com:8080"}
   ```
   
-  The `authUrl` field is only included when `ezkey.qr.auth-base-url` is configured on the server. This allows the mobile app to dynamically connect to the correct auth-api instance, eliminating manual URL configuration.
+  The `authUrl` field is always included (#1300): `ezkey.qr.auth-base-url` is required on the server. This allows the mobile app to dynamically connect to the correct auth-api instance, eliminating manual URL configuration.
   
   **Audit (#1313):** each QR image returned writes one `ADMIN_BIND_MATERIAL_REVEALED` audit row; a refused QR writes none.
   

@@ -75,7 +75,7 @@ EZKEY_API_BASE_URL=http://127.0.0.1:8080
 EZKEY_REQUEST_TIMEOUT=10000
 ```
 
-**QR-first enrollment (recommended):** On the Admin API, set `ezkey.qr.auth-base-url` to the **public** Auth API base URL (scheme + host + port). Enrollment QR codes then include `authUrl` in the JSON, and the app uses that URL for bind/verify without relying on a fixed tunnel in `.env`. In Docker, map this with `EZKEY_QR_AUTH_BASE_URL` on the `admin-api` and `auth-api` services so branding stays aligned (see `docker/docker-compose.yml`).
+**Enrollment server (required, #1300):** The Admin API requires `ezkey.qr.auth-base-url`, the **public** Auth API base URL (scheme + host + port). Every enrollment QR code and enrollment code carries it as `authUrl`, and the app uses that URL for bind/verify; an invitation without `authUrl` is refused. `EZKEY_API_BASE_URL` is only the API client's default base URL, not an enrollment fallback. In Docker, map this with `EZKEY_QR_AUTH_BASE_URL` on the `admin-api` and `auth-api` services so branding stays aligned (see `docker/docker-compose.yml`).
 
 **Installation branding (enrolled):** after verify, the app fetches `POST /api/v1/enrollments/instance-info` on the same Auth base URL used for bind/verify, verifies the integration Ed25519 signature, then persists display fields. It does **not** use unsigned `GET /api/v1/public/instance-info` for Home or wizard branding (that Auth GET remains an operator / probe surface).
 

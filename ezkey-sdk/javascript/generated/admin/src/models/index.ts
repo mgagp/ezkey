@@ -62,7 +62,7 @@ export interface AdminActivationResponseDto {
      */
     recoveryCodes?: Array<string> | null;
     /**
-     * Enrollment code: the exact JSON the enrollment QR code holds ({enrollmentProofToken, authUrl}), for an authenticator that cannot scan. Present only with the proof token and when ezkey.qr.auth-base-url is configured; never contains the challenge code (#1494)
+     * Enrollment code: the exact JSON the enrollment QR code holds ({enrollmentProofToken, authUrl}), for an authenticator that cannot scan. Present only with the proof token (authUrl is always set, #1300); never contains the challenge code (#1494)
      * @type {string}
      * @memberof AdminActivationResponseDto
      */
@@ -2864,7 +2864,7 @@ export interface EnrollmentResetResponseDto {
      */
     message?: string;
     /**
-     * Enrollment code: the exact JSON the enrollment QR code holds ({enrollmentProofToken, authUrl}), for an authenticator that cannot scan. Present only with the proof token and when ezkey.qr.auth-base-url is configured; never contains the challenge code (#1494)
+     * Enrollment code: the exact JSON the enrollment QR code holds ({enrollmentProofToken, authUrl}), for an authenticator that cannot scan. Present only with the proof token (authUrl is always set, #1300); never contains the challenge code (#1494)
      * @type {string}
      * @memberof EnrollmentResetResponseDto
      */
@@ -3057,7 +3057,7 @@ export interface EnrollmentResponseDto {
      */
     ownerAdminId?: number | null;
     /**
-     * Enrollment code: the exact JSON the enrollment QR code holds ({enrollmentProofToken, authUrl}), for an authenticator that cannot scan. Set only on detail responses (GET and PATCH by ID), while the proof token is returned and ezkey.qr.auth-base-url is configured; null otherwise. It never contains the challenge code (#1494)
+     * Enrollment code: the exact JSON the enrollment QR code holds ({enrollmentProofToken, authUrl}), for an authenticator that cannot scan. Set only on detail responses (GET and PATCH by ID), while the proof token is returned (authUrl is always set, #1300); null otherwise. It never contains the challenge code (#1494)
      * @type {string}
      * @memberof EnrollmentResponseDto
      */

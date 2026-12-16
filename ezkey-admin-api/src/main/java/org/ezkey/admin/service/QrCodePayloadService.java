@@ -20,9 +20,9 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * Centralized service for composing QR code payloads.
  *
- * <p>This service produces JSON payloads for QR codes containing enrollment credentials and,
- * optionally, the public auth-api URL. The JSON format is extensible and already supported by the
- * mobile application's {@code parseQrPayload} parser.
+ * <p>This service produces JSON payloads for QR codes containing the enrollment proof token and the
+ * public auth-api URL. Both fields are required (#1300). The JSON format is extensible and already
+ * supported by the mobile application's {@code parseQrPayload} parser.
  *
  * <p><b>QR Code JSON Format:</b>
  *
@@ -33,8 +33,9 @@ import tools.jackson.databind.node.ObjectNode;
  * }
  * </pre>
  *
- * <p>The {@code authUrl} field is only included when {@code ezkey.qr.auth-base-url} is configured.
- * When absent, the mobile application falls back to its own configured base URL.
+ * <p>The {@code authUrl} field comes from {@code ezkey.qr.auth-base-url}, which the Admin API
+ * requires at startup ({@link org.ezkey.admin.config.QrAuthBaseUrlStartupCheck}). An invitation
+ * never omits it: an authenticator has no other way to know which Auth API to call.
  *
  * @author Ezkey contributors
  * @since 2025
@@ -64,22 +65,20 @@ public class QrCodePayloadService {
    * Composes a JSON payload for QR code encoding.
    *
    * <p>The payload is the enrollment proof token. {@code enrollmentId} is not an invitation field
-   * (ADR-0019). If {@code ezkey.qr.auth-base-url} is configured, an {@code authUrl} field is added
-   * so the device can reach the Auth API for this instance.
+   * (ADR-0019). The {@code authUrl} field is always added from {@code ezkey.qr.auth-base-url} so
+   * the device can reach the Auth API for this instance (#1300).
    *
    * @param enrollmentProofToken the enrollment proof token
    * @return JSON string suitable for QR code encoding
-   * @throws IllegalStateException if JSON serialization fails
+   * @throws IllegalStateException if the Auth API base URL is not configured or JSON serialization
+   *     fails
    */
   public String composePayload(String enrollmentProofToken) {
     try {
       ObjectNode payload = objectMapper.createObjectNode();
       payload.put("enrollmentProofToken", enrollmentProofToken);
 
-      String authBaseUrl = qrCodeProperties.getAuthBaseUrl();
-      if (authBaseUrl != null && !authBaseUrl.isBlank()) {
-        payload.put("authUrl", authBaseUrl.strip());
-      }
+      payload.put("authUrl", qrCodeProperties.requireAuthBaseUrl());
 
       String json = objectMapper.writeValueAsString(payload);
 
@@ -91,6 +90,8 @@ public class QrCodePayloadService {
       }
 
       return json;
+    } catch (IllegalStateException e) {
+      throw e;
     } catch (Exception e) { // CHECKSTYLE IGNORE IllegalCatch
       throw new IllegalStateException("Failed to compose QR code payload", e);
     }
@@ -101,19 +102,14 @@ public class QrCodePayloadService {
    * (#1494).
    *
    * <p>It is exactly the QR payload ({@link #composePayload(String)}), so the copied text and the
-   * QR code never differ. It is offered only when {@code ezkey.qr.auth-base-url} is configured:
-   * without {@code authUrl}, an authenticator that receives pasted text has no way to find the Auth
-   * API, so the caller gets {@code null} and the Admin UI says why instead of offering a copy.
+   * QR code never differ. It always carries {@code authUrl} (#1300), so the only reason for no code
+   * is that the caller may not see the proof token.
    *
    * @param enrollmentProofToken the enrollment proof token, or null when the caller may not see it
-   * @return the enrollment code JSON, or null when there is no token or no Auth API address
+   * @return the enrollment code JSON, or null when there is no token
    */
   public String composeEnrollmentCode(String enrollmentProofToken) {
     if (enrollmentProofToken == null || enrollmentProofToken.isBlank()) {
-      return null;
-    }
-    String authBaseUrl = qrCodeProperties.getAuthBaseUrl();
-    if (authBaseUrl == null || authBaseUrl.isBlank()) {
       return null;
     }
     return composePayload(enrollmentProofToken);

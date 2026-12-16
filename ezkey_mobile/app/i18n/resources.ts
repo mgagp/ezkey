@@ -248,7 +248,7 @@ export const resources = {
         unexpectedError: 'Unexpected error.',
         missingIdOrToken: 'The enrollment proof token is required.',
         missingAuthUrl:
-          'No Auth API URL: scan a QR that includes authUrl (set ezkey.qr.auth-base-url on the server), or set EZKEY_API_BASE_URL in .env and rebuild.',
+          'No Auth API URL: this invitation does not say which server to use. Scan a QR or paste an enrollment code that includes authUrl (the server sets it from ezkey.qr.auth-base-url).',
         invalidServerIdentity: 'Could not verify server identity (integration signature).',
         missingScanTitle: 'Missing scan',
         missingScanBody: 'Scan the enrollment QR before finishing.',
@@ -670,7 +670,7 @@ export const resources = {
         unexpectedError: 'Erreur inattendue.',
         missingIdOrToken: 'Le proof token d’enrôlement est requis.',
         missingAuthUrl:
-          'Aucune URL Auth API : scannez un QR qui inclut authUrl (définissez ezkey.qr.auth-base-url côté serveur), ou configurez EZKEY_API_BASE_URL dans .env puis reconstruisez.',
+          'Aucune URL Auth API : cette invitation n’indique pas quel serveur utiliser. Scannez un QR ou collez un code d’enrôlement qui inclut authUrl (le serveur le tire de ezkey.qr.auth-base-url).',
         invalidServerIdentity:
           'Impossible de vérifier l’identité du serveur (signature d’intégration).',
         missingScanTitle: 'Scan manquant',

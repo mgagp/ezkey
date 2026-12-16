@@ -99,11 +99,7 @@ void main() {
     test('authApiBaseUrlOverride wins over the code authUrl', () async {
       final invitation = server.invite();
       final code = EnrollmentCode.parse(
-        server.qrCode(invitation, authUrl: null),
-      );
-      await expectLater(
-        auth.bindEnrollment(code),
-        throwsA(isA<EzkeyValidationException>()),
+        server.qrCode(invitation, authUrl: 'https://other.example'),
       );
       final bound = await auth.bindEnrollment(
         code,

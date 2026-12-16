@@ -4526,7 +4526,7 @@
           "Public"
         ],
         "summary": "Get public instance info",
-        "description": "Returns read-only instance metadata for the Admin UI (login shell) and operators. authApiPublicBaseUrl matches the authUrl embedded in enrollment QR codes when ezkey.qr.auth-base-url is set.",
+        "description": "Returns read-only instance metadata for the Admin UI (login shell) and operators. authApiPublicBaseUrl is the authUrl embedded in enrollment QR codes (ezkey.qr.auth-base-url, required on the Admin API).",
         "operationId": "getInstanceInfo",
         "responses": {
           "200": {
@@ -8671,7 +8671,7 @@
               "string",
               "null"
             ],
-            "description": "Enrollment code: the exact JSON the enrollment QR code holds ({enrollmentProofToken, authUrl}), for an authenticator that cannot scan. Present only with the proof token and when ezkey.qr.auth-base-url is configured; never contains the challenge code (#1494)"
+            "description": "Enrollment code: the exact JSON the enrollment QR code holds ({enrollmentProofToken, authUrl}), for an authenticator that cannot scan. Present only with the proof token (authUrl is always set, #1300); never contains the challenge code (#1494)"
           }
         }
       },
@@ -8928,7 +8928,7 @@
               "string",
               "null"
             ],
-            "description": "Enrollment code: the exact JSON the enrollment QR code holds ({enrollmentProofToken, authUrl}), for an authenticator that cannot scan. Present only with the proof token and when ezkey.qr.auth-base-url is configured; never contains the challenge code (#1494)"
+            "description": "Enrollment code: the exact JSON the enrollment QR code holds ({enrollmentProofToken, authUrl}), for an authenticator that cannot scan. Present only with the proof token (authUrl is always set, #1300); never contains the challenge code (#1494)"
           }
         }
       },
@@ -9163,7 +9163,7 @@
               "string",
               "null"
             ],
-            "description": "Enrollment code: the exact JSON the enrollment QR code holds ({enrollmentProofToken, authUrl}), for an authenticator that cannot scan. Set only on detail responses (GET and PATCH by ID), while the proof token is returned and ezkey.qr.auth-base-url is configured; null otherwise. It never contains the challenge code (#1494)"
+            "description": "Enrollment code: the exact JSON the enrollment QR code holds ({enrollmentProofToken, authUrl}), for an authenticator that cannot scan. Set only on detail responses (GET and PATCH by ID), while the proof token is returned (authUrl is always set, #1300); null otherwise. It never contains the challenge code (#1494)"
           },
           "replacesEnrollmentId": {
             "type": [

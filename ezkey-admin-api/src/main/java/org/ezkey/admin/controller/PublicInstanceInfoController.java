@@ -54,8 +54,8 @@ public class PublicInstanceInfoController {
       summary = "Get public instance info",
       description =
           "Returns read-only instance metadata for the Admin UI (login shell) and operators."
-              + " authApiPublicBaseUrl matches the authUrl embedded in enrollment QR codes when"
-              + " ezkey.qr.auth-base-url is set.",
+              + " authApiPublicBaseUrl is the authUrl embedded in enrollment QR codes"
+              + " (ezkey.qr.auth-base-url, required on the Admin API).",
       security = {})
   @ApiResponse(
       responseCode = "200",

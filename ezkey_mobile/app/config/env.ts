@@ -1,8 +1,9 @@
 import Config from 'react-native-config';
 
 /**
- * When EZKEY_API_BASE_URL is unset: local Auth API (emulator loopback). Enrollment QR JSON
- * includes authUrl when the server sets ezkey.qr.auth-base-url — then that URL is used instead.
+ * EZKEY_API_BASE_URL is the default base URL of the generated API client (emulator loopback when
+ * unset). It is not an enrollment fallback: every enrollment invitation carries authUrl (#1300),
+ * and each enrollment calls the Auth API it was bound with.
  */
 const fallbackBaseUrl = 'http://127.0.0.1:8080';
 const fallbackTimeoutMs = 10000;
@@ -40,13 +41,7 @@ const resolvedApiBaseUrl = (): string => {
   return raw && raw.length > 0 ? raw : fallbackBaseUrl;
 };
 
-const resolvedConfiguredApiBaseUrl = (): string | undefined => {
-  const raw = Config.EZKEY_API_BASE_URL?.trim();
-  return raw && raw.length > 0 ? raw : undefined;
-};
-
 export const env = {
-  configuredApiBaseUrl: resolvedConfiguredApiBaseUrl(),
   apiBaseUrl: resolvedApiBaseUrl(),
   requestTimeoutMs: parseNumber(Config.EZKEY_REQUEST_TIMEOUT, fallbackTimeoutMs),
   /**

@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button';
  * (`QrCodePayloadService`), for an authenticator that cannot scan.
  *
  * The parent renders it only where the proof token is shown, so it inherits the token's visibility
- * (CREATED only, audited reveal for an administrator). A null code with a token means the instance
- * has no public Auth API address: there is nothing honest to copy, and the block says why.
+ * (CREATED only, audited reveal for an administrator). A null code with a token is not expected
+ * (the Admin API always composes it, #1300): the block says there is nothing to copy.
  */
 export function EnrollmentCodeBlock({
   code,

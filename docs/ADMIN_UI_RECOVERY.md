@@ -12,8 +12,8 @@ The Admin UI implements this as a **recovery funnel** on the login page, not as 
 ### After reset (bind step)
 
 - The operator is **not** authenticated with a normal admin token on the login page, so the UI cannot call `GET /api/v1/admins/{id}/onboarding/qrcode` after reset.
-- The success step renders a **QR image in the browser** (PNG data URL) from the reset response's `enrollmentCode`, the JSON the Admin API composes for its own QR codes (`QrCodePayloadService`, #1494), and offers the same text to copy. When `ezkey.qr.auth-base-url` is not set, the response has no `enrollmentCode`: the browser then builds the payload itself (`enrollmentProofToken`, plus `authUrl` from `authApiPublicBaseUrl` or `VITE_QR_AUTH_BASE_URL`) and the screen says why there is nothing to copy.
-- The **binding challenge** stays visible for manual verification flows. The **enrollment code** (same text as the QR) is under a collapsed “Manual entry” section for operators who cannot scan; without `ezkey.qr.auth-base-url` that section says why there is none (#1494).
+- The success step renders a **QR image in the browser** (PNG data URL) from the reset response's `enrollmentCode`, the JSON the Admin API composes for its own QR codes (`QrCodePayloadService`, #1494), and offers the same text to copy. `ezkey.qr.auth-base-url` is required (#1300), so the response always has an `enrollmentCode` when it has the proof token. Only if it is missing does the browser build the payload itself (`enrollmentProofToken`, plus `authUrl` from `authApiPublicBaseUrl`); it refuses to build one without that address and shows its QR error state.
+- The **binding challenge** stays visible for manual verification flows. The **enrollment code** (same text as the QR) is under a collapsed “Manual entry” section for operators who cannot scan; if the server returned no code, that section says so (#1494).
 
 ## Provisioning
 

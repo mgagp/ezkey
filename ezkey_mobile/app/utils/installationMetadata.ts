@@ -10,7 +10,6 @@
  * @since 2025
  */
 
-import {env} from '../config/env';
 import type {
   EnrollmentSummary,
   Installation,
@@ -46,8 +45,12 @@ function normalizeText(value: string | null | undefined): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
+/**
+ * Validated Auth API base URL of an enrollment. There is no fallback host: the enrollment invitation
+ * always carries `authUrl` (#1300), and a stored enrollment keeps the one it was bound with.
+ */
 export function resolveEnrollmentAuthUrl(authUrl?: string): string | undefined {
-  return validateAuthUrl(authUrl) ?? validateAuthUrl(env.configuredApiBaseUrl);
+  return validateAuthUrl(authUrl);
 }
 
 export function getInstallationHost(authUrl?: string): string | undefined {

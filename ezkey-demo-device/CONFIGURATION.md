@@ -24,7 +24,7 @@ See [`docs/LOCAL_STACK_PORTS.md`](../docs/LOCAL_STACK_PORTS.md) and [ADR-0015](.
 
 | Property | Default (local) | Default (Docker) | Obligation | Description |
 |----------|-----------------|------------------|------------|-------------|
-| `ezkey.auth.api.url` | `http://localhost:8080` | `http://auth-api:8080` (`EZKEY_AUTH_API_URL`) | recommandé | Base URL used when the enrollment QR has no `authUrl`, and as the seed host for the default allowlist. |
+| `ezkey.auth.api.url` | `http://localhost:8080` | `http://auth-api:8080` (`EZKEY_AUTH_API_URL`) | recommandé | Base URL used for manual token entry (no QR; an enrollment QR must carry `authUrl`, #1300), and as the seed host for the default allowlist. |
 
 ## Host allowlist (`ezkey.demo-device.*`)
 
@@ -50,10 +50,13 @@ Clean-start sets Demo Device `ezkey.auth.api.url` to `http://auth-api:8080`. Tha
 seeded into the default allowlist, but **override** validation still rejects plain HTTP outside
 loopback (`localhost` / `127.0.0.1` / `10.0.2.2`). That is intentional:
 
-- The compose default is used on the **config path** (QR without `authUrl`, or manual ID + token).
+- The compose default is used on the **config path** (manual token entry, no QR). The QR import refuses a code without `authUrl` (#1300).
 - Enrollment QR `authUrl` comes from public `EZKEY_QR_AUTH_BASE_URL` (HTTPS or host-reachable),
   not from the intra-compose `auth-api` service name.
 - A QR that embeds `http://auth-api:8080` would fail override validation; use HTTPS on an
-  allowlisted host, or omit `authUrl` so the demo device uses its configured base URL.
+  allowlisted host, or use manual token entry so the demo device uses its configured base URL.
+  The local compose default `EZKEY_QR_AUTH_BASE_URL=http://localhost:8080` is the host's view of the
+  Auth API: from inside the demo-device container it does not reach the Auth API, so in the local
+  stack use manual token entry, or set a URL the container can reach and the allowlist accepts.
 
 See [`README.md`](README.md) § Limitations. Index: [`docs/configuration/README.md`](../docs/configuration/README.md).

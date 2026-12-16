@@ -1028,9 +1028,9 @@ public class EnrollmentController {
    * {"enrollmentProofToken":"abc...","authUrl":"https://..."}
    * </pre>
    *
-   * <p>The {@code authUrl} field is included only when {@code ezkey.qr.auth-base-url} is
-   * configured. This QR code can be scanned by the Ezkey mobile application to automatically
-   * populate enrollment credentials and connect to the correct auth-api instance.
+   * <p>The {@code authUrl} field is always included (from {@code ezkey.qr.auth-base-url}, required
+   * at startup, #1300). This QR code can be scanned by the Ezkey mobile application to
+   * automatically populate enrollment credentials and connect to the correct auth-api instance.
    *
    * <p>Tenant Admins may only fetch a QR for an enrollment in their tenant. Cross-tenant and
    * unknown ids return 404 (hide-existence), the same posture as enrollment delete.
@@ -1103,7 +1103,7 @@ public class EnrollmentController {
         return ResponseEntity.badRequest().build();
       }
 
-      // Compose JSON payload with optional authUrl
+      // Compose JSON payload (proof token and authUrl)
       String qrContent = qrCodePayloadService.composePayload(enrollment.getEnrollmentProofToken());
 
       // Generate QR code (300x300 pixels)

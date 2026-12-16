@@ -420,7 +420,7 @@ network URL.**
 
 | Property | Type | Default | Obligation | Description |
 |---|---|---|---|---|
-| `ezkey.qr.auth-base-url` | `String` | *(null)* | requis [docker] | Public Auth API base URL embedded in QR code payloads (e.g. `https://ezkey.acme.com:8080`). When absent, `authUrl` is omitted from QR codes and the mobile app falls back to its own default, and the Admin API returns no `enrollmentCode` to copy (#1494). |
+| `ezkey.qr.auth-base-url` | `String` | *(null)* | requis [docker] | Public Auth API base URL embedded in QR code payloads (e.g. `https://ezkey.acme.com:8080`). Required by the Admin API (#1300): it refuses to start without an absolute `http`/`https` URL (host, no user info, query or fragment), and every QR code and `enrollmentCode` (#1494) carries it as `authUrl`. Optional on the Auth API, which composes no invitation. |
 
 ---
 
