@@ -413,9 +413,36 @@ if grep -q 'uses: actions/cache/save@' "${release_yml}" || grep -q 'uses: action
 else
   echo "PASS: release and dependabot do not save a cache"
 fi
+# GitHub reads an unquoted off, on, yes or no as a YAML 1.1 boolean: a no-input dispatch
+# then carried "false", failed ci-gate and could not save (run 49819291352, #1829).
+# The block ends at the next line indented six spaces or less (no awk interval: not every awk has it).
+proof_input="$(awk '/^      cache_proof:/{f=1; next} f && NF && match($0, /^ */) && RLENGTH <= 6 {exit} f' "${ci_yml}")"
+assert_contains "cache_proof default is the string off" "${proof_input}" "default: 'off'"
+assert_contains "cache_proof lists the string off" "${proof_input}" "- 'off'"
+yaml11_bool='^[[:space:]]*(default:|-)[[:space:]]+(y|Y|yes|Yes|YES|n|N|no|No|NO|on|On|ON|off|Off|OFF|true|True|TRUE|false|False|FALSE)([[:space:]]+#.*)?[[:space:]]*$'
+if grep -Eq "${yaml11_bool}" <<<"${proof_input}"; then
+  echo "FAIL: cache_proof has an unquoted YAML 1.1 boolean value" >&2
+  failures=$((failures + 1))
+else
+  echo "PASS: cache_proof values are strings"
+fi
+changes_job="$(awk '/^  changes:/{f=1} f && /^  [a-z0-9-]+:$/ && !/^  changes:/{exit} f' "${ci_yml}")"
+assert_contains "changes rejects an unlisted cache_proof" "${changes_job}" "is not one of off, cold, restore, format-fail, docker"
+assert_contains "changes reads cache_proof from the environment" "${changes_job}" 'proof="${CACHE_PROOF}"'
+# The input's options and the values the changes job accepts are one list written twice.
+proof_options="$(sed -nE "s/^[[:space:]]*-[[:space:]]+'?([a-z-]+)'?([[:space:]]+#.*)?[[:space:]]*$/\1/p" <<<"${proof_input}" | sort)"
+proof_case="$(awk '/case "\$\{event\}:\$\{proof\}" in/{f=1} f; f && /esac/{exit}' <<<"${changes_job}" \
+  | grep -oE 'workflow_dispatch:[a-z][a-z-]*' | sed 's/^workflow_dispatch://' | sort)"
+if [[ -n "${proof_options}" && "${proof_options}" == "${proof_case}" ]]; then
+  echo "PASS: changes accepts exactly the cache_proof options"
+else
+  echo "FAIL: cache_proof options ($(tr '\n' ' ' <<<"${proof_options}")) differ from the changes case list ($(tr '\n' ' ' <<<"${proof_case}"))" >&2
+  failures=$((failures + 1))
+fi
 gate="$(awk '/^  ci-gate:/{found=1} found{print} found && /^[^ ]/{if (!/^  ci-gate:/) exit}' "${ci_yml}")"
 assert_contains "ci-gate rejects a proof" "${gate}" 'cache_proof=${proof} is not a release gate'
 assert_contains "ci-gate treats only off as a real gate" "${gate}" '[[ -n "${proof}" && "${proof}" != "off" ]]'
+assert_contains "ci-gate reads cache_proof from the environment" "${gate}" 'proof="${CACHE_PROOF}"'
 if grep -q 'github.event_name == '"'"'workflow_dispatch'"'"' && '"'"'release'"'"'' "${release_yml}"; then
   echo "PASS: release evidence does not label the event as a proof mode"
 else
