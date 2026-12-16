@@ -345,6 +345,13 @@ else
   echo "FAIL: connectors does not wait for ha-smoke" >&2
   failures=$((failures + 1))
 fi
+# Every job that pulls a Docker Hub image calls the docker-hub-mirror action (#1874); a job added
+# or reordered without it brings the Docker Hub failures back.
+for docker_job in backend maven-docker-cache ha-smoke ezkey-pam lightsail dart-sdk ezkey-jenkins connectors; do
+  job_body="$(awk -v j="  ${docker_job}:" '$0 == j {f=1; next} f && /^  [a-z0-9-]+:$/ {exit} f' "${ci_yml}")"
+  assert_contains "${docker_job} calls the Docker Hub mirror action" "${job_body}" "uses: ./.github/actions/docker-hub-mirror"
+done
+
 jenkins_job="$(awk '/^  ezkey-jenkins:/{f=1} f && /^  [a-z0-9-]+:$/ && !/^  ezkey-jenkins:/{exit} f' "${ci_yml}")"
 if grep -q 'needs: \[changes, ha-smoke, connectors, maven-docker-cache\]' <<<"${jenkins_job}"; then
   echo "PASS: jenkins waits until the Docker warms have finished"

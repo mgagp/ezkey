@@ -17,6 +17,9 @@
 #    Residual risk: for a tag-only reference (no @sha256 pin) the mirror is a cache and can
 #    serve an older tag than Docker Hub; digest pins are verified by the daemon.
 #
+# Precondition: run it right after checkout. Restarting dockerd stops running containers (no
+# live-restore), so nothing may be started before this step.
+#
 # Reads no secret and writes no cache.
 name: Docker Hub mirror
 description: Drop the runner's stale Docker Hub login and point the Docker daemon at mirror.gcr.io.
@@ -25,12 +28,21 @@ runs:
   using: composite
   steps:
     - name: Drop the runner's stale Docker Hub credentials
+      id: logout
       shell: bash
       run: |
-        docker logout || echo "::warning::docker logout failed; pulls keep the runner's credentials"
+        docker logout || true
+        cfg="${HOME}/.docker/config.json"
+        if [ -f "${cfg}" ] && jq -e '(.auths // {}) | has("https://index.docker.io/v1/")' "${cfg}" >/dev/null 2>&1; then
+          echo "::warning::the runner's Docker Hub credentials are still there; the mirror step is skipped so they are not sent to a mirror"
+          echo "dropped=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "dropped=true" >> "$GITHUB_OUTPUT"
+        fi
         exit 0
 
     - name: Use mirror.gcr.io for Docker Hub pulls
+      if: steps.logout.outputs.dropped == 'true'
       shell: bash
       run: |
         set -uo pipefail
@@ -46,9 +58,16 @@ runs:
           echo "::warning::could not merge ${conf}; pulls go to Docker Hub directly"
           exit 0
         fi
+        if [ ! -s "${work}/new.json" ]; then
+          echo "::warning::merged ${conf} is empty; pulls go to Docker Hub directly"
+          exit 0
+        fi
         had_conf=true
         sudo test -f "${conf}" || had_conf=false
-        sudo install -m 0644 "${work}/new.json" "${conf}"
+        if ! sudo install -m 0644 "${work}/new.json" "${conf}"; then
+          echo "::warning::could not write ${conf}; pulls go to Docker Hub directly"
+          exit 0
+        fi
         restore() {
           echo "::warning::$1; restoring the original Docker config"
           if [ "${had_conf}" = true ]; then
