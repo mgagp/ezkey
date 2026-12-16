@@ -124,7 +124,8 @@ migration; the repository is public, so the SHA discloses nothing new — Marc, 
 | **Public / operator claim** | **Public alpha** (French: **Alpha publique**). Honest pre-release language. |
 | **Technical identity (live deploy)** | **Git commit SHA** of the deployed tree (full SHA in the ledger; short SHA in UI chrome). Complements a product tag when one exists for that cut. |
 | **Product version** | SemVer for the monorepo per ADR-0017 (`0.2.0` start). A release is an annotated `v*` tag plus a GitHub Release built from it by CI ([`RELEASING.md`](../RELEASING.md)); notes in [`CHANGELOG.md`](../CHANGELOG.md). Assets: the four backend JARs, one CycloneDX SBOM per JAR, `SHA256SUMS` and a Sigstore bundle; every file carries a GitHub build provenance attestation ([#1220](https://github.com/mgagp/ezkey/issues/1220), verification: [`RUN_RELEASE_JARS.md`](RUN_RELEASE_JARS.md) § 0). |
-| **Not yet** | No container images, no packages on public registries. Do not imply a “stable release” from a bare `v1.x` style claim while the line is `0.x`. |
+| **Container images** | From `0.3.0` the same tag also publishes five images to GHCR, `ghcr.io/mgagp/ezkey-<service>:X.Y.Z` for `migration`, `admin-api`, `auth-api`, `integration-api` and `admin-ui` ([#1853](https://github.com/mgagp/ezkey/issues/1853)). The four service images hold the attested release JARs, not a second build. Each image digest carries a build provenance attestation and a CycloneDX SBOM attestation; verification: [`RUN_RELEASE_JARS.md`](RUN_RELEASE_JARS.md) § Verify the images. No `latest` tag. **No demo artifact is published, neither JAR nor image**: the evaluation device is the published Ezkey mobile app, or the Demo Device built from a clone of the repository (owner decision 2026-12-14, #1853). |
+| **Not yet** | No packages on public registries other than GHCR. Do not imply a “stable release” from a bare `v1.x` style claim while the line is `0.x`. |
 
 ### Forbidden / discouraged chrome
 

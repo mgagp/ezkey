@@ -9,8 +9,12 @@
 # Fail-closed: nothing is drafted unless the tag is annotated, names the parent POM <revision>,
 # points at a commit on main whose ci-gate succeeded, and the CHANGELOG section for the version
 # has a Security fixes entry, and none without the attestation. Tests are not run again here:
-# ci-gate on the same commit ran them. No registry yet. The OIDC token that signs (id-token: write)
-# exists only in the draft job, which runs no build code.
+# ci-gate on the same commit ran them. The OIDC token that signs (id-token: write) exists only in the
+# draft and images-attest jobs, which run no build code.
+#
+# After the draft, the images job publishes five container images to GHCR (#1853): the four services,
+# built from the very JARs attested above (no second Maven build), and the Admin UI. No demo image.
+# images-attest then signs each image digest (build provenance) and its SBOM, and verifies both.
 #
 # cache_proof (workflow_dispatch) builds the same JARs and SBOMs from the selected
 # ref and uploads them as workflow artifacts. It does not create a tag, draft, or
@@ -278,3 +282,165 @@ jobs:
             --notes-file dist/RELEASE_NOTES.md \
             dist/*.jar dist/*.cdx.json dist/SHA256SUMS "dist/ezkey-${VERSION}.sigstore.json"
           echo "Draft created: review it, then publish it by hand (RELEASING.md)."
+
+  # Container images (#1853). The service images contain the JARs of the build job, checked against
+  # SHA256SUMS: no Maven runs here. The Admin UI image builds from the tag's source inside docker build.
+  # packages: write lives here; the registry login is made after nothing but docker build RUN steps
+  # run, and those never see the runner's credentials. No id-token here: signing is images-attest.
+  images:
+    name: images
+    needs: [build, draft]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Checkout the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-dist
+          path: dist
+
+      - name: Re-check the checksums
+        run: cd dist && sha256sum -c SHA256SUMS
+
+      - name: Assemble the service image context from the attested JARs
+        run: bash scripts/release/image-context.sh "$VERSION" dist "${RUNNER_TEMP}/image-context"
+
+      # The Admin UI SBOM comes from its lockfile (npm sbom, bundled with npm): production dependencies
+      # only. It does not list the Caddy base image layers.
+      - name: Write the Admin UI SBOM
+        working-directory: ezkey-admin-ui
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/images-meta"
+          npm sbom --sbom-format cyclonedx --package-lock-only --omit dev \
+            > "${RUNNER_TEMP}/images-meta/admin-ui.cdx.json"
+          test -s "${RUNNER_TEMP}/images-meta/admin-ui.cdx.json"
+
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+
+      # A version tag is never overwritten (RELEASING.md): the job fails when one already exists.
+      # No `latest` tag: pull by version, or by digest (docs/RUN_RELEASE_JARS.md).
+      - name: Build and push the five images
+        env:
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          owner="${OWNER,,}"
+          tag_sha="$(git rev-parse HEAD)"
+          meta="${RUNNER_TEMP}/images-meta"
+          for svc in migration admin-api auth-api integration-api admin-ui; do
+            ref="ghcr.io/${owner}/ezkey-${svc}"
+            if docker buildx imagetools inspect "${ref}:${VERSION}" >/dev/null 2>&1; then
+              echo "::error::${ref}:${VERSION} already exists; it is never overwritten (RELEASING.md)"
+              exit 1
+            fi
+            labels=(--label "org.opencontainers.image.source=https://github.com/${REPO}"
+                    --label "org.opencontainers.image.version=${VERSION}"
+                    --label "org.opencontainers.image.revision=${tag_sha}")
+            if [[ "$svc" == "admin-ui" ]]; then
+              docker buildx build --provenance=false --sbom=false --push "${labels[@]}" \
+                -f ezkey-admin-ui/docker/Dockerfile \
+                --build-arg BUILD_MODE=production --build-arg "VITE_GIT_SHA=${tag_sha:0:7}" \
+                -t "${ref}:${VERSION}" --metadata-file "${meta}/${svc}.meta.json" ezkey-admin-ui
+            else
+              docker buildx build --provenance=false --sbom=false --push "${labels[@]}" \
+                -f docker/Dockerfile --build-arg JAR_SOURCE=release-jars \
+                --build-arg "OCI_IMAGE_REVISION=${tag_sha}" --target "$svc" \
+                -t "${ref}:${VERSION}" --metadata-file "${meta}/${svc}.meta.json" \
+                "${RUNNER_TEMP}/image-context"
+              cp "dist/ezkey-${svc}-${VERSION}.cdx.json" "${meta}/${svc}.cdx.json"
+            fi
+            digest="$(jq -r '."containerimage.digest"' "${meta}/${svc}.meta.json")"
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no digest for ${svc}"; exit 1; }
+            echo "$digest" > "${meta}/${svc}.digest"
+            echo "${ref}@${digest}" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Upload the image digests and SBOMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: images-meta
+          path: |
+            ${{ runner.temp }}/images-meta/*.digest
+            ${{ runner.temp }}/images-meta/*.cdx.json
+          retention-days: 7
+          if-no-files-found: error
+
+  # Signs and verifies each image digest. Runs no build code (it only reads digests and SBOM files).
+  images-attest:
+    name: images-attest (${{ matrix.svc }})
+    needs: [build, images]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write # push-to-registry stores the attestation next to the image
+      id-token: write # Sigstore keyless signing certificate
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        svc: [migration, admin-api, auth-api, integration-api, admin-ui]
+    steps:
+      - name: Download the image digests and SBOMs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images-meta
+          path: images-meta
+
+      - name: Read the digest
+        id: img
+        env:
+          OWNER: ${{ github.repository_owner }}
+          SVC: ${{ matrix.svc }}
+        run: |
+          set -euo pipefail
+          digest="$(cat "images-meta/${SVC}.digest")"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::bad digest"; exit 1; }
+          echo "name=ghcr.io/${OWNER,,}/ezkey-${SVC}" >> "$GITHUB_OUTPUT"
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+
+      - name: Attest the build provenance of the image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.img.outputs.name }}
+          subject-digest: ${{ steps.img.outputs.digest }}
+          push-to-registry: true
+
+      - name: Attest the SBOM of the image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.img.outputs.name }}
+          subject-digest: ${{ steps.img.outputs.digest }}
+          sbom-path: images-meta/${{ matrix.svc }}.cdx.json
+          push-to-registry: true
+
+      # Fail-closed: the release is not complete unless both attestations verify against this repository.
+      - name: Verify the provenance and the SBOM attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          IMAGE: ${{ steps.img.outputs.name }}@${{ steps.img.outputs.digest }}
+        run: |
+          set -euo pipefail
+          gh attestation verify "oci://${IMAGE}" --repo "$REPO" --format json >/dev/null
+          gh attestation verify "oci://${IMAGE}" --repo "$REPO" \
+            --predicate-type https://cyclonedx.org/bom --format json >/dev/null
+          echo "OK: ${IMAGE} provenance and SBOM attestations verify" | tee -a "$GITHUB_STEP_SUMMARY"

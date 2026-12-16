@@ -120,6 +120,21 @@ else
   expect_ok "CHANGELOG [${released}] has Security fixes" "${NOTES_SH}" "${released}"
 fi
 
+# --- image-context.sh (#1853) ---
+IMG_SH="${ROOT}/scripts/release/image-context.sh"
+mkdir -p "${tmp}/dist"
+for m in ezkey-migration ezkey-admin-api ezkey-auth-api ezkey-integration-api; do
+  echo jar > "${tmp}/dist/${m}-1.2.3.jar"
+done
+expect_ok "image context from complete dist" "${IMG_SH}" 1.2.3 "${tmp}/dist" "${tmp}/ctx"
+[[ -f "${tmp}/ctx/jars/ezkey-auth-api-1.2.3.jar" && -d "${tmp}/ctx/ezkey-admin-api/config" \
+  && -f "${tmp}/ctx/docker/build-ca.sh" && ! -e "${tmp}/ctx/ezkey-migration/config" ]] \
+  && pass "image context layout" || fail "image context layout"
+expect_ko "image context refuses a non-empty directory" "${IMG_SH}" 1.2.3 "${tmp}/dist" "${tmp}/ctx"
+rm "${tmp}/dist/ezkey-integration-api-1.2.3.jar"
+expect_ko "image context refuses a missing JAR" "${IMG_SH}" 1.2.3 "${tmp}/dist" "${tmp}/ctx2"
+expect_ko "image context needs three arguments" "${IMG_SH}" 1.2.3
+
 if [[ "${fails}" -gt 0 ]]; then
   echo "${fails} release helper test(s) failed" >&2
   exit 1

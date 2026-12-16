@@ -32,8 +32,11 @@ publishes the draft.
 4. **Draft.** The `Release` workflow (`.github/workflows/release.yml`) checks the tag, builds the
    four JARs and one CycloneDX SBOM per JAR from it, writes `SHA256SUMS`, signs every file with a
    GitHub artifact attestation (SLSA build provenance, Sigstore keyless) and opens a **draft
-   pre-release** with the notes and the attestation bundle `ezkey-X.Y.Z.sigstore.json`. If it
-   stops on `ci-gate`, re-run it once the gate is green.
+   pre-release** with the notes and the attestation bundle `ezkey-X.Y.Z.sigstore.json`. Once the
+   draft exists, the `images` job pushes the five GHCR images (the four services from those same
+   JARs, and the Admin UI) and `images-attest` signs and verifies each digest. If it stops on
+   `ci-gate`, re-run it once the gate is green. Do not publish the draft before every job of the run
+   is green.
 5. **Check, then publish.** Download the assets and follow
    [`docs/RUN_RELEASE_JARS.md`](docs/RUN_RELEASE_JARS.md) from § 0 (checksums and
    `gh attestation verify` on every file) on an empty database: the migration passes and the
@@ -41,7 +44,9 @@ publishes the draft.
    archive is `https://github.com/mgagp/ezkey/archive/refs/tags/vX.Y.Z.tar.gz`.
    `gh attestation verify` prints nothing when stdout is not a terminal and still exits 0 on
    success; read the exit code, or pass `--format json` (see the run guide). Record the result
-   in a comment on the release issue, then publish the draft.
+   in a comment on the release issue (and `gh attestation verify oci://…@sha256:…` on each image,
+   § Verify the images of the run guide), then publish the draft. The first push of a new GHCR
+   package is private: set each of the five packages to **public** in its package settings once.
    On the publish form, **Release label** is **None** or **Pre-release**. Choose
    **Pre-release**. A pre-release is never shown as **Latest** in the repository sidebar.
    `v0.2.0` (2026-12-14) was published as a pre-release, and that label stays until a release
@@ -75,6 +80,14 @@ publishes the draft.
   The SBOM goal (`cyclonedx-maven-plugin`, parent POM `pluginManagement`) is bound to no phase:
   only the release calls it. Verification is owned by
   [`docs/RUN_RELEASE_JARS.md`](docs/RUN_RELEASE_JARS.md) § 0.
-- **Not yet:** container images and public registries; their signing (`push-to-registry`
-  attestations, PyPI Trusted Publishing) comes with them
-  ([#1220](https://github.com/mgagp/ezkey/issues/1220) milestone 4).
+- **Container images** (#1853): `ghcr.io/mgagp/ezkey-{migration,admin-api,auth-api,integration-api,admin-ui}:X.Y.Z`,
+  never overwritten (the job fails on an existing tag), no `latest`. If a draft is redone (rule
+  above), delete that version's five GHCR package versions first, by hand. Service images are built
+  from the attested JARs (`scripts/release/image-context.sh`, `docker/Dockerfile` with
+  `JAR_SOURCE=release-jars`): no second Maven build. Signing: `actions/attest` provenance and
+  SBOM attestations with `push-to-registry`, in the `images-attest` job (`id-token: write`, no build
+  code). The SBOM of a service image is its JAR's CycloneDX file; the Admin UI's comes from its
+  lockfile (`npm sbom`, production dependencies). Neither lists the base-image layers (pinned by
+  digest in the Dockerfiles). `crypto-api` and the demo images are not published.
+- **Not yet:** PyPI Trusted Publishing ([#1220](https://github.com/mgagp/ezkey/issues/1220)
+  milestone 4).

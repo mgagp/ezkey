@@ -705,8 +705,9 @@ repository and does not save it (#1829); a miss still builds. Manual `cache_proo
 JARs and SBOMs from the selected ref and uploads workflow artifacts. It does not draft or publish
 a release. The build job has `contents: read` and
 `checks: read`; only the draft job, which runs no build code and does not run for `cache_proof`,
-has `contents: write`, `id-token: write` and `attestations: write` (no `artifact-metadata`: storage
-records are for registry pushes). Runbook:
+has `contents: write`, `id-token: write` and `attestations: write`. After it, the `images` job
+(`packages: write`) builds and pushes the five GHCR images, and `images-attest` (`id-token: write`,
+`attestations: write`, `packages: write`, no build code) attests and verifies each digest (#1853). Runbook:
 [`RELEASING.md`](../RELEASING.md) (#1211).
 
 **Vulnerability recheck (not a PR check):** workflow

@@ -14,6 +14,13 @@ release: [`RELEASING.md`](RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- Container images on GHCR for the five shipped services (migration, Admin API, Auth API,
+  Integration API, Admin UI), built from the attested release JARs, with provenance and SBOM
+  attestations; the Admin UI image reads its Admin API upstream from `EZKEY_ADMIN_API_UPSTREAM`
+  ([#1853](https://github.com/mgagp/ezkey/issues/1853)). No demo image is published.
+
 ## [0.2.0] - 2026-12-14
 
 First product release (the mobile apps already shipped `0.1.2-alpha`, so the line starts at
