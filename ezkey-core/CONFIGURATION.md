@@ -406,7 +406,7 @@ which build answered (#1477). `productVersion` comes from `META-INF/build-info.p
 
 | Property | Type | Default | Obligation | Description |
 |---|---|---|---|---|
-| `ezkey.build.revision` | `String` | *(empty)* | optionnel (set by the image) | Full git SHA of the deployed tree. The Admin API and Auth API Docker images set `EZKEY_BUILD_REVISION` from the `OCI_IMAGE_REVISION` build argument (#814). Only a 7 to 64 character hex value (SHA-1 or SHA-256) is used, cut to 7 characters as `gitShortSha`; anything else (empty, `unknown`) gives `null`. Release JARs set nothing at runtime: the release build stamps the tag commit into `META-INF/build-info.properties` (`build.revision`, from `-Dezkey.build.revision`, #1852) and `instance-info` falls back to it when this setting is empty. Not a secret: the repository is public. |
+| `ezkey.build.revision` | `String` | *(empty)* | optionnel (set by the image, or stamped in build-info on release JARs) | Full git SHA of the deployed tree. The Admin API and Auth API Docker images set `EZKEY_BUILD_REVISION` from the `OCI_IMAGE_REVISION` build argument (#814). Only a 7 to 64 character hex value (SHA-1 or SHA-256) is used, cut to 7 characters as `gitShortSha`; anything else (empty, `unknown`) gives `null`. Release JARs set nothing at runtime: the release build stamps the tag commit into `META-INF/build-info.properties` (`build.revision`, from `-Dezkey.build.revision`, #1852) and `instance-info` falls back to it when this setting is empty. Not a secret: the repository is public. |
 
 ---
 
