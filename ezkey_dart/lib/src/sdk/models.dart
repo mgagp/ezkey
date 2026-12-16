@@ -75,9 +75,7 @@ class EnrollmentCode {
         decoded['enrollmentProofToken'] != null) {
       final rawAuthUrl = decoded['authUrl'];
       if (rawAuthUrl == null) {
-        throw const EzkeyValidationException(
-          'Enrollment code has no authUrl',
-        );
+        throw const EzkeyValidationException('Enrollment code has no authUrl');
       }
       final authUrl = policy.normalize(rawAuthUrl.toString());
       if (authUrl == null) {
