@@ -1194,22 +1194,16 @@ jobs:
       - name: Format, analyze, unit tests (Docker)
         run: ./ezkey_dart/scripts/test.sh
 
-  # Experimental Jenkins lab plugins (#972): Docker Temurin 21 + mvn test.
-  # Starts after the Docker warm that is actually running. On a pull request that is
-  # ha-smoke then connectors. On a main push those two are skipped (heavy=false) and
-  # maven-docker-cache is the warm, so Jenkins waits for it too. That does not add a
-  # writer. The extra wait on main is this job (about two minutes once the BOM resolves).
-  # A parallel resolve of the Spring Boot BOM gets HTTP 429 (#1829). The wait goes once the
-  # maven-jenkins family has shown an exact hit (#1874).
+  # Experimental Jenkins lab plugins (#972): Docker Temurin 21 + mvn test. It has its own
+  # main-written Maven family (#1874), so it no longer waits for the Docker warms: an exact hit
+  # needs no network, and a miss on a pull request restores the nearest entry and downloads
+  # only the delta. Exact hit observed on main: dispatch 49913538980, downloading=0, http_429=0.
   ezkey-jenkins:
     name: ezkey-jenkins
-    needs: [changes, ha-smoke, connectors, maven-docker-cache]
+    needs: [changes]
     if: >-
       !cancelled() &&
       needs.changes.result == 'success' &&
-      (needs.ha-smoke.result == 'success' || needs.ha-smoke.result == 'failure' || needs.ha-smoke.result == 'skipped') &&
-      (needs.connectors.result == 'success' || needs.connectors.result == 'failure' || needs.connectors.result == 'skipped') &&
-      (needs.maven-docker-cache.result == 'success' || needs.maven-docker-cache.result == 'failure' || needs.maven-docker-cache.result == 'skipped') &&
       (needs.changes.outputs.ezkey-jenkins == 'true' || needs.changes.outputs.workflows == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
