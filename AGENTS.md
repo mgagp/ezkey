@@ -49,10 +49,11 @@ Values for every analysis and design: the decision compass is
   weaken a claimed guarantee). A light compass, not a matrix (§17).
 
 **Autonomy within a frame:** read the compass yourself at every mandate. Inside the decision frame
-of the idea or brief, decide details with the compass and name each decision with its rule in the
-PR. Stop and ask the owner only for a security gap beyond the accepted risks, a lock that would
-bend, a stronger public claim, or a new dependency or contract. Leave one follow-up issue when
-anything remains. Canon:
+of the idea or brief (an issue alone: its four-line goal frame), decide details with the compass
+and name each decision with its rule in the PR. Stop and ask the owner only for a security gap
+beyond the accepted risks, a lock that would bend, a stronger public claim, or a new dependency or
+contract. Merge, TestFlight and Play uploads, and ezkey.online deploys stay the owner's acts. Leave
+one follow-up issue when anything remains. Canon:
 [methodology § Autonomy within a frame](product-docs/methodology/README.md#autonomy-within-a-frame).
 
 ## Rules

@@ -180,7 +180,9 @@ written before design, and a soft cut-off that stops refinement where returns di
   blocks: **owner locks** (strategic choices only the owner changes), **accepted risks** (each with
   its context and justification), **delegated decisions** (each detail paired with the compass rule
   that settles it), **stop conditions**, and **deferred opportunities**. The templates carry the
-  section.
+  section. A mandate that is only an issue, with no `I-*` or `TB-*`, is framed by four lines agreed
+  in the issue (objective, quality criteria, what done means, constraints); a small change needs
+  nothing more.
 - **Inside the frame, decide.** A detail or a mild ambiguity that the values compass settles
   reasonably is decided by the agent, not escalated. The agent names each such decision, with the
   rule that settled it, in the pull request description. Reading the compass is part of every
@@ -188,6 +190,13 @@ written before design, and a soft cut-off that stops refinement where returns di
 - **Stop and return to the owner** only when a security gap appears beyond the accepted risks, a
   lock would have to bend, a public claim stronger than the frame's would be needed, or a new
   dependency or contract outside the frame is needed.
+- **Acts outside the repository stay the owner's.** Merging, uploading to an app store or a beta
+  channel, and deploying to a shared or public instance are never delegated, however complete the
+  frame. Autonomy ends at a ready pull request.
+- **Reviews.** An engineering review can be a cold agent: a fresh session of the same model family.
+  Where a gate requires a different model family, the agent prepares the review request and hands
+  it to the owner, who runs it in another family's tool unless none is available. The agent waits
+  for that review; it neither skips it nor substitutes a same-family one.
 - **Soft cut-off.** When more detail would change no lock, no accepted risk and no claim, stop
   refining and record the point instead. Adversarial review is still required where the gates ask
   for it; its findings that touch none of the three go to the follow-up issue, not back into the
