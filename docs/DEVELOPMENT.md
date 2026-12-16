@@ -640,6 +640,18 @@ directory as the container's `/root/.m2/repository` (`EZKEY_JENKINS_M2_REPO`), a
 writer: after green tests on trusted `main` and an exact miss, it saves the same key. Pull
 requests restore only. Locally, `ci-plugin-test.sh` keeps the named volume `ezkey-jenkins-m2`.
 
+Docker Hub pulls on the runner are fixed by the local action
+[`docker-hub-mirror`](../.github/actions/docker-hub-mirror/action.yml), the first step after
+checkout of every job that pulls an image (`backend`, `maven-docker-cache`, `ha-smoke`,
+`ezkey-pam`, `lightsail`, `dart-sdk`, `ezkey-jenkins`, `connectors`). Why (#1874): on 2026-12-16
+the hosted runner carried Docker Hub credentials that Docker Hub rejected (`unauthorized`, then
+`toomanyrequests: too many failed login attempts`), which turned those jobs red on `main` and
+on pull requests. The action runs `docker logout` (pulls become anonymous) and sends pulls
+through `mirror.gcr.io`, which serves Docker Hub images without credentials. No Docker Hub
+account or secret is involved. Fail-open: the daemon falls back to Docker Hub for an image the
+mirror lacks, and a failed daemon change is rolled back. Digest pins are verified by the daemon;
+a tag-only reference can be served stale by the mirror.
+
 `scripts/ci-warm-docker-maven-repo.sh` runs in the Dockerfile's Maven image, without `-ntp`. It
 resolves the `-pl` list from `docker/Dockerfile` (the go-offline and package lists must agree)
 and the mock and SMTP modules the connector Dockerfiles build with `-f`. Maven Resolver retries

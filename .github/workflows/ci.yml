@@ -104,9 +104,11 @@ jobs:
         with:
           predicate-quantifier: 'some-with-excludes'
           filters: |
-            # Only this file: a reusable workflow is listed under its own job's filter.
+            # This file and the local action every Docker job calls (#1874). A reusable
+            # workflow is listed under its own job's filter.
             workflows:
               - '.github/workflows/ci.yml'
+              - '.github/actions/docker-hub-mirror/**'
             admin-ui:
               - 'ezkey-admin-ui/**'
               - 'specs/**'
@@ -475,6 +477,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Docker Hub mirror (#1874)
+        uses: ./.github/actions/docker-hub-mirror
 
       # #833: OpenAPI consumers must not use git symlinks (Windows core.symlinks=false).
       - name: Fail if git symlinks (mode 120000) are present
@@ -862,6 +867,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Docker Hub mirror (#1874)
+        uses: ./.github/actions/docker-hub-mirror
+
       - name: Freeze the Docker Maven cache key
         id: maven-key
         env:
@@ -968,6 +976,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Docker Hub mirror (#1874)
+        uses: ./.github/actions/docker-hub-mirror
 
       # The image build's repository is maven-docker-<os>-v1-<hash>, written only by
       # maven-docker-cache on trusted main. This job restores that key, warms when the
@@ -1096,6 +1107,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Docker Hub mirror (#1874)
+        uses: ./.github/actions/docker-hub-mirror
+
       - name: Install PAM build dependencies
         working-directory: ${{ github.workspace }}
         run: |
@@ -1130,6 +1144,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Docker Hub mirror (#1874)
+        uses: ./.github/actions/docker-hub-mirror
 
       - name: Lightsail target-aware + delete guards (fake aws)
         run: ./scripts/lightsail/target-aware.test.sh
@@ -1171,6 +1188,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Docker Hub mirror (#1874)
+        uses: ./.github/actions/docker-hub-mirror
+
       - name: Format, analyze, unit tests (Docker)
         run: ./ezkey_dart/scripts/test.sh
 
@@ -1198,6 +1218,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Docker Hub mirror (#1874)
+        uses: ./.github/actions/docker-hub-mirror
 
       # Family maven-jenkins (#1874): this job is its own writer, on trusted main only
       # (nightly, dispatch, or a push that touches ezkey-jenkins). Pull requests restore.
@@ -1321,6 +1344,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Docker Hub mirror (#1874)
+        uses: ./.github/actions/docker-hub-mirror
 
       - name: Set up JDK 25
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
