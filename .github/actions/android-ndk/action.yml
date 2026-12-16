@@ -31,7 +31,7 @@ runs:
         fi
         echo "version=$version" >> "$GITHUB_OUTPUT"
         echo "dir=$sdk/ndk/$version" >> "$GITHUB_OUTPUT"
-        installed="$(sed -n 's/^Pkg\.Revision *= *//p' "$sdk/ndk/$version/source.properties" 2>/dev/null | tr -d '\r ')"
+        installed="$(sed -n 's/^Pkg\.Revision *= *//p' "$sdk/ndk/$version/source.properties" 2>/dev/null | tr -d '\r ' || true)"
         if [ "$installed" = "$version" ]; then
           echo "NDK ${version} is already on the runner image; no restore, install or save"
           echo "preinstalled=true" >> "$GITHUB_OUTPUT"
