@@ -1,7 +1,15 @@
 pluginManagement {
   includeBuild("../node_modules/@react-native/gradle-plugin")
   repositories {
-    google()
+    // Ask Google only for what it hosts (#1874), for the plugin classpath: fewer requests to Google, none for Central groups.
+    google {
+      content {
+        includeGroupByRegex("com\\.android.*")
+        includeGroupByRegex("androidx.*")
+        includeGroupByRegex("com\\.google\\.android.*")
+        includeGroupByRegex("com\\.google\\.testing.*")
+      }
+    }
     mavenCentral()
     gradlePluginPortal()
   }

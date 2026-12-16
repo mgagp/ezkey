@@ -125,7 +125,7 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-          cache: 'gradle'
+
 
       - name: Confirm JDK 17 on PATH
         run: |
@@ -158,6 +158,16 @@ jobs:
       - name: Install ezkey_mobile dependencies
         working-directory: ezkey_mobile
         run: yarn install --immutable
+
+      # Gradle User Home cache (#1874), after yarn install so the key also hashes the native
+      # modules' Gradle files. One writer, stated here and not left to an upstream default: only
+      # main saves, pull requests read. basic has no cleanup and no restore keys: a changed key
+      # starts from an empty cache, so the entry does not accumulate.
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
@@ -244,7 +254,7 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-          cache: 'gradle'
+
 
       - name: Confirm JDK 17 on PATH
         run: |
@@ -277,6 +287,16 @@ jobs:
       - name: Install ezkey_mobile dependencies
         working-directory: ezkey_mobile
         run: yarn install --immutable
+
+      # Gradle User Home cache (#1874), after yarn install so the key also hashes the native
+      # modules' Gradle files. One writer, stated here and not left to an upstream default: only
+      # main saves, pull requests read. basic has no cleanup and no restore keys: a changed key
+      # starts from an empty cache, so the entry does not accumulate.
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - name: Set up Android SDK (build-tools for zipalign -P 16)
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
