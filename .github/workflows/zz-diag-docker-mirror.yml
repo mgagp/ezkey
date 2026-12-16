@@ -1,0 +1,40 @@
+# TEMPORARY diagnostic for #1874 (docker-hub-mirror). Removed before merge.
+name: zz-diag-docker-mirror
+on:
+  push:
+    branches: [ci/1874-dockerhub]
+    paths: ['.github/workflows/zz-diag-docker-mirror.yml']
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Before the mirror
+        run: |
+          docker version --format 'client {{.Client.Version}} server {{.Server.Version}}'
+          docker info 2>&1 | grep -i -E "storage driver|driver-type|containerd|Registry|Mirrors|Server Version" || true
+          sudo cat /etc/docker/daemon.json 2>&1 || true
+      - name: Docker Hub mirror (#1874)
+        uses: ./.github/actions/docker-hub-mirror
+      - name: After the mirror
+        run: |
+          sudo cat /etc/docker/daemon.json
+          docker info 2>&1 | grep -i -E "storage driver|driver-type|containerd|Mirrors|https://" || true
+      - name: Pull caddy by digest through the daemon
+        continue-on-error: true
+        run: |
+          docker pull caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 2>&1 | tail -5
+          echo "exit=$?"
+      - name: Daemon log about the pull
+        if: always()
+        run: sudo journalctl -u docker --no-pager --since "-5min" 2>&1 | grep -i -E "mirror|caddy|registry|toomany|error" | tail -25 || true
+      - name: Pull caddy explicitly from mirror.gcr.io
+        continue-on-error: true
+        run: |
+          docker pull mirror.gcr.io/library/caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 2>&1 | tail -5
