@@ -154,6 +154,15 @@ The initial suite stays intentionally small:
 Fresh enrollment automation, broad CRUD coverage, and heavy instrumentation remain out of scope for the
 first phase.
 
+## Container image configuration
+
+The published image (`ghcr.io/mgagp/ezkey-admin-ui:X.Y.Z`, #1853) serves the SPA on port 8080 and
+proxies `/api/*` to the Admin API. One setting:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `EZKEY_ADMIN_API_UPSTREAM` | `host.docker.internal:9080` | `host:port` of the Admin API as the container sees it, no scheme and no path (for example `admin-api:9080` on a Compose network). Plain HTTP to the upstream: keep it on a private network. |
+
 ## Authentication
 
 The app uses EZKey's passwordless authentication flow:

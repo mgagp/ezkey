@@ -185,16 +185,18 @@ From `0.3.0` the release also publishes five images, `ghcr.io/mgagp/ezkey-<servi
 
 ```bash
 V=X.Y.Z
+bad=0
 for s in migration admin-api auth-api integration-api admin-ui; do
   img="oci://ghcr.io/mgagp/ezkey-$s:$V"
   gh attestation verify "$img" --repo mgagp/ezkey \
     --signer-workflow mgagp/ezkey/.github/workflows/release.yml \
     --source-ref "refs/tags/v$V" --deny-self-hosted-runners \
     && gh attestation verify "$img" --repo mgagp/ezkey --predicate-type https://cyclonedx.org/bom \
-    || { echo "FAILED: $s (do not run it)"; break; }
+    || { echo "FAILED: $s (do not run it)"; bad=1; break; }
 done
+[ "$bad" = 0 ]   # exit status 0 only when every image verified
 ```
 
-The SBOM attestation of a service image is the CycloneDX file of its JAR; the Admin UI's lists its
+The images are `linux/amd64` only. The SBOM attestation of a service image is the CycloneDX file of its JAR; the Admin UI's lists its
 production npm dependencies. Neither lists the layers of the base image. No demo image exists: the
 Demo Device is built from a clone of the repository.

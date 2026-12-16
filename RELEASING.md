@@ -81,8 +81,10 @@ publishes the draft.
   only the release calls it. Verification is owned by
   [`docs/RUN_RELEASE_JARS.md`](docs/RUN_RELEASE_JARS.md) § 0.
 - **Container images** (#1853): `ghcr.io/mgagp/ezkey-{migration,admin-api,auth-api,integration-api,admin-ui}:X.Y.Z`,
-  never overwritten (the job fails on an existing tag), no `latest`. If a draft is redone (rule
-  above), delete that version's five GHCR package versions first, by hand. Service images are built
+  never overwritten, no `latest`: an existing tag built from the same commit is reused (so a failed
+  `images` job can be re-run), any other existing tag or an unreadable registry fails the job
+  (`scripts/release/image-state.sh`). If a draft is redone with a new tag commit (rule above),
+  delete that version's five GHCR package versions first, by hand. Images are `linux/amd64` only. Service images are built
   from the attested JARs (`scripts/release/image-context.sh`, `docker/Dockerfile` with
   `JAR_SOURCE=release-jars`): no second Maven build. Signing: `actions/attest` provenance and
   SBOM attestations with `push-to-registry`, in the `images-attest` job (`id-token: write`, no build

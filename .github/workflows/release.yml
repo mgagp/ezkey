@@ -333,8 +333,9 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
 
-      # A version tag is never overwritten (RELEASING.md): the job fails when one already exists.
-      # No `latest` tag: pull by version, or by digest (docs/RUN_RELEASE_JARS.md).
+      # A version tag is never overwritten (RELEASING.md). scripts/release/image-state.sh answers
+      # `absent` (push), `same <digest>` (built from this tag commit: a re-run reuses it) or fails
+      # (other revision, or a registry error that is not "not found"). No `latest` tag.
       - name: Build and push the five images
         env:
           OWNER: ${{ github.repository_owner }}
@@ -346,9 +347,13 @@ jobs:
           meta="${RUNNER_TEMP}/images-meta"
           for svc in migration admin-api auth-api integration-api admin-ui; do
             ref="ghcr.io/${owner}/ezkey-${svc}"
-            if docker buildx imagetools inspect "${ref}:${VERSION}" >/dev/null 2>&1; then
-              echo "::error::${ref}:${VERSION} already exists; it is never overwritten (RELEASING.md)"
-              exit 1
+            state="$(bash scripts/release/image-state.sh "${ref}:${VERSION}" "$tag_sha")"
+            if [[ "$state" == same\ * ]]; then
+              echo "${ref}:${VERSION} already built from ${tag_sha}: reused"
+              echo "${state#same }" > "${meta}/${svc}.digest"
+              [[ "$svc" == "admin-ui" ]] || cp "dist/ezkey-${svc}-${VERSION}.cdx.json" "${meta}/${svc}.cdx.json"
+              echo "${ref}@${state#same }" | tee -a "$GITHUB_STEP_SUMMARY"
+              continue
             fi
             labels=(--label "org.opencontainers.image.source=https://github.com/${REPO}"
                     --label "org.opencontainers.image.version=${VERSION}"
@@ -404,6 +409,13 @@ jobs:
         with:
           name: images-meta
           path: images-meta
+
+      # Pushing the attestation and reading oci:// subjects (private until the packages are made public).
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
 
       - name: Read the digest
         id: img
