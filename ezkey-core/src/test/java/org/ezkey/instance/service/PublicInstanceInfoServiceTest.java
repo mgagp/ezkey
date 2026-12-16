@@ -103,6 +103,34 @@ class PublicInstanceInfoServiceTest {
   }
 
   @Test
+  @DisplayName("getPublicInstanceInfo reads the SHA stamped in build-info when no setting (#1852)")
+  void getPublicInstanceInfo_revisionFromBuildInfo() {
+    Properties entries = new Properties();
+    entries.setProperty("version", "0.2.1");
+    entries.setProperty("revision", "ABCDEF0123456789abcdef0123456789abcdef01");
+    when(buildProperties.getIfAvailable()).thenReturn(new BuildProperties(entries));
+    service =
+        new PublicInstanceInfoService(
+            qrCodeProperties, organizationProperties, buildProperties, "");
+
+    assertEquals("abcdef0", service.getPublicInstanceInfo().gitShortSha());
+  }
+
+  @Test
+  @DisplayName("getPublicInstanceInfo ignores an empty build-info revision (#1852)")
+  void getPublicInstanceInfo_emptyBuildInfoRevision() {
+    Properties entries = new Properties();
+    entries.setProperty("version", "0.3.0-SNAPSHOT");
+    entries.setProperty("revision", "");
+    when(buildProperties.getIfAvailable()).thenReturn(new BuildProperties(entries));
+    service =
+        new PublicInstanceInfoService(
+            qrCodeProperties, organizationProperties, buildProperties, "");
+
+    assertNull(service.getPublicInstanceInfo().gitShortSha());
+  }
+
+  @Test
   @DisplayName("getPublicInstanceInfo leaves build identity null without build-info or revision")
   void getPublicInstanceInfo_noBuildIdentity() {
     PublicInstanceInfoResponseDto body = service.getPublicInstanceInfo();

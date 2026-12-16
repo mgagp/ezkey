@@ -180,7 +180,7 @@ Returns the same read-only JSON as the Admin API public instance-info (see **§2
 | `instanceDescription` | `ezkey.organization.description` | Human-facing blurb for this **deployment** |
 | `aboutUrl` | `ezkey.organization.about-url` | Optional link for “Learn more”; `null` when unset |
 | `productVersion` | `META-INF/build-info.properties` | Product SemVer of the backend build that answered (e.g. `0.3.0-SNAPSHOT`); `null` without build-info (#1477) |
-| `gitShortSha` | `ezkey.build.revision` (image `OCI_IMAGE_REVISION`) | 7-character git SHA of the deployed tree; `null` when the image was not stamped (#1477). The live ledger stays the source of truth: [`VERSIONING_AND_DEPLOY_TRACEABILITY.md`](VERSIONING_AND_DEPLOY_TRACEABILITY.md) |
+| `gitShortSha` | `ezkey.build.revision` (image `OCI_IMAGE_REVISION`), else build-info `revision` (release JARs, #1852) | 7-character git SHA of the deployed tree; `null` when neither was stamped (#1477). The live ledger stays the source of truth: [`VERSIONING_AND_DEPLOY_TRACEABILITY.md`](VERSIONING_AND_DEPLOY_TRACEABILITY.md) |
 
 Configure these properties on the Auth API process (e.g. `EZKEY_QR_AUTH_BASE_URL`, `EZKEY_ORGANIZATION_ABOUT_URL` in Docker) so the response matches operator expectations and the Admin API when both are deployed.
 
@@ -413,7 +413,7 @@ vs enrolled instance-info).
 | `instanceDescription` | `ezkey.organization.description` | Human-facing blurb for this **deployment** (not the logged-in role); may appear on login / About |
 | `aboutUrl` | `ezkey.organization.about-url` | Optional link for “Learn more”; `null` when unset |
 | `productVersion` | `META-INF/build-info.properties` | Product SemVer of the backend build that answered (e.g. `0.3.0-SNAPSHOT`); `null` without build-info (#1477) |
-| `gitShortSha` | `ezkey.build.revision` (image `OCI_IMAGE_REVISION`) | 7-character git SHA of the deployed tree; `null` when the image was not stamped (#1477). The live ledger stays the source of truth: [`VERSIONING_AND_DEPLOY_TRACEABILITY.md`](VERSIONING_AND_DEPLOY_TRACEABILITY.md) |
+| `gitShortSha` | `ezkey.build.revision` (image `OCI_IMAGE_REVISION`), else build-info `revision` (release JARs, #1852) | 7-character git SHA of the deployed tree; `null` when neither was stamped (#1477). The live ledger stays the source of truth: [`VERSIONING_AND_DEPLOY_TRACEABILITY.md`](VERSIONING_AND_DEPLOY_TRACEABILITY.md) |
 
 **Example (200 OK):**
 

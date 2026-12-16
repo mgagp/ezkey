@@ -122,6 +122,7 @@ jobs:
         if: github.event_name == 'push'
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          TAG_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           mkdir -p dist
@@ -165,12 +166,14 @@ jobs:
       - name: Build the four JARs and their SBOMs from the tag
         env:
           CHANGELIST: ${{ steps.version.outputs.changelist }}
+          # Commit the tag points at (the job checks the tag out): stamped into build-info (#1852).
+          TAG_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           bash scripts/ci-maven-cache.sh run release-checkstyle-config -- \
             mvn -B "-Dchangelist=${CHANGELIST}" -pl checkstyle-config install -DskipTests
           bash scripts/ci-maven-cache.sh run release-package-sbom -- \
-            mvn -B "-Dchangelist=${CHANGELIST}" -DskipTests \
+            mvn -B "-Dchangelist=${CHANGELIST}" "-Dezkey.build.revision=${TAG_SHA}" -DskipTests \
             -pl ezkey-migration,ezkey-admin-api,ezkey-auth-api,ezkey-integration-api -am \
             package org.cyclonedx:cyclonedx-maven-plugin:makeBom
 
@@ -186,6 +189,11 @@ jobs:
             built="$(unzip -p "$jar" META-INF/build-info.properties | sed -n 's/^build.version=//p')"
             if [[ "$built" != "$VERSION" ]]; then
               echo "::error::${jar} carries build.version='${built}', expected ${VERSION}"
+              exit 1
+            fi
+            rev="$(unzip -p "$jar" META-INF/build-info.properties | sed -n 's/^build.revision=//p')"
+            if [[ "$rev" != "$TAG_SHA" ]]; then
+              echo "::error::${jar} carries build.revision='${rev}', expected ${TAG_SHA} (#1852)"
               exit 1
             fi
             sbom="${module}/target/${module}-${VERSION}.cdx.json"

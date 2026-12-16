@@ -27,9 +27,10 @@ import org.springframework.stereotype.Service;
  * <p>Build identity (#1477): {@code productVersion} comes from {@code
  * META-INF/build-info.properties} (Spring Boot {@link BuildProperties}); {@code gitShortSha} comes
  * from {@code ezkey.build.revision}, which the Docker image sets from its {@code
- * OCI_IMAGE_REVISION} build argument. Only a 7 to 64 character hex SHA (SHA-1 or SHA-256 object id)
- * is exposed, cut to 7 characters; anything else (unset, {@code unknown}) yields {@code null},
- * never an echo.
+ * OCI_IMAGE_REVISION} build argument, else from the {@code revision} entry of build-info that the
+ * release build stamps with the tag commit (#1852). Only a 7 to 64 character hex SHA (SHA-1 or
+ * SHA-256 object id) is exposed, cut to 7 characters; anything else (unset, {@code unknown}) yields
+ * {@code null}, never an echo.
  */
 @Service
 public class PublicInstanceInfoService {
@@ -64,7 +65,12 @@ public class PublicInstanceInfoService {
     this.organizationProperties = organizationProperties;
     BuildProperties build = buildProperties.getIfAvailable();
     this.productVersion = build == null ? null : blankToNull(build.getVersion());
-    this.gitShortSha = toShortSha(buildRevision);
+    String short1 = toShortSha(buildRevision);
+    if (short1 == null && build != null) {
+      // Release JARs carry the tag commit in build-info.properties (#1852), no runtime setting.
+      short1 = toShortSha(build.get("revision"));
+    }
+    this.gitShortSha = short1;
   }
 
   /**
