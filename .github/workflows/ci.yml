@@ -1197,7 +1197,9 @@ jobs:
   # Experimental Jenkins lab plugins (#972): Docker Temurin 21 + mvn test. It has its own
   # main-written Maven family (#1874), so it no longer waits for the Docker warms: an exact hit
   # needs no network, and a miss on a pull request restores the nearest entry and downloads
-  # only the delta. Exact hit observed on main: dispatch 49913538980, downloading=0, http_429=0.
+  # only the delta, and the job retries a Central 429 itself. Exact hit observed on main: dispatch
+  # 49913538980, downloading=0, http_429=0. The nightly runs this job every day (it ignores the path
+  # filters), so the entry is read, and kept alive, well inside the 7-day eviction window.
   ezkey-jenkins:
     name: ezkey-jenkins
     needs: [changes]
