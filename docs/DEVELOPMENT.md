@@ -640,6 +640,14 @@ directory as the container's `/root/.m2/repository` (`EZKEY_JENKINS_M2_REPO`), a
 writer: after green tests on trusted `main` and an exact miss, it saves the same key. Pull
 requests restore only. Locally, `ci-plugin-test.sh` keeps the named volume `ezkey-jenkins-m2`.
 
+Docker Hub pulls on the runner go through `mirror.gcr.io`, set by the local action
+[`docker-hub-mirror`](../.github/actions/docker-hub-mirror/action.yml) as the first step after
+checkout of every job that pulls an image (`backend`, `maven-docker-cache`, `ha-smoke`,
+`ezkey-pam`, `lightsail`, `dart-sdk`, `ezkey-jenkins`, `connectors`). Why (#1874): anonymous
+pulls from the shared runner IPs got `toomanyrequests` and `unauthorized` from Docker Hub on
+2026-12-16 and turned those jobs red on `main` and on pull requests. No Docker Hub account or
+secret is involved. Fail-open: the daemon falls back to Docker Hub for an image the mirror lacks.
+
 `scripts/ci-warm-docker-maven-repo.sh` runs in the Dockerfile's Maven image, without `-ntp`. It
 resolves the `-pl` list from `docker/Dockerfile` (the go-offline and package lists must agree)
 and the mock and SMTP modules the connector Dockerfiles build with `-f`. Maven Resolver retries
