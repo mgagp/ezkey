@@ -43,7 +43,39 @@ One short paragraph describing the expected product outcome.
 
 ## Risks and exceptions
 
-- risk or exception path
+- risk or exception path _(open risks; once the owner accepts one, move it to the decision frame)_
+
+## Decision frame
+
+_Fill in before design starts; omit while the idea is only `captured` and its direction is open.
+See the methodology § Autonomy within a frame._
+
+### Owner locks
+
+| # | Lock |
+|---|------|
+| L1 | strategic choice only the owner changes |
+
+### Accepted risks
+
+- **R1.** risk — context, and why it is accepted
+
+### Delegated decisions
+
+| Detail | Settled by |
+|--------|------------|
+| detail the implementing agent decides | the compass rule that settles it |
+
+### Stop and return to the owner if
+
+- a security gap appears beyond the accepted risks;
+- a lock would have to bend;
+- a public claim stronger than the frame's would be needed;
+- a new dependency or contract outside the frame is needed.
+
+### Deferred opportunities
+
+- opportunity — why it waits
 
 ## Promotion notes
 

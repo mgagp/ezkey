@@ -170,6 +170,33 @@ genuinely new signal. Re-reading settled ground "for alignment" produces summary
 clarity — recognizing when something is already sufficient is a discipline worth applying to the
 corpus itself, not only to code.
 
+## Autonomy within a frame
+
+Coding agents can now carry a feature from a settled idea to a reviewed pull request. The owner
+keeps intent and strategy; the agent owns the consequences. Two things make that safe: a frame
+written before design, and a soft cut-off that stops refinement where returns diminish.
+
+- **The frame.** Before design starts, the `I-*` or `TB-*` carries a *Decision frame* with five
+  blocks: **owner locks** (strategic choices only the owner changes), **accepted risks** (each with
+  its context and justification), **delegated decisions** (each detail paired with the compass rule
+  that settles it), **stop conditions**, and **deferred opportunities**. The templates carry the
+  section.
+- **Inside the frame, decide.** A detail or a mild ambiguity that the values compass settles
+  reasonably is decided by the agent, not escalated. The agent names each such decision, with the
+  rule that settled it, in the pull request description. Reading the compass is part of every
+  mandate; the owner should not have to ask for it.
+- **Stop and return to the owner** only when a security gap appears beyond the accepted risks, a
+  lock would have to bend, a public claim stronger than the frame's would be needed, or a new
+  dependency or contract outside the frame is needed.
+- **Soft cut-off.** When more detail would change no lock, no accepted risk and no claim, stop
+  refining and record the point instead. Adversarial review is still required where the gates ask
+  for it; its findings that touch none of the three go to the follow-up issue, not back into the
+  frame.
+- **Follow-up issue.** When a delivery leaves anything behind, the agent opens one follow-up issue
+  without being asked, links it from the pull request, and sorts its points under three headings:
+  *settled with residual ambiguity*, *small points to challenge*, *opportunities*. Each point gives
+  its context, an explanation and a preliminary opinion. Nothing left, no issue.
+
 ## GitHub issues (optional)
 
 An optional visibility layer, not a second source of truth — the artifact above remains canonical.

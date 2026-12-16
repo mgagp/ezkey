@@ -28,6 +28,13 @@ at G1; an unmapped lock blocks G1.
 |-------------|---------------|----------------------|
 | | | |
 
+## Decision frame
+
+Carry the frame of the source idea (owner locks, accepted risks, delegated decisions, stop
+conditions, deferred opportunities), or link it and add only what scoping found. Owner locks are
+mapped in the table above. The implementing agent decides inside the frame and names each delegated
+decision in its PR (methodology § Autonomy within a frame).
+
 ## Pre-existing conditions touched
 
 Required only for briefs that touch runtime paths (docs-only briefs are exempt). Keep to 5–10 lines
@@ -97,7 +104,8 @@ header-trust point marked `[repo]` blocks GO until proven live.
 
 ## Exit criteria
 
-Conditions that mark this tracer bullet as validated.
+Conditions that mark this tracer bullet as validated. When the delivery leaves anything behind,
+the last one is a linked follow-up issue (methodology § Autonomy within a frame).
 
 > Example: one operator can rotate a key end to end on the clean stack, the secret is never shown a
 > second time, and the updated behavior is traceable in docs and tests.
