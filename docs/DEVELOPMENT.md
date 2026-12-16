@@ -557,7 +557,10 @@ its own small setup-java key and is not a fallback for this repository.
 restore), `restore` (exact or fallback, the restored tree has no `org/ezkey`, `*.lastUpdated`
 or `*.part`, then the offline checks), `format-fail` (a genuine Spotless defect; the job must
 go red), `docker` (connector images with `--network=none`, no save). Any value other than
-`off` fails `ci-gate`.
+`off` fails `ci-gate`. `'off'` stays quoted in `ci.yml`: unquoted, GitHub read it as the YAML
+1.1 boolean `false`, so every dispatch without inputs (Dependabot's included) failed `ci-gate`
+and could not save (run 49819291352). The `changes` job now rejects any value outside the list
+(#1829).
 `release.yml` has `cache_proof` as a boolean. Checked, it builds the four JARs and their
 CycloneDX SBOMs and uploads workflow artifacts. It does not draft or publish a release. The
 build job allows 45 minutes so a cold resolution plus the resolver's own retry waits can finish.

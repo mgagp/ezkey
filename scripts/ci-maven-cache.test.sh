@@ -413,6 +413,21 @@ if grep -q 'uses: actions/cache/save@' "${release_yml}" || grep -q 'uses: action
 else
   echo "PASS: release and dependabot do not save a cache"
 fi
+# GitHub reads an unquoted off, on, yes or no as a YAML 1.1 boolean: a no-input dispatch
+# then carried "false", failed ci-gate and could not save (run 49819291352, #1829).
+proof_input="$(awk '/^      cache_proof:/{f=1; next} f && /^ {0,6}[^ ]/{exit} f' "${ci_yml}")"
+assert_contains "cache_proof default is the string off" "${proof_input}" "default: 'off'"
+assert_contains "cache_proof lists the string off" "${proof_input}" "- 'off'"
+yaml11_bool='^[[:space:]]*(default:|-)[[:space:]]+(y|Y|yes|Yes|YES|n|N|no|No|NO|on|On|ON|off|Off|OFF|true|True|TRUE|false|False|FALSE)[[:space:]]*$'
+if grep -Eq "${yaml11_bool}" <<<"${proof_input}"; then
+  echo "FAIL: cache_proof has an unquoted YAML 1.1 boolean value" >&2
+  failures=$((failures + 1))
+else
+  echo "PASS: cache_proof values are strings"
+fi
+changes_job="$(awk '/^  changes:/{f=1} f && /^  [a-z0-9-]+:$/ && !/^  changes:/{exit} f' "${ci_yml}")"
+assert_contains "changes rejects an unlisted cache_proof" "${changes_job}" "is not one of off, cold, restore, format-fail, docker"
+assert_contains "changes reads cache_proof from the environment" "${changes_job}" 'proof="${CACHE_PROOF}"'
 gate="$(awk '/^  ci-gate:/{found=1} found{print} found && /^[^ ]/{if (!/^  ci-gate:/) exit}' "${ci_yml}")"
 assert_contains "ci-gate rejects a proof" "${gate}" 'cache_proof=${proof} is not a release gate'
 assert_contains "ci-gate treats only off as a real gate" "${gate}" '[[ -n "${proof}" && "${proof}" != "off" ]]'

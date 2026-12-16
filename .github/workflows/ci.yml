@@ -38,9 +38,11 @@ on:
           does not save. Proof runs never save, and ci-gate fails for any
           value other than off.
         type: choice
-        default: off
+        # Quoted: unquoted, off is a YAML 1.1 boolean and a no-input dispatch receives
+        # "false", which fails ci-gate and blocks the main save (#1829).
+        default: 'off'
         options:
-          - off
+          - 'off'
           - cold
           - restore
           - format-fail
@@ -248,10 +250,28 @@ jobs:
       # skip all and leave ci-gate green with nothing checked.
       - name: Resolve path outputs
         id: resolve
+        env:
+          CACHE_PROOF: ${{ inputs.cache_proof }}
         run: |
           set -euo pipefail
           event="${{ github.event_name }}"
-          proof="${{ inputs.cache_proof }}"
+          proof="${CACHE_PROOF}"
+          # A dispatch carries exactly one listed value; other events carry none. Anything
+          # else (such as "false" from an unquoted off) stops here instead of failing
+          # ci-gate later with a misleading proof message (#1829).
+          case "${event}:${proof}" in
+            workflow_dispatch:off | workflow_dispatch:cold | workflow_dispatch:restore | \
+              workflow_dispatch:format-fail | workflow_dispatch:docker) ;;
+            workflow_dispatch:*)
+              echo "::error::cache_proof='${proof}' is not one of off, cold, restore, format-fail, docker (#1829)."
+              exit 1
+              ;;
+            *:) ;;
+            *)
+              echo "::error::cache_proof='${proof}' is set on a ${event} event (#1829)."
+              exit 1
+              ;;
+          esac
           # Heavy jobs are skipped only on the post-merge push (the PR already ran them).
           # cache_proof is narrower still: one proof job, so a proof does not start
           # mobile, HA or a second Maven resolution (#1829).
