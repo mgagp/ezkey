@@ -154,6 +154,36 @@ export function isAdminUsernameOpaqueContext(before) {
 }
 
 /**
+ * Test-username suffix inside a quoted enrollment name on an
+ * EnrollmentRevocationService revocation line only (#1894).
+ *
+ * Shape: `Enrollment <id> ('<name> (<username>)') ...revoked...`, logger
+ * `EnrollmentRevocationService` before the value. The 64-char opaque window
+ * often misses that logger, so this reads the whole line. A non-username
+ * token in the same suffix, the same value outside the suffix, and any other
+ * logger stay on the RED path. Reason: the weekly gate's hit was the
+ * display-name uniqueness suffix, not a credential.
+ *
+ * @param {string} line full log line
+ * @param {number} offset index of the opaque candidate
+ * @param {string} match opaque candidate
+ * @returns {boolean}
+ */
+export function isEnrollmentRevocationUsernameSuffix(line, offset, match) {
+  if (!isTestAdminUsernameShape(match)) return false;
+  const s = String(line || '');
+  const start = Number(offset) || 0;
+  const loggerAt = s.search(/\bEnrollmentRevocationService\b/);
+  if (loggerAt < 0 || loggerAt >= start) return false;
+  // Parenthesized suffix glued as " (username)" inside the quoted name.
+  if (s.slice(start - 2, start) !== ' (') return false;
+  const end = start + String(match).length;
+  if (s.slice(end, end + 3) !== ")')") return false;
+  if (!/Enrollment \d+ \('[^']*$/.test(s.slice(0, start))) return false;
+  return /^\)'\)[^\n]{0,120}\brevoked\b/.test(s.slice(end));
+}
+
+/**
  * Display-name suffix glue for test-generated tenant/integration names.
  * Exact prefixes: `Churn Tenant `, `Churn Int A `, `Churn Int B `,
  * `Tenant A `, `Tenant B `, `Tenant C `, `Integration A1 `, `Integration A2 `,
@@ -669,6 +699,7 @@ export function applyRedactions(rawLine) {
   // 10) Opaque long tokens (letters+digits, not CamelCase / dotted packages).
   // Skip jar/git/arch/64-hex Sha256Hex=/keyset-backup and monthly partition names;
   // test admin usernames → AMBER; test display-name suffixes → AMBER;
+  // revocation-line (username) suffix → AMBER (#1894);
   // publicKey= / DevicePublicKeyHash= → AMBER.
   out = out.replace(OPAQUE_TOKEN_RE, (m, offset, whole) => {
     if (isMaskedOrNonSecretValue(m)) return m;
@@ -682,6 +713,10 @@ export function applyRedactions(rawLine) {
       return '<USER>';
     }
     if (isTestDisplayNameOpaqueContext(before) && isTestDisplayNameSuffixShape(m)) {
+      note('opaque-username', 'AMBER', m);
+      return '<USER>';
+    }
+    if (isEnrollmentRevocationUsernameSuffix(whole, offset, m)) {
       note('opaque-username', 'AMBER', m);
       return '<USER>';
     }
