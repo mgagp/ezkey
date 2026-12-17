@@ -834,7 +834,9 @@ public class EnrollmentController {
    * an event written first cannot be corrected when the deletion then fails. A failure after the
    * guard passed (version conflict, integrity violation) writes a {@code FAILURE} event instead,
    * and an integrity violation caused by a row that became referenced answers 409 like the guard.
-   * Guard refusals write no event.
+   * Guard refusals (403 own enrollment, 409 admin-linked, 409 history) write the same {@code
+   * FAILURE} event (#1827), so a refusal is audited whether the first check or the re-check after
+   * an integrity violation finds it.
    *
    * @param id the enrollment ID to delete
    * @param reason the audit justification (10 to 500 characters)
@@ -888,7 +890,18 @@ public class EnrollmentController {
       Integer adminId = principal != null ? principal.adminId() : null;
 
       // Business guards: return RFC 9457 instead of DB constraint violation
-      enrollmentRevocationService.validateDelete(principal, id);
+      try {
+        enrollmentRevocationService.validateDelete(principal, id);
+      } catch (EnrollmentCannotBeDeletedException
+          | EnrollmentLinkedAsAdminException
+          | SelfRevocationNotAllowedException refusal) {
+        // #1827: a refusal leaves a trace, as the same refusal does after an integrity violation.
+        // Nothing was changed, so the event is a FAILURE with the guard's fixed message; the HTTP
+        // answer (403 / 409) is unchanged. The audit write is fail-open (logged, alert raised).
+        auditDeletionFailure(
+            context, adminId, deleteTenantId, id, integrationId, reason, refusal.getMessage());
+        throw refusal;
+      }
 
       try {
         enrollmentService.delete(id);

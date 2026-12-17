@@ -34,6 +34,8 @@ import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.ezkey.admin.controller.EnrollmentController;
 import org.ezkey.admin.exception.EnrollmentCannotBeDeletedException;
+import org.ezkey.admin.exception.EnrollmentLinkedAsAdminException;
+import org.ezkey.admin.exception.SelfRevocationNotAllowedException;
 import org.ezkey.admin.security.AccessControlService;
 import org.ezkey.admin.security.AdminPrincipal;
 import org.ezkey.audit.domain.ApiName;
@@ -58,6 +60,7 @@ import org.ezkey.enrollment.mapper.EnrollmentAdminMapper;
 import org.ezkey.enrollment.service.EnrollmentBindService;
 import org.ezkey.enrollment.service.EnrollmentService;
 import org.ezkey.enrollment.service.EnrollmentVerifyService;
+import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.entity.EzkeyAdmin.AdminType;
 import org.ezkey.integration.domain.repository.AdminTokenRepository;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
@@ -137,6 +140,7 @@ class EnrollmentDeletePostgresTest {
   @Autowired private AuditLogService auditLogService;
   @Autowired private GuardHook guardHook;
   @Autowired private DataSource dataSource;
+  @Autowired private EzkeyAdminRepository adminRepository;
 
   private final AdminPrincipal principal =
       new AdminPrincipal(null, AdminType.GLOBAL_ADMIN, null, null);
@@ -270,8 +274,8 @@ class EnrollmentDeletePostgresTest {
   }
 
   @Test
-  @DisplayName("A refusal by the guard deletes nothing and writes no event")
-  void guardRefusalWritesNoEvent() throws SQLException {
+  @DisplayName("History refusal (409) deletes nothing and writes one linked FAILURE (#1827)")
+  void historyRefusalWritesOneFailure() throws SQLException {
     Enrollment row = save("refused");
     Integer id = row.getEnrollmentId();
     insertAttempt(id);
@@ -280,7 +284,86 @@ class EnrollmentDeletePostgresTest {
         .isInstanceOf(EnrollmentCannotBeDeletedException.class);
 
     assertThat(enrollmentExists(id)).isTrue();
-    assertThat(auditRows()).isEmpty();
+    assertRefusalAudited(id, "authentication history");
+  }
+
+  @Test
+  @DisplayName("Admin-linked refusal (409) writes one linked FAILURE (#1827)")
+  void adminLinkedRefusalWritesOneFailure() throws SQLException {
+    Enrollment row = save("linked");
+    Integer id = row.getEnrollmentId();
+    EzkeyAdmin owner = new EzkeyAdmin("owner", AdminType.GLOBAL_ADMIN);
+    owner.setAdminId(999);
+    when(adminRepository.findByEnrollmentId(id)).thenReturn(Optional.of(owner));
+    try {
+      assertThatThrownBy(() -> controller.delete(id, reason, http))
+          .isInstanceOf(EnrollmentLinkedAsAdminException.class);
+    } finally {
+      when(adminRepository.findByEnrollmentId(id)).thenReturn(Optional.empty());
+    }
+
+    assertThat(enrollmentExists(id)).isTrue();
+    assertRefusalAudited(id, "linked to an administrator");
+  }
+
+  @Test
+  @DisplayName("Self refusal (403) writes one linked FAILURE attributed to the admin (#1827)")
+  void selfRefusalWritesOneFailure() throws SQLException {
+    Enrollment row = save("own");
+    Integer id = row.getEnrollmentId();
+    Integer adminId =
+        (Integer)
+            insertReturning(
+                "INSERT INTO ezkey_admin (username, admin_type, lifecycle_status) VALUES (?,"
+                    + " 'GLOBAL_ADMIN', 'ACTIVE') RETURNING admin_id",
+                "self-" + UUID.randomUUID().toString().substring(0, 8));
+    EzkeyAdmin owner = new EzkeyAdmin("self", AdminType.GLOBAL_ADMIN);
+    owner.setAdminId(adminId);
+    when(adminRepository.findByEnrollmentId(id)).thenReturn(Optional.of(owner));
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new UsernamePasswordAuthenticationToken(
+                new AdminPrincipal(adminId, AdminType.GLOBAL_ADMIN, null, null), null));
+    try {
+      assertThatThrownBy(() -> controller.delete(id, reason, http))
+          .isInstanceOf(SelfRevocationNotAllowedException.class);
+    } finally {
+      when(adminRepository.findByEnrollmentId(id)).thenReturn(Optional.empty());
+    }
+
+    assertThat(enrollmentExists(id)).isTrue();
+    assertRefusalAudited(id, "your own enrollment");
+    assertThat(
+            count(
+                "SELECT count(*) FROM ezkey_audit_log WHERE reason = ? AND admin_id = ?",
+                reason,
+                adminId))
+        .isEqualTo(1);
+  }
+
+  /** Exactly one sealed FAILURE linked to the live enrollment, with the guard's fixed message. */
+  private void assertRefusalAudited(Integer id, String messageFragment) throws SQLException {
+    List<AuditRow> events = auditRows();
+    assertThat(events).hasSize(1);
+    AuditRow event = events.get(0);
+    assertThat(event.status()).isEqualTo("FAILURE");
+    assertThat(event.action()).isEqualTo("enrollment_deletion_failed");
+    assertThat(event.enrollmentId()).isEqualTo(id);
+    assertThat(event.errorMessage()).contains(messageFragment);
+    assertThat(event.sealed()).isTrue();
+  }
+
+  private Object insertReturning(String sql, Object... args) throws SQLException {
+    try (Connection connection = dataSource.getConnection();
+        PreparedStatement statement = connection.prepareStatement(sql)) {
+      for (int i = 0; i < args.length; i++) {
+        statement.setObject(i + 1, args[i]);
+      }
+      try (ResultSet result = statement.executeQuery()) {
+        result.next();
+        return result.getObject(1);
+      }
+    }
   }
 
   @Test

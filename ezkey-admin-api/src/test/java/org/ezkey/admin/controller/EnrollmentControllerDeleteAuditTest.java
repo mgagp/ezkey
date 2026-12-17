@@ -23,7 +23,6 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -71,10 +70,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
  * Unit tests for the audit events of {@code DELETE /api/v1/enrollments/{id}} (#1825).
  *
  * <p>The contract: an {@code ENROLLMENT_DELETED} {@code SUCCESS} exists only after the deletion
- * committed; a failure after the guard passed writes a {@code FAILURE}; a guard refusal writes
- * nothing. These tests use mocks, so they pin the order and the content of the calls. The database
- * behaviour (versioned removal, foreign keys, {@code ON DELETE SET NULL}) is proven on PostgreSQL
- * in {@code EnrollmentDeletePostgresTest}.
+ * committed; a failure after the guard passed writes a {@code FAILURE}; a guard refusal writes the
+ * same {@code FAILURE} (#1827). These tests use mocks, so they pin the order and the content of the
+ * calls. The database behaviour (versioned removal, foreign keys, {@code ON DELETE SET NULL}) is
+ * proven on PostgreSQL in {@code EnrollmentDeletePostgresTest}.
  *
  * @since 2026
  */
@@ -262,8 +261,8 @@ class EnrollmentControllerDeleteAuditTest {
   }
 
   @Test
-  @DisplayName("Guard refusal: nothing is deleted and no event is written")
-  void guardRefusal_writesNoEventAndDeletesNothing() {
+  @DisplayName("Guard refusal: nothing is deleted, one FAILURE with the fixed message (#1827)")
+  void guardRefusal_writesOneFailureAndDeletesNothing() {
     doThrow(new EnrollmentCannotBeDeletedException("history"))
         .when(enrollmentRevocationService)
         .validateDelete(any(AdminPrincipal.class), eq(ENROLLMENT_ID));
@@ -273,6 +272,12 @@ class EnrollmentControllerDeleteAuditTest {
         () -> controller.delete(ENROLLMENT_ID, REASON, httpRequest));
 
     verify(enrollmentService, never()).delete(any());
-    verifyNoInteractions(auditLogService);
+    ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
+    verify(auditLogService).log(captor.capture());
+    AuditLog event = captor.getValue();
+    assertEquals(EventStatus.FAILURE, event.getEventStatus());
+    assertEquals(AdminAuditConstants.ENROLLMENT_DELETION_FAILED, event.getEventAction());
+    assertEquals("history", event.getErrorMessage());
+    assertEquals(REASON, event.getReason());
   }
 }
