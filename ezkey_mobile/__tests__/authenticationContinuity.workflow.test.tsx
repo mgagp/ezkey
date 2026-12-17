@@ -425,6 +425,95 @@ describe('authentication continuity (pending linked to respond)', () => {
     expect(pendingNavigation.dispatch).not.toHaveBeenCalled();
   });
 
+  const renderAutoScreen = async () => {
+    mockUseEnrollmentById.mockReturnValue({
+      data: {...healthyEnrollment, autoSignInEnabled: true},
+      isLoading: false,
+    } as never);
+    const beforeRemoveHandlers: Array<(e: {preventDefault: () => void; data: {action: unknown}}) => void> =
+      [];
+    // Like React Navigation, goBack runs beforeRemove synchronously; record whether it was held.
+    const goBackPrevented = jest.fn();
+    const navigation = {
+      navigate: jest.fn(),
+      goBack: jest.fn(() => {
+        beforeRemoveHandlers[beforeRemoveHandlers.length - 1]?.({
+          preventDefault: goBackPrevented,
+          data: {action: {type: 'GO_BACK'}},
+        });
+      }),
+      canGoBack: jest.fn().mockReturnValue(true),
+      isFocused: jest.fn(() => true),
+      addListener: jest.fn((event: string, handler: (e: never) => void) => {
+        if (event === 'beforeRemove') {
+          beforeRemoveHandlers.push(handler as never);
+        }
+        return jest.fn();
+      }),
+      dispatch: jest.fn(),
+    };
+    await renderer.act(async () => {
+      renderer.create(
+        <PendingAuthScreen
+          navigation={navigation as never}
+          route={
+            {
+              key: 'PendingAuth-key',
+              name: 'PendingAuth',
+              params: {enrollmentId, initialAttempt: {...pendingAttempt, autoAcceptEligible: true}},
+            } as never
+          }
+        />,
+      );
+    });
+    for (let i = 0; i < 6; i += 1) {
+      await renderer.act(async () => {
+        await Promise.resolve();
+      });
+    }
+    const leave = async () => {
+      const preventDefault = jest.fn();
+      await renderer.act(async () => {
+        beforeRemoveHandlers[beforeRemoveHandlers.length - 1]!({
+          preventDefault,
+          data: {action: {type: 'GO_BACK'}},
+        });
+        await Promise.resolve();
+      });
+      return preventDefault;
+    };
+    return {navigation, leave, goBackPrevented};
+  };
+
+  it('releases the hold when the automatic form is refused with a signed FAILED (kill switch, #1892)', async () => {
+    mockAuthAttemptsApi.respond.mockResolvedValue({
+      authAttemptId: 42,
+      authAttemptResult: 'FAILED',
+      authAttemptMessage: 'Refused',
+      authAttemptProofTokenResultSignedByIntegration: 'respond-result-sig',
+    });
+    const {navigation, leave, goBackPrevented} = await renderAutoScreen();
+
+    expect(mockAuthAttemptsApi.respond).toHaveBeenCalledWith(
+      expect.objectContaining({authAttemptAutoAccepted: true}),
+      'https://auth.example.com',
+    );
+    expect(navigation.goBack).toHaveBeenCalled();
+    expect(goBackPrevented).not.toHaveBeenCalled();
+    const preventDefault = await leave();
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(mockAuthAttemptsApi.respond).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases the hold when the automatic result signature is invalid (#1892)', async () => {
+    mockCryptoService.verify.mockResolvedValue(false);
+    const {leave} = await renderAutoScreen();
+
+    expect(mockAuthAttemptsApi.respond).toHaveBeenCalledTimes(1);
+    const preventDefault = await leave();
+    expect(preventDefault).not.toHaveBeenCalled();
+  });
+
   it('echoes the typed code and approves in one press with that code (#1651)', async () => {
     const challengeAttempt = pendingAttempt;
     const pendingNavigation = {

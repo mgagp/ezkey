@@ -138,6 +138,8 @@ export type PendingAuthState = {
    * Used so leave-as-deny cannot race an in-flight approve (#833 m2).
    */
   isRespondInFlight: () => boolean;
+  /** True only while the automatic respond runs (#1892); the screen holds a leave meanwhile. */
+  isAutoInFlight: () => boolean;
   /**
    * Clears a retryable global error while keeping the loaded {@link attempt} (e.g. after 503
    * respond). Avoids Try again → pending re-claim landing on empty while the attempt is still READ.
@@ -296,6 +298,12 @@ export function usePendingAuth(
   }, [attempt]);
 
   const isRespondInFlight = useCallback(() => respondInFlightRef.current, []);
+  /**
+   * Sync guard for the automatic branch (#1892): true only while its respond runs. Cleared on every
+   * exit before any navigation, so the screen holds a leave during the branch and never after it.
+   */
+  const autoInFlightRef = useRef(false);
+  const isAutoInFlight = useCallback(() => autoInFlightRef.current, []);
 
   const handleRespond = useCallback(
     async (accepted: boolean, mode: 'explicit' | 'auto' = 'explicit') => {
@@ -320,6 +328,8 @@ export function usePendingAuth(
       }
       // Synchronous before any await — leave/beforeRemove must see this immediately.
       respondInFlightRef.current = true;
+      autoInFlightRef.current = automatic;
+      let autoSignedIn = false;
       setIsProcessing(true);
       setGlobalError(undefined);
       setGlobalErrorRetryable(true);
@@ -434,12 +444,16 @@ export function usePendingAuth(
         if (automatic && status === 'approved') {
           // R5 bound: every automatic sign-in is shown at once, with the button to turn it off.
           tracePendingAuthRespond('handleRespond_auto_signed_in', {authAttemptId: response.authAttemptId});
+          autoSignedIn = true;
+          autoInFlightRef.current = false;
           if (isMountedRef.current) {
             setAutoSignInCompleted(true);
           }
           return;
         }
         tracePendingAuthRespond('handleRespond_navigate_back', {recentAuthStatus: status});
+        // Release the automatic hold before leaving: a signed FAILED (kill switch) must go back.
+        autoInFlightRef.current = false;
         handleReturnToEnrollmentDetail();
       } catch (error) {
         if (automatic) {
@@ -499,6 +513,11 @@ export function usePendingAuth(
         }
       } finally {
         respondInFlightRef.current = false;
+        autoInFlightRef.current = false;
+        if (automatic && !autoSignedIn && isMountedRef.current) {
+          // Any other end of the automatic branch: the spinner gives way to the error or the card.
+          setAutoFallback(true);
+        }
         if (isMountedRef.current) {
           setIsProcessing(false);
         }
@@ -601,6 +620,7 @@ export function usePendingAuth(
     finishAutoSignIn,
     hasSubmittedServerDecision,
     isRespondInFlight,
+    isAutoInFlight,
     dismissRetryableErrorKeepAttempt,
   };
 }

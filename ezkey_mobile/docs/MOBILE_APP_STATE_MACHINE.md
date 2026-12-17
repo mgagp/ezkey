@@ -230,7 +230,7 @@ everywhere; a typed pull is unchanged on the wire.
 | Scan to sign in / Scan the QR instead | Home / `EnterCode` | `ScanSignIn` (scanner open) | Camera granted (or the F2a debug paste field, test harness only) | No network |
 | Scanned text without `EZKA1` | `ScanSignIn` | feedback | — | An enrollment invitation → "This QR adds an account…"; anything else → "not an Ezkey sign-in code". No network |
 | `EZKA1` text that does not parse | `ScanSignIn` | feedback | Rule 5 | "This QR is not a valid sign-in code". Never turned into a typed pull. No network |
-| No local enrollment on the QR's normalized `authUrl` (installation) | `ScanSignIn` | feedback | — | "No enrollment on this phone for this sign-in". **No network call**; the QR's URL is never called. The QR's `integrationId` is validated but not matched: the bind response carries no integration id, so the stored `integrationId` holds the server enrollment id |
+| No local non-administrator enrollment on the QR's normalized `authUrl` (installation) | `ScanSignIn` | feedback | — | "No enrollment on this phone for this sign-in". **No network call**; the QR's URL is never called. The QR's `integrationId` is validated but not matched: the bind response carries no integration id, so the stored `integrationId` holds the server enrollment id. Administrator enrollments are never candidates (no QR selects an administrator attempt in v0.3.0) |
 | Matching enrollments | `ScanSignIn` | `ScanPulling` | One scan at a time (`workingRef`) | For each match, in list order: last-checked timestamp (best-effort), then `claimPendingAttempt(enrollment, code, {selector})` against the enrollment's own `authUrl` |
 | `none` (204) | `ScanPulling` | next match / feedback | — | All `204` → "No sign-in request matches this QR…" (expired, already scanned, wrong selector look alike) |
 | Binding failed or key missing on one match | `ScanPulling` | next match | Enrollment-local failure | If no match yields an attempt, the first such error is shown |
@@ -327,7 +327,7 @@ shown either). The server already refuses eligibility for the system integration
 | Event | Guard | Effect |
 | --- | --- | --- |
 | Screen opens with `canAutoAccept` | Once per mount (`autoStartedRef`) | `handleRespond(true, 'auto')`: same path as Approve, including `requiresProtectedApproval` before `signForRespond` (rule 6); the device signs `proofToken|true|auto` and sends `authAttemptAutoAccepted: true` with the code |
-| Leave (back) while `AutoSigningIn` | Held (`beforeRemove` prevented, no deny) | Stay until the branch settles, so the result screen and its Turn off action always show (R5 bound) |
+| Leave (back) while the automatic respond runs | Held (`autoInFlightRef`; `beforeRemove` prevented, no deny) | Stay until the respond settles, so the result screen and its Turn off action always show (R5 bound). The hold ends on every outcome before any navigation (result, signed refusal, unconfirmed result, error); the HTTP client times out |
 | Protected prompt cancelled | Nothing sent | Card shows, no error (rule 6); Approve then sends the explicit string |
 | Other failure | — | Branch ends (`autoFallback`); the usual error states apply, then the card |
 | Verified `APPROVED` | — | `AutoSignedIn`; recent result recorded as automatic; leave does not deny (decision locked) |

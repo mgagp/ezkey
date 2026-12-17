@@ -50,7 +50,9 @@ export type ScanSignInOptions = {
 };
 
 /**
- * Local enrollments a sign-in QR may be for: same normalized Auth API URL (installation).
+ * Local enrollments a sign-in QR may be for: same normalized Auth API URL (installation), minus
+ * administrator enrollments (no QR selects an administrator attempt in v0.3.0; pulling them would
+ * only spend their budget and link them to the scan).
  *
  * The QR's integration id is parsed and validated but not matched: the bind response carries no
  * integration id, so a stored `integrationId` holds the server enrollment id and cannot be compared
@@ -66,11 +68,23 @@ export function findEnrollmentsForSignInQr(
   enrollments: readonly StoredEnrollment[],
   qr: SignInQr,
 ): StoredEnrollment[] {
-  return enrollments.filter(enrollment => resolveEnrollmentTrustZoneId(enrollment) === qr.authUrl);
+  return enrollments.filter(
+    enrollment =>
+      enrollment.isSystemIntegration !== true &&
+      enrollment.adminType == null &&
+      resolveEnrollmentTrustZoneId(enrollment) === qr.authUrl,
+  );
 }
 
+const isRateLimited = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error != null &&
+  (error as {response?: {status?: unknown}}).response?.status === 429;
+
+/** Failures that belong to one candidate: the scan moves on and reports it only if nothing answers. */
 const isEnrollmentLocalFailure = (error: unknown): boolean =>
   isAuthAttemptBindingFailed(error) ||
+  isRateLimited(error) ||
   (error instanceof Error && error.name === ENROLLMENT_KEY_MISSING);
 
 /**

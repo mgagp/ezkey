@@ -69,6 +69,36 @@ describe('scanSignIn (#1892)', () => {
     expect(result.map(e => e.id)).toEqual(['a', 'b', 'd']);
   });
 
+  it('leaves administrator enrollments out of the candidates', () => {
+    const admin = {...make('a', '1', 'https://auth.example.com'), adminType: 'GLOBAL_ADMIN'} as StoredEnrollment;
+    const system = {...make('s', '1', 'https://auth.example.com'), isSystemIntegration: true};
+    const user = make('u', '7', 'https://auth.example.com');
+    const result = findEnrollmentsForSignInQr([admin, system, user], {
+      integrationId: '12',
+      code: 57,
+      selector: SELECTOR,
+      authUrl: 'https://auth.example.com',
+    });
+    expect(result.map(e => e.id)).toEqual(['u']);
+  });
+
+  it('a 429 on one candidate moves on to the next, and is reported only if nothing answers', async () => {
+    const limited = Object.assign(new Error('Too many requests'), {response: {status: 429}});
+    const answered = {authAttemptId: '9'} as never;
+    mockClaim.mockRejectedValueOnce(limited).mockResolvedValueOnce({kind: 'attempt', attempt: answered});
+    const a = make('a', '3', 'https://auth.example.com');
+    const b = make('b', '4', 'https://auth.example.com');
+    await expect(signInWithScannedText(QR, [a, b])).resolves.toEqual({
+      kind: 'attempt',
+      enrollment: b,
+      attempt: answered,
+    });
+
+    mockClaim.mockReset();
+    mockClaim.mockRejectedValueOnce(limited).mockResolvedValueOnce({kind: 'none'});
+    await expect(signInWithScannedText(QR, [a, b])).rejects.toBe(limited);
+  });
+
   it('an unknown QR makes no network call', async () => {
     const result = await signInWithScannedText(QR, [make('b', '13', 'https://auth.other.example')]);
     expect(result).toEqual({kind: 'no_enrollment'});
