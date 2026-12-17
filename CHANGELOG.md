@@ -16,6 +16,10 @@ release: [`RELEASING.md`](RELEASING.md).
 
 ### Added
 
+- TypeScript SDK and Demo Login for the QR sign-in (slice 2 of #1892): `knownBrowser` on create,
+  the QR fields in the create result, the known-browser cookie helpers (`readKnownBrowser`,
+  `rememberBrowser`, `forgetBrowser`, `forgetAllBrowsers`), and in Demo Login the QR next to the
+  code and "Forget all browsers". Additive: the typed code is unchanged.
 - Container images on GHCR for the five shipped services (migration, Admin API, Auth API,
   Integration API, Admin UI), built from the attested release JARs, with provenance and SBOM
   attestations; the Admin UI image reads its Admin API upstream from `EZKEY_ADMIN_API_UPSTREAM`

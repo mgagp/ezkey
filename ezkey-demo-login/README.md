@@ -17,6 +17,11 @@ Browser ──► Demo Login back end ──(API key, SDK)──► Ezkey Integr
 - **The application owns its users.** A username it does not know never reaches Ezkey. Each user
   maps to the User ID of an Ezkey enrollment (`--ezkey-id`, the username by default).
 - **Opaque session token** in an `HttpOnly`, `SameSite=Strict` cookie; only its SHA-256 hash is stored.
+- **QR next to the code.** The waiting screen shows the sign-in QR (server-rendered SVG from the
+  Integration API) and keeps the typed code. After an approved sign-in on an HTTPS deployment
+  (`DEMO_LOGIN_COOKIE_SECURE=true`), the browser becomes "known" through the SDK helpers
+  (`__Host-` cookie, SHA-256 in the `known_browsers` table), and the home page offers
+  "Forget all browsers".
 - **One Docker image** for the clean start and the community instance. No third-party account is
   needed to run it.
 

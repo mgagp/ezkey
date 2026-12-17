@@ -8,11 +8,23 @@ function formatTime(iso: string, lang: Lang): string {
 
 export function HomePage({ t, lang, me, onSignedOut }: { t: Strings; lang: Lang; me: Me; onSignedOut: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [forgotten, setForgotten] = useState(false);
 
   async function logout() {
     setBusy(true);
     await api.logout().catch(() => undefined);
     onSignedOut();
+  }
+
+  async function forgetBrowsers() {
+    setBusy(true);
+    try {
+      await api.forgetBrowsers();
+      setForgotten(true);
+    } catch {
+      /* the button stays: try again */
+    }
+    setBusy(false);
   }
 
   return (
@@ -40,6 +52,20 @@ export function HomePage({ t, lang, me, onSignedOut }: { t: Strings; lang: Lang;
             <li key={step}>{step}</li>
           ))}
         </ol>
+      </section>
+
+      <section className="border-3 border-ink bg-surface-alt p-4 space-y-2">
+        <h2 className="font-black">{t.browsersTitle}</h2>
+        <p className="text-sm">{t.browsersBody}</p>
+        {forgotten ? (
+          <p data-testid="home-browsers-forgotten" role="status" className="text-sm font-black">
+            {t.browsersForgotten}
+          </p>
+        ) : (
+          <button type="button" data-testid="home-forget-browsers" disabled={busy} onClick={forgetBrowsers} className="btn-secondary w-full">
+            {t.browsersForget}
+          </button>
+        )}
       </section>
 
       <button type="button" data-testid="home-logout" disabled={busy} onClick={logout} className="btn-secondary w-full">

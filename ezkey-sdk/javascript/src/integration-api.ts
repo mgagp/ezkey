@@ -28,6 +28,12 @@ export interface EzkeyIntegrationConfig {
 export interface AuthAttemptCreateOptions {
   /** Lifetime of the attempt in seconds (minimum 15; the server caps it, typically at 120). */
   ttlSeconds?: number;
+  /**
+   * True when this browser is already known for this user (see `readKnownBrowser`). Ezkey may then
+   * sign the person in on a scan alone, if the integration and the person's device opted in. Sent only
+   * when true; absent means false.
+   */
+  knownBrowser?: boolean;
 }
 
 /** Result of creating an authentication attempt. */
@@ -37,6 +43,13 @@ export interface AuthAttemptCreated {
   authAttemptChallenge: number | null;
   timeoutSeconds: number;
   expiresAt: string;
+  /**
+   * QR payload (`EZKA1|...`) the Ezkey app scans to sign in. Returned once; never log it. Null when
+   * the server is older than the QR sign-in.
+   */
+  authAttemptQrPayload: string | null;
+  /** The same payload as an SVG document, ready to show as an image (`data:image/svg+xml`). Never log it. */
+  authAttemptQrSvg: string | null;
 }
 
 /** Status of an authentication attempt as reported by the wait call. */
@@ -182,6 +195,8 @@ export class EzkeyIntegrationClient {
       authAttemptChallenge: typeof res.authAttemptChallenge === 'number' ? res.authAttemptChallenge : null,
       timeoutSeconds: typeof res.timeoutSeconds === 'number' ? res.timeoutSeconds : 120,
       expiresAt: String(res.expiresAt ?? ''),
+      authAttemptQrPayload: typeof res.authAttemptQrPayload === 'string' ? res.authAttemptQrPayload : null,
+      authAttemptQrSvg: typeof res.authAttemptQrSvg === 'string' ? res.authAttemptQrSvg : null,
     };
   }
 
@@ -241,6 +256,7 @@ export class EzkeyIntegrationClient {
 function createBody(options: AuthAttemptCreateOptions): Record<string, unknown> {
   const body: Record<string, unknown> = {};
   if (options.ttlSeconds != null) body.ttlSeconds = options.ttlSeconds;
+  if (options.knownBrowser === true) body.knownBrowser = true;
   return body;
 }
 

@@ -36,6 +36,8 @@ export interface LoginStarted {
   challengeCode: number;
   expiresAt: string;
   timeoutSeconds: number;
+  /** The sign-in QR as a `data:image/svg+xml` URL, shown next to the code (the code stays). Never logged. */
+  qrImage: string | null;
 }
 
 export type LoginOutcome =
@@ -78,7 +80,11 @@ export class LoginFlow {
     return this.ezkey != null;
   }
 
-  async start(rawUsername: unknown): Promise<LoginStarted> {
+  /**
+   * @param isKnownBrowser asked with the application's canonical username once the user is found;
+   *   any error or `false` means the explicit path (fail-open for the signal).
+   */
+  async start(rawUsername: unknown, isKnownBrowser?: (username: string) => Promise<boolean>): Promise<LoginStarted> {
     const username = typeof rawUsername === 'string' ? rawUsername.trim() : '';
     if (!username || username.length > USERNAME_MAX) throw new LoginError('invalid-request', 400);
 
@@ -96,10 +102,18 @@ export class LoginFlow {
     this.sweep();
     if (this.pending.size >= MAX_PENDING_LOGINS) throw new LoginError('rate-limited', 429);
 
+    let knownBrowser = false;
+    try {
+      knownBrowser = (await isKnownBrowser?.(user.username)) === true;
+    } catch {
+      knownBrowser = false;
+    }
+
     let created;
     try {
       created = await this.ezkey.createAuthAttemptByUserIdentifier(user.ezkeyUserIdentifier, {
         ttlSeconds: this.ttlSeconds,
+        ...(knownBrowser ? { knownBrowser: true } : {}),
       });
     } catch (err) {
       throw mapEzkeyError(err, 'create', user.username);
@@ -127,6 +141,7 @@ export class LoginFlow {
       challengeCode,
       expiresAt: new Date(expiresAtMs).toISOString(),
       timeoutSeconds: created.timeoutSeconds,
+      qrImage: toImageUrl(created.authAttemptQrSvg),
     };
   }
 
@@ -199,6 +214,14 @@ export class LoginFlow {
       if (login.expiresAtMs < cutoff) this.pending.delete(id);
     }
   }
+}
+
+const MAX_QR_SVG_CHARS = 64 * 1024;
+
+/** The SVG comes from the Ezkey server we call with our API key; shown as an <img>, so it cannot run script. */
+function toImageUrl(svg: string | null | undefined): string | null {
+  if (typeof svg !== 'string' || svg.length === 0 || svg.length > MAX_QR_SVG_CHARS || !svg.includes('<svg')) return null;
+  return `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
 }
 
 /** Turns an SDK error into what the browser may see; the precise cause goes to the log. */

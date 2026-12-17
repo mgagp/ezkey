@@ -101,6 +101,13 @@ export function LoginPage({ t, configured, onSignedIn }: { t: Strings; configure
             {String(state.login.challengeCode).padStart(2, '0')}
           </p>
         </div>
+        {state.login.qrImage && (
+          <div data-testid="login-qr" className="space-y-2">
+            <p className="text-[10px] font-black uppercase tracking-widest">{t.qrTitle}</p>
+            <img src={state.login.qrImage} alt={t.qrAlt} className="mx-auto size-44 border-3 border-ink bg-white p-2" />
+            <p className="text-xs">{t.qrHint}</p>
+          </div>
+        )}
         <div className="flex items-center justify-center gap-2 text-sm">
           <span className="size-4 border-2 border-ink border-t-transparent rounded-full animate-spin" aria-hidden />
           <span data-testid="login-waiting-hint">{state.read ? t.waitingRead : t.waitingHint}</span>

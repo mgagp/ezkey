@@ -26,6 +26,24 @@ export type {
   AuthAttemptCancelled
 } from './integration-api';
 
+// Known-browser helpers (QR sign-in fluid path)
+export {
+  KNOWN_BROWSER_COOKIE,
+  KNOWN_BROWSER_IDLE_MS,
+  KNOWN_BROWSER_MAX_AGE_MS,
+  readKnownBrowser,
+  rememberBrowser,
+  forgetBrowser,
+  forgetAllBrowsers
+} from './known-browser';
+export type {
+  KnownBrowserStore,
+  KnownBrowserRecord,
+  KnownBrowserRequest,
+  KnownBrowserResponse,
+  KnownBrowserOptions
+} from './known-browser';
+
 // Configuration
 export { EzkeyConfig, createDefaultConfig } from './config';
 

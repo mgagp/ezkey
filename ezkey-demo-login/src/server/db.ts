@@ -37,6 +37,14 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
+CREATE TABLE IF NOT EXISTS known_browsers (
+  browser_hash TEXT NOT NULL,
+  username TEXT NOT NULL COLLATE NOCASE,
+  created_at INTEGER NOT NULL,
+  last_used_at INTEGER NOT NULL,
+  PRIMARY KEY (browser_hash, username)
+);
+CREATE INDEX IF NOT EXISTS idx_known_browsers_username ON known_browsers(username);
 `;
 
 interface UserRow {
@@ -130,5 +138,36 @@ export class DemoLoginDb {
 
   deleteExpiredSessions(): number {
     return Number(this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(new Date().toISOString()).changes);
+  }
+
+  // --- Known browsers (QR sign-in fluid path): only the SHA-256 of the cookie value is stored. ---
+
+  findKnownBrowser(hash: string, username: string): { createdAt: number; lastUsedAt: number } | null {
+    const row = this.db
+      .prepare('SELECT created_at, last_used_at FROM known_browsers WHERE browser_hash = ? AND username = ?')
+      .get(hash, username) as { created_at: number; last_used_at: number } | undefined;
+    return row ? { createdAt: row.created_at, lastUsedAt: row.last_used_at } : null;
+  }
+
+  insertKnownBrowser(hash: string, username: string, now: number): void {
+    this.db
+      .prepare('INSERT OR IGNORE INTO known_browsers (browser_hash, username, created_at, last_used_at) VALUES (?, ?, ?, ?)')
+      .run(hash, username, now, now);
+  }
+
+  touchKnownBrowser(hash: string, username: string, now: number): void {
+    this.db.prepare('UPDATE known_browsers SET last_used_at = ? WHERE browser_hash = ? AND username = ?').run(now, hash, username);
+  }
+
+  removeKnownBrowser(hash: string, username: string): void {
+    this.db.prepare('DELETE FROM known_browsers WHERE browser_hash = ? AND username = ?').run(hash, username);
+  }
+
+  removeKnownBrowsersByHash(hash: string): void {
+    this.db.prepare('DELETE FROM known_browsers WHERE browser_hash = ?').run(hash);
+  }
+
+  removeKnownBrowsersForUsername(username: string): void {
+    this.db.prepare('DELETE FROM known_browsers WHERE username = ?').run(username);
   }
 }

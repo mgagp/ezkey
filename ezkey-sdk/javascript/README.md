@@ -37,6 +37,35 @@ Errors are `EzkeyIntegrationError` with `status` (0 when the server could not be
 `problemType`, `title` and `detail` from the RFC 9457 problem document. Statuses: `ACCEPTED`,
 `REJECTED`, `INVALID` (wrong code or signature), `EXPIRED` (also after a cancel), `PENDING`, `READ`.
 
+### Sign in by QR, and the known-browser signal
+
+Every attempt returned by a server that supports QR sign-in carries `authAttemptQrSvg` (an SVG
+document, show it as an image: `data:image/svg+xml;base64,...`) and `authAttemptQrPayload`. Show the
+QR **next to** the code, never instead of it. Both are returned once; do not log them.
+
+An application may also tell Ezkey that a browser already signed this user in, so that a scan alone
+can sign the person in (only when the integration and the person's device both opted in; never for
+administrators). The helpers keep that signal in a `__Host-` cookie (`HttpOnly`, `SameSite=Strict`,
+90 days at most, 30 days idle); you implement a small `KnownBrowserStore` (only a SHA-256 is stored):
+
+```ts
+import { readKnownBrowser, rememberBrowser, forgetAllBrowsers } from 'ezkey-javascript-sdk';
+
+// At create: the application's own (normalized) username.
+const knownBrowser = await readKnownBrowser(req, username, store);
+const attempt = await ezkey.createAuthAttemptByUserIdentifier(username, { knownBrowser });
+
+// When the attempt ended ACCEPTED and this browser receives its session (one `req`/`res` pair).
+await rememberBrowser(req, res, username, store);
+
+// A visible control, for example "Forget all browsers" on the account page.
+await forgetAllBrowsers(username, store);
+```
+
+`readKnownBrowser` fails open (any error means `false`) and refreshes nothing. Without HTTPS pass
+`{ secure: false }`: no cookie is set and no browser is ever known. Design and limits:
+[TB-2026-12-17-qr-sign-in-fluid-path](../../product-docs/global/backlog/TB-2026-12-17-qr-sign-in-fluid-path.md).
+
 Tests: `npm test` (after `npm run build`).
 
 `generated/` and `dist/` are committed: after a change under `specs/admin-api` or `specs/auth-api`,
