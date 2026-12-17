@@ -174,8 +174,9 @@ The published Ezkey mobile app is in closed beta (Play internal track, TestFligh
 publicly installable, so the complete functional path is the clone: the Android app built in
 developer mode, or the Demo Device built from the repository
 ([`ezkey-demo-device/README.md`](../ezkey-demo-device/README.md)). Neither is a release artifact (no
-demo artifact is published). Once enrolled, use the Admin API ([`docs/ENDPOINT.md`](ENDPOINT.md)). Without `RECOVERY_PRIMARY` (default `FULL`),
-the enrollment material is also printed in `admin-api.log`
+demo artifact is published). Once enrolled, use the Admin API ([`docs/ENDPOINT.md`](ENDPOINT.md)).
+
+Without `RECOVERY_PRIMARY` (default `FULL`), the enrollment material is also printed in `admin-api.log`
 ([`ezkey-admin-api/CONFIGURATION.md`](../ezkey-admin-api/CONFIGURATION.md)).
 
 ## Going further

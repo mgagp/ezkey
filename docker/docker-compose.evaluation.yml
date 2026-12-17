@@ -10,6 +10,7 @@
 # script are mounted from this repository (./postgres/init, ../scripts/db). Public alpha, lab
 # posture, not for production. Passwords below are evaluation defaults for a machine you control:
 # ports are published on 127.0.0.1 only (EZKEY_AUTH_API_BIND widens the Auth API for a phone).
+# EZKEY_IMAGE_REGISTRY (default ghcr.io/mgagp) points the five images at a mirror.
 name: ezkey-evaluation
 
 x-container-tz: &container-tz
@@ -21,7 +22,6 @@ x-app-security: &app-security
   security_opt:
     - no-new-privileges:true
 
-x-image: &image-base ghcr.io/mgagp/ezkey
 
 services:
   postgres:
@@ -54,6 +54,7 @@ services:
   keygen:
     image: postgres:19-alpine
     user: "0:0"
+    # 100:101 is the runtime user of the service images (docker/Dockerfile), as in generate-encryption-keys.sh.
     entrypoint:
       - sh
       - -c
@@ -133,6 +134,7 @@ services:
       EZKEY_ADMIN_MFA_BOOTSTRAP_CREDENTIALS_OUTPUT_MODE: ${EZKEY_ADMIN_MFA_BOOTSTRAP_CREDENTIALS_OUTPUT_MODE:-full}
       # Public Auth API base URL put in the enrollment QR. The default is for this machine only: set
       # it to an address your device can reach (and EZKEY_AUTH_API_BIND to publish the port there).
+      EZKEY_ADMIN_MFA_BOOTSTRAP_ENROLLMENT_EXPIRATION_HOURS: ${EZKEY_ADMIN_MFA_BOOTSTRAP_ENROLLMENT_EXPIRATION_HOURS:-24}
       EZKEY_QR_AUTH_BASE_URL: ${EZKEY_QR_AUTH_BASE_URL:-http://localhost:8080}
       EZKEY_ORGANIZATION_NAME: ${EZKEY_ORGANIZATION_NAME:-Ezkey Evaluation}
       MANAGEMENT_SERVER_PORT: 9081

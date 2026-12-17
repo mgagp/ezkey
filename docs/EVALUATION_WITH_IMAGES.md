@@ -41,7 +41,10 @@ unreadable; an evaluation instance is disposable, a real one is not (`ezkey-core
 § Encryption at Rest).
 
 Admin UI: `http://127.0.0.1:3090` (`ADMIN_UI_PORT` to change it). Ports are published on `127.0.0.1`
-only. The Admin UI container reaches the Admin API through `EZKEY_ADMIN_API_UPSTREAM`
+only. `EZKEY_IMAGE_REGISTRY` (default `ghcr.io/mgagp`) points the five images at a mirror. The
+source stack's runtime rate-limit requirement is relaxed here, as in `docker/docker-compose.yml`
+(`EZKEY_RUNTIME_REQUIRE_RATE_LIMITS=false`): if you open the Auth API beyond this machine, only use a
+network you trust. The Admin UI container reaches the Admin API through `EZKEY_ADMIN_API_UPSTREAM`
 (`admin-api:9080` here, set by the compose file).
 
 ## 3. Enroll the first Global Admin
