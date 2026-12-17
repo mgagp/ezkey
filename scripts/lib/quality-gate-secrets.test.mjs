@@ -1187,3 +1187,69 @@ describe('weekly 2026-11-19 opaque-token false positives', () => {
     }
   });
 });
+
+describe('enrollment revocation display-name username suffix (#1894)', () => {
+  // admin-b- + 13-digit epochMillis = 21 chars, above the opaque minimum of 20.
+  // Weekly sanitized shape: Enrollment 120 ('Test TenantAdmin (admin-b-<13 digits>)') …
+  const USER = 'admin-b-1765929600000';
+  const TOKEN = 'AbCdEfGhIjKlMnOpQr123456';
+  const LOGGER = 'o.e.a.s.EnrollmentRevocationService';
+
+  function revocationLine(logger, name) {
+    return (
+      '2026-12-16T00:00:00.000Z  INFO 1 --- [ezkey-admin-api] [           main] ' +
+      `${logger}  : Enrollment 120 ('${name}') permanently revoked by admin 1`
+    );
+  }
+
+  it('scores the test username inside the quoted-name suffix AMBER', () => {
+    const line = revocationLine(LOGGER, `Test TenantAdmin (${USER})`);
+    const r = detectSecrets(line);
+    assert.equal(r.kinds.includes('opaque-username'), true, `kinds=${r.kinds}`);
+    assert.equal(r.kinds.includes('opaque-token'), false, `kinds=${r.kinds}`);
+    assert.equal(r.severity, 'AMBER', line);
+    assert.match(sanitize(line), /Test TenantAdmin \(<USER>\)/);
+    assert.equal(sanitize(line).includes(USER), false, line);
+  });
+
+  it('keeps a non-username token in the same suffix RED', () => {
+    const line = revocationLine(LOGGER, `Test TenantAdmin (${TOKEN})`);
+    const r = detectSecrets(line);
+    assert.equal(r.severity, 'RED', `kinds=${r.kinds} line=${line}`);
+    assert.equal(r.kinds.includes('opaque-token'), true, `kinds=${r.kinds}`);
+    assert.equal(r.kinds.includes('opaque-username'), false, line);
+    assert.equal(sanitize(line).includes(TOKEN), false, line);
+  });
+
+  it('keeps the same test username outside the suffix RED', () => {
+    const line = revocationLine(LOGGER, USER);
+    const r = detectSecrets(line);
+    assert.equal(r.severity, 'RED', `kinds=${r.kinds} line=${line}`);
+    assert.equal(r.kinds.includes('opaque-token'), true, `kinds=${r.kinds}`);
+    assert.equal(r.kinds.includes('opaque-username'), false, line);
+  });
+
+  it('keeps the same suffix on a different logger RED', () => {
+    const line = revocationLine(
+      'o.e.a.s.SomeOtherService',
+      `Test TenantAdmin (${USER})`,
+    );
+    const r = detectSecrets(line);
+    assert.equal(r.severity, 'RED', `kinds=${r.kinds} line=${line}`);
+    assert.equal(r.kinds.includes('opaque-token'), true, `kinds=${r.kinds}`);
+    assert.equal(r.kinds.includes('opaque-username'), false, line);
+  });
+
+  it('keeps the same suffix on deactivate and reactivate RED', () => {
+    for (const verb of ['deactivated', 'reactivated']) {
+      const line = revocationLine(LOGGER, `Test TenantAdmin (${USER})`).replace(
+        'permanently revoked',
+        verb,
+      );
+      const r = detectSecrets(line);
+      assert.equal(r.severity, 'RED', `kinds=${r.kinds} line=${line}`);
+      assert.equal(r.kinds.includes('opaque-token'), true, `kinds=${r.kinds}`);
+      assert.equal(r.kinds.includes('opaque-username'), false, line);
+    }
+  });
+});
