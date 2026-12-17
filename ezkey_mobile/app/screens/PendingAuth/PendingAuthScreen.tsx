@@ -76,8 +76,14 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
   // Leave with a loaded pending attempt → Auth API deny so passwordless-wait unblocks (#831).
   // Skip when approve/deny is already in flight (sync ref) so leave cannot send a second deny (#833 m2).
   // isRespondInFlight already covers the isProcessing window — do not also check isProcessing.
+  // Automatic sign-in (#1892): stay until it settles. Leaving now would hide the result screen and
+  // its Turn off action (R5 bound); the branch is short and ends on the result or on the card.
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', e => {
+      if (isAutoSigningIn) {
+        e.preventDefault();
+        return;
+      }
       if (!attempt || hasSubmittedServerDecision() || isRespondInFlight()) {
         return;
       }
@@ -94,7 +100,14 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
       });
     });
     return unsubscribe;
-  }, [navigation, attempt, handleRespond, hasSubmittedServerDecision, isRespondInFlight]);
+  }, [
+    navigation,
+    attempt,
+    handleRespond,
+    hasSubmittedServerDecision,
+    isRespondInFlight,
+    isAutoSigningIn,
+  ]);
 
   useAccessibilityAnnouncement(globalError);
   useAccessibilityAnnouncement(

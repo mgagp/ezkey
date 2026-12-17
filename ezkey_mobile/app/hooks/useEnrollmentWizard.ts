@@ -541,8 +541,8 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
   const ingestSeedPayload = useCallback(
     (value: string, source: EnrollmentSeedSource) => {
       // Scanner dispatch (#1892): a sign-in QR is not an invitation. Point to its entry and stop
-      // here, before any seed logging (the sign-in text is never logged).
-      if (isSignInQrText(value)) {
+      // here, before any seed logging (the sign-in text is never logged), quoted paste included.
+      if (isSignInQrText(value) || isSignInQrText(normalizeSeedPayload(value))) {
         setScannerVisible(false);
         Alert.alert(t('enrollmentWizard.signInQrTitle'), t('enrollmentWizard.signInQrBody'));
         return;

@@ -128,6 +128,12 @@ export const EnrollmentScannerModal: React.FC<Props> = ({
                 placeholder={debugPaste.placeholder}
                 autoCapitalize="none"
                 autoCorrect={false}
+                returnKeyType="go"
+                onSubmitEditing={() => {
+                  if (pastedText.trim().length > 0) {
+                    handleScanned(pastedText.trim());
+                  }
+                }}
                 style={styles.debugPasteInput}
               />
               <TouchableOpacity

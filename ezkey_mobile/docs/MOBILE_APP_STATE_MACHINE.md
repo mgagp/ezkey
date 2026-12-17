@@ -327,6 +327,7 @@ shown either). The server already refuses eligibility for the system integration
 | Event | Guard | Effect |
 | --- | --- | --- |
 | Screen opens with `canAutoAccept` | Once per mount (`autoStartedRef`) | `handleRespond(true, 'auto')`: same path as Approve, including `requiresProtectedApproval` before `signForRespond` (rule 6); the device signs `proofToken|true|auto` and sends `authAttemptAutoAccepted: true` with the code |
+| Leave (back) while `AutoSigningIn` | Held (`beforeRemove` prevented, no deny) | Stay until the branch settles, so the result screen and its Turn off action always show (R5 bound) |
 | Protected prompt cancelled | Nothing sent | Card shows, no error (rule 6); Approve then sends the explicit string |
 | Other failure | — | Branch ends (`autoFallback`); the usual error states apply, then the card |
 | Verified `APPROVED` | — | `AutoSignedIn`; recent result recorded as automatic; leave does not deny (decision locked) |

@@ -811,6 +811,6 @@ class EzkeyCryptoModule(reactContext: ReactApplicationContext) :
         "Confirm with biometrics or your device PIN, pattern, or password"
     private const val SECURITY_DOWNGRADE_PROMPT_TITLE = "Confirm security change"
     private const val SECURITY_DOWNGRADE_PROMPT_SUBTITLE =
-        "Use your device to turn off approval confirmation"
+        "Use your device to confirm this security change"
   }
 }

@@ -385,6 +385,17 @@ describe('handleQrScanned — sign-in QR (#1892)', () => {
     expect(result.current.scannerVisible).toBe(false);
     expect(result.current.hasDraft).toBe(false);
   });
+
+  it('also catches a quoted sign-in text', async () => {
+    const {result} = renderHook();
+
+    await act(async () => {
+      result.current.handleQrScanned('"EZKA1|12|57|q3JtU1b7x0V2m9aKd8s4Zw|https://auth.example.com"');
+    });
+
+    expect(mockParseQrPayload).not.toHaveBeenCalled();
+    expect(alertSpy).toHaveBeenCalledWith('This is a sign-in code', expect.any(String));
+  });
 });
 
 describe('serverHost (#1185)', () => {

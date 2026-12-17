@@ -45,6 +45,7 @@ jest.mock('../app/services/crypto', () => ({
 jest.mock('../app/services/crypto/authAttemptPayload', () => ({
   buildPendingPayload: jest.fn(),
   buildRespondPayload: jest.fn(),
+  buildAutoRespondPayload: jest.fn(() => 'auto-respond-payload'),
   buildRespondResultPayload: jest.fn(),
 }));
 
@@ -360,6 +361,68 @@ describe('authentication continuity (pending linked to respond)', () => {
       });
       await Promise.resolve();
     });
+  });
+
+  it('holds the screen while an automatic sign-in is in flight, with no leave-deny (#1892)', async () => {
+    mockAuthAttemptsApi.respond.mockImplementation(() => new Promise(() => {}));
+    mockUseEnrollmentById.mockReturnValue({
+      data: {...healthyEnrollment, autoSignInEnabled: true},
+      isLoading: false,
+    } as never);
+
+    const beforeRemoveHandlers: Array<(e: {preventDefault: () => void; data: {action: unknown}}) => void> =
+      [];
+    const pendingNavigation = {
+      navigate: jest.fn(),
+      goBack: jest.fn(),
+      canGoBack: jest.fn().mockReturnValue(true),
+      isFocused: jest.fn(() => true),
+      addListener: jest.fn((event: string, handler: (e: never) => void) => {
+        if (event === 'beforeRemove') {
+          beforeRemoveHandlers.push(handler as never);
+        }
+        return jest.fn();
+      }),
+      dispatch: jest.fn(),
+    };
+
+    await renderer.act(async () => {
+      renderer.create(
+        <PendingAuthScreen
+          navigation={pendingNavigation as never}
+          route={
+            {
+              key: 'PendingAuth-key',
+              name: 'PendingAuth',
+              params: {enrollmentId, initialAttempt: {...pendingAttempt, autoAcceptEligible: true}},
+            } as never
+          }
+        />,
+      );
+    });
+    await renderer.act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mockAuthAttemptsApi.respond).toHaveBeenCalledTimes(1);
+    expect(mockAuthAttemptsApi.respond).toHaveBeenCalledWith(
+      expect.objectContaining({authAttemptAccepted: true, authAttemptAutoAccepted: true}),
+      'https://auth.example.com',
+    );
+
+    const preventDefault = jest.fn();
+    await renderer.act(async () => {
+      beforeRemoveHandlers[beforeRemoveHandlers.length - 1]!({
+        preventDefault,
+        data: {action: {type: 'GO_BACK'}},
+      });
+      await Promise.resolve();
+    });
+
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(mockAuthAttemptsApi.respond).toHaveBeenCalledTimes(1);
+    expect(pendingNavigation.dispatch).not.toHaveBeenCalled();
   });
 
   it('echoes the typed code and approves in one press with that code (#1651)', async () => {

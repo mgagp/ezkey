@@ -28,9 +28,8 @@ appId: org.ezkey.mobile.debug
 - tapOn:
     id: "ezkey.e2e.scanner.debugPasteInput"
 - inputText: ${QR_TEXT}
-- hideKeyboard
-- tapOn:
-    id: "ezkey.e2e.scanner.debugPasteSubmit"
+## Return submits the field: the keyboard covers the submit button on a small screen.
+- pressKey: Enter
 - runFlow:
     when:
       true: ${EXPECT == 'card'}

@@ -28,7 +28,7 @@ final class EzkeyCryptoModule: NSObject {
   static let biometricPromptSubtitle =
     "Confirm with biometrics or your device PIN, pattern, or password"
   static let securityDowngradePromptSubtitle =
-    "Use your device to turn off approval confirmation"
+    "Use your device to confirm this security change"
 
   private let store: EzkeyEnrollmentKeyStore
   private let canAuthenticate: () -> Bool
