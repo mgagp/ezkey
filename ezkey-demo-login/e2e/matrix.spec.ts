@@ -46,6 +46,8 @@ test.describe('outcomes on the device', () => {
     await expect(page.getByTestId('login-waiting')).toBeVisible();
     const code = (await page.getByTestId('login-challenge').locator('p').nth(1).innerText()).trim();
     expect(code).toMatch(/^\d{2}$/);
+    // The QR sits next to the code and never replaces it (L1, TB-2026-12-17-qr-sign-in-fluid-path).
+    await expect(page.getByTestId('login-qr').locator('img')).toHaveAttribute('src', /^data:image\/svg\+xml;base64,/);
     await shot(page, '01b-waiting-with-code');
 
     await openOnDevice(device, e.alice.enrollmentId, code);
@@ -54,6 +56,7 @@ test.describe('outcomes on the device', () => {
 
     await expect(page.getByTestId('home')).toBeVisible();
     await expect(page.getByTestId('home-welcome')).toContainText('Alice Martin');
+    await expect(page.getByTestId('home-forget-browsers')).toBeVisible();
     await shot(page, '01e-signed-in');
 
     // The session survives a reload (HttpOnly cookie, server-side session).

@@ -10,6 +10,7 @@ export interface LoginStarted {
   challengeCode: number;
   expiresAt: string;
   timeoutSeconds: number;
+  qrImage: string | null;
 }
 
 export type WaitOutcome =
@@ -53,5 +54,6 @@ export const api = {
     call<LoginStarted>('POST', '/api/login', { username }),
   wait: (loginId: string, signal: AbortSignal) => call<WaitOutcome>('POST', `/api/login/${loginId}/wait`, {}, signal),
   cancel: (loginId: string) => call<{ state: string }>('POST', `/api/login/${loginId}/cancel`, {}),
+  forgetBrowsers: () => call<{ state: string }>('POST', '/api/browsers/forget-all', {}),
   logout: () => call<{ state: string }>('POST', '/api/logout', {}),
 };

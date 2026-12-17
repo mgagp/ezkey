@@ -107,6 +107,8 @@ class EzkeyIntegrationClient {
             authAttemptChallenge: typeof res.authAttemptChallenge === 'number' ? res.authAttemptChallenge : null,
             timeoutSeconds: typeof res.timeoutSeconds === 'number' ? res.timeoutSeconds : 120,
             expiresAt: String((_a = res.expiresAt) !== null && _a !== void 0 ? _a : ''),
+            authAttemptQrPayload: typeof res.authAttemptQrPayload === 'string' ? res.authAttemptQrPayload : null,
+            authAttemptQrSvg: typeof res.authAttemptQrSvg === 'string' ? res.authAttemptQrSvg : null,
         };
     }
     async request(method, path, body, expectedStatus) {
@@ -157,6 +159,8 @@ function createBody(options) {
     const body = {};
     if (options.ttlSeconds != null)
         body.ttlSeconds = options.ttlSeconds;
+    if (options.knownBrowser === true)
+        body.knownBrowser = true;
     return body;
 }
 function toBase64(value) {

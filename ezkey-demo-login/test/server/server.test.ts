@@ -25,6 +25,10 @@ const config: DemoLoginConfig = {
 
 class FakeEzkey implements IntegrationClient {
   calls: string[] = [];
+  /** Options of each create call. */
+  createOptions: Array<Record<string, unknown>> = [];
+  qrPayload: string | null = 'EZKA1|3|7|SELECTORSELECTORSELECT|http://auth.test';
+  qrSvg: string | null = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>';
   createError: unknown = null;
   waitError: unknown = null;
   cancelError: unknown = null;
@@ -33,14 +37,17 @@ class FakeEzkey implements IntegrationClient {
   challenge: number | null = 7;
   waitResults: AuthAttemptWaitResult[] = [];
 
-  async createAuthAttemptByUserIdentifier(userIdentifier: string) {
+  async createAuthAttemptByUserIdentifier(userIdentifier: string, options: Record<string, unknown> = {}) {
     this.calls.push(`create:${userIdentifier}`);
+    this.createOptions.push(options);
     if (this.createError) throw this.createError;
     return {
       authAttemptId: 41,
       authAttemptChallenge: this.challenge,
       timeoutSeconds: 60,
       expiresAt: this.createExpiresAt ?? new Date(Date.now() + 60_000).toISOString(),
+      authAttemptQrPayload: this.qrPayload,
+      authAttemptQrSvg: this.qrSvg,
     };
   }
   async waitForAuthAttempt(id: number) {
@@ -257,5 +264,177 @@ test('static files: the shell at /, real files only, 404 otherwise', async () =>
     }
   } finally {
     await new Promise((r) => staticServer.close(r));
+  }
+});
+
+// --- QR sign-in fluid path: QR next to the code, known-browser cookie (TB-2026-12-17, slice 2) ---
+
+const KNOWN = '__Host-ezkey_known_browser';
+
+async function withSecureServer<T>(run: (base: string) => Promise<T>): Promise<T> {
+  const secure = createServer(createHandler({ ...config, cookieSecure: true }, db, new LoginFlow(db, ezkey, 60)));
+  await new Promise<void>((r) => secure.listen(0, '127.0.0.1', r));
+  try {
+    return await run(`http://127.0.0.1:${(secure.address() as AddressInfo).port}`);
+  } finally {
+    await new Promise((r) => secure.close(r));
+  }
+}
+
+async function postTo(url: string, path: string, body: unknown = {}, headers: Record<string, string> = {}) {
+  const res = await fetch(url + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  return { status: res.status, body: (await res.json()) as Record<string, unknown>, cookies: res.headers.getSetCookie() };
+}
+
+async function approve(url: string, headers: Record<string, string> = {}) {
+  const start = await postTo(url, '/api/login', { username: 'alice' }, headers);
+  ezkey.waitResults.push({ status: 'ACCEPTED', completed: true, timeoutReached: false });
+  // The browser that started the login carries the flow cookie it was given.
+  const flow = start.cookies.find((c) => c.startsWith('__Host-demo_login_flow='))?.split(';')[0];
+  const waitHeaders = { ...headers, cookie: [headers.cookie, flow].filter(Boolean).join('; ') };
+  return { start, done: await postTo(url, `/api/login/${start.body.loginId}/wait`, {}, waitHeaders) };
+}
+
+test('the QR comes back as an image next to the code; the code stays', async () => {
+  const start = await post('/api/login', { username: 'alice' });
+  assert.equal(start.body.challengeCode, 7);
+  assert.match(String(start.body.qrImage), /^data:image\/svg\+xml;base64,/);
+  assert.equal(JSON.stringify(start.body).includes('EZKA1'), false, 'the raw payload never goes to the browser');
+});
+
+test('an older Ezkey (no QR) or an odd SVG gives no image, the sign-in still works', async () => {
+  ezkey.qrSvg = null;
+  assert.equal((await post('/api/login', { username: 'alice' })).body.qrImage, null);
+  ezkey.qrSvg = 'not an svg';
+  assert.equal((await post('/api/login', { username: 'alice' })).body.qrImage, null);
+  ezkey.qrSvg = '<svg>' + 'x'.repeat(70_000) + '</svg>';
+  assert.equal((await post('/api/login', { username: 'alice' })).body.qrImage, null);
+});
+
+test('without HTTPS no known-browser cookie is set and knownBrowser is never sent', async () => {
+  const { done } = await approve(base);
+  assert.equal(done.cookies.some((c) => c.startsWith(KNOWN)), false);
+  await post('/api/login', { username: 'alice' });
+  assert.equal(ezkey.createOptions.every((o) => o.knownBrowser === undefined), true);
+});
+
+test('known browser: approved sign-in sets the cookie, the next create says knownBrowser, another browser does not', async () => {
+  await withSecureServer(async (url) => {
+    const first = await approve(url);
+    assert.equal(ezkey.createOptions[0].knownBrowser, undefined, 'a new browser is not known');
+    const cookie = first.done.cookies.find((c) => c.startsWith(KNOWN));
+    assert.match(cookie ?? '', /^__Host-ezkey_known_browser=[A-Za-z0-9_-]{43}; Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=\d+$/);
+    assert.ok(first.done.cookies.some((c) => c.startsWith('demo_login_session=')), 'the session cookie is still set');
+    const known = cookie!.split(';')[0];
+
+    await postTo(url, '/api/login', { username: 'alice' }, { cookie: known });
+    assert.equal(ezkey.createOptions[1].knownBrowser, true);
+
+    // The same cookie on an attempt for another username is not known for that username.
+    db.addUser('bob', 'Bob', 'bob@ezkey');
+    await postTo(url, '/api/login', { username: 'bob' }, { cookie: known });
+    assert.equal(ezkey.createOptions[2].knownBrowser, undefined);
+
+    // A browser without the cookie is not known.
+    await postTo(url, '/api/login', { username: 'alice' });
+    assert.equal(ezkey.createOptions[3].knownBrowser, undefined);
+  });
+});
+
+test('a refused or expired sign-in never makes the browser known', async () => {
+  await withSecureServer(async (url) => {
+    const start = await postTo(url, '/api/login', { username: 'alice' });
+    ezkey.waitResults.push({ status: 'REJECTED', completed: true, timeoutReached: false });
+    const done = await postTo(url, `/api/login/${start.body.loginId}/wait`);
+    assert.equal(done.cookies.some((c) => c.startsWith(KNOWN)), false);
+  });
+});
+
+test('a browser that did not start the login (stolen loginId) gets the session but never becomes known', async () => {
+  await withSecureServer(async (url) => {
+    const start = await postTo(url, '/api/login', { username: 'alice' });
+    ezkey.waitResults.push({ status: 'ACCEPTED', completed: true, timeoutReached: false });
+    const done = await postTo(url, `/api/login/${start.body.loginId}/wait`); // no flow cookie
+    assert.equal(done.body.state, 'approved');
+    assert.equal(done.cookies.some((c) => c.startsWith(KNOWN)), false);
+  });
+});
+
+test('a planted cookie value is not adopted as the known-browser value', async () => {
+  await withSecureServer(async (url) => {
+    const planted = `${KNOWN}=${'P'.repeat(43)}`;
+    const { done } = await approve(url, { cookie: planted });
+    const set = done.cookies.find((c) => c.startsWith(KNOWN))!;
+    assert.equal(set.includes('P'.repeat(43)), false);
+  });
+});
+
+test('"Forget all browsers" needs a session, empties the store and clears the cookie', async () => {
+  await withSecureServer(async (url) => {
+    assert.equal((await postTo(url, '/api/browsers/forget-all')).status, 401);
+
+    const first = await approve(url);
+    const known = first.done.cookies.find((c) => c.startsWith(KNOWN))!.split(';')[0];
+    const session = first.done.cookies.find((c) => c.startsWith('demo_login_session='))!.split(';')[0];
+    // A second browser (an attacker's) is known too.
+    const second = await approve(url);
+    const other = second.done.cookies.find((c) => c.startsWith(KNOWN))!.split(';')[0];
+
+    const out = await postTo(url, '/api/browsers/forget-all', {}, { cookie: `${session}; ${known}` });
+    assert.equal(out.body.state, 'forgotten');
+    // The attacker's session (second approval) is ended too; the caller's own session stays.
+    const otherSession = second.done.cookies.find((c) => c.startsWith('demo_login_session='))!.split(';')[0];
+    assert.equal((await fetch(url + '/api/me', { headers: { cookie: otherSession } })).status, 401);
+    assert.equal((await fetch(url + '/api/me', { headers: { cookie: session } })).status, 200);
+    assert.ok(out.cookies.some((c) => c.startsWith(KNOWN) && c.includes('Max-Age=0')));
+
+    for (const cookie of [known, other]) {
+      await postTo(url, '/api/login', { username: 'alice' }, { cookie });
+      assert.equal(ezkey.createOptions.at(-1)!.knownBrowser, undefined, 'every browser is forgotten, not only this one');
+    }
+  });
+});
+
+test('a failing known-browser store never blocks the sign-in (fail-open)', async () => {
+  await withSecureServer(async (url) => {
+    const first = await approve(url);
+    const known = first.done.cookies.find((c) => c.startsWith(KNOWN))!.split(';')[0];
+    const original = db.findKnownBrowser.bind(db);
+    db.findKnownBrowser = () => {
+      throw new Error('db down');
+    };
+    try {
+      const start = await postTo(url, '/api/login', { username: 'alice' }, { cookie: known });
+      assert.equal(start.status, 200);
+      assert.equal(ezkey.createOptions.at(-1)!.knownBrowser, undefined);
+      ezkey.waitResults.push({ status: 'ACCEPTED', completed: true, timeoutReached: false });
+      const done = await postTo(url, `/api/login/${start.body.loginId}/wait`, {}, { cookie: known });
+      assert.equal(done.body.state, 'approved');
+    } finally {
+      db.findKnownBrowser = original;
+    }
+  });
+});
+
+test('never logged: the QR payload, the SVG and the known-browser cookie value stay out of the logs', async () => {
+  const lines: string[] = [];
+  const out = console.log;
+  const err = console.error;
+  console.log = (...a: unknown[]) => void lines.push(a.join(' '));
+  console.error = (...a: unknown[]) => void lines.push(a.join(' '));
+  try {
+    await withSecureServer(async (url) => {
+      const first = await approve(url);
+      const value = first.done.cookies.find((c) => c.startsWith(KNOWN))!.split(';')[0].split('=')[1];
+      await postTo(url, '/api/login', { username: 'alice' }, { cookie: `${KNOWN}=${value}` });
+      const joined = lines.join('\n');
+      assert.ok(joined.includes('login_started'), 'the flow did log');
+      for (const secret of ['EZKA1', 'SELECTORSELECTORSELECT', '<svg', value]) {
+        assert.equal(joined.includes(secret), false, `logs must not contain ${secret}`);
+      }
+    });
+  } finally {
+    console.log = out;
+    console.error = err;
   }
 });

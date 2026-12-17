@@ -5,11 +5,15 @@ import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import type { DemoLoginConfig } from './config.ts';
+import { forgetAllBrowsers, forgetBrowser, readKnownBrowser, rememberBrowser } from 'ezkey-javascript-sdk';
 import type { DemoLoginDb, User } from './db.ts';
+import { sqliteKnownBrowserStore } from './known-browser-store.ts';
 import { LoginError, type LoginFlow } from './login-flow.ts';
 import { log } from './log.ts';
 
 const SESSION_COOKIE = 'demo_login_session';
+/** Ties a pending login to the browser that started it (only with HTTPS, like the known-browser cookie). */
+const FLOW_COOKIE = '__Host-demo_login_flow';
 const MAX_BODY_BYTES = 4096;
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -61,13 +65,21 @@ class RateLimiter {
 export function createHandler(config: DemoLoginConfig, db: DemoLoginDb, flow: LoginFlow) {
   const staticRoot = resolve(config.staticDir);
   const limiter = new RateLimiter(config.loginRateLimitPerMinute);
+  const browsers = sqliteKnownBrowserStore(db);
+  // No HTTPS (local development): no known-browser cookie, so no browser is ever known.
+  const browserOptions = { secure: config.cookieSecure };
 
   function send(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
+    // Cookies set through the SDK helpers (res.setHeader) and the ones given here both go out.
+    const pending = res.getHeader('Set-Cookie');
+    const extra = headers['Set-Cookie'];
+    const cookies = [...(Array.isArray(pending) ? pending.map(String) : pending != null ? [String(pending)] : []), ...(extra ? [extra] : [])];
     res.writeHead(status, {
       ...SECURITY_HEADERS,
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
       ...headers,
+      ...(cookies.length > 0 ? { 'Set-Cookie': cookies } : {}),
     });
     res.end(JSON.stringify(body));
   }
@@ -170,8 +182,13 @@ export function createHandler(config: DemoLoginConfig, db: DemoLoginDb, flow: Lo
         return;
       }
       const body = await readJson(req);
-      const started = await flow.start(body.username);
-      send(res, 200, started);
+      const nonce = config.cookieSecure ? randomBytes(24).toString('base64url') : null;
+      const started = await flow.start(
+        body.username,
+        (name) => readKnownBrowser(req, name, browsers, browserOptions),
+        nonce ? hashToken(nonce) : null,
+      );
+      send(res, 200, started, nonce ? { 'Set-Cookie': `${FLOW_COOKIE}=${nonce}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=600` } : {});
       return;
     }
 
@@ -183,6 +200,16 @@ export function createHandler(config: DemoLoginConfig, db: DemoLoginDb, flow: Lo
         const expiresAt = new Date(Date.now() + config.sessionHours * 3600_000);
         db.createSession(hashToken(token), outcome.user.id, expiresAt);
         db.recordLogin(outcome.user.id);
+        const flowNonce = readCookie(req, FLOW_COOKIE);
+        const sameBrowser = outcome.bindingHash != null && flowNonce != null && hashToken(flowNonce) === outcome.bindingHash;
+        try {
+          if (!sameBrowser) throw new Error('login not started by this browser');
+          // This browser just won a session by approval: it becomes known for this user (bounded by the SDK).
+          await rememberBrowser(req, res, outcome.user.username, browsers, browserOptions);
+        } catch (err) {
+          // Fail-open: the sign-in goes on, the next one takes the explicit path.
+          log.warn('known_browser_not_saved', { error: (err as Error)?.message ?? String(err) });
+        }
         send(res, 200, { state: 'approved', user: userView(outcome.user) }, {
           'Set-Cookie': sessionCookie(token, config.sessionHours * 3600),
         });
@@ -207,6 +234,21 @@ export function createHandler(config: DemoLoginConfig, db: DemoLoginDb, flow: Lo
         user: { ...userView(current.user), lastLoginAt: current.user.lastLoginAt },
         session: { createdAt: current.session.createdAt, expiresAt: current.session.expiresAt },
       });
+      return;
+    }
+
+    if (method === 'POST' && path === '/api/browsers/forget-all') {
+      const current = currentSession(req);
+      if (!current) {
+        send(res, 401, { error: 'not-signed-in' });
+        return;
+      }
+      await forgetAllBrowsers(current.user.username, browsers);
+      // Browsers forgotten is not enough if a session is already open: end the others too.
+      const ended = db.deleteSessionsForUser(current.user.id, current.tokenHash);
+      await forgetBrowser(req, res, browsers);
+      log.info('known_browsers_forgotten', { user: current.user.username, otherSessionsEnded: ended });
+      send(res, 200, { state: 'forgotten' });
       return;
     }
 
