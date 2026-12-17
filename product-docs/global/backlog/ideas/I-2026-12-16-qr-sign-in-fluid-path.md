@@ -4,17 +4,18 @@
 
 - **ID:** `I-2026-12-16-qr-sign-in-fluid-path`
 - **Status:** `triaged` (value, scope and tags clarified; the decision frame is set)
-- **Priority:** `P2` (a potential adopter's signal, not a blocker; agent decision, see § Delegated
-  decisions)
+- **Priority:** see [#1892](https://github.com/mgagp/ezkey/issues/1892) (P1, milestone v0.3.0, Marc,
+  2026-12-17; first set at `P2` by the agent)
 - **Created at:** `2026-12-16`
-- **Updated at:** `2026-12-16`
+- **Updated at:** `2026-12-17` (critical review folded)
 - **Last reviewed at:** `2026-12-16`
 - **Component tags:** `auth-api`, `integration-api`, `core`, `mobile`, `sdk` (TypeScript),
   `demo-login`, `admin-ui`, `docs`, `security`
 - **Lane:** program (new contract on the pull, a signed eligibility fact, an integration setting
   and a mobile scan step; not hygiene)
 - **Captured by:** Marc
-- **GitHub issue:** none yet; this idea stays canonical until it is next in line
+- **GitHub issue:** #1892
+- **Brief:** [`TB-2026-12-17-qr-sign-in-fluid-path`](../TB-2026-12-17-qr-sign-in-fluid-path.md)
 
 ## Intent
 
@@ -66,13 +67,14 @@ The device key proves which phone approved; it does not prove which screen the p
 at. Only origin binding (WebAuthn) or a proximity proof closes that gap, and Ezkey has neither.
 
 What the attacker gains is **one session**, bounded by its lifetime and revocable: not the factor,
-not a later sign-in, nothing on other integrations. The same relay works today with the typed code;
+nothing on other integrations. A later sign-in needs a new lure, which R5 makes easier (see below). The same relay works today with the typed code;
 this is the "real-time proxy" residual already named by ADR-0021.
 
 **Why the fluid path does not widen it.** A browser sends a cookie only to the site that set it. In
 QRLjacking the attempt is created by the attacker's browser, which does not hold the victim's
-"known browser" cookie. A relayed QR therefore always lands on the explicit path (Approve and Deny),
-never on auto-accept. That argument rests on the cookie properties fixed in § Delegated decisions
+"known browser" cookie. A relayed QR therefore lands on the explicit path (Approve and Deny), never
+on auto-accept, as long as the attacker's browser has never received an `APPROVED` session for that
+username. A browser that has is covered by R5 below. That argument rests on the cookie properties fixed in § Delegated decisions
 (host-only, `Secure`, `SameSite`, bound to the username). The pattern is borrowed from the mobile pinning design
 ([`mobile-certificate-pinning-design-pack.md`](../../mobile-certificate-pinning-design-pack.md)):
 remember what was observed at first contact, require it afterwards, and on a mismatch fall back to
@@ -115,6 +117,11 @@ Each lands in `docs/SECURITY_POSTURE.md` when the feature ships.
 - **R4. A known-browser cookie stolen by malware.** Outside the model: malware on that computer
   already exposes the session itself.
 
+- **R5. A browser that won one session by R1 becomes known** (found at scoping, accepted by Marc on
+  2026-12-17). A later lure then needs only a scan. Bounded by a 30-day idle limit, a result screen
+  on the phone after each automatic sign-in, and `forgetAllBrowsers`; details and limits in
+  [`TB-2026-12-17-qr-sign-in-fluid-path`](../TB-2026-12-17-qr-sign-in-fluid-path.md) § Owner decisions.
+
 ### Not risks (and why)
 
 - **Inverse attack** (the attacker scans the victim's on-screen QR with their own phone): the
@@ -137,7 +144,7 @@ The implementing agent decides these with the compass and names each one in the 
 | `bruno/`, generated specs, SDKs, canonical docs (`ENDPOINT.md`, `AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`, mobile state machine) | Contract rules in `AGENTS.md` |
 | First consumer: `ezkey-demo-login` ([`I-2026-11-21`](I-2026-11-21-demo-login-reference-integration.md)) | Dogfood, §15 |
 | Fail-closed for auto-accept (any missing condition means the explicit path); fail-open for the known-browser signal (its absence never blocks a sign-in) | §17 |
-| Initial priority `P2` | Lower tier when unsure (`issue-priority.md`) |
+| Initial priority `P2` | Lower tier when unsure (`issue-priority.md`). Promoted to P1 by Marc on 2026-12-17 (#1892) |
 
 ### Stop and return to the owner if
 
