@@ -88,7 +88,7 @@ Golden device chains (enrollments-auth / auth-attempts-auth) are run folder-by-f
 
 ## Folder map (former Postman collections)
 
-Each former Postman collection is a folder (138 requests total), for example:
+Each former Postman collection is a folder, for example:
 
 - `authentication-login-admin/` — passwordless login, wait, cancel, recover, logout
 - `enrollments-auth/` — numbered Crypto-interleaved bind/verify

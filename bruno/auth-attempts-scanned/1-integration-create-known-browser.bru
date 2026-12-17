@@ -57,5 +57,5 @@ docs {
 
   The response adds `authAttemptQrPayload` (`EZKA1|<integrationId>|<code>|<selector>|<authUrl>`) and `authAttemptQrSvg`. They are present only when `EZKEY_QR_AUTH_BASE_URL` is set on the Integration API; without it the attempt is created as before and the typed code works. The selector is a secret, shown once, never logged: do not paste this response into a ticket.
 
-  For the **eligible** run, turn the integration's switch on first (`integrations-admin/set-auto-accept`). For the **not eligible** run, send `"knownBrowser": false` (or turn the switch off): the scanned pull then answers `authAttemptAutoAcceptEligible: false`.
+  For the **eligible** run, turn the integration's switch on first (step `0 set auto-accept`, run it with `integrationId` set to the integration of the API key). For the **not eligible** run, send `"knownBrowser": false` (or turn the switch off): the scanned pull then answers `authAttemptAutoAcceptEligible: false`.
 }

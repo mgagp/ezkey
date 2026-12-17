@@ -152,10 +152,11 @@ public class EzkeyAppController {
   static final String MSG_NO_MATCH =
       "No sign-in request matches this code. Check the code on the sign-in screen.";
 
-  /** The typed code is not 2 to 6 digits. */
+  /** The pasted QR text is not a well-formed {@code EZKA1} payload (#1892). */
   static final String MSG_QR_NOT_VALID =
       "That QR text is not valid. Paste the whole text shown under the QR, or type the code.";
 
+  /** The typed code is not 2 to 6 digits. */
   static final String MSG_ENTER_CODE =
       "Enter the code shown on the sign-in screen (2 to 6 digits).";
 
@@ -676,9 +677,15 @@ public class EzkeyAppController {
   }
 
   /**
-   * Pulls the pending attempt that holds the typed code. The device signs {@code
+   * Typed pull: delegates to the mapped method with no QR text. The device signs {@code
    * deviceProofToken|code}; the Auth API answers 204 when no live attempt holds that code. The code
    * is never logged.
+   *
+   * @param enrollmentId local enrollment id
+   * @param codeInput the typed code
+   * @param model Thymeleaf model
+   * @param session HTTP session holding the claim
+   * @return view name
    */
   public String pullPendingAuth(
       Integer enrollmentId, String codeInput, Model model, HttpSession session) {
@@ -894,22 +901,13 @@ public class EzkeyAppController {
   }
 
   /**
-   * Sends Approve / Deny, or the decline sent when the person leaves the request screen.
-   *
-   * <p>Outcomes follow the mobile pending-auth FSM where the evaluator sees them (#943): typed 409
-   * expired vs no longer active (Back only); 503 signing unavailable and 429 return to the same
-   * request with a banner and keep the session claim; a result whose signature cannot be verified
-   * is "unconfirmed"; a request that was sent without a usable answer is "uncertain". The session
-   * claim is cleared on every other outcome.
-   *
-   * <p>{@code leave=true} is the light leave-as-deny: the request screen's exit control sends a
-   * Deny, then always returns to the enrollments list, whatever the outcome (mobile #834 Q3: never
-   * trap the person; the integrating application shows the result).
+   * Explicit respond (Approve, Deny or leave): delegates to the mapped method with {@code
+   * auto=false}.
    *
    * @param enrollmentId local enrollment id
    * @param authAttemptId claimed attempt id
    * @param approved {@code true} for Approve
-   * @param challengeResponse 2-digit challenge (Approve only)
+   * @param challengeResponse the code (Approve only)
    * @param authAttemptProofToken proof token from the claimed pending
    * @param leave {@code true} when sent by the screen's exit control (forces Deny)
    * @param model Thymeleaf model
@@ -938,13 +936,31 @@ public class EzkeyAppController {
   }
 
   /**
-   * Sends the respond, explicit or automatic (#1892). With {@code auto=true} (the automatic form,
-   * only with Approve) the device signs {@code proofToken|true|auto} and sets {@code
-   * authAttemptAutoAccepted}; the server accepts it only for an attempt it offered the automatic
-   * form for. The explicit form signs {@code proofToken|accepted}, as before.
+   * Sends Approve / Deny, or the decline sent when the person leaves the request screen.
    *
-   * @param auto {@code true} for the automatic approval form
-   * @see #respondToAuth(Integer, Integer, Boolean, String, String, boolean, Model, HttpSession)
+   * <p>Outcomes follow the mobile pending-auth FSM where the evaluator sees them (#943): typed 409
+   * expired vs no longer active (Back only); 503 signing unavailable and 429 return to the same
+   * request with a banner and keep the session claim; a result whose signature cannot be verified
+   * is "unconfirmed"; a request that was sent without a usable answer is "uncertain". The session
+   * claim is cleared on every other outcome.
+   *
+   * <p>{@code leave=true} is the light leave-as-deny: the request screen's exit control sends a
+   * Deny, then always returns to the enrollments list, whatever the outcome (mobile #834 Q3: never
+   * trap the person; the integrating application shows the result).
+   *
+   * @param enrollmentId local enrollment id
+   * @param authAttemptId claimed attempt id
+   * @param approved {@code true} for Approve
+   * @param challengeResponse 2-digit challenge (Approve only)
+   * @param authAttemptProofToken proof token from the claimed pending
+   * @param leave {@code true} when sent by the screen's exit control (forces Deny)
+   * @param auto {@code true} for the automatic approval form (#1892): the device signs {@code
+   *     proofToken|true|auto} and sets {@code authAttemptAutoAccepted}; the server accepts it only
+   *     for an attempt it offered the automatic form for. The explicit form signs {@code
+   *     proofToken|accepted}, as before.
+   * @param model Thymeleaf model
+   * @param session HTTP session holding the claim
+   * @return view name
    */
   @PostMapping("/enrollments/{enrollmentId}/auth/respond")
   public String respondToAuth(
