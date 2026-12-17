@@ -1,0 +1,226 @@
+# Ezkey evaluation stack from the published GHCR images (#1853).
+#
+# No build, no Maven, no Demo Device: the five images of a release (migration, admin-api, auth-api,
+# integration-api, admin-ui) plus PostgreSQL. Guide: docs/EVALUATION_WITH_IMAGES.md.
+#
+#   export EZKEY_VERSION=X.Y.Z        # required, a published release; there is no `latest`
+#   docker compose -f docker/docker-compose.evaluation.yml up -d
+#
+# Run it from a clone or a source archive of the same tag: the PostgreSQL role script and the grants
+# script are mounted from this repository (./postgres/init, ../scripts/db). Public alpha, lab
+# posture, not for production. Passwords below are evaluation defaults for a machine you control:
+# ports are published on 127.0.0.1 only (EZKEY_AUTH_API_BIND widens the Auth API for a phone).
+name: ezkey-evaluation
+
+x-container-tz: &container-tz
+  TZ: ${TZ:-UTC}
+
+x-app-security: &app-security
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+x-image: &image-base ghcr.io/mgagp/ezkey
+
+services:
+  postgres:
+    image: postgres:19-alpine
+    environment:
+      <<: *container-tz
+      POSTGRES_DB: ezkey_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ezkey}
+      PGDATA: /var/lib/postgresql/data
+      EZKEY_DB_MIGRATE_PASSWORD: ${EZKEY_DB_MIGRATE_PASSWORD:-ezkey_migrate}
+      EZKEY_DB_ADMIN_PASSWORD: ${EZKEY_DB_ADMIN_PASSWORD:-ezkey_admin}
+      EZKEY_DB_AUTH_PASSWORD: ${EZKEY_DB_AUTH_PASSWORD:-ezkey_auth}
+      EZKEY_DB_INTEGRATION_PASSWORD: ${EZKEY_DB_INTEGRATION_PASSWORD:-ezkey_integration}
+      EZKEY_DB_CRYPTO_PASSWORD: ${EZKEY_DB_CRYPTO_PASSWORD:-ezkey_crypto}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks: [ezkey-network]
+    restart: unless-stopped
+
+  # One-shot: creates the encryption master key and the audit HMAC key in the shared volume when they
+  # are absent, owner-only, for the runtime user (UID 100, GID 101). Same result as
+  # docker/generate-encryption-keys.sh. Existing keys are never replaced.
+  keygen:
+    image: postgres:19-alpine
+    user: "0:0"
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -e
+        umask 077
+        mkdir -p /etc/ezkey/secrets /etc/ezkey/keysets
+        [ -s /etc/ezkey/secrets/master.key ] || head -c 32 /dev/urandom | base64 > /etc/ezkey/secrets/master.key
+        [ -s /etc/ezkey/secrets/audit-hmac.key ] || head -c 32 /dev/urandom | base64 > /etc/ezkey/secrets/audit-hmac.key
+        chmod 600 /etc/ezkey/secrets/master.key /etc/ezkey/secrets/audit-hmac.key
+        chmod 700 /etc/ezkey/secrets
+        chmod 755 /etc/ezkey/keysets
+        chown -R 100:101 /etc/ezkey
+    volumes:
+      - encryption-secrets:/etc/ezkey
+    networks: [ezkey-network]
+    restart: "no"
+
+  migration:
+    <<: *app-security
+    image: ${EZKEY_IMAGE_REGISTRY:-ghcr.io/mgagp}/ezkey-migration:${EZKEY_VERSION:?set EZKEY_VERSION to a published release, for example 0.3.0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *container-tz
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ezkey_db
+      SPRING_DATASOURCE_USERNAME: ezkey_migrate
+      SPRING_DATASOURCE_PASSWORD: ${EZKEY_DB_MIGRATE_PASSWORD:-ezkey_migrate}
+    networks: [ezkey-network]
+    restart: "no"
+
+  db-grants:
+    image: postgres:19-alpine
+    depends_on:
+      migration:
+        condition: service_completed_successfully
+    environment:
+      <<: *container-tz
+      PGPASSWORD: ${POSTGRES_PASSWORD:-ezkey}
+      PGHOST: postgres
+      PGDATABASE: ezkey_db
+      PGUSER: postgres
+      EZKEY_DB_CRYPTO_PASSWORD: ${EZKEY_DB_CRYPTO_PASSWORD:-ezkey_crypto}
+    volumes:
+      - ../scripts/db:/scripts:ro
+    entrypoint: ["/bin/sh", "/scripts/apply-grants.sh", "--in-container"]
+    networks: [ezkey-network]
+    restart: "no"
+
+  admin-api:
+    <<: *app-security
+    image: ${EZKEY_IMAGE_REGISTRY:-ghcr.io/mgagp}/ezkey-admin-api:${EZKEY_VERSION:?set EZKEY_VERSION to a published release, for example 0.3.0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migration:
+        condition: service_completed_successfully
+      db-grants:
+        condition: service_completed_successfully
+      keygen:
+        condition: service_completed_successfully
+    environment:
+      <<: *container-tz
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ezkey_db
+      SPRING_DATASOURCE_USERNAME: ezkey_admin
+      SPRING_DATASOURCE_PASSWORD: ${EZKEY_DB_ADMIN_PASSWORD:-ezkey_admin}
+      # The first Global Admin must name a real person (a generic username such as `admin` is refused).
+      EZKEY_ADMIN_INITIAL_USERNAME: ${EZKEY_ADMIN_INITIAL_USERNAME:-admin.docker}
+      EZKEY_ADMIN_INITIAL_EMAIL: ${EZKEY_ADMIN_INITIAL_EMAIL:-admin@ezkey.local}
+      EZKEY_ADMIN_INITIAL_FIRST_NAME: ${EZKEY_ADMIN_INITIAL_FIRST_NAME:-Admin}
+      EZKEY_ADMIN_INITIAL_LAST_NAME: ${EZKEY_ADMIN_INITIAL_LAST_NAME:-Docker}
+      # full (default): the enrollment material of the first Global Admin is printed in the Admin API
+      # log (docker compose logs admin-api). Enroll it with a device: docs/EVALUATION_WITH_IMAGES.md.
+      EZKEY_ADMIN_MFA_BOOTSTRAP_CREDENTIALS_OUTPUT_MODE: ${EZKEY_ADMIN_MFA_BOOTSTRAP_CREDENTIALS_OUTPUT_MODE:-full}
+      # Public Auth API base URL put in the enrollment QR. The default is for this machine only: set
+      # it to an address your device can reach (and EZKEY_AUTH_API_BIND to publish the port there).
+      EZKEY_QR_AUTH_BASE_URL: ${EZKEY_QR_AUTH_BASE_URL:-http://localhost:8080}
+      EZKEY_ORGANIZATION_NAME: ${EZKEY_ORGANIZATION_NAME:-Ezkey Evaluation}
+      MANAGEMENT_SERVER_PORT: 9081
+      EZKEY_RUNTIME_REQUIRE_RATE_LIMITS: "false"
+    volumes:
+      - encryption-secrets:/etc/ezkey
+      - bootstrap-artifacts:/var/lib/ezkey/bootstrap
+    networks: [ezkey-network]
+    restart: on-failure:3
+
+  auth-api:
+    <<: *app-security
+    image: ${EZKEY_IMAGE_REGISTRY:-ghcr.io/mgagp}/ezkey-auth-api:${EZKEY_VERSION:?set EZKEY_VERSION to a published release, for example 0.3.0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migration:
+        condition: service_completed_successfully
+      db-grants:
+        condition: service_completed_successfully
+      admin-api:
+        condition: service_healthy
+    environment:
+      <<: *container-tz
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ezkey_db
+      SPRING_DATASOURCE_USERNAME: ezkey_auth
+      SPRING_DATASOURCE_PASSWORD: ${EZKEY_DB_AUTH_PASSWORD:-ezkey_auth}
+      MANAGEMENT_SERVER_PORT: 8085
+      EZKEY_QR_AUTH_BASE_URL: ${EZKEY_QR_AUTH_BASE_URL:-http://localhost:8080}
+      EZKEY_ORGANIZATION_NAME: ${EZKEY_ORGANIZATION_NAME:-Ezkey Evaluation}
+      EZKEY_ENCRYPTION_KEYSET_BOOTSTRAP_WAIT: PT90S
+      EZKEY_RUNTIME_REQUIRE_RATE_LIMITS: "false"
+    volumes:
+      # Internet-facing service: no bootstrap-artifacts (Global Admin secrets).
+      - encryption-secrets:/etc/ezkey
+    ports:
+      - "${EZKEY_AUTH_API_BIND:-127.0.0.1}:8080:8080"
+    networks: [ezkey-network]
+    restart: on-failure:3
+
+  integration-api:
+    <<: *app-security
+    image: ${EZKEY_IMAGE_REGISTRY:-ghcr.io/mgagp}/ezkey-integration-api:${EZKEY_VERSION:?set EZKEY_VERSION to a published release, for example 0.3.0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migration:
+        condition: service_completed_successfully
+      db-grants:
+        condition: service_completed_successfully
+      admin-api:
+        condition: service_healthy
+    environment:
+      <<: *container-tz
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ezkey_db
+      SPRING_DATASOURCE_USERNAME: ezkey_integration
+      SPRING_DATASOURCE_PASSWORD: ${EZKEY_DB_INTEGRATION_PASSWORD:-ezkey_integration}
+      MANAGEMENT_SERVER_PORT: 7081
+      EZKEY_ENCRYPTION_KEYSET_BOOTSTRAP_WAIT: PT90S
+      EZKEY_RUNTIME_REQUIRE_RATE_LIMITS: "false"
+    volumes:
+      - encryption-secrets:/etc/ezkey
+    ports:
+      - "127.0.0.1:7080:7080"
+    networks: [ezkey-network]
+    restart: on-failure:3
+
+  admin-ui:
+    <<: *app-security
+    image: ${EZKEY_IMAGE_REGISTRY:-ghcr.io/mgagp}/ezkey-admin-ui:${EZKEY_VERSION:?set EZKEY_VERSION to a published release, for example 0.3.0}
+    depends_on:
+      admin-api:
+        condition: service_healthy
+    environment:
+      # host:port of the Admin API on the Compose network (no scheme).
+      EZKEY_ADMIN_API_UPSTREAM: admin-api:9080
+    ports:
+      - "127.0.0.1:${ADMIN_UI_PORT:-3090}:8080"
+    networks: [ezkey-network]
+    restart: unless-stopped
+
+networks:
+  ezkey-network:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  encryption-secrets:
+  bootstrap-artifacts:

@@ -2,6 +2,8 @@
 
 This directory contains Docker configuration files and scripts to run the complete Ezkey stack in containers.
 
+To try a release without building, use the published images instead: [`docs/EVALUATION_WITH_IMAGES.md`](../docs/EVALUATION_WITH_IMAGES.md) and `docker-compose.evaluation.yml` (no Demo Device, no `bootstrap-init`).
+
 If you are following the main project quick start, use `./ezkey-tests/clean-start.sh` from the repository root. This document covers the lower-level Docker entrypoints for developers who want direct control over the stack.
 
 ## Quick Start (5-Minute Setup)
