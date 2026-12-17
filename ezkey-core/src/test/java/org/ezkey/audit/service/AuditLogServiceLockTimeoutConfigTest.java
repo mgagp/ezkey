@@ -44,7 +44,8 @@ class AuditLogServiceLockTimeoutConfigTest {
   @Test
   @DisplayName("outside 1 ms .. 2147483647 ms the service refuses to start")
   void outOfRange_isRejected() {
-    for (Duration bad : new Duration[] {Duration.ZERO, Duration.ofSeconds(-1), Duration.ofDays(30)}) {
+    for (Duration bad :
+        new Duration[] {Duration.ZERO, Duration.ofSeconds(-1), Duration.ofDays(30)}) {
       assertThatThrownBy(() -> service(bad))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("ezkey.audit.write.lock-timeout");
