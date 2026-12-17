@@ -69,7 +69,7 @@ run in one transaction.
 | `EnrollmentTxHelper` | **Keep.** Isolated INVALID / EXPIRED commit before the parent rolls back. Bind and verify are already separate services. |
 | `AuthAttemptTxHelper` | **Keep.** Same isolated INVALID commit on respond. |
 | `AdminAuthAttemptTxHelper` | **Keep — wait exception.** `REQUIRES_NEW` so the pending row is committed before `AuthAttemptWaitService` (`NOT_SUPPORTED`) polls for the device respond. Not an SRP compensation. |
-| `AuditLogService` `TransactionTemplate` | **Keep.** Documented fail-open: programmatic `REQUIRES_NEW` so an inner rollback cannot escape as `UnexpectedRollbackException`. |
+| `AuditLogService` `TransactionTemplate` | **Keep.** Documented fail-open: programmatic `REQUIRES_NEW` so an inner rollback cannot escape as `UnexpectedRollbackException`. Its lock wait on a row held by the caller is bounded by `ezkey.audit.write.lock-timeout` (#1767). |
 | Re-encryption creation / processing / row persistence | **Keep as collaborators.** Already split. The leftover smell is the **orchestrator** still declaring `@Transactional` on the scheduled entry. |
 
 `AdminBootstrapService.doBootstrapAdminMfa()` still carries a **private** `@Transactional`

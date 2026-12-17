@@ -23,6 +23,12 @@ release: [`RELEASING.md`](RELEASING.md).
 - An evaluation Compose file that runs the published images, `docker/docker-compose.evaluation.yml`,
   and its guide, `docs/EVALUATION_WITH_IMAGES.md` (#1853).
 
+### Fixed
+
+- The audit write no longer waits without bound for a row lock held by the calling transaction:
+  it ends after the new optional `ezkey.audit.write.lock-timeout` (default 2 s) and the entry is
+  absorbed like any other lost entry (fail-open, alert `AUDIT_WRITE_FAILED`) ([#1767](https://github.com/mgagp/ezkey/issues/1767)).
+
 ## [0.2.0] - 2026-12-14
 
 First product release (the mobile apps already shipped `0.1.2-alpha`, so the line starts at

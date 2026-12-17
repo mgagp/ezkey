@@ -53,6 +53,16 @@ public interface AuditLogRepository
   Long nextAuditLogId();
 
   /**
+   * Bounds, for the current transaction only, how long a statement waits for a row lock ({@code
+   * set_config(..., is_local = true)}). Used by the audit write transaction (#1767).
+   *
+   * @param milliseconds wait bound in milliseconds, as text (for example {@code 2000})
+   * @return the value now in force, as PostgreSQL reports it
+   */
+  @Query(value = "SELECT set_config('lock_timeout', :milliseconds, true)", nativeQuery = true)
+  String setLocalLockTimeout(@Param("milliseconds") String milliseconds);
+
+  /**
    * Counts audit entries of one type and some actions for one tenant since a moment.
    *
    * @param eventType event type

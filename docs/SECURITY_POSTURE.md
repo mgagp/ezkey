@@ -371,6 +371,17 @@ See [`../product-docs/global/normative-posture.md`](../product-docs/global/norma
   wait while the caller holds a connection, #1603), and absorbs its own failure. The ERROR line no
   longer carries the exception message (a PostgreSQL message can quote the failing row); the full
   exception, which can quote it, is logged at DEBUG only.
+- **2026-12-17 ([#1767](https://github.com/mgagp/ezkey/issues/1767)):** The audit write
+  (`REQUIRES_NEW`, second connection) waits at most `ezkey.audit.write.lock-timeout` (default 2 s)
+  for a row lock, per statement (valid range 1 ms to 2147483647 ms), set as `lock_timeout` local to that transaction. Reproduced on PostgreSQL: the
+  foreign-key check of the insert takes a key-share lock on the referenced row, so a caller that
+  holds `SELECT ... FOR UPDATE` (or has deleted or re-keyed it) on that row and then audits it
+  waits on its own audit call; PostgreSQL sees two sessions, never a cycle, so no `40P01` and no
+  end. Now the wait ends with SQLSTATE `55P03` and the entry is lost like any absorbed failure:
+  **fail-open, same as #1581** (ERROR line with `sqlState=55P03`, alert `AUDIT_WRITE_FAILED`). No
+  retry (the caller still holds the lock) and no durable fallback (a second store would be a
+  second delivery guarantee we do not claim). The caller loses about 2 s per blocked statement on that call. The bound also applies to a wait on a lock held by another replica or writer: a legitimate wait over 2 s now loses the entry (fail-open, alert) instead of succeeding, which the audit write's short insert path makes unlikely. Test:
+  `AuditWriteLockTimeoutPostgresTest`.
 - **2026-10-19 (#905):** Local/HA Docker profiles set `management.server.address=0.0.0.0` so
   HAProxy and peers can health-check management ports; IDE defaults stay `127.0.0.1`. Host
   exposure remains `127.0.0.1:port:port` (non-HA) or `expose` only (HA API replicas).
