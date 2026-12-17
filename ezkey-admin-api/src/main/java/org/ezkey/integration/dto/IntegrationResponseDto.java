@@ -78,4 +78,11 @@ public record IntegrationResponseDto(
             description =
                 "Whether this is the system integration (e.g. admin MFA); used by UI to adapt"
                     + " detail page")
-        Boolean isSystemIntegration) {}
+        Boolean isSystemIntegration,
+    @Schema(
+            description =
+                "Whether automatic sign-in from known browsers is enabled for this integration"
+                    + " (off by default, never on for the system integration). Change it with"
+                    + " POST /api/v1/integrations/{id}/auto-accept",
+            example = "false")
+        Boolean autoAcceptEnabled) {}

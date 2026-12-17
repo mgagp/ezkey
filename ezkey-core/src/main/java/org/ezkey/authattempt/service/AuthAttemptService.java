@@ -511,6 +511,12 @@ public class AuthAttemptService {
 
     authAttempt.setWaiterSecretHash(authRequest.getWaiterSecretHash());
 
+    // Every attempt gets a selector (#1892): only its hash is stored, the plaintext is returned
+    // once. The Admin API never shows it, so an admin attempt can never be scanned.
+    String selector = AuthAttemptSelector.generate(codeRandom);
+    authAttempt.setAuthAttemptSelectorHash(AuthAttemptSelector.hash(selector));
+    authAttempt.setAuthAttemptKnownBrowser(authRequest.isKnownBrowser());
+
     int ttlSeconds = resolveAppliedTtlSeconds(authRequest.getTtlSeconds());
     authAttempt.setCreatedAt(now);
     authAttempt.setExpiresAt(now.plusSeconds(ttlSeconds));
@@ -526,6 +532,8 @@ public class AuthAttemptService {
     response.setCreatedAt(savedAuthAttempt.getCreatedAt()); // Required for FK to partitioned table
     response.setTimeoutSeconds(ttlSeconds); // Applied TTL (request clamp or server default)
     response.setExpiresAt(savedAuthAttempt.getExpiresAt()); // Absolute expiration timestamp
+    response.setAuthAttemptSelector(selector);
+    response.setIntegrationId(enrollment.getIntegrationId());
 
     return response;
   }

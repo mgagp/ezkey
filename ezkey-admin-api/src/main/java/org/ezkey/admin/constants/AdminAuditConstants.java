@@ -333,6 +333,12 @@ public final class AdminAuditConstants {
   /** Audit action for unexpected integration creation errors. */
   public static final String INTEGRATION_CREATION_ERROR = "integration_creation_error";
 
+  /**
+   * Audit action for a change of the automatic sign-in setting of an integration (#1892). Recorded
+   * under the {@code INTEGRATION_UPDATED} event type, with the old and the new value.
+   */
+  public static final String INTEGRATION_AUTO_ACCEPT_CHANGED = "integration_auto_accept_changed";
+
   /** Audit action for successful integration retirement. */
   public static final String INTEGRATION_RETIRED = "integration_retired";
 

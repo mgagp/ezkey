@@ -220,6 +220,13 @@ public class AuthAttemptRespondService {
     refundFailIpAfterOwnership(clientContext);
     consumeOwnershipRateLimit(authAttempt.getAuthAttemptId());
     ensureNotExpired(authAttempt);
+    if (isAutoRequest(request) && !authAttempt.isAuthAttemptAutoAcceptOffered()) {
+      // The device signed the automatic form for an attempt the server never offered it for: a
+      // client bug or a tampered client (#1892). Fail closed, no approval.
+      logger.warn(
+          "Auto-accept refused: not offered on auth attempt {}", authAttempt.getAuthAttemptId());
+      return () -> refuseAutoAccept(request, authAttempt);
+    }
     if (challengeRejected(request, authAttempt, enrollment)) {
       logger.warn(
           "❌ Challenge validation failed for authAttemptId: {}", authAttempt.getAuthAttemptId());
@@ -258,6 +265,34 @@ public class AuthAttemptRespondService {
       AuthAttemptRespondRequest request, AuthAttempt authAttempt) {
     authAttemptTxHelper.markAsInvalid(authAttempt.getAuthAttemptId());
     return inTransaction(() -> buildFailedResponse(request, authAttempt));
+  }
+
+  /**
+   * Commits {@code INVALID} and signs the {@code FAILED} body for an automatic approval that was
+   * never offered. Same shape as {@link #failChallenge}; the Auth API audits it as {@code
+   * auth_attempt_auto_accept_refused} (#1892).
+   *
+   * @param request the authentication response request
+   * @param authAttempt the attempt the server did not offer the automatic form for
+   * @return the signed FAILED response, flagged as an auto-accept refusal
+   */
+  private AuthAttemptRespondResponse refuseAutoAccept(
+      AuthAttemptRespondRequest request, AuthAttempt authAttempt) {
+    authAttemptTxHelper.markAsInvalid(authAttempt.getAuthAttemptId());
+    AuthAttemptRespondResponse response =
+        inTransaction(() -> buildFailedResponse(request, authAttempt));
+    response.setAutoAcceptRefused(true);
+    return response;
+  }
+
+  /**
+   * Tells whether the request carries the automatic-approval flag.
+   *
+   * @param request the authentication response request
+   * @return {@code true} when {@code authAttemptAutoAccepted} is {@code true}
+   */
+  private static boolean isAutoRequest(AuthAttemptRespondRequest request) {
+    return Boolean.TRUE.equals(request.getAuthAttemptAutoAccepted());
   }
 
   private <T> T inTransaction(Supplier<T> work) {
@@ -494,9 +529,18 @@ public class AuthAttemptRespondService {
   private boolean deviceSignatureValid(
       AuthAttemptRespondRequest request, AuthAttempt authAttempt, Enrollment enrollment) {
     boolean accepted = Boolean.TRUE.equals(request.getAuthAttemptAccepted());
+    // Exactly one string is verified, chosen by the fields present (#1892): the auto form when the
+    // flag is set, the explicit form otherwise. No fallback. An auto flag without an approval
+    // cannot verify, and the explicit signature sent with the auto flag fails the auto string.
+    if (isAutoRequest(request) && !accepted) {
+      return false;
+    }
     String payload =
-        AuthAttemptSignaturePayload.buildRespondPayload(
-            authAttempt.getAuthAttemptProofToken(), accepted);
+        isAutoRequest(request)
+            ? AuthAttemptSignaturePayload.buildAutoRespondPayload(
+                authAttempt.getAuthAttemptProofToken())
+            : AuthAttemptSignaturePayload.buildRespondPayload(
+                authAttempt.getAuthAttemptProofToken(), accepted);
     return signatureService.validateDeviceSignature(
         enrollment.getDeviceKeyAlgorithm(),
         payload,
@@ -622,6 +666,11 @@ public class AuthAttemptRespondService {
     }
     authAttempt.setAuthAttemptStatus(newStatus);
     if (newStatus == AuthAttemptStatus.ACCEPTED) {
+      if (isAutoRequest(request)) {
+        // The approval mode is the string that verified; stored for the audit and the Admin UI.
+        authAttemptRepository.markAutoAccepted(authAttempt.getAuthAttemptId());
+        authAttempt.setAuthAttemptAutoAccepted(true);
+      }
       // Bulk update: saving the entity would bump @Version on every approval (#940, #1433).
       enrollmentRepository.touchLastUsedAt(enrollment.getEnrollmentId(), OffsetDateTime.now());
     } else if (newStatus == AuthAttemptStatus.REJECTED) {
@@ -648,6 +697,8 @@ public class AuthAttemptRespondService {
       response.setResult(AuthenticationResult.DENIED);
     }
     response.setMessage("Auth attempt completed");
+    response.setAutoAccepted(
+        isAutoRequest(request) && Boolean.TRUE.equals(request.getAuthAttemptAccepted()));
     response.setAuthAttemptId(authAttempt.getAuthAttemptId());
     response.setCreatedAt(authAttempt.getCreatedAt());
     attachRespondResultSignature(response, enrollment, authAttempt.getAuthAttemptProofToken());

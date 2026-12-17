@@ -352,6 +352,80 @@ class EzkeyAuthenticator {
     );
   }
 
+  /// Claims the live pending auth attempt that a scanned QR designates (#1892): [code] and
+  /// [selector] come from the `EZKA1` payload. Returns `null` (HTTP 204) when none matches,
+  /// including a QR that was already scanned.
+  ///
+  /// The device signs `token|code|selector` and verifies the four-segment answer
+  /// `proofToken|authAttemptId|code|eligible`; there is no fallback to the typed form. The answer
+  /// must carry `authAttemptAutoAcceptEligible`, otherwise it is not an answer to a scanned pull.
+  /// Never log [code] or [selector].
+  Future<PendingAuthAttempt?> checkPendingScanned(
+    EzkeyEnrollment enrollment,
+    int code,
+    String selector,
+  ) async {
+    if (code < 10 || code > 999999) {
+      throw const EzkeyValidationException(
+        'The code must have 2 to 6 digits and no leading zero',
+      );
+    }
+    if (!RegExp(r'^[A-Za-z0-9_-]{22}$').hasMatch(selector)) {
+      throw const EzkeyValidationException(
+        'The selector must have 22 characters of A-Z, a-z, 0-9, _ or -',
+      );
+    }
+    final deviceProofToken = generateProofToken();
+    final signed = await _signLowS(
+      enrollment.deviceKeyAlias,
+      buildScannedPendingRequestPayload(deviceProofToken, code, selector),
+    );
+    final response = await _api(enrollment.authApiBaseUrl).pending(
+      PendingAuthRequest(
+        enrollmentId: enrollment.enrollmentId,
+        enrollmentProofToken: enrollment.enrollmentProofToken,
+        deviceProofToken: deviceProofToken,
+        deviceProofTokenSigned: signed,
+        authAttemptChallengeResponse: code,
+        authAttemptSelector: selector,
+      ),
+    );
+    if (response == null) {
+      return null;
+    }
+    final eligible = response.authAttemptAutoAcceptEligible;
+    if (eligible == null) {
+      throw const EzkeyIntegrityException(
+        EzkeyIntegrityCheck.malformedResponse,
+        'Scanned pull answered without authAttemptAutoAcceptEligible',
+      );
+    }
+    final payload = buildScannedPendingPayload(
+      response.authAttemptProofToken,
+      response.authAttemptId,
+      code,
+      eligible,
+    );
+    if (!await verifyEd25519(
+      payload,
+      response.authAttemptProofTokenSignedByIntegration,
+      enrollment.integrationPublicKey,
+    )) {
+      throw const EzkeyIntegrityException(
+        EzkeyIntegrityCheck.pendingSignature,
+        'Pending answer integration signature is invalid',
+      );
+    }
+    return PendingAuthAttempt(
+      enrollmentLocalId: enrollment.localId,
+      authAttemptId: response.authAttemptId,
+      authAttemptProofToken: response.authAttemptProofToken,
+      challengeCode: code,
+      receivedAt: _clock().toUtc(),
+      autoAcceptEligible: eligible,
+    );
+  }
+
   /// Polls [checkPending] every [interval] until an attempt arrives or [timeout] elapses
   /// (returns `null`). Transient [EzkeyNetworkException]s are retried; other errors propagate.
   ///
@@ -423,6 +497,24 @@ class EzkeyAuthenticator {
     return _respond(enrollment, attempt, accepted: true);
   }
 
+  /// Approves [attempt] with the automatic form `proofToken|true|auto` (#1892).
+  ///
+  /// Allowed only when [attempt] came from [checkPendingScanned] with
+  /// [PendingAuthAttempt.autoAcceptEligible] `true`; otherwise throws [EzkeyValidationException] and
+  /// sends nothing. The person's opt-in on the enrollment and the protected-approval prompt are the
+  /// caller's job, before this call.
+  Future<AuthAttemptOutcome> approveAutomatically(
+    EzkeyEnrollment enrollment,
+    PendingAuthAttempt attempt,
+  ) {
+    if (!attempt.autoAcceptEligible) {
+      throw const EzkeyValidationException(
+        'The server did not offer the automatic sign-in for this attempt',
+      );
+    }
+    return _respond(enrollment, attempt, accepted: true, automatic: true);
+  }
+
   /// Denies [attempt]. A denial sends no code.
   Future<AuthAttemptOutcome> deny(
     EzkeyEnrollment enrollment,
@@ -435,6 +527,7 @@ class EzkeyAuthenticator {
     EzkeyEnrollment enrollment,
     PendingAuthAttempt attempt, {
     required bool accepted,
+    bool automatic = false,
   }) async {
     if (attempt.enrollmentLocalId != enrollment.localId) {
       throw const EzkeyValidationException(
@@ -454,7 +547,9 @@ class EzkeyAuthenticator {
     try {
       signed = await _signLowS(
         enrollment.deviceKeyAlias,
-        buildRespondPayload(attempt.authAttemptProofToken, accepted),
+        automatic
+            ? buildAutoRespondPayload(attempt.authAttemptProofToken)
+            : buildRespondPayload(attempt.authAttemptProofToken, accepted),
       );
     } catch (_) {
       // Nothing was sent: the user may decide again.
@@ -470,6 +565,7 @@ class EzkeyAuthenticator {
           authAttemptAccepted: accepted,
           authAttemptProofTokenSignedByDevice: signed,
           authAttemptChallengeResponse: accepted ? attempt.challengeCode : null,
+          authAttemptAutoAccepted: automatic ? true : null,
         ),
       );
     } on EzkeyNetworkException catch (error) {

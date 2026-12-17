@@ -51,6 +51,8 @@ public class AuthAttemptCreateRequest {
    */
   private Integer ttlSeconds;
 
+  private boolean knownBrowser;
+
   /**
    * Gets the enrollment ID for this authentication attempt.
    *
@@ -103,5 +105,23 @@ public class AuthAttemptCreateRequest {
    */
   public void setTtlSeconds(Integer ttlSeconds) {
     this.ttlSeconds = ttlSeconds;
+  }
+
+  /**
+   * Returns whether the integration says the browser is known (#1892).
+   *
+   * @return the known-browser signal, false by default
+   */
+  public boolean isKnownBrowser() {
+    return knownBrowser;
+  }
+
+  /**
+   * Sets the known-browser signal. It is one of the four auto-accept eligibility conditions.
+   *
+   * @param knownBrowser the signal given by the integration
+   */
+  public void setKnownBrowser(boolean knownBrowser) {
+    this.knownBrowser = knownBrowser;
   }
 }

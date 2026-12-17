@@ -1,0 +1,38 @@
+meta {
+  name: 6 crypto build scanned pending payload
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{base_url_crypto_api}}/api/v1/crypto/payload-helper
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+      "type": "pending-scanned",
+      "proofToken": "{{authAttemptProofToken}}",
+      "authAttemptId": {{authAttemptId}},
+      "challengeResponse": {{authAttemptChallengeResponse}},
+      "eligible": {{authAttemptAutoAcceptEligible}}
+  }
+}
+
+script:post-response {
+  test("Status code is 200", function () {
+      expect(res.getStatus()).to.equal(200);
+  });
+  if (res.getStatus() === 200) {
+      bru.setEnvVar("pendingPayload", res.getBody().payload);
+  }
+}
+
+settings {
+  encodeUrl: true
+}
+
+docs {
+  Builds the four-segment string the integration signed for a scanned answer (`proofToken|authAttemptId|code|eligible`). Sets `pendingPayload`, so step 7 verifies it.
+}

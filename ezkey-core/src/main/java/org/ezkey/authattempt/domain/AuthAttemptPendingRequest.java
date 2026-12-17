@@ -89,6 +89,8 @@ public class AuthAttemptPendingRequest {
   /** Challenge code typed by the person; selects the attempt and is part of the signed data. */
   private Integer authAttemptChallengeResponse;
 
+  private String authAttemptSelector;
+
   /**
    * Gets the enrollment ID for this pending authentication request.
    *
@@ -177,5 +179,23 @@ public class AuthAttemptPendingRequest {
    */
   public void setAuthAttemptChallengeResponse(Integer authAttemptChallengeResponse) {
     this.authAttemptChallengeResponse = authAttemptChallengeResponse;
+  }
+
+  /**
+   * Returns the QR selector of a scanned pull, null for a typed pull (#1892).
+   *
+   * @return the value
+   */
+  public String getAuthAttemptSelector() {
+    return authAttemptSelector;
+  }
+
+  /**
+   * Sets the QR selector. Its presence selects the scanned form of the signed strings.
+   *
+   * @param authAttemptSelector the value
+   */
+  public void setAuthAttemptSelector(String authAttemptSelector) {
+    this.authAttemptSelector = authAttemptSelector;
   }
 }

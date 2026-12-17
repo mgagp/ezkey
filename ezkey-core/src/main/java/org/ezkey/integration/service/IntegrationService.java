@@ -31,6 +31,7 @@ import org.ezkey.integration.exception.IntegrationCodeAlreadyExistsException;
 import org.ezkey.integration.exception.IntegrationCreateValidationException;
 import org.ezkey.integration.exception.IntegrationHasEnrollmentsException;
 import org.ezkey.integration.exception.IntegrationLifecycleStateException;
+import org.ezkey.integration.exception.SystemIntegrationAutoAcceptException;
 import org.ezkey.integration.exception.SystemIntegrationLifecycleException;
 import org.ezkey.integration.mapper.IntegrationServiceMapper;
 import org.ezkey.service.EntityEligibilityService;
@@ -282,6 +283,36 @@ public class IntegrationService {
         createdByAdmin.getUsername());
 
     return response;
+  }
+
+  /**
+   * Turns the automatic sign-in from known browsers on or off for an integration (#1892).
+   *
+   * <p>Off is the kill switch: the Auth API reads the value at every scanned pull, so the next pull
+   * signs {@code eligible=false}, including for attempts already shown. The system integration is
+   * refused whatever the value: automatic sign-in is never offered for administrator MFA (L4).
+   *
+   * @param id the integration id
+   * @param enabled the new value
+   * @return the saved integration
+   * @throws ResourceNotFoundException when the integration does not exist
+   * @throws SystemIntegrationAutoAcceptException for the system integration
+   */
+  @Transactional
+  public Integration setAutoAcceptEnabled(Integer id, boolean enabled) {
+    Integration integration =
+        integrationRepository
+            .findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Integration", id));
+    if (Boolean.TRUE.equals(integration.getIsSystemIntegration())) {
+      throw new SystemIntegrationAutoAcceptException(
+          "Automatic sign-in is never offered for the system integration (administrator MFA).");
+    }
+    if (integration.isAutoAcceptEnabled() == enabled) {
+      return integration;
+    }
+    integration.setAutoAcceptEnabled(enabled);
+    return integrationRepository.save(integration);
   }
 
   /** Retires an integration while preserving its historical footprint. */

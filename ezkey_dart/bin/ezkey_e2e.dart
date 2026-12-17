@@ -283,6 +283,27 @@ class _Suite {
         <String, Object?>{'proofToken': token, 'challengeResponse': 42},
         buildPendingRequestPayload(token, 42),
       ),
+      'pending-request-scanned': (
+        <String, Object?>{
+          'proofToken': token,
+          'challengeResponse': 42,
+          'selector': 'q3JtU1b7x0V2m9aKd8s4Zw',
+        },
+        buildScannedPendingRequestPayload(token, 42, 'q3JtU1b7x0V2m9aKd8s4Zw'),
+      ),
+      'pending-scanned': (
+        <String, Object?>{
+          'proofToken': token,
+          'authAttemptId': 7,
+          'challengeResponse': 42,
+          'eligible': true,
+        },
+        buildScannedPendingPayload(token, 7, 42, true),
+      ),
+      'respond-auto': (
+        <String, Object?>{'proofToken': token},
+        buildAutoRespondPayload(token),
+      ),
       'respond': (
         <String, Object?>{'proofToken': token, 'accepted': false},
         buildRespondPayload(token, false),

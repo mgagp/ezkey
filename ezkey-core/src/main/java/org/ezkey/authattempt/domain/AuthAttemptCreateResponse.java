@@ -84,6 +84,10 @@ public class AuthAttemptCreateResponse {
    */
   private OffsetDateTime expiresAt;
 
+  private String authAttemptSelector;
+
+  private Integer integrationId;
+
   /**
    * Gets the authentication attempt ID.
    *
@@ -172,5 +176,54 @@ public class AuthAttemptCreateResponse {
    */
   public void setExpiresAt(OffsetDateTime expiresAt) {
     this.expiresAt = expiresAt;
+  }
+
+  /**
+   * Returns the plaintext QR selector, set once at create (#1892). Never log it.
+   *
+   * @return the 22-character selector
+   */
+  public String getAuthAttemptSelector() {
+    return authAttemptSelector;
+  }
+
+  /**
+   * Sets the plaintext QR selector.
+   *
+   * @param authAttemptSelector the 22-character selector
+   */
+  public void setAuthAttemptSelector(String authAttemptSelector) {
+    this.authAttemptSelector = authAttemptSelector;
+  }
+
+  /**
+   * Returns the integration that owns the attempt, for the QR payload.
+   *
+   * @return the integration id
+   */
+  public Integer getIntegrationId() {
+    return integrationId;
+  }
+
+  /**
+   * Sets the integration that owns the attempt.
+   *
+   * @param integrationId the integration id
+   */
+  public void setIntegrationId(Integer integrationId) {
+    this.integrationId = integrationId;
+  }
+
+  @Override
+  public String toString() {
+    return "AuthAttemptCreateResponse{authAttemptId="
+        + authAttemptId
+        + ", authAttemptChallenge="
+        + (authAttemptChallenge != null ? "[PROTECTED]" : "null")
+        + ", authAttemptSelector="
+        + (authAttemptSelector != null ? "[PROTECTED]" : "null")
+        + ", expiresAt="
+        + expiresAt
+        + '}';
   }
 }

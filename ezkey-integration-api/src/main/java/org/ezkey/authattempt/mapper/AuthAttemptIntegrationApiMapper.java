@@ -14,10 +14,10 @@ import org.ezkey.authattempt.domain.AuthAttemptCreateResponse;
 import org.ezkey.authattempt.domain.AuthAttemptWaitRequest;
 import org.ezkey.authattempt.domain.AuthAttemptWaitResponse;
 import org.ezkey.authattempt.domain.entity.AuthAttempt;
-import org.ezkey.authattempt.dto.AuthAttemptCreateResponseDto;
 import org.ezkey.authattempt.dto.AuthAttemptDto;
 import org.ezkey.authattempt.dto.AuthAttemptWaitRequestDto;
 import org.ezkey.authattempt.dto.AuthAttemptWaitResponseDto;
+import org.ezkey.authattempt.dto.IntegrationAuthAttemptCreateResponseDto;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
@@ -36,7 +36,7 @@ import org.mapstruct.ReportingPolicy;
  * <ul>
  *   <li><b>Entity → Response DTO:</b> AuthAttempt → AuthAttemptDto
  *   <li><b>Domain → Create Response DTO:</b> AuthAttemptCreateResponse →
- *       AuthAttemptCreateResponseDto
+ *       IntegrationAuthAttemptCreateResponseDto
  *   <li><b>Request DTO → Domain:</b> AuthAttemptWaitRequestDto → AuthAttemptWaitRequest
  *   <li><b>Domain → Wait Response DTO:</b> AuthAttemptWaitResponse → AuthAttemptWaitResponseDto
  * </ul>
@@ -57,7 +57,7 @@ import org.mapstruct.ReportingPolicy;
  * @since 2025
  * @see AuthAttempt
  * @see AuthAttemptDto
- * @see AuthAttemptCreateResponseDto
+ * @see IntegrationAuthAttemptCreateResponseDto
  * @see AuthAttemptWaitRequestDto
  * @see AuthAttemptWaitResponseDto
  */
@@ -78,17 +78,22 @@ public interface AuthAttemptIntegrationApiMapper {
   @Mapping(target = "enrollmentName", ignore = true)
   @Mapping(target = "tenantId", ignore = true)
   @Mapping(target = "tenantName", ignore = true)
+  @Mapping(target = "autoAccepted", source = "authAttemptAutoAccepted")
   AuthAttemptDto toDto(AuthAttempt entity);
 
   /**
-   * Converts an AuthAttemptCreateResponse domain object to an AuthAttemptCreateResponseDto.
+   * Converts an AuthAttemptCreateResponse domain object to an
+   * IntegrationAuthAttemptCreateResponseDto.
    *
    * <p>Used after a successful authentication attempt creation to build the HTTP 201 response.
    *
    * @param response the AuthAttemptCreateResponse domain object
-   * @return the corresponding AuthAttemptCreateResponseDto
+   * @return the corresponding IntegrationAuthAttemptCreateResponseDto
    */
-  AuthAttemptCreateResponseDto toAuthAttemptCreateResponseDto(AuthAttemptCreateResponse response);
+  @Mapping(target = "authAttemptQrPayload", ignore = true)
+  @Mapping(target = "authAttemptQrSvg", ignore = true)
+  IntegrationAuthAttemptCreateResponseDto toAuthAttemptCreateResponseDto(
+      AuthAttemptCreateResponse response);
 
   /**
    * Converts an AuthAttemptWaitRequestDto to an AuthAttemptWaitRequest domain object.

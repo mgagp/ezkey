@@ -30,6 +30,8 @@ import java.time.Instant;
  * @param claimedAt instant when the claim was stored in session
  * @param expiresAt session invalidation instant for this claim; {@code null} means use only the
  *     session TTL cap
+ * @param autoAcceptEligible the signed eligibility flag of a scanned pull (#1892); {@code null} for
+ *     a typed pull, which has none
  * @since 2026
  */
 public record ClaimedPendingAuth(
@@ -38,7 +40,35 @@ public record ClaimedPendingAuth(
     String authAttemptProofToken,
     int challengeCode,
     Instant claimedAt,
-    Instant expiresAt) {
+    Instant expiresAt,
+    Boolean autoAcceptEligible) {
+
+  /**
+   * Typed-code claim: no QR was scanned, so no eligibility answer exists ({@code null}).
+   *
+   * @param enrollmentId local enrollment id
+   * @param authAttemptId claimed attempt id
+   * @param authAttemptProofToken proof token from the pending answer
+   * @param challengeCode the code
+   * @param claimedAt when the claim was made
+   * @param expiresAt when the attempt expires, or {@code null}
+   */
+  public ClaimedPendingAuth(
+      Integer enrollmentId,
+      Integer authAttemptId,
+      String authAttemptProofToken,
+      int challengeCode,
+      Instant claimedAt,
+      Instant expiresAt) {
+    this(
+        enrollmentId,
+        authAttemptId,
+        authAttemptProofToken,
+        challengeCode,
+        claimedAt,
+        expiresAt,
+        null);
+  }
 
   /** Masks the proof token and the code so a stray log line cannot leak them. */
   @Override
@@ -51,6 +81,8 @@ public record ClaimedPendingAuth(
         + claimedAt
         + ", expiresAt="
         + expiresAt
+        + ", autoAcceptEligible="
+        + autoAcceptEligible
         + '}';
   }
 

@@ -23,6 +23,7 @@ import org.ezkey.demo.device.service.EnrollmentVerifyPayloadUtil;
 import org.ezkey.demo.device.service.InvalidAuthApiUrlException;
 import org.ezkey.demo.device.service.PendingAuthClaimSession;
 import org.ezkey.demo.device.service.PendingAuthPull;
+import org.ezkey.demo.device.service.ScannedQr;
 import org.ezkey.demo.device.util.LogSanitizer;
 import org.ezkey.demo.device.view.EnrollmentTenantGrouper;
 import org.ezkey.demodevice.generated.dto.AuthAttemptPendingRequestDto;
@@ -152,6 +153,9 @@ public class EzkeyAppController {
       "No sign-in request matches this code. Check the code on the sign-in screen.";
 
   /** The typed code is not 2 to 6 digits. */
+  static final String MSG_QR_NOT_VALID =
+      "That QR text is not valid. Paste the whole text shown under the QR, or type the code.";
+
   static final String MSG_ENTER_CODE =
       "Enter the code shown on the sign-in screen (2 to 6 digits).";
 
@@ -676,10 +680,30 @@ public class EzkeyAppController {
    * deviceProofToken|code}; the Auth API answers 204 when no live attempt holds that code. The code
    * is never logged.
    */
+  public String pullPendingAuth(
+      Integer enrollmentId, String codeInput, Model model, HttpSession session) {
+    return pullPendingAuth(enrollmentId, codeInput, null, model, session);
+  }
+
+  /**
+   * Pulls the pending attempt, typed or scanned (#1892). With a pasted QR text the device signs
+   * {@code deviceProofToken|code|selector} and expects the four-segment answer {@code
+   * proofToken|id|code|eligible}; without it, the typed form above, unchanged. Exactly one string
+   * is verified, chosen by what was sent, with no fallback. The QR text, the selector and the code
+   * are never logged.
+   *
+   * @param enrollmentId local enrollment id
+   * @param codeInput the typed code (typed pull)
+   * @param qrInput the pasted QR text (scanned pull), blank for a typed pull
+   * @param model Thymeleaf model
+   * @param session HTTP session holding the claim
+   * @return view name
+   */
   @PostMapping("/enrollments/{enrollmentId}/auth/pull")
   public String pullPendingAuth(
       @PathVariable("enrollmentId") Integer enrollmentId,
       @RequestParam(value = "code", required = false) String codeInput,
+      @RequestParam(value = "qr", required = false) String qrInput,
       Model model,
       HttpSession session) {
     model.addAttribute("pageTitle", "Authentication");
@@ -693,19 +717,36 @@ public class EzkeyAppController {
       Record rec = recOpt.get();
       applyEnrollmentIdentity(model, rec);
 
-      Integer code = parseTypedCode(codeInput);
+      boolean scanned = qrInput != null && !qrInput.isBlank();
+      ScannedQr qr = null;
+      Integer code;
+      if (scanned) {
+        qr = ScannedQr.parse(qrInput).orElse(null);
+        if (qr == null) {
+          model.addAttribute("error", MSG_QR_NOT_VALID);
+          model.addAttribute("hasPendingAuth", false);
+          return "phone/ezkey/auth";
+        }
+        code = qr.code();
+      } else {
+        code = parseTypedCode(codeInput);
+      }
       if (code == null) {
         model.addAttribute("error", MSG_ENTER_CODE);
         model.addAttribute("hasPendingAuth", false);
         return "phone/ezkey/auth";
       }
 
-      // Generate device proof token; the typed code sits inside the signed data
+      // Generate device proof token; the code (and, scanned, the selector) sit inside the signed
+      // data. One string only, chosen by what was sent (#1892).
       String deviceProofToken = cryptoService.generateProofToken();
+      String pullPayload =
+          scanned
+              ? AuthAttemptPayloadUtil.buildScannedPendingRequestPayload(
+                  deviceProofToken, code, qr.selector())
+              : AuthAttemptPayloadUtil.buildPendingRequestPayload(deviceProofToken, code);
       String deviceProofTokenSigned =
-          cryptoService.signStringToBase64(
-              AuthAttemptPayloadUtil.buildPendingRequestPayload(deviceProofToken, code),
-              rec.devicePrivateKey());
+          cryptoService.signStringToBase64(pullPayload, rec.devicePrivateKey());
 
       AuthAttemptPendingRequestDto pendingRequest =
           new AuthAttemptPendingRequestDto()
@@ -714,6 +755,9 @@ public class EzkeyAppController {
               .deviceProofToken(deviceProofToken)
               .deviceProofTokenSigned(deviceProofTokenSigned)
               .authAttemptChallengeResponse(code);
+      if (scanned) {
+        pendingRequest.authAttemptSelector(qr.selector());
+      }
 
       // Log only identifiers — never proof tokens, signatures, the code, or the DTO toString (#753)
       logger.info("Checking for pending auth attempts for enrollment {}", enrollmentId);
@@ -734,10 +778,24 @@ public class EzkeyAppController {
           pendingResponse.getAuthAttemptId(),
           enrollmentId);
 
-      // Canonical payload (proofToken|authAttemptId|code), with the code this device sent
+      // Canonical payload: typed = proofToken|authAttemptId|code; scanned =
+      // proofToken|authAttemptId|code|eligible. A scanned answer without the flag cannot verify.
+      Boolean eligible = pendingResponse.getAuthAttemptAutoAcceptEligible();
+      if (scanned && eligible == null) {
+        model.addAttribute("error", "Invalid integration signature");
+        return "phone/ezkey/auth";
+      }
       String pendingPayload =
-          AuthAttemptPayloadUtil.buildPendingPayload(
-              pendingResponse.getAuthAttemptProofToken(), pendingResponse.getAuthAttemptId(), code);
+          scanned
+              ? AuthAttemptPayloadUtil.buildScannedPendingPayload(
+                  pendingResponse.getAuthAttemptProofToken(),
+                  pendingResponse.getAuthAttemptId(),
+                  code,
+                  eligible)
+              : AuthAttemptPayloadUtil.buildPendingPayload(
+                  pendingResponse.getAuthAttemptProofToken(),
+                  pendingResponse.getAuthAttemptId(),
+                  code);
       boolean signatureValid =
           cryptoService.validateSignature(
               pendingPayload,
@@ -761,7 +819,8 @@ public class EzkeyAppController {
               pendingResponse.getAuthAttemptProofToken(),
               code,
               claimedAt,
-              claimExpiresAt);
+              claimExpiresAt,
+              scanned ? eligible : null);
       PendingAuthClaimSession.store(session, claim);
       applyClaimedPendingToModel(model, claim);
       return "phone/ezkey/auth_pending";
@@ -857,6 +916,36 @@ public class EzkeyAppController {
    * @param session HTTP session holding the claim
    * @return view name
    */
+  public String respondToAuth(
+      Integer enrollmentId,
+      Integer authAttemptId,
+      Boolean approved,
+      String challengeResponse,
+      String authAttemptProofToken,
+      boolean leave,
+      Model model,
+      HttpSession session) {
+    return respondToAuth(
+        enrollmentId,
+        authAttemptId,
+        approved,
+        challengeResponse,
+        authAttemptProofToken,
+        leave,
+        false,
+        model,
+        session);
+  }
+
+  /**
+   * Sends the respond, explicit or automatic (#1892). With {@code auto=true} (the automatic form,
+   * only with Approve) the device signs {@code proofToken|true|auto} and sets {@code
+   * authAttemptAutoAccepted}; the server accepts it only for an attempt it offered the automatic
+   * form for. The explicit form signs {@code proofToken|accepted}, as before.
+   *
+   * @param auto {@code true} for the automatic approval form
+   * @see #respondToAuth(Integer, Integer, Boolean, String, String, boolean, Model, HttpSession)
+   */
   @PostMapping("/enrollments/{enrollmentId}/auth/respond")
   public String respondToAuth(
       @PathVariable("enrollmentId") Integer enrollmentId,
@@ -865,9 +954,11 @@ public class EzkeyAppController {
       @RequestParam(value = "challengeResponse", required = false) String challengeResponse,
       @RequestParam("authAttemptProofToken") String authAttemptProofToken,
       @RequestParam(value = "leave", defaultValue = "false") boolean leave,
+      @RequestParam(value = "auto", defaultValue = "false") boolean auto,
       Model model,
       HttpSession session) {
     boolean accepted = Boolean.TRUE.equals(approved) && !leave;
+    boolean automatic = auto && accepted;
     model.addAttribute("pageTitle", "Authentication Response");
     model.addAttribute("enrollmentId", enrollmentId);
     String view = "phone/ezkey/auth_result";
@@ -889,7 +980,9 @@ public class EzkeyAppController {
       // Sign canonical payload (proofToken|accepted) so backend can verify accepted was not
       // tampered
       String respondPayload =
-          AuthAttemptPayloadUtil.buildRespondPayload(authAttemptProofToken, accepted);
+          automatic
+              ? AuthAttemptPayloadUtil.buildAutoRespondPayload(authAttemptProofToken)
+              : AuthAttemptPayloadUtil.buildRespondPayload(authAttemptProofToken, accepted);
       String responseSignature =
           cryptoService.signStringToBase64(respondPayload, rec.devicePrivateKey());
       AuthAttemptRespondRequestDto respondRequest =
@@ -897,6 +990,9 @@ public class EzkeyAppController {
               .authAttemptId(authAttemptId)
               .authAttemptAccepted(accepted)
               .authAttemptProofTokenSignedByDevice(responseSignature);
+      if (automatic) {
+        respondRequest.authAttemptAutoAccepted(true);
+      }
 
       // Challenge on Approve only; the server skips it on Deny. Never log its value (#753).
       if (accepted && challengeResponse != null && !challengeResponse.isBlank()) {
@@ -1084,5 +1180,8 @@ public class EzkeyAppController {
     model.addAttribute("challengeCode", claim.challengeCode());
     model.addAttribute("leaveHint", MSG_LEAVE_DECLINES_HINT);
     model.addAttribute("hasPendingAuth", true);
+    // Scanned pulls only: the server's signed answer on the automatic form (null for typed).
+    model.addAttribute("scanned", claim.autoAcceptEligible() != null);
+    model.addAttribute("autoAcceptEligible", Boolean.TRUE.equals(claim.autoAcceptEligible()));
   }
 }

@@ -70,6 +70,7 @@ class IntegrationResponseDtoTest {
             TEST_CREATED_AT,
             TEST_NAME,
             TEST_DESCRIPTION,
+            null,
             null);
 
     assertThat(dto.id()).isEqualTo(TEST_ID);
@@ -98,6 +99,7 @@ class IntegrationResponseDtoTest {
             TEST_CREATED_AT,
             null,
             null,
+            null,
             null);
 
     assertThat(dto.id()).isEqualTo(TEST_ID);
@@ -119,6 +121,7 @@ class IntegrationResponseDtoTest {
             TEST_CREATED_AT,
             TEST_NAME,
             null,
+            null,
             null);
 
     assertThat(dto.name()).isEqualTo(TEST_NAME);
@@ -139,6 +142,7 @@ class IntegrationResponseDtoTest {
             TEST_CREATED_AT,
             TEST_NAME,
             TEST_DESCRIPTION,
+            null,
             null);
 
     assertThat(dto.operational()).isFalse();
@@ -159,6 +163,7 @@ class IntegrationResponseDtoTest {
             TEST_CREATED_AT,
             TEST_NAME,
             TEST_DESCRIPTION,
+            null,
             null);
     IntegrationResponseDto dto2 =
         new IntegrationResponseDto(
@@ -171,6 +176,7 @@ class IntegrationResponseDtoTest {
             TEST_CREATED_AT,
             TEST_NAME,
             TEST_DESCRIPTION,
+            null,
             null);
     IntegrationResponseDto dto3 =
         new IntegrationResponseDto(
@@ -183,6 +189,7 @@ class IntegrationResponseDtoTest {
             TEST_CREATED_AT,
             TEST_NAME,
             TEST_DESCRIPTION,
+            null,
             null);
 
     assertThat(dto1).isEqualTo(dto2);
@@ -204,6 +211,7 @@ class IntegrationResponseDtoTest {
             TEST_CREATED_AT,
             TEST_NAME,
             TEST_DESCRIPTION,
+            null,
             null);
 
     String toString = dto.toString();
@@ -229,6 +237,7 @@ class IntegrationResponseDtoTest {
             utcTime,
             TEST_NAME,
             TEST_DESCRIPTION,
+            null,
             null);
     IntegrationResponseDto dtoEst =
         new IntegrationResponseDto(
@@ -241,6 +250,7 @@ class IntegrationResponseDtoTest {
             estTime,
             TEST_NAME,
             TEST_DESCRIPTION,
+            null,
             null);
     IntegrationResponseDto dtoJst =
         new IntegrationResponseDto(
@@ -253,6 +263,7 @@ class IntegrationResponseDtoTest {
             jstTime,
             TEST_NAME,
             TEST_DESCRIPTION,
+            null,
             null);
 
     assertThat(dtoUtc.createdAt().getOffset()).isEqualTo(ZoneOffset.UTC);
@@ -277,6 +288,7 @@ class IntegrationResponseDtoTest {
               TEST_CREATED_AT,
               TEST_NAME,
               TEST_DESCRIPTION,
+              null,
               null);
       assertThat(dto.id()).isEqualTo(id);
     }
@@ -296,6 +308,7 @@ class IntegrationResponseDtoTest {
             null,
             TEST_NAME,
             TEST_DESCRIPTION,
+            null,
             null);
 
     assertThat(dto.createdAt()).isNull();
@@ -315,6 +328,7 @@ class IntegrationResponseDtoTest {
             TEST_CREATED_AT,
             TEST_NAME,
             TEST_DESCRIPTION,
+            null,
             null);
 
     assertThat(dto.operational()).isNull();

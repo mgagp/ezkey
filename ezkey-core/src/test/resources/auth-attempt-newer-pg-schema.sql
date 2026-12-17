@@ -11,5 +11,9 @@ CREATE TABLE IF NOT EXISTS ezkey_auth_attempt (
     waiter_secret_hash                       VARCHAR(64),
     session_issued_at                        TIMESTAMPTZ,
     created_at                               TIMESTAMPTZ NOT NULL,
-    expires_at                               TIMESTAMPTZ NOT NULL
+    expires_at                               TIMESTAMPTZ NOT NULL,
+    auth_attempt_selector_hash               VARCHAR(64),
+    auth_attempt_known_browser               BOOLEAN NOT NULL DEFAULT FALSE,
+    auth_attempt_auto_accept_offered         BOOLEAN NOT NULL DEFAULT FALSE,
+    auth_attempt_auto_accepted               BOOLEAN NOT NULL DEFAULT FALSE
 );

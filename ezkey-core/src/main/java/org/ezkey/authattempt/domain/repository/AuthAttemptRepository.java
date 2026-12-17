@@ -110,6 +110,51 @@ public interface AuthAttemptRepository
       @Param("now") java.time.OffsetDateTime now);
 
   /**
+   * Finds and locks the live pending attempt that a scanned QR designates (#1892).
+   *
+   * <p>Same selection as {@link #findAndLockLiveByEnrollmentIdAndStatusAndChallenge} with one more
+   * equality: the selector hash. A live attempt that holds the code with another selector, or an
+   * attempt created before the selector existed (null hash), does not match.
+   *
+   * @param enrollmentId the enrollment ID to search for
+   * @param status the required attempt status (PENDING)
+   * @param challenge the challenge code carried by the QR
+   * @param selectorHash SHA-256 hex of the 22-character selector
+   * @param now the current timestamp for expiration comparison
+   * @return the matching attempt with row lock, or empty if none matches
+   */
+  @NativeQuery(
+      """
+      SELECT * FROM ezkey_auth_attempt
+      WHERE enrollment_id = :enrollmentId
+        AND auth_attempt_status = :status
+        AND auth_attempt_challenge = :challenge
+        AND auth_attempt_selector_hash = :selectorHash
+        AND expires_at > :now
+      ORDER BY auth_attempt_id DESC
+      LIMIT 1
+      FOR NO KEY UPDATE
+      """)
+  Optional<AuthAttempt> findAndLockLiveByEnrollmentIdAndStatusAndChallengeAndSelectorHash(
+      @Param("enrollmentId") Integer enrollmentId,
+      @Param("status") String status,
+      @Param("challenge") Integer challenge,
+      @Param("selectorHash") String selectorHash,
+      @Param("now") java.time.OffsetDateTime now);
+
+  /**
+   * Records that the approval was the automatic form, in the respond transaction (#1892).
+   *
+   * @param authAttemptId the attempt just moved to {@code ACCEPTED}
+   * @return the number of rows updated
+   */
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query(
+      "UPDATE AuthAttempt a SET a.authAttemptAutoAccepted = true WHERE a.authAttemptId ="
+          + " :authAttemptId")
+  int markAutoAccepted(@Param("authAttemptId") Integer authAttemptId);
+
+  /**
    * Atomically updates status only when the attempt is still in {@code currentStatus} and has not
    * passed {@code expiresAt}.
    *

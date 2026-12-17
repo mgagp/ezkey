@@ -111,7 +111,15 @@ public record AuthAttemptDto(
             description = "Tenant display name (admin list enrichment)",
             example = "Acme Corp",
             requiredMode = RequiredMode.NOT_REQUIRED)
-        String tenantName) {
+        String tenantName,
+    @Schema(
+            description =
+                "true when the approval was automatic: the person scanned the QR on a known"
+                    + " browser and the phone signed the automatic form, with no Approve tap."
+                    + " false for an explicit Approve, or when the attempt is not approved (#1892)",
+            example = "false",
+            requiredMode = RequiredMode.NOT_REQUIRED)
+        Boolean autoAccepted) {
 
   /**
    * Same layout as the default record {@code toString()}, with the challenge masked (#756).
@@ -143,6 +151,8 @@ public record AuthAttemptDto(
         + tenantId
         + ", tenantName="
         + tenantName
+        + ", autoAccepted="
+        + autoAccepted
         + ']';
   }
 }

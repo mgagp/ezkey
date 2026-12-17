@@ -183,9 +183,14 @@ class AdminLoginChallengePostgresTest {
         AuthAttemptRepository authAttemptRepository,
         EnrollmentRepository enrollmentRepository,
         SignatureService signatureService,
-        ObjectProvider<AuthPendingOwnershipRateLimiter> ownershipRateLimiter) {
+        ObjectProvider<AuthPendingOwnershipRateLimiter> ownershipRateLimiter,
+        org.ezkey.integration.domain.repository.IntegrationRepository integrationRepository) {
       return new AuthAttemptPendingService(
-          authAttemptRepository, enrollmentRepository, signatureService, ownershipRateLimiter);
+          authAttemptRepository,
+          enrollmentRepository,
+          signatureService,
+          ownershipRateLimiter,
+          integrationRepository);
     }
 
     @Bean

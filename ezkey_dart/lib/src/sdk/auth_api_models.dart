@@ -222,12 +222,16 @@ class PendingAuthRequest {
     required this.deviceProofToken,
     required this.deviceProofTokenSigned,
     required this.authAttemptChallengeResponse,
+    this.authAttemptSelector,
   });
 
   final int enrollmentId;
   final String enrollmentProofToken;
   final String deviceProofToken;
   final String deviceProofTokenSigned;
+
+  /// The 22-character selector of a scanned QR (#1892); null for a typed code. Never log it.
+  final String? authAttemptSelector;
 
   /// The code the person typed from the initiating screen; selects the attempt (#1651).
   final int authAttemptChallengeResponse;
@@ -238,6 +242,7 @@ class PendingAuthRequest {
     'deviceProofToken': deviceProofToken,
     'deviceProofTokenSigned': deviceProofTokenSigned,
     'authAttemptChallengeResponse': authAttemptChallengeResponse,
+    if (authAttemptSelector != null) 'authAttemptSelector': authAttemptSelector,
   };
 
   factory PendingAuthRequest.fromJson(Map<String, dynamic> json) {
@@ -250,6 +255,7 @@ class PendingAuthRequest {
         json,
         'authAttemptChallengeResponse',
       ),
+      authAttemptSelector: _optionalString(json, 'authAttemptSelector'),
     );
   }
 }
@@ -259,11 +265,16 @@ class PendingAuthResponse {
     required this.authAttemptId,
     required this.authAttemptProofToken,
     required this.authAttemptProofTokenSignedByIntegration,
+    this.authAttemptAutoAcceptEligible,
   });
 
   final int authAttemptId;
   final String authAttemptProofToken;
   final String authAttemptProofTokenSignedByIntegration;
+
+  /// Signed eligibility of a scanned pull (#1892). Absent (null) on the answer to a typed pull,
+  /// which keeps the three-segment signed string.
+  final bool? authAttemptAutoAcceptEligible;
 
   factory PendingAuthResponse.fromJson(Map<String, dynamic> json) {
     return PendingAuthResponse(
@@ -273,6 +284,10 @@ class PendingAuthResponse {
         json,
         'authAttemptProofTokenSignedByIntegration',
       ),
+      authAttemptAutoAcceptEligible: _optionalBool(
+        json,
+        'authAttemptAutoAcceptEligible',
+      ),
     );
   }
 
@@ -281,6 +296,8 @@ class PendingAuthResponse {
     'authAttemptProofToken': authAttemptProofToken,
     'authAttemptProofTokenSignedByIntegration':
         authAttemptProofTokenSignedByIntegration,
+    if (authAttemptAutoAcceptEligible != null)
+      'authAttemptAutoAcceptEligible': authAttemptAutoAcceptEligible,
   };
 }
 
@@ -290,6 +307,7 @@ class RespondAuthRequest {
     required this.authAttemptAccepted,
     required this.authAttemptProofTokenSignedByDevice,
     this.authAttemptChallengeResponse,
+    this.authAttemptAutoAccepted,
   });
 
   final int authAttemptId;
@@ -297,12 +315,18 @@ class RespondAuthRequest {
   final String authAttemptProofTokenSignedByDevice;
   final int? authAttemptChallengeResponse;
 
+  /// `true` when the device signed the automatic form `proofToken|true|auto` (#1892); null for an
+  /// explicit Approve or Deny.
+  final bool? authAttemptAutoAccepted;
+
   Map<String, Object?> toJson() => <String, Object?>{
     'authAttemptId': authAttemptId,
     'authAttemptAccepted': authAttemptAccepted,
     'authAttemptProofTokenSignedByDevice': authAttemptProofTokenSignedByDevice,
     if (authAttemptChallengeResponse != null)
       'authAttemptChallengeResponse': authAttemptChallengeResponse,
+    if (authAttemptAutoAccepted != null)
+      'authAttemptAutoAccepted': authAttemptAutoAccepted,
   };
 
   factory RespondAuthRequest.fromJson(Map<String, dynamic> json) {
@@ -317,6 +341,7 @@ class RespondAuthRequest {
         json,
         'authAttemptChallengeResponse',
       ),
+      authAttemptAutoAccepted: _optionalBool(json, 'authAttemptAutoAccepted'),
     );
   }
 }
@@ -401,6 +426,17 @@ String? _rawOptionalString(Map<String, dynamic> json, String key) {
     return null;
   }
   if (value is! String) {
+    _malformed('Invalid $key');
+  }
+  return value;
+}
+
+bool? _optionalBool(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) {
+    return null;
+  }
+  if (value is! bool) {
     _malformed('Invalid $key');
   }
   return value;

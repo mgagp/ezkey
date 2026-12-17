@@ -112,6 +112,25 @@ public class AuthAttempt implements Reencryptable {
   @Column(name = "session_issued_at")
   private OffsetDateTime sessionIssuedAt;
 
+  /**
+   * SHA-256 (hex) of the 22-character QR selector; null for rows created before V46. The plaintext
+   * is never stored (#1892).
+   */
+  @Column(name = "auth_attempt_selector_hash", length = 64)
+  private String authAttemptSelectorHash;
+
+  /** The integration created the attempt with {@code knownBrowser=true} (#1892). */
+  @Column(name = "auth_attempt_known_browser", nullable = false)
+  private boolean authAttemptKnownBrowser;
+
+  /** The server signed {@code eligible=true} on the scanned pull (#1892). */
+  @Column(name = "auth_attempt_auto_accept_offered", nullable = false)
+  private boolean authAttemptAutoAcceptOffered;
+
+  /** The approval was the device-signed auto form (#1892). */
+  @Column(name = "auth_attempt_auto_accepted", nullable = false)
+  private boolean authAttemptAutoAccepted;
+
   @Column(name = "created_at", nullable = false)
   private OffsetDateTime createdAt;
 
@@ -380,6 +399,78 @@ public class AuthAttempt implements Reencryptable {
    */
   public void setSessionIssuedAt(OffsetDateTime sessionIssuedAt) {
     this.sessionIssuedAt = sessionIssuedAt;
+  }
+
+  /**
+   * Returns the SHA-256 hex of the QR selector.
+   *
+   * @return the hash, or {@code null} for a row created before the selector existed
+   */
+  public String getAuthAttemptSelectorHash() {
+    return authAttemptSelectorHash;
+  }
+
+  /**
+   * Sets the SHA-256 hex of the QR selector.
+   *
+   * @param authAttemptSelectorHash the hash of the 22-character selector
+   */
+  public void setAuthAttemptSelectorHash(String authAttemptSelectorHash) {
+    this.authAttemptSelectorHash = authAttemptSelectorHash;
+  }
+
+  /**
+   * Returns whether the integration said the browser was known at create.
+   *
+   * @return {@code true} when created with {@code knownBrowser=true}
+   */
+  public boolean isAuthAttemptKnownBrowser() {
+    return authAttemptKnownBrowser;
+  }
+
+  /**
+   * Sets the known-browser signal given by the integration at create.
+   *
+   * @param authAttemptKnownBrowser the signal
+   */
+  public void setAuthAttemptKnownBrowser(boolean authAttemptKnownBrowser) {
+    this.authAttemptKnownBrowser = authAttemptKnownBrowser;
+  }
+
+  /**
+   * Returns whether the server signed {@code eligible=true} for this attempt.
+   *
+   * @return {@code true} when the auto respond form may be accepted
+   */
+  public boolean isAuthAttemptAutoAcceptOffered() {
+    return authAttemptAutoAcceptOffered;
+  }
+
+  /**
+   * Records that the server signed {@code eligible=true} for this attempt.
+   *
+   * @param authAttemptAutoAcceptOffered the offer flag
+   */
+  public void setAuthAttemptAutoAcceptOffered(boolean authAttemptAutoAcceptOffered) {
+    this.authAttemptAutoAcceptOffered = authAttemptAutoAcceptOffered;
+  }
+
+  /**
+   * Returns whether the approval was the automatic form.
+   *
+   * @return {@code true} when the sign-in was approved automatically
+   */
+  public boolean isAuthAttemptAutoAccepted() {
+    return authAttemptAutoAccepted;
+  }
+
+  /**
+   * Records whether the approval was the automatic form.
+   *
+   * @param authAttemptAutoAccepted the approval mode
+   */
+  public void setAuthAttemptAutoAccepted(boolean authAttemptAutoAccepted) {
+    this.authAttemptAutoAccepted = authAttemptAutoAccepted;
   }
 
   private EncryptionOperations getEncryptionOperations() {

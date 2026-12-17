@@ -86,7 +86,8 @@ class IntegrationApiAuthAttemptControllerTest {
             auditEntityFkResolver,
             new ApiKeyRateLimitProperties(),
             org.mockito.Mockito.mock(org.ezkey.authattempt.service.AuthAttemptCapAlert.class),
-            new org.ezkey.config.HttpRequestBudgetProperties());
+            new org.ezkey.config.HttpRequestBudgetProperties(),
+            org.mockito.Mockito.mock(org.ezkey.authattempt.service.AuthAttemptQrService.class));
   }
 
   @AfterEach
@@ -101,7 +102,7 @@ class IntegrationApiAuthAttemptControllerTest {
     when(rateLimitService.canCreateAuthAttempt(any())).thenReturn(true);
 
     HttpServletRequest request = new MockHttpServletRequest();
-    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(null, null, null);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(null, null, null, null);
 
     AuthAttemptCreateValidationException exception =
         assertThrows(
@@ -132,7 +133,7 @@ class IntegrationApiAuthAttemptControllerTest {
                 "No verified enrollment found for userIdentifier 'alice'."));
 
     HttpServletRequest request = new MockHttpServletRequest();
-    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null, null);
 
     AuthAttemptCreateValidationException exception =
         assertThrows(
@@ -149,7 +150,7 @@ class IntegrationApiAuthAttemptControllerTest {
     when(rateLimitService.canCreateAuthAttempt(any())).thenReturn(true);
 
     HttpServletRequest request = new MockHttpServletRequest();
-    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, 14);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, 14, null);
 
     AuthAttemptRequestInvalidException exception =
         assertThrows(
@@ -168,7 +169,7 @@ class IntegrationApiAuthAttemptControllerTest {
 
     HttpServletRequest request = new MockHttpServletRequest();
     AuthAttemptCreateRequestDto dto =
-        new AuthAttemptCreateRequestDto(null, "nobody@example.com", 14);
+        new AuthAttemptCreateRequestDto(null, "nobody@example.com", 14, null);
 
     AuthAttemptRequestInvalidException exception =
         assertThrows(
@@ -196,7 +197,7 @@ class IntegrationApiAuthAttemptControllerTest {
     when(enrollmentRepository.findById(123)).thenReturn(Optional.of(enrollment));
     when(integrationRepository.findById(77)).thenReturn(Optional.of(integration));
     HttpServletRequest request = new MockHttpServletRequest();
-    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null, null);
 
     EnrollmentInactiveException exception =
         assertThrows(EnrollmentInactiveException.class, () -> controller.create(dto, request));
@@ -231,7 +232,7 @@ class IntegrationApiAuthAttemptControllerTest {
     when(authAttemptService.create(any(AuthAttemptCreateRequest.class)))
         .thenThrow(new AuthAttemptPendingExistsException(15));
     HttpServletRequest request = new MockHttpServletRequest();
-    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null, null);
 
     AuthAttemptPendingExistsException ex =
         assertThrows(
@@ -258,12 +259,13 @@ class IntegrationApiAuthAttemptControllerTest {
             new AuditEntityFkResolver(integrationRepository, enrollmentRepository),
             properties,
             org.mockito.Mockito.mock(org.ezkey.authattempt.service.AuthAttemptCapAlert.class),
-            new org.ezkey.config.HttpRequestBudgetProperties());
+            new org.ezkey.config.HttpRequestBudgetProperties(),
+            org.mockito.Mockito.mock(org.ezkey.authattempt.service.AuthAttemptQrService.class));
     setupApiKeyAuthentication(77);
     when(rateLimitService.canCreateAuthAttempt(any())).thenReturn(false);
     when(rateLimitService.canWaitAuthAttempt(any())).thenReturn(false);
     HttpServletRequest request = new MockHttpServletRequest();
-    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null);
+    AuthAttemptCreateRequestDto dto = new AuthAttemptCreateRequestDto(123, null, null, null);
 
     RateLimitExceededException createLimit =
         assertThrows(RateLimitExceededException.class, () -> configured.create(dto, request));

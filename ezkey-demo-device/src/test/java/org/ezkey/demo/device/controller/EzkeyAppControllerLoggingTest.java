@@ -137,6 +137,83 @@ class EzkeyAppControllerLoggingTest {
     assertThat(model.getAttribute("message")).isEqualTo(EzkeyAppController.MSG_NO_MATCH);
   }
 
+  private static final String SELECTOR = "q3JtU1b7x0V2m9aKd8s4Zw";
+  private static final String QR_TEXT = "EZKA1|3|654321|" + SELECTOR + "|https://auth.example.org";
+
+  @Test
+  @DisplayName(
+      "a pasted QR signs deviceProofToken|code|selector, sends the selector, keeps the flag")
+  void scannedPull_signsAndVerifiesTheScannedStrings() {
+    when(storeService.load(ENROLLMENT_ID)).thenReturn(Optional.of(sampleRecord()));
+    when(cryptoService.generateProofToken()).thenReturn(DEVICE_PROOF);
+    when(cryptoService.signStringToBase64(anyString(), anyString())).thenReturn(DEVICE_SIG);
+    AuthAttemptPendingResponseDto pending = new AuthAttemptPendingResponseDto();
+    pending.authAttemptId(AUTH_ATTEMPT_ID);
+    pending.authAttemptProofToken(PROOF_TOKEN);
+    pending.authAttemptProofTokenSignedByIntegration(INTEGRATION_SIG);
+    pending.authAttemptAutoAcceptEligible(true);
+    org.mockito.ArgumentCaptor<org.ezkey.demodevice.generated.dto.AuthAttemptPendingRequestDto>
+        sent =
+            org.mockito.ArgumentCaptor.forClass(
+                org.ezkey.demodevice.generated.dto.AuthAttemptPendingRequestDto.class);
+    when(authApiService.pending(sent.capture(), anyString()))
+        .thenReturn(Mono.just(new PendingAuthPull(pending, null)));
+    String expectedVerified = PROOF_TOKEN + "|" + AUTH_ATTEMPT_ID + "|" + CHALLENGE + "|true";
+    when(cryptoService.validateSignature(eq(expectedVerified), eq(INTEGRATION_SIG), anyString()))
+        .thenReturn(true);
+
+    Model model = new ConcurrentModel();
+    controller.pullPendingAuth(ENROLLMENT_ID, null, QR_TEXT, model, new MockHttpSession());
+
+    verify(cryptoService)
+        .signStringToBase64(eq(DEVICE_PROOF + "|" + CHALLENGE + "|" + SELECTOR), anyString());
+    assertThat(sent.getValue().getAuthAttemptSelector()).isEqualTo(SELECTOR);
+    assertThat(model.getAttribute("scanned")).isEqualTo(true);
+    assertThat(model.getAttribute("autoAcceptEligible")).isEqualTo(true);
+    String joined = joinedMessages();
+    assertThat(joined).doesNotContain(SELECTOR).doesNotContain(QR_TEXT);
+    assertNoSecrets(joined);
+  }
+
+  @Test
+  @DisplayName("a scanned answer without the signed flag is refused, no fallback to the typed form")
+  void scannedPull_missingFlag_isRefused() {
+    when(storeService.load(ENROLLMENT_ID)).thenReturn(Optional.of(sampleRecord()));
+    when(cryptoService.generateProofToken()).thenReturn(DEVICE_PROOF);
+    when(cryptoService.signStringToBase64(anyString(), anyString())).thenReturn(DEVICE_SIG);
+    AuthAttemptPendingResponseDto pending = new AuthAttemptPendingResponseDto();
+    pending.authAttemptId(AUTH_ATTEMPT_ID);
+    pending.authAttemptProofToken(PROOF_TOKEN);
+    pending.authAttemptProofTokenSignedByIntegration(INTEGRATION_SIG);
+    when(authApiService.pending(any(), anyString()))
+        .thenReturn(Mono.just(new PendingAuthPull(pending, null)));
+
+    Model model = new ConcurrentModel();
+    controller.pullPendingAuth(ENROLLMENT_ID, null, QR_TEXT, model, new MockHttpSession());
+
+    assertThat(model.getAttribute("error")).isEqualTo("Invalid integration signature");
+    verify(cryptoService, never()).validateSignature(anyString(), anyString(), anyString());
+  }
+
+  @Test
+  @DisplayName("a malformed QR text never reaches the Auth API")
+  void malformedQr_isRefusedLocally() {
+    when(storeService.load(ENROLLMENT_ID)).thenReturn(Optional.of(sampleRecord()));
+    for (String bad :
+        new String[] {
+          "EZKA2|3|654321|" + SELECTOR + "|u",
+          "EZKA1|3|654321|short|u",
+          "EZKA1|x|654321|" + SELECTOR + "|u",
+          "EZKA1|3|0123|" + SELECTOR + "|u",
+          "EZKA1|3|654321|" + SELECTOR
+        }) {
+      Model model = new ConcurrentModel();
+      controller.pullPendingAuth(ENROLLMENT_ID, null, bad, model, new MockHttpSession());
+      assertThat(model.getAttribute("error")).isEqualTo(EzkeyAppController.MSG_QR_NOT_VALID);
+    }
+    verify(authApiService, never()).pending(any(), anyString());
+  }
+
   @Test
   @DisplayName("a typed code that is not 2 to 6 digits never reaches the Auth API")
   void invalidCodeIsRefusedLocally() {

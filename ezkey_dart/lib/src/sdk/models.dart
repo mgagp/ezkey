@@ -286,9 +286,14 @@ class PendingAuthAttempt {
     required this.authAttemptProofToken,
     required this.challengeCode,
     required this.receivedAt,
+    this.autoAcceptEligible = false,
   });
 
   final String enrollmentLocalId;
+
+  /// `true` only when the pull came from a scanned QR and the integration-signed answer carried
+  /// `eligible = true` (#1892). Only then may [EzkeyAuthenticator.approveAutomatically] be used.
+  final bool autoAcceptEligible;
   final int authAttemptId;
 
   /// Secret per-attempt token; signed on respond. Never log or display it.

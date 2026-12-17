@@ -35,4 +35,17 @@ class AuthAttemptPayloadUtilTest {
   void pendingResponsePayload() {
     assertThat(AuthAttemptPayloadUtil.buildPendingPayload("tok", 7, 42)).isEqualTo("tok|7|42");
   }
+
+  @Test
+  @DisplayName("scanned strings match the backend builders (#1892)")
+  void scannedPayloads() {
+    String selector = "q3JtU1b7x0V2m9aKd8s4Zw";
+    assertThat(AuthAttemptPayloadUtil.buildScannedPendingRequestPayload("dev", 42, selector))
+        .isEqualTo("dev|42|" + selector);
+    assertThat(AuthAttemptPayloadUtil.buildScannedPendingPayload("tok", 7, 42, true))
+        .isEqualTo("tok|7|42|true");
+    assertThat(AuthAttemptPayloadUtil.buildScannedPendingPayload("tok", 7, 42, false))
+        .isEqualTo("tok|7|42|false");
+    assertThat(AuthAttemptPayloadUtil.buildAutoRespondPayload("tok")).isEqualTo("tok|true|auto");
+  }
 }

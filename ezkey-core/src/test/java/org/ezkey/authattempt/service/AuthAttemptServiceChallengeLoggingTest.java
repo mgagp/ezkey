@@ -129,4 +129,75 @@ class AuthAttemptServiceChallengeLoggingTest {
     assertThat(joined).contains("enrollment " + ENROLLMENT_ID);
     assertThat(joined).doesNotContain(String.valueOf(CHALLENGE_CODE));
   }
+
+  @Test
+  @DisplayName("create stores only the selector hash, returns the plaintext once, never logs it")
+  void createStoresSelectorHashOnly_andNeverLogsSelector() {
+    Enrollment enrollment = new Enrollment();
+    enrollment.setEnrollmentId(ENROLLMENT_ID);
+    enrollment.setIntegrationId(3);
+    enrollment.setStatus(EnrollmentStatus.VERIFIED);
+    enrollment.setActive(true);
+
+    when(enrollmentRepository.findById(ENROLLMENT_ID)).thenReturn(Optional.of(enrollment));
+    when(authAttemptRepository.findByEnrollmentIdAndStatusIn(anyInt(), anyList()))
+        .thenReturn(Collections.emptyList());
+    when(signatureService.generateSecureChallenge(6)).thenReturn(CHALLENGE_CODE);
+    when(signatureService.generateProofToken()).thenReturn("test-proof-token");
+    org.mockito.ArgumentCaptor<AuthAttempt> captor =
+        org.mockito.ArgumentCaptor.forClass(AuthAttempt.class);
+    when(authAttemptRepository.save(captor.capture()))
+        .thenAnswer(invocation -> {
+          AuthAttempt saved = invocation.getArgument(0);
+          saved.setAuthAttemptId(9);
+          return saved;
+        });
+
+    AuthAttemptCreateRequest request = new AuthAttemptCreateRequest();
+    request.setEnrollmentId(ENROLLMENT_ID);
+    request.setKnownBrowser(true);
+    org.ezkey.authattempt.domain.AuthAttemptCreateResponse response =
+        authAttemptService.create(request);
+
+    String selector = response.getAuthAttemptSelector();
+    assertThat(AuthAttemptSelector.isWellFormed(selector)).isTrue();
+    AuthAttempt stored = captor.getValue();
+    assertThat(stored.getAuthAttemptSelectorHash()).isEqualTo(AuthAttemptSelector.hash(selector));
+    assertThat(stored.getAuthAttemptSelectorHash()).doesNotContain(selector);
+    assertThat(stored.isAuthAttemptKnownBrowser()).isTrue();
+    assertThat(stored.isAuthAttemptAutoAcceptOffered()).isFalse();
+    assertThat(response.getIntegrationId()).isEqualTo(3);
+    assertThat(response.toString()).doesNotContain(selector);
+
+    String joined =
+        logAppender.list.stream()
+            .map(ILoggingEvent::getFormattedMessage)
+            .reduce("", (a, b) -> a + "\n" + b);
+    assertThat(joined).doesNotContain(selector).doesNotContain(stored.getAuthAttemptSelectorHash());
+  }
+
+  @Test
+  @DisplayName("without knownBrowser the attempt is stored as not known")
+  void createWithoutKnownBrowser_storesFalse() {
+    Enrollment enrollment = new Enrollment();
+    enrollment.setEnrollmentId(ENROLLMENT_ID);
+    enrollment.setIntegrationId(3);
+    enrollment.setStatus(EnrollmentStatus.VERIFIED);
+    enrollment.setActive(true);
+    when(enrollmentRepository.findById(ENROLLMENT_ID)).thenReturn(Optional.of(enrollment));
+    when(authAttemptRepository.findByEnrollmentIdAndStatusIn(anyInt(), anyList()))
+        .thenReturn(Collections.emptyList());
+    when(signatureService.generateSecureChallenge(6)).thenReturn(CHALLENGE_CODE);
+    when(signatureService.generateProofToken()).thenReturn("test-proof-token");
+    org.mockito.ArgumentCaptor<AuthAttempt> captor =
+        org.mockito.ArgumentCaptor.forClass(AuthAttempt.class);
+    when(authAttemptRepository.save(captor.capture()))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    AuthAttemptCreateRequest request = new AuthAttemptCreateRequest();
+    request.setEnrollmentId(ENROLLMENT_ID);
+    authAttemptService.create(request);
+
+    assertThat(captor.getValue().isAuthAttemptKnownBrowser()).isFalse();
+  }
 }

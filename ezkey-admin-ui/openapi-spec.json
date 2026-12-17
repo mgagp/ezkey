@@ -1001,6 +1001,84 @@
         }
       }
     },
+    "/api/v1/integrations/{id}/auto-accept": {
+      "post": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Turn automatic sign-in from known browsers on or off",
+        "description": "Sets autoAcceptEnabled on the integration (off by default). When on, a person who also opted in on their phone can sign in to a known browser by scanning the QR alone. Off is the kill switch and applies from the next scan. Refused with 409 for the system integration. Audited as integration_auto_accept_changed, with the old and the new value.",
+        "operationId": "setAutoAccept",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Integration ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "example": 1
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntegrationAutoAcceptRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Setting applied (or already at that value)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or non-boolean enabled",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Integration not found (or not in the Tenant Admin's tenant)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "System integration: automatic sign-in is never offered there (https://ezkey.io/problems/integration/system-integration-auto-accept)",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          }
+        }
+      }
+    },
     "/api/v1/enrollments": {
       "get": {
         "tags": [
@@ -7526,6 +7604,86 @@
           }
         }
       },
+      "IntegrationAutoAcceptRequestDto": {
+        "type": "object",
+        "description": "Turns the automatic sign-in from known browsers on or off",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "true to let a known browser sign in by scanning alone (when the person also opted in on the phone); false to turn it off. Off applies from the next scan, including to sign-ins already shown on a screen.",
+            "example": true
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "IntegrationResponseDto": {
+        "type": "object",
+        "description": "Response DTO containing complete integration details",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Unique identifier for the integration",
+            "example": 1
+          },
+          "code": {
+            "type": "string",
+            "description": "Unique business identifier code for the integration",
+            "example": "web-portal"
+          },
+          "tenantId": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Tenant ID that owns this integration",
+            "example": 2
+          },
+          "tenantName": {
+            "type": "string",
+            "description": "Display name of the owning tenant",
+            "example": "Acme Corp"
+          },
+          "lifecycleStatus": {
+            "type": "string",
+            "description": "Explicit integration lifecycle status",
+            "enum": [
+              "ACTIVE",
+              "RETIRED"
+            ],
+            "example": "ACTIVE"
+          },
+          "operational": {
+            "type": "boolean",
+            "description": "Whether the integration is currently operational: ACTIVE lifecycle state and parent tenant active",
+            "example": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Timestamp when the integration was created (with timezone)",
+            "example": "2025-01-15T10:30:00+01:00"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name for the integration",
+            "example": "Web Portal"
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional description of the integration"
+          },
+          "isSystemIntegration": {
+            "type": "boolean",
+            "description": "Whether this is the system integration (e.g. admin MFA); used by UI to adapt detail page"
+          },
+          "autoAcceptEnabled": {
+            "type": "boolean",
+            "description": "Whether automatic sign-in from known browsers is enabled for this integration (off by default, never on for the system integration). Change it with POST /api/v1/integrations/{id}/auto-accept",
+            "example": false
+          }
+        }
+      },
       "EnrollmentCreateRequestDto": {
         "type": "object",
         "description": "Enrollment creation data",
@@ -7817,6 +7975,11 @@
             "type": "string",
             "description": "Tenant display name (admin list enrichment)",
             "example": "Acme Corp"
+          },
+          "autoAccepted": {
+            "type": "boolean",
+            "description": "true when the approval was automatic: the person scanned the QR on a known browser and the phone signed the automatic form, with no Approve tap. false for an explicit Approve, or when the attempt is not approved (#1892)",
+            "example": false
           }
         },
         "required": [
@@ -9594,67 +9757,6 @@
             ],
             "description": "Short git SHA (7 hex characters) of the deployed tree, from the image build revision; null when the image was not stamped",
             "example": "91dc5fe"
-          }
-        }
-      },
-      "IntegrationResponseDto": {
-        "type": "object",
-        "description": "Response DTO containing complete integration details",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Unique identifier for the integration",
-            "example": 1
-          },
-          "code": {
-            "type": "string",
-            "description": "Unique business identifier code for the integration",
-            "example": "web-portal"
-          },
-          "tenantId": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Tenant ID that owns this integration",
-            "example": 2
-          },
-          "tenantName": {
-            "type": "string",
-            "description": "Display name of the owning tenant",
-            "example": "Acme Corp"
-          },
-          "lifecycleStatus": {
-            "type": "string",
-            "description": "Explicit integration lifecycle status",
-            "enum": [
-              "ACTIVE",
-              "RETIRED"
-            ],
-            "example": "ACTIVE"
-          },
-          "operational": {
-            "type": "boolean",
-            "description": "Whether the integration is currently operational: ACTIVE lifecycle state and parent tenant active",
-            "example": true
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Timestamp when the integration was created (with timezone)",
-            "example": "2025-01-15T10:30:00+01:00"
-          },
-          "name": {
-            "type": "string",
-            "description": "Display name for the integration",
-            "example": "Web Portal"
-          },
-          "description": {
-            "type": "string",
-            "description": "Optional description of the integration"
-          },
-          "isSystemIntegration": {
-            "type": "boolean",
-            "description": "Whether this is the system integration (e.g. admin MFA); used by UI to adapt detail page"
           }
         }
       },

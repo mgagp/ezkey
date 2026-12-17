@@ -359,7 +359,9 @@ public class AuthAttemptController {
           authAttemptService.respond(
               authAttemptMapper.toAuthAttemptRespondRequest(request), clientContext);
 
-      RespondAuditOutcome outcome = RespondAuditOutcome.of(response.getResult());
+      RespondAuditOutcome outcome =
+          RespondAuditOutcome.of(
+              response.getResult(), response.isAutoAccepted(), response.isAutoAcceptRefused());
 
       auditLogService.log(
           AuditLog.builder()
@@ -411,16 +413,25 @@ public class AuthAttemptController {
    */
   private record RespondAuditOutcome(String action, EventStatus status, String details) {
 
-    private static RespondAuditOutcome of(AuthenticationResult result) {
+    private static RespondAuditOutcome of(
+        AuthenticationResult result, boolean autoAccepted, boolean autoAcceptRefused) {
       if (result == null) {
         return unexpected("none");
+      }
+      if (result == AuthenticationResult.FAILED && autoAcceptRefused) {
+        return new RespondAuditOutcome(
+            AuthAttemptAuditConstants.AUTH_ATTEMPT_AUTO_ACCEPT_REFUSED,
+            EventStatus.FAILURE,
+            "Automatic approval was not offered for this attempt");
       }
       return switch (result) {
         case APPROVED ->
             new RespondAuditOutcome(
                 AuthAttemptAuditConstants.AUTH_ATTEMPT_APPROVED,
                 EventStatus.SUCCESS,
-                "User approved authentication");
+                autoAccepted
+                    ? "User approved authentication (automatic)"
+                    : "User approved authentication");
         case DENIED ->
             new RespondAuditOutcome(
                 AuthAttemptAuditConstants.AUTH_ATTEMPT_DENIED,

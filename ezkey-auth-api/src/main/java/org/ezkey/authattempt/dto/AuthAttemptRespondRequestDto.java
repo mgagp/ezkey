@@ -101,7 +101,18 @@ public record AuthAttemptRespondRequestDto(
             description = "User's decision: true to approve, false to deny",
             example = "true",
             requiredMode = RequiredMode.REQUIRED)
-        Boolean authAttemptAccepted) {
+        Boolean authAttemptAccepted,
+    @Schema(
+            description =
+                "true when the device signed the automatic approval form"
+                    + " proofToken|true|auto (only with authAttemptAccepted=true). Absent for an"
+                    + " explicit Approve or Deny, which sign proofToken|accepted. The server"
+                    + " accepts the automatic form only for an attempt it offered it for;"
+                    + " otherwise, after a valid signature, the attempt becomes INVALID.",
+            example = "true",
+            nullable = true,
+            requiredMode = RequiredMode.NOT_REQUIRED)
+        Boolean authAttemptAutoAccepted) {
 
   /**
    * Returns a string representation with proof tokens, signatures, and challenge masked.
@@ -119,6 +130,8 @@ public record AuthAttemptRespondRequestDto(
         + (authAttemptChallengeResponse != null ? "[PROTECTED]" : "null")
         + ", authAttemptAccepted="
         + authAttemptAccepted
+        + ", authAttemptAutoAccepted="
+        + authAttemptAutoAccepted
         + '}';
   }
 }

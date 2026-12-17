@@ -48,6 +48,7 @@ public interface IntegrationServiceMapper {
   @Mapping(target = "lifecycleStatus", ignore = true)
   @Mapping(target = "tenant", ignore = true)
   @Mapping(target = "isSystemIntegration", ignore = true)
+  @Mapping(target = "autoAcceptEnabled", ignore = true)
   @Mapping(target = "createdByAdmin", ignore = true)
   Integration toEntity(IntegrationCreateRequest dto);
 

@@ -50,6 +50,29 @@ public final class AuthAttemptPayloadUtil {
   }
 
   /**
+   * Payload the device signs for a scanned pull (#1892). Format: deviceProofToken|code|selector,
+   * the selector being the 22-character string from the QR text.
+   */
+  public static String buildScannedPendingRequestPayload(
+      String deviceProofToken, int code, String selector) {
+    return deviceProofToken + SEP + code + SEP + selector;
+  }
+
+  /**
+   * Payload the integration signs for a scanned pull answer (#1892). Format:
+   * proofToken|authAttemptId|code|eligible.
+   */
+  public static String buildScannedPendingPayload(
+      String proofToken, int authAttemptId, int code, boolean eligible) {
+    return proofToken + SEP + authAttemptId + SEP + code + SEP + (eligible ? TRUE : FALSE);
+  }
+
+  /** Payload the device signs for the automatic respond (#1892). Format: proofToken|true|auto. */
+  public static String buildAutoRespondPayload(String proofToken) {
+    return proofToken + SEP + TRUE + SEP + "auto";
+  }
+
+  /**
    * Payload the integration signs for the Respond HTTP response. Must match backend
    * AuthAttemptSignaturePayload.buildRespondResultPayload (proofToken|authAttemptId|result|message;
    * NFC on message). See docs/AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md.

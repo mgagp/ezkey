@@ -158,6 +158,18 @@
             <!-- The code only serves Approve: Deny sends none (#1466). -->
             <button type="submit" name="approved" value="false" class="btn btn-deny" data-testid="demo-device-deny-button">Deny</button>
           </div>
+          <!-- Scanned sign-in (#1892): the automatic form. Always offered on a scanned pull so an
+               evaluator can see the server refuse it when the answer was "not eligible". -->
+          <div th:if="${scanned}" style="margin-top: 12px;">
+            <div data-testid="demo-device-auto-eligibility"
+                 style="font-size: .8rem; color: #bbb; margin-bottom: 6px;"
+                 th:text="${autoAcceptEligible} ? 'The server offers automatic sign-in for this attempt.' : 'The server does not offer automatic sign-in for this attempt.'">Eligibility</div>
+            <button type="submit"
+                    class="btn btn-approve"
+                    style="width: 100%;"
+                    th:formaction="@{'/phone/ezkey/enrollments/' + ${enrollmentId} + '/auth/respond?approved=true&auto=true'}"
+                    data-testid="demo-device-auto-approve-button">Sign in automatically</button>
+          </div>
           <div class="leave-hint" data-testid="demo-device-leave-declines-hint" th:text="${leaveHint}">Leaving this screen declines the request.</div>
         </form>
       </div>

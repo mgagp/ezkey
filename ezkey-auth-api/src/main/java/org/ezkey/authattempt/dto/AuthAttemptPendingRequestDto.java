@@ -15,6 +15,8 @@ import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import org.ezkey.authattempt.service.AuthAttemptSelector;
 
 /**
  * Request DTO for retrieving pending authentication attempts. Updated to include
@@ -128,7 +130,24 @@ public record AuthAttemptPendingRequestDto(
         @NotNull(message = "authAttemptChallengeResponse is required")
         @Min(value = 10, message = "authAttemptChallengeResponse must have 2 to 6 digits")
         @Max(value = 999999, message = "authAttemptChallengeResponse must have 2 to 6 digits")
-        Integer authAttemptChallengeResponse) {
+        Integer authAttemptChallengeResponse,
+    @Schema(
+            description =
+                "QR selector of a scanned sign-in: 22 characters of [A-Za-z0-9_-]. Present only"
+                    + " when the person scanned the QR; absent for a typed code, which keeps"
+                    + " today's behavior. The device then signs"
+                    + " deviceProofToken|code|selector instead of deviceProofToken|code. Any"
+                    + " other shape is a validation 400 before any proof or database read.",
+            example = "q3JtU1b7x0V2m9aKd8s4Zw",
+            minLength = 22,
+            maxLength = 22,
+            pattern = AuthAttemptSelector.REGEX,
+            nullable = true,
+            requiredMode = RequiredMode.NOT_REQUIRED)
+        @Pattern(
+            regexp = AuthAttemptSelector.REGEX,
+            message = "authAttemptSelector must be 22 characters of A-Z, a-z, 0-9, _ or -")
+        String authAttemptSelector) {
 
   /**
    * Returns a string representation with proof tokens and signatures masked.
@@ -148,6 +167,8 @@ public record AuthAttemptPendingRequestDto(
         + (deviceProofTokenSigned != null ? "[PROTECTED]" : "null")
         + ", authAttemptChallengeResponse="
         + (authAttemptChallengeResponse != null ? "[PROTECTED]" : "null")
+        + ", authAttemptSelector="
+        + (authAttemptSelector != null ? "[PROTECTED]" : "null")
         + '}';
   }
 }

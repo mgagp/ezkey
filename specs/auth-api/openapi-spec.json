@@ -703,6 +703,14 @@
             "type": "boolean",
             "description": "User's decision: true to approve, false to deny",
             "example": true
+          },
+          "authAttemptAutoAccepted": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "true when the device signed the automatic approval form proofToken|true|auto (only with authAttemptAccepted=true). Absent for an explicit Approve or Deny, which sign proofToken|accepted. The server accepts the automatic form only for an attempt it offered it for; otherwise, after a valid signature, the attempt becomes INVALID.",
+            "example": true
           }
         },
         "required": [
@@ -784,6 +792,17 @@
             "example": 42,
             "maximum": 999999,
             "minimum": 10
+          },
+          "authAttemptSelector": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "QR selector of a scanned sign-in: 22 characters of [A-Za-z0-9_-]. Present only when the person scanned the QR; absent for a typed code, which keeps today's behavior. The device then signs deviceProofToken|code|selector instead of deviceProofToken|code. Any other shape is a validation 400 before any proof or database read.",
+            "example": "q3JtU1b7x0V2m9aKd8s4Zw",
+            "maxLength": 22,
+            "minLength": 22,
+            "pattern": "[A-Za-z0-9_-]{22}"
           }
         },
         "required": [
@@ -813,6 +832,11 @@
             "type": "string",
             "description": "Integration-signed authentication proof token for integrity",
             "example": "eyJhbGciOiJSUzI1NiJ9..."
+          },
+          "authAttemptAutoAcceptEligible": {
+            "type": "boolean",
+            "description": "Whether the server offers the automatic sign-in for this attempt. Present only on the answer to a scanned pull, where it is signed (the integration signs proofToken|authAttemptId|code|eligible). Omitted, not null, on the answer to a typed pull, which is unchanged. true only when the pull was scanned, the attempt was created for a known browser, the integration's autoAcceptEnabled is true now, and the integration is not the system integration.",
+            "example": false
           }
         },
         "required": [

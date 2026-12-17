@@ -90,6 +90,8 @@ public class AuthAttemptRespondRequest {
    */
   private Boolean authAttemptAccepted;
 
+  private Boolean authAttemptAutoAccepted;
+
   /**
    * Gets the unique identifier of the authentication attempt.
    *
@@ -160,5 +162,23 @@ public class AuthAttemptRespondRequest {
    */
   public void setAuthAttemptAccepted(Boolean authAttemptAccepted) {
     this.authAttemptAccepted = authAttemptAccepted;
+  }
+
+  /**
+   * Returns whether the device signed the automatic approval form (#1892).
+   *
+   * @return the value
+   */
+  public Boolean getAuthAttemptAutoAccepted() {
+    return authAttemptAutoAccepted;
+  }
+
+  /**
+   * Sets the automatic-approval flag. It selects the auto signed string.
+   *
+   * @param authAttemptAutoAccepted the value
+   */
+  public void setAuthAttemptAutoAccepted(Boolean authAttemptAutoAccepted) {
+    this.authAttemptAutoAccepted = authAttemptAutoAccepted;
   }
 }

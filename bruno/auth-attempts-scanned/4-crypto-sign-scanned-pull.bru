@@ -1,0 +1,35 @@
+meta {
+  name: 4 crypto sign scanned pull
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{base_url_crypto_api}}/api/v1/crypto/sign
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+      "data": "{{scannedPullPayload}}",
+      "privateKey": "{{device_privateKey}}"
+  }
+}
+
+script:post-response {
+  test("Status code is 200", function () {
+      expect(res.getStatus()).to.equal(200);
+  });
+  if (res.getStatus() === 200) {
+      bru.setEnvVar("device_prooftoken_signature", res.getBody().signature);
+  }
+}
+
+settings {
+  encodeUrl: true
+}
+
+docs {
+  Signs the scanned pull string (step 3) with the device key. Replaces `device_prooftoken_signature` used by `5 pending (scanned)`. Never reuse the typed signature of `auth-attempts-auth/2` for a scanned pull: the server verifies exactly one string and does not fall back.
+}

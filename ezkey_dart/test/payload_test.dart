@@ -15,6 +15,26 @@ void main() {
       expect(buildPendingPayload('tok', 7, 42), 'tok|7|42');
     });
 
+    test('scanned pending request: deviceProofToken|code|selector (#1892)', () {
+      expect(
+        buildScannedPendingRequestPayload('dev', 42, 'q3JtU1b7x0V2m9aKd8s4Zw'),
+        'dev|42|q3JtU1b7x0V2m9aKd8s4Zw',
+      );
+      // the typed form is unchanged
+      expect(buildPendingRequestPayload('dev', 42), 'dev|42');
+    });
+
+    test('scanned pending response: four segments, literal eligible (#1892)', () {
+      expect(buildScannedPendingPayload('tok', 7, 42, true), 'tok|7|42|true');
+      expect(buildScannedPendingPayload('tok', 7, 42, false), 'tok|7|42|false');
+      expect(buildPendingPayload('tok', 7, 42), 'tok|7|42');
+    });
+
+    test('auto respond: proofToken|true|auto (#1892)', () {
+      expect(buildAutoRespondPayload('tok'), 'tok|true|auto');
+      expect(buildRespondPayload('tok', true), 'tok|true');
+    });
+
     test('respond: token and lowercase decision', () {
       expect(buildRespondPayload('tok', true), 'tok|true');
       expect(buildRespondPayload('tok', false), 'tok|false');

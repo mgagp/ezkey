@@ -261,6 +261,8 @@ Content-Type: application/json
 }
 ```
 
+**Scanned pull (#1892).** When the person scans the QR of the sign-in screen instead of typing the code, the request adds `authAttemptSelector` (22 characters of `[A-Za-z0-9_-]`, taken from the QR text `EZKA1|<integrationId>|<code>|<selector>|<authUrl>`; any other shape is a validation 400 before any proof or database read) and the device signs `deviceProofToken|code|selector`. The attempt is selected by the code and the selector hash; no match is the same **204** as a wrong code, with no state change, and a second scan of the same QR is a 204 (the attempt is already `READ`). The answer then carries `authAttemptAutoAcceptEligible` (boolean) and is signed over `proofToken|authAttemptId|code|eligible`. The flag is true only when the attempt was created with `knownBrowser=true`, the integration's auto-accept switch is on at pull time, and the integration is not the system integration (fail-closed). A **typed** pull is unchanged: three-segment signature, no `authAttemptAutoAcceptEligible` key in the body. Strings: [`AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`](AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md).
+
 **Mobile pending expiry (decided, #834 Questions 1 and 14):** The pending **200** body above does
 **not** include `expiresAt`, `expiresInSeconds`, or `serverNow`, and it stays that way. Do not add
 those fields as unsigned display values, and do not put them inside the signed pending payload.
@@ -277,6 +279,7 @@ Reason and interaction model:
 - **Description**: The mobile device submits the user's response (approved, denied, signature, etc.) for the received authentication request.
 - **Rate limiting**: When rate limiting is enabled (`ezkey.rate-limit.enabled=true`), the filter applies an **IP ceiling** (default 30 / 1 min) on the way in and **refunds that token after a valid device signature** (#918). Unproven calls, including a **409** before proof of possession, keep the debit, so a carrier NAT is not charged for successful approves. The strict per-`authAttemptId` budget (default 1 / 5 min) is consumed **only after** that signature (#912 C1) and lives in a separate cache from the IP ceiling, so rotating addresses cannot evict it. IPv6 ceilings aggregate to a /64. The attempt id is not taken from an unproven body. When exceeded, the API returns **429 Too Many Requests** with a positive `Retry-After` (seconds from Bucket4j refill; same refill-based `Retry-After` applies to pending / verify / bind keyed denials).
 - **Ownership before state change (#912 / #844):** Invalid device signature or missing device public key → generic **409** `auth-attempt-state-conflict`, attempt stays in its prior status (typically `READ`), and an audit event `AUTH_ATTEMPT_RESPOND_SIGNATURE_REJECTED` is recorded (attempt id, enrollment id, sanitized IP/UA — **never** the signature). Wrong challenge on **accept** after a valid device signature still marks the attempt `INVALID` (conditional on status still `READ`; the signed 200 carries `FAILED` and the audit row is `AUTH_ATTEMPT_RESPOND` / `auth_attempt_challenge_failed` / FAILURE, never the entered code — #1314).
+- **Automatic approval (#1892):** `authAttemptAutoAccepted: true` (only with `authAttemptAccepted: true`) is signed `proofToken|true|auto`; the explicit form stays `proofToken|accepted`. One string is verified, chosen by the flag, with no fallback. It is accepted only for an attempt whose pull answered `authAttemptAutoAcceptEligible: true`; otherwise, after a valid signature, the attempt becomes `INVALID`, the audit action is `auth_attempt_auto_accept_refused` and the answer is a signed `FAILED`. The approval mode is stored and shown on the attempt (`autoAccepted`) and in the respond audit row.
 - **Deny vs challenge:** When `authAttemptAccepted` is `false`, challenge response is not required after a valid device signature — the attempt is stored as `REJECTED`.
 
 **Request**
@@ -2289,6 +2292,10 @@ Content-Type: application/json
   "expiresAt": "2025-01-20T15:34:00.123456Z"
 }
 ```
+
+**QR sign-in (Integration API only, #1892):** the create request accepts an optional strict boolean `knownBrowser` (only the JSON literals `true` and `false`; absent means no signal): the integrating application sets it when it recognizes the browser that started this sign-in. The response then adds `authAttemptQrPayload` (`EZKA1|<integrationId>|<code>|<selector>|<authUrl>`, plain text) and `authAttemptQrSvg` (the same text as an SVG QR). The selector is 128 random bits, returned once and stored only as a SHA-256 hash; never log it. The QR fields are present only when `ezkey.qr.auth-base-url` (`EZKEY_QR_AUTH_BASE_URL`) is set on the Integration API; without it the attempt is created as before and the typed code works. The Admin API create does not accept `knownBrowser` and never returns the QR fields.
+
+**Auto-accept switch (Admin API, #1892):** `POST /api/v1/integrations/{id}/auto-accept` with `{"enabled": true|false}` (Tenant Admin of the tenant, or Global Admin; off by default; off is the kill switch and applies from the next scan). The system integration answers **409** `https://ezkey.io/problems/integration/system-integration-auto-accept`; a Tenant Admin of another tenant gets 404. A change is audited as `integration_auto_accept_changed` with the old and the new value. `IntegrationResponseDto.autoAcceptEnabled` shows the switch.
 
 **Response Fields:**
 - `authAttemptId`: Unique identifier of the created authentication attempt

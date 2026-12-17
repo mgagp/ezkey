@@ -1,0 +1,35 @@
+meta {
+  name: 9 crypto sign auto respond
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{base_url_crypto_api}}/api/v1/crypto/sign
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+      "data": "{{autoRespondPayload}}",
+      "privateKey": "{{device_privateKey}}"
+  }
+}
+
+script:post-response {
+  test("Status code is 200", function () {
+      expect(res.getStatus()).to.equal(200);
+  });
+  if (res.getStatus() === 200) {
+      bru.setEnvVar("authAttemptProofTokenSignedByDevice", res.getBody().signature);
+  }
+}
+
+settings {
+  encodeUrl: true
+}
+
+docs {
+  Signs the automatic respond string with the device key. Sets `authAttemptProofTokenSignedByDevice` for step 10.
+}

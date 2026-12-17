@@ -1,0 +1,37 @@
+meta {
+  name: 3 crypto build scanned pull payload
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{base_url_crypto_api}}/api/v1/crypto/payload-helper
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+      "type": "pending-request-scanned",
+      "proofToken": "{{device_proofToken}}",
+      "challengeResponse": {{authAttemptChallengeResponse}},
+      "selector": "{{authAttemptSelector}}"
+  }
+}
+
+script:post-response {
+  test("Status code is 200", function () {
+      expect(res.getStatus()).to.equal(200);
+  });
+  if (res.getStatus() === 200) {
+      bru.setEnvVar("scannedPullPayload", res.getBody().payload);
+  }
+}
+
+settings {
+  encodeUrl: true
+}
+
+docs {
+  Builds the string the device signs for a **scanned** pull: `deviceProofToken|code|selector` (#1892). Run after `2 crypto generate device proof token`; then step 4 signs it.
+}
