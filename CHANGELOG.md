@@ -14,6 +14,13 @@ release: [`RELEASING.md`](RELEASING.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- The audit write no longer waits without bound for a row lock held by the calling transaction:
+  it ends after `ezkey.audit.write.lock-timeout` (default 2 s) and the entry is absorbed like any
+  other lost entry (fail-open, alert `AUDIT_WRITE_FAILED`)
+  ([#1767](https://github.com/mgagp/ezkey/issues/1767)).
+
 ### Added
 
 - Container images on GHCR for the five shipped services (migration, Admin API, Auth API,

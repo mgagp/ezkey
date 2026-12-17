@@ -12,6 +12,7 @@ package org.ezkey.audit.service;
 
 import jakarta.persistence.criteria.Predicate;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -31,6 +32,8 @@ import org.ezkey.exception.ResourceNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -54,6 +57,14 @@ import org.springframework.transaction.support.TransactionTemplate;
  * AUDIT_WRITE_FAILED}. Per-entry HMAC, checkpoints and nightly validation prove that
  * <em>stored</em> rows were not altered; they cannot prove that every operation left a row
  * (docs/SECURITY_POSTURE.md).
+ *
+ * <p><b>Bounded lock wait (#1767):</b> the write runs on a second connection, so PostgreSQL cannot
+ * see a wait between it and the caller's transaction (no {@code 40P01}). The foreign-key check of
+ * the insert takes a key-share lock on the referenced row; if the caller holds a conflicting lock
+ * on it (for example {@code SELECT ... FOR UPDATE}) the insert waits for the caller, which is
+ * itself waiting for this call. {@code lock_timeout} ({@code ezkey.audit.write.lock-timeout},
+ * default 2 s) ends that wait with SQLSTATE {@code 55P03}; the entry is then lost like any absorbed
+ * failure (fail-open, alert {@code AUDIT_WRITE_FAILED}).
  *
  * <p><b>Project:</b> Ezkey - Open Source Cryptographic MFA Platform
  *
@@ -104,6 +115,34 @@ public class AuditLogService {
   private final AuditHmacService auditHmacService;
   private final TransactionTemplate requiresNewTx;
   private final ObjectProvider<AuditWriteFailureAlert> writeFailureAlert;
+  private final String lockTimeoutMillis;
+
+  /** Default bound on a row-lock wait of the audit write (#1767). */
+  public static final Duration DEFAULT_LOCK_TIMEOUT = Duration.ofSeconds(2);
+
+  /**
+   * Creates the service with the default lock-wait bound.
+   *
+   * @param auditLogRepository audit log repository
+   * @param checkpointRepository checkpoint repository (purge guard)
+   * @param auditHmacService per-entry HMAC seal
+   * @param transactionManager transaction manager for the dedicated write transaction
+   * @param writeFailureAlert operator alert for absorbed writes
+   */
+  public AuditLogService(
+      AuditLogRepository auditLogRepository,
+      AuditChainCheckpointRepository checkpointRepository,
+      AuditHmacService auditHmacService,
+      PlatformTransactionManager transactionManager,
+      ObjectProvider<AuditWriteFailureAlert> writeFailureAlert) {
+    this(
+        auditLogRepository,
+        checkpointRepository,
+        auditHmacService,
+        transactionManager,
+        writeFailureAlert,
+        DEFAULT_LOCK_TIMEOUT);
+  }
 
   /**
    * Creates the service.
@@ -114,13 +153,20 @@ public class AuditLogService {
    * @param transactionManager transaction manager for the dedicated write transaction
    * @param writeFailureAlert operator alert for absorbed writes; a provider because the alert
    *     service itself writes audit entries through this service
+   * @param lockTimeout longest wait for a row lock inside the audit write, at least 1 ms (#1767)
    */
+  @Autowired
   public AuditLogService(
       AuditLogRepository auditLogRepository,
       AuditChainCheckpointRepository checkpointRepository,
       AuditHmacService auditHmacService,
       PlatformTransactionManager transactionManager,
-      ObjectProvider<AuditWriteFailureAlert> writeFailureAlert) {
+      ObjectProvider<AuditWriteFailureAlert> writeFailureAlert,
+      @Value("${ezkey.audit.write.lock-timeout:PT2S}") Duration lockTimeout) {
+    if (lockTimeout == null || lockTimeout.toMillis() < 1) {
+      throw new IllegalArgumentException("ezkey.audit.write.lock-timeout must be at least 1 ms");
+    }
+    this.lockTimeoutMillis = Long.toString(lockTimeout.toMillis());
     this.auditLogRepository = auditLogRepository;
     this.checkpointRepository = checkpointRepository;
     this.auditHmacService = auditHmacService;
@@ -155,6 +201,8 @@ public class AuditLogService {
   public void log(AuditLog auditLog) {
     try {
       requiresNewTx.execute(_ -> {
+        // Bound a wait on a row the caller's transaction holds (FK key-share, #1767).
+        auditLogRepository.setLocalLockTimeout(lockTimeoutMillis);
         if (auditLog.getInstanceId() == null) {
           auditLog.setInstanceId(auditHmacService.getInstanceId());
         }
