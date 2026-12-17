@@ -266,6 +266,8 @@ services:
       EZKEY_TRUSTED_PROXIES_CIDRS: ${EZKEY_TRUSTED_PROXIES_CIDRS:-172.16.0.0/12,10.0.0.0/8,172.17.0.0/16}
       EZKEY_TRUSTED_PROXIES_REQUIRED: ${EZKEY_TRUSTED_PROXIES_REQUIRED:-true}
       EZKEY_RUNTIME_REQUIRE_RATE_LIMITS: ${EZKEY_RUNTIME_REQUIRE_RATE_LIMITS:-true}
+      # QR sign-in payload (#1892): the public Auth API URL the phone reaches.
+      EZKEY_QR_AUTH_BASE_URL: ${EZKEY_QR_AUTH_BASE_URL:-}
     volumes:
       - encryption-secrets:/etc/ezkey
     networks:

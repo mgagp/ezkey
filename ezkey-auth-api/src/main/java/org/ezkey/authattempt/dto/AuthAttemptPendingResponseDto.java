@@ -10,6 +10,7 @@
 
 package org.ezkey.authattempt.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 
@@ -67,7 +68,20 @@ public record AuthAttemptPendingResponseDto(
             description = "Integration-signed authentication proof token for integrity",
             example = "eyJhbGciOiJSUzI1NiJ9...",
             requiredMode = RequiredMode.REQUIRED)
-        String authAttemptProofTokenSignedByIntegration) {
+        String authAttemptProofTokenSignedByIntegration,
+    @Schema(
+            description =
+                "Whether the server offers the automatic sign-in for this attempt. Present only"
+                    + " on the answer to a scanned pull, where it is signed (the integration"
+                    + " signs proofToken|authAttemptId|code|eligible). Omitted, not null, on the"
+                    + " answer to a typed pull, which is unchanged. true only when the pull was"
+                    + " scanned, the attempt was created for a known browser, the integration's"
+                    + " autoAcceptEnabled is true now, and the integration is not the system"
+                    + " integration.",
+            example = "false",
+            requiredMode = RequiredMode.NOT_REQUIRED)
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        Boolean authAttemptAutoAcceptEligible) {
 
   /**
    * Returns a string representation with proof tokens and signatures masked.

@@ -88,11 +88,12 @@ Golden device chains (enrollments-auth / auth-attempts-auth) are run folder-by-f
 
 ## Folder map (former Postman collections)
 
-Each former Postman collection is a folder (138 requests total), for example:
+Each former Postman collection is a folder, for example:
 
 - `authentication-login-admin/` — passwordless login, wait, cancel, recover, logout
 - `enrollments-auth/` — numbered Crypto-interleaved bind/verify
 - `auth-attempts-auth/` — numbered pending/respond + Crypto oracle
+- `auth-attempts-scanned/` — QR sign-in chain (#1892): switch on, create with `knownBrowser`, scanned pull, automatic respond; run it as one folder, in order
 - `crypto/` — Crypto API surface
 - `auth-attempts-integration-api/` — M2M Basic auth
 - `cloudflare-schema/` — community Auth and Integration schema-validation probes (not part of health suites)

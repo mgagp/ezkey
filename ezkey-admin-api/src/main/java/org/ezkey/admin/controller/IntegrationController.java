@@ -42,6 +42,7 @@ import org.ezkey.integration.domain.IntegrationResponse;
 import org.ezkey.integration.domain.entity.EzkeyAdmin;
 import org.ezkey.integration.domain.entity.Integration;
 import org.ezkey.integration.domain.repository.EzkeyAdminRepository;
+import org.ezkey.integration.dto.IntegrationAutoAcceptRequestDto;
 import org.ezkey.integration.dto.IntegrationCreateRequestDto;
 import org.ezkey.integration.dto.IntegrationCreateResponseDto;
 import org.ezkey.integration.dto.IntegrationResponseDto;
@@ -86,6 +87,8 @@ import org.springframework.web.bind.annotation.RestController;
  *   <li><b>GET /api/v1/integrations</b> - List all integrations
  *   <li><b>GET /api/v1/integrations/{id}</b> - Get integration by ID
  *   <li><b>POST /api/v1/integrations</b> - Create new integration
+ *   <li><b>POST /api/v1/integrations/{id}/auto-accept</b> - Turn automatic sign-in from known
+ *       browsers on or off (#1892)
  *   <li><b>DELETE /api/v1/integrations/{id}</b> - Delete integration
  * </ul>
  *
@@ -526,7 +529,7 @@ public class IntegrationController {
 
     // Validate tenant access for TenantAdmin
     if (currentAdmin.getAdminType() == EzkeyAdmin.AdminType.TENANT_ADMIN) {
-      if (!integration.getTenant().getTenantId().equals(currentAdmin.getTenant().getTenantId())) {
+      if (!sameTenant(integration, currentAdmin)) {
         // Return 404 to hide existence of cross-tenant resource
         throw new ResourceNotFoundException("Integration", id);
       }
@@ -568,6 +571,105 @@ public class IntegrationController {
             .build());
 
     return ResponseEntity.noContent().build();
+  }
+
+  /**
+   * Turns the automatic sign-in from known browsers on or off for an integration (#1892).
+   *
+   * <p>Tenant Admin of the integration's tenant, or Global Admin. Off is the kill switch: the Auth
+   * API reads the setting at every scanned pull. The system integration is refused with 409 for
+   * either value: automatic sign-in is never offered for administrator MFA.
+   *
+   * @param id the integration ID
+   * @param request the new value
+   * @param httpRequest the request, for the audit context
+   * @return the integration with its new setting
+   */
+  @Operation(
+      summary = "Turn automatic sign-in from known browsers on or off",
+      description =
+          "Sets autoAcceptEnabled on the integration (off by default). When on, a person who also"
+              + " opted in on their phone can sign in to a known browser by scanning the QR alone."
+              + " Off is the kill switch and applies at once, also to a sign-in already scanned."
+              + " Refused with 409 for the system integration. Audited as"
+              + " integration_auto_accept_changed, with the old and the new value.")
+  @ApiResponses(
+      value = {
+        @ApiResponse(
+            responseCode = "200",
+            description = "Setting applied (or already at that value)",
+            content =
+                @io.swagger.v3.oas.annotations.media.Content(
+                    schema =
+                        @io.swagger.v3.oas.annotations.media.Schema(
+                            implementation = IntegrationResponseDto.class))),
+        @ApiResponse(
+            responseCode = "400",
+            description = "Missing or non-boolean enabled",
+            content =
+                @io.swagger.v3.oas.annotations.media.Content(
+                    schema =
+                        @io.swagger.v3.oas.annotations.media.Schema(
+                            implementation = org.springframework.http.ProblemDetail.class))),
+        @ApiResponse(
+            responseCode = "404",
+            description = "Integration not found (or not in the Tenant Admin's tenant)",
+            content =
+                @io.swagger.v3.oas.annotations.media.Content(
+                    schema =
+                        @io.swagger.v3.oas.annotations.media.Schema(
+                            implementation = org.springframework.http.ProblemDetail.class))),
+        @ApiResponse(
+            responseCode = "409",
+            description =
+                "System integration: automatic sign-in is never offered there"
+                    + " (https://ezkey.io/problems/integration/system-integration-auto-accept)",
+            content =
+                @io.swagger.v3.oas.annotations.media.Content(
+                    schema =
+                        @io.swagger.v3.oas.annotations.media.Schema(
+                            implementation = org.springframework.http.ProblemDetail.class)))
+      })
+  @PreAuthorize("hasRole('ADMIN')")
+  @PostMapping("/{id}/auto-accept")
+  public ResponseEntity<IntegrationResponseDto> setAutoAccept(
+      @Parameter(description = "Integration ID", example = "1") @PathVariable("id") Integer id,
+      @jakarta.validation.Valid @RequestBody IntegrationAutoAcceptRequestDto request,
+      HttpServletRequest httpRequest) {
+    ClientContext context = ClientContext.from(httpRequest);
+    EzkeyAdmin currentAdmin = getCurrentAdmin();
+
+    Integration integration =
+        service.getById(id).orElseThrow(() -> new ResourceNotFoundException("Integration", id));
+    if (currentAdmin.getAdminType() == EzkeyAdmin.AdminType.TENANT_ADMIN
+        && !sameTenant(integration, currentAdmin)) {
+      // 404 hides the existence of a cross-tenant resource
+      throw new ResourceNotFoundException("Integration", id);
+    }
+
+    boolean previous = integration.isAutoAcceptEnabled();
+    Integration saved = service.setAutoAcceptEnabled(id, request.enabled());
+
+    if (previous != saved.isAutoAcceptEnabled()) {
+      Integer tenantId = saved.getTenant() != null ? saved.getTenant().getTenantId() : null;
+      auditLogService.log(
+          AuditHelper.createAdminAudit(
+                  context,
+                  EventType.INTEGRATION_UPDATED,
+                  AdminAuditConstants.INTEGRATION_AUTO_ACCEPT_CHANGED,
+                  tenantId)
+              .eventStatus(EventStatus.SUCCESS)
+              .adminId(currentAdmin.getAdminId())
+              .integrationId(id)
+              .eventDetails(
+                  AuditDetailsBuilder.builder()
+                      .custom("integration_id", id)
+                      .custom("auto_accept_enabled_old", previous)
+                      .custom("auto_accept_enabled_new", saved.isAutoAcceptEnabled())
+                      .toJson())
+              .build());
+    }
+    return ResponseEntity.ok(mapper.toResponse(saved));
   }
 
   /**
@@ -637,7 +739,7 @@ public class IntegrationController {
 
     // Validate tenant access for TenantAdmin
     if (currentAdmin.getAdminType() == EzkeyAdmin.AdminType.TENANT_ADMIN) {
-      if (!integration.getTenant().getTenantId().equals(currentAdmin.getTenant().getTenantId())) {
+      if (!sameTenant(integration, currentAdmin)) {
         throw new ResourceNotFoundException("Integration", id);
       }
     }
@@ -952,5 +1054,15 @@ public class IntegrationController {
     }
 
     return null;
+  }
+
+  /**
+   * Tells whether the integration belongs to the Tenant Admin's tenant. Null-safe: an integration
+   * with no tenant belongs to nobody, so a Tenant Admin gets the same 404 as for another tenant.
+   */
+  private static boolean sameTenant(Integration integration, EzkeyAdmin admin) {
+    return integration.getTenant() != null
+        && admin.getTenant() != null
+        && integration.getTenant().getTenantId().equals(admin.getTenant().getTenantId());
   }
 }

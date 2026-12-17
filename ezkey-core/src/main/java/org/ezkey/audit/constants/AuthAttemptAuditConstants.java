@@ -41,6 +41,12 @@ public final class AuthAttemptAuditConstants {
   /** Respond processed with result {@code APPROVED} (#1314). */
   public static final String AUTH_ATTEMPT_APPROVED = "auth_attempt_approved";
 
+  /**
+   * Respond refused: the device signed the automatic approval form for an attempt the server never
+   * offered it for. The attempt is now {@code INVALID} (#1892). Event details are fixed text.
+   */
+  public static final String AUTH_ATTEMPT_AUTO_ACCEPT_REFUSED = "auth_attempt_auto_accept_refused";
+
   /** Respond processed with result {@code DENIED} (#1314). */
   public static final String AUTH_ATTEMPT_DENIED = "auth_attempt_denied";
 

@@ -129,6 +129,7 @@ class AuthAttemptControllerTest {
             null,
             null,
             null,
+            null,
             null);
 
     when(authAttemptService.findByFilters(
@@ -190,6 +191,7 @@ class AuthAttemptControllerTest {
             null,
             null,
             null,
+            null,
             null);
 
     when(authAttemptService.findByFilters(
@@ -247,6 +249,7 @@ class AuthAttemptControllerTest {
             null,
             null,
             null,
+            null,
             null);
 
     when(authAttemptService.findByFilters(
@@ -297,6 +300,7 @@ class AuthAttemptControllerTest {
             123456, // challenge
             OffsetDateTime.now(), // createdAt
             OffsetDateTime.now().plusMinutes(5),
+            null,
             null,
             null,
             null,

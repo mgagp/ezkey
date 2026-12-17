@@ -22,6 +22,7 @@ import org.ezkey.integration.exception.ApiKeyLimitExceededException;
 import org.ezkey.integration.exception.IntegrationCodeAlreadyExistsException;
 import org.ezkey.integration.exception.IntegrationHasEnrollmentsException;
 import org.ezkey.integration.exception.IntegrationLifecycleStateException;
+import org.ezkey.integration.exception.SystemIntegrationAutoAcceptException;
 import org.ezkey.integration.exception.SystemIntegrationLifecycleException;
 import org.ezkey.security.exception.EncryptionLifecycleDisabledException;
 import org.ezkey.security.exception.PendingEncryptionKeyExistsException;
@@ -211,6 +212,17 @@ public class DomainExceptionHandler extends ExceptionHandlerBase {
         HttpStatus.FORBIDDEN,
         "https://ezkey.io/problems/domain/system-integration-lifecycle",
         "System Integration Lifecycle Protected",
+        request);
+  }
+
+  @ExceptionHandler(SystemIntegrationAutoAcceptException.class)
+  public ResponseEntity<ProblemDetail> handleSystemIntegrationAutoAcceptException(
+      SystemIntegrationAutoAcceptException ex, HttpServletRequest request) {
+    return buildProblemDetail(
+        ex,
+        HttpStatus.CONFLICT,
+        "https://ezkey.io/problems/integration/system-integration-auto-accept",
+        "System Integration Automatic Sign-in Not Allowed",
         request);
   }
 

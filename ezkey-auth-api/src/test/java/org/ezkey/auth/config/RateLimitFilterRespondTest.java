@@ -235,7 +235,7 @@ class RateLimitFilterRespondTest {
         new ObjectMapper()
             .writeValueAsString(
                 new org.ezkey.authattempt.dto.AuthAttemptRespondRequestDto(
-                    authAttemptId, signature, null, accepted));
+                    authAttemptId, signature, null, accepted, null));
     MockHttpServletRequest request = new MockHttpServletRequest("POST", RESPOND_PATH);
     request.setContentType("application/json");
     request.setContent(body.getBytes(StandardCharsets.UTF_8));

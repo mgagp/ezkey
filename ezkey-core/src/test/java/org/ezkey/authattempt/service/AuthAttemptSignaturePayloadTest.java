@@ -64,6 +64,62 @@ class AuthAttemptSignaturePayloadTest {
   }
 
   @Nested
+  @DisplayName("QR sign-in builders (#1892)")
+  class QrSignIn {
+
+    private static final String SELECTOR = "q3JtU1b7x0V2m9aKd8s4Zw";
+
+    @Test
+    void scanned_pull_request_adds_the_selector_as_third_segment() {
+      assertThat(AuthAttemptSignaturePayload.buildScannedPendingRequestPayload("dev", 42, SELECTOR))
+          .isEqualTo("dev|42|q3JtU1b7x0V2m9aKd8s4Zw");
+    }
+
+    @Test
+    void scanned_pending_answer_adds_the_literal_eligibility_as_fourth_segment() {
+      assertThat(AuthAttemptSignaturePayload.buildScannedPendingPayload("tok", 7, 42, true))
+          .isEqualTo("tok|7|42|true");
+      assertThat(AuthAttemptSignaturePayload.buildScannedPendingPayload("tok", 7, 42, false))
+          .isEqualTo("tok|7|42|false");
+    }
+
+    @Test
+    void auto_respond_is_distinct_from_the_explicit_form() {
+      assertThat(AuthAttemptSignaturePayload.buildAutoRespondPayload("tok"))
+          .isEqualTo("tok|true|auto")
+          .isNotEqualTo(AuthAttemptSignaturePayload.buildRespondPayload("tok", true));
+    }
+
+    @Test
+    void the_four_existing_builders_are_unchanged_for_a_released_app() {
+      assertThat(AuthAttemptSignaturePayload.buildPendingRequestPayload("dev", 42))
+          .isEqualTo("dev|42");
+      assertThat(AuthAttemptSignaturePayload.buildPendingPayload("tok", 7, 42))
+          .isEqualTo("tok|7|42");
+      assertThat(AuthAttemptSignaturePayload.buildRespondPayload("tok", true))
+          .isEqualTo("tok|true");
+      assertThat(
+              AuthAttemptSignaturePayload.buildRespondResultPayload(
+                  "tok", 7, AuthenticationResult.APPROVED, "ok"))
+          .isEqualTo("tok|7|APPROVED|ok");
+    }
+
+    @Test
+    void no_string_of_one_endpoint_can_be_read_as_another_form() {
+      // Device-signed pulls: typed has 2 segments, scanned 3 (the third is the selector).
+      // Integration-signed pending: typed has 3 segments, scanned 4.
+      // Device-signed respond: explicit 2, auto 3 (the third is the literal auto, which a pull
+      // string cannot carry in that position, and the second segment is "true", not a number).
+      assertThat(
+              AuthAttemptSignaturePayload.buildScannedPendingRequestPayload("t", 42, SELECTOR)
+                  .split("\\|"))
+          .hasSize(3);
+      assertThat(AuthAttemptSignaturePayload.buildAutoRespondPayload("t").split("\\|"))
+          .containsExactly("t", "true", "auto");
+    }
+  }
+
+  @Nested
   @DisplayName("buildRespondResultPayload")
   class BuildRespondResultPayload {
 

@@ -1,0 +1,52 @@
+meta {
+  name: 10 respond (auto)
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{base_url}}/api/v1/auth-attempts/respond
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+      "authAttemptId": {{authAttemptId}},
+      "authAttemptAccepted": true,
+      "authAttemptAutoAccepted": true,
+      "authAttemptProofTokenSignedByDevice": "{{authAttemptProofTokenSignedByDevice}}",
+      "authAttemptChallengeResponse": {{authAttemptChallengeResponse}}
+  }
+}
+
+script:post-response {
+  test("Status code is 200", function () {
+      expect(res.getStatus()).to.equal(200);
+  });
+
+  if (res.getStatus() === 200) {
+      var jsonData = res.getBody();
+      bru.setEnvVar("respondResultAuthAttemptResult", jsonData.authAttemptResult);
+      bru.setEnvVar("respondResultAuthAttemptMessage", jsonData.authAttemptMessage != null ? jsonData.authAttemptMessage : "");
+      bru.setEnvVar("respondResultSignature", jsonData.authAttemptProofTokenResultSignedByIntegration);
+
+      var eligible = String(bru.getEnvVar("authAttemptAutoAcceptEligible")) === "true";
+      test(eligible ? "Offered: approved" : "Not offered: refused, attempt invalidated", function () {
+          expect(jsonData.authAttemptResult).to.equal(eligible ? "APPROVED" : "FAILED");
+      });
+  }
+}
+
+settings {
+  encodeUrl: true
+}
+
+docs {
+  Automatic approval (#1892). `authAttemptAutoAccepted: true` is allowed only with `authAttemptAccepted: true` and is signed `proofToken|true|auto`; the server verifies that one string, with no fallback to the explicit one.
+
+  - The pull answered `authAttemptAutoAcceptEligible: true`: the attempt is approved and the audit row says the approval was automatic.
+  - The pull answered `false`: after a valid signature the attempt becomes INVALID, a `auth_attempt_auto_accept_refused` audit row is written, and the answer is a signed FAILED. The person is never silently approved.
+
+  An explicit Approve or Deny (`auth-attempts-auth/6 respond`) is unchanged.
+}

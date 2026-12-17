@@ -27,6 +27,8 @@ import org.ezkey.exception.NoPendingAuthAttemptException;
 import org.ezkey.exception.auth.AuthAttemptRequestFailedException;
 import org.ezkey.exception.auth.AuthAttemptStateConflictException;
 import org.ezkey.exception.auth.AuthPendingRateLimitExceededException;
+import org.ezkey.integration.domain.entity.Integration;
+import org.ezkey.integration.domain.repository.IntegrationRepository;
 import org.ezkey.security.SensitiveDataHasher;
 import org.ezkey.signature.SignatureService;
 import org.slf4j.Logger;
@@ -86,6 +88,7 @@ public class AuthAttemptPendingService {
   private final EnrollmentRepository enrollmentRepository;
   private final SignatureService signatureService;
   private final ObjectProvider<AuthPendingOwnershipRateLimiter> ownershipRateLimiter;
+  private final IntegrationRepository integrationRepository;
 
   /**
    * Constructs the pending service with required dependencies.
@@ -95,16 +98,20 @@ public class AuthAttemptPendingService {
    * @param signatureService the signature service for cryptographic operations
    * @param ownershipRateLimiter optional post-ownership per-enrollment budget (#1124); empty when
    *     rate limiting is disabled
+   * @param integrationRepository integration store, read at a scanned pull for the auto-accept
+   *     eligibility (#1892)
    */
   public AuthAttemptPendingService(
       AuthAttemptRepository authAttemptRepository,
       EnrollmentRepository enrollmentRepository,
       SignatureService signatureService,
-      ObjectProvider<AuthPendingOwnershipRateLimiter> ownershipRateLimiter) {
+      ObjectProvider<AuthPendingOwnershipRateLimiter> ownershipRateLimiter,
+      IntegrationRepository integrationRepository) {
     this.authAttemptRepository = authAttemptRepository;
     this.enrollmentRepository = enrollmentRepository;
     this.signatureService = signatureService;
     this.ownershipRateLimiter = ownershipRateLimiter;
+    this.integrationRepository = integrationRepository;
   }
 
   /**
@@ -143,6 +150,14 @@ public class AuthAttemptPendingService {
    */
   public AuthAttemptPendingResponse pending(
       final AuthAttemptPendingRequest request, final ClientContext clientContext) {
+    // Step 0 (#1892): a selector, when present, must have its shape before any proof or read. The
+    // Auth API validates the same shape on the DTO; this keeps the core safe on its own.
+    boolean scanned = request.getAuthAttemptSelector() != null;
+    if (scanned && !AuthAttemptSelector.isWellFormed(request.getAuthAttemptSelector())) {
+      logger.warn("Malformed QR selector for enrollment: {}", request.getEnrollmentId());
+      throw new AuthAttemptRequestFailedException("Authentication request failed");
+    }
+
     // Step 1: Validate enrollment (proof token, not the raw body id)
     Enrollment enrollment = validateEnrollment(request);
 
@@ -156,11 +171,12 @@ public class AuthAttemptPendingService {
     // enrollment (#1124)
     consumeOwnershipRateLimit(enrollment.getEnrollmentId());
 
-    // Step 3: Claim the pending attempt
-    AuthAttempt authAttempt = claimPendingAttempt(request);
+    // Step 3: Claim the pending attempt. A scanned pull also settles the auto-accept eligibility
+    // in the same transaction, so "offered" is stored with the claim (#1892).
+    AuthAttempt authAttempt = claimPendingAttempt(request, enrollment);
 
     // Step 4: Build and return response
-    return buildPendingResponse(authAttempt, enrollment);
+    return buildPendingResponse(authAttempt, enrollment, scanned);
   }
 
   /**
@@ -266,13 +282,21 @@ public class AuthAttemptPendingService {
       throw new AuthAttemptStateConflictException("Authentication request failed");
     }
 
-    // The device signs deviceProofToken|code: the code that selects the attempt is part of the
-    // signed data
+    // The device signs exactly one string, chosen by the fields present (#1892): a typed pull
+    // signs deviceProofToken|code, a scanned pull deviceProofToken|code|selector. There is no
+    // fallback from one form to the other.
+    String signedPayload =
+        request.getAuthAttemptSelector() == null
+            ? AuthAttemptSignaturePayload.buildPendingRequestPayload(
+                request.getDeviceProofToken(), request.getAuthAttemptChallengeResponse())
+            : AuthAttemptSignaturePayload.buildScannedPendingRequestPayload(
+                request.getDeviceProofToken(),
+                request.getAuthAttemptChallengeResponse(),
+                request.getAuthAttemptSelector());
     boolean isValid =
         signatureService.validateDeviceSignature(
             enrollment.getDeviceKeyAlgorithm(),
-            AuthAttemptSignaturePayload.buildPendingRequestPayload(
-                request.getDeviceProofToken(), request.getAuthAttemptChallengeResponse()),
+            signedPayload,
             request.getDeviceProofTokenSigned(),
             devicePublicKey);
     if (!isValid) {
@@ -297,20 +321,31 @@ public class AuthAttemptPendingService {
    * authentication attempt as processed.
    *
    * @param request the pending request
+   * @param enrollment the validated enrollment (integration for the eligibility)
    * @return the claimed authentication attempt
    * @throws NoPendingAuthAttemptException if no pending attempt is found
    * @throws AuthAttemptStateConflictException if the attempt is already processed
    */
-  private AuthAttempt claimPendingAttempt(AuthAttemptPendingRequest request) {
-    // Find valid (non-expired) pending auth attempt
+  private AuthAttempt claimPendingAttempt(
+      AuthAttemptPendingRequest request, Enrollment enrollment) {
+    // Find valid (non-expired) pending auth attempt. A scanned pull adds the selector hash to the
+    // selection: the code alone never designates the attempt on that path (#1892).
     OffsetDateTime now = OffsetDateTime.now();
+    boolean scanned = request.getAuthAttemptSelector() != null;
     AuthAttempt authAttempt =
-        authAttemptRepository
-            .findAndLockLiveByEnrollmentIdAndStatusAndChallenge(
-                request.getEnrollmentId(),
-                AuthAttemptStatus.PENDING.name(),
-                request.getAuthAttemptChallengeResponse(),
-                now)
+        (scanned
+                ? authAttemptRepository
+                    .findAndLockLiveByEnrollmentIdAndStatusAndChallengeAndSelectorHash(
+                        request.getEnrollmentId(),
+                        AuthAttemptStatus.PENDING.name(),
+                        request.getAuthAttemptChallengeResponse(),
+                        AuthAttemptSelector.hash(request.getAuthAttemptSelector()),
+                        now)
+                : authAttemptRepository.findAndLockLiveByEnrollmentIdAndStatusAndChallenge(
+                    request.getEnrollmentId(),
+                    AuthAttemptStatus.PENDING.name(),
+                    request.getAuthAttemptChallengeResponse(),
+                    now))
             .orElse(null);
 
     if (authAttempt == null) {
@@ -330,9 +365,46 @@ public class AuthAttemptPendingService {
     String deviceProofTokenHash = SensitiveDataHasher.sha256Hex(request.getDeviceProofToken());
     authAttempt.setDeviceProofTokenHash(deviceProofTokenHash);
     authAttempt.setAuthAttemptStatus(AuthAttemptStatus.READ);
+    if (scanned && autoAcceptEligible(authAttempt, enrollment)) {
+      authAttempt.setAuthAttemptAutoAcceptOffered(true);
+    }
     authAttemptRepository.save(authAttempt);
 
     return authAttempt;
+  }
+
+  /**
+   * Decides whether a scanned pull may be answered {@code eligible=true} (#1892, L3 and L4).
+   *
+   * <p>Fail-closed (§17): every condition must hold, anything missing is {@code false}, and a
+   * {@code false} only sends the person to the explicit Approve card.
+   *
+   * <ol>
+   *   <li>the attempt was created with {@code knownBrowser = true};
+   *   <li>the integration's {@code autoAcceptEnabled} is {@code true} now, so turning it off
+   *       applies to attempts already shown;
+   *   <li>the integration is not the system integration, where every administrator enrollment lives
+   *       (L4, enforced here whatever the phone does).
+   * </ol>
+   *
+   * The fourth condition, a scanned pull that matched its selector, holds because this runs only on
+   * that path. The person's opt-in on the enrollment lives on the phone.
+   *
+   * @param authAttempt the claimed attempt
+   * @param enrollment the enrollment that pulled
+   * @return {@code true} only when all conditions hold
+   */
+  private boolean autoAcceptEligible(AuthAttempt authAttempt, Enrollment enrollment) {
+    if (!authAttempt.isAuthAttemptKnownBrowser()) {
+      return false;
+    }
+    Integration integration =
+        enrollment.getIntegrationId() == null
+            ? null
+            : integrationRepository.findById(enrollment.getIntegrationId()).orElse(null);
+    return integration != null
+        && integration.isAutoAcceptEnabled()
+        && !Boolean.TRUE.equals(integration.getIsSystemIntegration());
   }
 
   /**
@@ -344,10 +416,12 @@ public class AuthAttemptPendingService {
    *
    * @param authAttempt the claimed authentication attempt
    * @param enrollment the enrollment containing integration private key
+   * @param scanned whether the pull came from a scanned QR: the string then carries a fourth
+   *     segment with the eligibility (#1892), and the response one more field
    * @return the complete pending response
    */
   private AuthAttemptPendingResponse buildPendingResponse(
-      AuthAttempt authAttempt, Enrollment enrollment) {
+      AuthAttempt authAttempt, Enrollment enrollment, boolean scanned) {
     AuthAttemptPendingResponse response = new AuthAttemptPendingResponse();
     response.setAuthAttemptId(authAttempt.getAuthAttemptId());
     response.setCreatedAt(authAttempt.getCreatedAt()); // Required for FK to partitioned table
@@ -355,11 +429,21 @@ public class AuthAttemptPendingService {
 
     // Sign proofToken|authAttemptId|code; the code is the one the device sent, which selected this
     // attempt
+    boolean eligible = scanned && authAttempt.isAuthAttemptAutoAcceptOffered();
     String payload =
-        AuthAttemptSignaturePayload.buildPendingPayload(
-            authAttempt.getAuthAttemptProofToken(),
-            authAttempt.getAuthAttemptId(),
-            authAttempt.getAuthAttemptChallenge());
+        scanned
+            ? AuthAttemptSignaturePayload.buildScannedPendingPayload(
+                authAttempt.getAuthAttemptProofToken(),
+                authAttempt.getAuthAttemptId(),
+                authAttempt.getAuthAttemptChallenge(),
+                eligible)
+            : AuthAttemptSignaturePayload.buildPendingPayload(
+                authAttempt.getAuthAttemptProofToken(),
+                authAttempt.getAuthAttemptId(),
+                authAttempt.getAuthAttemptChallenge());
+    if (scanned) {
+      response.setAuthAttemptAutoAcceptEligible(eligible);
+    }
     // Diagnostic: SHA-256 (hex) of UTF-8 bytes — must match mobile pendingPayload
     // (buildPendingPayload). DEBUG only: avoid noisy INFO on every poll (see
     // docs/PENDING_PAYLOAD_DIAGNOSTIC.md).

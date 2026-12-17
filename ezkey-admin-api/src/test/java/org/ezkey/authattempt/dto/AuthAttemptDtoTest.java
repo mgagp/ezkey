@@ -69,6 +69,7 @@ class AuthAttemptDtoTest {
             null,
             null,
             null,
+            null,
             null);
 
     // Assert
@@ -85,7 +86,7 @@ class AuthAttemptDtoTest {
   void shouldHandleNullValues() {
     // Act
     AuthAttemptDto dto =
-        new AuthAttemptDto(null, null, null, null, null, null, null, null, null, null, null);
+        new AuthAttemptDto(null, null, null, null, null, null, null, null, null, null, null, null);
 
     // Assert
     assertThat(dto.authAttemptId()).isNull();
@@ -113,6 +114,7 @@ class AuthAttemptDtoTest {
               null,
               null,
               null,
+              null,
               null);
 
       assertThat(dto.authAttemptStatus()).isEqualTo(status);
@@ -135,6 +137,7 @@ class AuthAttemptDtoTest {
             null,
             null,
             null,
+            null,
             null);
     assertThat(dtoMin.authAttemptId()).isEqualTo(Integer.MIN_VALUE);
     assertThat(dtoMin.enrollmentId()).isEqualTo(Integer.MIN_VALUE);
@@ -153,6 +156,7 @@ class AuthAttemptDtoTest {
             null,
             null,
             null,
+            null,
             null);
     assertThat(dtoMax.authAttemptId()).isEqualTo(Integer.MAX_VALUE);
     assertThat(dtoMax.enrollmentId()).isEqualTo(Integer.MAX_VALUE);
@@ -161,7 +165,18 @@ class AuthAttemptDtoTest {
     // Test with zero
     AuthAttemptDto dtoZero =
         new AuthAttemptDto(
-            0, 0, TEST_STATUS, 0, TEST_CREATED_AT, TEST_EXPIRES_AT, null, null, null, null, null);
+            0,
+            0,
+            TEST_STATUS,
+            0,
+            TEST_CREATED_AT,
+            TEST_EXPIRES_AT,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null);
     assertThat(dtoZero.authAttemptId()).isEqualTo(0);
     assertThat(dtoZero.enrollmentId()).isEqualTo(0);
     assertThat(dtoZero.authAttemptChallenge()).isEqualTo(0);
@@ -184,6 +199,7 @@ class AuthAttemptDtoTest {
             null,
             null,
             null,
+            null,
             null);
     assertThat(dtoUtc.createdAt()).isEqualTo(utcTime);
     assertThat(dtoUtc.expiresAt()).isEqualTo(utcTime);
@@ -199,6 +215,7 @@ class AuthAttemptDtoTest {
             TEST_CHALLENGE,
             negativeOffset,
             negativeOffset,
+            null,
             null,
             null,
             null,
@@ -223,6 +240,7 @@ class AuthAttemptDtoTest {
             null,
             null,
             null,
+            null,
             null);
 
     AuthAttemptDto dto2 =
@@ -237,6 +255,7 @@ class AuthAttemptDtoTest {
             null,
             null,
             null,
+            null,
             null);
 
     AuthAttemptDto dto3 =
@@ -247,6 +266,7 @@ class AuthAttemptDtoTest {
             TEST_CHALLENGE,
             TEST_CREATED_AT,
             TEST_EXPIRES_AT,
+            null,
             null,
             null,
             null,
@@ -271,6 +291,7 @@ class AuthAttemptDtoTest {
             TEST_CHALLENGE,
             TEST_CREATED_AT,
             TEST_EXPIRES_AT,
+            null,
             null,
             null,
             null,
@@ -304,6 +325,7 @@ class AuthAttemptDtoTest {
             null,
             null,
             null,
+            null,
             null);
     assertThat(pendingDto.authAttemptStatus()).isEqualTo(AuthAttemptStatus.PENDING);
 
@@ -316,6 +338,7 @@ class AuthAttemptDtoTest {
             TEST_CHALLENGE,
             TEST_CREATED_AT,
             TEST_EXPIRES_AT,
+            null,
             null,
             null,
             null,
@@ -336,6 +359,7 @@ class AuthAttemptDtoTest {
             null,
             null,
             null,
+            null,
             null);
     assertThat(rejectedDto.authAttemptStatus()).isEqualTo(AuthAttemptStatus.REJECTED);
 
@@ -348,6 +372,7 @@ class AuthAttemptDtoTest {
             TEST_CHALLENGE,
             TEST_CREATED_AT,
             TEST_EXPIRES_AT,
+            null,
             null,
             null,
             null,

@@ -14,6 +14,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import jakarta.validation.constraints.Min;
+import org.ezkey.authattempt.dto.jackson.StrictBooleanDeserializer;
 import org.ezkey.authattempt.dto.jackson.StrictIntegerDeserializer;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
@@ -92,4 +93,16 @@ public record AuthAttemptCreateRequestDto(
         @Min(value = 15, message = "ttlSeconds must be at least 15")
         @JsonProperty("ttlSeconds")
         @JsonDeserialize(using = StrictIntegerDeserializer.class)
-        Integer ttlSeconds) {}
+        Integer ttlSeconds,
+    @Schema(
+            description =
+                "Optional. true when the integrating application recognizes the browser that"
+                    + " started this sign-in (its own known-browser cookie, bound to this"
+                    + " username). It is one of the conditions for the automatic sign-in; the"
+                    + " server never trusts it alone. JSON boolean only (no string/number, no"
+                    + " null). When omitted, false.",
+            example = "false",
+            requiredMode = RequiredMode.NOT_REQUIRED)
+        @JsonProperty("knownBrowser")
+        @JsonDeserialize(using = StrictBooleanDeserializer.class)
+        Boolean knownBrowser) {}

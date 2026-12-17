@@ -98,6 +98,18 @@ public class AuthAttemptRespondResponse {
   private String authAttemptProofTokenResultSignedByIntegration;
 
   /**
+   * Server-side only, never serialized: the approval was the signed automatic form. The Auth API
+   * writes it to the respond audit row (#1892).
+   */
+  private boolean autoAccepted;
+
+  /**
+   * Server-side only, never serialized: the device signed the automatic form on an attempt the
+   * server had not offered it for, so the attempt became {@code INVALID} (#1892).
+   */
+  private boolean autoAcceptRefused;
+
+  /**
    * Default constructor.
    *
    * <p>Creates an empty response object. The result and message should be set explicitly using the
@@ -248,5 +260,41 @@ public class AuthAttemptRespondResponse {
       default:
         return "Unknown authentication result";
     }
+  }
+
+  /**
+   * Returns whether the approval was automatic.
+   *
+   * @return {@code true} for the signed automatic form
+   */
+  public boolean isAutoAccepted() {
+    return autoAccepted;
+  }
+
+  /**
+   * Sets whether the approval was automatic.
+   *
+   * @param autoAccepted the approval mode
+   */
+  public void setAutoAccepted(boolean autoAccepted) {
+    this.autoAccepted = autoAccepted;
+  }
+
+  /**
+   * Returns whether an automatic approval was refused because it was never offered.
+   *
+   * @return {@code true} when the refusal made the attempt {@code INVALID}
+   */
+  public boolean isAutoAcceptRefused() {
+    return autoAcceptRefused;
+  }
+
+  /**
+   * Sets whether an automatic approval was refused.
+   *
+   * @param autoAcceptRefused the refusal flag
+   */
+  public void setAutoAcceptRefused(boolean autoAcceptRefused) {
+    this.autoAcceptRefused = autoAcceptRefused;
   }
 }

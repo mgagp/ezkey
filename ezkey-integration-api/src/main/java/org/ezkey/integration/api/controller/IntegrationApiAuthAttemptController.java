@@ -31,12 +31,13 @@ import org.ezkey.authattempt.domain.AuthAttemptWaitRequest;
 import org.ezkey.authattempt.domain.AuthAttemptWaitResponse;
 import org.ezkey.authattempt.domain.entity.AuthAttempt;
 import org.ezkey.authattempt.dto.AuthAttemptCreateRequestDto;
-import org.ezkey.authattempt.dto.AuthAttemptCreateResponseDto;
 import org.ezkey.authattempt.dto.AuthAttemptDto;
 import org.ezkey.authattempt.dto.AuthAttemptWaitRequestDto;
 import org.ezkey.authattempt.dto.AuthAttemptWaitResponseDto;
+import org.ezkey.authattempt.dto.IntegrationAuthAttemptCreateResponseDto;
 import org.ezkey.authattempt.mapper.AuthAttemptIntegrationApiMapper;
 import org.ezkey.authattempt.service.AuthAttemptCapAlert;
+import org.ezkey.authattempt.service.AuthAttemptQrService;
 import org.ezkey.authattempt.service.AuthAttemptService;
 import org.ezkey.config.HttpRequestBudgetProperties;
 import org.ezkey.enrollment.domain.EnrollmentStatus;
@@ -123,6 +124,7 @@ public class IntegrationApiAuthAttemptController {
   private final AuditEntityFkResolver auditEntityFkResolver;
   private final ApiKeyRateLimitProperties rateLimitProperties;
   private final HttpRequestBudgetProperties requestBudget;
+  private final AuthAttemptQrService qrService;
 
   /**
    * Constructs the Integration API auth attempt controller with required dependencies.
@@ -137,6 +139,7 @@ public class IntegrationApiAuthAttemptController {
    * @param rateLimitProperties configured per-key bucket sizes (#1070)
    * @param capAlert operator alert for a create refused at the live-attempt cap
    * @param requestBudget shared request budget, which caps the wait slice (#784)
+   * @param qrService builds the QR sign-in payload and SVG of a created attempt (#1892)
    */
   public IntegrationApiAuthAttemptController(
       AuthAttemptService authAttemptService,
@@ -148,7 +151,9 @@ public class IntegrationApiAuthAttemptController {
       AuditEntityFkResolver auditEntityFkResolver,
       ApiKeyRateLimitProperties rateLimitProperties,
       AuthAttemptCapAlert capAlert,
-      HttpRequestBudgetProperties requestBudget) {
+      HttpRequestBudgetProperties requestBudget,
+      AuthAttemptQrService qrService) {
+    this.qrService = qrService;
     this.capAlert = capAlert;
     this.requestBudget = requestBudget;
     this.authAttemptService = authAttemptService;
@@ -183,17 +188,30 @@ public class IntegrationApiAuthAttemptController {
    *
    * @param request the create request containing enrollment/user identifier and challenge flag
    * @param httpRequest the HTTP request for audit logging
-   * @return HTTP 201 with {@link AuthAttemptCreateResponseDto}, or 400/403/429/500 on error
+   * @return HTTP 201 with {@link IntegrationAuthAttemptCreateResponseDto}, or 400/403/429/500 on
+   *     error
    */
   @Operation(
       summary = "Create authentication attempt",
       description =
           "Creates a new MFA authentication attempt. The integration is derived from the API key."
               + " Optional ttlSeconds (min 15) overrides the server default; values above 120 are"
-              + " clamped. Response timeoutSeconds and expiresAt reflect the applied TTL (#895).")
+              + " clamped. Response timeoutSeconds and expiresAt reflect the applied TTL (#895)."
+              + " Optional knownBrowser (boolean) tells Ezkey that the integrating application"
+              + " recognizes the browser; it is one of the conditions for the automatic sign-in"
+              + " (#1892). The response also carries authAttemptQrPayload and authAttemptQrSvg,"
+              + " returned once: show the QR next to the code so a person can scan it with the"
+              + " Ezkey app. The typed code keeps working on every screen.")
   @ApiResponses(
       value = {
-        @ApiResponse(responseCode = "201", description = "Auth attempt created successfully"),
+        @ApiResponse(
+            responseCode = "201",
+            description = "Auth attempt created successfully",
+            content =
+                @io.swagger.v3.oas.annotations.media.Content(
+                    schema =
+                        @io.swagger.v3.oas.annotations.media.Schema(
+                            implementation = IntegrationAuthAttemptCreateResponseDto.class))),
         @ApiResponse(responseCode = "400", description = "Invalid request parameters"),
         @ApiResponse(
             responseCode = "403",
@@ -268,6 +286,7 @@ public class IntegrationApiAuthAttemptController {
       AuthAttemptCreateRequest createRequest = new AuthAttemptCreateRequest();
       createRequest.setEnrollmentId(effectiveEnrollmentId);
       createRequest.setTtlSeconds(request.ttlSeconds());
+      createRequest.setKnownBrowser(Boolean.TRUE.equals(request.knownBrowser()));
 
       AuthAttemptCreateResponse response = authAttemptService.create(createRequest);
 
@@ -291,11 +310,22 @@ public class IntegrationApiAuthAttemptController {
                       resolveIntegrationIdFromEnrollment(effectiveEnrollmentId)))
               .eventDetails(
                   "Challenge: "
-                      + (response.getAuthAttemptChallenge() != null ? "required" : "not required"))
+                      + (response.getAuthAttemptChallenge() != null ? "required" : "not required")
+                      + ", known_browser="
+                      + Boolean.TRUE.equals(request.knownBrowser()))
               .build());
 
-      AuthAttemptCreateResponseDto responseDto =
+      IntegrationAuthAttemptCreateResponseDto responseDto =
           authAttemptMapper.toAuthAttemptCreateResponseDto(response);
+      // The QR is built from the plaintext selector, which exists only in this response (#1892).
+      var qr =
+          qrService.build(
+              response.getIntegrationId(),
+              response.getAuthAttemptChallenge(),
+              response.getAuthAttemptSelector());
+      if (qr.isPresent()) {
+        responseDto = responseDto.withQr(qr.get().payload(), qr.get().svg());
+      }
       return ResponseEntity.status(HttpStatus.CREATED).body(responseDto);
 
     } catch (AuthAttemptCreateValidationException e) {

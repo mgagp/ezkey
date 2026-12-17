@@ -291,6 +291,61 @@ class CryptoControllerTest {
   }
 
   @Test
+  void testPayloadHelperScannedPullAndAutoRespondEndpoints() throws Exception {
+    String scannedRequest =
+        """
+        {"type":"pending-request-scanned","proofToken":"dev","challengeResponse":42,
+         "selector":"q3JtU1b7x0V2m9aKd8s4Zw"}
+        """;
+    mockMvc
+        .perform(
+            post("/api/v1/crypto/payload-helper")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(scannedRequest))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.payload").value("dev|42|q3JtU1b7x0V2m9aKd8s4Zw"));
+
+    String scannedPending =
+        """
+        {"type":"pending-scanned","proofToken":"tok","authAttemptId":7,"challengeResponse":42,
+         "eligible":false}
+        """;
+    mockMvc
+        .perform(
+            post("/api/v1/crypto/payload-helper")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(scannedPending))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.payload").value("tok|7|42|false"));
+
+    String auto =
+        """
+        {"type":"respond-auto","proofToken":"tok"}
+        """;
+    mockMvc
+        .perform(
+            post("/api/v1/crypto/payload-helper")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(auto))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.payload").value("tok|true|auto"));
+  }
+
+  @Test
+  void testPayloadHelperScannedPendingRequiresEligible() throws Exception {
+    String body =
+        """
+        {"type":"pending-scanned","proofToken":"tok","authAttemptId":7,"challengeResponse":42}
+        """;
+    mockMvc
+        .perform(
+            post("/api/v1/crypto/payload-helper")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
   void testPayloadHelperPendingEndpoint() throws Exception {
     String requestBody =
         """

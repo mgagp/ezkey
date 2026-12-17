@@ -92,6 +92,7 @@ for the full description.
 | `ezkey.encryption.*` | ✓ | Rotation and re-encryption **disabled** (`enabled=false`). Keyset loaded from DATABASE, synchronized by Admin API. |
 | `ezkey.audit.integrity.*` | ✓ | HMAC signing of audit events. |
 | `ezkey.audit.chain.*` | disabled | Scheduler off (`enabled=false`). **`window-minutes`** still set explicitly in Docker profiles — must match Admin API (`AuditChainHeartbeatGuardService`). See [ezkey-core §audit-chain](../ezkey-core/CONFIGURATION.md#audit-log-chain-ezkeyauditchain). |
+| `ezkey.qr.auth-base-url` | ✓ (optional here) | Public Auth API base URL (`EZKEY_QR_AUTH_BASE_URL`, same value as the Admin API and Auth API). The create answer carries it as `authUrl` inside the QR sign-in payload `EZKA1\|integrationId\|code\|selector\|authUrl` (#1892). Unset or invalid: the answer has no QR fields, a warning is logged once and the typed code is unchanged. Docker profile only: `ezkey.qr.auth-base-url=${EZKEY_QR_AUTH_BASE_URL:}`. |
 
 ---
 
@@ -115,7 +116,9 @@ for the full description.
 |---|---|---|
 | `ezkey.audit.integrity.instance-id` | `EZKEY_INSTANCE_ID` | Default `integration-api` in docker profile. |
 
-> No `EZKEY_*` env vars are surfaced in `docker-compose.yml` for Integration API beyond
+| `ezkey.qr.auth-base-url` | `EZKEY_QR_AUTH_BASE_URL` | Optional on the Integration API (#1892): builds the QR sign-in fields of the create answer. Set it in `.env`, as on the Admin API; the community VM `.env` already holds it. |
+
+> No other `EZKEY_*` env vars are surfaced in `docker-compose.yml` for Integration API beyond
 > standard infra variables (`SPRING_DATASOURCE_*`, `MANAGEMENT_SERVER_PORT`).
 
 ---

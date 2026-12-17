@@ -10,7 +10,7 @@
  * Do not edit the class manually.
  */
 import * as runtime from '../runtime';
-import type { BulkEnrollmentOperationResultDto, IntegrationCreateRequestDto, IntegrationCreateResponseDto, IntegrationResponseDto, PagedModelIntegrationResponseDto } from '../models/index';
+import type { BulkEnrollmentOperationResultDto, IntegrationAutoAcceptRequestDto, IntegrationCreateRequestDto, IntegrationCreateResponseDto, IntegrationResponseDto, PagedModelIntegrationResponseDto } from '../models/index';
 export interface CreateRequest {
     integrationCreateRequestDto: IntegrationCreateRequestDto;
 }
@@ -48,6 +48,10 @@ export interface SearchRequest {
     page?: number;
     size?: number;
     sort?: Array<string>;
+}
+export interface SetAutoAcceptRequest {
+    id: number;
+    integrationAutoAcceptRequestDto: IntegrationAutoAcceptRequestDto;
 }
 /**
  *
@@ -133,6 +137,16 @@ export declare class IntegrationsApi extends runtime.BaseAPI {
      * Search integrations
      */
     search(requestParameters?: SearchRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PagedModelIntegrationResponseDto>;
+    /**
+     * Sets autoAcceptEnabled on the integration (off by default). When on, a person who also opted in on their phone can sign in to a known browser by scanning the QR alone. Off is the kill switch and applies at once, also to a sign-in already scanned. Refused with 409 for the system integration. Audited as integration_auto_accept_changed, with the old and the new value.
+     * Turn automatic sign-in from known browsers on or off
+     */
+    setAutoAcceptRaw(requestParameters: SetAutoAcceptRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<IntegrationResponseDto>>;
+    /**
+     * Sets autoAcceptEnabled on the integration (off by default). When on, a person who also opted in on their phone can sign in to a known browser by scanning the QR alone. Off is the kill switch and applies at once, also to a sign-in already scanned. Refused with 409 for the system integration. Audited as integration_auto_accept_changed, with the old and the new value.
+     * Turn automatic sign-in from known browsers on or off
+     */
+    setAutoAccept(requestParameters: SetAutoAcceptRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<IntegrationResponseDto>;
 }
 /**
  * @export

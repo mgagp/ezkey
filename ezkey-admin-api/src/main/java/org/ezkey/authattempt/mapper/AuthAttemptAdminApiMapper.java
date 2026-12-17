@@ -95,6 +95,7 @@ public interface AuthAttemptAdminApiMapper {
   @Mapping(target = "enrollmentName", ignore = true)
   @Mapping(target = "tenantId", ignore = true)
   @Mapping(target = "tenantName", ignore = true)
+  @Mapping(target = "autoAccepted", source = "authAttemptAutoAccepted")
   AuthAttemptDto toDto(AuthAttempt entity);
 
   /**
@@ -131,7 +132,8 @@ public interface AuthAttemptAdminApiMapper {
         integrationName,
         enrollmentName,
         tenantId,
-        tenantName);
+        tenantName,
+        base.autoAccepted());
   }
 
   /**

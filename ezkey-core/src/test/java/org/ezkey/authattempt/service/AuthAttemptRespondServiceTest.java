@@ -732,6 +732,130 @@ class AuthAttemptRespondServiceTest {
     verify(authAttemptRepository, never()).updateStatusIfCurrent(any(), any(), any(), any());
   }
 
+  private static AuthAttemptRespondRequest autoRequest() {
+    AuthAttemptRespondRequest request = approveRequest();
+    request.setAuthAttemptAutoAccepted(true);
+    return request;
+  }
+
+  @Test
+  @DisplayName("Auto respond on an offered attempt verifies the auto string and records automatic")
+  void respond_auto_offered_isAcceptedAndRecordedAutomatic() {
+    switchOn(true);
+    AuthAttempt attempt = readAttempt();
+    attempt.setAuthAttemptAutoAcceptOffered(true);
+    when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
+    when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollmentWithKeys()));
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
+    when(signatureService.signIntegrationPayload(any(), eq(INTEGRATION_PRIVATE_KEY)))
+        .thenReturn("signed");
+    when(authAttemptRepository.updateStatusIfCurrent(
+            eq(42), eq(AuthAttemptStatus.READ), eq(AuthAttemptStatus.ACCEPTED), any()))
+        .thenReturn(1);
+
+    AuthAttemptRespondResponse response = respondService.respond(autoRequest(), null);
+
+    assertThat(response.getResult()).isEqualTo(AuthenticationResult.APPROVED);
+    assertThat(response.isAutoAccepted()).isTrue();
+    assertThat(response.isAutoAcceptRefused()).isFalse();
+    verify(authAttemptRepository).markAutoAccepted(42);
+    ArgumentCaptor<String> data = ArgumentCaptor.forClass(String.class);
+    verify(signatureService)
+        .validateDeviceSignature(any(), data.capture(), eq("device-sig"), eq(DEVICE_PUBLIC_KEY));
+    assertThat(data.getValue())
+        .isEqualTo(AuthAttemptSignaturePayload.buildAutoRespondPayload("proof-token-xyz"));
+  }
+
+  private void switchOn(boolean on) {
+    Integration integration = operationalIntegration();
+    integration.setAutoAcceptEnabled(on);
+    when(integrationRepository.findById(any())).thenReturn(Optional.of(integration));
+  }
+
+  @Test
+  @DisplayName("Switch turned off after the pull: the auto form is refused at once (kill switch)")
+  void respond_auto_switchOffSinceScan_isRefused() {
+    switchOn(false);
+    AuthAttempt attempt = readAttempt();
+    attempt.setAuthAttemptAutoAcceptOffered(true);
+    when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
+    when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollmentWithKeys()));
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
+    when(signatureService.signIntegrationPayload(any(), eq(INTEGRATION_PRIVATE_KEY)))
+        .thenReturn("signed-failed");
+
+    AuthAttemptRespondResponse response = respondService.respond(autoRequest(), null);
+
+    assertThat(response.isAutoAcceptRefused()).isTrue();
+    verify(authAttemptTxHelper).markAsInvalid(42);
+    verify(authAttemptRepository, never()).markAutoAccepted(any());
+  }
+
+  @Test
+  @DisplayName("Auto respond on a non-offered attempt invalidates it and is flagged refused")
+  void respond_auto_notOffered_invalidatesAndRefuses() {
+    AuthAttempt attempt = readAttempt();
+    when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
+    when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollmentWithKeys()));
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
+    when(signatureService.signIntegrationPayload(any(), eq(INTEGRATION_PRIVATE_KEY)))
+        .thenReturn("signed-failed");
+
+    AuthAttemptRespondResponse response = respondService.respond(autoRequest(), null);
+
+    assertThat(response.getResult()).isEqualTo(AuthenticationResult.FAILED);
+    assertThat(response.isAutoAcceptRefused()).isTrue();
+    assertThat(response.isAutoAccepted()).isFalse();
+    verify(authAttemptTxHelper).markAsInvalid(42);
+    verify(authAttemptRepository, never()).markAutoAccepted(any());
+    verify(authAttemptRepository, never()).updateStatusIfCurrent(any(), any(), any(), any());
+  }
+
+  @Test
+  @DisplayName("Explicit signature carrying the auto flag fails and is never recorded as automatic")
+  void respond_autoFlag_withExplicitSignature_failsWithoutFallback() {
+    AuthAttempt attempt = readAttempt();
+    attempt.setAuthAttemptAutoAcceptOffered(true);
+    when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
+    when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollmentWithKeys()));
+    String explicit = AuthAttemptSignaturePayload.buildRespondPayload("proof-token-xyz", true);
+    lenient()
+        .when(signatureService.validateDeviceSignature(any(), any(), any(), any()))
+        .thenReturn(false);
+    lenient()
+        .when(
+            signatureService.validateDeviceSignature(
+                any(), eq(explicit), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
+
+    assertThatThrownBy(() -> respondService.respond(autoRequest(), null))
+        .isInstanceOf(AuthAttemptStateConflictException.class);
+
+    verify(signatureService, never()).validateDeviceSignature(any(), eq(explicit), any(), any());
+    verify(authAttemptRepository, never()).markAutoAccepted(any());
+    verify(authAttemptRepository, never()).updateStatusIfCurrent(any(), any(), any(), any());
+  }
+
+  @Test
+  @DisplayName("Auto flag with accepted=false is unverifiable and refused")
+  void respond_autoFlag_withRejection_isRefused() {
+    AuthAttempt attempt = readAttempt();
+    attempt.setAuthAttemptAutoAcceptOffered(true);
+    when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
+    when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollmentWithKeys()));
+    AuthAttemptRespondRequest request = autoRequest();
+    request.setAuthAttemptAccepted(false);
+
+    assertThatThrownBy(() -> respondService.respond(request, null))
+        .isInstanceOf(AuthAttemptStateConflictException.class);
+
+    verify(signatureService, never()).validateDeviceSignature(any(), any(), any(), any());
+    verify(authAttemptRepository, never()).markAutoAccepted(any());
+  }
+
   private static AuthAttempt readAttempt() {
     AuthAttempt attempt = new AuthAttempt();
     attempt.setAuthAttemptId(42);

@@ -104,6 +104,36 @@ String buildPendingPayload(String proofToken, int authAttemptId, int code) {
   return '$proofToken|$authAttemptId|$code';
 }
 
+/// Scanned pending request payload (the device signs): `deviceProofToken|code|selector`. Used only
+/// when the pull comes from a scanned QR (#1892). A typed pull keeps [buildPendingRequestPayload];
+/// there is no fallback from one form to the other. The selector is the 22-character string of
+/// the QR.
+String buildScannedPendingRequestPayload(
+  String deviceProofToken,
+  int code,
+  String selector,
+) {
+  return '$deviceProofToken|$code|$selector';
+}
+
+/// Scanned pending response payload (integration signs):
+/// `authAttemptProofToken|authAttemptId|code|eligible`, with `eligible` the literal `true` or
+/// `false` (#1892).
+String buildScannedPendingPayload(
+  String proofToken,
+  int authAttemptId,
+  int code,
+  bool eligible,
+) {
+  return '$proofToken|$authAttemptId|$code|$eligible';
+}
+
+/// Automatic respond payload (device signs): `authAttemptProofToken|true|auto` (#1892). Only an
+/// approval can be automatic.
+String buildAutoRespondPayload(String proofToken) {
+  return '$proofToken|true|auto';
+}
+
 /// Respond request payload (device signs): `authAttemptProofToken|accepted`.
 String buildRespondPayload(String proofToken, bool accepted) {
   return '$proofToken|$accepted';

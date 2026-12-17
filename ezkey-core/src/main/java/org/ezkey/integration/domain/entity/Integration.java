@@ -90,6 +90,14 @@ public class Integration {
   private Boolean isSystemIntegration = false;
 
   /**
+   * Opt-in for automatic sign-in from known browsers (#1892). Off by default. Read at every scanned
+   * pull, so turning it off applies to attempts already shown. Never true on the system
+   * integration.
+   */
+  @Column(name = "auto_accept_enabled", nullable = false)
+  private boolean autoAcceptEnabled = false;
+
+  /**
    * Unique business identifier code for the integration within a tenant.
    *
    * <p>This field must be unique per tenant and is used to reference the integration by a
@@ -253,6 +261,24 @@ public class Integration {
    */
   public void setIsSystemIntegration(Boolean isSystemIntegration) {
     this.isSystemIntegration = isSystemIntegration;
+  }
+
+  /**
+   * Returns whether automatic sign-in from known browsers is enabled.
+   *
+   * @return {@code true} when the Tenant Admin opted in
+   */
+  public boolean isAutoAcceptEnabled() {
+    return autoAcceptEnabled;
+  }
+
+  /**
+   * Sets the automatic sign-in opt-in.
+   *
+   * @param autoAcceptEnabled the new value
+   */
+  public void setAutoAcceptEnabled(boolean autoAcceptEnabled) {
+    this.autoAcceptEnabled = autoAcceptEnabled;
   }
 
   /**

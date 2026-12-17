@@ -25,6 +25,7 @@ public final class AuthAttemptSignaturePayload {
   private static final String SEP = "|";
   private static final String TRUE = "true";
   private static final String FALSE = "false";
+  private static final String AUTO = "auto";
 
   private AuthAttemptSignaturePayload() {}
 
@@ -94,6 +95,55 @@ public final class AuthAttemptSignaturePayload {
     String res = result != null ? result.name() : "";
     String msg = nfcOrEmpty(message);
     return pt + SEP + idStr + SEP + res + SEP + msg;
+  }
+
+  /**
+   * Builds the payload signed by the device when the pull comes from a scanned QR (#1892).
+   *
+   * <p>Format: {@code deviceProofToken|code|selector}. A typed pull keeps {@link
+   * #buildPendingRequestPayload}; the form is chosen by the fields present, never by a fallback.
+   * The selector is the 22-character Base64URL string of the QR, signed as that string.
+   *
+   * @param deviceProofToken the device proof token (must not be null)
+   * @param code the challenge code carried by the QR
+   * @param selector the 22-character selector carried by the QR
+   * @return the canonical payload string (UTF-8)
+   */
+  public static String buildScannedPendingRequestPayload(
+      String deviceProofToken, int code, String selector) {
+    return deviceProofToken + SEP + code + SEP + selector;
+  }
+
+  /**
+   * Builds the payload signed by the integration when answering a scanned pull (#1892).
+   *
+   * <p>Format: {@code proofToken|authAttemptId|code|eligible}, with {@code eligible} the literal
+   * {@code true} or {@code false}. The third segment is numeric, the second form of the typed
+   * response is never produced for a scanned pull.
+   *
+   * @param proofToken the auth attempt proof token (must not be null)
+   * @param authAttemptId the attempt id
+   * @param code the challenge code of the selected attempt
+   * @param eligible whether the server offers the automatic sign-in for this attempt
+   * @return the canonical payload string (UTF-8)
+   */
+  public static String buildScannedPendingPayload(
+      String proofToken, int authAttemptId, int code, boolean eligible) {
+    return buildPendingPayload(proofToken, authAttemptId, code) + SEP + (eligible ? TRUE : FALSE);
+  }
+
+  /**
+   * Builds the payload signed by the device for an automatic approval (#1892).
+   *
+   * <p>Format: {@code proofToken|true|auto}. Only an approval can be automatic. The second segment
+   * is the literal {@code true}, the third a literal that no pull string can carry at that
+   * position.
+   *
+   * @param proofToken the auth attempt proof token (must not be null)
+   * @return the canonical payload string (UTF-8)
+   */
+  public static String buildAutoRespondPayload(String proofToken) {
+    return proofToken + SEP + TRUE + SEP + AUTO;
   }
 
   /**

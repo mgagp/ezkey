@@ -239,7 +239,8 @@ public class CryptoController {
   @Operation(
       summary = "Build canonical EZKey payload",
       description =
-          "Builds the canonical EZKey payload for auth-attempt (pending-request, pending, respond,"
+          "Builds the canonical EZKey payload for auth-attempt (pending-request, pending,"
+              + " pending-request-scanned, pending-scanned, respond, respond-auto,"
               + " respond-result)"
               + " or enrollment (enrollment-bind, enrollment-verify-device,"
               + " enrollment-verify-result, enrollment-instance-info) flows. Applies NFC"
@@ -259,6 +260,10 @@ public class CryptoController {
         switch (payloadType) {
           case "pending-request" -> buildPendingRequestPayload(request);
           case "pending" -> buildPendingPayload(request);
+          case "pending-request-scanned" -> buildScannedPendingRequestPayload(request);
+          case "pending-scanned" -> buildScannedPendingPayload(request);
+          case "respond-auto" ->
+              AuthAttemptSignaturePayload.buildAutoRespondPayload(request.getProofToken());
           case "respond" -> buildRespondPayload(request);
           case "respond-result" -> buildRespondResultPayload(request);
           case "enrollment-bind" -> buildEnrollmentBindPayload(request);
@@ -517,6 +522,35 @@ public class CryptoController {
     }
     return AuthAttemptSignaturePayload.buildPendingRequestPayload(
         request.getProofToken(), request.getChallengeResponse());
+  }
+
+  private static String buildScannedPendingRequestPayload(PayloadHelperRequestDto request) {
+    if (request.getChallengeResponse() == null) {
+      throw new IllegalArgumentException(
+          "challengeResponse is required for pending-request-scanned");
+    }
+    if (request.getSelector() == null || request.getSelector().isBlank()) {
+      throw new IllegalArgumentException("selector is required for pending-request-scanned");
+    }
+    return AuthAttemptSignaturePayload.buildScannedPendingRequestPayload(
+        request.getProofToken(), request.getChallengeResponse(), request.getSelector());
+  }
+
+  private static String buildScannedPendingPayload(PayloadHelperRequestDto request) {
+    if (request.getAuthAttemptId() == null) {
+      throw new IllegalArgumentException("authAttemptId is required for pending-scanned");
+    }
+    if (request.getChallengeResponse() == null) {
+      throw new IllegalArgumentException("challengeResponse is required for pending-scanned");
+    }
+    if (request.getEligible() == null) {
+      throw new IllegalArgumentException("eligible is required for pending-scanned");
+    }
+    return AuthAttemptSignaturePayload.buildScannedPendingPayload(
+        request.getProofToken(),
+        request.getAuthAttemptId(),
+        request.getChallengeResponse(),
+        request.getEligible());
   }
 
   private static String buildPendingPayload(PayloadHelperRequestDto request) {

@@ -82,6 +82,8 @@ public class AuthAttemptPendingResponse {
    */
   private OffsetDateTime createdAt;
 
+  private Boolean authAttemptAutoAcceptEligible;
+
   /**
    * Gets the unique identifier of the authentication attempt.
    *
@@ -153,5 +155,23 @@ public class AuthAttemptPendingResponse {
    */
   public void setCreatedAt(OffsetDateTime createdAt) {
     this.createdAt = createdAt;
+  }
+
+  /**
+   * Returns the signed eligibility of a scanned pull, null for a typed pull (#1892).
+   *
+   * @return the value
+   */
+  public Boolean getAuthAttemptAutoAcceptEligible() {
+    return authAttemptAutoAcceptEligible;
+  }
+
+  /**
+   * Sets the signed eligibility. Null keeps the typed three-segment string.
+   *
+   * @param authAttemptAutoAcceptEligible the value
+   */
+  public void setAuthAttemptAutoAcceptEligible(Boolean authAttemptAutoAcceptEligible) {
+    this.authAttemptAutoAcceptEligible = authAttemptAutoAcceptEligible;
   }
 }

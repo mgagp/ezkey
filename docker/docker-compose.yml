@@ -246,6 +246,8 @@ services:
       MANAGEMENT_SERVER_ADDRESS: "0.0.0.0"
       EZKEY_ENCRYPTION_KEYSET_BOOTSTRAP_WAIT: ${EZKEY_ENCRYPTION_KEYSET_BOOTSTRAP_WAIT:-PT90S}
       EZKEY_RUNTIME_REQUIRE_RATE_LIMITS: ${EZKEY_RUNTIME_REQUIRE_RATE_LIMITS:-false}
+      # QR sign-in payload (#1892): the public Auth API URL the phone reaches.
+      EZKEY_QR_AUTH_BASE_URL: ${EZKEY_QR_AUTH_BASE_URL:-http://localhost:8080}
     volumes:
       - encryption-secrets:/etc/ezkey
     ports:

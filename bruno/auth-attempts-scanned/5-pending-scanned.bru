@@ -1,0 +1,52 @@
+meta {
+  name: 5 pending (scanned)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{base_url}}/api/v1/auth-attempts/pending
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+      "enrollmentId": {{enrollmentId}},
+      "enrollmentProofToken": "{{enrollmentProofToken}}",
+      "deviceProofToken": "{{device_proofToken}}",
+      "deviceProofTokenSigned": "{{device_prooftoken_signature}}",
+      "authAttemptChallengeResponse": {{authAttemptChallengeResponse}},
+      "authAttemptSelector": "{{authAttemptSelector}}"
+  }
+}
+
+script:post-response {
+  test("Status code is 200 or 204", function () {
+      expect([200, 204]).to.include(res.getStatus());
+  });
+
+  if (res.getStatus() === 200) {
+      var jsonData = res.getBody();
+      bru.setEnvVar("authAttemptId", jsonData.authAttemptId);
+      bru.setEnvVar("authAttemptProofToken", jsonData.authAttemptProofToken);
+      bru.setEnvVar("authAttemptProofTokenSignedByIntegration", jsonData.authAttemptProofTokenSignedByIntegration);
+      bru.setEnvVar("authAttemptAutoAcceptEligible", String(jsonData.authAttemptAutoAcceptEligible));
+
+      test("A scanned answer carries the signed eligibility flag", function () {
+          expect(jsonData.authAttemptAutoAcceptEligible).to.be.a('boolean');
+      });
+  }
+}
+
+settings {
+  encodeUrl: true
+}
+
+docs {
+  Scanned pull (#1892). Same endpoint as `auth-attempts-auth/3 pending`, with `authAttemptSelector` (22 characters of `[A-Za-z0-9_-]`, else a validation 400 before any proof or database read). The attempt is selected by the code **and** the selector hash; no match is the same 204 as a wrong code, and a second scan of the same QR is a 204 too.
+
+  The answer is signed over `proofToken|authAttemptId|code|eligible`, and adds `authAttemptAutoAcceptEligible`. Eligibility is true only when the attempt was created with `knownBrowser: true`, the integration's switch is on at pull time, and the integration is not the system integration. Otherwise false.
+
+  A typed pull answers the unchanged three-segment string and carries no `authAttemptAutoAcceptEligible` key.
+}

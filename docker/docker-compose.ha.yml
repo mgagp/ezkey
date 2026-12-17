@@ -377,6 +377,8 @@ services:
       EZKEY_INSTANCE_ID: integration-api-1
       EZKEY_TRUSTED_PROXIES_CIDRS: ${EZKEY_TRUSTED_PROXIES_CIDRS:-172.28.0.250/32,172.28.0.251/32,172.28.0.252/32}
       EZKEY_TRUSTED_PROXIES_REQUIRED: ${EZKEY_TRUSTED_PROXIES_REQUIRED:-true}
+      # QR sign-in payload (#1892): the public Auth API URL the phone reaches.
+      EZKEY_QR_AUTH_BASE_URL: ${EZKEY_QR_AUTH_BASE_URL:-http://localhost:8080}
     volumes:
       - encryption-secrets-ha:/etc/ezkey
     expose:
@@ -422,6 +424,8 @@ services:
       EZKEY_INSTANCE_ID: integration-api-2
       EZKEY_TRUSTED_PROXIES_CIDRS: ${EZKEY_TRUSTED_PROXIES_CIDRS:-172.28.0.250/32,172.28.0.251/32,172.28.0.252/32}
       EZKEY_TRUSTED_PROXIES_REQUIRED: ${EZKEY_TRUSTED_PROXIES_REQUIRED:-true}
+      # QR sign-in payload (#1892): the public Auth API URL the phone reaches.
+      EZKEY_QR_AUTH_BASE_URL: ${EZKEY_QR_AUTH_BASE_URL:-http://localhost:8080}
     volumes:
       - encryption-secrets-ha:/etc/ezkey
     expose:

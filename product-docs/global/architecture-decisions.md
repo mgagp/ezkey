@@ -1562,6 +1562,12 @@ frame: [`I-2026-12-16-qr-sign-in-fluid-path`](backlog/ideas/I-2026-12-16-qr-sign
 
 The selector model stays; this is an amendment, not a new ADR.
 
+**Implementation status:** slice 1 (contract and core, #1892) implemented: migration V46, the scanned
+pull and the automatic respond on the Auth API, `knownBrowser` and the QR fields on the Integration
+API create, the `auto-accept` switch on the Admin API, Demo Device, Dart SDK, Crypto API helper
+types and `bruno/` (`auth-attempts-scanned/`). Slices 2 to 4 (TypeScript SDK and demo-login, mobile,
+Admin UI and closing documents) follow; each slice PR updates this line.
+
 1. **The QR is a second way to carry the selection,** for fluidity. The integrating screen shows the
    code and a QR holding the code plus a 128-bit attempt selector. The person scans instead of typing;
    the device signs `<deviceProofToken>|<code>|<selector>`, and the server selects the live attempt

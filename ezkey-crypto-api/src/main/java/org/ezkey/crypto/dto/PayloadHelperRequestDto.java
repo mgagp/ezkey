@@ -19,7 +19,8 @@ public class PayloadHelperRequestDto {
 
   @Schema(
       description =
-          "Payload type: pending-request, pending, respond, respond-result, enrollment-bind,"
+          "Payload type: pending-request, pending, pending-request-scanned, pending-scanned,"
+              + " respond, respond-auto, respond-result, enrollment-bind,"
               + " enrollment-verify-device, enrollment-verify-result, or"
               + " enrollment-instance-info",
       example = "pending-request",
@@ -63,6 +64,17 @@ public class PayloadHelperRequestDto {
               + " payloads",
       example = "123456")
   private Integer challengeResponse;
+
+  @Schema(
+      description = "22-character QR selector for the pending-request-scanned payload (#1892)",
+      example = "q3JtU1b7x0V2m9aKd8s4Zw")
+  private String selector;
+
+  @Schema(
+      description =
+          "Signed eligibility (literal true or false) for the pending-scanned payload (#1892)",
+      example = "false")
+  private Boolean eligible;
 
   @Schema(
       description = "Device EC P-256 public key (SPKI Base64) for enrollment-verify-device payload")
@@ -322,5 +334,41 @@ public class PayloadHelperRequestDto {
 
   public void setAboutUrl(String aboutUrl) {
     this.aboutUrl = aboutUrl;
+  }
+
+  /**
+   * Returns the QR selector for the {@code pending-request-scanned} payload.
+   *
+   * @return the 22-character selector
+   */
+  public String getSelector() {
+    return selector;
+  }
+
+  /**
+   * Sets the QR selector.
+   *
+   * @param selector the 22-character selector
+   */
+  public void setSelector(String selector) {
+    this.selector = selector;
+  }
+
+  /**
+   * Returns the signed eligibility for the {@code pending-scanned} payload.
+   *
+   * @return {@code true} or {@code false}
+   */
+  public Boolean getEligible() {
+    return eligible;
+  }
+
+  /**
+   * Sets the signed eligibility.
+   *
+   * @param eligible the eligibility
+   */
+  public void setEligible(Boolean eligible) {
+    this.eligible = eligible;
   }
 }

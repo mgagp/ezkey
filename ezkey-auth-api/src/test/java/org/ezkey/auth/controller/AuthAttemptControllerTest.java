@@ -144,7 +144,8 @@ class AuthAttemptControllerTest {
             "EZK-ABC123-DEF456", // enrollmentProofToken
             "test-proof-token", // deviceProofToken
             "test-signature", // deviceProofTokenSigned
-            42); // authAttemptChallengeResponse
+            42,
+            null); // authAttemptChallengeResponse
 
     pendingRequest = new AuthAttemptPendingRequest();
     pendingRequest.setEnrollmentId(123);
@@ -160,7 +161,8 @@ class AuthAttemptControllerTest {
         new AuthAttemptPendingResponseDto(
             456, // authAttemptId
             "eyJhbGciOiJSUzI1NiJ9...", // authAttemptProofToken
-            "eyJhbGciOiJSUzI1NiJ9..."); // authAttemptProofTokenSignedByIntegration
+            "eyJhbGciOiJSUzI1NiJ9...",
+            null); // authAttemptProofTokenSignedByIntegration
 
     // Setup respond request test data - Using record constructor
     respondRequestDto =
@@ -168,8 +170,8 @@ class AuthAttemptControllerTest {
             456, // authAttemptId
             "test-proof-token", // authAttemptProofTokenSignedByDevice
             123456, // authAttemptChallengeResponse
-            true // authAttemptAccepted
-            );
+            true, // authAttemptAccepted
+            null); // authAttemptAutoAccepted
 
     respondRequest = new AuthAttemptRespondRequest();
     respondRequest.setAuthAttemptId(456);
@@ -579,7 +581,8 @@ class AuthAttemptControllerTest {
             respondRequestDto.authAttemptId(),
             respondRequestDto.authAttemptProofTokenSignedByDevice(),
             respondRequestDto.authAttemptChallengeResponse(),
-            accepted);
+            accepted,
+            null);
     respondRequest.setAuthAttemptAccepted(accepted);
     respondResponse.setResult(result);
     when(authAttemptMapper.toAuthAttemptRespondRequest(any(AuthAttemptRespondRequestDto.class)))

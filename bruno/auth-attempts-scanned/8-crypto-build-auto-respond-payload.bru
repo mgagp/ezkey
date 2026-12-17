@@ -1,0 +1,35 @@
+meta {
+  name: 8 crypto build auto respond payload
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{base_url_crypto_api}}/api/v1/crypto/payload-helper
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+      "type": "respond-auto",
+      "proofToken": "{{authAttemptProofToken}}"
+  }
+}
+
+script:post-response {
+  test("Status code is 200", function () {
+      expect(res.getStatus()).to.equal(200);
+  });
+  if (res.getStatus() === 200) {
+      bru.setEnvVar("autoRespondPayload", res.getBody().payload);
+  }
+}
+
+settings {
+  encodeUrl: true
+}
+
+docs {
+  Builds the string the device signs for the automatic approval: `proofToken|true|auto` (#1892). Only an approval has an automatic form.
+}

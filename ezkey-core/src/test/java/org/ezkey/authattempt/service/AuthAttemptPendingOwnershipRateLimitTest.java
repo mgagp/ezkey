@@ -56,6 +56,7 @@ class AuthAttemptPendingOwnershipRateLimitTest {
   @Mock private EnrollmentRepository enrollmentRepository;
   @Mock private SignatureService signatureService;
   @Mock private ObjectProvider<AuthPendingOwnershipRateLimiter> ownershipRateLimiter;
+  @Mock private org.ezkey.integration.domain.repository.IntegrationRepository integrationRepository;
 
   private AuthAttemptPendingService service;
 
@@ -63,7 +64,11 @@ class AuthAttemptPendingOwnershipRateLimitTest {
   void setUp() {
     service =
         new AuthAttemptPendingService(
-            authAttemptRepository, enrollmentRepository, signatureService, ownershipRateLimiter);
+            authAttemptRepository,
+            enrollmentRepository,
+            signatureService,
+            ownershipRateLimiter,
+            integrationRepository);
   }
 
   @Test
