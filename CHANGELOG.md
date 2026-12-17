@@ -20,6 +20,8 @@ release: [`RELEASING.md`](RELEASING.md).
   Integration API, Admin UI), built from the attested release JARs, with provenance and SBOM
   attestations; the Admin UI image reads its Admin API upstream from `EZKEY_ADMIN_API_UPSTREAM`
   ([#1853](https://github.com/mgagp/ezkey/issues/1853)). No demo image is published.
+- An evaluation Compose file that runs the published images, `docker/docker-compose.evaluation.yml`,
+  and its guide, `docs/EVALUATION_WITH_IMAGES.md` (#1853).
 
 ## [0.2.0] - 2026-12-14
 

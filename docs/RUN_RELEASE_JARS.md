@@ -3,11 +3,13 @@
 How to run an Ezkey release from its GitHub Release assets on an empty PostgreSQL database:
 the migration, then the Admin API, the Auth API and the Integration API. This is the shortest
 path to a running backend without building. For a full evaluation stack (Admin UI, demo
-surfaces), use Docker instead: [`docker/README.md`](../docker/README.md).
+surfaces), use the published images ([`EVALUATION_WITH_IMAGES.md`](EVALUATION_WITH_IMAGES.md)) or the
+source stack ([`docker/README.md`](../docker/README.md)).
 
 Posture: public alpha, laboratory project, not for production
 ([`VERSIONING_AND_DEPLOY_TRACEABILITY.md`](VERSIONING_AND_DEPLOY_TRACEABILITY.md)). A release
-contains no Admin UI: you operate Ezkey through the APIs. How releases are cut:
+contains no Admin UI: you operate Ezkey through the APIs (the Admin UI ships as a container image,
+[`EVALUATION_WITH_IMAGES.md`](EVALUATION_WITH_IMAGES.md)). How releases are cut:
 [`RELEASING.md`](../RELEASING.md).
 
 Proven for `0.2.0` (#1211). On 2026-12-10, locally built JARs (`-Dchangelist=`), a `git archive`
@@ -167,9 +169,14 @@ release version in `productVersion` and the first 7 characters of the tag commit
 ## 6. First Global Admin
 
 On first start the Admin API writes `~/.ezkey/bootstrap/bootstrap-credentials.json` (mode `0600`,
-includes the recovery codes). Enroll the first Global Admin with the Ezkey mobile app, then use
-the Admin API ([`docs/ENDPOINT.md`](ENDPOINT.md)). Without `RECOVERY_PRIMARY` (default `FULL`),
-the enrollment material is also printed in `admin-api.log`
+includes the recovery codes). Admin login needs a device: the first Global Admin is enrolled on one.
+The published Ezkey mobile app is in closed beta (Play internal track, TestFlight) and is not
+publicly installable, so the complete functional path is the clone: the Android app built in
+developer mode, or the Demo Device built from the repository
+([`ezkey-demo-device/README.md`](../ezkey-demo-device/README.md)). Neither is a release artifact (no
+demo artifact is published). Once enrolled, use the Admin API ([`docs/ENDPOINT.md`](ENDPOINT.md)).
+
+Without `RECOVERY_PRIMARY` (default `FULL`), the enrollment material is also printed in `admin-api.log`
 ([`ezkey-admin-api/CONFIGURATION.md`](../ezkey-admin-api/CONFIGURATION.md)).
 
 ## Going further
