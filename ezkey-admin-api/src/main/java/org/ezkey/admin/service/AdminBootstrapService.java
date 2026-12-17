@@ -13,6 +13,7 @@ package org.ezkey.admin.service;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
 import org.ezkey.admin.config.AdminMfaProperties;
 import org.ezkey.admin.config.BootstrapCredentialsOutputMode;
 import org.ezkey.admin.config.InitialGlobalAdminProperties;
@@ -32,11 +33,13 @@ import org.ezkey.integration.domain.repository.TenantRepository;
 import org.ezkey.security.ApplicationReadyStartupOrder;
 import org.ezkey.signature.Ed25519KeyPair;
 import org.ezkey.signature.SignatureService;
+import org.ezkey.util.Sleeper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 /**
@@ -85,6 +88,26 @@ public class AdminBootstrapService {
   /** Stable code for the single system integration (lookup uses {@code isSystemIntegration}). */
   private static final String SYSTEM_INTEGRATION_CODE = "ezkey-system";
 
+  /** SQLSTATE {@code deadlock_detected}: this transaction was chosen as the victim. */
+  private static final String DEADLOCK_DETECTED = "40P01";
+
+  /** SQLSTATE {@code lock_not_available}: a bounded lock wait ran out. */
+  private static final String LOCK_NOT_AVAILABLE = "55P03";
+
+  /**
+   * Attempts at the whole bootstrap transaction when it loses a lock conflict. Each attempt is a
+   * new transaction; the previous one has rolled back completely (#1766).
+   */
+  static final int LOCK_CONFLICT_ATTEMPTS = 3;
+
+  /**
+   * Pause base between attempts; attempt {@code n} waits this times {@code 2^(n-1)} plus jitter.
+   */
+  static final long LOCK_CONFLICT_BACKOFF_BASE_MILLIS = 200L;
+
+  /** Exclusive upper bound of the jitter added to the backoff, in milliseconds. */
+  static final long LOCK_CONFLICT_JITTER_MAX_MILLIS = 200L;
+
   private final IntegrationRepository integrationRepository;
 
   private final EnrollmentRepository enrollmentRepository;
@@ -110,6 +133,9 @@ public class AdminBootstrapService {
   private final LockingTaskExecutor lockingTaskExecutor;
 
   private final BootstrapCredentialsFileExporter bootstrapCredentialsFileExporter;
+
+  /** Pause between attempts; replaced in tests. Runs outside any transaction and any lock. */
+  private Sleeper sleeper = Thread::sleep;
 
   public AdminBootstrapService(
       IntegrationRepository integrationRepository,
@@ -166,14 +192,109 @@ public class AdminBootstrapService {
 
     logger.info("🚀 Starting admin MFA bootstrap...");
 
-    // Use distributed lock to ensure only one instance performs bootstrap in HA
-    boolean executed =
-        lockingTaskExecutor.executeWithLock(
-            "ADMIN_STARTUP_BOOTSTRAP", Duration.ofMinutes(5), this::doBootstrapAdminMfa);
-
-    if (!executed) {
-      logger.info("Skipping admin MFA bootstrap - another instance is handling bootstrap");
+    // Use distributed lock to ensure only one instance performs bootstrap in HA. A lock conflict
+    // with partition DDL (ATTACH PARTITION) rolls the whole transaction back; the retry starts a
+    // new one after a pause that holds no lock and no connection (#1766).
+    for (int attempt = 1; attempt <= LOCK_CONFLICT_ATTEMPTS; attempt++) {
+      try {
+        boolean executed =
+            lockingTaskExecutor.executeWithLock(
+                "ADMIN_STARTUP_BOOTSTRAP", Duration.ofMinutes(5), this::doBootstrapAdminMfa);
+        if (!executed) {
+          logger.info("Skipping admin MFA bootstrap - another instance is handling bootstrap");
+        }
+        return;
+      } catch (RuntimeException failure) { // CHECKSTYLE IGNORE IllegalCatch
+        // Thrown from the task, or by the commit itself (a deferred flush can lose at commit).
+        String conflictState =
+            failure instanceof BootstrapLockConflictException conflict
+                ? conflict.sqlState()
+                : lockConflictState(failure);
+        if (conflictState == null) {
+          throw failure;
+        }
+        if (attempt == LOCK_CONFLICT_ATTEMPTS) {
+          logger.error(
+              "Admin MFA bootstrap lost a lock conflict {} times; nothing was committed"
+                  + " (sqlState={})",
+              attempt,
+              conflictState);
+          throw new IllegalStateException(
+              "Admin MFA bootstrap failed (lock conflict after "
+                  + attempt
+                  + " attempts, nothing committed; restart to retry)");
+        }
+        long pauseMillis =
+            (LOCK_CONFLICT_BACKOFF_BASE_MILLIS << (attempt - 1))
+                + ThreadLocalRandom.current().nextLong(LOCK_CONFLICT_JITTER_MAX_MILLIS);
+        logger.warn(
+            "Admin MFA bootstrap lost a lock conflict (sqlState={}); rolled back, retry {} of {}"
+                + " in {} ms",
+            conflictState,
+            attempt,
+            LOCK_CONFLICT_ATTEMPTS - 1,
+            pauseMillis);
+        pause(pauseMillis);
+      }
     }
+  }
+
+  private void pause(long millis) {
+    try {
+      sleeper.sleep(millis);
+    } catch (InterruptedException ex) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("Admin MFA bootstrap interrupted while waiting to retry");
+    }
+  }
+
+  /** Replaces the retry pause. Tests only. */
+  void setSleeper(Sleeper sleeper) {
+    this.sleeper = sleeper;
+  }
+
+  /**
+   * Signals that the bootstrap transaction lost a lock conflict ({@code 40P01} or {@code 55P03})
+   * and has rolled back. Carries no cause: the nested stack may echo credential material.
+   */
+  static final class BootstrapLockConflictException extends RuntimeException {
+
+    private static final long serialVersionUID = 1L;
+
+    private final String sqlState;
+
+    BootstrapLockConflictException(String sqlState) {
+      super("lock conflict", null, false, false);
+      this.sqlState = sqlState;
+    }
+
+    String sqlState() {
+      return sqlState;
+    }
+  }
+
+  /**
+   * Returns the SQLSTATE of a lock conflict found in the cause chain, or null when the failure is
+   * anything else. A Spring {@link PessimisticLockingFailureException} counts even when the driver
+   * state is not visible.
+   */
+  static String lockConflictState(Throwable failure) {
+    String fallback = null;
+    for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+      if (cause instanceof java.sql.SQLException sql) {
+        String state = sql.getSQLState();
+        if (DEADLOCK_DETECTED.equals(state) || LOCK_NOT_AVAILABLE.equals(state)) {
+          return state;
+        }
+      }
+      if (cause instanceof PessimisticLockingFailureException) {
+        fallback = "unknown";
+      }
+      if (cause.getCause() == cause) {
+        break;
+      }
+    }
+    return fallback;
   }
 
   /**
@@ -214,6 +335,11 @@ public class AdminBootstrapService {
       }
 
     } catch (Exception e) { // CHECKSTYLE IGNORE IllegalCatch
+      String conflictState = lockConflictState(e);
+      if (conflictState != null) {
+        // The transaction rolls back as this propagates; nothing was committed (#1766).
+        throw new BootstrapLockConflictException(conflictState);
+      }
       // Never log e.getMessage()/stack. Do not chain the cause: Spring would print the nested
       // stack (may echo file or credential material). Operator hint stays in the message only.
       logger.error(
@@ -446,18 +572,23 @@ public class AdminBootstrapService {
     // Challenge is optional - default to false for convenience
 
     // Generate recovery codes, persist plaintext to disk (fail-closed), then hash into DB.
-    // Export throws IllegalStateException when codes cannot be written — aborts bootstrap
-    // (transaction rollback). Codes are never written to logs.
+    // The admin update is flushed before anything leaves the process: its row lock is the last
+    // lock-taking write of this transaction, so a deadlock or lock timeout against partition
+    // ATTACH (#1656) rolls back before the credentials file or the log shows a proof token or
+    // recovery codes. A failure at commit that is not a lock conflict can still follow (#1766).
     AdminRecoveryService.RecoveryCodesResult recoveryCodes =
         recoveryService.generateRecoveryCodes();
+    globalAdmin.setRecoveryCodes(recoveryCodes.getHashedCodes().toArray(new String[0]));
+    adminRepository.saveAndFlush(globalAdmin);
+
+    // Persist plaintext to disk (fail-closed), then log. Export throws IllegalStateException when
+    // codes cannot be written: that aborts bootstrap (transaction rollback). Codes are never
+    // written to logs.
     bootstrapCredentialsFileExporter.exportIfEnabled(
         persistedEnrollment,
         tokenToLog,
         initialGlobalAdminProperties.getUsername(),
         recoveryCodes.getPlainCodes());
-    globalAdmin.setRecoveryCodes(recoveryCodes.getHashedCodes().toArray(new String[0]));
-
-    adminRepository.save(globalAdmin);
 
     logger.info(
         "✅ Global Admin Enrollment created (ID: {})", persistedEnrollment.getEnrollmentId());

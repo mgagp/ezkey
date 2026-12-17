@@ -171,7 +171,7 @@ class AdminBootstrapServiceLoggingTest {
           e.setEnrollmentId(99);
           return e;
         });
-    when(adminRepository.save(any(EzkeyAdmin.class)))
+    when(adminRepository.saveAndFlush(any(EzkeyAdmin.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
     AdminRecoveryService.RecoveryCodesResult codes =
@@ -207,8 +207,9 @@ class AdminBootstrapServiceLoggingTest {
   }
 
   @Test
-  @DisplayName("N4: export failure aborts bootstrap without chaining cause or saving admin")
-  void exportFailureAbortsBootstrapWithoutChainingCauseOrSavingAdmin() {
+  @DisplayName(
+      "N4: export failure aborts bootstrap without chaining cause (admin flush came first)")
+  void exportFailureAbortsBootstrapWithoutChainingCause() {
     stubSystemTenantAndIntegration();
 
     EzkeyAdmin admin = new EzkeyAdmin(USERNAME, AdminType.GLOBAL_ADMIN);
@@ -256,8 +257,9 @@ class AdminBootstrapServiceLoggingTest {
         .hasMessageNotContaining(EMAIL)
         .satisfies(ex -> assertThat(ex.getCause()).isNull());
 
-    // Export runs before adminRepository.save; exception aborts @Transactional bootstrap.
-    verify(adminRepository, never()).save(any(EzkeyAdmin.class));
+    // The admin update is flushed before the export (#1766); the exception then rolls the whole
+    // bootstrap transaction back, so that flush never commits.
+    verify(adminRepository).saveAndFlush(any(EzkeyAdmin.class));
   }
 
   @Test
