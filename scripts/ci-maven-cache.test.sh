@@ -353,10 +353,10 @@ for docker_job in backend maven-docker-cache ha-smoke ezkey-pam lightsail dart-s
 done
 
 jenkins_job="$(awk '/^  ezkey-jenkins:/{f=1} f && /^  [a-z0-9-]+:$/ && !/^  ezkey-jenkins:/{exit} f' "${ci_yml}")"
-if grep -q 'needs: \[changes, ha-smoke, connectors, maven-docker-cache\]' <<<"${jenkins_job}"; then
-  echo "PASS: jenkins waits until the Docker warms have finished"
+if grep -q 'needs: \[changes\]$' <<<"${jenkins_job}" && ! grep -q 'needs\.\(ha-smoke\|connectors\|maven-docker-cache\)' <<<"${jenkins_job}"; then
+  echo "PASS: jenkins no longer waits for the Docker warms (own cache family, #1874)"
 else
-  echo "FAIL: jenkins does not wait for the Docker warms" >&2
+  echo "FAIL: jenkins still waits for the Docker warms" >&2
   failures=$((failures + 1))
 fi
 assert_contains "jenkins freezes its own family key" "${jenkins_job}" "MAVEN_CACHE_FAMILY: jenkins"
