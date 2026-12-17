@@ -116,6 +116,11 @@ Each lands in `docs/SECURITY_POSTURE.md` when the feature ships.
 - **R4. A known-browser cookie stolen by malware.** Outside the model: malware on that computer
   already exposes the session itself.
 
+- **R5. A browser that won one session by R1 becomes known** (found at scoping, accepted by Marc on
+  2026-12-17). A later lure then needs only a scan. Bounded by a 30-day idle limit, a result screen
+  on the phone after each automatic sign-in, and `forgetAllBrowsers`; details and limits in
+  [`TB-2026-12-17-qr-sign-in-fluid-path`](../TB-2026-12-17-qr-sign-in-fluid-path.md) § Owner decisions.
+
 ### Not risks (and why)
 
 - **Inverse attack** (the attacker scans the victim's on-screen QR with their own phone): the

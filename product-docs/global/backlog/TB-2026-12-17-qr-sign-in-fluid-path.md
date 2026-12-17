@@ -3,8 +3,8 @@
 ## Metadata
 
 - **ID:** `TB-2026-12-17-qr-sign-in-fluid-path`
-- **Status:** `draft` (waiting for the critical review by a different model family, then the owner's
-  decisions in § Decisions needed)
+- **Status:** `draft` (waiting for the critical review by a different model family; R5 and D2
+  decided on 2026-12-17)
 - **Related idea:** [`I-2026-12-16-qr-sign-in-fluid-path`](ideas/I-2026-12-16-qr-sign-in-fluid-path.md)
   (the decision frame: locks L1 to L5, risks R1 to R4, delegated decisions, stop conditions)
 - **Decision:** [ADR-0021](../architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist)
@@ -25,7 +25,7 @@ An ordinary person signs in to an integrating application by scanning a QR with 
 
 The typed code keeps working on every screen and every client. The public claim stays inside L5:
 "the fluid path adds no phishing exposure compared with the typed code", with the residual named in
-§ Decisions needed (D1).
+§ Owner decisions (R5).
 
 The contract is **additive**. A released app that never scans keeps working against the new server:
 the typed pull, its signed strings and its responses do not change.
@@ -40,15 +40,14 @@ The locks are the owner's, in the idea. Each one maps to a section of this brief
 | L2. The username stays; remembering it is the application's choice | § Contract (create is unchanged for the username), § Slice 2 | — |
 | L3. Two levels; auto-accept needs the integration opt-in, the enrollment opt-in in the app, and a known browser; the known-browser fact is inside the signed pending response | § Contract (eligibility, signed strings), § Slice 3 (phone-side conditions) | — |
 | L4. Never auto-accept for Global Admin or Tenant Admin sign-in | § Contract (eligibility is `false` for the system integration and admin enrollments, server-side), § Slice 3 (toggle hidden), § Slice 4 (toggle absent on the system integration) | Admin UI sign-in by QR is deferred (idea § Deferred opportunities) |
-| L5. Public claim limited to "no added phishing exposure compared with the typed code" | § Claims, § Decisions needed D1 | D1 asks the owner because a residual reaches the claim |
+| L5. Public claim limited to "no added phishing exposure compared with the typed code" | § Claims, § Owner decisions (R5) | R5 reaches the claim; Marc accepted it named and bounded (2026-12-17) |
 
 ## Decision frame
 
 The frame is in the idea and is not copied here. Scoping added:
 
 - **One finding beyond R1 to R4** (stop condition): a browser that wins one session by R1 also
-  becomes "known" for that username. It is § Decisions needed D1. Nothing in the slices depends on
-  the answer except one line of `SECURITY_POSTURE.md` and, for option B, an extra slice.
+  becomes "known" for that username. Marc accepted it as R5 with three bounds (§ Owner decisions).
 - **Delegated decisions taken here** are listed in § Delegated decisions taken, with their rule.
 
 ## Pre-existing conditions touched
@@ -239,56 +238,66 @@ The properties are fixed by the idea; this section fixes how.
 ## Claims
 
 - **Allowed (L5):** "The QR makes signing in faster. It adds no phishing exposure compared with
-  typing the code." With D1 option A, the same sentence carries "on first contact" and the named R5.
+  typing the code." The same place names R5: a browser that already won one session by real-time
+  phishing can later be signed in by a scan alone.
 - **Allowed:** "On the scan path, the QR selects the exact attempt shown on the screen."
 - **Never:** phishing-resistant, like a passkey, screen-bound, origin-bound, push-free sign-in that
   stops relays.
 
-## Decisions needed (owner)
+## Owner decisions (2026-12-17)
 
-### D1. A session won by R1 makes that browser "known" (finding beyond R1 to R4)
+### R5 accepted: a browser that wins one session by R1 becomes "known" (D1, option A)
 
-**Finding.** In QRLjacking on the explicit path (R1), the victim approves and the attacker's browser
-receives the session. The cookie rule then marks that browser as known for the victim's username.
-From then on, an attempt the attacker creates from that browser is eligible, and a later lure needs
-only a scan, with no card: a QR sent by email or shown on a page ("scan to confirm your account")
-signs the attacker in at the scan. With the typed code, every relay needs the victim to type and
-approve.
+Scoping found this residual beyond R1 to R4 (a stop condition). Marc accepted it as **R5**, named
+and bounded, on 2026-12-17. It lands in `docs/SECURITY_POSTURE.md` with R1 to R4 (slice 4).
 
-**Bounds.** It needs one successful R1 first; then a new lure, and the victim's scan, for each
-session; it stays on one integration and one username; the cookie goes idle after 30 days; the
-person can turn auto-accept off on the phone, and the integration can forget browsers. The attacker
-never gains the factor.
+**What happens.** In QRLjacking on the explicit path (R1), the victim approves and the attacker's
+browser receives the session. The cookie rule then marks that browser as known for the victim's
+username. From then on, an attempt the attacker creates from that browser is eligible, and a later
+lure needs only a scan, with no card: a QR sent by email or shown on a page ("scan to confirm your
+account") signs the attacker in at the scan.
 
-**Why it reaches L5.** Against a person who already believes they are signing in, the card stops
-nothing, so the exposure is equal. Against an unsolicited lure, the card is the moment where a
-careful person can refuse. After one R1 success, that moment is gone.
+**Why it touches the L5 claim.** Against a person who already believes they are signing in, the
+card stops nothing, so the exposure is the same as with the typed code. Against an unsolicited lure,
+the card is the moment where a careful person can refuse. After one R1 success, that moment is gone
+for that browser and that username. The claim therefore holds as stated for a browser that never won
+a session by R1, and names R5 for the rest (§ Claims).
 
-**Options.**
+**What already limits it** (by construction, no extra work):
+- it needs one successful real-time phish (R1) first;
+- each later session still needs a fresh lure and the victim's own scan, with the victim's phone;
+- it stays on one integration and one username;
+- the attacker never gains the factor or the device key; each session is revocable.
 
-- **A (recommended).** Accept it as a named residual **R5**, with these bounds in the first slice:
-  the 30-day idle limit, a result screen on the phone after each automatic sign-in ("Signed in to
-  Family Dashboard automatically" with a "Turn off automatic sign-in" button), and the
-  `forgetAllBrowsers` helper. The L5 claim names R5. Cost: nothing beyond this brief.
-- **B.** Pull the deferred "network co-location" observation into the first slice as a fourth
-  condition (the integration sends the browser's IP at create; the Auth API compares it with the
-  phone's IP at pull and keeps only the boolean). It closes most remote relays and degrades to the
-  explicit path on cellular or carrier NAT. Cost: one contract field, personal data handling (Loi 25)
-  and an extra slice, inside the v0.3.0 window.
-- **C.** Drop auto-accept from v0.3.0 and ship QR + Approve only. Cost: the adopter's "one gesture"
-  expectation is not met.
+**The three bounds this brief adds, and their limits:**
 
-Recommendation: A. R5 needs an earlier successful phish and a fresh lure per session, and B can come
-later on a real signal (idea § Deferred opportunities).
+| Bound | What it does | What it does not do |
+|-------|--------------|---------------------|
+| **Idle limit:** the known-browser row expires after 30 days without use (90-day cookie maximum) | A browser won once and left unused loses its status; a dormant attacker falls back to the card | An attacker who keeps luring the victim refreshes `lastUsedAt` and keeps the status until the 90-day maximum |
+| **Result screen on the phone** after each automatic sign-in: "Signed in to Family Dashboard automatically", with a "Turn off automatic sign-in" button | Every automatic sign-in is visible at once, on the device the person holds; one tap brings back the card on that enrollment | It is after the fact: the session already exists. It relies on the person noticing a sign-in they did not start |
+| **`forgetAllBrowsers(username)`** in the TypeScript SDK, wired in demo-login as "Forget all browsers" | The integration (or the person, through it) revokes every known browser for that username, the attacker's included | It depends on the integrating application exposing it; Ezkey cannot revoke an integration's cookie itself (R2's trust boundary) |
 
-### D2. Enrollment status in the Admin UI
+**Options set aside, kept visible:**
+- **B. Network co-location now** (browser IP at create compared with the phone's IP at pull, as a
+  fourth condition). It would close most remote relays and fall back to the card on cellular or
+  carrier NAT. Set aside for v0.3.0: a contract field, personal-data handling (Loi 25) and an extra
+  slice, for a residual that already needs a prior successful phish. It stays in the idea's
+  deferred opportunities.
+- **C. QR + Approve only in v0.3.0.** Set aside: it drops the adopter's "one gesture" expectation,
+  which is the point of the feature.
+
+**Revisit when:** an R5 case is observed or reported, an adopter with higher stakes asks for
+auto-accept, or B's cost drops (for example, the integration already sends the browser IP for another
+reason). Then B is the next step, not a new design.
+
+### Enrollment status in the Admin UI (D2)
 
 The idea let the brief choose read-only status or a Tenant Admin "off" on the enrollment. The opt-in
 lives on the phone, so the server has no enrollment status to show. This brief takes the lighter
 reading: the Admin UI shows **which sign-ins were automatic** (attempt list and detail), and the
-Tenant Admin's control is the integration toggle. No enrollment-level field. If Marc wants a
-per-enrollment "off" now, it adds a column and a phone check at pull; it stays inside L3 (only the
-person turns it on).
+Tenant Admin's control is the integration toggle. No enrollment-level field. A per-enrollment "off"
+would add a column and a phone check at pull; it stays inside L3 (only the person turns it on) and
+can come later. Agent recommendation, kept unless Marc says otherwise (2026-12-17).
 
 ## Delegated decisions taken
 
@@ -321,7 +330,8 @@ person turns it on).
 
 - Admin UI sign-in by QR (deferred; never auto-accept, L4).
 - Push, WebSocket, deep links from the system camera, username-less sign-in.
-- Origin binding, proximity proofs, network co-location (unless D1 = B), WebCrypto browser keys.
+- Origin binding, proximity proofs, network co-location (set aside for R5, see § Owner decisions),
+  WebCrypto browser keys.
 - The Java and Python SDKs (they create attempts; they can pass `knownBrowser` later), PAM, Jenkins.
 
 ## Slices (one PR each, Sonnet-sized)
@@ -364,7 +374,7 @@ different components and change no contract.
 - Integration detail: "Automatic sign-in from known browsers" toggle (Tenant Admin copy, off by
   default, absent on the system integration); attempt list and detail: "Approved automatically".
 - Playwright walk EN and FR.
-- `SECURITY_POSTURE.md`: R1 to R4 word for word, plus R5 per D1; the L5 claim; the idea to `done`.
+- `SECURITY_POSTURE.md`: R1 to R4 word for word, plus R5 with its bounds and their limits; the L5 claim; the idea to `done`.
 
 ## First executable slice
 
@@ -387,8 +397,9 @@ the auto form is refused.
   signed in; the phone shows the result screen.
 - **Nominal explicit:** a new browser: scan, card "Sign in to Family Dashboard, code 42", Approve.
 - **QRLjacking:** the attacker's browser has no cookie: the victim's scan lands on the card (R1).
-- **D1 / R5:** the attacker's browser won one session by R1 and is now known: a later lure needs only
-  a scan (owner decision).
+- **R5:** the attacker's browser won one session by R1 and is now known: a later lure needs only a
+  scan; the phone shows the result screen, and the person can turn auto-accept off or forget
+  browsers (accepted, bounded).
 - **Admin:** a scan of an admin sign-in attempt is never eligible (no QR is shown there in this
   slice; a forged payload still gets `false`).
 - **Typed code on a QR screen:** unchanged path, never eligible.
@@ -422,7 +433,8 @@ PostgreSQL (Testcontainers) unless stated.
 
 - **Analysis gate:** `critical-review` by a different model family (Codex, launched by Marc) of this
   brief and the ADR-0021 amendment, with the soft cut-off test of the idea's promotion notes.
-- **Design gate:** Marc decides D1 and D2 and accepts the frozen strings.
+- **Design gate:** R5 accepted and D2 kept (2026-12-17); after the critical review, Marc accepts the
+  frozen strings and any amendment to R5's bounds.
 - **Implementation gate, per slice:** `/code-review`; a security review with this mandate: the
   selector and cookie are never logged or returned twice, eligibility is fail-closed and enforced
   server-side for admins, the auto respond cannot pass on a row not offered, claims stay inside L5;

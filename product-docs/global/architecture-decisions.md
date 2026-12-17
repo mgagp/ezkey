@@ -1581,7 +1581,9 @@ The selector model stays; this is an amendment, not a new ADR.
    integration already knows for that username; the scan is the person's gesture.
 5. **Additive:** a released app that never scans keeps working; no flip.
 6. **Claim:** only "the fluid path adds no phishing exposure compared with the typed code" (lock L5),
-   with the residual of the brief's D1 named.
+   with residual R5 named: a browser that won one session by real-time phishing becomes known, so a
+   later lure needs only a scan. Accepted by Marc on 2026-12-17 with three bounds (brief § Owner
+   decisions).
 
 ### Alternatives Considered
 
