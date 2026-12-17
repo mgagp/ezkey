@@ -167,7 +167,7 @@ proof token and integration verification material needed for later auth flows.
 
 | Aspect | `EnrollmentSummary` | `StoredEnrollment` | Notes |
 | --- | --- | --- | --- |
-| Identity | `id`, `integrationId` | same | `id` is the installation-scoped local enrollment handle (navigation, storage, Keystore). |
+| Identity | `id`, `integrationId` | same | `id` is the installation-scoped local enrollment handle (navigation, storage, Keystore). `integrationId` holds the **server enrollment id** (the bind response carries no integration id), so it is never compared with an integration id; QR sign-in matches on the installation only (#1892). |
 | Integration display | `integrationName` | same | Raw integration name. Home card title uses Purpose (localized Administration when `isSystemIntegration`). |
 | Admin MFA flags | `isSystemIntegration`, `adminType` | same | From bind. Purpose + Role; never parsed from `enrollmentName`. |
 | Tenant grouping | `tenantName`, `tenantId`, `tenantDescription` | same | Home section (name + description) when the tenant is a distinct business org. Hidden on admin MFA cards and when the name repeats the installation. |

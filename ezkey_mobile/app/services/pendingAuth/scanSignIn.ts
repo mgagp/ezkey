@@ -50,7 +50,12 @@ export type ScanSignInOptions = {
 };
 
 /**
- * Local enrollments a sign-in QR is for: same integration id and same normalized Auth API URL.
+ * Local enrollments a sign-in QR may be for: same normalized Auth API URL (installation).
+ *
+ * The QR's integration id is parsed and validated but not matched: the bind response carries no
+ * integration id, so a stored `integrationId` holds the server enrollment id and cannot be compared
+ * (#1892). Each candidate is pulled in turn; the selector lets only the attempt's own enrollment
+ * answer, and no call ever goes to a host the phone was not enrolled with.
  *
  * @param enrollments Healthy local enrollments.
  * @param qr Parsed sign-in QR.
@@ -61,11 +66,7 @@ export function findEnrollmentsForSignInQr(
   enrollments: readonly StoredEnrollment[],
   qr: SignInQr,
 ): StoredEnrollment[] {
-  return enrollments.filter(
-    enrollment =>
-      String(enrollment.integrationId) === qr.integrationId &&
-      resolveEnrollmentTrustZoneId(enrollment) === qr.authUrl,
-  );
+  return enrollments.filter(enrollment => resolveEnrollmentTrustZoneId(enrollment) === qr.authUrl);
 }
 
 const isEnrollmentLocalFailure = (error: unknown): boolean =>

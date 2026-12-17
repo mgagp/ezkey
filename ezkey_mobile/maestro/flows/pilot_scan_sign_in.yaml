@@ -27,7 +27,9 @@ appId: org.ezkey.mobile.debug
     timeout: 20000
 - tapOn:
     id: "ezkey.e2e.scanner.debugPasteInput"
-- inputText: ${QR_TEXT}
+## Paste rather than type: Android `inputText` turns the `|` separators into spaces.
+- setClipboard: ${QR_TEXT}
+- pasteText
 ## Return submits the field: the keyboard covers the submit button on a small screen.
 - pressKey: Enter
 - runFlow:

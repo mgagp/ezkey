@@ -55,22 +55,22 @@ const bindingFailed = () =>
 describe('scanSignIn (#1892)', () => {
   beforeEach(() => jest.resetAllMocks());
 
-  it('matches on the integration id and the normalized installation only', () => {
+  it('matches on the normalized installation only (the stored integrationId is the enrollment id)', () => {
     const a = make('a', '12', 'https://auth.example.com');
-    const otherIntegration = make('b', '13', 'https://auth.example.com');
+    const storedEnrollmentId = make('b', '3', 'https://auth.example.com');
     const otherHost = make('c', '12', 'https://auth.other.example');
     const sameAgain = make('d', '12', 'https://AUTH.example.com:443/');
-    const result = findEnrollmentsForSignInQr([a, otherIntegration, otherHost, sameAgain], {
+    const result = findEnrollmentsForSignInQr([a, storedEnrollmentId, otherHost, sameAgain], {
       integrationId: '12',
       code: 57,
       selector: SELECTOR,
       authUrl: 'https://auth.example.com',
     });
-    expect(result.map(e => e.id)).toEqual(['a', 'd']);
+    expect(result.map(e => e.id)).toEqual(['a', 'b', 'd']);
   });
 
   it('an unknown QR makes no network call', async () => {
-    const result = await signInWithScannedText(QR, [make('b', '13', 'https://auth.example.com')]);
+    const result = await signInWithScannedText(QR, [make('b', '13', 'https://auth.other.example')]);
     expect(result).toEqual({kind: 'no_enrollment'});
     expect(mockClaim).not.toHaveBeenCalled();
   });

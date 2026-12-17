@@ -592,13 +592,13 @@ describe('EnrollmentDetailScreen', () => {
       });
     });
 
-    it('a QR for an integration this phone is not enrolled with makes no call', async () => {
+    it('a QR for a server this phone is not enrolled with makes no call', async () => {
       const {navigation, route} = renderDetail();
       const tree = await renderScreen(navigation, route);
       const scanner = tree.root.findByType(EnrollmentScannerModal);
 
       await renderer.act(async () => {
-        scanner.props.onScanned(`EZKA1|99|57|${SELECTOR}|https://auth.acme.example`);
+        scanner.props.onScanned(`EZKA1|99|57|${SELECTOR}|https://auth.other.example`);
         await new Promise(resolve => setTimeout(resolve, 0));
       });
 

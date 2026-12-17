@@ -230,7 +230,7 @@ everywhere; a typed pull is unchanged on the wire.
 | Scan to sign in / Scan the QR instead | Home / `EnterCode` | `ScanSignIn` (scanner open) | Camera granted (or the F2a debug paste field, test harness only) | No network |
 | Scanned text without `EZKA1` | `ScanSignIn` | feedback | — | An enrollment invitation → "This QR adds an account…"; anything else → "not an Ezkey sign-in code". No network |
 | `EZKA1` text that does not parse | `ScanSignIn` | feedback | Rule 5 | "This QR is not a valid sign-in code". Never turned into a typed pull. No network |
-| No local enrollment for `integrationId` + normalized `authUrl` | `ScanSignIn` | feedback | — | "No enrollment on this phone for this sign-in". **No network call**; the QR's URL is never called |
+| No local enrollment on the QR's normalized `authUrl` (installation) | `ScanSignIn` | feedback | — | "No enrollment on this phone for this sign-in". **No network call**; the QR's URL is never called. The QR's `integrationId` is validated but not matched: the bind response carries no integration id, so the stored `integrationId` holds the server enrollment id |
 | Matching enrollments | `ScanSignIn` | `ScanPulling` | One scan at a time (`workingRef`) | For each match, in list order: last-checked timestamp (best-effort), then `claimPendingAttempt(enrollment, code, {selector})` against the enrollment's own `authUrl` |
 | `none` (204) | `ScanPulling` | next match / feedback | — | All `204` → "No sign-in request matches this QR…" (expired, already scanned, wrong selector look alike) |
 | Binding failed or key missing on one match | `ScanPulling` | next match | Enrollment-local failure | If no match yields an attempt, the first such error is shown |

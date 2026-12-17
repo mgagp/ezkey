@@ -158,7 +158,7 @@ flowchart TD
   B[Enter code step: Scan the QR instead] --> S
   S --> P{EZKA1 parses?}
   P -- no --> X[Refuse, no network]
-  P -- yes --> M{Local enrollment for integrationId and authUrl?}
+  P -- yes --> M{Local enrollment on the QR's installation authUrl?}
   M -- no --> Y[No enrollment on this phone, no network]
   M -- yes --> Q[Scanned pull: device signs token, code, selector]
   Q --> V[Verify token, id, code, eligible]
