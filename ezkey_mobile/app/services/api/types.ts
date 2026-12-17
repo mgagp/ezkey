@@ -98,6 +98,8 @@ export type PendingAuthRequest = {
   deviceProofToken: AuthAttemptPendingRequestDto['deviceProofToken'];
   deviceProofTokenSigned: AuthAttemptPendingRequestDto['deviceProofTokenSigned'];
   authAttemptChallengeResponse: AuthAttemptPendingRequestDto['authAttemptChallengeResponse'];
+  /** QR selector of a scanned pull (#1892). Absent for a typed code: the request is then unchanged. */
+  authAttemptSelector?: string;
 };
 
 export type PendingAuthResponse = AuthAttemptPendingResponseDto;
@@ -110,6 +112,8 @@ export type RespondAuthRequest = {
   authAttemptAccepted: AuthAttemptRespondRequestDto['authAttemptAccepted'];
   authAttemptProofTokenSignedByDevice: AuthAttemptRespondRequestDto['authAttemptProofTokenSignedByDevice'];
   authAttemptChallengeResponse?: string | number;
+  /** True only for the automatic approval, signed as proofToken|true|auto (#1892). */
+  authAttemptAutoAccepted?: true;
 };
 
 /**

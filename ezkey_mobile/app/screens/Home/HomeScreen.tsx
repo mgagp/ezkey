@@ -23,6 +23,11 @@ import {
   useRefreshInstallationMetadata,
 } from '../../hooks/useEnrollments';
 import {RootStackParamList} from '../../navigation/types';
+import {EnrollmentScannerModal} from '../../components/EnrollmentScannerModal';
+import {useScanSignIn} from '../../hooks/useScanSignIn';
+import {useAccessibilityAnnouncement} from '../../hooks/useAccessibilityAnnouncement';
+import type {PendingAttempt} from '../../services/pendingAuth/types';
+import type {StoredEnrollment} from '../../services/storage/enrollmentStorage';
 import {EnrollmentMetadataRecord} from '../../services/storage/enrollmentStorage';
 import {useEnrollmentStore} from '../../state/enrollmentStore';
 import {
@@ -284,6 +289,20 @@ export const HomeScreen: React.FC = () => {
     );
   }, []);
 
+  // Scan to sign in (#1892): the scan selects the exact attempt; Detail sits under the pending screen
+  // so the person lands on the enrollment and its latest response afterwards.
+  const handleScannedAttempt = useCallback(
+    (enrollment: StoredEnrollment, attempt: PendingAttempt) => {
+      setSelected(enrollment.id);
+      navigation.push('EnrollmentDetail', {enrollmentId: enrollment.id});
+      navigation.push('PendingAuth', {enrollmentId: enrollment.id, initialAttempt: attempt});
+    },
+    [navigation, setSelected],
+  );
+  const scanSignIn = useScanSignIn(handleScannedAttempt);
+  useAccessibilityAnnouncement(scanSignIn.feedback);
+  const showScanToSignIn = (healthyEnrollments?.length ?? 0) > 0;
+
   const fabBottom = insets.bottom + spacing.lg;
 
   return (
@@ -297,6 +316,30 @@ export const HomeScreen: React.FC = () => {
           contentContainerStyle={[styles.listContent, {paddingBottom: fabBottom + 56 + spacing.md}]}
           accessibilityLabel={t('home.groupedByInstallation')}>
           {showUnusableLocalNotice ? <UnusableLocalDataNotice /> : null}
+          {showScanToSignIn ? (
+            <TouchableOpacity
+              testID="ezkey.e2e.home.scanToSignIn"
+              style={[styles.scanButton, scanSignIn.isWorking ? styles.scanButtonBusy : undefined]}
+              onPress={scanSignIn.openScanner}
+              disabled={scanSignIn.isWorking}
+              accessibilityRole="button"
+              accessibilityState={{disabled: scanSignIn.isWorking, busy: scanSignIn.isWorking}}
+              accessibilityHint={t('home.scanToSignInHint')}>
+              {scanSignIn.isWorking ? <ActivityIndicator color={colors.textOnPrimary} /> : null}
+              <Text style={styles.scanButtonLabel}>
+                {scanSignIn.isWorking ? t('scanSignIn.working') : t('home.scanToSignIn')}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+          {scanSignIn.feedback ? (
+            <TouchableOpacity
+              testID="ezkey.e2e.home.scanFeedback"
+              style={styles.scanFeedback}
+              onPress={scanSignIn.clearFeedback}
+              accessibilityRole="text">
+              <Text style={styles.scanFeedbackText}>{scanSignIn.feedback}</Text>
+            </TouchableOpacity>
+          ) : null}
           {installationGroups.length === 0 ? (
             collectionError ? null : <EmptyState />
           ) : (
@@ -325,6 +368,21 @@ export const HomeScreen: React.FC = () => {
         accessibilityHint={t('home.addEnrollmentHint')}>
         <Text style={styles.fabLabel}>+</Text>
       </TouchableOpacity>
+      <EnrollmentScannerModal
+        visible={scanSignIn.scannerVisible}
+        onDismiss={scanSignIn.closeScanner}
+        onScanned={scanSignIn.handleScanned}
+        title={t('scanSignIn.title')}
+        cancelLabel={t('scanSignIn.cancel')}
+        debugPaste={
+          scanSignIn.debugPasteAvailable
+            ? {
+                placeholder: t('scanSignIn.debugPastePlaceholder'),
+                actionLabel: t('scanSignIn.debugPasteAction'),
+              }
+            : undefined
+        }
+      />
     </View>
   );
 };
@@ -809,6 +867,38 @@ const useStyles = createThemedStyles(colors => ({
     flex: 1,
     color: colors.textSecondary,
     fontSize: typography.fontSize.base,
+    lineHeight: 20,
+  },
+  scanButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.primary,
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.md,
+  },
+  scanButtonBusy: {
+    opacity: 0.7,
+  },
+  scanButtonLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.textOnPrimary,
+  },
+  scanFeedback: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  scanFeedbackText: {
+    fontSize: 14,
+    color: colors.textPrimary,
     lineHeight: 20,
   },
   fab: {

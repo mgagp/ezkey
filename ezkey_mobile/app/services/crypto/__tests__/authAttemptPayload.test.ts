@@ -1,8 +1,11 @@
 import {
+  buildAutoRespondPayload,
   buildPendingPayload,
   buildPendingRequestPayload,
   buildRespondPayload,
   buildRespondResultPayload,
+  buildScannedPendingPayload,
+  buildScannedPendingRequestPayload,
 } from '../authAttemptPayload';
 
 /**
@@ -40,6 +43,34 @@ describe('authAttemptPayload', () => {
 
     it('uses empty segments for nullish proof token, id, result', () => {
       expect(buildRespondResultPayload(null, null, null, null)).toBe('|||');
+    });
+  });
+
+  // Same vectors as AuthAttemptSignaturePayloadTest (Java) and payload_test.dart (#1892).
+  describe('QR sign-in strings (#1892)', () => {
+    const SELECTOR = 'q3JtU1b7x0V2m9aKd8s4Zw';
+
+    it('scanned pull adds the selector as the third segment', () => {
+      expect(buildScannedPendingRequestPayload('dev', 42, SELECTOR)).toBe(
+        'dev|42|q3JtU1b7x0V2m9aKd8s4Zw',
+      );
+    });
+
+    it('scanned pending answer adds the literal eligibility as the fourth segment', () => {
+      expect(buildScannedPendingPayload('tok', 7, 42, true)).toBe('tok|7|42|true');
+      expect(buildScannedPendingPayload('tok', '7', 42, false)).toBe('tok|7|42|false');
+    });
+
+    it('auto respond is distinct from the explicit form', () => {
+      expect(buildAutoRespondPayload('tok')).toBe('tok|true|auto');
+      expect(buildAutoRespondPayload('tok')).not.toBe(buildRespondPayload('tok', true));
+    });
+
+    it('leaves the four existing strings unchanged for a released app', () => {
+      expect(buildPendingRequestPayload('dev', 42)).toBe('dev|42');
+      expect(buildPendingPayload('tok', 7, 42)).toBe('tok|7|42');
+      expect(buildRespondPayload('tok', true)).toBe('tok|true');
+      expect(buildRespondResultPayload('tok', 7, 'APPROVED', 'ok')).toBe('tok|7|APPROVED|ok');
     });
   });
 });

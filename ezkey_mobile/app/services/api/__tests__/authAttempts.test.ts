@@ -207,4 +207,49 @@ describe('authAttemptsApi', () => {
     );
     expect(result).toEqual(responseData);
   });
+
+  // #1892: additive contract. The typed pull and the explicit respond send exactly today's keys.
+  describe('QR sign-in fields (#1892)', () => {
+    const SELECTOR = 'q3JtU1b7x0V2m9aKd8s4Zw';
+
+    it('a typed pull sends no selector key', async () => {
+      mockedPending.mockResolvedValueOnce({data: usablePendingBody, status: 200, headers: new Headers()});
+      await authAttemptsApi.pending(samplePendingRequest);
+      expect(Object.keys(mockedPending.mock.calls[0][0]).sort()).toEqual([
+        'authAttemptChallengeResponse',
+        'deviceProofToken',
+        'deviceProofTokenSigned',
+        'enrollmentId',
+        'enrollmentProofToken',
+      ]);
+    });
+
+    it('a scanned pull adds the selector', async () => {
+      mockedPending.mockResolvedValueOnce({data: usablePendingBody, status: 200, headers: new Headers()});
+      await authAttemptsApi.pending({...samplePendingRequest, authAttemptSelector: SELECTOR});
+      expect(mockedPending.mock.calls[0][0]).toMatchObject({authAttemptSelector: SELECTOR});
+    });
+
+    it('an explicit respond sends no automatic key; the automatic one does', async () => {
+      mockedRespond.mockResolvedValue({data: {}, status: 200, headers: new Headers()});
+      await authAttemptsApi.respond({
+        authAttemptId: '7',
+        authAttemptAccepted: true,
+        authAttemptProofTokenSignedByDevice: 'sig',
+        authAttemptChallengeResponse: 57,
+      });
+      expect(Object.keys(mockedRespond.mock.calls[0][0])).not.toContain('authAttemptAutoAccepted');
+      await authAttemptsApi.respond({
+        authAttemptId: '7',
+        authAttemptAccepted: true,
+        authAttemptProofTokenSignedByDevice: 'sig',
+        authAttemptChallengeResponse: 57,
+        authAttemptAutoAccepted: true,
+      });
+      expect(mockedRespond.mock.calls[1][0]).toMatchObject({
+        authAttemptAccepted: true,
+        authAttemptAutoAccepted: true,
+      });
+    });
+  });
 });

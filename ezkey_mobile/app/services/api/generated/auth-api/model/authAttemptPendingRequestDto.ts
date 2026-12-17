@@ -35,4 +35,12 @@ export interface AuthAttemptPendingRequestDto {
      * @maximum 999999
      */
   authAttemptChallengeResponse: number;
+  /**
+     * QR selector of a scanned sign-in: 22 characters of [A-Za-z0-9_-]. Present only when the person scanned the QR; absent for a typed code, which keeps today's behavior. The device then signs deviceProofToken|code|selector instead of deviceProofToken|code. Any other shape is a validation 400 before any proof or database read.
+     * @minLength 22
+     * @maxLength 22
+     * @nullable
+     * @pattern [A-Za-z0-9_-]{22}
+     */
+  authAttemptSelector?: string | null;
 }

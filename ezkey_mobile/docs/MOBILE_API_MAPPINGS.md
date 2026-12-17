@@ -228,7 +228,8 @@ response is discarded and the last good branding is kept).
 | `enrollmentProofToken` | Enrollment proof token | Yes | Securely rehydrated enrollment record | Stable enrollment-side proof material. |
 | `deviceProofToken` | Fresh client-generated proof token | Yes | `generateProofToken()` | Intended to prove fresh device participation on each pull. |
 | `deviceProofTokenSigned` | Device signature on `deviceProofToken|code` | Yes | `cryptoService.sign(...)` over `buildPendingRequestPayload(...)` | Prevents unauthenticated enumeration of pending attempts and binds the selection to the device. |
-| `authAttemptChallengeResponse` | The code the person typed from the initiating screen (2 to 6 digits) | Yes | Enrollment Detail code step | Selects the live attempt of this enrollment that holds it. Never logged or stored. |
+| `authAttemptChallengeResponse` | The code the person typed from the initiating screen (2 to 6 digits) | Yes | Enrollment Detail code step, or the sign-in QR (#1892) | Selects the live attempt of this enrollment that holds it. Never logged or stored. |
+| `authAttemptSelector` | The 22-character selector from the sign-in QR | Scanned pull only (#1892) | `parseSignInQr` | Present only after a scan; the device then signs `deviceProofToken|code|selector` (`buildScannedPendingRequestPayload`). Absent on a typed pull, which is unchanged. Never logged or stored. |
 
 ### Pending Response Fields
 
@@ -236,7 +237,8 @@ response is discarded and the last good branding is kept).
 | --- | --- | --- | --- | --- | --- |
 | `authAttemptId` | Authentication attempt identifier | Pending Authentication | No | No | Used for the follow-up respond call. |
 | `authAttemptProofToken` | One-time proof token for respond | Pending Authentication | No | No | Must be signed later for `respond`. |
-| `authAttemptProofTokenSignedByIntegration` | Integration signature on `proofToken|authAttemptId|code` | Pending Authentication | No | No | Must verify before displaying request context. |
+| `authAttemptProofTokenSignedByIntegration` | Integration signature on `proofToken|authAttemptId|code`, or on `proofToken|authAttemptId|code|eligible` for a scanned pull (#1892) | Pending Authentication | No | No | Must verify before displaying request context. The request chose the string; no fallback. |
+| `authAttemptAutoAcceptEligible` | Whether the server offers the automatic approval | Scanned pull only (#1892) | In memory (`PendingAttempt.autoAcceptEligible`) | No | Signed inside the four-segment string; a missing or non-boolean flag on a scanned answer fails verification. Ignored on a typed answer. |
 
 ### Pending Local Mapping Narrative
 
@@ -288,6 +290,7 @@ record. The current app does not ask the enrollment private key to decrypt or un
 | `authAttemptAccepted` | User decision | Yes | Approve or deny action | Encodes the human decision. |
 | `authAttemptProofTokenSignedByDevice` | Device signature on canonical respond payload | Yes | `cryptoService.sign(...)` over `buildRespondPayload(...)` | Cryptographically binds the decision to the one-time proof token. |
 | `authAttemptChallengeResponse` | The code that selected the attempt | Approve only | `PendingAttempt.challengeCode` | Sent with an approval; a denial sends none (#1466). |
+| `authAttemptAutoAccepted` | `true` for the automatic approval | Automatic approval only (#1892) | Automatic branch of `usePendingAuth` | The device then signs `proofToken|true|auto` (`buildAutoRespondPayload`); an explicit Approve or Deny never sends it. |
 
 ### Respond Response Fields
 

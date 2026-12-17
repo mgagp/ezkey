@@ -57,6 +57,13 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
     secondaryTitle,
     roleLabel,
     handleRespond,
+    isAutoSigningIn,
+    autoSignInCompleted,
+    autoSignInTarget,
+    turnOffAutoSignIn,
+    autoSignInTurnedOff,
+    autoSignInTurnOffFailed,
+    finishAutoSignIn,
     hasSubmittedServerDecision,
     isRespondInFlight,
     dismissRetryableErrorKeepAttempt,
@@ -90,6 +97,12 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
   }, [navigation, attempt, handleRespond, hasSubmittedServerDecision, isRespondInFlight]);
 
   useAccessibilityAnnouncement(globalError);
+  useAccessibilityAnnouncement(
+    autoSignInCompleted
+      ? t('pendingAuth.autoSignedInBody', {name: autoSignInTarget ?? ''})
+      : undefined,
+  );
+  useAccessibilityAnnouncement(autoSignInTurnedOff ? t('pendingAuth.autoTurnedOff') : undefined);
 
   const handleInactiveBack = useCallback(() => {
     if (navigation.canGoBack()) {
@@ -129,6 +142,54 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
               <Text style={styles.secondaryLabel}>{t('common.back')}</Text>
             </TouchableOpacity>
           )}
+        </View>
+      ) : autoSignInCompleted ? (
+        // R5 bound (brief TB-2026-12-17 § Owner decisions): every automatic sign-in is shown at once,
+        // with one tap to bring the card back on this enrollment.
+        <ScrollView
+          testID="ezkey.e2e.pendingAuth.autoSignedIn"
+          contentContainerStyle={styles.pendingScrollContent}>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle} accessibilityRole="header">
+              {t('pendingAuth.autoSignedInTitle')}
+            </Text>
+            <Text style={styles.autoBody}>
+              {t('pendingAuth.autoSignedInBody', {name: autoSignInTarget ?? ''})}
+            </Text>
+            {autoSignInTurnedOff ? (
+              <Text style={styles.autoBody} testID="ezkey.e2e.pendingAuth.autoTurnedOff">
+                {t('pendingAuth.autoTurnedOff')}
+              </Text>
+            ) : (
+              <>
+                <Text style={styles.autoHint}>{t('pendingAuth.autoNotYouHint')}</Text>
+                <TouchableOpacity
+                  testID="ezkey.e2e.pendingAuth.autoTurnOff"
+                  onPress={turnOffAutoSignIn}
+                  style={styles.secondaryButton}
+                  accessibilityRole="button">
+                  <Text style={styles.secondaryLabel}>{t('pendingAuth.autoTurnOff')}</Text>
+                </TouchableOpacity>
+                {autoSignInTurnOffFailed ? (
+                  <Text style={styles.autoHint}>{t('pendingAuth.autoTurnOffFailed')}</Text>
+                ) : null}
+              </>
+            )}
+            <TouchableOpacity
+              testID="ezkey.e2e.pendingAuth.autoDone"
+              onPress={finishAutoSignIn}
+              style={[styles.actionButton, styles.approveButton]}
+              accessibilityRole="button">
+              <Text style={styles.approveLabel}>{t('pendingAuth.autoDone')}</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      ) : isAutoSigningIn ? (
+        <View style={styles.loading} testID="ezkey.e2e.pendingAuth.autoSigningIn">
+          <ActivityIndicator />
+          <Text style={styles.loadingText}>
+            {t('pendingAuth.autoSigningIn', {name: autoSignInTarget ?? ''})}
+          </Text>
         </View>
       ) : (
         attempt && (
@@ -241,6 +302,16 @@ const useStyles = createThemedStyles(colors => ({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
+  },
+  autoBody: {
+    fontSize: 16,
+    color: colors.textPrimary,
+    lineHeight: 22,
+  },
+  autoHint: {
+    fontSize: 14,
+    color: colors.textMuted,
+    lineHeight: 20,
   },
   loadingText: {
     fontSize: 14,

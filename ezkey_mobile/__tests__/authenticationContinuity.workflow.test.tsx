@@ -17,6 +17,7 @@ jest.mock('../app/hooks/useEnrollments', () => ({
   useDeleteEnrollment: jest.fn(),
   useMarkEnrollmentPendingChecked: jest.fn(),
   useEnrollmentById: jest.fn(),
+  useSetEnrollmentAutoSignIn: jest.fn(() => ({mutateAsync: jest.fn(), isPending: false})),
 }));
 
 jest.mock('../app/services/pendingAuth/claimPendingAttempt', () => ({

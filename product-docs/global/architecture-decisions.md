@@ -1565,8 +1565,11 @@ The selector model stays; this is an amendment, not a new ADR.
 **Implementation status:** slice 1 (contract and core, #1892) implemented: migration V46, the scanned
 pull and the automatic respond on the Auth API, `knownBrowser` and the QR fields on the Integration
 API create, the `auto-accept` switch on the Admin API, Demo Device, Dart SDK, Crypto API helper
-types and `bruno/` (`auth-attempts-scanned/`). Slices 2 to 4 (TypeScript SDK and demo-login, mobile,
-Admin UI and closing documents) follow; each slice PR updates this line.
+types and `bruno/` (`auth-attempts-scanned/`). Slice 2 (TypeScript SDK and demo-login, #1902)
+implemented. Slice 3 (mobile) implemented: Scan to sign in and Scan the QR instead, the scanned pull
+with the four-segment verification, the automatic branch through the protected path, the result
+screen with Turn off automatic sign-in, and the per-enrollment opt-in. Slice 4 (Admin UI and closing
+documents) follows; each slice PR updates this line.
 
 1. **The QR is a second way to carry the selection,** for fluidity. The integrating screen shows the
    code and a QR holding the code plus a 128-bit attempt selector. The person scans instead of typing;

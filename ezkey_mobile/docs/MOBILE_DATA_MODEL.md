@@ -174,6 +174,7 @@ proof token and integration verification material needed for later auth flows.
 | Trust-zone ownership | `installation` object | same | Enrollment belongs to this installation; identity = normalized Auth URL. |
 | Activity timestamps | `createdAt`, `lastActivityAt` | same | Current app uses these as the minimal durable activity snapshot. |
 | Favorites | `favorited` | same | A purely local ordering preference. |
+| Automatic sign-in opt-in | absent | `autoSignInEnabled` | The person's opt-in to automatic sign-in from known browsers (#1892, L3). Off unless exactly `true`; turned on only after local authentication; never offered on admin MFA rows (L4). Persisted in metadata (like `approvalPolicy`), never sent to the server. |
 | Server routing | `installation.authUrl` | same | Allows per-installation server targeting. |
 | Proof token | absent | `enrollmentProofToken` | Needed for later `pending` requests and rehydrated from secure storage. |
 | Integration verification key | absent | `integrationPublicKey` | Needed to verify bind, verify result, pending, and respond result signatures. |
@@ -264,7 +265,8 @@ integration signature on the canonical pending payload.
 | `authAttemptId` | Attempt identifier used for respond | `pending` response | No | Pending screen respond submission |
 | `authAttemptProofToken` | One-time proof token for respond | `pending` response | No | Pending screen signing logic |
 | `authAttemptProofTokenSignedByIntegration` | Integration signature over pending payload | `pending` response | No | Pending screen trust check |
-| `challengeCode` | The code the person typed, which selected the attempt | Typed on Enrollment Detail, verified by the pending signature | No | Pending screen card echo and approve |
+| `challengeCode` | The code the person typed, which selected the attempt | Typed on Enrollment Detail, or read from the sign-in QR (#1892); verified by the pending signature | No | Pending screen card echo and approve |
+| `autoAcceptEligible` | Eligibility the integration signed in `proofToken|id|code|eligible` | Scanned `pending` response, verified before the object exists (#1892) | Yes (absent on a typed pull) | Automatic branch guard (`canAutoAccept`) |
 | `integrationName` | Integration label shown in pending UI | Persisted enrollment record | No | Pending screen display |
 | `tenantName` | Tenant label for fallback identity display | Persisted enrollment record | Yes | Pending screen display |
 | `createdAt` | Local timestamp when the attempt was materialized in UI | Pending screen local state | No | Pending screen result display |

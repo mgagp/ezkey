@@ -87,6 +87,10 @@ export const authAttemptsApi = {
       deviceProofToken: payload.deviceProofToken,
       deviceProofTokenSigned: payload.deviceProofTokenSigned,
       authAttemptChallengeResponse: Number(payload.authAttemptChallengeResponse),
+      // Scanned pull only (#1892): a typed pull sends exactly today's body.
+      ...(payload.authAttemptSelector != null
+        ? {authAttemptSelector: payload.authAttemptSelector}
+        : {}),
     };
     const response = await pendingGenerated(
       body,
@@ -122,6 +126,8 @@ export const authAttemptsApi = {
       ...(payload.authAttemptChallengeResponse != null
         ? {authAttemptChallengeResponse: Number(payload.authAttemptChallengeResponse)}
         : {}),
+      // Automatic approval only (#1892): an explicit Approve or Deny sends exactly today's body.
+      ...(payload.authAttemptAutoAccepted === true ? {authAttemptAutoAccepted: true} : {}),
     };
     const response = await respondGenerated(
       body,

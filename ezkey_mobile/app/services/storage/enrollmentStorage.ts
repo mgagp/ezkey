@@ -79,6 +79,12 @@ export type StoredEnrollment = EnrollmentSummary & {
   adminType?: 'GLOBAL_ADMIN' | 'TENANT_ADMIN';
   approvalPolicy?: EnrollmentApprovalPolicy;
   securityLevel?: SecurityLevel;
+  /**
+   * The person's opt-in to automatic sign-in from known browsers (#1892, L3). Off unless exactly
+   * {@code true}; only the person turns it on, after local authentication. Never set on a
+   * system-integration (administrator) enrollment (L4).
+   */
+  autoSignInEnabled?: boolean;
 };
 
 /**
@@ -570,6 +576,34 @@ class EnrollmentStorage {
       );
       return undefined;
     }
+  }
+
+  /**
+   * Turns the person's automatic sign-in opt-in on or off for one enrollment (#1892).
+   *
+   * Works on raw metadata like the other single-row updates, so rows with unusable secrets survive
+   * the rewrite (MOB-015). The caller asks for local authentication before turning it on.
+   *
+   * @param id Local enrollment id.
+   * @param enabled New opt-in value.
+   * @return True when the row was found and written.
+   * @since 2026
+   */
+  async updateEnrollmentAutoSignIn(id: string, enabled: boolean): Promise<boolean> {
+    const items = await this.readMetadataRecords();
+    let found = false;
+    const nextItems = items.map(item => {
+      if (item.id !== id) {
+        return item;
+      }
+      found = true;
+      return {...item, autoSignInEnabled: enabled};
+    });
+    if (!found) {
+      return false;
+    }
+    await this.persistRawMetadata(nextItems);
+    return true;
   }
 
   /**

@@ -372,6 +372,21 @@ describe('handleQrScanned — invalid QR', () => {
   });
 });
 
+describe('handleQrScanned — sign-in QR (#1892)', () => {
+  it('points to Scan to sign in and never treats the text as an invitation', async () => {
+    const {result} = renderHook();
+
+    await act(async () => {
+      result.current.handleQrScanned('EZKA1|12|57|q3JtU1b7x0V2m9aKd8s4Zw|https://auth.example.com');
+    });
+
+    expect(mockParseQrPayload).not.toHaveBeenCalled();
+    expect(alertSpy).toHaveBeenCalledWith('This is a sign-in code', expect.any(String));
+    expect(result.current.scannerVisible).toBe(false);
+    expect(result.current.hasDraft).toBe(false);
+  });
+});
+
 describe('serverHost (#1185)', () => {
   it('is undefined before a draft exists', () => {
     mockResolveEnrollmentAuthUrl.mockReturnValue('https://auth.example.com');

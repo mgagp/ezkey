@@ -18,7 +18,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {Keyboard} from 'react-native';
 import {useTranslation} from 'react-i18next';
-import {useEnrollmentById} from './useEnrollments';
+import {useEnrollmentById, useSetEnrollmentAutoSignIn} from './useEnrollments';
 import {
   INTEGRATION_SIGNING_UNAVAILABLE_TYPE,
   parseAuthApiProblemDetail,
@@ -26,10 +26,14 @@ import {
   type AuthApiUserFacingOutcome,
 } from '../services/api/authApiProblem';
 import {authAttemptsApi} from '../services/api/authAttempts';
-import {buildRespondPayload, buildRespondResultPayload} from '../services/crypto/authAttemptPayload';
+import {
+  buildAutoRespondPayload,
+  buildRespondPayload,
+  buildRespondResultPayload,
+} from '../services/crypto/authAttemptPayload';
 import {cryptoService} from '../services/crypto';
 import {requiresProtectedApproval} from '../services/security/approvalRequirement';
-import {PendingAttempt} from '../services/pendingAuth/types';
+import {canAutoAccept, PendingAttempt} from '../services/pendingAuth/types';
 import {securityPreferenceStorage} from '../services/storage/securityPreferenceStorage';
 import type {StoredEnrollment} from '../services/storage/enrollmentStorage';
 import {useEnrollmentStore} from '../state/enrollmentStore';
@@ -109,6 +113,21 @@ export type PendingAuthState = {
   roleLabel: string | undefined;
   handleRespond: (accepted: boolean) => Promise<void>;
   /**
+   * True while the automatic branch runs (#1892): the screen shows "Signing in" instead of the card.
+   * It becomes false, and the card shows, when the protected prompt is cancelled or the branch fails.
+   */
+  isAutoSigningIn: boolean;
+  /** True after an automatic approval the integration confirmed (signed APPROVED): the result screen. */
+  autoSignInCompleted: boolean;
+  /** Name shown on the result screen ("Signed in to {name} automatically"). */
+  autoSignInTarget: string | undefined;
+  /** Result-screen bound (R5): turns automatic sign-in off for this enrollment. */
+  turnOffAutoSignIn: () => Promise<void>;
+  autoSignInTurnedOff: boolean;
+  autoSignInTurnOffFailed: boolean;
+  /** Leaves the result screen. */
+  finishAutoSignIn: () => void;
+  /**
    * True after a respond decision was accepted by the Auth API for the *current*
    * {@link attempt} id (approve, deny, or non-retryable 409 state conflict).
    * Keyed to authAttemptId so Try again on a new attempt is not locked (#833 Patrick).
@@ -151,6 +170,7 @@ export function usePendingAuth(
   const {t} = useTranslation();
   const {data: enrollment, isLoading: isEnrollmentLoading} = useEnrollmentById(enrollmentId);
   const setRecentAuthResult = useEnrollmentStore(store => store.setRecentAuthResult);
+  const setEnrollmentAutoSignIn = useSetEnrollmentAutoSignIn();
 
   /** False after unmount — skip setState and a second goBack if leave raced an in-flight respond. */
   const isMountedRef = useRef(true);
@@ -159,6 +179,12 @@ export function usePendingAuth(
   const [globalError, setGlobalError] = useState<string | undefined>();
   const [globalErrorRetryable, setGlobalErrorRetryable] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
+  // Automatic branch (#1892): fallback to the card, completion (result screen), turn-off bound.
+  const [autoFallback, setAutoFallback] = useState(false);
+  const [autoSignInCompleted, setAutoSignInCompleted] = useState(false);
+  const [autoSignInTurnedOff, setAutoSignInTurnedOff] = useState(false);
+  const [autoSignInTurnOffFailed, setAutoSignInTurnOffFailed] = useState(false);
+  const autoStartedRef = useRef(false);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -272,7 +298,9 @@ export function usePendingAuth(
   const isRespondInFlight = useCallback(() => respondInFlightRef.current, []);
 
   const handleRespond = useCallback(
-    async (accepted: boolean) => {
+    async (accepted: boolean, mode: 'explicit' | 'auto' = 'explicit') => {
+      // Only an approval has an automatic form; never auto-deny (§18).
+      const automatic = mode === 'auto' && accepted;
       if (
         !enrollment ||
         !attempt ||
@@ -314,7 +342,10 @@ export function usePendingAuth(
         tracePendingAuthRespond('handleRespond_after_prefs', {
           protectedSigning: shouldProtectRespond,
         });
-        const respondPayload = buildRespondPayload(attempt.authAttemptProofToken, accepted);
+        // Rule 1/2: the automatic form is its own signed string, never the explicit one with a flag.
+        const respondPayload = automatic
+          ? buildAutoRespondPayload(attempt.authAttemptProofToken)
+          : buildRespondPayload(attempt.authAttemptProofToken, accepted);
         const proofTokenSigned = await cryptoService.signForRespond(
           enrollmentKeyId,
           respondPayload,
@@ -331,6 +362,7 @@ export function usePendingAuth(
             authAttemptProofTokenSignedByDevice: proofTokenSigned,
             // The code selected this attempt and goes with an approval; a denial sends none (#1466)
             authAttemptChallengeResponse: accepted ? attempt.challengeCode : undefined,
+            ...(automatic ? {authAttemptAutoAccepted: true as const} : {}),
           },
           enrollment.installation?.authUrl,
         );
@@ -397,10 +429,30 @@ export function usePendingAuth(
           status,
           title,
           completedAt: new Date().toISOString(),
+          ...(automatic && status === 'approved' ? {automatic: true} : {}),
         });
+        if (automatic && status === 'approved') {
+          // R5 bound: every automatic sign-in is shown at once, with the button to turn it off.
+          tracePendingAuthRespond('handleRespond_auto_signed_in', {authAttemptId: response.authAttemptId});
+          if (isMountedRef.current) {
+            setAutoSignInCompleted(true);
+          }
+          return;
+        }
         tracePendingAuthRespond('handleRespond_navigate_back', {recentAuthStatus: status});
         handleReturnToEnrollmentDetail();
       } catch (error) {
+        if (automatic) {
+          // Whatever happened, the automatic branch is over: the card (or the error) takes over.
+          setAutoFallback(true);
+          const nativeCode =
+            typeof error === 'object' && error != null && 'code' in error ? error.code : undefined;
+          if (nativeCode === 'EZK_AUTH_CANCELLED' && !respondHttpStarted) {
+            // Rule 6: cancelling the protected prompt shows the card, with nothing sent.
+            tracePendingAuthRespond('handleRespond_auto_prompt_cancelled', {});
+            return;
+          }
+        }
         const errorOutcome = extractErrorOutcome(error);
         const signingUnavailable = isIntegrationSigningUnavailable(error);
         tracePendingAuthRespond('handleRespond_catch', {
@@ -466,6 +518,46 @@ export function usePendingAuth(
   );
 
   // -------------------------------------------------------------------------
+  // Automatic branch (#1892)
+  // -------------------------------------------------------------------------
+
+  // Phone-side conditions: signed eligible=true on a scanned pull, the person's opt-in, and never an
+  // administrator enrollment. The server already refused eligibility for the system integration (L4).
+  const wantsAuto =
+    attempt != null && enrollment != null && !autoFallback && canAutoAccept(attempt, enrollment);
+
+  useEffect(() => {
+    if (!wantsAuto || autoStartedRef.current) {
+      return;
+    }
+    autoStartedRef.current = true;
+    tracePendingAuthRespond('handleRespond_auto_start', {});
+    handleRespond(true, 'auto');
+  }, [handleRespond, wantsAuto]);
+
+  const turnOffAutoSignIn = useCallback(async () => {
+    if (!enrollment) {
+      return;
+    }
+    setAutoSignInTurnOffFailed(false);
+    try {
+      await setEnrollmentAutoSignIn.mutateAsync({id: enrollment.id, enabled: false});
+      if (isMountedRef.current) {
+        setAutoSignInTurnedOff(true);
+      }
+    } catch (error) {
+      console.warn('[PendingAuth] Failed to turn off automatic sign-in:', error);
+      if (isMountedRef.current) {
+        setAutoSignInTurnOffFailed(true);
+      }
+    }
+  }, [enrollment, setEnrollmentAutoSignIn]);
+
+  const finishAutoSignIn = useCallback(() => {
+    handleReturnToEnrollmentDetail();
+  }, [handleReturnToEnrollmentDetail]);
+
+  // -------------------------------------------------------------------------
   // Derived state
   // -------------------------------------------------------------------------
 
@@ -500,6 +592,13 @@ export function usePendingAuth(
     secondaryTitle,
     roleLabel,
     handleRespond,
+    isAutoSigningIn: wantsAuto && !autoSignInCompleted,
+    autoSignInCompleted,
+    autoSignInTarget: enrollment?.integrationName ?? attempt?.integrationName,
+    turnOffAutoSignIn,
+    autoSignInTurnedOff,
+    autoSignInTurnOffFailed,
+    finishAutoSignIn,
     hasSubmittedServerDecision,
     isRespondInFlight,
     dismissRetryableErrorKeepAttempt,

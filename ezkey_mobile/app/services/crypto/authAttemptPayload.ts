@@ -42,6 +42,39 @@ export function buildRespondPayload(proofToken: string, accepted: boolean): stri
 }
 
 /**
+ * Builds the payload the device signs for a scanned Pending request (#1892).
+ * Format: deviceProofToken|code|selector (selector: the 22 characters from the QR, never decoded).
+ */
+export function buildScannedPendingRequestPayload(
+  deviceProofToken: string,
+  code: number,
+  selector: string,
+): string {
+  return `${deviceProofToken}${SEP}${code}${SEP}${selector}`;
+}
+
+/**
+ * Builds the payload the integration signed for the answer to a scanned Pending request (#1892).
+ * Format: proofToken|authAttemptId|code|eligible (eligible: literal true or false).
+ */
+export function buildScannedPendingPayload(
+  proofToken: string,
+  authAttemptId: number | string,
+  code: number,
+  eligible: boolean,
+): string {
+  return `${proofToken}${SEP}${authAttemptId}${SEP}${code}${SEP}${eligible ? TRUE : FALSE}`;
+}
+
+/**
+ * Builds the payload the device signs for an automatic approval (#1892).
+ * Format: proofToken|true|auto. Only an approval has an automatic form.
+ */
+export function buildAutoRespondPayload(proofToken: string): string {
+  return `${proofToken}${SEP}${TRUE}${SEP}auto`;
+}
+
+/**
  * Builds the payload the integration signs for the Respond HTTP response body.
  * Format: proofToken|authAttemptId|result|message (NFC on message; null proof token and id use "").
  */

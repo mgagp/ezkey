@@ -15,7 +15,10 @@ import {
   useDeleteEnrollment,
   useEnrollments,
   useMarkEnrollmentPendingChecked,
+  useSetEnrollmentAutoSignIn,
 } from '../app/hooks/useEnrollments';
+import {EnrollmentScannerModal} from '../app/components/EnrollmentScannerModal';
+import {cryptoService} from '../app/services/crypto';
 import {claimPendingAttempt} from '../app/services/pendingAuth/claimPendingAttempt';
 import {useEnrollmentStore} from '../app/state/enrollmentStore';
 import {getByRole} from '../test-utils/a11yQueries';
@@ -24,6 +27,7 @@ jest.mock('../app/hooks/useEnrollments', () => ({
   useEnrollments: jest.fn(),
   useDeleteEnrollment: jest.fn(),
   useMarkEnrollmentPendingChecked: jest.fn(),
+  useSetEnrollmentAutoSignIn: jest.fn(() => ({mutateAsync: jest.fn(), isPending: false})),
 }));
 
 jest.mock('../app/services/pendingAuth/claimPendingAttempt', () => ({
@@ -34,6 +38,7 @@ const mockUseEnrollments = jest.mocked(useEnrollments);
 const mockUseDeleteEnrollment = jest.mocked(useDeleteEnrollment);
 const mockUseMarkEnrollmentPendingChecked = jest.mocked(useMarkEnrollmentPendingChecked);
 const mockClaimPendingAttempt = jest.mocked(claimPendingAttempt);
+const mockUseSetEnrollmentAutoSignIn = jest.mocked(useSetEnrollmentAutoSignIn);
 
 const enrollmentId = 'iaaaaaaaaaaaaaaaa_e1';
 
@@ -69,6 +74,7 @@ const pendingAttempt = {
 function renderDetail() {
   const navigation = {
     navigate: jest.fn(),
+    push: jest.fn(),
     setOptions: jest.fn(),
     popToTop: jest.fn(),
   };
@@ -470,6 +476,134 @@ describe('EnrollmentDetailScreen', () => {
 
       expect(byTestId(tree, 'ezkey.e2e.enrollmentDetail.noLongerActive').length).toBe(0);
       expect(byTestId(tree, 'ezkey.e2e.enrollmentDetail.removeNoLongerActive').length).toBe(0);
+    });
+  });
+
+  describe('QR sign-in (#1892)', () => {
+    const SELECTOR = 'q3JtU1b7x0V2m9aKd8s4Zw';
+    const byIdIn = (tree: renderer.ReactTestRenderer) => (id: string) =>
+      tree.root.find(node => node.props.testID === id);
+    const setAutoSignIn = jest.fn().mockResolvedValue(undefined);
+
+    beforeEach(() => {
+      mockUseSetEnrollmentAutoSignIn.mockReturnValue({mutateAsync: setAutoSignIn} as never);
+      jest.spyOn(cryptoService, 'canUseProtectedSigning').mockResolvedValue(true);
+      jest.spyOn(cryptoService, 'authenticateSecurityPreferenceDowngrade').mockResolvedValue(true);
+    });
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('turning automatic sign-in on asks for local authentication first', async () => {
+      const {navigation, route} = renderDetail();
+      const tree = await renderScreen(navigation, route);
+      const toggle = byIdIn(tree)('ezkey.e2e.enrollmentDetail.autoSignInSwitch');
+      expect(toggle.props.value).toBe(false);
+
+      await renderer.act(async () => {
+        await toggle.props.onValueChange(true);
+      });
+
+      expect(cryptoService.authenticateSecurityPreferenceDowngrade).toHaveBeenCalledTimes(1);
+      expect(setAutoSignIn).toHaveBeenCalledWith({id: enrollmentId, enabled: true});
+    });
+
+    it('a cancelled confirmation leaves it off', async () => {
+      jest
+        .spyOn(cryptoService, 'authenticateSecurityPreferenceDowngrade')
+        .mockRejectedValue({code: 'EZK_AUTH_CANCELLED'});
+      const {navigation, route} = renderDetail();
+      const tree = await renderScreen(navigation, route);
+
+      await renderer.act(async () => {
+        await byIdIn(tree)('ezkey.e2e.enrollmentDetail.autoSignInSwitch').props.onValueChange(true);
+      });
+
+      expect(setAutoSignIn).not.toHaveBeenCalled();
+      expect(JSON.stringify(tree.toJSON())).toContain('Confirmation was canceled');
+    });
+
+    it('turning it off asks nothing', async () => {
+      mockUseEnrollments.mockReturnValue({
+        data: {
+          enrollments: [{...healthyEnrollment, autoSignInEnabled: true}],
+          broken: [],
+          collectionError: false,
+        },
+        isLoading: false,
+        refetch: jest.fn(),
+      } as never);
+      const {navigation, route} = renderDetail();
+      const tree = await renderScreen(navigation, route);
+
+      await renderer.act(async () => {
+        await byIdIn(tree)('ezkey.e2e.enrollmentDetail.autoSignInSwitch').props.onValueChange(false);
+      });
+
+      expect(cryptoService.authenticateSecurityPreferenceDowngrade).not.toHaveBeenCalled();
+      expect(setAutoSignIn).toHaveBeenCalledWith({id: enrollmentId, enabled: false});
+    });
+
+    it('L4: no automatic sign-in setting on an administrator enrollment', async () => {
+      mockUseEnrollments.mockReturnValue({
+        data: {
+          enrollments: [{...healthyEnrollment, isSystemIntegration: true, adminType: 'TENANT_ADMIN'}],
+          broken: [],
+          collectionError: false,
+        },
+        isLoading: false,
+        refetch: jest.fn(),
+      } as never);
+      const {navigation, route} = renderDetail();
+      const tree = await renderScreen(navigation, route);
+
+      expect(
+        tree.root.findAll(node => node.props.testID === 'ezkey.e2e.enrollmentDetail.autoSignIn'),
+      ).toHaveLength(0);
+    });
+
+    it('"Scan the QR instead" pulls with the selector and opens the pending screen', async () => {
+      mockClaimPendingAttempt.mockResolvedValue({kind: 'attempt', attempt: pendingAttempt});
+      const {navigation, route} = renderDetail();
+      const tree = await renderScreen(navigation, route);
+      const byId = byIdIn(tree);
+
+      await renderer.act(async () => {
+        byId('ezkey.e2e.enrollmentDetail.checkPending').props.onPress();
+      });
+      await renderer.act(async () => {
+        await byId('ezkey.e2e.enrollmentDetail.scanInstead').props.onPress();
+      });
+      const scanner = tree.root.findByType(EnrollmentScannerModal);
+      expect(scanner.props.visible).toBe(true);
+
+      await renderer.act(async () => {
+        scanner.props.onScanned(`EZKA1|1|57|${SELECTOR}|https://auth.acme.example`);
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+
+      expect(mockClaimPendingAttempt).toHaveBeenCalledWith(
+        expect.objectContaining({id: enrollmentId}),
+        57,
+        expect.objectContaining({selector: SELECTOR}),
+      );
+      expect(navigation.push).toHaveBeenCalledWith('PendingAuth', {
+        enrollmentId,
+        initialAttempt: pendingAttempt,
+      });
+    });
+
+    it('a QR for an integration this phone is not enrolled with makes no call', async () => {
+      const {navigation, route} = renderDetail();
+      const tree = await renderScreen(navigation, route);
+      const scanner = tree.root.findByType(EnrollmentScannerModal);
+
+      await renderer.act(async () => {
+        scanner.props.onScanned(`EZKA1|99|57|${SELECTOR}|https://auth.acme.example`);
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+
+      expect(mockClaimPendingAttempt).not.toHaveBeenCalled();
+      expect(JSON.stringify(tree.toJSON())).toContain('No enrollment on this phone for this sign-in.');
     });
   });
 });

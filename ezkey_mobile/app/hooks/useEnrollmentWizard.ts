@@ -27,6 +27,7 @@ import {DEFAULT_ENROLLMENT_APPROVAL_POLICY} from '../services/security/approvalR
 import {StoredEnrollment} from '../services/storage/enrollmentStorage';
 import {env} from '../config/env';
 import {readIsDebugBuild} from '../config/buildFlavor';
+import {isSignInQrText} from '../utils/signInQr';
 import {DEVICE_KEY_ALGORITHM} from '../utils/deviceKeyAlgorithm';
 import {integrationKeyAlgorithmBindError} from '../utils/integrationKeyAlgorithm';
 import {
@@ -539,6 +540,13 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
 
   const ingestSeedPayload = useCallback(
     (value: string, source: EnrollmentSeedSource) => {
+      // Scanner dispatch (#1892): a sign-in QR is not an invitation. Point to its entry and stop
+      // here, before any seed logging (the sign-in text is never logged).
+      if (isSignInQrText(value)) {
+        setScannerVisible(false);
+        Alert.alert(t('enrollmentWizard.signInQrTitle'), t('enrollmentWizard.signInQrBody'));
+        return;
+      }
       const normalizedValue = normalizeSeedPayload(value);
       try {
         const parsed = parseQrPayload(normalizedValue);

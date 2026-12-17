@@ -32,16 +32,17 @@ flowchart TD
 
 The main operational path is intentionally narrow: Home lists enrollments, Enrollment Detail confirms identity and
 server context and takes the code the person reads on the initiating screen, and Pending Authentication owns
-approve/deny. The app does not pull from Home directly.
+approve/deny. Home pulls only through **Scan to sign in** (#1892): the person's scan of the QR on the
+integrating screen, which selects the exact attempt; there is no other pull from Home.
 
 ## Screen Inventory
 
 | Screen | Purpose | Primary actions | Main dependencies | In primary flow? |
 | --- | --- | --- | --- | --- |
-| Home | List locally stored enrollments grouped by installation and tenant; top-of-home release banner | Open enrollment, start enrollment wizard, open What's new | `useEnrollments`, `useRefreshInstallationMetadata`, tenant grouping utilities | Yes |
+| Home | List locally stored enrollments grouped by installation and tenant; top-of-home release banner | Open enrollment, Scan to sign in (#1892), start enrollment wizard, open What's new | `useEnrollments`, `useRefreshInstallationMetadata`, tenant grouping utilities | Yes |
 | Enrollment Wizard | Bind and verify a new enrollment from QR payload | Scan QR, bind, enter challenge, complete enrollment | `enrollmentsApi`, `instanceInfoApi`, `cryptoService`, save mutation | Yes |
-| Enrollment Detail | Show selected enrollment identity, own auth polling entry, and surface the latest local response summary | Check pending | `useEnrollments`, navigation store, volatile recent-auth summary state | Yes |
-| Pending Authentication | Poll for pending auth, verify context, approve or deny | Check again, approve, deny | `authAttemptsApi`, `cryptoService`, payload builders | Yes |
+| Enrollment Detail | Show selected enrollment identity, own auth polling entry, and surface the latest local response summary | Check pending (type the code, or Scan the QR instead, #1892); Automatic sign-in from known browsers (per enrollment, hidden on admin MFA) | `useEnrollments`, `useScanSignIn`, navigation store, volatile recent-auth summary state | Yes |
+| Pending Authentication | Show the verified request; approve or deny; automatic branch and its result screen (#1892) | Approve, deny; on the result screen Turn off automatic sign-in, Done | `authAttemptsApi`, `cryptoService`, payload builders | Yes |
 | Settings | Secondary navigation hub | Open What's new, About, Language, Appearance, Security, Danger Zone, or Licenses | Navigation only | No |
 | Appearance | Choose Light, Dark, or System default theme (#1156) | Pick a theme; applies immediately, no restart | `appearanceStorage`, `app/services/appearance`, `EzkeyAppearanceModule` (Android per-app night mode; iOS `UserDefaults` applied by `SceneDelegate`, #1188) | No |
 | What's new | Current experimental-release notes (bundled copy) | Open ezkey.org | i18n `releaseNotes.*` | No |

@@ -20,7 +20,7 @@ React Native companion app for Ezkey MFA. Core flows only: enroll, list enrollme
 ## Directives
 
 - Keep the app simple. Avoid feature creep, decorative UI, and extra screens.
-- Production IA: Home list + primary add + Settings hub (What's new, About, Language, Danger Zone,
+- Production IA: Home list + Scan to sign in (#1892) + primary add + Settings hub (What's new, About, Language, Danger Zone,
   Licenses). Release announcements are a top-of-home card plus Settings → What's new — not a
   floating bottom-left badge. About stays static identity (version, site, support).
   Do not reintroduce a Diagnostics screen in production chrome. Delete-one and clear-all live only
