@@ -18,6 +18,7 @@ class MemoryStore {
   async find(h, u) { if (this.failing) throw new Error('db down'); return this.rows.get(this.key(h, u)) ?? null; }
   async insert(h, u, now) { if (!this.rows.has(this.key(h, u))) this.rows.set(this.key(h, u), { createdAt: now, lastUsedAt: now }); }
   async touch(h, u, now) { const r = this.rows.get(this.key(h, u)); if (r) r.lastUsedAt = now; }
+  async hasHash(h) { for (const k of this.rows.keys()) if (k.startsWith(h + '|')) return true; return false; }
   async remove(h, u) { this.rows.delete(this.key(h, u)); }
   async removeByHash(h) { for (const k of [...this.rows.keys()]) if (k.startsWith(h + '|')) this.rows.delete(k); }
   async removeAllForUsername(u) { for (const k of [...this.rows.keys()]) if (k.endsWith('|' + u)) this.rows.delete(k); }
@@ -152,4 +153,13 @@ test('forgetBrowser clears this browser; forgetAllBrowsers clears every browser 
   await forgetAllBrowsers('alice', store);
   assert.equal(store.rows.size, 0);
   assert.equal(await readKnownBrowser(reqWith(cookieValue(b)), 'alice', store, { now: () => T0 }), false);
+});
+
+test('a cookie value the store has never seen is not adopted', async () => {
+  const store = new MemoryStore();
+  const planted = 'P'.repeat(43);
+  const res = fakeRes();
+  await rememberBrowser(reqWith(planted), res, 'alice', store, { now: () => T0 });
+  assert.notEqual(cookieValue(res), planted);
+  assert.equal(await readKnownBrowser(reqWith(planted), 'alice', store, { now: () => T0 }), false);
 });

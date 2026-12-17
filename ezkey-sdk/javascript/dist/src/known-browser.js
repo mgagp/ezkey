@@ -57,12 +57,16 @@ async function readKnownBrowser(req, username, store, options = {}) {
  * sign-in (it should not).
  */
 async function rememberBrowser(req, res, username, store, options = {}) {
-    var _a, _b;
+    var _a;
     if (options.secure === false || !username)
         return;
     const now = ((_a = options.now) !== null && _a !== void 0 ? _a : Date.now)();
     // One cookie value per browser, shared by every username it signs in (one row per pair).
-    const value = (_b = readCookieValue(req)) !== null && _b !== void 0 ? _b : randomValue();
+    // A presented value is reused only when the store already knows it: a value chosen by a client
+    // (planted in another browser) is never adopted.
+    const presented = readCookieValue(req);
+    const reuse = presented != null && (await store.hasHash(await sha256Hex(presented)));
+    const value = reuse ? presented : randomValue();
     const hash = await sha256Hex(value);
     let createdAt = now;
     const record = await store.find(hash, username);

@@ -51,9 +51,10 @@ administrators). The helpers keep that signal in a `__Host-` cookie (`HttpOnly`,
 ```ts
 import { readKnownBrowser, rememberBrowser, forgetAllBrowsers } from 'ezkey-javascript-sdk';
 
-// At create: the application's own (normalized) username.
+// At create: `username` is the application's own (normalized) username; the Ezkey user identifier
+// is whatever your user table maps it to.
 const knownBrowser = await readKnownBrowser(req, username, store);
-const attempt = await ezkey.createAuthAttemptByUserIdentifier(username, { knownBrowser });
+const attempt = await ezkey.createAuthAttemptByUserIdentifier(ezkeyUserIdentifier, { knownBrowser });
 
 // When the attempt ended ACCEPTED and this browser receives its session (one `req`/`res` pair).
 await rememberBrowser(req, res, username, store);

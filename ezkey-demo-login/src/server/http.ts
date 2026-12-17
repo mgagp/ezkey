@@ -12,6 +12,8 @@ import { LoginError, type LoginFlow } from './login-flow.ts';
 import { log } from './log.ts';
 
 const SESSION_COOKIE = 'demo_login_session';
+/** Ties a pending login to the browser that started it (only with HTTPS, like the known-browser cookie). */
+const FLOW_COOKIE = '__Host-demo_login_flow';
 const MAX_BODY_BYTES = 4096;
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -180,8 +182,13 @@ export function createHandler(config: DemoLoginConfig, db: DemoLoginDb, flow: Lo
         return;
       }
       const body = await readJson(req);
-      const started = await flow.start(body.username, (name) => readKnownBrowser(req, name, browsers, browserOptions));
-      send(res, 200, started);
+      const nonce = config.cookieSecure ? randomBytes(24).toString('base64url') : null;
+      const started = await flow.start(
+        body.username,
+        (name) => readKnownBrowser(req, name, browsers, browserOptions),
+        nonce ? hashToken(nonce) : null,
+      );
+      send(res, 200, started, nonce ? { 'Set-Cookie': `${FLOW_COOKIE}=${nonce}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=600` } : {});
       return;
     }
 
@@ -193,7 +200,10 @@ export function createHandler(config: DemoLoginConfig, db: DemoLoginDb, flow: Lo
         const expiresAt = new Date(Date.now() + config.sessionHours * 3600_000);
         db.createSession(hashToken(token), outcome.user.id, expiresAt);
         db.recordLogin(outcome.user.id);
+        const flowNonce = readCookie(req, FLOW_COOKIE);
+        const sameBrowser = outcome.bindingHash != null && flowNonce != null && hashToken(flowNonce) === outcome.bindingHash;
         try {
+          if (!sameBrowser) throw new Error('login not started by this browser');
           // This browser just won a session by approval: it becomes known for this user (bounded by the SDK).
           await rememberBrowser(req, res, outcome.user.username, browsers, browserOptions);
         } catch (err) {
@@ -234,8 +244,10 @@ export function createHandler(config: DemoLoginConfig, db: DemoLoginDb, flow: Lo
         return;
       }
       await forgetAllBrowsers(current.user.username, browsers);
+      // Browsers forgotten is not enough if a session is already open: end the others too.
+      const ended = db.deleteSessionsForUser(current.user.id, current.tokenHash);
       await forgetBrowser(req, res, browsers);
-      log.info('known_browsers_forgotten', { user: current.user.username });
+      log.info('known_browsers_forgotten', { user: current.user.username, otherSessionsEnded: ended });
       send(res, 200, { state: 'forgotten' });
       return;
     }

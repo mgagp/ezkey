@@ -42,7 +42,7 @@ export interface LoginStarted {
 
 export type LoginOutcome =
   | { state: 'pending'; read: boolean }
-  | { state: 'approved'; user: User }
+  | { state: 'approved'; user: User; bindingHash: string | null }
   | { state: 'refused' }
   | { state: 'invalid' }
   | { state: 'expired' };
@@ -52,6 +52,8 @@ interface PendingLogin {
   username: string;
   authAttemptId: number;
   expiresAtMs: number;
+  /** SHA-256 of the cookie nonce of the browser that started the login (null without HTTPS). */
+  bindingHash: string | null;
 }
 
 /** Subset of the SDK client the flow uses (lets tests supply a fake). */
@@ -84,7 +86,9 @@ export class LoginFlow {
    * @param isKnownBrowser asked with the application's canonical username once the user is found;
    *   any error or `false` means the explicit path (fail-open for the signal).
    */
-  async start(rawUsername: unknown, isKnownBrowser?: (username: string) => Promise<boolean>): Promise<LoginStarted> {
+  async start(rawUsername: unknown, isKnownBrowser?: (username: string) => Promise<boolean>,
+    bindingHash: string | null = null,
+  ): Promise<LoginStarted> {
     const username = typeof rawUsername === 'string' ? rawUsername.trim() : '';
     if (!username || username.length > USERNAME_MAX) throw new LoginError('invalid-request', 400);
 
@@ -134,6 +138,7 @@ export class LoginFlow {
       username: user.username,
       authAttemptId: created.authAttemptId,
       expiresAtMs,
+      bindingHash,
     });
     log.info('login_started', { user: user.username, authAttemptId: created.authAttemptId });
     return {
@@ -170,7 +175,7 @@ export class LoginFlow {
           throw new LoginError('account-unavailable', 403);
         }
         log.info('login_approved', { user: user.username, authAttemptId: login.authAttemptId });
-        return { state: 'approved', user };
+        return { state: 'approved', user, bindingHash: login.bindingHash };
       }
       case 'REJECTED':
         this.pending.delete(loginId);

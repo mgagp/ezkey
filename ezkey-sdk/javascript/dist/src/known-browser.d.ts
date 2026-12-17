@@ -19,6 +19,8 @@ export interface KnownBrowserStore {
     insert(hash: string, username: string, now: number): Promise<void>;
     /** Sets `lastUsedAt` of the row. */
     touch(hash: string, username: string, now: number): Promise<void>;
+    /** Whether any row (any username) exists for this browser hash. */
+    hasHash(hash: string): Promise<boolean>;
     /** Deletes the row of this username for this browser. */
     remove(hash: string, username: string): Promise<void>;
     /** Deletes every row of this browser, whatever the username. */

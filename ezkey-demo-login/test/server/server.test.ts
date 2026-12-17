@@ -289,7 +289,10 @@ async function postTo(url: string, path: string, body: unknown = {}, headers: Re
 async function approve(url: string, headers: Record<string, string> = {}) {
   const start = await postTo(url, '/api/login', { username: 'alice' }, headers);
   ezkey.waitResults.push({ status: 'ACCEPTED', completed: true, timeoutReached: false });
-  return { start, done: await postTo(url, `/api/login/${start.body.loginId}/wait`, {}, headers) };
+  // The browser that started the login carries the flow cookie it was given.
+  const flow = start.cookies.find((c) => c.startsWith('__Host-demo_login_flow='))?.split(';')[0];
+  const waitHeaders = { ...headers, cookie: [headers.cookie, flow].filter(Boolean).join('; ') };
+  return { start, done: await postTo(url, `/api/login/${start.body.loginId}/wait`, {}, waitHeaders) };
 }
 
 test('the QR comes back as an image next to the code; the code stays', async () => {
@@ -347,6 +350,25 @@ test('a refused or expired sign-in never makes the browser known', async () => {
   });
 });
 
+test('a browser that did not start the login (stolen loginId) gets the session but never becomes known', async () => {
+  await withSecureServer(async (url) => {
+    const start = await postTo(url, '/api/login', { username: 'alice' });
+    ezkey.waitResults.push({ status: 'ACCEPTED', completed: true, timeoutReached: false });
+    const done = await postTo(url, `/api/login/${start.body.loginId}/wait`); // no flow cookie
+    assert.equal(done.body.state, 'approved');
+    assert.equal(done.cookies.some((c) => c.startsWith(KNOWN)), false);
+  });
+});
+
+test('a planted cookie value is not adopted as the known-browser value', async () => {
+  await withSecureServer(async (url) => {
+    const planted = `${KNOWN}=${'P'.repeat(43)}`;
+    const { done } = await approve(url, { cookie: planted });
+    const set = done.cookies.find((c) => c.startsWith(KNOWN))!;
+    assert.equal(set.includes('P'.repeat(43)), false);
+  });
+});
+
 test('"Forget all browsers" needs a session, empties the store and clears the cookie', async () => {
   await withSecureServer(async (url) => {
     assert.equal((await postTo(url, '/api/browsers/forget-all')).status, 401);
@@ -360,6 +382,10 @@ test('"Forget all browsers" needs a session, empties the store and clears the co
 
     const out = await postTo(url, '/api/browsers/forget-all', {}, { cookie: `${session}; ${known}` });
     assert.equal(out.body.state, 'forgotten');
+    // The attacker's session (second approval) is ended too; the caller's own session stays.
+    const otherSession = second.done.cookies.find((c) => c.startsWith('demo_login_session='))!.split(';')[0];
+    assert.equal((await fetch(url + '/api/me', { headers: { cookie: otherSession } })).status, 401);
+    assert.equal((await fetch(url + '/api/me', { headers: { cookie: session } })).status, 200);
     assert.ok(out.cookies.some((c) => c.startsWith(KNOWN) && c.includes('Max-Age=0')));
 
     for (const cookie of [known, other]) {

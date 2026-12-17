@@ -136,6 +136,13 @@ export class DemoLoginDb {
     this.db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash);
   }
 
+  /** Ends every session of the user except the one with `keepTokenHash` (when given). */
+  deleteSessionsForUser(userId: number, keepTokenHash?: string): number {
+    return Number(
+      this.db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?').run(userId, keepTokenHash ?? '').changes,
+    );
+  }
+
   deleteExpiredSessions(): number {
     return Number(this.db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(new Date().toISOString()).changes);
   }
@@ -147,6 +154,10 @@ export class DemoLoginDb {
       .prepare('SELECT created_at, last_used_at FROM known_browsers WHERE browser_hash = ? AND username = ?')
       .get(hash, username) as { created_at: number; last_used_at: number } | undefined;
     return row ? { createdAt: row.created_at, lastUsedAt: row.last_used_at } : null;
+  }
+
+  hasKnownBrowserHash(hash: string): boolean {
+    return this.db.prepare('SELECT 1 FROM known_browsers WHERE browser_hash = ? LIMIT 1').get(hash) != null;
   }
 
   insertKnownBrowser(hash: string, username: string, now: number): void {
