@@ -85,6 +85,8 @@ Never ask bare “No-Go.” Never invent `I-*` / `TB-*` per finding.
   (interactive session, not the canonical different-family cloud setup)
 - [`2026-12-03-pr1657-code-selects-the-attempt.md`](2026-12-03-pr1657-code-selects-the-attempt.md) —
   CR5 (Grok reviewing Claude; GO with amendments, 5/5)
+- [`2026-12-17-pr1893-qr-sign-in-fluid-path.md`](2026-12-17-pr1893-qr-sign-in-fluid-path.md) —
+  CR6 (Grok 4.7 reviewing Claude; GO with amendments, 4/4)
 
 ## How to invoke (operator cheat sheet)
 

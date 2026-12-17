@@ -7,7 +7,7 @@
 - **Priority:** see [#1892](https://github.com/mgagp/ezkey/issues/1892) (P1, milestone v0.3.0, Marc,
   2026-12-17; first set at `P2` by the agent)
 - **Created at:** `2026-12-16`
-- **Updated at:** `2026-12-17`
+- **Updated at:** `2026-12-17` (critical review folded)
 - **Last reviewed at:** `2026-12-16`
 - **Component tags:** `auth-api`, `integration-api`, `core`, `mobile`, `sdk` (TypeScript),
   `demo-login`, `admin-ui`, `docs`, `security`
@@ -67,13 +67,14 @@ The device key proves which phone approved; it does not prove which screen the p
 at. Only origin binding (WebAuthn) or a proximity proof closes that gap, and Ezkey has neither.
 
 What the attacker gains is **one session**, bounded by its lifetime and revocable: not the factor,
-not a later sign-in, nothing on other integrations. The same relay works today with the typed code;
+nothing on other integrations. A later sign-in needs a new lure, which R5 makes easier (see below). The same relay works today with the typed code;
 this is the "real-time proxy" residual already named by ADR-0021.
 
 **Why the fluid path does not widen it.** A browser sends a cookie only to the site that set it. In
 QRLjacking the attempt is created by the attacker's browser, which does not hold the victim's
-"known browser" cookie. A relayed QR therefore always lands on the explicit path (Approve and Deny),
-never on auto-accept. That argument rests on the cookie properties fixed in § Delegated decisions
+"known browser" cookie. A relayed QR therefore lands on the explicit path (Approve and Deny), never
+on auto-accept, as long as the attacker's browser has never received an `APPROVED` session for that
+username. A browser that has is covered by R5 below. That argument rests on the cookie properties fixed in § Delegated decisions
 (host-only, `Secure`, `SameSite`, bound to the username). The pattern is borrowed from the mobile pinning design
 ([`mobile-certificate-pinning-design-pack.md`](../../mobile-certificate-pinning-design-pack.md)):
 remember what was observed at first contact, require it afterwards, and on a mismatch fall back to
