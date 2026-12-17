@@ -1554,6 +1554,35 @@ slots), and a request without the code is a validation `400`. `REPLACE` still ru
 replaced victim's pull answers `204`, so the phone never serves the attacker's attempt. Phase 5 is
 the create side only. Variations weighed: [`TB-2026-12-02-code-selected-pull-and-coexistence`](backlog/TB-2026-12-02-code-selected-pull-and-coexistence.md) § Variations considered.
 
+### Amendment 2026-12-17 (QR as a second carrier of the selection; proposed)
+
+**Status:** proposed in #1892, waiting for the critical review and Marc's decision. Design and
+frozen strings: [`TB-2026-12-17-qr-sign-in-fluid-path`](backlog/TB-2026-12-17-qr-sign-in-fluid-path.md);
+frame: [`I-2026-12-16-qr-sign-in-fluid-path`](backlog/ideas/I-2026-12-16-qr-sign-in-fluid-path.md).
+
+The selector model stays; this is an amendment, not a new ADR.
+
+1. **The QR is a second way to carry the selection,** for fluidity. The integrating screen shows the
+   code and a QR holding the code plus a 128-bit attempt selector. The person scans instead of typing;
+   the device signs `<deviceProofToken>|<code>|<selector>`, and the server selects the live attempt
+   that holds both. The typed code stays available on every QR screen and its strings do not change.
+2. **The rejected alternative below still stands:** the QR is not a binding of the screen to the
+   phone, and it is not offered as hardening. It does not stop real-time proxy phishing (R1 of the
+   idea). On the scan path it removes two residuals of this ADR (a typo onto a live attacker code,
+   the same code drawn again after expiry), because it selects one exact attempt.
+3. **Signed eligibility for auto-accept.** A scanned pull gets the pending string
+   `<proofToken>|<authAttemptId>|<code>|<eligible>`. The server signs `true` only for a scanned
+   match, an attempt the integration created as coming from a known browser, an integration whose
+   Tenant Admin enabled auto-accept, and never for the system integration or an administrator's
+   enrollment. The person's own opt-in is checked on the phone. Any doubt is `false`, which means the
+   explicit card (§17, fail-closed).
+4. **Interaction invariant kept** (§5 above): the person who initiates is the person who approves.
+   Auto-accept removes the Approve tap only when the browser that started the sign-in is one the
+   integration already knows for that username; the scan is the person's gesture.
+5. **Additive:** a released app that never scans keeps working; no flip.
+6. **Claim:** only "the fluid path adds no phishing exposure compared with the typed code" (lock L5),
+   with the residual of the brief's D1 named.
+
 ### Alternatives Considered
 
 - **Mandatory code, replacement kept.** Rejected as the end state: 1 in 90 per sign-in, and
