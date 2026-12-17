@@ -220,9 +220,10 @@ public class AuthAttemptRespondService {
     refundFailIpAfterOwnership(clientContext);
     consumeOwnershipRateLimit(authAttempt.getAuthAttemptId());
     ensureNotExpired(authAttempt);
-    if (isAutoRequest(request) && !authAttempt.isAuthAttemptAutoAcceptOffered()) {
-      // The device signed the automatic form for an attempt the server never offered it for: a
-      // client bug or a tampered client (#1892). Fail closed, no approval.
+    if (isAutoRequest(request) && !autoAcceptStillOffered(authAttempt, enrollment)) {
+      // The device signed the automatic form for an attempt the server never offered it for, or
+      // the switch was turned off since the scan: a client bug, a tampered client, or the kill
+      // switch (#1892). Fail closed, no approval.
       logger.warn(
           "Auto-accept refused: not offered on auth attempt {}", authAttempt.getAuthAttemptId());
       return () -> refuseAutoAccept(request, authAttempt);
@@ -283,6 +284,23 @@ public class AuthAttemptRespondService {
         inTransaction(() -> buildFailedResponse(request, authAttempt));
     response.setAutoAcceptRefused(true);
     return response;
+  }
+
+  /**
+   * Tells whether the automatic form can still be accepted: the pull offered it, and the
+   * integration's switch is on now and it is not the system integration, so turning the switch off
+   * is immediate (#1892).
+   *
+   * @param authAttempt the attempt under respond
+   * @param enrollment the enrollment of the attempt
+   * @return {@code true} only when all three hold
+   */
+  private boolean autoAcceptStillOffered(AuthAttempt authAttempt, Enrollment enrollment) {
+    return authAttempt.isAuthAttemptAutoAcceptOffered()
+        && integrationRepository
+            .findById(enrollment.getIntegrationId())
+            .map(i -> i.isAutoAcceptEnabled() && !Boolean.TRUE.equals(i.getIsSystemIntegration()))
+            .orElse(false);
   }
 
   /**

@@ -112,6 +112,8 @@ public record AuthAttemptRespondRequestDto(
             example = "true",
             nullable = true,
             requiredMode = RequiredMode.NOT_REQUIRED)
+        @tools.jackson.databind.annotation.JsonDeserialize(
+            using = org.ezkey.authattempt.dto.jackson.StrictBooleanDeserializer.class)
         Boolean authAttemptAutoAccepted) {
 
   /**

@@ -529,7 +529,7 @@ public class IntegrationController {
 
     // Validate tenant access for TenantAdmin
     if (currentAdmin.getAdminType() == EzkeyAdmin.AdminType.TENANT_ADMIN) {
-      if (!integration.getTenant().getTenantId().equals(currentAdmin.getTenant().getTenantId())) {
+      if (!sameTenant(integration, currentAdmin)) {
         // Return 404 to hide existence of cross-tenant resource
         throw new ResourceNotFoundException("Integration", id);
       }
@@ -589,10 +589,10 @@ public class IntegrationController {
       summary = "Turn automatic sign-in from known browsers on or off",
       description =
           "Sets autoAcceptEnabled on the integration (off by default). When on, a person who also"
-              + " opted in on their phone can sign in to a known browser by scanning the QR"
-              + " alone. Off is the kill switch and applies from the next scan. Refused with 409"
-              + " for the system integration. Audited as integration_auto_accept_changed, with"
-              + " the old and the new value.")
+              + " opted in on their phone can sign in to a known browser by scanning the QR alone."
+              + " Off is the kill switch and applies at once, also to a sign-in already scanned."
+              + " Refused with 409 for the system integration. Audited as"
+              + " integration_auto_accept_changed, with the old and the new value.")
   @ApiResponses(
       value = {
         @ApiResponse(
@@ -642,7 +642,7 @@ public class IntegrationController {
     Integration integration =
         service.getById(id).orElseThrow(() -> new ResourceNotFoundException("Integration", id));
     if (currentAdmin.getAdminType() == EzkeyAdmin.AdminType.TENANT_ADMIN
-        && !integration.getTenant().getTenantId().equals(currentAdmin.getTenant().getTenantId())) {
+        && !sameTenant(integration, currentAdmin)) {
       // 404 hides the existence of a cross-tenant resource
       throw new ResourceNotFoundException("Integration", id);
     }
@@ -739,7 +739,7 @@ public class IntegrationController {
 
     // Validate tenant access for TenantAdmin
     if (currentAdmin.getAdminType() == EzkeyAdmin.AdminType.TENANT_ADMIN) {
-      if (!integration.getTenant().getTenantId().equals(currentAdmin.getTenant().getTenantId())) {
+      if (!sameTenant(integration, currentAdmin)) {
         throw new ResourceNotFoundException("Integration", id);
       }
     }
@@ -1054,5 +1054,15 @@ public class IntegrationController {
     }
 
     return null;
+  }
+
+  /**
+   * Tells whether the integration belongs to the Tenant Admin's tenant. Null-safe: an integration
+   * with no tenant belongs to nobody, so a Tenant Admin gets the same 404 as for another tenant.
+   */
+  private static boolean sameTenant(Integration integration, EzkeyAdmin admin) {
+    return integration.getTenant() != null
+        && admin.getTenant() != null
+        && integration.getTenant().getTenantId().equals(admin.getTenant().getTenantId());
   }
 }

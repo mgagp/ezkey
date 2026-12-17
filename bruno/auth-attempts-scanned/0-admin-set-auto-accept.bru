@@ -38,7 +38,7 @@ settings {
 }
 
 docs {
-  Turns automatic sign-in from known browsers on (`"enabled": true`) or off (`false`, the kill switch; it applies from the next scan). Off by default. #1892.
+  Turns automatic sign-in from known browsers on (`"enabled": true`) or off (`false`, the kill switch; it applies at once, also to a sign-in already scanned). Off by default. #1892.
 
   Tenant Admin of the integration's tenant or Global Admin. A Tenant Admin of another tenant gets 404 and the system integration answers 409 (both fail this chain on purpose: the switch must be on). The system integration answers 409 (`https://ezkey.io/problems/integration/system-integration-auto-accept`). A change is audited as `integration_auto_accept_changed` with the old and the new value; repeating the current value writes no audit row.
 }

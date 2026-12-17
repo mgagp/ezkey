@@ -73,6 +73,48 @@ class AuthAttemptScannedWireShapeTest {
     assertThat(validator.validate(request(selector))).isNotEmpty();
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"\"true\"", "1", "0", "[]", "{}"})
+  @DisplayName("authAttemptAutoAccepted accepts only the true and false literals")
+  void autoFlag_isStrict(String raw) {
+    org.junit.jupiter.api.Assertions.assertThrows(
+        tools.jackson.core.JacksonException.class,
+        () ->
+            mapper.readValue(
+                "{\"authAttemptId\":1,\"authAttemptAccepted\":true,\"authAttemptAutoAccepted\":"
+                    + raw
+                    + "}",
+                AuthAttemptRespondRequestDto.class));
+  }
+
+  @Test
+  @DisplayName("authAttemptAutoAccepted: literals, absent and null are accepted")
+  void autoFlag_literalsAbsentAndNull() throws Exception {
+    assertThat(
+            mapper
+                .readValue(
+                    "{\"authAttemptId\":1,\"authAttemptAccepted\":true,"
+                        + "\"authAttemptAutoAccepted\":true}",
+                    AuthAttemptRespondRequestDto.class)
+                .authAttemptAutoAccepted())
+        .isTrue();
+    assertThat(
+            mapper
+                .readValue(
+                    "{\"authAttemptId\":1,\"authAttemptAccepted\":true}",
+                    AuthAttemptRespondRequestDto.class)
+                .authAttemptAutoAccepted())
+        .isNull();
+    assertThat(
+            mapper
+                .readValue(
+                    "{\"authAttemptId\":1,\"authAttemptAccepted\":true,"
+                        + "\"authAttemptAutoAccepted\":null}",
+                    AuthAttemptRespondRequestDto.class)
+                .authAttemptAutoAccepted())
+        .isNull();
+  }
+
   private static AuthAttemptPendingRequestDto request(String selector) {
     return new AuthAttemptPendingRequestDto(1, "enroll-token", "device-token", "sig", 42, selector);
   }

@@ -310,7 +310,9 @@ public class IntegrationApiAuthAttemptController {
                       resolveIntegrationIdFromEnrollment(effectiveEnrollmentId)))
               .eventDetails(
                   "Challenge: "
-                      + (response.getAuthAttemptChallenge() != null ? "required" : "not required"))
+                      + (response.getAuthAttemptChallenge() != null ? "required" : "not required")
+                      + ", known_browser="
+                      + Boolean.TRUE.equals(request.knownBrowser()))
               .build());
 
       IntegrationAuthAttemptCreateResponseDto responseDto =

@@ -130,6 +130,21 @@ class IntegrationControllerAutoAcceptTest {
   }
 
   @Test
+  @DisplayName("an integration with no tenant is a 404 for a Tenant Admin, not a 500")
+  void noTenant_isNotFoundForTenantAdmin() {
+    authenticateAs(tenantAdmin(42));
+    Integration orphan = new Integration();
+    orphan.setId(5);
+    when(integrationService.getById(5)).thenReturn(Optional.of(orphan));
+
+    assertThrows(
+        ResourceNotFoundException.class,
+        () ->
+            controller.setAutoAccept(
+                5, new IntegrationAutoAcceptRequestDto(true), new MockHttpServletRequest()));
+  }
+
+  @Test
   @DisplayName("the system integration refuses, with no audit row")
   void systemIntegration_refuses() {
     authenticateAs(globalAdmin());

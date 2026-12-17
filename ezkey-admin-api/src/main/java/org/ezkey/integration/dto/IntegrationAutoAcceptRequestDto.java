@@ -24,8 +24,8 @@ public record IntegrationAutoAcceptRequestDto(
         @Schema(
             description =
                 "true to let a known browser sign in by scanning alone (when the person also opted"
-                    + " in on the phone); false to turn it off. Off applies from the next scan,"
-                    + " including to sign-ins already shown on a screen.",
+                    + " in on the phone); false to turn it off. Off applies at once,"
+                    + " including to sign-ins already scanned.",
             example = "true",
             requiredMode = RequiredMode.REQUIRED)
         Boolean enabled) {}

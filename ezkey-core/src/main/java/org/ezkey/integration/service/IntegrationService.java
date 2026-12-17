@@ -288,9 +288,10 @@ public class IntegrationService {
   /**
    * Turns the automatic sign-in from known browsers on or off for an integration (#1892).
    *
-   * <p>Off is the kill switch: the Auth API reads the value at every scanned pull, so the next pull
-   * signs {@code eligible=false}, including for attempts already shown. The system integration is
-   * refused whatever the value: automatic sign-in is never offered for administrator MFA (L4).
+   * <p>Off is the kill switch: the Auth API reads the value at every scanned pull and again at the
+   * automatic respond, so the next pull signs {@code eligible=false} and an attempt already scanned
+   * is refused at respond. The system integration is refused whatever the value: automatic sign-in
+   * is never offered for administrator MFA (L4).
    *
    * @param id the integration id
    * @param enabled the new value

@@ -741,6 +741,7 @@ class AuthAttemptRespondServiceTest {
   @Test
   @DisplayName("Auto respond on an offered attempt verifies the auto string and records automatic")
   void respond_auto_offered_isAcceptedAndRecordedAutomatic() {
+    switchOn(true);
     AuthAttempt attempt = readAttempt();
     attempt.setAuthAttemptAutoAcceptOffered(true);
     when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
@@ -764,6 +765,32 @@ class AuthAttemptRespondServiceTest {
         .validateDeviceSignature(any(), data.capture(), eq("device-sig"), eq(DEVICE_PUBLIC_KEY));
     assertThat(data.getValue())
         .isEqualTo(AuthAttemptSignaturePayload.buildAutoRespondPayload("proof-token-xyz"));
+  }
+
+  private void switchOn(boolean on) {
+    Integration integration = operationalIntegration();
+    integration.setAutoAcceptEnabled(on);
+    when(integrationRepository.findById(any())).thenReturn(Optional.of(integration));
+  }
+
+  @Test
+  @DisplayName("Switch turned off after the pull: the auto form is refused at once (kill switch)")
+  void respond_auto_switchOffSinceScan_isRefused() {
+    switchOn(false);
+    AuthAttempt attempt = readAttempt();
+    attempt.setAuthAttemptAutoAcceptOffered(true);
+    when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
+    when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollmentWithKeys()));
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
+    when(signatureService.signIntegrationPayload(any(), eq(INTEGRATION_PRIVATE_KEY)))
+        .thenReturn("signed-failed");
+
+    AuthAttemptRespondResponse response = respondService.respond(autoRequest(), null);
+
+    assertThat(response.isAutoAcceptRefused()).isTrue();
+    verify(authAttemptTxHelper).markAsInvalid(42);
+    verify(authAttemptRepository, never()).markAutoAccepted(any());
   }
 
   @Test
