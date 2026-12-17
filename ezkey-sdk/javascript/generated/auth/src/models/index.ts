@@ -36,6 +36,12 @@ export interface AuthAttemptPendingRequestDto {
      * @memberof AuthAttemptPendingRequestDto
      */
     authAttemptChallengeResponse: number;
+    /**
+     * QR selector of a scanned sign-in: 22 characters of [A-Za-z0-9_-]. Present only when the person scanned the QR; absent for a typed code, which keeps today's behavior. The device then signs deviceProofToken|code|selector instead of deviceProofToken|code. Any other shape is a validation 400 before any proof or database read.
+     * @type {string}
+     * @memberof AuthAttemptPendingRequestDto
+     */
+    authAttemptSelector?: string | null;
 }
 /**
  * Response DTO containing pending authentication attempt details
@@ -61,6 +67,12 @@ export interface AuthAttemptPendingResponseDto {
      * @memberof AuthAttemptPendingResponseDto
      */
     authAttemptProofTokenSignedByIntegration: string;
+    /**
+     * Whether the server offers the automatic sign-in for this attempt. Present only on the answer to a scanned pull, where it is signed (the integration signs proofToken|authAttemptId|code|eligible). Omitted, not null, on the answer to a typed pull, which is unchanged. true only when the pull was scanned, the attempt was created for a known browser, the integration's autoAcceptEnabled is true now, and the integration is not the system integration.
+     * @type {boolean}
+     * @memberof AuthAttemptPendingResponseDto
+     */
+    authAttemptAutoAcceptEligible?: boolean;
 }
 /**
  * Request DTO for submitting authentication attempt responses
@@ -92,6 +104,12 @@ export interface AuthAttemptRespondRequestDto {
      * @memberof AuthAttemptRespondRequestDto
      */
     authAttemptAccepted: boolean;
+    /**
+     * true when the device signed the automatic approval form proofToken|true|auto (only with authAttemptAccepted=true). Absent for an explicit Approve or Deny, which sign proofToken|accepted. The server accepts the automatic form only for an attempt it offered it for; otherwise, after a valid signature, the attempt becomes INVALID.
+     * @type {boolean}
+     * @memberof AuthAttemptRespondRequestDto
+     */
+    authAttemptAutoAccepted?: boolean | null;
 }
 /**
  * Response DTO for authentication attempt submissions

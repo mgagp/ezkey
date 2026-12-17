@@ -364,6 +364,44 @@ class IntegrationsApi extends runtime.BaseAPI {
         const response = await this.searchRaw(requestParameters, initOverrides);
         return await response.value();
     }
+    /**
+     * Sets autoAcceptEnabled on the integration (off by default). When on, a person who also opted in on their phone can sign in to a known browser by scanning the QR alone. Off is the kill switch and applies from the next scan. Refused with 409 for the system integration. Audited as integration_auto_accept_changed, with the old and the new value.
+     * Turn automatic sign-in from known browsers on or off
+     */
+    async setAutoAcceptRaw(requestParameters, initOverrides) {
+        if (requestParameters['id'] == null) {
+            throw new runtime.RequiredError('id', 'Required parameter "id" was null or undefined when calling setAutoAccept().');
+        }
+        if (requestParameters['integrationAutoAcceptRequestDto'] == null) {
+            throw new runtime.RequiredError('integrationAutoAcceptRequestDto', 'Required parameter "integrationAutoAcceptRequestDto" was null or undefined when calling setAutoAccept().');
+        }
+        const queryParameters = {};
+        const headerParameters = {};
+        headerParameters['Content-Type'] = 'application/json';
+        if (this.configuration && this.configuration.accessToken) {
+            const token = this.configuration.accessToken;
+            const tokenString = await token("bearerAuth", []);
+            if (tokenString) {
+                headerParameters["Authorization"] = `Bearer ${tokenString}`;
+            }
+        }
+        const response = await this.request({
+            path: `/api/v1/integrations/{id}/auto-accept`.replace(`{${"id"}}`, encodeURIComponent(String(requestParameters['id']))),
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: requestParameters['integrationAutoAcceptRequestDto'],
+        }, initOverrides);
+        return new runtime.JSONApiResponse(response);
+    }
+    /**
+     * Sets autoAcceptEnabled on the integration (off by default). When on, a person who also opted in on their phone can sign in to a known browser by scanning the QR alone. Off is the kill switch and applies from the next scan. Refused with 409 for the system integration. Audited as integration_auto_accept_changed, with the old and the new value.
+     * Turn automatic sign-in from known browsers on or off
+     */
+    async setAutoAccept(requestParameters, initOverrides) {
+        const response = await this.setAutoAcceptRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
 }
 exports.IntegrationsApi = IntegrationsApi;
 /**

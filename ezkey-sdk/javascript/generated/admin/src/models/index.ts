@@ -1788,6 +1788,12 @@ export interface AuthAttemptDto {
      * @memberof AuthAttemptDto
      */
     tenantName?: string;
+    /**
+     * true when the approval was automatic: the person scanned the QR on a known browser and the phone signed the automatic form, with no Approve tap. false for an explicit Approve, or when the attempt is not approved (#1892)
+     * @type {boolean}
+     * @memberof AuthAttemptDto
+     */
+    autoAccepted?: boolean;
 }
 
 
@@ -3329,6 +3335,19 @@ export interface GapDeclarationResult {
     justification?: string;
 }
 /**
+ * Turns the automatic sign-in from known browsers on or off
+ * @export
+ * @interface IntegrationAutoAcceptRequestDto
+ */
+export interface IntegrationAutoAcceptRequestDto {
+    /**
+     * true to let a known browser sign in by scanning alone (when the person also opted in on the phone); false to turn it off. Off applies from the next scan, including to sign-ins already shown on a screen.
+     * @type {boolean}
+     * @memberof IntegrationAutoAcceptRequestDto
+     */
+    enabled: boolean;
+}
+/**
  * Integration creation data including code, name, and description
  * @export
  * @interface IntegrationCreateRequestDto
@@ -3438,6 +3457,12 @@ export interface IntegrationResponseDto {
      * @memberof IntegrationResponseDto
      */
     isSystemIntegration?: boolean;
+    /**
+     * Whether automatic sign-in from known browsers is enabled for this integration (off by default, never on for the system integration). Change it with POST /api/v1/integrations/{id}/auto-accept
+     * @type {boolean}
+     * @memberof IntegrationResponseDto
+     */
+    autoAcceptEnabled?: boolean;
 }
 
 
