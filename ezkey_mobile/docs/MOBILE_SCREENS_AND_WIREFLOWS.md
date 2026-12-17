@@ -55,6 +55,8 @@ approve/deny. The app does not pull from Home directly.
 
 Home is the landing screen for the mobile app. It acts as a local catalogue of enrollments, not as a polling surface.
 Its structure emphasizes installation and tenant grouping so the user understands where a given enrollment belongs.
+Order inside an installation (admin MFA block first, then header-less regular cards, then tenant sections) is owned by
+[MOBILE_POSITIONING.md § Home order within an installation](MOBILE_POSITIONING.md#home-order-within-an-installation) (#1904).
 
 | Entry condition | Description |
 | --- | --- |
@@ -64,7 +66,7 @@ Its structure emphasizes installation and tenant grouping so the user understand
 | Content block | What it shows/collects | Data source |
 | --- | --- | --- |
 | Installation shell | Installation name, description, host hint, expand/collapse control | Derived installation metadata from persisted enrollments |
-| Tenant section | Eyebrow `Tenant`, tenant name, optional description — only when the tenant is a distinct business org (not the installation name, not an admin-MFA-only system-tenant group) | Persisted enrollment tenant fields; `shouldShowHomeTenantSection` |
+| Tenant section | Eyebrow `Tenant`, tenant name, optional description — only when the tenant is a distinct business org (not the installation name, not an admin-MFA-only group: a Tenant Admin enrollment carries its managed tenant, a Global Admin the system tenant) | Persisted enrollment tenant fields; `shouldShowHomeTenantSection` |
 | Enrollment card | Purpose (Administration or integration name), Account subtitle, Role line for admin MFA. No tenant line on the card. | `StoredEnrollment` via `enrollmentDisplay` |
 | Empty state | Welcome message, one-line value proposition, QR hint card | Static copy |
 | Release banner | Always-on experimental-release card (eyebrow, title, body, Learn more) | Bundled i18n `home.releaseBanner*` — not dismissible |
