@@ -14,13 +14,6 @@ release: [`RELEASING.md`](RELEASING.md).
 
 ## [Unreleased]
 
-### Fixed
-
-- The audit write no longer waits without bound for a row lock held by the calling transaction:
-  it ends after `ezkey.audit.write.lock-timeout` (default 2 s) and the entry is absorbed like any
-  other lost entry (fail-open, alert `AUDIT_WRITE_FAILED`)
-  ([#1767](https://github.com/mgagp/ezkey/issues/1767)).
-
 ### Added
 
 - Container images on GHCR for the five shipped services (migration, Admin API, Auth API,
@@ -29,6 +22,12 @@ release: [`RELEASING.md`](RELEASING.md).
   ([#1853](https://github.com/mgagp/ezkey/issues/1853)). No demo image is published.
 - An evaluation Compose file that runs the published images, `docker/docker-compose.evaluation.yml`,
   and its guide, `docs/EVALUATION_WITH_IMAGES.md` (#1853).
+
+### Fixed
+
+- The audit write no longer waits without bound for a row lock held by the calling transaction:
+  it ends after the new optional `ezkey.audit.write.lock-timeout` (default 2 s) and the entry is
+  absorbed like any other lost entry (fail-open, alert `AUDIT_WRITE_FAILED`) ([#1767](https://github.com/mgagp/ezkey/issues/1767)).
 
 ## [0.2.0] - 2026-12-14
 

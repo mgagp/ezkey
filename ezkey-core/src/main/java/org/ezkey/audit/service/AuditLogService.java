@@ -63,7 +63,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * the insert takes a key-share lock on the referenced row; if the caller holds a conflicting lock
  * on it (for example {@code SELECT ... FOR UPDATE}) the insert waits for the caller, which is
  * itself waiting for this call. {@code lock_timeout} ({@code ezkey.audit.write.lock-timeout},
- * default 2 s) ends that wait with SQLSTATE {@code 55P03}; the entry is then lost like any absorbed
+ * default 2 s) applies to each statement of the write, so it also ends any other row-lock wait of
+ * the write (another replica, a concurrent writer), not only this one; it ends the wait with SQLSTATE {@code 55P03}; the entry is then lost like any absorbed
  * failure (fail-open, alert {@code AUDIT_WRITE_FAILED}).
  *
  * <p><b>Project:</b> Ezkey - Open Source Cryptographic MFA Platform
@@ -108,6 +109,13 @@ public class AuditLogService {
     }
   }
 
+  /** Default bound on each row-lock wait of the audit write (#1767); keep equal to {@code PT2S}
+   * in the {@code @Value} default of the main constructor. */
+  public static final Duration DEFAULT_LOCK_TIMEOUT = Duration.ofSeconds(2);
+
+  /** PostgreSQL rejects a {@code lock_timeout} above this many milliseconds. */
+  private static final long MAX_LOCK_TIMEOUT_MILLIS = Integer.MAX_VALUE;
+
   private static final Logger logger = LoggerFactory.getLogger(AuditLogService.class);
 
   private final AuditLogRepository auditLogRepository;
@@ -116,9 +124,6 @@ public class AuditLogService {
   private final TransactionTemplate requiresNewTx;
   private final ObjectProvider<AuditWriteFailureAlert> writeFailureAlert;
   private final String lockTimeoutMillis;
-
-  /** Default bound on a row-lock wait of the audit write (#1767). */
-  public static final Duration DEFAULT_LOCK_TIMEOUT = Duration.ofSeconds(2);
 
   /**
    * Creates the service with the default lock-wait bound.
@@ -163,8 +168,12 @@ public class AuditLogService {
       PlatformTransactionManager transactionManager,
       ObjectProvider<AuditWriteFailureAlert> writeFailureAlert,
       @Value("${ezkey.audit.write.lock-timeout:PT2S}") Duration lockTimeout) {
-    if (lockTimeout == null || lockTimeout.toMillis() < 1) {
-      throw new IllegalArgumentException("ezkey.audit.write.lock-timeout must be at least 1 ms");
+    if (lockTimeout == null
+        || lockTimeout.compareTo(Duration.ofMillis(1)) < 0
+        || lockTimeout.compareTo(Duration.ofMillis(MAX_LOCK_TIMEOUT_MILLIS)) > 0) {
+      throw new IllegalArgumentException(
+          "ezkey.audit.write.lock-timeout must be between 1 ms and " + MAX_LOCK_TIMEOUT_MILLIS
+              + " ms");
     }
     this.lockTimeoutMillis = Long.toString(lockTimeout.toMillis());
     this.auditLogRepository = auditLogRepository;
