@@ -349,3 +349,13 @@ Weekday light pass (Hygiene pass), 09:20 ET. Queue: 2 Dependabot PRs open. Concu
 - Held:
   - #1672 `react-native-svg` 15.16.2 (mobile-minor-patch, T1): `mobile-ios / ios-xctest` red, bump-related: "ios/Podfile.lock is stale: run (cd ios && bundle exec pod install), then yarn license:app-data, and commit both" (RNSVG is a native pod; `dependabot-mobile-licenses.yml` refreshed thirdPartyLicenses.json but not Podfile.lock). Needs a macOS companion commit; auto-merge stays armed. `ezkey-jenkins` also red on a Maven Central HTTP 429 resolving `spring-boot-dependencies:pom:4.2.0`, unrelated to the bump.
 - Validation: PR CI only. Docs-site tooling, no `./scripts/build.sh` closeout needed; no phone smoke (tracked, not blocking, #627 pattern).
+
+## 2026-12-18
+
+Weekday light pass (Hygiene pass), 09:23 ET. Queue: 2 Dependabot PRs open (#1913, #1915); #1914 (`vite` 8.4.4, T1 patch) auto-merged via `dependabot-auto-merge.yml` at 09:24 ET (`d3531fb0`). Concurrency check: no other hygiene/Dependabot pass or agent in flight (last merge on `main` before auto-merge was feature PR #1906 at 09:09 ET). GitHub write: connector as mgagp.
+
+- Merged (squash):
+  - #1915 `admin-ui-minor-patch` (`@hookform/resolvers` 7.0.20, `i18next` 27.2.13, `lucide-react` 1.92.0, `@types/react` 19.3.4; T3 Admin UI runtime minor + 3 patches, including `i18next` interpolator security fix) `22af03fb`. CI green on `5beac843` (`mergeable_state: clean`).
+  - #1913 `typescript-eslint` 8.76.0 (`admin-ui-typescript`, T2 Admin UI tooling) `49dfb5bd`. Initially `dirty` after #1914/#1915; rebased via `@dependabot rebase`, CI green on `858ac26f` (`mergeable_state: clean`).
+- Held: none (Dependabot queue empty; #347 `deferred:later-train` skipped by light pass).
+- Validation: PR CI green on both (`admin-ui`, `ci-gate`, `Analyze (javascript-typescript)`, `dependency-review`, `version-alignment`). Admin UI only, no `./scripts/build.sh` closeout needed; local Playwright browser run for `lucide-react` 1.92.0 / `i18next` 27.2.13 deferred to next full/closeout pass; no mobile changes (phone smoke N/A).
