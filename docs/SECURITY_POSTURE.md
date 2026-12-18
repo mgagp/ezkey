@@ -205,8 +205,16 @@ automatic approval. The current contract provides no proof of biometric authenti
   browser association and cannot check them. Marc accepted R5 with these three bounds on
   2026-12-17 (30 days idle, 90 days absolute, Forget all browsers). The Admin UI integration
   toggle is the operator's kill switch: off applies from the next pull or response, also to a QR already
-  scanned, and ends no session already issued. The server refuses the setting on the system integration only: a
-  retired integration keeps its flag but can create no attempt.
+  scanned, and ends no session already issued. The respond re-check takes no lock on the
+  integration row, so a response that passed the check just before the switch went off can still
+  commit `ACCEPTED`. The server refuses the setting on the system integration only. Retiring an
+  integration clears its flag (#1922); enabling it on an already retired integration stays accepted
+  and is inert, since a retired integration creates no attempt. The previous value in the audit row
+  is read under a row lock, so two concurrent toggles report what each replaced. Any refused
+  request on the system integration (L4) is audited as `integration_auto_accept_refused`, status
+  `FAILURE`, with the requested value; retirement records `auto_accept_cleared` in its audit row.
+  Integrations retired before #1922 may keep the flag until someone turns it off (the Admin UI
+  keeps that control); they cannot create attempts.
 - **Linkability (#1908).** The phone matches a scan on the installation alone and pulls once
   for each non-administrator enrollment it holds there. The server operator can see one
   device pull several enrollments, possibly of different tenants, within milliseconds.

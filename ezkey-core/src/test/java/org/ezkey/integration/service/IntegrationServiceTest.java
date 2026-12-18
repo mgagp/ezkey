@@ -339,4 +339,51 @@ class IntegrationServiceTest {
     assertThat(retired.getLifecycleStatus()).isEqualTo(IntegrationLifecycleStatus.RETIRED);
     verify(repository).save(integration);
   }
+
+  @Test
+  @DisplayName("retire clears the auto sign-in switch (#1922)")
+  void retire_clearsAutoAcceptFlag() {
+    Integration integration = new Integration();
+    integration.setId(13);
+    integration.setLifecycleStatus(IntegrationLifecycleStatus.ACTIVE);
+    integration.setAutoAcceptEnabled(true);
+    when(repository.findById(13)).thenReturn(Optional.of(integration));
+    when(repository.save(any(Integration.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    Integration retired = service.retire(13);
+
+    assertThat(retired.isAutoAcceptEnabled()).isFalse();
+  }
+
+  @Test
+  @DisplayName("the previous auto sign-in value is read from the locked row (#1922)")
+  void setAutoAcceptEnabled_reportsPreviousValueFromLockedRow() {
+    Integration integration = new Integration();
+    integration.setId(14);
+    integration.setAutoAcceptEnabled(true);
+    when(repository.findByIdForUpdate(14)).thenReturn(Optional.of(integration));
+    when(repository.save(any(Integration.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    IntegrationService.AutoAcceptChange change = service.setAutoAcceptEnabled(14, false);
+
+    assertThat(change.previous()).isTrue();
+    assertThat(change.integration().isAutoAcceptEnabled()).isFalse();
+    verify(repository, never()).findById(any());
+  }
+
+  @Test
+  @DisplayName("setting the current auto sign-in value saves nothing (#1922)")
+  void setAutoAcceptEnabled_unchangedSavesNothing() {
+    Integration integration = new Integration();
+    integration.setId(15);
+    integration.setAutoAcceptEnabled(true);
+    when(repository.findByIdForUpdate(15)).thenReturn(Optional.of(integration));
+
+    IntegrationService.AutoAcceptChange change = service.setAutoAcceptEnabled(15, true);
+
+    assertThat(change.previous()).isTrue();
+    verify(repository, never()).save(any());
+  }
 }

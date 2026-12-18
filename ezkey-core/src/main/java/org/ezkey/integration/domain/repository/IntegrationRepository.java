@@ -10,6 +10,7 @@
 
 package org.ezkey.integration.domain.repository;
 
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 import java.util.Collection;
 import java.util.List;
@@ -23,6 +24,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
@@ -70,6 +72,18 @@ public interface IntegrationRepository
   @Query("SELECT DISTINCT i FROM Integration i LEFT JOIN FETCH i.tenant WHERE i.id IN :ids")
   @QueryHints(@QueryHint(name = "org.hibernate.readOnly", value = "true"))
   List<Integration> findAllByIdWithTenant(@Param("ids") Collection<Integer> ids);
+
+  /**
+   * Loads and locks one integration so a read-then-write of the same row (the auto-accept switch,
+   * #1922) sees the value committed by a concurrent writer and serialises with it.
+   *
+   * @param id the integration id
+   * @return the locked integration, or empty if not found
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "5000"))
+  @Query("SELECT i FROM Integration i WHERE i.id = :id")
+  Optional<Integration> findByIdForUpdate(@Param("id") Integer id);
 
   // Standard CRUD operations are inherited from JpaRepository:
   // - save(EzkeyIntegration entity)

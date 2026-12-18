@@ -339,6 +339,9 @@ public final class AdminAuditConstants {
    */
   public static final String INTEGRATION_AUTO_ACCEPT_CHANGED = "integration_auto_accept_changed";
 
+  /** Automatic sign-in refused on the system integration (an attempt to bend L4, #1922). */
+  public static final String INTEGRATION_AUTO_ACCEPT_REFUSED = "integration_auto_accept_refused";
+
   /** Audit action for successful integration retirement. */
   public static final String INTEGRATION_RETIRED = "integration_retired";
 

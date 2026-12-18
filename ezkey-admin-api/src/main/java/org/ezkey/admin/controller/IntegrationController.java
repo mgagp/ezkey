@@ -48,6 +48,7 @@ import org.ezkey.integration.dto.IntegrationCreateResponseDto;
 import org.ezkey.integration.dto.IntegrationResponseDto;
 import org.ezkey.integration.exception.IntegrationCodeAlreadyExistsException;
 import org.ezkey.integration.exception.IntegrationCreateValidationException;
+import org.ezkey.integration.exception.SystemIntegrationAutoAcceptException;
 import org.ezkey.integration.exception.SystemIntegrationLifecycleException;
 import org.ezkey.integration.mapper.IntegrationControllerMapper;
 import org.ezkey.integration.service.IntegrationService;
@@ -549,6 +550,7 @@ public class IntegrationController {
     BulkEnrollmentOperationResult revokeResult =
         enrollmentRevocationService.revokeAllByIntegration(
             id, principal, reason, context, tenantId);
+    boolean autoAcceptWasOn = integration.isAutoAcceptEnabled();
     service.retire(id);
 
     auditLogService.log(
@@ -566,6 +568,7 @@ public class IntegrationController {
                     .custom("revoked_enrollments", revokeResult.affectedCount())
                     .custom("skipped_enrollments", revokeResult.skippedCount())
                     .custom("lifecycle_status", IntegrationLifecycleStatus.RETIRED.name())
+                    .custom("auto_accept_cleared", autoAcceptWasOn)
                     .toJson())
             .reason(reason)
             .build());
@@ -590,9 +593,12 @@ public class IntegrationController {
       description =
           "Sets autoAcceptEnabled on the integration (off by default). When on, a person who also"
               + " opted in on their phone can sign in to a known browser by scanning the QR alone."
-              + " Off is the kill switch and applies at once, also to a sign-in already scanned."
+              + " Off is the kill switch: it applies from the next pull or response, also to a"
+              + " sign-in already scanned (a response already past the check can still commit)."
               + " Refused with 409 for the system integration. Audited as"
-              + " integration_auto_accept_changed, with the old and the new value.")
+              + " integration_auto_accept_changed, with the old and the new value; a refusal is"
+              + " audited as integration_auto_accept_refused. Retiring an integration turns it"
+              + " off.")
   @ApiResponses(
       value = {
         @ApiResponse(
@@ -647,11 +653,34 @@ public class IntegrationController {
       throw new ResourceNotFoundException("Integration", id);
     }
 
-    boolean previous = integration.isAutoAcceptEnabled();
-    Integration saved = service.setAutoAcceptEnabled(id, request.enabled());
+    Integer tenantId =
+        integration.getTenant() != null ? integration.getTenant().getTenantId() : null;
+    IntegrationService.AutoAcceptChange change;
+    try {
+      change = service.setAutoAcceptEnabled(id, request.enabled());
+    } catch (SystemIntegrationAutoAcceptException e) {
+      // A refused request on the system integration (L4: administrator MFA never auto-accepts)
+      // leaves a trace (#1922).
+      auditLogService.log(
+          AuditHelper.createAdminAudit(
+                  context,
+                  EventType.INTEGRATION_UPDATED,
+                  AdminAuditConstants.INTEGRATION_AUTO_ACCEPT_REFUSED,
+                  tenantId)
+              .eventStatus(EventStatus.FAILURE)
+              .adminId(currentAdmin.getAdminId())
+              .integrationId(id)
+              .eventDetails(
+                  AuditDetailsBuilder.builder()
+                      .custom("integration_id", id)
+                      .custom("auto_accept_enabled_requested", request.enabled())
+                      .toJson())
+              .build());
+      throw e;
+    }
+    Integration saved = change.integration();
 
-    if (previous != saved.isAutoAcceptEnabled()) {
-      Integer tenantId = saved.getTenant() != null ? saved.getTenant().getTenantId() : null;
+    if (change.previous() != saved.isAutoAcceptEnabled()) {
       auditLogService.log(
           AuditHelper.createAdminAudit(
                   context,
@@ -664,7 +693,7 @@ public class IntegrationController {
               .eventDetails(
                   AuditDetailsBuilder.builder()
                       .custom("integration_id", id)
-                      .custom("auto_accept_enabled_old", previous)
+                      .custom("auto_accept_enabled_old", change.previous())
                       .custom("auto_accept_enabled_new", saved.isAutoAcceptEnabled())
                       .toJson())
               .build());

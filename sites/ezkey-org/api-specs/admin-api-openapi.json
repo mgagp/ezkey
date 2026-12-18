@@ -1007,7 +1007,7 @@
           "Integrations"
         ],
         "summary": "Turn automatic sign-in from known browsers on or off",
-        "description": "Sets autoAcceptEnabled on the integration (off by default). When on, a person who also opted in on their phone can sign in to a known browser by scanning the QR alone. Off is the kill switch and applies at once, also to a sign-in already scanned. Refused with 409 for the system integration. Audited as integration_auto_accept_changed, with the old and the new value.",
+        "description": "Sets autoAcceptEnabled on the integration (off by default). When on, a person who also opted in on their phone can sign in to a known browser by scanning the QR alone. Off is the kill switch: it applies from the next pull or response, also to a sign-in already scanned (a response already past the check can still commit). Refused with 409 for the system integration. Audited as integration_auto_accept_changed, with the old and the new value; a refusal is audited as integration_auto_accept_refused. Retiring an integration turns it off.",
         "operationId": "setAutoAccept",
         "parameters": [
           {
@@ -7610,7 +7610,7 @@
         "properties": {
           "enabled": {
             "type": "boolean",
-            "description": "true to let a known browser sign in by scanning alone (when the person also opted in on the phone); false to turn it off. Off applies at once, including to sign-ins already scanned.",
+            "description": "true to let a known browser sign in by scanning alone (when the person also opted in on the phone); false to turn it off. Off applies from the next pull or response, including to sign-ins already scanned.",
             "example": true
           }
         },

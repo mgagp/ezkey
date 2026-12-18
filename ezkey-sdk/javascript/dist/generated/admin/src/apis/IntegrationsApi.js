@@ -365,7 +365,7 @@ class IntegrationsApi extends runtime.BaseAPI {
         return await response.value();
     }
     /**
-     * Sets autoAcceptEnabled on the integration (off by default). When on, a person who also opted in on their phone can sign in to a known browser by scanning the QR alone. Off is the kill switch and applies at once, also to a sign-in already scanned. Refused with 409 for the system integration. Audited as integration_auto_accept_changed, with the old and the new value.
+     * Sets autoAcceptEnabled on the integration (off by default). When on, a person who also opted in on their phone can sign in to a known browser by scanning the QR alone. Off is the kill switch: it applies from the next pull or response, also to a sign-in already scanned (a response already past the check can still commit). Refused with 409 for the system integration. Audited as integration_auto_accept_changed, with the old and the new value; a refusal is audited as integration_auto_accept_refused. Retiring an integration turns it off.
      * Turn automatic sign-in from known browsers on or off
      */
     async setAutoAcceptRaw(requestParameters, initOverrides) {
@@ -395,7 +395,7 @@ class IntegrationsApi extends runtime.BaseAPI {
         return new runtime.JSONApiResponse(response);
     }
     /**
-     * Sets autoAcceptEnabled on the integration (off by default). When on, a person who also opted in on their phone can sign in to a known browser by scanning the QR alone. Off is the kill switch and applies at once, also to a sign-in already scanned. Refused with 409 for the system integration. Audited as integration_auto_accept_changed, with the old and the new value.
+     * Sets autoAcceptEnabled on the integration (off by default). When on, a person who also opted in on their phone can sign in to a known browser by scanning the QR alone. Off is the kill switch: it applies from the next pull or response, also to a sign-in already scanned (a response already past the check can still commit). Refused with 409 for the system integration. Audited as integration_auto_accept_changed, with the old and the new value; a refusal is audited as integration_auto_accept_refused. Retiring an integration turns it off.
      * Turn automatic sign-in from known browsers on or off
      */
     async setAutoAccept(requestParameters, initOverrides) {
