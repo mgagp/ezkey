@@ -86,7 +86,7 @@ public class AuthAttemptCreateResponse {
 
   private String authAttemptSelector;
 
-  private Integer integrationId;
+  private String devicePublicKeyHash;
 
   /**
    * Gets the authentication attempt ID.
@@ -197,21 +197,21 @@ public class AuthAttemptCreateResponse {
   }
 
   /**
-   * Returns the integration that owns the attempt, for the QR payload.
+   * Internal routing material for the QR renderer. Never include in an API DTO or log.
    *
-   * @return the integration id
+   * @return the device public key digest
    */
-  public Integer getIntegrationId() {
-    return integrationId;
+  public String devicePublicKeyHash() {
+    return devicePublicKeyHash;
   }
 
   /**
-   * Sets the integration that owns the attempt.
+   * Supplies the digest used to build a per-attempt route hint.
    *
-   * @param integrationId the integration id
+   * @param hash the digest stored at verification
    */
-  public void setIntegrationId(Integer integrationId) {
-    this.integrationId = integrationId;
+  public void setDevicePublicKeyHash(String hash) {
+    devicePublicKeyHash = hash;
   }
 
   @Override

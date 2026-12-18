@@ -357,10 +357,8 @@ public class EnrollmentVerifyService {
 
     if (enrollmentRepository.existsByDevicePublicKeyHash(devicePublicKeyHash)) {
       logger.warn(
-          "Validation failed: Device public key already used for verified enrollment - ID: {},"
-              + " DevicePublicKeyHash: {}",
-          request.getEnrollmentId(),
-          devicePublicKeyHash);
+          "Validation failed: Device public key already used for verified enrollment - ID: {}",
+          request.getEnrollmentId());
       enrollmentTxHelper.markInvalidAndClear(request.getEnrollmentId());
       throw new EnrollmentVerifyFailedException("Enrollment verification failed");
     }
@@ -532,10 +530,8 @@ public class EnrollmentVerifyService {
     enrollmentRepository.saveAndFlush(enrollment);
 
     logger.info(
-        "Enrollment successfully verified - ID: {}, Status: VERIFIED, Active: true,"
-            + " DevicePublicKeyHash: {}",
-        enrollment.getEnrollmentId(),
-        devicePublicKeyHash);
+        "Enrollment successfully verified - ID: {}, Status: VERIFIED, Active: true",
+        enrollment.getEnrollmentId());
   }
 
   /**

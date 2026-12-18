@@ -363,8 +363,8 @@
           },
           "authAttemptQrPayload": {
             "type": "string",
-            "description": "Text to encode as a QR code next to the code, so a person can sign in by scanning with the Ezkey app instead of typing the code. Format EZKA1|integrationId|code|selector|authUrl. Plain text, not a URL. Returned once and never stored or logged by Ezkey. Omitted when the server cannot build it (ezkey.qr.auth-base-url unset or invalid): the typed code still works.",
-            "example": "EZKA1|3|123456|q3JtU1b7x0V2m9aKd8s4Zw|https://auth.example.com"
+            "description": "Text to encode as a QR code next to the code, so a person can sign in by scanning with the Ezkey app instead of typing the code. Format EZKA2|routeHint|code|selector|authUrl. Plain text, not a URL. Returned once and never stored or logged by Ezkey. Omitted when the server cannot build it (ezkey.qr.auth-base-url unset or invalid): the typed code still works.",
+            "example": "EZKA2|8TwuT20EDLaFxFkYPaqn0A|123456|q3JtU1b7x0V2m9aKd8s4Zw|https://auth.example.com"
           },
           "authAttemptQrSvg": {
             "type": "string",
