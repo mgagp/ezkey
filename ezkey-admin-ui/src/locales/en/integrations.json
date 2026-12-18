@@ -130,7 +130,7 @@
       "turnOff": "Turn off",
       "intro": "When on, a person who also turned it on in the Ezkey app can sign in by scanning the QR alone, from a browser your application already recognizes for that account. Otherwise they still review the request and approve it on the phone.",
       "bounds": "Your application decides which browsers are recognized. The reference bounds are 30 days without use and 90 days from the first approval, plus a Forget all browsers control. Ezkey cannot check them for you.",
-      "killSwitch": "Off by default. Turning it off applies at once, including to a QR already scanned. Sign-ins already approved are not ended: end those sessions in your application.",
+      "killSwitch": "Off by default. Turning it off applies from the next pull or response, including to a QR already scanned. Sign-ins already approved are not ended: end those sessions in your application.",
       "confirmTitle": "Turn on automatic sign-in?",
       "confirmBody": "A recognized browser can then sign in with a scan and no Approve tap, for people who opted in on their phone. A QR relayed by an attacker, or a browser that was once approved on a shared or borrowed computer, can use this path too. Ezkey does not claim phishing resistance for it. Turn it on only if your application recognizes browsers per account and offers Forget all browsers.",
       "confirmButton": "Turn on",

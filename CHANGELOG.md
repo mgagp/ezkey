@@ -19,7 +19,9 @@ release: [`RELEASING.md`](RELEASING.md).
 - [QR sign-in](docs/QR_SIGN_IN.md) in Ezkey Mobile and Demo Login (#1892, #1906).
   The short code stays available. On a recognized browser, scanning can approve immediately
   when the service and the account allow it. The phone can still require confirmation.
-  Use **Forget all browsers** at the service to withdraw recognition and end other sessions.
+  Use **Forget all browsers** at the service to withdraw recognition (the reference app also ends other sessions). The server cannot
+  see browser associations, so the 30-day idle and 90-day absolute bounds belong to the application.
+  A scan can link several enrollments of one device at the server (#1908).
   Scan only a login you just started. A QR can be relayed.
 - Admin UI: an integration page toggle for automatic sign-in from known browsers (off by
   default, absent on the system integration, off applies at once), and an "Approved

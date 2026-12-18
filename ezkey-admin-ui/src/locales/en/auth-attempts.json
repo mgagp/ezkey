@@ -56,8 +56,8 @@
     "helpAccepted": "User approved the authentication request.",
     "helpRejected": "User denied the authentication request.",
     "helpExpired": "No response in time, or the request was cancelled.",
-    "helpInvalid": "An approval arrived with the wrong code. The request is closed.",
+    "helpInvalid": "The response failed verification, or automatic approval was no longer permitted. The request is closed.",
     "labelAcceptedAuto": "Approved automatically",
-    "helpAcceptedAuto": "The person scanned the QR on a browser the application recognized, and the phone signed the automatic form: no Approve tap. This is the signed response mode, not proof of presence or of the final application session."
+    "helpAcceptedAuto": "The person scanned the QR on a browser the application reported as recognized, and the phone signed the automatic form: no Approve tap. This is the signed response mode, not proof of presence or of the final application session."
   }
 }

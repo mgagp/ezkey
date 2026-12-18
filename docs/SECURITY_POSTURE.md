@@ -204,12 +204,12 @@ automatic approval. The current contract provides no proof of biometric authenti
   The bounds belong to the integrating application, not to Ezkey: the server cannot see a
   browser association and cannot check them. Marc accepted R5 with these three bounds on
   2026-12-17 (30 days idle, 90 days absolute, Forget all browsers). The Admin UI integration
-  toggle is the operator's kill switch: off applies at the next pull, also to a QR already
-  scanned, and ends no session already issued.
+  toggle is the operator's kill switch: off applies from the next pull or response, also to a QR already
+  scanned, and ends no session already issued. The server refuses the setting on the system integration only: a
+  retired integration keeps its flag but can create no attempt.
 - **Linkability (#1908).** The phone matches a scan on the installation alone and pulls once
   for each non-administrator enrollment it holds there. The server operator can see one
-  device pull several enrollments, possibly of different tenants, within milliseconds, and
-  an operator can see one device draw several enrollments from the same installation.
+  device pull several enrollments, possibly of different tenants, within milliseconds.
   Each such pull spends that enrollment's rate budget, even on a `204`. Accepted for
   v0.3.0; the fix (the integration id in the bind response) stays P3.
 - **Relayed scan.** A scan approves one exact attempt; it does not show which site the
