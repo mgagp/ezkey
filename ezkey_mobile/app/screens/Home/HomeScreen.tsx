@@ -355,7 +355,7 @@ export const HomeScreen: React.FC = () => {
                   accessibilityRole="button"
                   accessibilityLabel={t('home.scanToSignInInfo')}
                   accessibilityHint={t('home.scanToSignInInfoHint')}>
-                  <Text style={styles.scanInfoGlyph} importantForAccessibility="no">
+                  <Text style={styles.scanInfoGlyph} importantForAccessibility="no" accessibilityElementsHidden>
                     i
                   </Text>
                 </Pressable>
@@ -700,6 +700,7 @@ const KeyGlyph: React.FC<{color: string}> = ({color}) => {
     <View
       style={styles.keyGlyph}
       accessible={false}
+      accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants">
       <View style={[styles.keyBow, {borderColor: color}]} />
       <View style={[styles.keyShaft, {backgroundColor: color}]}>
