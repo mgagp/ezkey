@@ -50,6 +50,12 @@ Releases with JARs, SBOMs, `SHA256SUMS` and attestations are published on [GitHu
 
 The Admin UI is the primary operator surface. Global Admins manage tenants, platform operations, and sensitive platform actions such as cryptographic key operations. Tenant Admins manage integrations, enrollments, API keys, and day-to-day tenant administration.
 
+## QR sign-in in the development branch
+
+The [QR sign-in guide](docs/QR_SIGN_IN.md) explains how to keep the short code, recognize
+a browser and revoke access. A scan can approve immediately when the service and the person
+allow it. Scan only a request you just started. Relayed QR codes remain a phishing risk.
+
 ## Security Design
 
 Ezkey is built around cryptographic continuity across the full flow, not around a single isolated proof.

@@ -179,6 +179,33 @@ meant to be linked from trust-facing material without inflating the top-level pi
   (for example enrollment private keys, proof tokens, API key material), not general PII
   confidentiality.
 
+### QR sign-in and automatic approvals (#1892, #1906)
+
+Keep the short code visible. A scan selects one exact attempt and avoids typing. The phone
+can skip the card only with verified signed eligibility and per-account opt-in. Any required
+local confirmation remains in force. Administrators are excluded. The server can disable
+automatic approval. The current contract provides no proof of biometric authentication.
+
+- **Relay (R1).** Anyone can relay a displayed QR. The signature does not establish the
+  domain the person visited, physical proximity or intent. Removing a review step can make
+  a later lure easier. We claim neither phishing resistance nor equal exposure with typing.
+- **Application trust (R2).** The integrator asserts browser recognition. A false assertion
+  can remove the card for an opted-in phone. Bind wait and cancel to the initiating browser
+  and recheck trust atomically with session issuance. An Ezkey approval can still end
+  without an application session.
+- **Possession and compromise (R3, R4).** Access to an unlocked phone and a recognized
+  computer can suffice. A stolen browser cookie can also supply recognition. Keep phone
+  confirmation on where this matters. Do not count a cookie as an independent factor.
+- **Repeat lure (R5).** A successful phish or an approved login on a borrowed computer can
+  leave the browser known. A subsequent scan may approve immediately. The reference app
+  enforces 30 days idle, 90 days absolute, and account-wide revocation that invalidates
+  pending logins and ends other sessions. The phone offers immediate opt-out for future
+  scans. Re-enabling can reactivate live associations until the service forgets them.
+
+The temporary hint removes a stable ID from the QR. A holder of a candidate public key
+can still test that association offline. See [routing, evidence and recovery](QR_SIGN_IN.md)
+and the [original decision](../product-docs/global/architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist).
+
 ### At-rest encryption always on (#942)
 
 - **No off-switch.** `ezkey.encryption.enabled` and `ezkey.encryption.required` are removed: every

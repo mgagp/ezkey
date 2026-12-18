@@ -1554,22 +1554,19 @@ slots), and a request without the code is a validation `400`. `REPLACE` still ru
 replaced victim's pull answers `204`, so the phone never serves the attacker's attempt. Phase 5 is
 the create side only. Variations weighed: [`TB-2026-12-02-code-selected-pull-and-coexistence`](backlog/TB-2026-12-02-code-selected-pull-and-coexistence.md) § Variations considered.
 
-### Amendment 2026-12-17 (QR as a second carrier of the selection; proposed)
+### Amendment 2026-12-17 (QR as a second carrier of the selection)
 
-**Status:** proposed in #1892, waiting for the critical review and Marc's decision. Design and
-frozen strings: [`TB-2026-12-17-qr-sign-in-fluid-path`](backlog/TB-2026-12-17-qr-sign-in-fluid-path.md);
-frame: [`I-2026-12-16-qr-sign-in-fluid-path`](backlog/ideas/I-2026-12-16-qr-sign-in-fluid-path.md).
-
-The selector model stays; this is an amendment, not a new ADR.
+**Accepted for #1892, revised after the #1906 device walk.** The
+[brief](backlog/TB-2026-12-17-qr-sign-in-fluid-path.md) records the signed strings and the
+[idea](backlog/ideas/I-2026-12-16-qr-sign-in-fluid-path.md) records the owner's choices.
+The [QR guide](../../docs/QR_SIGN_IN.md) holds the wire fixture, operating rules and limits.
 
 **Implementation status:** slice 1 (contract and core, #1892) implemented: migration V46, the scanned
 pull and the automatic respond on the Auth API, `knownBrowser` and the QR fields on the Integration
 API create, the `auto-accept` switch on the Admin API, Demo Device, Dart SDK, Crypto API helper
 types and `bruno/` (`auth-attempts-scanned/`). Slice 2 (TypeScript SDK and demo-login, #1902)
-implemented. Slice 3 (mobile) implemented: Scan to sign in and Scan the QR instead, the scanned pull
-with the four-segment verification, the automatic branch through the protected path, the result
-screen with Turn off automatic sign-in, and the per-enrollment opt-in. Slice 4 (Admin UI and closing
-documents) follows; each slice PR updates this line.
+implemented. Slice 3 (#1906) covers mobile, the revised QR envelope, browser trust and
+the security wording. Slice 4 owns the Admin UI controls and walkthrough.
 
 1. **The QR is a second way to carry the selection,** for fluidity. The integrating screen shows the
    code and a QR holding the code plus a 128-bit attempt selector. The person scans instead of typing;
@@ -1583,16 +1580,25 @@ documents) follows; each slice PR updates this line.
    `<proofToken>|<authAttemptId>|<code>|<eligible>`. The server signs `true` only for a scanned
    match, an attempt the integration created as coming from a known browser, an integration whose
    Tenant Admin enabled auto-accept, and never for the system integration or an administrator's
-   enrollment. The person's own opt-in is checked on the phone. Any doubt is `false`, which means the
-   explicit card (§17, fail-closed).
-4. **Interaction invariant kept** (§5 above): the person who initiates is the person who approves.
-   Auto-accept removes the Approve tap only when the browser that started the sign-in is one the
-   integration already knows for that username; the scan is the person's gesture.
-5. **Additive:** a released app that never scans keeps working; no flip.
-6. **Claim:** only "the fluid path adds no phishing exposure compared with the typed code" (lock L5),
-   with residual R5 named: a browser that won one session by real-time phishing becomes known, so a
-   later lure needs only a scan. Accepted by Marc on 2026-12-17 with three bounds (brief § Owner
-   decisions).
+   enrollment. The phone also requires opt-in for the selected account. A valid `false`
+   leads to the card. An unverifiable flag stops the scan.
+4. **The scan can be the approval gesture.** Explain that before aiming the camera. Retain
+   any required phone confirmation. A cancellation sends nothing. The app can enforce its
+   own preference independently. A fresh server-mandated biometric policy and attestation
+   are separate work. Automatic mode in the audit identifies the signed response only.
+5. **Preserve short codes.** They select within an enrollment already chosen by the person.
+   Home still needs to choose a key. The original `EZKA1` assumed the phone had an
+   integration ID. It had an enrollment ID, and several accounts can share an integration
+   anyway (#1908). `EZKA2` uses the existing device public key to recompute a per-attempt
+   hint locally. No stable ID, bind change or trial requests. A party with the key or its
+   hash can correlate a QR. Only one match permits one pull to the stored URL. A typed
+   client remains compatible. Old scan formats are rejected.
+6. **Relay remains possible (L5, R5).** The scan can remove an opportunity to refuse.
+   Retire the earlier comparison with typed-code phishing exposure. A previously approved
+   browser, including one used in a phish, may be recognized. Show the result and a way
+   to disable future automatic approvals. The service must bound recognition to 30 days
+   idle and 90 absolute, bind completion to the starting browser and serialize revocation
+   with session issuance. A stale approval cannot restore a forgotten association.
 
 ### Alternatives Considered
 

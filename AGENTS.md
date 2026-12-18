@@ -122,6 +122,8 @@ database, Admin UI demo-mode presets; a few steps and expected results).
 
 ## Where to read (load on demand)
 
+For QR sign-in (#1892, #1906), start with [routing, consent, revocation and evidence](docs/QR_SIGN_IN.md).
+
 No ritual reads at session start: not the full `docs/ENDPOINT.md`, not `PRD.md` (a stub), not
 `docs/PROJECT_POSITIONING.md`. Read product framing when identity or scope matters, then only the
 sections the work needs.
