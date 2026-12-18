@@ -325,6 +325,8 @@ describe('HomeScreen', () => {
       const tree = await setupScanner();
       const cue = tree.root.find(node => node.props.testID === 'ezkey.e2e.home.scanMode');
       expect(JSON.stringify(cue.props.children)).toContain('review the request');
+      const button = tree.root.find(node => node.props.testID === 'ezkey.e2e.home.scanToSignIn');
+      expect(button.props.accessibilityLabel).toContain('review the request');
       const info = tree.root.find(node => node.props.testID === 'ezkey.e2e.home.scanToSignInInfo');
       await renderer.act(async () => { info.props.onPress(); });
       expect(alert).toHaveBeenCalledWith('Before you scan', expect.stringContaining('approves right away'), expect.any(Array));

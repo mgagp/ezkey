@@ -330,9 +330,11 @@ export const HomeScreen: React.FC = () => {
                   onPress={scanSignIn.openScanner}
                   disabled={scanSignIn.isWorking}
                   accessibilityRole="button"
-                  accessibilityLabel={scanSignIn.isWorking ? t('scanSignIn.working') : t('home.scanToSignIn')}
+                  accessibilityLabel={
+                    scanSignIn.isWorking ? t('scanSignIn.working') : `${t('home.scanToSignIn')}. ${scanSignIn.mode}`
+                  }
                   accessibilityState={{disabled: scanSignIn.isWorking, busy: scanSignIn.isWorking}}
-                  accessibilityHint={`${t('home.scanToSignInHint')} ${scanSignIn.mode}`}>
+                  accessibilityHint={t('home.scanToSignInHint')}>
                   {scanSignIn.isWorking ? (
                     <ActivityIndicator color={colors.textOnScanAction} />
                   ) : (
