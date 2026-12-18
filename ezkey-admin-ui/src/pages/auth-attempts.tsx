@@ -117,7 +117,7 @@ function AttemptDetailDialog({
         </div>
         <dl className="space-y-3">
           <DetailInfoRow label={t('detail.labelId')}><span className="font-mono">{attempt.authAttemptId}</span></DetailInfoRow>
-          <DetailInfoRow label={t('detail.labelStatus')}><AuthAttemptStatusBadge status={attempt.authAttemptStatus} /></DetailInfoRow>
+          <DetailInfoRow label={t('detail.labelStatus')}><AuthAttemptStatusBadge status={attempt.authAttemptStatus} autoAccepted={attempt.autoAccepted === true} /></DetailInfoRow>
           <DetailInfoRow label={t('detail.labelEnrollment')}>
             {attempt.enrollmentId != null ? (
               <Link
@@ -375,7 +375,7 @@ export default function AuthAttemptsPage() {
         header: t('list.columns.status'),
         key: 'authAttemptStatus',
         sortKey: 'authAttemptStatus',
-        render: (r) => <AuthAttemptStatusBadge status={r.authAttemptStatus} />,
+        render: (r) => <AuthAttemptStatusBadge status={r.authAttemptStatus} autoAccepted={r.autoAccepted === true} />,
       },
       enrollmentCol,
       integrationCol,

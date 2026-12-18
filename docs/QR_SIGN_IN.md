@@ -57,6 +57,12 @@ Use the [TypeScript SDK example](../ezkey-sdk/javascript/README.md#sign-in-by-qr
 and [Demo Login](../ezkey-demo-login/README.md) together. Local HTTP with secure cookies disabled
 exercises the explicit path only.
 
+**Operator switch.** A Tenant Admin or Global Admin turns the feature on or off per integration in
+the Admin UI (integration page, off by default, absent on the system integration). Off applies at
+the next pull and to a QR already scanned; it ends no session already issued. The attempt list
+and detail show "Approved automatically" for an automatic approval. See the
+[walk record](../product-docs/global/backlog/walk-gates/WALK-2026-12-18-qr-auto-accept-1892.md).
+
 ## Why keep the short code?
 
 The usual two digits select a live attempt **within an already chosen enrollment**. Different

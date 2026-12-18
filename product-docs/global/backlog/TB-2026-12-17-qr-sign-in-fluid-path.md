@@ -3,7 +3,7 @@
 ## Metadata
 
 - **ID:** `TB-2026-12-17-qr-sign-in-fluid-path`
-- **Status:** `in-progress` (#1892). Design accepted on 2026-12-17, revised in #1906 after the device walk. See [QR sign-in](../../../docs/QR_SIGN_IN.md) for the current operator and device contract.
+- **Status:** `done` (#1892, slices 1 to 4). Design accepted on 2026-12-17, revised in #1906 after the device walk. See [QR sign-in](../../../docs/QR_SIGN_IN.md) for the current operator and device contract.
 - **Related idea:** [`I-2026-12-16-qr-sign-in-fluid-path`](ideas/I-2026-12-16-qr-sign-in-fluid-path.md)
   (the decision frame: locks L1 to L5, risks R1 to R4, delegated decisions, stop conditions)
 - **Decision:** [ADR-0021](../architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist)
@@ -11,7 +11,7 @@
 - **Lane:** `A`
 - **GitHub issue:** [`#1892`](https://github.com/mgagp/ezkey/issues/1892) (P1, milestone v0.3.0)
 - **Created at:** `2026-12-17`
-- **Updated at:** `2026-12-17`
+- **Updated at:** `2026-12-18`
 - **Captured by:** Marc (frame and locks), Claude Code (brief)
 
 ## Objective

@@ -21,6 +21,13 @@ release: [`RELEASING.md`](RELEASING.md).
   when the service and the account allow it. The phone can still require confirmation.
   Use **Forget all browsers** at the service to withdraw recognition and end other sessions.
   Scan only a login you just started. A QR can be relayed.
+- Admin UI: an integration page toggle for automatic sign-in from known browsers (off by
+  default, absent on the system integration, off applies at once), and an "Approved
+  automatically" label in the attempt list and detail (#1892).
+- **Coordinated update to `EZKA2`.** The QR producer (Integration API and the TypeScript SDK),
+  the readers (Demo Device, Dart SDK, Crypto API payload helper) and Ezkey Mobile must move
+  together. `EZKA1` is rejected: an old app cannot read a new QR, and a new app rejects an old
+  one. Typing the code still works everywhere. The typed pull is unchanged for released apps.
 - The development QR format changes to `EZKA2` for local single-account selection. No new
   bind field or re-enrollment is needed. The TypeScript SDK pairs `beginBrowserLogin` with
   `prepareBrowserLogin` for revocable browser trust. Demo Login resets pre-upgrade browser

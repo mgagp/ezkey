@@ -121,6 +121,23 @@
     "toastRetired": "Intégration retirée.",
     "toastDeleted": "Intégration supprimée.",
     "errorFailed": "Échec.",
-    "errorDeleteFailed": "Échec de la suppression."
+    "errorDeleteFailed": "Échec de la suppression.",
+    "autoAccept": {
+      "title": "Connexion automatique depuis les navigateurs connus",
+      "stateOn": "Activée",
+      "stateOff": "Désactivée",
+      "turnOn": "Activer",
+      "turnOff": "Désactiver",
+      "intro": "Si elle est activée, une personne qui l'a aussi activée dans l'application Ezkey peut se connecter en scannant seulement le QR, depuis un navigateur que votre application reconnaît déjà pour ce compte. Sinon, elle examine la demande et l'approuve sur son téléphone.",
+      "bounds": "Votre application décide quels navigateurs sont reconnus. Les bornes de référence sont 30 jours sans utilisation et 90 jours depuis la première approbation, avec une commande « Oublier tous les navigateurs ». Ezkey ne peut pas les vérifier à votre place.",
+      "killSwitch": "Désactivée par défaut. La désactivation s'applique aussitôt, y compris à un QR déjà scanné. Les connexions déjà approuvées ne sont pas terminées : fermez ces sessions dans votre application.",
+      "confirmTitle": "Activer la connexion automatique ?",
+      "confirmBody": "Un navigateur reconnu pourra alors se connecter par un scan, sans toucher Approuver, pour les personnes qui l'ont choisi sur leur téléphone. Un QR relayé par un attaquant, ou un navigateur déjà approuvé une fois sur un poste partagé ou emprunté, peut aussi emprunter ce chemin. Ezkey ne prétend pas qu'il résiste à l'hameçonnage. Activez-la seulement si votre application reconnaît les navigateurs par compte et offre « Oublier tous les navigateurs ».",
+      "confirmButton": "Activer",
+      "cancel": "Annuler",
+      "toastOn": "Connexion automatique activée.",
+      "toastOff": "Connexion automatique désactivée.",
+      "errorFailed": "Impossible de modifier le réglage."
+    }
   }
 }

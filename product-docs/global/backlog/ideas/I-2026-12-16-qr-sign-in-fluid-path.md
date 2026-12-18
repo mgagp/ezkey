@@ -3,11 +3,11 @@
 ## Metadata
 
 - **ID:** `I-2026-12-16-qr-sign-in-fluid-path`
-- **Status:** `triaged` (value, scope and tags clarified; the decision frame is set)
+- **Status:** `done` (slices 1 to 4 merged or in review under #1892; the decision frame is kept)
 - **Priority:** see [#1892](https://github.com/mgagp/ezkey/issues/1892) (P1, milestone v0.3.0, Marc,
   2026-12-17; first set at `P2` by the agent)
 - **Created at:** `2026-12-16`
-- **Updated at:** `2026-12-17` (critical review folded)
+- **Updated at:** `2026-12-18` (slice 4: Admin UI and closing docs)
 - **Last reviewed at:** `2026-12-16`
 - **Component tags:** `auth-api`, `integration-api`, `core`, `mobile`, `sdk` (TypeScript),
   `demo-login`, `admin-ui`, `docs`, `security`

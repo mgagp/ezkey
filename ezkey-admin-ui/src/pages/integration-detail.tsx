@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Key, ListOrdered, Power, PowerOff, ShieldOff, Trash2, Users } from 'lucide-react';
+import { AlertTriangle, Key, ListOrdered, Power, PowerOff, ScanLine, ShieldOff, Trash2, Users } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { DemoReasonBadges } from '@/components/feature/demo-reason-badges';
 import { OperationalWarning } from '@/components/feature/operational-warning';
@@ -34,6 +34,7 @@ import { DetailPageNav } from '@/components/ui/detail-page-nav';
 import {
   delete1,
   getById1,
+  setAutoAccept,
 } from '@/generated/admin-api/integrations/integrations';
 import { search1 } from '@/generated/admin-api/enrollments/enrollments';
 import type { EnrollmentResponseDto, IntegrationResponseDto } from '@/generated/admin-api/model';
@@ -158,6 +159,96 @@ function DangerConfirmDialog({
         </div>
       </div>
     </Dialog>
+  );
+}
+
+// ── Automatic sign-in from known browsers (#1892) ───────────────────────────
+
+function AutoAcceptCard({ integration }: { integration: IntegrationResponseDto }) {
+  const { t } = useTranslation('integrations');
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [isPending, setIsPending] = useState(false);
+  const enabled = integration.autoAcceptEnabled === true;
+  const integrationId = integration.id;
+
+  const apply = (next: boolean) => {
+    if (integrationId == null) return;
+    setIsPending(true);
+    setAutoAccept(integrationId, { enabled: next })
+      .then(() => {
+        void queryClient.invalidateQueries({ queryKey: ['integration', integrationId] });
+        toast(next ? t('detail.autoAccept.toastOn') : t('detail.autoAccept.toastOff'));
+        setConfirmOpen(false);
+      })
+      .catch((e) => toast(getTranslatedApiError(e, t, t('detail.autoAccept.errorFailed')), 'error'))
+      .finally(() => setIsPending(false));
+  };
+
+  return (
+    <>
+      <Card data-testid="auto-accept-card">
+        <CardHeader>
+          <CardTitle>{t('detail.autoAccept.title')}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <Badge variant={enabled ? 'warning' : 'muted'} data-testid="auto-accept-state">
+                {enabled ? t('detail.autoAccept.stateOn') : t('detail.autoAccept.stateOff')}
+              </Badge>
+              {enabled ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="gap-1.5"
+                  isLoading={isPending}
+                  onClick={() => apply(false)}
+                >
+                  <ScanLine className="size-3.5" />
+                  {t('detail.autoAccept.turnOff')}
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => setConfirmOpen(true)}
+                >
+                  <ScanLine className="size-3.5" />
+                  {t('detail.autoAccept.turnOn')}
+                </Button>
+              )}
+            </div>
+            <p className="text-xs text-fg-muted">{t('detail.autoAccept.intro')}</p>
+            <p className="text-xs text-fg-muted">{t('detail.autoAccept.bounds')}</p>
+            <p className="text-xs text-fg-muted">{t('detail.autoAccept.killSwitch')}</p>
+          </div>
+        </CardContent>
+      </Card>
+      <Dialog
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        title={t('detail.autoAccept.confirmTitle')}
+        size="sm"
+      >
+        <div className="space-y-4">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="size-5 text-warning shrink-0 mt-0.5" />
+            <p className="text-sm">{t('detail.autoAccept.confirmBody')}</p>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" onClick={() => setConfirmOpen(false)}>
+              {t('detail.autoAccept.cancel')}
+            </Button>
+            <Button isLoading={isPending} onClick={() => apply(true)}>
+              {t('detail.autoAccept.confirmButton')}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    </>
   );
 }
 
@@ -428,6 +519,10 @@ export default function IntegrationDetailPage() {
               </CardContent>
             </Card>
           </div>
+        )}
+
+        {integration && !isSystemIntegration && !isRetired && (
+          <AutoAcceptCard integration={integration} />
         )}
 
         {integration && !isRetired && integration.operational === false && (

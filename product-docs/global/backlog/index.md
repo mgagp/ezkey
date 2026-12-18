@@ -98,7 +98,7 @@ remains orthogonal to the closed September operability program. Wave B closeout:
 | `I-2026-10-13-pam-tmp-log-hardening` | PAM debug logs under `/tmp` (TOCTOU / symlink; CodeQL 123/124) | `done` | `P3` | `pam`, `security`, `docs` | `2026-10-13` |
 | `I-2026-10-21-inverted-challenge-code-mode` | Inverted challenge-code mode (mobile shows, integration enters) | `archived` | `P3` | `auth-api`, `mobile`, `integration-api`, `docs`, `security` | `2026-12-02` |
 | `I-2026-12-02-third-party-approval` | Approval by a third party, and what-you-see-is-what-you-sign (contextual authentication retired, #1646) | `parked` | `P3` | `auth-api`, `mobile`, `integration-api`, `docs`, `security` | `2026-12-02` |
-| `I-2026-12-16-qr-sign-in-fluid-path` | Sign-in by QR scan, with an opt-in fluid path (auto-accept from a known browser; first idea with a decision frame) | `triaged` | `P1` (#1892) | `auth-api`, `integration-api`, `core`, `mobile`, `sdk`, `demo-login`, `admin-ui`, `docs`, `security` | `2026-12-17` |
+| `I-2026-12-16-qr-sign-in-fluid-path` | Sign-in by QR scan, with an opt-in fluid path (auto-accept from a known browser; first idea with a decision frame) | `done` | `P1` (#1892) | `auth-api`, `integration-api`, `core`, `mobile`, `sdk`, `demo-login`, `admin-ui`, `docs`, `security` | `2026-12-17` |
 | `I-2026-11-01-pam-macos-windows-exploration` | ezkey-pam host-grade level and Mac-native integration (#1112) | `active` | `P3` (#1112) | `pam`, `docs`, `lab:experimental` | `2026-11-30` |
 | `I-2026-11-03-enrollment-invitation-links` | Enrollment invitation links (deep links next to the QR code) | `captured` | `P2` | `admin-api`, `admin-ui`, `auth-api`, `mobile`, `sdk-dart`, `infra`, `docs`, `security` | `2026-11-30` |
 | `I-2026-11-21-demo-login-reference-integration` | Demo Login replaces the Demo App Acme (TypeScript SDK, SQLite, one Docker image) (#1430) | `active` | `P1` (#1430) | `demo-login`, `sdk`, `infra (community)`, `site`, `docs` | `2026-11-30` |
@@ -109,7 +109,7 @@ remains orthogonal to the closed September operability program. Wave B closeout:
 | ID | Title | Status | Related idea |
 |----|-------|--------|--------------|
 | `TB-2026-12-02-code-selected-pull-and-coexistence` | Code-selected pull and coexistence (#1646 phases 4 and 5) | `under-review` | — (program [#1646](https://github.com/mgagp/ezkey/issues/1646), ADR-0021) |
-| [`TB-2026-12-17-qr-sign-in-fluid-path`](TB-2026-12-17-qr-sign-in-fluid-path.md) | [QR sign-in](../../../docs/QR_SIGN_IN.md) · local routing, consent and browser revocation (#1906) | `in-progress` | `I-2026-12-16-qr-sign-in-fluid-path` ([#1892](https://github.com/mgagp/ezkey/issues/1892)) |
+| [`TB-2026-12-17-qr-sign-in-fluid-path`](TB-2026-12-17-qr-sign-in-fluid-path.md) | [QR sign-in](../../../docs/QR_SIGN_IN.md) · local routing, consent and browser revocation (#1906) | `done` | `I-2026-12-16-qr-sign-in-fluid-path` ([#1892](https://github.com/mgagp/ezkey/issues/1892)) |
 | `TB-2026-11-24-sms-challenge-connector` | Send the enrollment challenge by SMS (parked 2026-11-25) | `archived` | `I-2026-0024` |
 | `TB-2026-11-06-connector-delivery-contract-v0` | Connector delivery contract v0 and directory sketch (`#1206` step 2) | `promoted` | `V-2026-11-04-connector-spi` |
 | `TB-2026-08-29-admin-api-remove-m2m-hatch` | Remove Admin API API-key M2M hatch | `done` | `I-2026-08-29-admin-api-remove-m2m-hatch` |
