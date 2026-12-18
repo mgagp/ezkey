@@ -58,7 +58,11 @@ function normalizeTenantDescription(desc: string | null | undefined): string | u
 }
 
 function newestFirst(left: EnrollmentMetadataRecord, right: EnrollmentMetadataRecord): number {
-  return new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime();
+  const time = (value: string): number => {
+    const parsed = new Date(value).getTime();
+    return Number.isNaN(parsed) ? 0 : parsed;
+  };
+  return time(right.createdAt) - time(left.createdAt);
 }
 
 /**

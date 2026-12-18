@@ -93,13 +93,13 @@ describe('groupEnrollmentsByInstallation', () => {
         id: '1',
         tenantName: 'Acme',
         createdAt: '2025-01-01T00:00:00.000Z',
-        favorited: false,
+        favorited: true,
       }),
       makeEnrollment({
         id: '2',
         tenantName: 'Acme',
         createdAt: '2025-01-03T00:00:00.000Z',
-        favorited: true,
+        favorited: false,
       }),
       makeEnrollment({
         id: '3',
@@ -110,7 +110,7 @@ describe('groupEnrollmentsByInstallation', () => {
     ];
     const result = groupEnrollmentsByInstallation(enrollments);
     expect(result[0].tenantGroups[0].enrollments.map(e => e.id)).toEqual(['2', '3', '1']);
-    // ids 2,3,1 = createdAt 01-03, 01-02, 01-01: same order with or without the favorite flag
+    // The favorite is id 1, the oldest: it is not pinned first.
   });
 
   it('uses installation host as fallback display name when branding is missing', () => {
