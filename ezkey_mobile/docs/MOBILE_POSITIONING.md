@@ -121,9 +121,7 @@ Settings and About stay unchanged unless they reprint enrollment labels.
 
 ### Home order within an installation
 
-Decided by Marc on 2026-12-17 (#1904). Home code follows it in the slice that closes #1904; until
-then Home sorts tenant groups alphabetically, so header-less admin cards sit under the section
-above them.
+Decided by Marc on 2026-12-17 (#1904); Home implements it.
 
 **Why.** The authenticator is pull-only: at an Admin UI login the person opens the app, finds the
 card, taps it, then *Check pending*. A stable, predictable place is the 3-second rule. Several hats

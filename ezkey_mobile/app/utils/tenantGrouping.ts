@@ -11,6 +11,7 @@
 
 import type {EnrollmentMetadataRecord} from '../services/storage/enrollmentStorage';
 import type {Installation} from '../services/api/types';
+import {isSameDisplayLabel, normalizeDisplayLabel} from './enrollmentDisplay';
 import {
   hydrateInstallationMetadata,
   shouldShowInstallationHostHint,
@@ -34,7 +35,11 @@ export type TenantGroup = {
 export type InstallationGroup = {
   installation: Installation;
   showHostHint: boolean;
+  /** Admin MFA block: first in the zone, no header (#1904). */
+  adminEnrollments: EnrollmentMetadataRecord[];
+  /** Business tenant sections, alphabetical; rendered after the header-less regular cards. */
   tenantGroups: TenantGroup[];
+  /** Regular enrollments with no tenant section header: rendered after the admin block. */
   ungroupedEnrollments: EnrollmentMetadataRecord[];
 };
 
@@ -52,18 +57,43 @@ function normalizeTenantDescription(desc: string | null | undefined): string | u
   return desc.trim();
 }
 
+function newestFirst(left: EnrollmentMetadataRecord, right: EnrollmentMetadataRecord): number {
+  return new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime();
+}
+
 /**
- * Sorts enrollments: favorites first, then newest by createdAt.
+ * Sorts enrollments newest first by createdAt. `favorited` takes no part: no screen sets it.
  *
  * @param items Enrollments to sort
  * @return Sorted array
  * @since 2025
  */
 function sortEnrollmentsWithinGroup(items: EnrollmentMetadataRecord[]): EnrollmentMetadataRecord[] {
+  return [...items].sort(newestFirst);
+}
+
+function adminRank(enrollment: EnrollmentMetadataRecord): number {
+  if (enrollment.adminType === 'GLOBAL_ADMIN') return 0;
+  if (enrollment.adminType === 'TENANT_ADMIN') return 1;
+  return 2;
+}
+
+/**
+ * Admin MFA block order: Global Admin, then Tenant Admin; same role by Account label
+ * (case-insensitive), then newest first. Sorts on what the card shows, never on the hidden
+ * tenant (MOBILE_POSITIONING.md, Home order within an installation, #1904).
+ */
+function sortAdminEnrollments(items: EnrollmentMetadataRecord[]): EnrollmentMetadataRecord[] {
   return [...items].sort((left, right) => {
-    if (left.favorited && !right.favorited) return -1;
-    if (!left.favorited && right.favorited) return 1;
-    return new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime();
+    const rankCmp = adminRank(left) - adminRank(right);
+    if (rankCmp !== 0) return rankCmp;
+    const accountCmp = (normalizeDisplayLabel(left.enrollmentName) ?? '').localeCompare(
+      normalizeDisplayLabel(right.enrollmentName) ?? '',
+      undefined,
+      {sensitivity: 'base'},
+    );
+    if (accountCmp !== 0) return accountCmp;
+    return newestFirst(left, right);
   });
 }
 
@@ -106,6 +136,7 @@ function buildInstallationGroup(enrollment: EnrollmentMetadataRecord): Pick<Inst
 
 /**
  * Groups enrollments by installation, then by tenant where tenant metadata is present.
+ * Order inside an installation: admin MFA block, header-less regular cards, tenant sections (#1904).
  *
  * @param enrollments Enrollments to group (assumed pre-sorted if needed)
  * @return Ordered list of installation groups
@@ -124,12 +155,19 @@ export function groupEnrollmentsByInstallation(enrollments: EnrollmentMetadataRe
 
   const groups = Array.from(grouped.values()).map(items => {
     const [first] = items;
+    const installationBase = buildInstallationGroup(first);
     const tenantGroups = new Map<string, EnrollmentMetadataRecord[]>();
     const ungroupedEnrollments: EnrollmentMetadataRecord[] = [];
+    const adminEnrollments: EnrollmentMetadataRecord[] = [];
 
     items.forEach(item => {
+      if (item.isSystemIntegration) {
+        adminEnrollments.push(item);
+        return;
+      }
       const tenantName = normalizeTenantName(item.tenantName);
-      if (!tenantName) {
+      // A tenant equal to the installation name shows no header: same group as no tenant.
+      if (!tenantName || isSameDisplayLabel(tenantName, installationBase.installation.name)) {
         ungroupedEnrollments.push(item);
         return;
       }
@@ -162,7 +200,8 @@ export function groupEnrollmentsByInstallation(enrollments: EnrollmentMetadataRe
       .sort(sortTenantGroups);
 
     return {
-      ...buildInstallationGroup(first),
+      ...installationBase,
+      adminEnrollments: sortAdminEnrollments(adminEnrollments),
       tenantGroups: normalizedTenantGroups,
       ungroupedEnrollments: sortEnrollmentsWithinGroup(ungroupedEnrollments),
     };
