@@ -273,7 +273,10 @@ used alone.
   attestation in the SLSA provenance format. Sigstore signs it keyless, with a certificate bound
   to the workflow's GitHub OIDC identity; there is no long-lived project key
   ([#1220](https://github.com/mgagp/ezkey/issues/1220), [#1853](https://github.com/mgagp/ezkey/issues/1853)).
-  The release fails closed when an image attestation does not verify. Consumers verify with
+  The images are pushed before they are signed: when an image attestation does not verify, the run
+  fails but the image stays in the registry. The guard is the runbook: a new GHCR package is
+  private, and the draft is not published until every job of the run passed
+  ([`RELEASING.md`](../RELEASING.md)). Consumers verify with
   `gh attestation verify`, pinned to the signer workflow and the tag
   ([`RUN_RELEASE_JARS.md`](RUN_RELEASE_JARS.md) § 0).
 - **Why not L3 (not claimed).** Two gaps. (a) The build does not run in a reusable workflow, which
