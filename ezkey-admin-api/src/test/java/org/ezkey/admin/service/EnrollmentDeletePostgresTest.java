@@ -73,6 +73,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -96,7 +98,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /**
  * Proves on PostgreSQL, with the schema Flyway applies, what {@code DELETE
  * /api/v1/enrollments/{id}} leaves behind in the enrollment table and in the sealed audit table
- * (#1825).
+ * (#1825). Also covers the shared self-refusal audit for revoke and deactivate (#1907).
  *
  * <p>The schema, the foreign keys ({@code ezkey_audit_log.enrollment_id} {@code ON DELETE SET
  * NULL}, {@code ezkey_auth_attempt.enrollment_id} {@code NO ACTION}), the versioned removal and the
@@ -306,9 +308,13 @@ class EnrollmentDeletePostgresTest {
     assertRefusalAudited(id, "linked to an administrator");
   }
 
-  @Test
-  @DisplayName("Self refusal (403) writes one linked FAILURE attributed to the admin (#1827)")
-  void selfRefusalWritesOneFailure() throws SQLException {
+  @ParameterizedTest
+  @CsvSource({
+    "ENROLLMENT_DELETED, enrollment_deletion_failed",
+    "ENROLLMENT_REVOKED, enrollment_revocation_failed",
+    "ENROLLMENT_DEACTIVATED, enrollment_deactivation_failed"
+  })
+  void selfRefusalWritesOneFailure(EventType type, String action) throws SQLException {
     Enrollment row = save("own");
     Integer id = row.getEnrollmentId();
     Integer adminId =
@@ -325,19 +331,42 @@ class EnrollmentDeletePostgresTest {
             new UsernamePasswordAuthenticationToken(
                 new AdminPrincipal(adminId, AdminType.GLOBAL_ADMIN, null, null), null));
     try {
-      assertThatThrownBy(() -> controller.delete(id, reason, http))
+      assertThatThrownBy(
+              () -> {
+                switch (type) {
+                  case ENROLLMENT_DELETED -> controller.delete(id, reason, http);
+                  case ENROLLMENT_REVOKED -> controller.revoke(id, reason, http);
+                  case ENROLLMENT_DEACTIVATED -> controller.deactivate(id, reason, http);
+                  default -> throw new AssertionError(type);
+                }
+              })
           .isInstanceOf(SelfRevocationNotAllowedException.class);
     } finally {
       when(adminRepository.findByEnrollmentId(id)).thenReturn(Optional.empty());
     }
 
     assertThat(enrollmentExists(id)).isTrue();
-    assertRefusalAudited(id, "your own enrollment");
+    String verb = type == EventType.ENROLLMENT_DELETED ? "delete" : "revoke or deactivate";
+    String message = "Cannot " + verb + " your own enrollment. Use the recovery flow to reset it.";
     assertThat(
             count(
-                "SELECT count(*) FROM ezkey_audit_log WHERE reason = ? AND admin_id = ?",
+                "SELECT count(*) FROM ezkey_audit_log WHERE enrollment_id = ? OR reason = ?",
+                id,
+                reason))
+        .isEqualTo(1);
+    assertThat(
+            count(
+                "SELECT count(*) FROM ezkey_audit_log WHERE reason = ? AND admin_id = ?"
+                    + " AND enrollment_id = ? AND integration_id = ? AND event_type = ?"
+                    + " AND event_action = ? AND event_status = 'FAILURE' AND error_message = ?"
+                    + " AND entry_hmac IS NOT NULL",
                 reason,
-                adminId))
+                adminId,
+                id,
+                INTEGRATION_ID,
+                type.name(),
+                action,
+                message))
         .isEqualTo(1);
   }
 
@@ -585,6 +614,9 @@ class EnrollmentDeletePostgresTest {
     AccessControlService accessControlService() {
       AccessControlService access = mock(AccessControlService.class);
       when(access.canAccessEnrollment(
+              org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+          .thenReturn(true);
+      when(access.canRevokeEnrollment(
               org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
           .thenReturn(true);
       return access;

@@ -54,7 +54,23 @@ All critical admin operations are now audited:
 - Enrollments: Creation, deletion with integration tracking
 - Auth Attempts: Creation with challenge requirements
 
-**Audit order for a mutation (#1825).** A `SUCCESS` event is written after the mutation committed, never before. The audit write runs in its own transaction and is fail-open (absorbed, logged at `ERROR`, `AUDIT_WRITE_FAILED` alert), and the table is append-only and HMAC-sealed, so an event written first cannot be corrected when the mutation then fails. A failure after the business guards passed writes a `FAILURE` event; a guard refusal of an enrollment delete (own enrollment 403, admin-linked 409, authentication history 409) writes the same `FAILURE` (`enrollment_deletion_failed`), linked to the live enrollment, with the guard's fixed message and the admin's `reason` (#1827; decision: all three are audited, so the same refusal leaves the same trace whichever check finds it; no rate limit, the endpoint is admin-only and needs a justification). For a delete, the event leaves `enrollment_id` empty (the row is gone and the foreign key would refuse the insert) and carries the id in `eventDetails`, as `IntegrationController.delete` does. Evidence: `EnrollmentDeletePostgresTest`.
+**Audit order for a mutation (#1825).** A `SUCCESS` event is written after the mutation committed, never before. The audit write runs in its own transaction and is fail-open (absorbed, logged at `ERROR`, `AUDIT_WRITE_FAILED` alert), and the table is append-only and HMAC-sealed, so an event written first cannot be corrected when the mutation then fails. A failure after the business guards passed writes a `FAILURE` event; a guard refusal of an enrollment delete (own enrollment 403, admin-linked 409, authentication history 409) writes the same `FAILURE` (`enrollment_deletion_failed`), linked to the live enrollment, with the guard's fixed message and the admin's `reason` (#1827; decision: all three are audited, so the same refusal leaves the same trace whichever check finds it; no rate limit, the endpoint is admin-only and needs a justification). For a successful delete, the event leaves `enrollment_id` empty (the row is gone and the foreign key would refuse the insert) and carries the id in `eventDetails`, as `IntegrationController.delete` does. Evidence: `EnrollmentDeletePostgresTest`.
+
+**Self-revocation and self-deactivation (#1907).** After the access check, the same lockout guard protects both operations. Each refusal attempts one sealed `FAILURE` on the live enrollment with its integration, resolved tenant, acting admin, fixed guard message and supplied reason (optional for deactivation). Revoke uses `ENROLLMENT_REVOKED` / `enrollment_revocation_failed`. Deactivate uses `ENROLLMENT_DEACTIVATED` / `enrollment_deactivation_failed`. The independent audit transaction survives rollback. An audit outage remains observable as above and the refusal still returns 403. Neither operation reaches the mutation or its `SUCCESS`. No new rate limit applies.
+
+Other enrollment paths reviewed for #1907 (recommendations only)
+
+| Path | Current behavior and decision |
+| --- | --- |
+| Admin recovery reset | Keep existing coverage. Rate limits, invalid credentials, ownership and invalid requests already produce `FAILURE`, unexpected errors produce `ERROR`. A second write would duplicate evidence. |
+| Bulk revoke | Recommend one integration-level failure for the system integration guard in a separate change because it blocks mass lockout. Keep self skips in the summary because the batch can still succeed. |
+| Bulk deactivate | Same mass lockout risk and silent system guard as bulk revoke. Recommend one failure per refused request and keep individual skips in the summary. |
+| Bulk reactivate | Keep the eligible-row filter. No matching inactive verified rows is a normal no-op. |
+| Reactivate | Keep already-active no-ops silent. Consider auditing revoked or unverified state conflicts together with deactivation if operators need evidence of stale requests. |
+| Deactivate | Keep already-inactive no-ops silent. Defer the revoked-state conflict for the same reason. The self guard above runs first. |
+| Admin first activation | Keep existing authentication and state failure events. These protect onboarding and do not represent an enrollment mutation. |
+| Admin account activation and deactivation | Keep existing missing-admin and deactivation guard failures. Review early role denials separately as authorization events. Idempotent calls change no state. |
+| Access denied or missing target | Keep separate from self-refusals. An inaccessible or absent target cannot safely supply a tenant-scoped enrollment link. |
 
 ### ✅ Auth API Audit Coverage
 
