@@ -27,10 +27,13 @@ gh repo view mgagp/ezkey --json description,homepageUrl,repositoryTopics
 
 ## Social preview
 
-The image shown when someone shares a link to the repository.
+The image shown when someone shares a link to the repository or to ezkey.org. One file serves
+both.
 
-- **Image:** [`social-preview.png`](social-preview.png), 1280×640 PNG (the size GitHub
-  recommends), under 1 MB.
+- **Image:** [`sites/ezkey-org/social-preview.png`](../../sites/ezkey-org/social-preview.png),
+  1280×640 PNG (the size GitHub recommends), under 1 MB. Every ezkey.org page names it in
+  `og:image` and `twitter:image` as `https://ezkey.org/social-preview.png`; social networks do not
+  render the SVG logo used there before.
 - **Source:** [`social-preview.html`](social-preview.html): the ezkey.org gradient, the repository
   logo (`logo.svg`), the README's description, "Open source · MIT" and "Public alpha".
 - **Regenerate** (Git Bash, from the repository root; Edge works with the same flags):
@@ -38,12 +41,14 @@ The image shown when someone shares a link to the repository.
   ```bash
   "/c/Program Files/Google/Chrome/Application/chrome.exe" --headless --hide-scrollbars \
     --force-device-scale-factor=1 --window-size=1280,640 --allow-file-access-from-files \
-    --screenshot="$(pwd -W)/docs/branding/social-preview.png" \
+    --screenshot="$(pwd -W)/sites/ezkey-org/social-preview.png" \
     "file:///$(pwd -W)/docs/branding/social-preview.html"
   ```
 
-- **Upload:** GitHub offers no API for it. The maintainer uploads the PNG under **Settings →
-  General → Social preview → Edit → Upload an image**.
+- **After a change, publish it twice:** GitHub offers no API for the social preview, so the
+  maintainer uploads the PNG under **Settings → General → Social preview → Edit → Upload an
+  image** (current image uploaded 2026-12-18). ezkey.org serves the new file after its next
+  deploy.
 
 ## GitHub features not used, by choice
 
