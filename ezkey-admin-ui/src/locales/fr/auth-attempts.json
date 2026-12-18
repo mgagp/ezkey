@@ -56,6 +56,8 @@
     "helpAccepted": "L'utilisateur a approuvé la demande d'authentification.",
     "helpRejected": "L'utilisateur a refusé la demande d'authentification.",
     "helpExpired": "Aucune réponse dans le délai imparti, ou demande annulée.",
-    "helpInvalid": "Une approbation est arrivée avec le mauvais code. La demande est close."
+    "helpInvalid": "La réponse a été refusée : code erroné, vérification échouée ou approbation automatique plus permise. La demande est close.",
+    "labelAcceptedAuto": "Approuvé automatiquement",
+    "helpAcceptedAuto": "La personne a scanné le QR sur un navigateur signalé comme reconnu par l'application et le téléphone a signé la forme automatique : aucun toucher sur Approuver. C'est le mode de réponse signé, pas une preuve de présence ni de la session finale de l'application."
   }
 }

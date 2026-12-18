@@ -30,14 +30,22 @@ const VARIANTS: Record<AuthAttemptDtoAuthAttemptStatus, 'success' | 'warning' | 
   INVALID: 'error',
 };
 
-export function AuthAttemptStatusBadge({ status }: { status: AuthAttemptDtoAuthAttemptStatus }) {
+export function AuthAttemptStatusBadge({
+  status,
+  autoAccepted = false,
+}: {
+  status: AuthAttemptDtoAuthAttemptStatus;
+  /** True when the signed response was the automatic form (#1892): no Approve tap. */
+  autoAccepted?: boolean;
+}) {
   const { t } = useTranslation('auth-attempts');
-  const labelKey = LABEL_KEYS[status];
+  const automatic = autoAccepted && status === 'ACCEPTED';
+  const labelKey = automatic ? 'status.labelAcceptedAuto' : LABEL_KEYS[status];
   const label = labelKey ? t(labelKey) : status;
   const variant = VARIANTS[status] ?? 'muted';
-  const helpKey = HELP_KEYS[status];
+  const helpKey = automatic ? 'status.helpAcceptedAuto' : HELP_KEYS[status];
   const tooltipContent = helpKey ? t(helpKey) : undefined;
-  const badge = <Badge variant={variant}>{label}</Badge>;
+  const badge = <Badge variant={variant} data-auto-accepted={automatic || undefined}>{label}</Badge>;
   if (tooltipContent) {
     return <Tooltip content={tooltipContent}>{badge}</Tooltip>;
   }

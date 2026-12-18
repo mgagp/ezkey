@@ -199,8 +199,25 @@ automatic approval. The current contract provides no proof of biometric authenti
 - **Repeat lure (R5).** A successful phish or an approved login on a borrowed computer can
   leave the browser known. A subsequent scan may approve immediately. The reference app
   enforces 30 days idle, 90 days absolute, and account-wide revocation that invalidates
-  pending logins and ends other sessions. The phone offers immediate opt-out for future
+  pending logins (the reference app also ends other sessions; another application must do so itself). The phone offers immediate opt-out for future
   scans. Re-enabling can reactivate live associations until the service forgets them.
+  The bounds belong to the integrating application, not to Ezkey: the server cannot see a
+  browser association and cannot check them. Marc accepted R5 with these three bounds on
+  2026-12-17 (30 days idle, 90 days absolute, Forget all browsers). The Admin UI integration
+  toggle is the operator's kill switch: off applies from the next pull or response, also to a QR already
+  scanned, and ends no session already issued. The server refuses the setting on the system integration only: a
+  retired integration keeps its flag but can create no attempt.
+- **Linkability (#1908).** The phone matches a scan on the installation alone and pulls once
+  for each non-administrator enrollment it holds there. The server operator can see one
+  device pull several enrollments, possibly of different tenants, within milliseconds.
+  Each such pull spends that enrollment's rate budget, even on a `204`. Accepted for
+  v0.3.0; the fix (the integration id in the bind response) stays P3.
+- **Relayed scan.** A scan approves one exact attempt; it does not show which site the
+  person was looking at. A relayed QR can obtain a session on the explicit path (R1), and
+  on a recognized browser without the card when both parties opted in (R5).
+- **Operator view.** The audit and the Admin UI attempt list show whether a response was
+  automatic (the signed response mode). They cannot tell an intended fluid sign-in from an
+  R5 case, and they do not prove presence, intent or the application session.
 
 The temporary hint removes a stable ID from the QR. A holder of a candidate public key
 can still test that association offline. See [routing, evidence and recovery](QR_SIGN_IN.md)

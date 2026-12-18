@@ -75,3 +75,5 @@ Standing rules:
 - Filled Walk Gate (enrollment Name / User ID, #940):
   - [`backlog/walk-gates/WALK-2026-11-23-enrollment-user-id-940.md`](backlog/walk-gates/WALK-2026-11-23-enrollment-user-id-940.md) — User ID under Name, help, empty-User-ID warning on application integrations only, EN/FR (PR #1455)
   - [`backlog/walk-gates/WALK-2026-11-25-enrollment-code-1494.md`](backlog/walk-gates/WALK-2026-11-25-enrollment-code-1494.md) — copy the enrollment code (the QR JSON, server-composed) on the record, the administrator bind card, activation and recovery, EN/FR (#1494)
+- Filled Walk Gate (QR automatic sign-in setting and label, #1892 slice 4):
+  - [`backlog/walk-gates/WALK-2026-12-18-qr-auto-accept-1892.md`](backlog/walk-gates/WALK-2026-12-18-qr-auto-accept-1892.md) — integration toggle, confirmation, "Approved automatically" label, EN/FR
