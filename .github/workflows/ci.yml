@@ -1013,16 +1013,6 @@ jobs:
           MAVEN_CACHE_PROOF: ${{ inputs.cache_proof }}
         run: bash scripts/ci-maven-cache.sh report-restore
 
-      - name: Slice 4 diagnostic - replay previous main archive before online fallback
-        if: github.event_name == 'pull_request' && steps.maven-restore.outputs.cache-matched-key == 'maven-docker-Linux-v1-68ef289725167dd36ef98d8f7b47a0c9bbbfd0a700499c5b03043cc438ae3f06'
-        env:
-          MAVEN_REPO: /home/runner/maven-replay
-          MAVEN_CACHE_SCOPE: docker
-          EZKEY_MAVEN_DOCKER_OFFLINE: 'true'
-        run: |
-          cp -a /home/runner/maven-docker/repository "$MAVEN_REPO"
-          bash scripts/ci-maven-cache.sh run docker-warm -- bash scripts/ci-warm-docker-maven-repo.sh "$MAVEN_REPO"
-
       - name: Resolve the image build's Maven set (fails loudly on a Central refusal)
         env:
           MAVEN_REPO: /home/runner/maven-docker/repository
@@ -1328,14 +1318,11 @@ jobs:
   # Heavy: runs on pull requests and nightly, not on the post-merge push.
   connectors:
     name: connectors
-    # Wait for ha-smoke so the two cold Docker warms do not share the runner egress.
-    # A parallel miss gets HTTP 429 on the Spring Boot BOM (#1829). A skipped ha-smoke
-    # (connectors-only path, or heavy=false) still lets this job run.
-    needs: [changes, ha-smoke]
+    # Both Docker warm readers run offline on exact restores (#1874).
+    needs: [changes]
     if: >-
       !cancelled() &&
       needs.changes.result == 'success' &&
-      (needs.ha-smoke.result == 'success' || needs.ha-smoke.result == 'failure' || needs.ha-smoke.result == 'skipped') &&
       (needs.changes.outputs.connectors == 'true' || needs.changes.outputs.workflows == 'true')
       && needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-24.04

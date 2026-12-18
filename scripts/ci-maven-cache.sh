@@ -141,7 +141,7 @@ cmd_key() {
     backend)
       info="$(mvn -B -v)"
       version="$(awk '/^Apache Maven / {print $3}' <<<"$info")"
-      java="$(awk -F '[ .]' '/^Java version: / {print $3}' <<<"$info")"
+      java="$(awk -F '[ .,]' '/^Java version: / {print $3}' <<<"$info")"
       ;;
     docker)
       # The warm runs in the pinned build image, not the runner's JVM.
@@ -189,10 +189,16 @@ cmd_report_restore() {
   # Jenkins and release keep their own resolution policy.
   [[ "${GITHUB_WORKFLOW_REF:-}" != */release.yml@* ]] || return 0
   [[ "$requested" != maven-jenkins-* ]] || return 0
-  [[ "$requested" =~ ^maven-(backend|docker)- ]] || { echo "::error::Unknown Maven key"; exit 1; }
+  if [[ ! "$requested" =~ ^maven-(backend|docker)- ]]; then
+    echo "::error::Unknown Maven key"
+    exit 1
+  fi
   local family="${BASH_REMATCH[1]}" offline=false
   if [[ "$result" == exact || "$hit" == true ]]; then
-    [[ "$result" == exact && "$hit" == true ]] || { echo "::error::Inconsistent Maven restore"; exit 1; }
+    if [[ "$result" != exact || "$hit" != true ]]; then
+      echo "::error::Inconsistent Maven restore"
+      exit 1
+    fi
     offline=true
   fi
   if [[ -n "$matched" && "$result" != skipped ]]; then
@@ -209,8 +215,7 @@ cache_error() {
 }
 
 check_origins() {
-  local matched="$1"
-  python3 - "$REPO_DIR" "$matched" <<'PY'
+  python3 - "$REPO_DIR" "$1" <<'PY'
 import os
 import pathlib
 import re
@@ -428,6 +433,11 @@ classify_log() {
   echo "downloading=${downloading} downloaded=${downloaded} jar_get=${jar_get} pom_get=${pom_get} metadata_get=${metadata_get} prefixes_get=${prefixes_get} other_get=${other_get} downloading_other=${downloading_other} could_not_transfer=${could_not} http_429=${http_429} retries=${retries} ${central_fields}"
 }
 
+# Count a GET naming a prefix once. Include failures and all repository IDs.
+request_lines() {
+  awk '/(GET|HEAD) request to https?:|Downloading from |\/\.meta\/prefixes\.txt/ && !/Downloaded from / {n++} END {print n+0}'
+}
+
 cmd_run() {
   local label="${1:-}"
   shift || true
@@ -471,10 +481,16 @@ cmd_run() {
   snapshot_repo "${after}"
   diff_out="$(diff_snapshots "${before}" "${after}")"
   counts="$(printf '%s\n' "${diff_out}" | awk '/^COUNTS / { sub(/^COUNTS /, ""); print; exit }')"
-  traffic="$(classify_log "${log}")"
-  # Count log lines once, even when a GET also names a prefix. Include all hosts.
-  local requests total
-  requests="$(awk '/(GET|HEAD) request to https?:|Downloading from |\/\.meta\/prefixes\.txt/ && !/Downloaded from / {n++} END {print n+0}' "$log")"
+  # Compose interleaves BuildKit output with connector host tests. Image Maven
+  # has a separate policy until slice 5. Keep both counts and the unfiltered log.
+  local runner_log="$log" image_requests=0 requests total
+  if [[ "$label" == connectors-host ]]; then
+    runner_log="$log.runner"
+    awk '!/^#[0-9]+ /' "$log" >"$runner_log"
+    image_requests="$(awk '/^#[0-9]+ /' "$log" | request_lines)"
+  fi
+  traffic="$(classify_log "$runner_log")"
+  requests="$(request_lines <"$runner_log")"
   total="$requests"
   if [[ -n "${GITHUB_ENV:-}" ]]; then
     [[ "${EZKEY_MAVEN_REQUESTS:-0}" =~ ^[0-9]+$ ]] || exit 1
@@ -485,7 +501,7 @@ cmd_run() {
     echo "::error::Unexpected Maven traffic on an exact hit"
     status=1
   fi
-  note "EVIDENCE kind=step scope=${MAVEN_CACHE_SCOPE:-runner} step=${label} elapsed_s=${elapsed} status=${status} offline=$offline requests=$requests job_requests=$total ${counts} ${traffic} log=${log}"
+  note "EVIDENCE kind=step scope=${MAVEN_CACHE_SCOPE:-runner} step=${label} elapsed_s=${elapsed} status=${status} offline=$offline requests=$requests job_requests=$total image_requests=$image_requests ${counts} ${traffic} log=${log}"
   listed=0
   while IFS= read -r line; do
     case "${line}" in
@@ -504,8 +520,7 @@ cmd_run() {
         ;;
     esac
   done <<<"${diff_out}"
-  if [[ "$offline" == true && "$status" != 0 ]] &&
-    grep -Eqi 'offline mode|cannot access .* offline|could not resolve|could not find artifact|no plugin found for prefix' "$log"; then
+  if [[ "$offline" == true && "$status" != 0 ]]; then
     cache_error
   fi
   return "${status}"

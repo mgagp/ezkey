@@ -375,10 +375,10 @@ else
   echo "PASS: ha-smoke does not save a cache"
 fi
 connectors_job="$(awk '/^  connectors:/{f=1} f && /^  [a-z0-9-]+:$/ && !/^  connectors:/{exit} f' "${ci_yml}")"
-if grep -q 'needs: \[changes, ha-smoke\]' <<<"${connectors_job}" && grep -q 'needs.ha-smoke.result' <<<"${connectors_job}"; then
-  echo "PASS: connectors waits until ha-smoke has finished its warm"
+if grep -Fq 'needs: [changes]' <<<"$connectors_job" && ! grep -q 'needs.ha-smoke' <<<"$connectors_job"; then
+  echo "PASS: connectors and ha-smoke warm independently"
 else
-  echo "FAIL: connectors does not wait for ha-smoke" >&2
+  echo "FAIL: connectors still waits for ha-smoke" >&2
   failures=$((failures + 1))
 fi
 # Every job that pulls a Docker Hub image calls the docker-hub-mirror action (#1874); a job added
@@ -611,7 +611,8 @@ EZKEY_MAVEN_DOCKER_OFFLINE=true EZKEY_MAVEN_BACKEND_OFFLINE=false \
   bash "$warm" "$tmp/docker-m2" >/dev/null
 assert_eq "each warm invocation isolated" "$(grep -c -- '--network none .*mvn -B -s /src/scripts/ci-maven-settings.xml -o ' "$RUNNER_TEMP/docker-args")" 5
 EZKEY_MAVEN_DOCKER_OFFLINE=false EZKEY_MAVEN_BACKEND_OFFLINE=true \
-  bash "$SCRIPT" run connectors-host -- bash -c 'mvn test' >/dev/null
+  bash "$SCRIPT" run connectors-host -- bash -c 'echo "#56 8.401 [WARNING] Could not transfer metadata /.meta/prefixes.txt from/to MavenFeed: HTTP Status: 429"; mvn test' >"$tmp/mixed"
+assert_contains "BuildKit counted separately" "$(cat "$tmp/mixed")" "offline=true requests=0 job_requests=0 image_requests=1"
 assert_contains "connector inherits backend mode" "$(tail -1 "$RUNNER_TEMP/invocations")" "ci-maven-settings.xml -o"
 GITHUB_ENV="$tmp/job" EZKEY_MAVEN_REQUESTS=4 TEST_LOG="Downloading from central: https://example.org" \
   bash "$SCRIPT" run count -- mvn test >/dev/null

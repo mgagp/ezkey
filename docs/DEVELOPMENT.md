@@ -623,8 +623,9 @@ downloads from any other repository id, such as the Jenkins lab's `repo.jenkins-
 which is where jvnet, flyway and MavenFeed show up. Retries and 429s are counted from the log
 wording, any host. `requests` counts Maven request lines across repositories once per line
 (GET, HEAD, download starts and prefix loads including transfer failures). `job_requests`
-accumulates them across wrapped steps. These are log signals, not packet counts. A silent
-successful request can escape logging. Offline enforcement comes from Maven's offline mode.
+accumulates them across wrapped steps. The connector log interleaves host tests and BuildKit.
+Its numbered BuildKit lines count separately as `image_requests`. A successful request can escape
+logging when Maven emits no transfer line. Offline enforcement comes from Maven's offline mode.
 Any request line or 429 on an offline exact hit fails the step.
 
 **Docker image builds in CI reuse a main-written Maven repository.** Central sometimes throttles
@@ -640,10 +641,10 @@ them; the image build fetched them from Central, got HTTP 429, and its tolerant 
 `maven-docker-<os>-v1-mvn<version>-jdk<major>-<hash of the CI settings, POMs, docker/Dockerfile, both connector Dockerfiles and the warm script>`.
 `maven-docker-cache` restores it and, after a green warm on trusted `main` and an exact miss,
 saves that same key. The save step requires `success()`. Pull requests, readers and every
-`cache_proof` value never save. `ha-smoke` and `connectors` restore the key, warm on a miss, and
+`cache_proof` value never save. `ha-smoke` and `connectors` restore the key, warm the repository, and
 seed BuildKit. They do not save, so a pull request no longer keeps its own `docker-maven-` copy.
-Both readers can miss on a POM-changing pull request. `connectors` waits until `ha-smoke` has finished, so the two cold
-resolutions do not share the runner egress and Central does not answer the second with HTTP 429.
+The two readers run independently because exact warms are offline (#1874).
+Both readers can miss on a POM change. Online fallback resolves the delta and retains 429 retries.
 Old `docker-maven-*` keys are not restored; they age out after 7 days unused or go first when a
 main save needs the room. The path is `/home/runner/maven-docker/repository` for every restore
 and for the save. The runner family stays on `/home/runner/.m2/repository`.
