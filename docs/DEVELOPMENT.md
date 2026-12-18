@@ -781,11 +781,21 @@ analyses uploaded on `main` at `f26cbe55`. Keep the repository CodeQL setting on
 Policy and SLAs: [`SECURITY_POSTURE.md`](SECURITY_POSTURE.md) § Code scanning policy. Triage notes:
 [`../product-docs/global/hygiene/code-scanning/`](../product-docs/global/hygiene/code-scanning/).
 
-### Code Quality Metrics
-- **Test Coverage**: Minimum 90% line coverage
-- **Code Complexity**: Cyclomatic complexity limits
-- **Code Duplication**: Duplicate code detection
-- **Technical Debt**: SonarQube analysis
+### Code quality signals
+
+What runs today, and what does not. Nothing here is a coverage or quality-score claim.
+
+- **Coverage:** JaCoCo writes a report for each module during `mvn test`
+  (`target/site/jacoco/`). No minimum is enforced, no repository-wide figure is computed, and no
+  coverage percentage is claimed. A measured floor is still open (G18 in
+  [`ci-cd-best-practices-plan.md`](engineering/ci-cd-best-practices-plan.md)).
+- **Format and style, enforced by `ci-gate`:** Spotless and Checkstyle
+  ([`checkstyle-config`](../checkstyle-config/)). Checkstyle sets no complexity limit.
+- **Static analysis:** CodeQL on every pull request (above). SpotBugs, PMD and Semgrep run in the
+  punctual [`java-doctor-curated`](../.claude/skills/java-doctor-curated/SKILL.md) lane, where PMD
+  reports complexity findings. No duplication check runs.
+- **SonarQube:** a local hygiene lane on the maintainer's Mac, not CI
+  ([`sonarqube/README.md`](../product-docs/global/hygiene/sonarqube/README.md)).
 
 ### MapStruct compile warnings
 MapStruct runs as a javac annotation processor. Several API mappers use
