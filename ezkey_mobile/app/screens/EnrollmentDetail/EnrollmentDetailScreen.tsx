@@ -638,19 +638,24 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
               setInlineFeedback(undefined);
               scanSignIn.openScanner();
             }}
+            style={[
+              styles.secondaryButton,
+              isCheckingPending || scanSignIn.isWorking || autoSignInBusy ? styles.disabledButton : undefined,
+            ]}
             disabled={isCheckingPending || scanSignIn.isWorking || autoSignInBusy}
             accessibilityRole="button"
             accessibilityState={{
               disabled: isCheckingPending || scanSignIn.isWorking || autoSignInBusy,
               busy: scanSignIn.isWorking,
             }}>
-            <Text style={styles.codeCancel}>
+            <Text style={styles.secondaryLabel}>
               {scanSignIn.isWorking ? t('scanSignIn.working') : t('enrollmentDetail.scanInstead')}
-              {'\n'}{scanSignIn.mode}
             </Text>
+            <Text style={styles.secondaryCue}>{scanSignIn.mode}</Text>
           </TouchableOpacity> : null}
           <TouchableOpacity
             testID="ezkey.e2e.enrollmentDetail.codeCancel"
+            style={styles.textButton}
             onPress={handleCancelCodeEntry}
             disabled={isCheckingPending || scanSignIn.isWorking}
             accessibilityRole="button">
@@ -907,11 +912,38 @@ const useStyles = createThemedStyles(colors => ({
     color: colors.textMuted,
     lineHeight: 18,
   },
-  codeCancel: {
-    fontSize: 15,
-    color: colors.textAccent,
+  /** Secondary action: outlined, so it reads as a button next to the filled primary one. */
+  secondaryButton: {
+    borderWidth: 1.5,
+    borderColor: colors.primaryLight,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    minHeight: 48,
+  },
+  secondaryLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.primaryLight,
+  },
+  secondaryCue: {
+    marginTop: 2,
+    fontSize: 13,
+    color: colors.textSecondary,
     textAlign: 'center',
-    paddingVertical: 8,
+  },
+  /** Tertiary action (Cancel): bold accent label with a 48 dp touch target. */
+  textButton: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  codeCancel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.primaryLight,
+    textAlign: 'center',
   },
   primaryLabel: {
     fontSize: 17,

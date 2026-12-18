@@ -47,6 +47,7 @@ checking pending requests, separate from a blue-outlined **i** button that opens
 the viewfinder still repeats it. Related actions share one colour family (Marc, #1910 test: the
 orange read as out of place). On the account page the automatic sign-in explanation is collapsed
 behind "Show details", so the switch stays light.
+In the code-entry panel, "Scan the QR instead" is an outlined secondary button and Cancel a bold accent text button with a 48 dp target (Material / HIG hierarchy: filled primary, outlined secondary, text tertiary).
 
 ## Screen Inventory
 
