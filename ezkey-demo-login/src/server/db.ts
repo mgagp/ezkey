@@ -130,6 +130,14 @@ export class DemoLoginDb {
     this.db.close();
   }
 
+  /** Read the Ezkey identity and its account lifetime in one SQLite snapshot, even with a concurrent CLI. */
+  findLoginAccount(username: string): { user: User; generation: string } | null {
+    const row = this.db.prepare(
+      'SELECT users.*, generation FROM users JOIN login_generations ON user_id = users.id WHERE username = ?',
+    ).get(username) as (UserRow & { generation: string }) | undefined;
+    return row ? { user: toUser(row), generation: row.generation } : null;
+  }
+
   findUser(username: string): User | null {
     const row = this.db.prepare('SELECT * FROM users WHERE username = ?').get(username) as UserRow | undefined;
     return row ? toUser(row) : null;

@@ -42,7 +42,7 @@ export interface LoginStarted {
 
 export type LoginOutcome =
   | { state: 'pending'; read: boolean }
-  | { state: 'approved'; user: User; browser: BrowserLogin; consume: () => void }
+  | { state: 'approved'; user: User; browser: BrowserLogin; consume: () => boolean }
   | { state: 'refused' }
   | { state: 'invalid' }
   | { state: 'expired' };
@@ -90,11 +90,12 @@ export class LoginFlow {
     if (!username || username.length > USERNAME_MAX) throw new LoginError('invalid-request', 400);
 
     // The application owns its users: a name it does not know never reaches Ezkey.
-    const user = this.db.findUser(username);
-    if (!user || !user.active) {
-      log.info('login_refused_by_app', { reason: user ? 'user-inactive' : 'user-unknown' });
+    const account = this.db.findLoginAccount(username);
+    if (!account?.user.active) {
+      log.info('login_refused_by_app', { reason: account ? 'user-inactive' : 'user-unknown' });
       throw new LoginError('account-unavailable', 403);
     }
+    const { user, generation } = account;
     if (!this.ezkey) {
       log.error('login_not_configured', { hint: 'set EZKEY_INTEGRATION_KEY and EZKEY_SECRET_KEY' });
       throw new LoginError('not-configured', 503);
@@ -104,6 +105,10 @@ export class LoginFlow {
     if (this.pending.size >= MAX_PENDING_LOGINS) throw new LoginError('rate-limited', 429);
 
     const browser = await beginBrowser(user.username);
+    // A removal and recreation can reuse both the name and the SQLite row id.
+    if (browser.username !== user.username || browser.generation !== generation) {
+      throw new LoginError('account-unavailable', 403);
+    }
     const knownBrowser = browser.knownBrowser;
     if (!bindingHash) throw new LoginError('invalid-request', 400);
 
@@ -126,7 +131,11 @@ export class LoginFlow {
     }
 
     const loginId = randomBytes(24).toString('base64url');
-    const expiresAtMs = Date.parse(created.expiresAt) || Date.now() + created.timeoutSeconds * 1000;
+    const expiresAtMs = Date.parse(created.expiresAt);
+    if (!Number.isFinite(expiresAtMs)) {
+      await this.ezkey.cancelAuthAttempt(created.authAttemptId).catch(() => undefined);
+      throw new LoginError('unexpected', 500);
+    }
     this.pending.set(loginId, {
       userId: user.id,
       username: user.username,
@@ -151,7 +160,11 @@ export class LoginFlow {
     if (!login || login.bindingHash !== bindingHash || !this.ezkey) throw new LoginError('login-not-found', 404);
 
     const remaining = Math.ceil((login.expiresAtMs - Date.now()) / 1000);
-    const slice = Math.max(1, Math.min(WAIT_SLICE_SECONDS, remaining + 2));
+    if (remaining <= 0) {
+      this.pending.delete(loginId);
+      return { state: 'expired' };
+    }
+    const slice = Math.min(WAIT_SLICE_SECONDS, remaining);
     let result;
     try {
       result = await this.ezkey.waitForAuthAttempt(login.authAttemptId, { timeoutSeconds: slice, pollingSeconds: 1 });
@@ -162,6 +175,11 @@ export class LoginFlow {
 
     // Only one waiter may consume the approval. Cancellation also invalidates an in-flight wait.
     if (this.pending.get(loginId) !== login) throw new LoginError('login-not-found', 404);
+    if (Date.now() >= login.expiresAtMs) {
+      this.pending.delete(loginId);
+      log.info('login_expired', { user: login.username, authAttemptId: login.authAttemptId, by: 'app-clock' });
+      return { state: 'expired' };
+    }
     switch (result.status) {
       case 'ACCEPTED': {
         const user = this.db.findUserById(login.userId);
@@ -176,6 +194,9 @@ export class LoginFlow {
         const consume = () => {
           if (this.pending.get(loginId) !== login) throw new LoginError('login-not-found', 404);
           this.pending.delete(loginId);
+          // Ezkey preserves ACCEPTED after expiry. Check the deadline inside the write lock,
+          // after all waits and cookie hashing, before touching trust or issuing a session.
+          return Date.now() < login.expiresAtMs;
         };
         return { state: 'approved', user, browser: login.browser, consume };
       }
@@ -192,11 +213,6 @@ export class LoginFlow {
         log.info('login_expired', { user: login.username, authAttemptId: login.authAttemptId });
         return { state: 'expired' };
       default:
-        if (Date.now() > login.expiresAtMs + 5000) {
-          this.pending.delete(loginId);
-          log.info('login_expired', { user: login.username, authAttemptId: login.authAttemptId, by: 'app-clock' });
-          return { state: 'expired' };
-        }
         return { state: 'pending', read: result.status === 'READ' };
     }
   }

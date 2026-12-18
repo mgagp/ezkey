@@ -1,7 +1,7 @@
 # Demo Login — end-to-end test matrix
 
 Playwright drives Demo Login in Chromium and uses Demo Device for phone-side actions.
-The 2026-12-17 run passed **22/22** against the local Docker stack with a dedicated test
+The 2026-12-18 run passed **22/22** against the local Docker stack with a dedicated test
 container and fresh fixtures (#1906). Case 02 was retired when every attempt gained a code.
 Case 23 uses Chromium's localhost exception for Secure cookies. It does not exercise a production
 TLS termination or a physical camera.
@@ -10,6 +10,7 @@ Run screenshots stay in the ignored `e2e/.state/screenshots/` directory. Treat t
 The examples in [screenshots](screenshots/) are curated separately. The refreshed waiting and
 signed-in screens (01b, 01e, 05a, 21b) use a fixed clock, mock responses and the
 [public test vector](../../../docs/QR_SIGN_IN.md#wire-format-and-cross-reader-fixture).
+The expiry example (05b) uses a local build with a simulated timeout and no QR.
 Never publish a live QR, proof, cookie, enrollment credential or trace.
 
 ## How to run it
@@ -60,7 +61,7 @@ The three ezkey.org guided-tour images come from `e2e/tour-screens.spec.ts`, run
 | 01 | Approved, with a challenge code | Code plus QR, countdown and cancel, then the signed-in page. A failed forget action shows a retryable error. Reload keeps the session and sign-out ends it. | — | [form](screenshots/01a-login-form.png) · [waiting](screenshots/01b-waiting-with-code.png) · [device](screenshots/01c-device-approve.png) · [device result](screenshots/01d-device-result.png) · [signed in](screenshots/01e-signed-in.png) |
 | 03 | Denied on the device | "Sign-in refused" | — | [device](screenshots/03a-device-deny.png) · [app](screenshots/03b-refused.png) |
 | 04 | Wrong code typed on the device | The code selects nothing: the device says no sign-in request matches, the login keeps waiting, and the right code still opens it (#1651) | — | [wrong code](screenshots/04a-device-wrong-code.png) · [right code](screenshots/04b-device-right-code.png) |
-| 05 | Nobody answers | Countdown, then "Request expired" | — | [countdown](screenshots/05a-waiting-countdown.png) · [expired](screenshots/05b-expired.png) |
+| 05 | Nobody answers | Countdown, then "Request expired". The message also fits a sign-in that expired before session issuance. | — | [countdown](screenshots/05a-waiting-countdown.png) · [expired](screenshots/05b-expired.png) |
 | 06 | The user cancels | "Request cancelled"; nothing is pending on the device any more | — | [app](screenshots/06a-cancelled.png) · [device](screenshots/06b-device-nothing-pending.png) |
 | 07 | Username unknown to the application | "This account cannot sign in to this application." Ezkey is not called. | `account-unavailable` | [app](screenshots/07-unknown-user.png) |
 | 08 | User disabled in the application | Same message as 07 (no hint that the account exists) | `account-unavailable` | [app](screenshots/08-disabled-user.png) |

@@ -125,6 +125,14 @@ test('a created attempt without a code is withdrawn and the sign-in fails', asyn
   assert.deepEqual(ezkey.calls, ['create:alice@ezkey', 'cancel:41']);
 });
 
+test('an invalid issuer deadline cannot become a fresh local sign-in window', async () => {
+  ezkey.createExpiresAt = 'not-a-date';
+  const start = await post('/api/login', { username: 'alice' });
+  assert.equal(start.status, 500);
+  assert.deepEqual(ezkey.calls, ['create:alice@ezkey', 'cancel:41']);
+  assert.equal(start.body.loginId, undefined);
+});
+
 test('the session token is stored hashed, never in clear', async () => {
   const start = await post('/api/login', { username: 'alice' });
   ezkey.waitResults.push({ status: 'ACCEPTED', completed: true, timeoutReached: false });
@@ -458,6 +466,114 @@ function finishLogin(url: string, start: Awaited<ReturnType<typeof postTo>>, bro
   const flow = start.cookies.find(c => c.includes('demo_login_flow_'))!.split(';')[0];
   return postTo(url, '/api/login/' + start.body.loginId + '/wait', {}, { cookie: [browser, flow].filter(Boolean).join('; ') });
 }
+
+test('recycling the account between lookup and browser capture cannot mix two identities', async t => {
+  await withSecureServer(async url => {
+    const original = db.findUser('alice')!;
+    const generation = db.loginGeneration.bind(db);
+    // Simulate the CLI committing between the two reads. SQLite reuses the last row id.
+    const capture = t.mock.method(db, 'loginGeneration', (username: string) => {
+      db.removeUser(username);
+      db.addUser(username, null, 'replacement@ezkey');
+      return generation(username);
+    }, { times: 1 });
+    const attempt = await postTo(url, '/api/login', { username: 'ALICE' });
+    assert.equal(capture.mock.callCount(), 1);
+    assert.equal(db.findUser('alice')!.id, original.id);
+    assert.deepEqual([attempt.status, attempt.body.error], [403, 'account-unavailable']);
+    assert.deepEqual(ezkey.calls, []);
+    assert.deepEqual(attempt.cookies, []);
+    assert.equal((await approve(url)).done.body.state, 'approved');
+    assert.equal(ezkey.calls[0], 'create:replacement@ezkey');
+  });
+});
+
+test('a recreated account cannot inherit a pending approval even when SQLite reuses its id', async () => {
+  await withSecureServer(async url => {
+    const original = db.findUser('alice')!;
+    const start = await postTo(url, '/api/login', { username: original.username });
+    db.removeUser(original.username);
+    const replacement = db.addUser(original.username, null, 'replacement@ezkey');
+    assert.equal(replacement.id, original.id);
+    ezkey.waitResults.push({ status: 'ACCEPTED', completed: true, timeoutReached: false });
+    const done = await finishLogin(url, start);
+    assert.equal(done.status, 409);
+    assert.equal(done.cookies.some(c => !c.includes('Max-Age=0')), false);
+    assert.equal(db.deleteSessionsForUser(replacement.id), 0);
+    assert.equal(db.findUser('alice')!.lastLoginAt, null);
+  });
+});
+
+for (const phase of ['before poll', 'during wait', 'before consumption'] as const) {
+  test('late ACCEPTED cannot issue a session or renew browser trust: ' + phase, async t => {
+    const origin = Date.parse('2026-12-18T12:00:00Z');
+    t.mock.timers.enable({ apis: ['Date'], now: origin });
+    await withSecureServer(async url => {
+      const first = await approve(url);
+      const known = first.done.cookies.find(c => c.startsWith(KNOWN))!.split(';')[0];
+      const hash = hashToken(known.split('=')[1]);
+      const prior = db.findKnownBrowser(hash, 'alice');
+      const user = db.findUser('alice')!;
+      assert.equal(db.deleteSessionsForUser(user.id), 1);
+      const start = await postTo(url, '/api/login', { username: 'alice' }, { cookie: known });
+      assert.equal(ezkey.createOptions.at(-1)!.knownBrowser, true);
+      const deadline = Date.parse(String(start.body.expiresAt));
+      t.mock.timers.setTime(deadline - 1);
+      const expire = () => t.mock.timers.setTime(deadline);
+      if (phase === 'before poll') expire();
+      if (phase === 'before consumption') {
+        // Time spent preparing Web Crypto or waiting for the SQLite write lock counts too.
+        const transact = db.transaction.bind(db);
+        t.mock.method(db, 'transaction', <T>(work: () => T) => transact(() => {
+          expire();
+          return work();
+        }), { times: 1 });
+      }
+      const wait = t.mock.method(ezkey, 'waitForAuthAttempt', async () => {
+        if (phase === 'during wait') expire();
+        return { status: 'ACCEPTED' as const, completed: true, timeoutReached: false };
+      });
+      const done = await finishLogin(url, start, known);
+      assert.deepEqual([done.status, done.body.state], [200, 'expired']);
+      assert.equal(wait.mock.callCount(), phase === 'before poll' ? 0 : 1);
+      assert.equal(done.cookies.some(c => !c.includes('Max-Age=0')), false);
+      assert.equal(db.deleteSessionsForUser(user.id), 0);
+      assert.deepEqual(db.findKnownBrowser(hash, 'alice'), prior);
+      assert.equal(db.findUser('alice')!.lastLoginAt, user.lastLoginAt);
+      assert.equal((await finishLogin(url, start, known)).status, 404);
+    });
+  });
+}
+
+test('a delayed first approval cannot establish a new browser association', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-18T12:00:00Z') });
+  await withSecureServer(async url => {
+    const start = await postTo(url, '/api/login', { username: 'alice' });
+    const insert = t.mock.method(db, 'insertKnownBrowser');
+    ezkey.waitForAuthAttempt = async () => {
+      t.mock.timers.setTime(Date.parse(String(start.body.expiresAt)) + 60_000);
+      return { status: 'ACCEPTED', completed: true, timeoutReached: false };
+    };
+    const done = await finishLogin(url, start);
+    assert.equal(done.body.state, 'expired');
+    assert.equal(insert.mock.callCount(), 0);
+    assert.equal(done.cookies.some(c => !c.includes('Max-Age=0')), false);
+    assert.equal(db.deleteSessionsForUser(db.findUser('alice')!.id), 0);
+  });
+});
+
+test('an explicit approval one millisecond before the deadline can still open a session', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-18T12:00:00Z') });
+  await withSecureServer(async url => {
+    const start = await postTo(url, '/api/login', { username: 'alice' });
+    t.mock.timers.setTime(Date.parse(String(start.body.expiresAt)) - 1);
+    ezkey.waitResults.push({ status: 'ACCEPTED', completed: true, timeoutReached: false });
+    const done = await finishLogin(url, start);
+    assert.equal(done.body.state, 'approved');
+    assert.ok(done.cookies.some(c => c.startsWith(KNOWN)));
+    assert.ok(done.cookies.some(c => c.startsWith('demo_login_session=')));
+  });
+});
 
 test('revocation blocks outstanding known and explicit approvals and preserves a second user', async () => {
   await withSecureServer(async url => {

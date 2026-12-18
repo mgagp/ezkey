@@ -115,6 +115,7 @@ test.describe('outcomes on the device', () => {
     await page.waitForTimeout(4000);
     await shot(page, '05a-waiting-countdown');
     await expect(page.getByTestId('login-expired')).toBeVisible({ timeout: (TTL_SECONDS + 30) * 1000 });
+    await expect(page.getByTestId('login-expired')).toContainText('before a session could start');
     await shot(page, '05b-expired');
   });
 

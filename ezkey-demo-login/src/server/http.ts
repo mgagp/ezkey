@@ -206,16 +206,16 @@ export function createHandler(config: DemoLoginConfig, db: DemoLoginDb, flow: Lo
         const token = randomBytes(32).toString('base64url');
         const expiresAt = new Date(Date.now() + config.sessionHours * 3600_000);
         const finish = await prepareBrowserLogin(req, outcome.browser, browserOptions);
-        let cookie: string | null;
+        let issued: { cookie: string | null } | null;
         try {
-          cookie = db.transaction(() => {
-            outcome.consume();
+          issued = db.transaction(() => {
+            if (!outcome.consume()) return null;
             const user = db.findUserById(outcome.user.id);
             if (!user?.active || user.username !== outcome.browser.username) throw new BrowserLoginInvalidated();
             const remembered = finish(browsers);
             db.createSession(hashToken(token), user.id, expiresAt);
             db.recordLogin(user.id);
-            return remembered;
+            return { cookie: remembered };
           });
         } catch (error) {
           if (error instanceof BrowserLoginInvalidated) {
@@ -225,7 +225,11 @@ export function createHandler(config: DemoLoginConfig, db: DemoLoginDb, flow: Lo
           }
           throw error;
         }
-        if (cookie) res.setHeader('Set-Cookie', [flowHeader(waitMatch[1], ''), cookie]);
+        if (!issued) {
+          send(res, 200, { state: 'expired' });
+          return;
+        }
+        if (issued.cookie) res.setHeader('Set-Cookie', [flowHeader(waitMatch[1], ''), issued.cookie]);
         log.info('login_approved', { user: outcome.user.username });
         send(res, 200, { state: 'approved', user: userView(outcome.user) }, {
           'Set-Cookie': sessionCookie(token, config.sessionHours * 3600),

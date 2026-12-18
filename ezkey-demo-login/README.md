@@ -36,7 +36,11 @@ A per-login cookie binds wait and cancel to the browser even in local HTTP mode.
 `DEMO_LOGIN_COOKIE_SECURE` on HTTPS also permits remembering a browser per account for
 30 days idle and at most 90 days from the first approval. The service rechecks the live
 association and account generation inside the same SQLite transaction that issues a session.
-A late approval after expiry or revocation requires signing in again.
+The server reads the account's Ezkey identity and generation together at the start, so
+reusing a username and numeric ID cannot transfer a pending login to a new account.
+The server checks the issuer's `expiresAt` before polling, after waiting and again when
+consuming the attempt inside that transaction. At or after the deadline, even a previously
+approved attempt cannot open a session or update browser trust. Start a new sign-in.
 
 **Sign out** ends this session. **Forget all browsers** removes this user's associations,
 invalidates outstanding logins, and closes this user's other sessions. It leaves the current
