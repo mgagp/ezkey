@@ -12,7 +12,16 @@
  */
 
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {ActivityIndicator, Modal, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
+import {
+  ActivityIndicator,
+  Modal,
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import {Camera, useCameraDevice} from 'react-native-vision-camera';
 import {useEnrollmentCodeOutput} from './enrollmentCodeOutput';
 import {createThemedStyles, useTheme} from '../theme';
@@ -25,7 +34,17 @@ import {createThemedStyles, useTheme} from '../theme';
 type Props = {
   visible: boolean;
   onDismiss: () => void;
+  onAmbiguous?: () => void;
   onScanned: (value: string) => void;
+  /** Sheet title; defaults to the enrollment title. */
+  title?: string;
+  /** Cancel button label; defaults to "Cancel". */
+  cancelLabel?: string;
+  /**
+   * Test seam only (#1892): a field to hand the scanner a QR text, for Maestro and the camera-less iOS
+   * simulator. The caller passes it only behind the F2a gate (native debug build + flag + ack).
+   */
+  debugPaste?: {placeholder: string; actionLabel: string};
 };
 
 /**
@@ -38,10 +57,19 @@ type Props = {
  * @param onScanned Callback invoked with the decoded QR payload when a new value is detected.
  * @since 2025
  */
-export const EnrollmentScannerModal: React.FC<Props> = ({visible, onDismiss, onScanned}) => {
+export const EnrollmentScannerModal: React.FC<Props> = ({
+  visible,
+  onDismiss,
+  onScanned,
+  onAmbiguous,
+  title = 'Scan enrollment QR',
+  cancelLabel = 'Cancel',
+  debugPaste,
+}) => {
   const {colors} = useTheme();
   const styles = useStyles();
   const [isActive, setIsActive] = useState(false);
+  const [pastedText, setPastedText] = useState('');
   const lastScannedRef = useRef<string | undefined>(undefined);
   // VisionCamera 5.1+: resolve a concrete CameraDevice. Passing position string
   // ("back") to <Camera /> can throw while the device list is still empty.
@@ -51,6 +79,7 @@ export const EnrollmentScannerModal: React.FC<Props> = ({visible, onDismiss, onS
     setIsActive(visible);
     if (!visible) {
       lastScannedRef.current = undefined;
+      setPastedText('');
     }
   }, [visible]);
 
@@ -66,7 +95,7 @@ export const EnrollmentScannerModal: React.FC<Props> = ({visible, onDismiss, onS
     [onScanned],
   );
 
-  const barcodeOutput = useEnrollmentCodeOutput(handleScanned);
+  const barcodeOutput = useEnrollmentCodeOutput(handleScanned, onAmbiguous);
 
   const content = useMemo(() => {
     if (device == null) {
@@ -91,14 +120,47 @@ export const EnrollmentScannerModal: React.FC<Props> = ({visible, onDismiss, onS
     <Modal visible={visible} animationType="slide" onRequestClose={onDismiss} transparent>
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
-          <Text style={styles.title}>Scan enrollment QR</Text>
+          <Text style={styles.title}>{title}</Text>
           <View style={styles.cameraContainer}>{content}</View>
+          {debugPaste ? (
+            <View style={styles.debugPaste}>
+              <TextInput
+                testID="ezkey.e2e.scanner.debugPasteInput"
+                value={pastedText}
+                onChangeText={setPastedText}
+                placeholder={debugPaste.placeholder}
+                autoCapitalize="none"
+                autoCorrect={false}
+                // The debug scanner must preserve every byte, including the case of the raw URL.
+                keyboardType={Platform.OS === 'android' ? 'visible-password' : 'default'}
+                spellCheck={false}
+                autoComplete="off"
+                importantForAutofill="no"
+                textContentType="none"
+                returnKeyType="go"
+                onSubmitEditing={() => {
+                  if (pastedText.trim().length > 0) {
+                    handleScanned(pastedText.trim());
+                  }
+                }}
+                style={styles.debugPasteInput}
+              />
+              <TouchableOpacity
+                testID="ezkey.e2e.scanner.debugPasteSubmit"
+                onPress={() => handleScanned(pastedText.trim())}
+                disabled={pastedText.trim().length === 0}
+                style={styles.buttonSecondary}
+                accessibilityRole="button">
+                <Text style={styles.buttonSecondaryLabel}>{debugPaste.actionLabel}</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
           <View style={styles.actions}>
             <TouchableOpacity
               onPress={onDismiss}
               style={styles.buttonSecondary}
               accessibilityRole="button">
-              <Text style={styles.buttonSecondaryLabel}>Cancel</Text>
+              <Text style={styles.buttonSecondaryLabel}>{cancelLabel}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -139,6 +201,18 @@ const useStyles = createThemedStyles(colors => ({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.cameraBackground,
+  },
+  debugPaste: {
+    gap: 8,
+  },
+  debugPasteInput: {
+    borderWidth: 1,
+    borderColor: colors.borderContrast,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    color: colors.textPrimary,
+    fontSize: 12,
   },
   actions: {
     flexDirection: 'row',

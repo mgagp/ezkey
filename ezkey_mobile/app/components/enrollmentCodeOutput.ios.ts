@@ -22,9 +22,13 @@ import type {UseEnrollmentCodeOutput} from './enrollmentCodeOutput.types';
 /** Same QR-first format set as the Android ML Kit scanner. */
 const ENROLLMENT_OBJECT_TYPES = ['qr', 'aztec', 'data-matrix', 'pdf-417', 'code-128'] as const;
 
-export const useEnrollmentCodeOutput: UseEnrollmentCodeOutput = onCodeValue => {
+export const useEnrollmentCodeOutput: UseEnrollmentCodeOutput = (onCodeValue, onAmbiguous) => {
   const onObjectsScanned = useCallback(
     (objects: ScannedObject[]) => {
+      if (onAmbiguous && objects.length > 1) {
+        onAmbiguous();
+        return;
+      }
       for (const object of objects) {
         if (!isScannedCode(object)) {
           continue;
@@ -37,11 +41,11 @@ export const useEnrollmentCodeOutput: UseEnrollmentCodeOutput = onCodeValue => {
         return;
       }
     },
-    [onCodeValue],
+    [onCodeValue, onAmbiguous],
   );
 
   return useObjectOutput({
-    types: [...ENROLLMENT_OBJECT_TYPES],
+    types: onAmbiguous ? ['qr'] : [...ENROLLMENT_OBJECT_TYPES],
     onObjectsScanned,
   });
 };

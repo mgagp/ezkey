@@ -19,6 +19,7 @@ type NativeModuleShape = {
    * it and ignore it today, and no caller passes it.
    */
   generateEnrollmentKeyPair(enrollmentId: string, securityLevel?: SecurityLevel): Promise<boolean>;
+  hasNoDeviceCredential(): Promise<boolean>;
   canUseProtectedSigning(): Promise<boolean>;
   authenticateSecurityPreferenceDowngrade(): Promise<boolean>;
   getPublicKey(enrollmentId: string): Promise<string>;
@@ -59,6 +60,9 @@ const fallback: NativeModuleShape = {
     throw new Error(
       'EzkeyCryptoModule is not linked. Unable to generate enrollment key pair.',
     );
+  },
+  async hasNoDeviceCredential(): Promise<boolean> {
+    return false;
   },
   async canUseProtectedSigning(): Promise<boolean> {
     return false;
@@ -130,6 +134,8 @@ export const nativeCrypto = {
   generateEnrollmentKeyPair: (enrollmentId: string, securityLevel?: SecurityLevel) =>
     cryptoModule?.generateEnrollmentKeyPair?.(enrollmentId, securityLevel) ??
     fallback.generateEnrollmentKeyPair(enrollmentId, securityLevel),
+  hasNoDeviceCredential: () =>
+    cryptoModule?.hasNoDeviceCredential?.() ?? fallback.hasNoDeviceCredential(),
   canUseProtectedSigning: () =>
     cryptoModule?.canUseProtectedSigning?.() ?? fallback.canUseProtectedSigning(),
   authenticateSecurityPreferenceDowngrade: () =>

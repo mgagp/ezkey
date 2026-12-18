@@ -62,6 +62,7 @@ const state = {
   integrationKey: key.integrationKey,
   secretKey: key.secretKey,
   enrollments: {
+    qr: await enrollment(demoId, 'QR sign-in', u('qr')),
     alice: await enrollment(demoId, 'Alice Martin', u('alice')), // bound, the happy path
     carol: await enrollment(demoId, 'Carol Diaz', u('carol')), // bound, then deactivated
     dave: await enrollment(demoId, 'Dave Roy', u('dave')), // bound, then revoked

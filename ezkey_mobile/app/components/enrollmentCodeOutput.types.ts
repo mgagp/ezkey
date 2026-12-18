@@ -19,4 +19,7 @@ import type {CameraOutput} from 'react-native-vision-camera';
  * @param onCodeValue Invoked with each non-empty decoded code value.
  * @returns The output to pass to `<Camera outputs={[...]} />`.
  */
-export type UseEnrollmentCodeOutput = (onCodeValue: (value: string) => void) => CameraOutput;
+export type UseEnrollmentCodeOutput = (
+  onCodeValue: (value: string) => void,
+  onAmbiguous?: () => void,
+) => CameraOutput;

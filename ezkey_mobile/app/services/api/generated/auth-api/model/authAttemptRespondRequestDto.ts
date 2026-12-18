@@ -32,4 +32,9 @@ export interface AuthAttemptRespondRequestDto {
   authAttemptChallengeResponse?: number | null;
   /** User's decision: true to approve, false to deny */
   authAttemptAccepted: boolean;
+  /**
+     * true when the device signed the automatic approval form proofToken|true|auto (only with authAttemptAccepted=true). Absent for an explicit Approve or Deny, which sign proofToken|accepted. The server accepts the automatic form only for an attempt it offered it for; otherwise, after a valid signature, the attempt becomes INVALID.
+     * @nullable
+     */
+  authAttemptAutoAccepted?: boolean | null;
 }

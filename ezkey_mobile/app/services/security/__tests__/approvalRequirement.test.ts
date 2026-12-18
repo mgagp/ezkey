@@ -6,11 +6,10 @@ import {
 } from '../approvalRequirement';
 
 describe('approvalRequirement', () => {
-  it('defaults missing or unknown enrollment policy to not-required', () => {
+  it('defaults only an absent enrollment policy and protects an unknown value', () => {
     expect(normalizeEnrollmentApprovalPolicy()).toBe(DEFAULT_ENROLLMENT_APPROVAL_POLICY);
-    expect(normalizeEnrollmentApprovalPolicy('future-policy')).toBe(
-      DEFAULT_ENROLLMENT_APPROVAL_POLICY,
-    );
+    expect(normalizeEnrollmentApprovalPolicy('future-policy')).toBe('required');
+    expect(normalizeEnrollmentApprovalPolicy('')).toBe('required');
   });
 
   it('requires protected approval when the user preference requests it', () => {

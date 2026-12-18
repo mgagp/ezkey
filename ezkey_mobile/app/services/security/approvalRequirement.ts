@@ -27,10 +27,12 @@ export const DEFAULT_ENROLLMENT_APPROVAL_POLICY: EnrollmentApprovalPolicy = 'not
 const isEnrollmentApprovalPolicy = (value: string): value is EnrollmentApprovalPolicy =>
   ENROLLMENT_APPROVAL_POLICIES.includes(value as EnrollmentApprovalPolicy);
 
-export const normalizeEnrollmentApprovalPolicy = (
-  value?: string,
-): EnrollmentApprovalPolicy =>
-  value && isEnrollmentApprovalPolicy(value) ? value : DEFAULT_ENROLLMENT_APPROVAL_POLICY;
+export const normalizeEnrollmentApprovalPolicy = (value?: string): EnrollmentApprovalPolicy =>
+  value === undefined
+    ? DEFAULT_ENROLLMENT_APPROVAL_POLICY
+    : isEnrollmentApprovalPolicy(value)
+      ? value
+      : 'required';
 
 export const requiresProtectedApproval = ({
   enrollmentApprovalPolicy,

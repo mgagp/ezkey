@@ -1,0 +1,135 @@
+# Signing in by QR
+
+**Scan only a sign-in you just started.** Open Ezkey Mobile and choose **Scan to sign in**.
+If you prefer, open the account and type the code shown beside the QR. A code always leads to
+a request you can review. An enrollment invitation belongs in the enrollment wizard.
+
+## What happens when I scan?
+
+| Before you scan | What to expect |
+|---|---|
+| The service does not recognize this browser for your account, or automatic approval is off at either end | Check the service, account and code on the card. Approve or deny. |
+| The service and this account allow automatic approval, the browser is recognized, and confirmation is required | The phone asks for biometrics or its device credential. Cancelling returns to the card without sending a decision. |
+| The same conditions, with no confirmation required | **Scanning can approve immediately.** The app warns you on the entry action and in the scanner. |
+
+The Home warning covers all eligible accounts. Opening a particular account limits the scan to
+that account. An invalid, ambiguous or unmatched QR cannot switch accounts. A failed signature
+check stops the flow. Administrators use the manual path.
+
+**Your choices.** Automatic sign-in starts off for each enrollment. Enabling it asks for device
+authentication. Only a phone that explicitly reports no screen lock, with no confirmation
+requirement, can offer a separate informed choice without that prompt. Keep confirmation on in
+**Security** if you want the phone to ask for it. A required confirmation that cannot run blocks
+approval. An unreadable preference never relaxes it.
+
+**Unexpected approval?** Turn automatic sign-in off for that account from the result or account
+screen. Then use the service's session controls and **Forget all browsers**. Turning the phone
+option off affects future scans. Existing sessions and remembered browsers can survive it.
+Re-enabling it can make those browsers eligible again. The phone reports Ezkey's signed approval.
+Check the service for the actual session, especially after an uncertain result.
+
+## What the service must do
+
+1. Resolve the account in your application and keep the username step. Bind each login to its
+   initiating browser with a fresh, unpredictable flow cookie. Require it on wait and cancel,
+   including the first login. Capture identity and account generation in one read. Keep
+   that snapshot with the pending context on the server.
+2. Pass `knownBrowser: true` only for a live browser association for this exact account. Omit
+   the flag or send `false` when you have no such mechanism. Never accept it from browser input.
+   The Auth API signs the resulting eligibility. It relies on the application's assertion.
+3. Use HTTPS. Show the returned SVG as an image next to the code. Keep both out of logs,
+   analytics, URLs and caches. If the QR fields are absent, the code still works. An expired,
+   old-version or unreadable QR requires a fresh request or deliberate manual entry.
+4. After `ACCEPTED`, check the browser, account lifetime and revocation generation again.
+   Consume one live attempt, verify or update trust and issue the session atomically, serialized
+   with revocation. At consumption, enforce the original sign-in deadline even if Ezkey
+   returns an earlier approval. An expired or forgotten association on a known start
+   requires a new sign-in.
+   A successful wait alone cannot tell you whether the user tapped Approve.
+5. Provide a visible way to forget every browser and end other sessions. The reference
+   implementation rotates the account generation even with no rows. It preserves the invoking
+   session and other users on the same computer. Ordinary sign-out ends just the session.
+
+A remembered pair expires at **30 days idle or 90 days from its first approval**, whichever
+comes first. Showing a cookie or starting a login advances neither deadline. A later approval
+within a live period advances only its last use. A new period requires a fresh explicit path.
+Use the [TypeScript SDK example](../ezkey-sdk/javascript/README.md#sign-in-by-qr-and-the-known-browser-signal)
+and [Demo Login](../ezkey-demo-login/README.md) together. Local HTTP with secure cookies disabled
+exercises the explicit path only.
+
+## Why keep the short code?
+
+The usual two digits select a live attempt **within an already chosen enrollment**. Different
+accounts can both show 42. A scan from Home starts without that choice, even when the phone
+holds several accounts in one integration. A fresh selector also distinguishes an expired
+attempt from a later one that reuses the same digits.
+
+The phone computes a temporary hint for each eligible **device** public key at the enrolled
+installation. It needs exactly one match before signing a pull. An integration public key or
+integration ID would still group multiple accounts. Bind already supplies the enrollment ID,
+and both sides have the device public key. No bind change or re-enrollment is needed.
+The old prototype (`EZKA1`) is rejected. Never extract its digits for an automatic retry.
+
+## Wire format and cross-reader fixture
+
+```text
+EZKA2|routeHint|code|selector|authUrl
+H = lowercase_hex(SHA-256(UTF8(devicePublicKey)))
+M = "EZKA2|route|" + H + "|" + selector + "|" + code + "|" + authUrl
+routeHint = unpadded_base64url(SHA-256(UTF8(M))[0:16])
+```
+
+Use the exact standard Base64 text of the P-256 SPKI DER used at enrollment verification,
+including padding, on one line. Take the first 16 **bytes** of the second digest. The selector
+is an independent, fresh 128-bit random value. Both tokens use canonical 22-character
+[Base64URL](https://www.rfc-editor.org/rfc/rfc4648.html#section-3.5) without padding. The
+decimal code has 2–6 digits with no leading zero. Use the raw URL field in the digest.
+Normalize separately to check installation equality. **Send only to the enrolled URL.**
+If the issuing server lacks the key hash or a usable Auth base URL, it omits both QR fields.
+
+Synthetic example for Java, Demo Device and mobile tests
+
+```text
+devicePublicKey = MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEHV3fn1nOPpqTNHs1dZz3hrJEvn40SrGStTfeL2cztynmtzqHlHiOdYI7MQcohE65sKpvC4einoUiPNNWa8FO6Q==
+H = d7b4e3762da3268da749b4a42df16ab42d10dd2f214ae3cf1e326a447cadc1e5
+QR = EZKA2|8TwuT20EDLaFxFkYPaqn0A|42|AAECAwQFBgcICQoLDA0ODw|https://auth.example.org
+```
+
+Read existing public keys without generating replacements. No unique match means no request.
+A match permits at most one signed `pending` request. Recheck that the scan is current
+after signing and immediately before sending. Once a request is in flight, leaving the
+screen can discard the reply but cannot undo the pull. Every outcome ends selection, including
+204, 429, invalid signatures and transport failures. The hint stays local. Only the code and
+selector join the device proof in the [signed pull](AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md).
+Verify the four-field pending signature before trusting eligibility. A valid `false` shows
+the card. A missing, malformed or unverifiable flag stops the scan. Never retry a different
+signature form. See the [API reference](ENDPOINT.md) and [integration configuration](../ezkey-integration-api/CONFIGURATION.md).
+
+## Limits and evidence
+
+A QR can be relayed. Selecting one exact attempt establishes neither proximity nor the website
+the person is viewing. A borrowed computer or a browser that gained a session through phishing
+can remain recognized. A subsequent lure may then need only a scan. This design makes no
+claim of phishing resistance or equal exposure with manual entry. See the
+[NIST distinction between channel and verifier name binding](https://pages.nist.gov/800-63-4/sp800-63b.html#phish).
+
+The hint contains no stable account, integration or enrollment identifier. Anyone with a
+candidate public key or its hash can still recognize that key's QR offline. A forged hint
+can cause a targeted failed pull. The signature, selector and server checks remain necessary.
+Keep the hash, selector, QR and cookie out of traces.
+
+The server can disable automatic approval and rechecks it on response. The mobile app
+enforces local confirmation separately. The current server does **not** distribute a fresh
+per-integration biometric minimum or attest a biometric event. An automatic audit entry
+identifies the signed response mode. It cannot certify user intent, presence or the final
+application session. See [mobile policy scope](../ezkey_mobile/docs/MOBILE_LOCAL_AUTH_POLICY_AND_AUDIT_FUTURE_WORK.md).
+
+| Check | Evidence to require |
+|---|---|
+| Routing | Shared fixture, reused digits, same-service accounts, other tenants, missing or duplicate keys, administrator exclusion, Detail scope, multiple QRs and abandoned scans. Count pulls and activity writes. |
+| Consent | Opt-in off/on, protected/standard, cancellation, unreadable settings, capability unavailable, disabled during the attempt, lost response and immediate opt-out. |
+| Session | Fake-clock boundaries at 30/90 days, two users on one computer, swapped cookies, concurrent waits, cancel and forget during wait, rollback on write failure. Inspect both sessions and associations. |
+| Physical devices | Try the real camera, glare, system prompt and cancellation, screen reader warning before capture, then turn off and rescan. Record Android, iOS simulator and physical iPhone separately. Debug paste does not test optics. |
+
+Design history and test owners live in [ADR-0021](../product-docs/global/architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist)
+and the [implementation brief](../product-docs/global/backlog/TB-2026-12-17-qr-sign-in-fluid-path.md).

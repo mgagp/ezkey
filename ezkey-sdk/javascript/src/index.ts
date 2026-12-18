@@ -32,15 +32,16 @@ export {
   KNOWN_BROWSER_IDLE_MS,
   KNOWN_BROWSER_MAX_AGE_MS,
   readKnownBrowser,
-  rememberBrowser,
-  forgetBrowser,
+  beginBrowserLogin,
+  prepareBrowserLogin,
+  BrowserLoginInvalidated,
   forgetAllBrowsers
 } from './known-browser';
 export type {
+  BrowserLogin,
   KnownBrowserStore,
   KnownBrowserRecord,
   KnownBrowserRequest,
-  KnownBrowserResponse,
   KnownBrowserOptions
 } from './known-browser';
 

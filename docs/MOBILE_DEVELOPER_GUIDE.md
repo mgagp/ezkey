@@ -608,6 +608,12 @@ Build `deviceProofToken` as:
 This matches the backend proof-token structure and is generated from the platform CSPRNG in the
 native mobile layer. Sign `deviceProofToken|code` with the device private key.
 
+A client that scans the sign-in QR (#1892) sends `authAttemptSelector` and signs
+`deviceProofToken|code|selector` instead; the answer is then signed as
+`proofToken|authAttemptId|code|eligible`. Strings and verification rules:
+[`AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`](AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md); a client that never scans
+is unaffected.
+
 You may reuse the same signed `deviceProofToken|code` on subsequent pulls if the server returned
 `204 No Content`. Once a pending request is claimed with `200 OK`, treat that proof token as consumed and
 generate a new one for future polls.

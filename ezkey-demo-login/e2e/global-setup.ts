@@ -36,6 +36,7 @@ export default async function globalSetup(): Promise<void> {
   }
   rmSync(resolve(REPO, 'ezkey-demo-login/e2e/.state/app.log'), { force: true });
   await startApp();
+  cli('user', 'add', 'qr', '--name', 'QR sign-in', '--ezkey-id', e.qr.userIdentifier);
   cli('user', 'add', 'alice', '--name', 'Alice Martin', '--ezkey-id', e.alice.userIdentifier);
   cli('user', 'add', 'carol', '--name', 'Carol Diaz', '--ezkey-id', e.carol.userIdentifier);
   cli('user', 'add', 'dave', '--name', 'Dave Roy', '--ezkey-id', e.dave.userIdentifier);
@@ -45,10 +46,11 @@ export default async function globalSetup(): Promise<void> {
   cli('user', 'add', 'frank', '--name', 'Frank Disabled', '--ezkey-id', e.alice.userIdentifier);
   cli('user', 'disable', 'frank');
 
-  // 4. Demo Device: activate alice, carol, dave and oscar; then deactivate carol and revoke dave.
+  // 4. Demo Device: activate alice, qr, carol, dave and oscar; then deactivate carol and revoke dave.
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 430, height: 860 } });
   await enrollDevice(page, e.alice, '00-device-enroll-alice.png');
+  await enrollDevice(page, e.qr);
   await enrollDevice(page, e.carol);
   await enrollDevice(page, e.dave);
   await enrollDevice(page, e.oscar);

@@ -29,7 +29,8 @@ The device signs with its EC P-256 key (ECDSA-SHA256, DER, Base64). The server s
 
 **Payload to sign:** `{deviceProofToken}|{code}|{selector}`, sent with the JSON field `authAttemptSelector`.
 
-- **selector**: the 22 characters of `[A-Za-z0-9_-]` taken from the QR text `EZKA1|<integrationId>|<code>|<selector>|<authUrl>`. Any other shape is a validation 400 before any proof or database read.
+- **routeHint** is used only for [local key selection](QR_SIGN_IN.md#wire-format-and-cross-reader-fixture). It adds no field to a signature, the pull request body or enrollment bind.
+- **selector**: the 22 characters of `[A-Za-z0-9_-]` taken from the QR text `EZKA2|<routeHint>|<code>|<selector>|<authUrl>`. Any other shape is a validation 400 before any proof or database read.
 
 **Example:** `devTok9f2|57|q3JtU1b7x0V2m9aKd8s4Zw`.
 

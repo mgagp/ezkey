@@ -145,6 +145,42 @@ only. Decided in the same note (Question 8, #834; amended #895).
 While a request is on screen, a permanent line under Approve and Deny says that leaving declines
 it. No confirmation dialog. Decided in the same note (Question 5, #834).
 
+## Scan to Sign-In Flow (#1892)
+
+The login shows a short code and, when available, a QR. Scan only a sign-in you started.
+A relayed QR can approve the wrong browser. See [QR sign-in](../../docs/QR_SIGN_IN.md)
+for the shared format and limitations, and [the state machine](MOBILE_APP_STATE_MACHINE.md)
+for transitions.
+
+```mermaid
+flowchart TD
+  H[Home, all healthy non-admin accounts] --> W[Show the mode before opening the camera]
+  D[Detail, current non-admin account only] --> W
+  W --> S{One valid EZKA2 symbol?}
+  S -- no --> X[Stop without a pull]
+  S -- yes --> M{One local hint match at the enrolled installation?}
+  M -- no --> X
+  M -- yes --> P[One signed pull to the stored URL]
+  P --> V{Verified four-field reply?}
+  V -- no --> F[Stop without a decision]
+  V -- yes --> C{Signed eligibility and opt-in at capture and signing?}
+  C -- no --> R[Review card]
+  C -- yes --> T{Confirmation required?}
+  T -- yes --> B[Ask for device authentication]
+  B -- cancelled --> R
+  B -- unavailable --> F
+  B -- confirmed --> A[Sign automatic approval]
+  T -- no --> A
+  A --> U[Show verified result or uncertainty and offer opt-out]
+```
+
+Consent is off by default. Enabling it asks for device authentication. Only confirmed
+absence of a screen lock with no required protection permits a separate explicit warning.
+Disable without a prompt. Unreadable settings require confirmation. The pre-scan warning
+on Home covers the most permissive eligible account. Detail identifies the chosen account.
+Manual and automatic approvals use the same protection rules. The service is responsible
+for issuing the session, ending sessions and forgetting browser associations.
+
 ## Authentication Exception Flow
 
 | Exception case | Where it occurs | Technical meaning | User-visible handling | Recovery path |
@@ -160,6 +196,10 @@ it. No confirmation dialog. Decided in the same note (Question 5, #834).
 | Missing respond-result signature | Pending Authentication after respond | HTTP 200 already processed; outcome cannot be trusted | Stay; hide Approve/Deny; do not show approved or denied; do not send a second decision. Say to check the sign-in where it was started. No tenant name. Back only | Person checks that sign-in screen (Question 9) |
 | Invalid respond-result signature | Pending Authentication after respond | HTTP 200 already processed; outcome cannot be trusted | Stay; hide Approve/Deny; do not show approved or denied; do not send a second decision. Say to check the sign-in where it was started. No tenant name. Back only | Person checks that sign-in screen (Question 9) |
 | Verified failed result | Pending Authentication after respond | Attempt ended unsuccessfully | Detail screen shows the latest failed response summary | User can review it and start any future check from Enrollment Detail |
+| Unsupported, malformed or multiple sign-in codes | Scanner | No pull | Show format or framing feedback | Isolate one current QR or type the code |
+| No unique key match | Scanner | No signing, activity write or pull | Neutral message, or scope reminder on Detail | Return to Home or open the intended account |
+| No matching attempt | Scanned pull | One `204` | No second candidate | Start again on the sign-in screen |
+| Protected prompt cancelled on the automatic branch (#1892) | Pending Authentication | Nothing sent | The card shows | Approve or Deny on the card |
 | Protected mode downgraded in Settings | Security screen | User tries to switch from protected mode to standard mode | No backend call | Preference would lower local protection | The app requires strong biometric or device-credential confirmation before saving the new value | Protection remains enabled if the user cancels |
 
 ## Local Rehydration Failure Flow (MOB-015)
@@ -209,6 +249,9 @@ person's decision (no silent delete).
 | Cancel wizard | Enrollment Wizard | Home or previous state | User cancels while not submitting |
 | Select enrollment | Home | Enrollment Detail | Enrollment exists locally |
 | Tap `Check pending` | Enrollment Detail | Pending Authentication | Enrollment exists locally |
+| Scan to sign in (#1892) | Home | Enrollment Detail, then Pending Authentication on top | Scanned pull returned a verified attempt |
+| Scan the QR instead (#1892) | Enrollment Detail (Enter code) | Pending Authentication for this account only | One verified matching attempt |
+| Done on the automatic result screen (#1892) | Pending Authentication | Enrollment Detail | Automatic approval confirmed |
 | Respond approved / denied / failed | Pending Authentication | Enrollment Detail | Trusted respond result received and summarized on the detail screen |
 | Retry load/error state | Pending Authentication | Pending Authentication | User taps retry while still resolving the current request |
 
@@ -221,6 +264,7 @@ person's decision (no silent delete).
 | Verify success | `StoredEnrollment` local record | Installation metadata snapshot | Integration public key, proof token, auth URL | Draft and challenge state |
 | Pending request preparation | Fresh `deviceProofToken` and signature | Debug/loading state and local last-verification timestamp | Persisted enrollment record | Prior global error |
 | Pending success | `PendingAttempt` in memory | Challenge-required UI state | Persisted enrollment record | Empty/error state |
+| Automatic sign-in toggle (#1892) | None | `autoSignInEnabled` on the stored enrollment metadata | Everything else | None |
 | Respond success | Result UI state | Challenge failure or result message state | Persisted enrollment record | `PendingAttempt` may be cleared on failed outcomes |
 
 ## Trust-Check Sequence Tables
@@ -232,6 +276,8 @@ person's decision (no silent delete).
 | Verify request preparation | Canonical verify device payload | Device ECDSA signature generation | Verify cannot proceed |
 | Verify response acceptance | `enrollmentVerifyPayloadSignedByIntegration` | Ed25519 verification with stored integration public key | Enrollment not persisted |
 | Pending response acceptance | `authAttemptProofTokenSignedByIntegration` | Ed25519 verification with stored integration public key | Pending attempt not displayed |
+| Scanned pending response acceptance (#1892) | Same field over `proofToken|id|code|eligible` | Ed25519; a missing or non-boolean `authAttemptAutoAcceptEligible` fails; no fallback to the typed string | Pending attempt not displayed |
+| Automatic approval opt-in | Local setting per enrollment | Authenticate, or explicitly accept the warning if no lock is configured and protection is optional | Keep off on cancellation, required protection unavailable or ambiguous capability |
 | Respond request preparation | Canonical respond payload | Device ECDSA signature generation | Respond cannot proceed |
 | Security preference downgrade | Local preference change from protected to standard | Android device confirmation (`BIOMETRIC_STRONG | DEVICE_CREDENTIAL`) | Preference is not downgraded |
 | Respond response acceptance | `authAttemptProofTokenResultSignedByIntegration` | Ed25519 verification with stored integration public key | Outcome not trusted or displayed |
@@ -241,4 +287,4 @@ person's decision (no silent delete).
 - The current implementation exposes a `DangerZone` screen for destructive local actions even though the original mobile PRD framed v1 as read-only for destructive management.
 - Enrollment Detail currently focuses on identity and the `Check pending` action; a dedicated history placeholder is not yet present.
 - Pending and respond outcomes are not currently persisted as a rich local activity history.
-- Home does not offer direct pending polling; the intentional path still goes through Enrollment Detail to preserve the user-driven posture.
+- Home does not offer direct pending polling. Its only pull is **Scan to sign in** (#1892), started by the person's scan; the typed path still goes through Enrollment Detail.

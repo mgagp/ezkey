@@ -30,6 +30,26 @@ public class DemoDeviceProperties {
    */
   private List<String> allowedAuthApiHosts = new ArrayList<>();
 
+  private String qrAuthBaseUrl;
+
+  /**
+   * Public identity of the configured default Auth API, used only for sign-in QR comparison.
+   *
+   * @return the public base URL, or null when not configured
+   */
+  public String getQrAuthBaseUrl() {
+    return qrAuthBaseUrl;
+  }
+
+  /**
+   * Sets the public identity of the default installation. Does not change the HTTP target.
+   *
+   * @param qrAuthBaseUrl the base used by the QR issuer
+   */
+  public void setQrAuthBaseUrl(String qrAuthBaseUrl) {
+    this.qrAuthBaseUrl = qrAuthBaseUrl;
+  }
+
   /**
    * Fallback duration for claim {@code expiresAt} when the pending JSON has no server {@code
    * expiresAt} (#834 / #895). Prefer the server field when present. Default matches {@code

@@ -29,7 +29,7 @@ export interface AuthAttemptCreateOptions {
   /** Lifetime of the attempt in seconds (minimum 15; the server caps it, typically at 120). */
   ttlSeconds?: number;
   /**
-   * True when this browser is already known for this user (see `readKnownBrowser`). Ezkey may then
+   * True when this browser is already known for this user (see `beginBrowserLogin`). Ezkey may then
    * sign the person in on a scan alone, if the integration and the person's device opted in. Sent only
    * when true; absent means false.
    */
@@ -44,7 +44,7 @@ export interface AuthAttemptCreated {
   timeoutSeconds: number;
   expiresAt: string;
   /**
-   * QR payload (`EZKA1|...`) the Ezkey app scans to sign in. Returned once; never log it. Null when
+   * QR payload (`EZKA2|...`) the Ezkey app scans to sign in. Returned once; never log it. Null when
    * the server is older than the QR sign-in.
    */
   authAttemptQrPayload: string | null;

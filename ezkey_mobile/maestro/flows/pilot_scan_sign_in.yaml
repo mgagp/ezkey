@@ -1,0 +1,75 @@
+appId: org.ezkey.mobile.debug
+---
+## Pilot (#1892): Home → Scan to sign in → hand the scanner the QR text → expected outcome.
+## The camera is replaced by the scanner's debug paste field, shown only behind the F2a gate
+## (native debug build + EZKEY_ENROLLMENT_SEED_BYPASS_ENABLED=true + ACK): the iOS simulator has no
+## camera and Maestro cannot aim one. Optical scanning stays a real-device check.
+## Variables:
+##   QR_TEXT - the attempt's authAttemptQrPayload from the Integration API create response
+##             (EZKA2|<routeHint>|<code>|<selector>|<authUrl>)
+##   EXPECT  - card | auto
+##             card: the request card shows (QR + Approve); the flow approves it.
+##             auto: the automatic result screen shows; the flow turns automatic sign-in off.
+## Example:
+##   maestro test maestro/flows/pilot_scan_sign_in.yaml -e QR_TEXT='EZKA2|…' -e EXPECT=auto
+- launchApp:
+    clearState: false
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: "ezkey.e2e.home.scanToSignIn"
+    timeout: 60000
+- tapOn:
+    id: "ezkey.e2e.home.scanToSignIn"
+- extendedWaitUntil:
+    visible:
+      id: "ezkey.e2e.scanner.debugPasteInput"
+    timeout: 20000
+- tapOn:
+    id: "ezkey.e2e.scanner.debugPasteInput"
+## Paste rather than type: Android `inputText` turns the `|` separators into spaces.
+- setClipboard: ${QR_TEXT}
+- pasteText
+## Return submits the field: the keyboard covers the submit button on a small screen.
+- pressKey: Enter
+- runFlow:
+    when:
+      true: ${EXPECT == 'card'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "ezkey.e2e.pendingAuth.approve"
+          timeout: 60000
+      - assertVisible:
+          id: "ezkey.e2e.pendingAuth.codeEcho"
+      - takeScreenshot: scan_sign_in_card
+      - tapOn:
+          id: "ezkey.e2e.pendingAuth.approve"
+          point: "50%,50%"
+          retryTapIfNoChange: true
+      - extendedWaitUntil:
+          visible:
+            id: "ezkey.e2e.enrollmentDetail.recentActionStatus"
+          timeout: 60000
+- runFlow:
+    when:
+      true: ${EXPECT == 'auto'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "ezkey.e2e.pendingAuth.autoSignedIn"
+          timeout: 60000
+      - takeScreenshot: scan_sign_in_auto
+      - tapOn:
+          id: "ezkey.e2e.pendingAuth.autoTurnOff"
+      - extendedWaitUntil:
+          visible:
+            id: "ezkey.e2e.pendingAuth.autoTurnedOff"
+          timeout: 20000
+      - takeScreenshot: scan_sign_in_auto_turned_off
+      - tapOn:
+          id: "ezkey.e2e.pendingAuth.autoDone"
+      - extendedWaitUntil:
+          visible:
+            id: "ezkey.e2e.enrollmentDetail.autoSignInSwitch"
+          timeout: 20000

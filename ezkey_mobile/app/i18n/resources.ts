@@ -52,7 +52,7 @@ export const resources = {
         intro: 'Choose how this device confirms authentication requests.',
         standardTitle: 'Standard',
         standardBody:
-          'Use the current behavior. Requests can be approved or denied without an extra confirmation on this device.',
+          'No device confirmation. For accounts with automatic sign-in, scanning alone may approve.',
         confirmationTitle: 'Confirm before approvals',
         confirmationBody:
           'Ask for device confirmation before approving or denying a request.',
@@ -277,6 +277,8 @@ export const resources = {
           'Tap Complete enrollment below to finish linking this device to {{name}}.',
         enrollmentDetails: 'Enrollment details',
         invalidQrTitle: 'Invalid QR',
+        signInQrTitle: 'This is a sign-in code',
+        signInQrBody: 'To sign in, use Scan to sign in on the home screen.',
         invalidQrBody:
           'The scanned code is not a valid Ezkey enrollment.\n\nDetails: {{details}}',
         qrEmptyPayload: 'Empty payload',
@@ -304,6 +306,27 @@ export const resources = {
           'Controlled test seed bypass is disabled. Enable explicit F2a test flags and rebuild.',
         controlledBypassMissingPayload:
           'Controlled test seed payload is missing. Set EZKEY_ENROLLMENT_SEED_BYPASS_QR_PAYLOAD and rebuild.',
+      },
+      scanSignIn: {
+        immediate: 'Scanning can approve sign-in immediately. Only scan a sign-in you started.',
+        protected: 'Your phone will ask for confirmation. Only scan a sign-in you started.',
+        review: 'You can review the request before approving.',
+        multiple: 'Point the camera at just one QR code.',
+        noLock: 'This phone has no screen lock. Anyone holding it could sign in by scanning a QR from a known browser.',
+        enable: 'Allow approval by scan',
+        wrongAccount: 'No match for this account. Scan from Home to use another account.',
+        title: 'Scan to sign in',
+        cancel: 'Cancel',
+        working: 'Checking the sign-in...',
+        cameraRequired: 'Camera access is needed to scan the QR. You can still type the code.',
+        invalidQr: 'Unrecognized sign-in QR. Enter the code manually.',
+        notSignIn: 'This QR is not an Ezkey sign-in code.',
+        enrollmentQr: 'This QR adds an account. Use the + button on the home screen to add it.',
+        noEnrollment: 'No enrollment on this phone for this sign-in.',
+        noMatch:
+          'No sign-in request matches this QR. It may have expired or been used. Start again on the sign-in screen.',
+        debugPastePlaceholder: 'Test harness: paste the QR text',
+        debugPasteAction: 'Use pasted text',
       },
       pendingAuth: {
         captureBlocked: 'Stop recording or mirroring the screen to answer this request.',
@@ -349,6 +372,15 @@ export const resources = {
         deny: 'Deny',
         sending: 'Sending...',
         approve: 'Approve',
+        autoSigningIn: 'Approving sign-in for {{name}}...',
+        autoSignedInTitle: 'Sign-in approved automatically',
+        autoSignedInBody: 'Sign-in approved automatically for {{name}}.',
+        autoNotYouHint: 'Unexpected approval? Turn this off, then end sessions and forget browsers on the site.',
+        autoTurnOff: 'Turn off automatic sign-in',
+        autoTurnedOff:
+          'Automatic sign-in is off for this account. This does not close existing sessions.',
+        autoTurnOffFailed: 'Could not turn it off. Try again, or turn it off from the account screen.',
+        autoDone: 'Done',
       },
       home: {
         loadingEnrollments: 'Loading enrollments',
@@ -356,6 +388,8 @@ export const resources = {
         groupedByInstallation: 'Enrollments grouped by Ezkey installation',
         addEnrollment: 'Add enrollment',
         addEnrollmentHint: 'Starts enrollment with QR scan',
+        scanToSignIn: 'Scan to sign in',
+        scanToSignInHint: 'Opens the camera to scan the QR on a sign-in screen',
         updateAvailableTitle: 'Update available',
         updateAvailableBody: 'A newer version of Ezkey is available on Google Play.',
         updateAvailableAction: 'Update',
@@ -415,6 +449,15 @@ export const resources = {
         noLongerActiveBody:
           'The server no longer accepts it. Your administrator may have removed or revoked it. Remove it from this device. If you still need it, ask your administrator for a new enrollment QR code.',
         removeEnrollment: 'Remove from this device',
+        scanInstead: 'Scan the QR instead',
+        recentActionApprovedAutomatically: 'Sign-in approved automatically',
+        autoSignInTitle: 'Automatic sign-in from known browsers',
+        autoSignInBody:
+          'Skip the Approve button when the site allows it and recognizes this account’s browser, even on a borrowed computer.',
+        autoSignInReenable: 'Turning this back on also applies to browsers the site still recognizes.',
+        autoSignInChangeCancelled: 'Confirmation was canceled. Automatic sign-in stays off.',
+        autoSignInChangeUnavailable: 'Confirmation is not available on this phone right now.',
+        autoSignInChangeFailed: 'Could not change this setting. Try again.',
       },
     },
   },
@@ -471,7 +514,7 @@ export const resources = {
         intro: 'Choisissez comment cet appareil confirme les demandes d’authentification.',
         standardTitle: 'Standard',
         standardBody:
-          'Utilise le comportement actuel. Les demandes peuvent être approuvées ou refusées sans confirmation supplémentaire sur cet appareil.',
+          'Sans confirmation du téléphone. Pour les comptes avec connexion automatique, scanner peut suffire pour approuver.',
         confirmationTitle: 'Confirmer avant de répondre',
         confirmationBody:
           'Demande une confirmation de l’appareil avant d’approuver ou de refuser une demande.',
@@ -700,6 +743,8 @@ export const resources = {
           'Touchez Terminer l’enrôlement ci-dessous pour finaliser la liaison de cet appareil à {{name}}.',
         enrollmentDetails: 'Détails de l’enrôlement',
         invalidQrTitle: 'QR invalide',
+        signInQrTitle: 'Ceci est un code de connexion',
+        signInQrBody: 'Pour vous connecter, utilisez Scanner pour se connecter sur l’écran d’accueil.',
         invalidQrBody:
           'Le code scanné n’est pas un enrôlement Ezkey valide.\n\nDétails : {{details}}',
         qrEmptyPayload: 'Charge utile vide',
@@ -727,6 +772,27 @@ export const resources = {
           'Le contournement contrôlé de seed de test est désactivé. Activez les flags F2a explicites puis reconstruisez.',
         controlledBypassMissingPayload:
           'La charge utile de seed de test contrôlée est absente. Définissez EZKEY_ENROLLMENT_SEED_BYPASS_QR_PAYLOAD puis reconstruisez.',
+      },
+      scanSignIn: {
+        immediate: 'Le scan peut approuver la connexion immédiatement. Scannez uniquement une connexion que vous venez de lancer.',
+        protected: 'Votre téléphone demandera confirmation. Scannez uniquement une connexion que vous venez de lancer.',
+        review: 'Vous pourrez vérifier la demande avant d’approuver.',
+        multiple: 'Cadrez un seul code QR.',
+        noLock: 'Ce téléphone n’a pas de verrouillage. Quiconque le tient pourrait se connecter en scannant un QR depuis un navigateur reconnu.',
+        enable: 'Autoriser l’approbation par scan',
+        wrongAccount: 'Ce QR ne correspond pas à ce compte. Scannez depuis l’accueil pour un autre compte.',
+        title: 'Scanner pour se connecter',
+        cancel: 'Annuler',
+        working: 'Vérification de la connexion...',
+        cameraRequired: 'L’accès à la caméra est nécessaire pour scanner le QR. Vous pouvez aussi saisir le code.',
+        invalidQr: 'QR de connexion non reconnu. Saisissez le code manuellement.',
+        notSignIn: 'Ce QR n’est pas un code de connexion Ezkey.',
+        enrollmentQr: 'Ce QR ajoute un compte. Utilisez le bouton + de l’écran d’accueil pour l’ajouter.',
+        noEnrollment: 'Aucun enrôlement sur ce téléphone pour cette connexion.',
+        noMatch:
+          'Aucune demande de connexion ne correspond à ce QR. Elle a peut-être expiré ou déjà servi. Recommencez à partir de l’écran de connexion.',
+        debugPastePlaceholder: 'Banc de test : collez le texte du QR',
+        debugPasteAction: 'Utiliser le texte collé',
       },
       pendingAuth: {
         captureBlocked: 'Arrêtez l’enregistrement ou la recopie de l’écran pour répondre à cette demande.',
@@ -773,6 +839,17 @@ export const resources = {
         deny: 'Refuser',
         sending: 'Envoi...',
         approve: 'Approuver',
+        autoSigningIn: 'Approbation de la connexion pour {{name}}...',
+        autoSignedInTitle: 'Connexion approuvée automatiquement',
+        autoSignedInBody: 'Connexion approuvée automatiquement pour {{name}}.',
+        autoNotYouHint:
+          'Approbation inattendue ? Désactivez cette option, puis fermez les sessions et oubliez les navigateurs sur le site.',
+        autoTurnOff: 'Désactiver la connexion automatique',
+        autoTurnedOff:
+          'La connexion automatique est désactivée pour ce compte. Les sessions en cours restent ouvertes.',
+        autoTurnOffFailed:
+          'Impossible de la désactiver. Réessayez, ou désactivez-la depuis l’écran du compte.',
+        autoDone: 'Terminé',
       },
       home: {
         loadingEnrollments: 'Chargement des enrôlements',
@@ -780,6 +857,8 @@ export const resources = {
         groupedByInstallation: 'Enrôlements groupés par installation Ezkey',
         addEnrollment: 'Ajouter un enrôlement',
         addEnrollmentHint: 'Démarre l’enrôlement par scan QR',
+        scanToSignIn: 'Scanner pour se connecter',
+        scanToSignInHint: 'Ouvre la caméra pour scanner le QR d’un écran de connexion',
         updateAvailableTitle: 'Mise à jour disponible',
         updateAvailableBody: 'Une version plus récente d’Ezkey est disponible sur Google Play.',
         updateAvailableAction: 'Mettre à jour',
@@ -840,6 +919,15 @@ export const resources = {
         noLongerActiveBody:
           'Le serveur ne l’accepte plus. Votre administrateur l’a peut-être supprimé ou révoqué. Retirez-le de cet appareil. Si vous en avez encore besoin, demandez un nouveau code QR d’enrôlement à votre administrateur.',
         removeEnrollment: 'Retirer de cet appareil',
+        scanInstead: 'Scanner le QR plutôt',
+        recentActionApprovedAutomatically: 'Approbation automatique',
+        autoSignInTitle: 'Connexion automatique depuis les navigateurs connus',
+        autoSignInBody:
+          'Omettez le bouton Approuver si le site le permet et reconnaît le navigateur pour ce compte, même sur un ordinateur emprunté.',
+        autoSignInReenable: 'Si vous réactivez cette option, elle s’appliquera aux navigateurs que le site reconnaît encore.',
+        autoSignInChangeCancelled: 'La confirmation a été annulée. La connexion automatique reste désactivée.',
+        autoSignInChangeUnavailable: 'La confirmation n’est pas disponible sur ce téléphone pour le moment.',
+        autoSignInChangeFailed: 'Impossible de modifier ce réglage. Réessayez.',
       },
     },
   },

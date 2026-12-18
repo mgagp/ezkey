@@ -13,11 +13,14 @@ import com.google.zxing.WriterException;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
+import java.util.Base64;
 import java.util.EnumMap;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.ezkey.config.QrCodeProperties;
+import org.ezkey.security.SensitiveDataHasher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -25,9 +28,9 @@ import org.springframework.stereotype.Service;
 /**
  * Builds the QR sign-in payload and its SVG for the Integration API create answer (#1892).
  *
- * <p>Payload: {@code EZKA1|<integrationId>|<code>|<selector>|<authUrl>}. {@code authUrl} is last,
- * so it is the remainder after the fourth {@code |}. It is plain text, not an {@code https://} URL,
- * so a phone's camera app does not open a browser on it.
+ * <p>Payload: {@code EZKA2|<routeHint>|<code>|<selector>|<authUrl>}. {@code authUrl} is last, so it
+ * is the remainder after the fourth {@code |}. It is plain text, not an {@code https://} URL, so a
+ * phone's camera app does not open a browser on it.
  *
  * <p><b>Fail-open for the QR (§17):</b> without a valid {@code ezkey.qr.auth-base-url} the answer
  * simply has no QR fields. The typed code, which is the whole of today's contract, is untouched, so
@@ -42,7 +45,7 @@ public class AuthAttemptQrService {
   private static final Logger LOG = LoggerFactory.getLogger(AuthAttemptQrService.class);
 
   /** Fixed prefix and version of the QR text; the app dispatches on it. */
-  public static final String PREFIX = "EZKA1";
+  public static final String PREFIX = "EZKA2";
 
   private static final int QUIET_ZONE_MODULES = 4;
 
@@ -75,13 +78,19 @@ public class AuthAttemptQrService {
   /**
    * Builds the QR for a freshly created attempt.
    *
-   * @param integrationId the integration of the attempt
+   * @param deviceKeyHash lower-case SHA-256 hex of the enrolled device public key text
    * @param code the challenge code, as shown on the screen
    * @param selector the plaintext selector, 22 characters
    * @return the QR, or empty when the server cannot build it
    */
-  public Optional<Qr> build(Integer integrationId, Integer code, String selector) {
-    if (integrationId == null || code == null || !AuthAttemptSelector.isWellFormed(selector)) {
+  public Optional<Qr> build(String deviceKeyHash, Integer code, String selector) {
+    if (deviceKeyHash == null
+        || !deviceKeyHash.matches("[0-9a-f]{64}")
+        || code == null
+        || code < 10
+        || code > 999999
+        || !AuthAttemptSelector.isWellFormed(selector)
+        || !selector.matches(".{21}[AQgw]")) {
       return Optional.empty();
     }
     String authUrl;
@@ -96,7 +105,18 @@ public class AuthAttemptQrService {
       }
       return Optional.empty();
     }
-    String payload = PREFIX + "|" + integrationId + "|" + code + "|" + selector + "|" + authUrl;
+    if (authUrl.contains("|")) {
+      return Optional.empty();
+    }
+    // Public routing hint only. The Auth API still checks ownership, code and selector.
+    String digest =
+        SensitiveDataHasher.sha256Hex(
+            PREFIX + "|route|" + deviceKeyHash + "|" + selector + "|" + code + "|" + authUrl);
+    String hint =
+        Base64.getUrlEncoder()
+            .withoutPadding()
+            .encodeToString(HexFormat.of().parseHex(digest, 0, 32));
+    String payload = PREFIX + "|" + hint + "|" + code + "|" + selector + "|" + authUrl;
     try {
       return Optional.of(new Qr(payload, renderSvg(payload)));
     } catch (WriterException e) {

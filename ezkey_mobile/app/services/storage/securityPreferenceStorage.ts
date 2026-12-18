@@ -15,29 +15,28 @@ class SecurityPreferenceStorage {
   async getSecurityLevel(): Promise<SecurityLevel> {
     try {
       const value = await AsyncStorage.getItem(SECURITY_PREFERENCE_KEY);
-      if (value && isSecurityLevel(value)) {
-        return value;
+      if (value == null) {
+        return DEFAULT_SECURITY_LEVEL;
       }
+      return isSecurityLevel(value) ? value : 'confirm-before-approvals';
     } catch (error) {
       console.warn('[securityPreferenceStorage] Failed to read security preference:', error);
     }
 
-    return DEFAULT_SECURITY_LEVEL;
+    // An unreadable preference cannot remove an existing requirement.
+    return 'confirm-before-approvals';
   }
 
   async setSecurityLevel(securityLevel: SecurityLevel) {
-    try {
-      await AsyncStorage.setItem(SECURITY_PREFERENCE_KEY, securityLevel);
-    } catch (error) {
-      console.warn(
-        '[securityPreferenceStorage] Failed to persist security preference:',
-        error,
-      );
-    }
+    await AsyncStorage.setItem(SECURITY_PREFERENCE_KEY, securityLevel);
   }
 }
 
 export const securityPreferenceStorage = new SecurityPreferenceStorage();
 
 export const normalizeSecurityLevel = (value?: string): SecurityLevel =>
-  value && isSecurityLevel(value) ? value : DEFAULT_SECURITY_LEVEL;
+  value === undefined
+    ? DEFAULT_SECURITY_LEVEL
+    : isSecurityLevel(value)
+      ? value
+      : 'confirm-before-approvals';

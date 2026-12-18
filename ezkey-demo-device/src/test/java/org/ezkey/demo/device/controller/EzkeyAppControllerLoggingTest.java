@@ -138,7 +138,8 @@ class EzkeyAppControllerLoggingTest {
   }
 
   private static final String SELECTOR = "q3JtU1b7x0V2m9aKd8s4Zw";
-  private static final String QR_TEXT = "EZKA1|3|654321|" + SELECTOR + "|https://auth.example.org";
+  private static final String QR_TEXT =
+      "EZKA2|UMctjS0RexuYBgINKh2JvQ|654321|" + SELECTOR + "|http://localhost:8080/enroll";
 
   @Test
   @DisplayName(
@@ -196,15 +197,54 @@ class EzkeyAppControllerLoggingTest {
   }
 
   @Test
+  @DisplayName("the public QR identity of a manual enrollment never becomes an HTTP target")
+  void defaultQrIdentityStaysSeparateFromNetworkTarget() {
+    DemoDeviceProperties props = new DemoDeviceProperties();
+    props.setQrAuthBaseUrl(AUTH_API + "/enroll");
+    String internal = "http://auth-api:8080";
+    EzkeyAppController local =
+        new EzkeyAppController(authApiService, cryptoService, storeService, internal, props);
+    Record manual = sampleRecord();
+    manual.setEnrollmentUrl(null);
+    when(storeService.load(ENROLLMENT_ID)).thenReturn(Optional.of(manual));
+    when(cryptoService.generateProofToken()).thenReturn(DEVICE_PROOF);
+    when(cryptoService.signStringToBase64(anyString(), anyString())).thenReturn(DEVICE_SIG);
+    when(authApiService.pending(any(), eq(internal))).thenReturn(Mono.empty());
+
+    local.pullPendingAuth(
+        ENROLLMENT_ID, null, QR_TEXT, new ConcurrentModel(), new MockHttpSession());
+
+    verify(authApiService).pending(any(), eq(internal));
+  }
+
+  @Test
+  @DisplayName("the default QR identity never overrides another enrollment's trusted URL")
+  void explicitEnrollmentCannotUseOtherQrIdentity() {
+    DemoDeviceProperties props = new DemoDeviceProperties();
+    props.setQrAuthBaseUrl(AUTH_API + "/enroll");
+    EzkeyAppController local =
+        new EzkeyAppController(authApiService, cryptoService, storeService, AUTH_API, props);
+    Record other = sampleRecord();
+    other.setEnrollmentUrl(AUTH_API + "/other");
+    when(storeService.load(ENROLLMENT_ID)).thenReturn(Optional.of(other));
+    Model model = new ConcurrentModel();
+    local.pullPendingAuth(ENROLLMENT_ID, null, QR_TEXT, model, new MockHttpSession());
+    assertThat(model.getAttribute("error")).isEqualTo(EzkeyAppController.MSG_QR_NOT_VALID);
+    verify(cryptoService, never()).generateProofToken();
+    verify(authApiService, never()).pending(any(), anyString());
+  }
+
+  @Test
   @DisplayName("a malformed QR text never reaches the Auth API")
   void malformedQr_isRefusedLocally() {
     when(storeService.load(ENROLLMENT_ID)).thenReturn(Optional.of(sampleRecord()));
     for (String bad :
         new String[] {
+          QR_TEXT.replace("654321", "654322"),
           "EZKA2|3|654321|" + SELECTOR + "|u",
-          "EZKA1|3|654321|short|u",
-          "EZKA1|x|654321|" + SELECTOR + "|u",
-          "EZKA1|3|0123|" + SELECTOR + "|u",
+          "EZKA2|3|654321|short|u",
+          "EZKA2|x|654321|" + SELECTOR + "|u",
+          "EZKA2|3|0123|" + SELECTOR + "|u",
           "EZKA1|3|654321|" + SELECTOR
         }) {
       Model model = new ConcurrentModel();

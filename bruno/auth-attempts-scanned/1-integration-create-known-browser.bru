@@ -34,16 +34,18 @@ script:post-response {
 
       test("Response carries the QR payload and the SVG", function () {
           expect(jsonData.authAttemptQrPayload).to.be.a('string');
-          expect(jsonData.authAttemptQrPayload.startsWith('EZKA1|')).to.equal(true);
+          expect(jsonData.authAttemptQrPayload.startsWith('EZKA2|')).to.equal(true);
           expect(jsonData.authAttemptQrSvg).to.be.a('string');
           expect(jsonData.authAttemptQrSvg.startsWith('<svg')).to.equal(true);
       });
 
-      // EZKA1|<integrationId>|<code>|<selector>|<authUrl>: the auth URL is the remainder.
+      // EZKA2|<routeHint>|<code>|<selector>|<authUrl>: the auth URL is the remainder.
       var parts = String(jsonData.authAttemptQrPayload).split('|');
       bru.setEnvVar("authAttemptSelector", parts[3]);
-      test("Selector is 22 URL-safe characters", function () {
-          expect(parts[3]).to.match(/^[A-Za-z0-9_-]{22}$/);
+      test("Hint and selector are canonical 128-bit values", function () {
+          expect(parts).to.have.length(5);
+          expect(parts[1]).to.match(/^[A-Za-z0-9_-]{21}[AQgw]$/);
+          expect(parts[3]).to.match(/^[A-Za-z0-9_-]{21}[AQgw]$/);
       });
   }
 }
@@ -55,7 +57,7 @@ settings {
 docs {
   Creates an attempt for a known browser and returns the QR (#1892). `knownBrowser` is an optional strict boolean: only the literals `true` and `false`; absent means no signal.
 
-  The response adds `authAttemptQrPayload` (`EZKA1|<integrationId>|<code>|<selector>|<authUrl>`) and `authAttemptQrSvg`. They are present only when `EZKEY_QR_AUTH_BASE_URL` is set on the Integration API; without it the attempt is created as before and the typed code works. The selector is a secret, shown once, never logged: do not paste this response into a ticket.
+  The response adds `authAttemptQrPayload` (`EZKA2|<routeHint>|<code>|<selector>|<authUrl>`) and `authAttemptQrSvg`. They are present only when `EZKEY_QR_AUTH_BASE_URL` is set on the Integration API; without it the attempt is created as before and the typed code works. The QR is visible to anyone who sees the screen. Use its hint only for local key selection. Never log or share this one-time response.
 
   For the **eligible** run, turn the integration's switch on first (step `0 set auto-accept`, run it with `integrationId` set to the integration of the API key). For the **not eligible** run, send `"knownBrowser": false` (or turn the switch off): the scanned pull then answers `authAttemptAutoAcceptEligible: false`.
 }

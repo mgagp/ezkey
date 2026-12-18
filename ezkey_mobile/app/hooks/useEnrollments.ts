@@ -221,6 +221,44 @@ export const useMarkEnrollmentPendingChecked = () => {
 };
 
 /**
+ * Turns the person's automatic sign-in opt-in on or off for one enrollment (#1892) and updates the
+ * cached list and row. Local authentication before turning it on is the caller's job.
+ *
+ * @return React Query mutation handler.
+ * @since 2026
+ */
+export const useSetEnrollmentAutoSignIn = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({id, enabled}: {id: string; enabled: boolean}) => {
+      const written = await enrollmentStorage.updateEnrollmentAutoSignIn(id, enabled);
+      if (!written) {
+        throw new Error('Enrollment not found');
+      }
+    },
+    onSuccess: (_result, variables) => {
+      queryClient.setQueryData<EnrollmentListResult | undefined>(['enrollments'], current => {
+        if (!current) {
+          return current;
+        }
+        return {
+          ...current,
+          enrollments: current.enrollments.map(item =>
+            item.id === variables.id ? {...item, autoSignInEnabled: variables.enabled} : item,
+          ),
+        };
+      });
+      queryClient.setQueryData<StoredEnrollment | undefined>(['enrollments', variables.id], current => {
+        if (!current) {
+          return current;
+        }
+        return {...current, autoSignInEnabled: variables.enabled};
+      });
+    },
+  });
+};
+
+/**
  * Opportunistically refreshes stale Ezkey installation metadata via signed enrolled instance-info.
  *
  * @return React Query mutation handler for silent installation metadata refresh.

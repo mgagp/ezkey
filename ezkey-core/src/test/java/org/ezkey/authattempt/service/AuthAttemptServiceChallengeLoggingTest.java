@@ -136,6 +136,7 @@ class AuthAttemptServiceChallengeLoggingTest {
     Enrollment enrollment = new Enrollment();
     enrollment.setEnrollmentId(ENROLLMENT_ID);
     enrollment.setIntegrationId(3);
+    enrollment.setDevicePublicKeyHash("a".repeat(64));
     enrollment.setStatus(EnrollmentStatus.VERIFIED);
     enrollment.setActive(true);
 
@@ -166,7 +167,8 @@ class AuthAttemptServiceChallengeLoggingTest {
     assertThat(stored.getAuthAttemptSelectorHash()).doesNotContain(selector);
     assertThat(stored.isAuthAttemptKnownBrowser()).isTrue();
     assertThat(stored.isAuthAttemptAutoAcceptOffered()).isFalse();
-    assertThat(response.getIntegrationId()).isEqualTo(3);
+    assertThat(response.devicePublicKeyHash()).isEqualTo("a".repeat(64));
+    assertThat(response.toString()).doesNotContain("a".repeat(64));
     assertThat(response.toString()).doesNotContain(selector);
 
     String joined =
@@ -182,6 +184,7 @@ class AuthAttemptServiceChallengeLoggingTest {
     Enrollment enrollment = new Enrollment();
     enrollment.setEnrollmentId(ENROLLMENT_ID);
     enrollment.setIntegrationId(3);
+    enrollment.setDevicePublicKeyHash("a".repeat(64));
     enrollment.setStatus(EnrollmentStatus.VERIFIED);
     enrollment.setActive(true);
     when(enrollmentRepository.findById(ENROLLMENT_ID)).thenReturn(Optional.of(enrollment));

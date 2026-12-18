@@ -77,12 +77,16 @@ export function LoginPage({ t, configured, onSignedIn }: { t: Strings; configure
     }
   }
 
-  function cancel() {
+  async function cancel() {
     if (state.kind !== 'waiting') return;
     const { loginId } = state.login;
     abortRef.current?.abort();
-    setState({ kind: 'cancelled' });
-    void api.cancel(loginId).catch(() => undefined);
+    try {
+      await api.cancel(loginId);
+      setState({ kind: 'cancelled' });
+    } catch (err) {
+      setState({ kind: 'error', code: err instanceof ApiError ? err.code : 'unexpected' });
+    }
   }
 
   const retry = () => setState({ kind: 'idle' });
@@ -95,19 +99,23 @@ export function LoginPage({ t, configured, onSignedIn }: { t: Strings; configure
         <p className="text-xs font-black uppercase tracking-widest">
           {t.waitingTitleChallenge}
         </p>
-        <div data-testid="login-challenge" className="border-3 border-ink bg-accent-soft p-5 shadow-brutal">
-          <p className="text-[10px] font-black uppercase tracking-widest mb-2">{t.challengeCode}</p>
-          <p className="font-mono text-6xl font-black tracking-[0.2em] tabular-nums">
-            {String(state.login.challengeCode).padStart(2, '0')}
-          </p>
-        </div>
-        {state.login.qrImage && (
-          <div data-testid="login-qr" className="space-y-2">
-            <p className="text-[10px] font-black uppercase tracking-widest">{t.qrTitle}</p>
-            <img src={state.login.qrImage} alt={t.qrAlt} className="mx-auto size-44 border-3 border-ink bg-white p-2" />
-            <p className="text-xs">{t.qrHint}</p>
+        <div className={state.login.qrImage ? 'grid items-center gap-4 sm:grid-cols-2' : ''}>
+          <div data-testid="login-challenge" className="border-3 border-ink bg-accent-soft px-2 py-5 shadow-brutal">
+            <p className="text-[10px] font-black uppercase tracking-widest mb-2">{t.challengeCode}</p>
+            <p className={state.login.challengeCode > 999
+              ? 'font-mono text-4xl font-black tracking-wider tabular-nums'
+              : 'font-mono text-6xl font-black tracking-[0.2em] tabular-nums'}>
+              {String(state.login.challengeCode).padStart(2, '0')}
+            </p>
           </div>
-        )}
+          {state.login.qrImage && (
+            <div data-testid="login-qr" className="space-y-2">
+              <p className="text-[10px] font-black uppercase tracking-widest">{t.qrTitle}</p>
+              <img src={state.login.qrImage} alt={t.qrAlt} className="mx-auto size-44 border-3 border-ink bg-white p-2" />
+            </div>
+          )}
+        </div>
+        {state.login.qrImage && <p className="text-sm font-medium">{t.qrHint}</p>}
         <div className="flex items-center justify-center gap-2 text-sm">
           <span className="size-4 border-2 border-ink border-t-transparent rounded-full animate-spin" aria-hidden />
           <span data-testid="login-waiting-hint">{state.read ? t.waitingRead : t.waitingHint}</span>

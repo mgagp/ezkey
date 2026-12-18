@@ -49,7 +49,8 @@ five language analyses uploaded on `main` at that commit.
 | [`.github/workflows/scorecard.yml`](../../.github/workflows/scorecard.yml) | Yes | OpenSSF Scorecard (`ossf/scorecard-action`); push/`main` + weekly cron + `branch_protection_rule` + `workflow_dispatch`; `publish_results: true`; SARIF → code scanning. README badge deferred to a follow-up after first publish. |
 | `dependency-review.yml` | **Yes** | Warn-only on manifest and workflow PRs; not in `ci-gate` (G7). |
 | `issue-response-reminder.yml` | **Yes** | Daily. Reminds the maintainer in one tracking issue when a report from outside the project has had no maintainer response for 7 days (alert at 12), backing the 14-day promise in `SECURITY.md` and `CONTRIBUTING.md` (2026-11-08). Logic in `scripts/issue-response-reminder.sh`, dry-runnable, locked by `scripts/issue-response-reminder.test.sh` (no GitHub). Does not cover private vulnerability reports or the `security@ezkey.org` mailbox. |
-| SBOM / provenance / release / harden-runner workflows | **No** | Not in `.github/workflows/`. |
+| SBOM / provenance / release workflow | **Yes** | [`release.yml`](../../.github/workflows/release.yml): CycloneDX SBOMs and build provenance attestations on release files and GHCR images, SLSA Build L2 self-assessed ([`SECURITY_POSTURE.md`](../SECURITY_POSTURE.md#release-provenance-slsa)). |
+| harden-runner workflow | **No** | Not in `.github/workflows/`. |
 
 #### 1.1.1 Maven dependency submission
 
@@ -323,7 +324,7 @@ The remaining items wait on those goals
 | Item | Reason |
 |------|--------|
 | Mandatory signed commits for all contributors (#808 decision) | Breaks Dependabot, many agents, and low-friction lab flow; Scorecard Branch-Protection tier is optional for solo public alpha |
-| Full SLSA L3 + always-on provenance before first published artifact (#808) | No release train yet; SHA ledger is the honest deploy identity |
+| Full SLSA Build L3 (#808; updated 2026-12-18) | Releases carry Build L2 provenance. L3 needs a reusable build workflow and a release build without a shared Maven cache; deferred until an adopter's admission policy or a public package registry asks for it ([`SECURITY_POSTURE.md`](../SECURITY_POSTURE.md#release-provenance-slsa)) |
 | SonarQube / enterprise SAST suite parallel to CodeQL (#808) | Accidental complexity; CodeQL + java-doctor/semgrep hygiene lanes already cover intent |
 | Stale-bot auto-close / issue-form bureaucracy (#808) | High false-close risk; labels + human triage; security path already in `SECURITY.md` |
 | Making Playwright / Docker `ezkey-tests` part of every PR `ci-gate` (#808) | Cost/time; covered by `quality-gate` / clean-start when needed |

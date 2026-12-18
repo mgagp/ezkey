@@ -16,7 +16,12 @@ import {
   authAttemptsApi,
   MALFORMED_PENDING_RESPONSE,
 } from '../api/authAttempts';
-import {buildPendingPayload, buildPendingRequestPayload} from '../crypto/authAttemptPayload';
+import {
+  buildPendingPayload,
+  buildPendingRequestPayload,
+  buildScannedPendingPayload,
+  buildScannedPendingRequestPayload,
+} from '../crypto/authAttemptPayload';
 import {cryptoService} from '../crypto';
 import {StoredEnrollment} from '../storage/enrollmentStorage';
 import {generateProofToken} from '../../utils/generateProofToken';
@@ -86,6 +91,16 @@ export type ClaimPendingOptions = {
   checkedAt?: string;
   /** Optional progress callback for Pending Auth debug panel steps. */
   onStep?: (step: ClaimPendingStep, diagnostics?: ClaimPendingDiagnostics) => void;
+  /**
+   * QR selector of a scanned sign-in (#1892). When set, the pull is the scanned form: the device
+   * signs {@code deviceProofToken|code|selector} and only the four-segment answer
+   * {@code proofToken|id|code|eligible} is verified. When absent, the typed pull is unchanged.
+   */
+  selector?: string;
+  /** A scan can be invalidated while preparing its signed request. */
+  isCurrent?: () => boolean;
+  /** Record the selected account's activity only once the request is ready. */
+  onBeforePull?: (enrollment: StoredEnrollment, checkedAt: string) => Promise<void> | void;
 };
 
 /**
@@ -94,12 +109,17 @@ export type ClaimPendingOptions = {
  * Performs device proof token generation, the Auth API {@code pending} pull carrying the code the
  * person typed (device-signed as {@code deviceProofToken|code}), and fail-closed verification of
  * the integration signature over the canonical pending payload ({@code proofToken|id|code}).
+ *
+ * <p>A scanned pull ({@link ClaimPendingOptions.selector}) signs {@code deviceProofToken|code|selector}
+ * and verifies exactly one string, {@code proofToken|id|code|eligible}, with {@code eligible} taken
+ * from {@code authAttemptAutoAcceptEligible}. A missing or non-boolean flag is a failed verification.
+ * There is no fallback to the typed string (brief TB-2026-12-17 § Verification rules, rule 1).
  * Network and unexpected crypto failures propagate as thrown errors for caller mapping.
  *
  * @param enrollment Stored enrollment used for proof tokens and integration public key
  * @param code Challenge code the person read on the initiating screen and typed on the phone
  * @param options Optional checked-at timestamp and debug step callback
- * @returns Discriminated claim result ({@code none}, {@code attempt}, or {@code fail_closed})
+ * @returns Discriminated claim result ({@code none} (including abandoned scans), {@code attempt}, or {@code fail_closed})
  * @since 2026
  */
 export async function claimPendingAttempt(
@@ -117,10 +137,25 @@ export async function claimPendingAttempt(
   onStep?.('after_ensure');
 
   const deviceProofToken = await generateProofToken();
+  const selector = options?.selector;
   const deviceProofTokenSigned = await cryptoService.sign(
     enrollmentKeyId,
-    buildPendingRequestPayload(deviceProofToken, code),
+    selector != null
+      ? buildScannedPendingRequestPayload(deviceProofToken, code, selector)
+      : buildPendingRequestPayload(deviceProofToken, code),
   );
+
+  // An abandoned scan must not move a pending attempt to READ. Check after signing
+  // and again after the optional async activity write, with no await before dispatch.
+  if (options?.onBeforePull) {
+    if (options.isCurrent?.() === false) {
+      return {kind: 'none'};
+    }
+    await options.onBeforePull(enrollment, checkedAt);
+  }
+  if (options?.isCurrent?.() === false) {
+    return {kind: 'none'};
+  }
 
   let response;
   try {
@@ -131,6 +166,7 @@ export async function claimPendingAttempt(
         deviceProofToken,
         deviceProofTokenSigned,
         authAttemptChallengeResponse: code,
+        ...(selector != null ? {authAttemptSelector: selector} : {}),
       },
       enrollment.installation?.authUrl,
     );
@@ -157,11 +193,24 @@ export async function claimPendingAttempt(
     };
   }
 
-  const pendingPayload = buildPendingPayload(
-    response.authAttemptProofToken,
-    response.authAttemptId,
-    code,
-  );
+  // Rule 1: the request chose the string. A scanned answer must carry the signed flag.
+  let autoAcceptEligible: boolean | undefined;
+  if (selector != null) {
+    const flag: unknown = response.authAttemptAutoAcceptEligible;
+    if (typeof flag !== 'boolean') {
+      return {kind: 'fail_closed', reason: 'invalid_pending_signature'};
+    }
+    autoAcceptEligible = flag;
+  }
+  const pendingPayload =
+    autoAcceptEligible != null
+      ? buildScannedPendingPayload(
+          response.authAttemptProofToken,
+          response.authAttemptId,
+          code,
+          autoAcceptEligible,
+        )
+      : buildPendingPayload(response.authAttemptProofToken, response.authAttemptId, code);
   const signature = response.authAttemptProofTokenSignedByIntegration ?? '';
   const diagnostics: ClaimPendingDiagnostics = {
     integrationPublicKeyLength: integrationPublicKey.length,
@@ -205,6 +254,7 @@ export async function claimPendingAttempt(
       integrationName: enrollment.integrationName,
       tenantName: enrollment.tenantName,
       createdAt: checkedAt,
+      ...(autoAcceptEligible != null ? {autoAcceptEligible} : {}),
     },
   };
 }

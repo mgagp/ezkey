@@ -79,6 +79,13 @@ export type StoredEnrollment = EnrollmentSummary & {
   adminType?: 'GLOBAL_ADMIN' | 'TENANT_ADMIN';
   approvalPolicy?: EnrollmentApprovalPolicy;
   securityLevel?: SecurityLevel;
+  /**
+   * The person's opt-in to automatic sign-in from known browsers (#1892, L3). Off unless exactly
+   * {@code true}; activation requires local authentication or explicit consent on a
+   * confirmed lock-free device with no required protection. Never set on a
+   * system-integration (administrator) enrollment (L4).
+   */
+  autoSignInEnabled?: boolean;
 };
 
 /**
@@ -155,6 +162,14 @@ type EnrollmentStorageOptions = {
 class EnrollmentStorage {
   private secure: StorageDelegate;
   private metadata: typeof AsyncStorage;
+  // The collection is stored as one JSON value. A stale refresh must not undo a turn-off.
+  private writers: Promise<void> = Promise.resolve();
+
+  private serialized<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.writers.then(operation);
+    this.writers = result.then(() => undefined, () => undefined);
+    return result;
+  }
 
   constructor(options: EnrollmentStorageOptions) {
     this.secure = options.secure;
@@ -326,72 +341,74 @@ class EnrollmentStorage {
    * @since 2026
    */
   async listEnrollmentsDetailed(): Promise<EnrollmentListResult> {
-    const payload = await this.metadata.getItem(ENROLLMENT_COLLECTION_KEY);
-    if (!payload) {
-      return {enrollments: [], broken: [], collectionError: false};
-    }
-
-    let parsed: PersistedEnrollmentMetadata[];
-    try {
-      const candidate = JSON.parse(payload) as unknown;
-      if (!Array.isArray(candidate)) {
-        throw new Error('Enrollment collection payload is not an array');
+    return this.serialized(async () => {
+      const payload = await this.metadata.getItem(ENROLLMENT_COLLECTION_KEY);
+      if (!payload) {
+        return {enrollments: [], broken: [], collectionError: false};
       }
-      parsed = candidate as PersistedEnrollmentMetadata[];
-    } catch (error) {
-      console.warn('[enrollmentStorage] Unreadable enrollment collection (kept on disk):', error);
-      return {enrollments: [], broken: [], collectionError: true};
-    }
 
-    const hydratedItems = parsed.map(item => hydrateInstallationMetadata(item));
-    const enrollments: StoredEnrollment[] = [];
-    const broken: BrokenEnrollment[] = [];
-
-    for (const item of hydratedItems) {
+      let parsed: PersistedEnrollmentMetadata[];
       try {
-        const withProofToken = await this.attachProofToken(item);
-        if (!withProofToken) {
-          broken.push(this.toBrokenEnrollment(item, 'missing_proof_token'));
-          continue;
+        const candidate = JSON.parse(payload) as unknown;
+        if (!Array.isArray(candidate)) {
+          throw new Error('Enrollment collection payload is not an array');
         }
-        const withIntegrationKey = await this.attachIntegrationPublicKey(withProofToken);
-        if (!withIntegrationKey) {
-          broken.push(this.toBrokenEnrollment(item, 'missing_integration_public_key'));
-          continue;
-        }
-        enrollments.push(withIntegrationKey);
+        parsed = candidate as PersistedEnrollmentMetadata[];
       } catch (error) {
-        console.warn(
-          '[enrollmentStorage] Secret rehydration failed (marking enrollment unusable):',
-          item.id,
-          error,
-        );
-        broken.push(this.toBrokenEnrollment(item, 'secret_rehydration_failed'));
+        console.warn('[enrollmentStorage] Unreadable enrollment collection (kept on disk):', error);
+        return {enrollments: [], broken: [], collectionError: true};
       }
-    }
 
-    const healthyById = new Map(enrollments.map(item => [item.id, item]));
-    const requiresMetadataRewrite = hydratedItems.some(
-      item =>
-        healthyById.has(item.id) &&
-        (Object.hasOwn(item, 'enrollmentProofToken') ||
-          Object.hasOwn(item, 'integrationPublicKey') ||
-          Object.hasOwn(item, 'securityLevel') ||
-          !Object.hasOwn(item, 'approvalPolicy')),
-    );
-    if (requiresMetadataRewrite) {
-      // Legacy cleanup only rewrites rows that fully rehydrated; broken rows keep their
-      // persisted metadata untouched so no recoverable material is destroyed.
-      const nextRaw = hydratedItems.map(item => {
-        const healthy = healthyById.get(item.id);
-        return healthy
-          ? this.stripSensitiveFields(hydrateInstallationMetadata(healthy))
-          : item;
-      });
-      await this.persistRawMetadata(nextRaw);
-    }
+      const hydratedItems = parsed.map(item => hydrateInstallationMetadata(item));
+      const enrollments: StoredEnrollment[] = [];
+      const broken: BrokenEnrollment[] = [];
 
-    return {enrollments, broken, collectionError: false};
+      for (const item of hydratedItems) {
+        try {
+          const withProofToken = await this.attachProofToken(item);
+          if (!withProofToken) {
+            broken.push(this.toBrokenEnrollment(item, 'missing_proof_token'));
+            continue;
+          }
+          const withIntegrationKey = await this.attachIntegrationPublicKey(withProofToken);
+          if (!withIntegrationKey) {
+            broken.push(this.toBrokenEnrollment(item, 'missing_integration_public_key'));
+            continue;
+          }
+          enrollments.push(withIntegrationKey);
+        } catch (error) {
+          console.warn(
+            '[enrollmentStorage] Secret rehydration failed (marking enrollment unusable):',
+            item.id,
+            error,
+          );
+          broken.push(this.toBrokenEnrollment(item, 'secret_rehydration_failed'));
+        }
+      }
+
+      const healthyById = new Map(enrollments.map(item => [item.id, item]));
+      const requiresMetadataRewrite = hydratedItems.some(
+        item =>
+          healthyById.has(item.id) &&
+          (Object.hasOwn(item, 'enrollmentProofToken') ||
+            Object.hasOwn(item, 'integrationPublicKey') ||
+            Object.hasOwn(item, 'securityLevel') ||
+            !Object.hasOwn(item, 'approvalPolicy')),
+      );
+      if (requiresMetadataRewrite) {
+        // Legacy cleanup only rewrites rows that fully rehydrated; broken rows keep their
+        // persisted metadata untouched so no recoverable material is destroyed.
+        const nextRaw = hydratedItems.map(item => {
+          const healthy = healthyById.get(item.id);
+          return healthy
+            ? this.stripSensitiveFields(hydrateInstallationMetadata(healthy))
+            : item;
+        });
+        await this.persistRawMetadata(nextRaw);
+      }
+
+      return {enrollments, broken, collectionError: false};
+    });
   }
 
   /**
@@ -419,29 +436,31 @@ class EnrollmentStorage {
    * @since 2025
    */
   async saveEnrollment(record: StoredEnrollment) {
-    const sealScopeId = resolveSealScopeId(record.installation);
-    await this.secure.setItem(
-      this.proofTokenStorageKey(record.id),
-      record.enrollmentProofToken,
-      sealScopeId,
-    );
-    await this.secure.setItem(
-      this.integrationPublicKeyStorageKey(record.id),
-      record.integrationPublicKey ?? '',
-      sealScopeId,
-    );
-    // Raw metadata read so rows with currently unusable secrets survive the rewrite (MOB-015).
-    const items = await this.readMetadataRecords();
-    const nextRecord = this.stripSensitiveFields(
-      hydrateInstallationMetadata({
-        ...record,
-        approvalPolicy: normalizeEnrollmentApprovalPolicy(
-          record.approvalPolicy ?? DEFAULT_ENROLLMENT_APPROVAL_POLICY,
-        ),
-      }),
-    );
-    const nextItems = items.filter(item => item.id !== record.id).concat(nextRecord);
-    await this.persistRawMetadata(nextItems);
+    return this.serialized(async () => {
+      const sealScopeId = resolveSealScopeId(record.installation);
+      await this.secure.setItem(
+        this.proofTokenStorageKey(record.id),
+        record.enrollmentProofToken,
+        sealScopeId,
+      );
+      await this.secure.setItem(
+        this.integrationPublicKeyStorageKey(record.id),
+        record.integrationPublicKey ?? '',
+        sealScopeId,
+      );
+      // Raw metadata read so rows with currently unusable secrets survive the rewrite (MOB-015).
+      const items = await this.readMetadataRecords();
+      const nextRecord = this.stripSensitiveFields(
+        hydrateInstallationMetadata({
+          ...record,
+          approvalPolicy: normalizeEnrollmentApprovalPolicy(
+            record.approvalPolicy ?? DEFAULT_ENROLLMENT_APPROVAL_POLICY,
+          ),
+        }),
+      );
+      const nextItems = items.filter(item => item.id !== record.id).concat(nextRecord);
+      await this.persistRawMetadata(nextItems);
+    });
   }
 
   /**
@@ -451,47 +470,49 @@ class EnrollmentStorage {
    * @since 2025
    */
   async replaceAll(records: StoredEnrollment[]) {
-    const nextItems = records.map(item =>
-      hydrateInstallationMetadata({
-        ...item,
-        approvalPolicy: normalizeEnrollmentApprovalPolicy(
-          item.approvalPolicy ?? DEFAULT_ENROLLMENT_APPROVAL_POLICY,
-        ),
-      }),
-    );
-    const currentItems = await this.readMetadataRecords();
-    const nextIds = new Set(nextItems.map(item => item.id));
+    return this.serialized(async () => {
+      const nextItems = records.map(item =>
+        hydrateInstallationMetadata({
+          ...item,
+          approvalPolicy: normalizeEnrollmentApprovalPolicy(
+            item.approvalPolicy ?? DEFAULT_ENROLLMENT_APPROVAL_POLICY,
+          ),
+        }),
+      );
+      const currentItems = await this.readMetadataRecords();
+      const nextIds = new Set(nextItems.map(item => item.id));
 
-    await Promise.all(
-      nextItems.map(item =>
-        this.secure.setItem(
-          this.proofTokenStorageKey(item.id),
-          item.enrollmentProofToken,
-          resolveSealScopeId(item.installation),
+      await Promise.all(
+        nextItems.map(item =>
+          this.secure.setItem(
+            this.proofTokenStorageKey(item.id),
+            item.enrollmentProofToken,
+            resolveSealScopeId(item.installation),
+          ),
         ),
-      ),
-    );
-    await Promise.all(
-      nextItems.map(item =>
-        this.secure.setItem(
-          this.integrationPublicKeyStorageKey(item.id),
-          item.integrationPublicKey ?? '',
-          resolveSealScopeId(item.installation),
+      );
+      await Promise.all(
+        nextItems.map(item =>
+          this.secure.setItem(
+            this.integrationPublicKeyStorageKey(item.id),
+            item.integrationPublicKey ?? '',
+            resolveSealScopeId(item.installation),
+          ),
         ),
-      ),
-    );
-    await Promise.all(
-      currentItems
-        .filter(item => !nextIds.has(item.id))
-        .map(item => this.secure.removeItem(this.proofTokenStorageKey(item.id))),
-    );
-    await Promise.all(
-      currentItems
-        .filter(item => !nextIds.has(item.id))
-        .map(item => this.secure.removeItem(this.integrationPublicKeyStorageKey(item.id))),
-    );
+      );
+      await Promise.all(
+        currentItems
+          .filter(item => !nextIds.has(item.id))
+          .map(item => this.secure.removeItem(this.proofTokenStorageKey(item.id))),
+      );
+      await Promise.all(
+        currentItems
+          .filter(item => !nextIds.has(item.id))
+          .map(item => this.secure.removeItem(this.integrationPublicKeyStorageKey(item.id))),
+      );
 
-    await this.persistMetadataRecords(nextItems);
+      await this.persistMetadataRecords(nextItems);
+    });
   }
 
   /**
@@ -515,14 +536,16 @@ class EnrollmentStorage {
    * @since 2025
    */
   async deleteEnrollment(id: string) {
-    await this.deleteKeyPairBestEffort(id);
-    // Raw metadata read so this also removes rows whose secrets are unusable, and never
-    // silently drops sibling broken rows from the collection (MOB-015).
-    const items = await this.readMetadataRecords();
-    const nextItems = items.filter(item => item.id !== id);
-    await this.secure.removeItem(this.proofTokenStorageKey(id));
-    await this.secure.removeItem(this.integrationPublicKeyStorageKey(id));
-    await this.persistRawMetadata(nextItems);
+    return this.serialized(async () => {
+      await this.deleteKeyPairBestEffort(id);
+      // Raw metadata read so this also removes rows whose secrets are unusable, and never
+      // silently drops sibling broken rows from the collection (MOB-015).
+      const items = await this.readMetadataRecords();
+      const nextItems = items.filter(item => item.id !== id);
+      await this.secure.removeItem(this.proofTokenStorageKey(id));
+      await this.secure.removeItem(this.integrationPublicKeyStorageKey(id));
+      await this.persistRawMetadata(nextItems);
+    });
   }
 
   /**
@@ -534,42 +557,74 @@ class EnrollmentStorage {
    * @since 2025
    */
   async updateEnrollmentLastActivity(id: string, lastActivityAt: string) {
-    const items = await this.readMetadataRecords();
-    let updatedRaw: PersistedEnrollmentMetadata | undefined;
-    const nextItems = items.map(item => {
-      if (item.id !== id) {
-        return item;
-      }
+    return this.serialized(async () => {
+      const items = await this.readMetadataRecords();
+      let updatedRaw: PersistedEnrollmentMetadata | undefined;
+      const nextItems = items.map(item => {
+        if (item.id !== id) {
+          return item;
+        }
 
-      updatedRaw = {
-        ...item,
-        lastActivityAt,
-      };
-      return updatedRaw;
-    });
+        updatedRaw = {
+          ...item,
+          lastActivityAt,
+        };
+        return updatedRaw;
+      });
 
-    if (!updatedRaw) {
-      return undefined;
-    }
-
-    await this.persistRawMetadata(nextItems);
-
-    // Rehydrate only the updated row; rows whose secrets are unusable resolve to undefined,
-    // which is fine because they cannot run pending checks in the first place (MOB-015).
-    try {
-      const withProofToken = await this.attachProofToken(updatedRaw);
-      if (!withProofToken) {
+      if (!updatedRaw) {
         return undefined;
       }
-      return await this.attachIntegrationPublicKey(withProofToken);
-    } catch (error) {
-      console.warn(
-        '[enrollmentStorage] Secret rehydration failed after last-activity update:',
-        id,
-        error,
-      );
-      return undefined;
-    }
+
+      await this.persistRawMetadata(nextItems);
+
+      // Rehydrate only the updated row; rows whose secrets are unusable resolve to undefined,
+      // which is fine because they cannot run pending checks in the first place (MOB-015).
+      try {
+        const withProofToken = await this.attachProofToken(updatedRaw);
+        if (!withProofToken) {
+          return undefined;
+        }
+        return await this.attachIntegrationPublicKey(withProofToken);
+      } catch (error) {
+        console.warn(
+          '[enrollmentStorage] Secret rehydration failed after last-activity update:',
+          id,
+          error,
+        );
+        return undefined;
+      }
+    });
+  }
+
+  /**
+   * Turns the person's automatic sign-in opt-in on or off for one enrollment (#1892).
+   *
+   * Works on raw metadata like the other single-row updates, so rows with unusable secrets survive
+   * the rewrite (MOB-015). The caller asks for local authentication before turning it on.
+   *
+   * @param id Local enrollment id.
+   * @param enabled New opt-in value.
+   * @return True when the row was found and written.
+   * @since 2026
+   */
+  async updateEnrollmentAutoSignIn(id: string, enabled: boolean): Promise<boolean> {
+    return this.serialized(async () => {
+      const items = await this.readMetadataRecords();
+      let found = false;
+      const nextItems = items.map(item => {
+        if (item.id !== id) {
+          return item;
+        }
+        found = true;
+        return {...item, autoSignInEnabled: enabled};
+      });
+      if (!found) {
+        return false;
+      }
+      await this.persistRawMetadata(nextItems);
+      return true;
+    });
   }
 
   /**
@@ -585,28 +640,30 @@ class EnrollmentStorage {
   async updateInstallationMetadata(
     updates: Array<{id: string; installation: Installation}>,
   ): Promise<boolean> {
-    if (updates.length === 0) {
-      return false;
-    }
-
-    const records = await this.readMetadataRecords();
-    const installationsById = new Map(updates.map(update => [update.id, update.installation]));
-    let changed = false;
-    const nextItems = records.map(record => {
-      const installation = installationsById.get(record.id);
-      if (!installation) {
-        return record;
+    return this.serialized(async () => {
+      if (updates.length === 0) {
+        return false;
       }
-      changed = true;
-      return {...record, installation};
+
+      const records = await this.readMetadataRecords();
+      const installationsById = new Map(updates.map(update => [update.id, update.installation]));
+      let changed = false;
+      const nextItems = records.map(record => {
+        const installation = installationsById.get(record.id);
+        if (!installation) {
+          return record;
+        }
+        changed = true;
+        return {...record, installation};
+      });
+
+      if (!changed) {
+        return false;
+      }
+
+      await this.persistRawMetadata(nextItems);
+      return true;
     });
-
-    if (!changed) {
-      return false;
-    }
-
-    await this.persistRawMetadata(nextItems);
-    return true;
   }
 
   /**
@@ -620,18 +677,20 @@ class EnrollmentStorage {
    * @since 2025
    */
   async clearAll() {
-    const items = await this.readMetadataRecords();
-    await Promise.all(items.map(item => this.deleteKeyPairBestEffort(item.id)));
-    await Promise.all(
-      items.flatMap(item => [
-        this.secure.removeItem(this.proofTokenStorageKey(item.id)),
-        this.secure.removeItem(this.integrationPublicKeyStorageKey(item.id)),
-      ]),
-    );
-    await this.metadata.removeItem(ENROLLMENT_COLLECTION_KEY);
-    await this.sweepEnrollmentSecretRemnants();
-    await this.sweepSecureStoreRemnantsBestEffort();
-    await this.deleteAllSealKeysBestEffort();
+    return this.serialized(async () => {
+      const items = await this.readMetadataRecords();
+      await Promise.all(items.map(item => this.deleteKeyPairBestEffort(item.id)));
+      await Promise.all(
+        items.flatMap(item => [
+          this.secure.removeItem(this.proofTokenStorageKey(item.id)),
+          this.secure.removeItem(this.integrationPublicKeyStorageKey(item.id)),
+        ]),
+      );
+      await this.metadata.removeItem(ENROLLMENT_COLLECTION_KEY);
+      await this.sweepEnrollmentSecretRemnants();
+      await this.sweepSecureStoreRemnantsBestEffort();
+      await this.deleteAllSealKeysBestEffort();
+    });
   }
 
   /**

@@ -152,9 +152,9 @@ public class EzkeyAppController {
   static final String MSG_NO_MATCH =
       "No sign-in request matches this code. Check the code on the sign-in screen.";
 
-  /** The pasted QR text is not a well-formed {@code EZKA1} payload (#1892). */
+  /** The pasted QR text is not a well-formed {@code EZKA2} payload (#1892). */
   static final String MSG_QR_NOT_VALID =
-      "That QR text is not valid. Paste the whole text shown under the QR, or type the code.";
+      "This QR does not match this account. Paste the sign-in QR text or enter the code.";
 
   /** The typed code is not 2 to 6 digits. */
   static final String MSG_ENTER_CODE =
@@ -724,12 +724,22 @@ public class EzkeyAppController {
       Record rec = recOpt.get();
       applyEnrollmentIdentity(model, rec);
 
+      String authApiBase =
+          EnrollmentAuthApiUrlResolver.resolveForStoredEnrollment(
+              rec, configuredAuthApiBase, allowedAuthApiHosts);
+
       boolean scanned = qrInput != null && !qrInput.isBlank();
       ScannedQr qr = null;
       Integer code;
       if (scanned) {
         qr = ScannedQr.parse(qrInput).orElse(null);
-        if (qr == null) {
+        // A manual enrollment uses the operator's default installation. Docker may reach
+        // it at a different internal address. An explicit enrollment URL always wins.
+        String publicBase = demoDeviceProperties.getQrAuthBaseUrl();
+        boolean usesDefault = rec.enrollmentUrl() == null || rec.enrollmentUrl().isBlank();
+        String expectedBase =
+            usesDefault && publicBase != null && !publicBase.isBlank() ? publicBase : authApiBase;
+        if (qr == null || !qr.matches(rec.devicePublicKey(), expectedBase)) {
           model.addAttribute("error", MSG_QR_NOT_VALID);
           model.addAttribute("hasPendingAuth", false);
           return "phone/ezkey/auth";
@@ -768,10 +778,6 @@ public class EzkeyAppController {
 
       // Log only identifiers — never proof tokens, signatures, the code, or the DTO toString (#753)
       logger.info("Checking for pending auth attempts for enrollment {}", enrollmentId);
-
-      String authApiBase =
-          EnrollmentAuthApiUrlResolver.resolveForStoredEnrollment(
-              rec, configuredAuthApiBase, allowedAuthApiHosts);
 
       PendingAuthPull pendingPull = authApiService.pending(pendingRequest, authApiBase).block();
       if (pendingPull == null || pendingPull.response() == null) {

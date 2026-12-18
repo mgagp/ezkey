@@ -14,7 +14,7 @@ business-approval / context mode — deferred).
 | `src/server/main.ts` | Entry: config, database, SDK client, HTTP server |
 | `src/server/login-flow.ts` | Sign-in flow: app user check → create attempt → long-poll wait (25 s slices) → cancel; maps SDK errors to `LoginErrorCode` |
 | `src/server/http.ts` | Routes (`/api/info`, `/api/login`, `/api/login/:id/wait`, `/api/login/:id/cancel`, `/api/me`, `/api/browsers/forget-all`, `/api/logout`, `/healthz`), session cookie, security headers, static files |
-| `src/server/db.ts` | `node:sqlite`: `users`, `sessions` (token hash only), `known_browsers` (cookie-value hash, username) |
+| `src/server/db.ts` | `node:sqlite`: `users`, `sessions` (token hash only), `known_browsers` (cookie-value hash, username), `login_generations` (revocation per account lifetime) |
 | `src/server/known-browser-store.ts` | The SDK's `KnownBrowserStore` on the SQLite table (cookie rules live in the SDK, `ezkey-sdk/javascript/src/known-browser.ts`) |
 | `src/server/cli.ts` | `user list | add | remove | disable | enable` |
 | `src/web/` | React app: `login-page.tsx` (form, waiting with countdown, results), `home-page.tsx`, `i18n.ts` (EN/FR) |
@@ -24,7 +24,8 @@ business-approval / context mode — deferred).
 ## Rules
 
 - No new runtime dependency: the server bundle is Node built-ins plus the SDK (esbuild bundles it).
-- Pending sign-ins live in memory (one container); sessions and users in SQLite.
+- Pending sign-ins live in memory (one container). Sessions and users live in SQLite.
+- [QR and browser contract](../docs/QR_SIGN_IN.md) (#1906). Check the flow nonce on wait and cancel. Consume once, check trust and issue the session in one transaction serialized with revocation.
 - Never log the secret key, the session token, the challenge code, the QR payload or SVG, or the known-browser cookie value (a test captures the logs).
 - User-facing errors stay generic per family; the reason goes to the log. Unknown and disabled app
   users share one message (no account enumeration).

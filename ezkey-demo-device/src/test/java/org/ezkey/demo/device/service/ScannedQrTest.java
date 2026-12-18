@@ -18,39 +18,55 @@ import org.junit.jupiter.params.provider.ValueSource;
 @DisplayName("ScannedQr (#1892)")
 class ScannedQrTest {
 
-  private static final String SELECTOR = "q3JtU1b7x0V2m9aKd8s4Zw";
+  private static final String KEY =
+      "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEHV3fn1nOPpqTNHs1dZz3hrJEvn40SrGStTfeL2cztynmtz"
+          + "qHlHiOdYI7MQcohE65sKpvC4einoUiPNNWa8FO6Q==";
+  private static final String SELECTOR = "AAECAwQFBgcICQoLDA0ODw";
+  private static final String HINT = "8TwuT20EDLaFxFkYPaqn0A";
+  private static final String URL = "https://auth.example.org";
+  private static final String TEXT = "EZKA2|" + HINT + "|42|" + SELECTOR + "|" + URL;
 
   @Test
-  @DisplayName("a well-formed EZKA1 text yields the code and the selector")
-  void parsesWellFormedText() {
-    ScannedQr qr =
-        ScannedQr.parse("EZKA1|3|654321|" + SELECTOR + "|https://auth.example.org").orElseThrow();
-    assertThat(qr.code()).isEqualTo(654321);
+  @DisplayName("routes the same vector as Integration API and mobile before selecting a key")
+  void matchesOnlyTheRightKeyAndStoredInstallation() {
+    ScannedQr qr = ScannedQr.parse(TEXT).orElseThrow();
+    assertThat(qr.code()).isEqualTo(42);
     assertThat(qr.selector()).isEqualTo(SELECTOR);
-    assertThat(qr.toString()).doesNotContain(SELECTOR).doesNotContain("654321");
+    assertThat(qr.toString()).doesNotContain(SELECTOR, HINT, "42");
+    assertThat(qr.matches(KEY, "https://AUTH.example.org:443/")).isTrue();
+    assertThat(qr.matches(KEY, URL + "/tenant")).isFalse();
+    assertThat(qr.matches(KEY, URL + ":8443")).isFalse();
+    assertThat(qr.matches("other", URL)).isFalse();
+    assertThat(qr.matches(null, URL)).isFalse();
+    assertThat(ScannedQr.parse(TEXT + "/").orElseThrow().matches(KEY, URL)).isFalse();
+    assertThat(ScannedQr.parse(TEXT.replace("|42|", "|43|")).orElseThrow().matches(KEY, URL))
+        .isFalse();
   }
 
   @Test
-  @DisplayName("the auth URL is the remainder, even when it contains a separator")
-  void authUrlIsTheRemainder() {
-    assertThat(ScannedQr.parse("EZKA1|3|42|" + SELECTOR + "|https://a.example/x|y")).isPresent();
+  @DisplayName("preserves encoded path segments and at signs outside the authority")
+  void retainsRawPath() {
+    assertThat(AuthApiUrlValidator.validate("https://AUTH.example.org:443/tenant%2F@a/"))
+        .isEqualTo(URL + "/tenant%2F@a");
   }
 
   @ParameterizedTest
   @NullAndEmptySource
   @ValueSource(
       strings = {
-        "EZKA2|3|42|q3JtU1b7x0V2m9aKd8s4Zw|u",
-        "EZKA1|3|42|q3JtU1b7x0V2m9aKd8s4Zw",
-        "EZKA1|3|42|q3JtU1b7x0V2m9aKd8s4Zw|",
-        "EZKA1|3|42|q3JtU1b7x0V2m9aKd8s4Z|u",
-        "EZKA1|3|42|q3JtU1b7x0V2m9aKd8s4Zw1|u",
-        "EZKA1|x|42|q3JtU1b7x0V2m9aKd8s4Zw|u",
-        "EZKA1|3|7|q3JtU1b7x0V2m9aKd8s4Zw|u",
-        "EZKA1|3|0123|q3JtU1b7x0V2m9aKd8s4Zw|u",
-        "EZKA1|3|42|q3JtU1b7x0V2m9aKd8s4Z=|u"
+        "EZKA1|3|42|" + SELECTOR + "|" + URL,
+        "EZKA2|3|42|" + SELECTOR + "|" + URL,
+        "EZKA2|" + HINT + "|7|" + SELECTOR + "|" + URL,
+        "EZKA2|" + HINT + "|042|" + SELECTOR + "|" + URL,
+        "EZKA2|" + HINT + "|42|AAECAwQFBgcICQoLDA0ODx|" + URL,
+        "EZKA2|" + HINT + "|42|" + SELECTOR,
+        TEXT + "|x",
+        TEXT + "?query",
+        TEXT + "#fragment",
+        TEXT + ":90000",
+        TEXT + "/%ZZ"
       })
-  @DisplayName("anything else is refused")
+  @DisplayName("refuses unknown versions, malformed fields and ambiguous URLs")
   void refusesMalformed(String text) {
     assertThat(ScannedQr.parse(text)).isEmpty();
   }

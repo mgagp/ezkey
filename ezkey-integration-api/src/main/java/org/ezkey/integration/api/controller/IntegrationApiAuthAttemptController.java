@@ -320,7 +320,7 @@ public class IntegrationApiAuthAttemptController {
       // The QR is built from the plaintext selector, which exists only in this response (#1892).
       var qr =
           qrService.build(
-              response.getIntegrationId(),
+              response.devicePublicKeyHash(),
               response.getAuthAttemptChallenge(),
               response.getAuthAttemptSelector());
       if (qr.isPresent()) {

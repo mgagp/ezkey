@@ -80,8 +80,9 @@ export const SecurityScreen: React.FC = () => {
         currentSecurityPreference: selectedLevel,
         nextSecurityPreference: level,
       });
-      if (requiresAuthentication && protectedSigningAvailable) {
-        await cryptoService.authenticateSecurityPreferenceDowngrade();
+      if (requiresAuthentication && !(await cryptoService.authenticateSecurityPreferenceDowngrade())) {
+        setChangeError(t('security.settingChangeUnavailable'));
+        return;
       }
       await securityPreferenceStorage.setSecurityLevel(level);
       setSelectedLevel(level);
@@ -134,7 +135,8 @@ export const SecurityScreen: React.FC = () => {
               disabled={disabled}
               accessibilityRole="radio"
               accessibilityState={{checked: selected, disabled}}
-              accessibilityLabel={t(copy.title)}>
+              accessibilityLabel={t(copy.title)}
+              accessibilityHint={t(copy.body)}>
               <View style={styles.itemContent}>
                 <Text style={styles.itemLabel}>{t(copy.title)}</Text>
                 <Text style={styles.itemBody}>{t(copy.body)}</Text>

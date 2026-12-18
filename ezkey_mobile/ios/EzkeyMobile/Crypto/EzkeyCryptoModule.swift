@@ -28,7 +28,7 @@ final class EzkeyCryptoModule: NSObject {
   static let biometricPromptSubtitle =
     "Confirm with biometrics or your device PIN, pattern, or password"
   static let securityDowngradePromptSubtitle =
-    "Use your device to turn off approval confirmation"
+    "Use your device to confirm this security change"
 
   private let store: EzkeyEnrollmentKeyStore
   private let canAuthenticate: () -> Bool
@@ -144,6 +144,17 @@ final class EzkeyCryptoModule: NSObject {
   }
 
   // MARK: - Local authentication (gate before signing, as on Android)
+
+  @objc(hasNoDeviceCredential:reject:)
+  func hasNoDeviceCredential(
+    _ resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock
+  ) {
+    var error: NSError?
+    let available = LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
+    resolve(
+      !available && error?.domain == LAError.errorDomain
+        && error?.code == LAError.passcodeNotSet.rawValue)
+  }
 
   @objc(canUseProtectedSigning:reject:)
   func canUseProtectedSigning(
@@ -280,9 +291,11 @@ final class EzkeyCryptoModule: NSObject {
       "EzkeyGitShortSha", errorCode: EzkeyCryptoErrorCode.gitSha,
       resolve: resolve, reject: reject)
   }
+}
 
-  // MARK: - Helpers
+// MARK: - Helpers
 
+extension EzkeyCryptoModule {
   private func resolveInfoValue(
     _ key: String, errorCode: String,
     resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock

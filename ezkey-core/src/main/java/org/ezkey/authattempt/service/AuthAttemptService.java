@@ -533,7 +533,7 @@ public class AuthAttemptService {
     response.setTimeoutSeconds(ttlSeconds); // Applied TTL (request clamp or server default)
     response.setExpiresAt(savedAuthAttempt.getExpiresAt()); // Absolute expiration timestamp
     response.setAuthAttemptSelector(selector);
-    response.setIntegrationId(enrollment.getIntegrationId());
+    response.setDevicePublicKeyHash(enrollment.getDevicePublicKeyHash());
 
     return response;
   }

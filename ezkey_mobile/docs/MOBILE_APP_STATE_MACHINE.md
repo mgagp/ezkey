@@ -214,6 +214,32 @@ stateDiagram-v2
   DetailUnusable --> [*]: remove / back
 ```
 
+### 2b. Scan to sign in (`ScanSignIn`, #1892)
+
+**Owner code** in `useScanSignIn.ts`, `scanSignIn.ts` and `signInQr.ts`.
+See the [routing fixture and consent matrix](../../docs/QR_SIGN_IN.md).
+
+| Event | Guard | Transition |
+| --- | --- | --- |
+| Home or Detail opens scanner | A healthy non-admin account is in scope | Show the mode on the action and in the viewfinder. Snapshot the accounts, consent and required confirmation before requesting permission. Detail scopes to the displayed account. |
+| User closes, leaves or backgrounds the scanner | Invalidate this scan session | Ignore subsequent callbacks. No late navigation or automatic approval. |
+| Multiple symbols, non-sign-in, malformed or old `EZKA` version | Stop before selecting a key | Show feedback. Never extract digits or invoke a typed pull. The enrollment wizard directs sign-in codes here. |
+| One valid `EZKA2` | Compare public-key hints locally at the enrolled installation | An absent or ambiguous match stops without signing, activity writes or network requests. |
+| One unique match | Scanner session still current | Record only its check time. Sign `deviceProofToken\|code\|selector`. Send `authAttemptSelector` to its stored URL once. |
+| `204`, `429`, binding failure, invalid signature or transport error | Never retry another enrollment | Show the appropriate feedback. |
+| Signed reply | Verify only `proofToken\|authAttemptId\|code\|eligible` with an actual boolean flag | Retain verified eligibility and the capture guards, discard the selector. Home puts Detail below Pending Auth. Detail stays on this account. |
+
+```mermaid
+stateDiagram-v2
+  [*] --> ScanSignIn
+  ScanSignIn --> Feedback: unsupported, ambiguous or unmatched
+  ScanSignIn --> ScanPulling: unique key and active session
+  ScanPulling --> Feedback: no attempt or error
+  ScanPulling --> PendingAuthScreen: verified attempt in scope
+  ScanSignIn --> [*]: closed
+  ScanPulling --> [*]: abandoned
+```
+
 ---
 
 ## 3. Pending Auth FSM (decide → leave)
@@ -230,11 +256,14 @@ Implementation today is scattered React state + refs (`attempt`, `isProcessing`,
 | `EnrollmentLoading` | `isEnrollmentLoading` | Spinner |
 | `GlobalError` | `globalError` set; retryable | Error + Try again (keeps the loaded attempt) |
 | `NoLongerActive` | **Decided** ([#834](https://github.com/mgagp/ezkey/issues/834) Question 8; wire [#844](https://github.com/mgagp/ezkey/issues/844) m1 / #833; amended #895) | One sentence: the request is no longer active (or distinct “expired” copy). **Back only**, not Try again. **409** `auth-attempt-state-conflict` covers not-found, still `PENDING`, cancelled, already decided, superseded. **409** `auth-attempt-expired` covers wall-clock expiry after ownership proof (#895). |
-| `Ready` | `attempt` set, `!isProcessing` | Request card with `Code N` echo; Approve / Deny; leave-declines hint (Q5). The screen is entered only with the attempt the typed code selected; Approve sends that code, Deny none |
+| `Ready` | `attempt` set, `!isProcessing` | Request card with `Code N` echo; Approve / Deny; leave-declines hint (Q5). The screen is entered only with the attempt the code or scan selected; Approve sends that code, Deny none |
 | `Responding` | `isProcessing` / `respondInFlightRef` | Buttons disabled; “Sending…” on approve |
 | `UncertainDecision` | **Decided** ([#834](https://github.com/mgagp/ezkey/issues/834) Question 10); **delivered on #833** | After `respond` HTTP was sent: timeout / transport / undecidable. Catalog: result uncertain; check the sign-in where it was started; not a failure; Back only; lock `authAttemptId` (blocks leave-as-deny and a second decision). No idempotent respond. |
 | `ResultNotConfirmed` | HTTP 200 but no integration public key, no result signature, or an invalid one ([#834](https://github.com/mgagp/ezkey/issues/834) Questions 2 and 9) | Response sent, confirmation could not be verified; **Back only**; the attempt id stays locked |
 | `SigningUnavailable` | HTTP **503** `integration-signing-unavailable` (#844) | Local catalog; **retryable**. A retry **may** then return terminal **409** (for example wrong challenge already committed `INVALID` before signing failed). Not a Q8/Q10 Back-only state by itself. |
+| `AutoSigningIn` | `isAutoSigningIn` (#1892) | Spinner "Signing in to {integration}…" instead of the card while the automatic branch runs |
+| `AutoSignedIn` | `autoSignInCompleted` (#1892) | Verified automatic approval for this account, turn off and Done. The browser confirms the session. |
+| `UncertainDecision` after automatic respond | `autoSignInUncertain` | Check the initiating service. Offer opt-out. No second decision. |
 | `Completed` | After verified respond result + `setRecentAuthResult` | Navigates back to Detail |
 
 Internal refs (#833):
@@ -270,6 +299,26 @@ expiry after ownership proof (#895). **Decided (Question 8 + #844 m1; amended #8
 It does not split `auth-attempt-state-conflict` into multiple causes. **503**
 `integration-signing-unavailable` is a separate retryable catalog path (retry may then hit
 terminal 409).
+
+### Automatic branch (#1892)
+
+`canAutoAccept` requires verified `eligible=true`, enrollment opt-in at capture and again
+before signing, and a non-administrator account. A valid `false` shows the card.
+A missing or malformed signed flag never reaches this screen. Device confirmation
+is independent. Preserve required protection at capture and any stricter setting at
+signing. Treat an unreadable preference as protected.
+
+| Event | Guard | Effect |
+| --- | --- | --- |
+| Screen opens with `canAutoAccept` | Once per mount (`autoStartedRef`) | `handleRespond(true, 'auto')`: same path as Approve, including `requiresProtectedApproval` before `signForRespond` (rule 6); the device signs `proofToken|true|auto` and sends `authAttemptAutoAccepted: true` with the code |
+| Leave (back) while the automatic respond runs | Held (`autoInFlightRef`; `beforeRemove` prevented, no deny) | Stay until the respond settles, so the result screen and its Turn off action always show (R5 bound). The hold ends on every outcome before any navigation (result, signed refusal, unconfirmed result, error); the HTTP client times out |
+| Protected prompt cancelled | Nothing sent | Card shows, no error (rule 6); Approve then sends the explicit string |
+| Transport cutoff after send or invalid result signature | Never assume failure or success | Uncertain decision, no retry. Keep the turn-off control available. |
+| Verified `APPROVED` | — | `AutoSignedIn`; recent result recorded as automatic; leave does not deny (decision locked) |
+| Verified `FAILED` (server refused the automatic form) | — | Same as any `FAILED`: back to Detail with the local refusal copy |
+| Turn off automatic sign-in | — | Writes `autoSignInEnabled=false` for this enrollment; next scan shows the card. Forgetting browsers is the integrating application's control (R5 bound 3) |
+
+Never auto-deny: the automatic form exists for an approval only (§18).
 
 ### Leave screen (post-#833 on `main`) — critical
 
@@ -357,6 +406,8 @@ stateDiagram-v2
 | Enrollment bind re-entry | `isBinding` early return | useEnrollmentWizard `performBinding` |
 | Enrollment verify re-entry | `isSubmitting`; back no-op | `finalizeEnrollment` / `handleBack` |
 | Detail check re-entry | `isCheckingPending` | EnrollmentDetailScreen |
+| Scan re-entry (#1892) | `epoch`, `active`, `isWorking` | `useScanSignIn` |
+| Automatic branch runs once (#1892) | `autoStartedRef` | `usePendingAuth` |
 | Respond re-entry | `isProcessing` + refs (#833) | `handleRespond` |
 | Leave vs approve race | `respondInFlightRef` set before any `await` | #833 m2 |
 | Second deny after respond HTTP 200 | `serverDecisionAttemptIdRef` (per `authAttemptId`, **delivered** Q13 / #833) | #833 / #831 |
@@ -373,7 +424,9 @@ stateDiagram-v2
 | Bind | `POST /api/v1/enrollments/bind` | Per-enrollment or QR `authUrl` |
 | Verify | `POST /api/v1/enrollments/verify` | Then optional signed `instance-info` |
 | Claim pending | `POST /api/v1/auth-attempts/pending` | Pull selected by the typed code; read-once claim |
+| Claim pending, scanned (#1892) | Same, with `authAttemptSelector` | Device signs `token|code|selector`; answer signs `…|eligible` |
 | Approve | `POST /api/v1/auth-attempts/respond` `accepted=true` | Challenge when required |
+| Automatic approval (#1892) | Same, with `authAttemptAutoAccepted: true` | Device signs `proofToken|true|auto`; only after a signed `eligible=true` and the person's opt-in |
 | Deny / leave-as-deny | Same respond `accepted=false` | Post-#833 leave path |
 | — | **Not called:** `…/auth-attempts/{id}/cancel` | Admin/Integration cancel |
 | — | **Not called:** `POST /api/v1/admin/auth/passwordless-cancel` | Admin UI only (#833) |

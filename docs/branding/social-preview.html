@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<!--
+  Source of sites/ezkey-org/social-preview.png (1280x640): ezkey.org share image and GitHub social preview.
+  Regenerate and upload: docs/branding/README.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ezkey social preview</title>
+<style>
+  html, body { margin: 0; padding: 0; }
+  body {
+    width: 1280px;
+    height: 640px;
+    overflow: hidden;
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Ubuntu, sans-serif;
+    color: #ffffff;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    padding: 0 96px;
+    gap: 72px;
+  }
+  .mark {
+    flex: none;
+    width: 300px;
+    height: 300px;
+    border-radius: 48px;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 24px 60px rgba(30, 20, 70, 0.35);
+  }
+  .mark img { width: 236px; height: 236px; }
+  .text { display: flex; flex-direction: column; }
+  h1 {
+    margin: 0;
+    font-size: 104px;
+    font-weight: 700;
+    letter-spacing: -2px;
+    line-height: 1;
+  }
+  .tagline {
+    margin-top: 20px;
+    font-size: 46px;
+    font-weight: 600;
+    line-height: 1.15;
+  }
+  .parts {
+    margin-top: 22px;
+    font-size: 27px;
+    line-height: 1.4;
+    opacity: 0.9;
+  }
+  .badges { margin-top: 34px; display: flex; gap: 14px; }
+  .badge {
+    font-size: 23px;
+    font-weight: 600;
+    padding: 8px 20px;
+    border-radius: 999px;
+    border: 2px solid rgba(255, 255, 255, 0.75);
+  }
+  .site {
+    position: absolute;
+    right: 96px;
+    bottom: 44px;
+    font-size: 24px;
+    font-weight: 600;
+    opacity: 0.85;
+  }
+</style>
+</head>
+<body>
+  <div class="mark"><img src="../../logo.svg" alt=""></div>
+  <div class="text">
+    <h1>Ezkey</h1>
+    <div class="tagline">Self-hosted cryptographic MFA</div>
+    <div class="parts">Backend APIs &middot; mobile app as the secure device &middot; Admin UI</div>
+    <div class="badges">
+      <span class="badge">Open source &middot; MIT</span>
+      <span class="badge">Public alpha</span>
+    </div>
+  </div>
+  <div class="site">ezkey.org</div>
+</body>
+</html>

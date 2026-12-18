@@ -16,10 +16,15 @@ release: [`RELEASING.md`](RELEASING.md).
 
 ### Added
 
-- TypeScript SDK and Demo Login for the QR sign-in (slice 2 of #1892): `knownBrowser` on create,
-  the QR fields in the create result, the known-browser cookie helpers (`readKnownBrowser`,
-  `rememberBrowser`, `forgetBrowser`, `forgetAllBrowsers`), and in Demo Login the QR next to the
-  code and "Forget all browsers". Additive: the typed code is unchanged.
+- [QR sign-in](docs/QR_SIGN_IN.md) in Ezkey Mobile and Demo Login (#1892, #1906).
+  The short code stays available. On a recognized browser, scanning can approve immediately
+  when the service and the account allow it. The phone can still require confirmation.
+  Use **Forget all browsers** at the service to withdraw recognition and end other sessions.
+  Scan only a login you just started. A QR can be relayed.
+- The development QR format changes to `EZKA2` for local single-account selection. No new
+  bind field or re-enrollment is needed. The TypeScript SDK pairs `beginBrowserLogin` with
+  `prepareBrowserLogin` for revocable browser trust. Demo Login resets pre-upgrade browser
+  associations once.
 - Container images on GHCR for the five shipped services (migration, Admin API, Auth API,
   Integration API, Admin UI), built from the attested release JARs, with provenance and SBOM
   attestations; the Admin UI image reads its Admin API upstream from `EZKEY_ADMIN_API_UPSTREAM`
@@ -29,6 +34,8 @@ release: [`RELEASING.md`](RELEASING.md).
 
 ### Fixed
 
+- A late sign-in can no longer recreate forgotten or expired browser trust in Demo Login.
+  Wait and cancel are bound to the initiating browser (#1906).
 - The audit write no longer waits without bound for a row lock held by the calling transaction:
   it ends after the new optional `ezkey.audit.write.lock-timeout` (default 2 s) and the entry is
   absorbed like any other lost entry (fail-open, alert `AUDIT_WRITE_FAILED`) ([#1767](https://github.com/mgagp/ezkey/issues/1767)).
