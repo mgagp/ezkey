@@ -137,5 +137,33 @@ application session. See [mobile policy scope](../ezkey_mobile/docs/MOBILE_LOCAL
 | Session | Fake-clock boundaries at 30/90 days, two users on one computer, swapped cookies, concurrent waits, cancel and forget during wait, rollback on write failure. Inspect both sessions and associations. |
 | Physical devices | Try the real camera, glare, system prompt and cancellation, screen reader warning before capture, then turn off and rescan. Record Android, iOS simulator and physical iPhone separately. Debug paste does not test optics. |
 
+### Recorded runs
+
+One entry per device class. It states what ran, not what is claimed beyond it. Pulls are counted
+on the Auth API.
+
+**2026-12-18, iOS simulator, `82cc53bcd`** (`main` after #1920 and #1921). Xcode 27.0, iOS 27.0,
+Debug build, clean-start stack, Auth API over HTTPS through a named tunnel, Demo Login in a
+scripted browser, simulated Face ID, debug paste in place of the camera. An earlier pass on
+`207cfb8c0` (HTTP on `localhost`, partial rebuild) gave the same card and automatic results.
+
+- **Hint parity:** the vector in [Wire format](#wire-format-and-cross-reader-fixture) gives the same
+  hint in Jest and in an independent recomputation. Stored public keys are SPKI base64 with padding.
+  Their hash is unchanged after each scan, so no key is generated on the scan path.
+- **Card, fresh browser:** 1 pull, 1 respond, `autoAccepted` false, browser session opened.
+- **Automatic, known browser, option on:** 1 pull, 1 respond, `autoAccepted` true, session opened.
+- **Known browser, option off:** card shown, 1 pull, 1 respond, `autoAccepted` false.
+- **Typed code, known browser, option on:** the card is required, 1 pull, 1 respond.
+- **Wrong account:** one account's QR in another account's Detail scanner makes 0 requests and leaves
+  the attempt pending. The same QR from Home makes 1 pull, to the right account, and 1 respond.
+- **Protected approval:** a refused Face ID sends nothing, and a later valid one sends 1 respond.
+  Cancelling the system sheet sends nothing and shows the "not sent" message. *Try again* restores
+  the card without a second pull. Cancelling while turning the account option on leaves it off.
+- **Forget all browsers:** the other browser's session ends (401), the invoking session stays, and
+  the formerly known browser then shows the card.
+- **Not covered:** camera optics, glare and optical ambiguity; physical iPhone; Android (emulator and
+  device); lost reply through a proxy; screen reader and keyboard. Face ID was simulated, so the
+  sensor and the system prompt wording on hardware are unchecked.
+
 Design history and test owners live in [ADR-0021](../product-docs/global/architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist)
 and the [implementation brief](../product-docs/global/backlog/TB-2026-12-17-qr-sign-in-fluid-path.md).
