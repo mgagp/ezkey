@@ -633,29 +633,39 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
             accessibilityHint={t('enrollmentDetail.enterCodeHint')}
           />
           <Text style={styles.codeHint}>{t('enrollmentDetail.enterCodeHint')}</Text>
-          {isScanCandidate(enrollment) ? <TouchableOpacity
-            testID="ezkey.e2e.enrollmentDetail.scanInstead"
-            onPress={() => {
-              setInlineFeedback(undefined);
-              scanSignIn.openScanner();
-            }}
-            disabled={isCheckingPending || scanSignIn.isWorking || autoSignInBusy}
-            accessibilityRole="button"
-            accessibilityState={{
-              disabled: isCheckingPending || scanSignIn.isWorking || autoSignInBusy,
-              busy: scanSignIn.isWorking,
-            }}>
-            <Text style={styles.codeCancel}>
-              {scanSignIn.isWorking ? t('scanSignIn.working') : t('enrollmentDetail.scanInstead')}
-              {'\n'}{scanSignIn.mode}
-            </Text>
-          </TouchableOpacity> : null}
+          {isScanCandidate(enrollment) ? (
+            <>
+              <TouchableOpacity
+                testID="ezkey.e2e.enrollmentDetail.scanInstead"
+                style={[
+                  styles.outlineButton,
+                  isCheckingPending || scanSignIn.isWorking || autoSignInBusy ? styles.disabledButton : undefined,
+                ]}
+                onPress={() => {
+                  setInlineFeedback(undefined);
+                  scanSignIn.openScanner();
+                }}
+                disabled={isCheckingPending || scanSignIn.isWorking || autoSignInBusy}
+                accessibilityRole="button"
+                accessibilityHint={scanSignIn.mode}
+                accessibilityState={{
+                  disabled: isCheckingPending || scanSignIn.isWorking || autoSignInBusy,
+                  busy: scanSignIn.isWorking,
+                }}>
+                <Text style={styles.outlineLabel}>
+                  {scanSignIn.isWorking ? t('scanSignIn.working') : t('enrollmentDetail.scanInstead')}
+                </Text>
+              </TouchableOpacity>
+              <Text style={styles.codeHint}>{scanSignIn.mode}</Text>
+            </>
+          ) : null}
           <TouchableOpacity
             testID="ezkey.e2e.enrollmentDetail.codeCancel"
+            style={[styles.cancelButton, isCheckingPending || scanSignIn.isWorking ? styles.disabledButton : undefined]}
             onPress={handleCancelCodeEntry}
             disabled={isCheckingPending || scanSignIn.isWorking}
             accessibilityRole="button">
-            <Text style={styles.codeCancel}>{t('enrollmentDetail.enterCodeCancel')}</Text>
+            <Text style={styles.cancelLabel}>{t('enrollmentDetail.enterCodeCancel')}</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -912,11 +922,36 @@ const useStyles = createThemedStyles(colors => ({
     color: colors.textMuted,
     lineHeight: 18,
   },
-  codeCancel: {
-    fontSize: 15,
-    color: colors.textAccent,
+  // Secondary action: outlined, same shape as the primary button (Material outlined / HIG bordered).
+  outlineButton: {
+    minHeight: 48,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  outlineLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.primaryLight,
     textAlign: 'center',
-    paddingVertical: 8,
+  },
+  // Dismissive action: quieter neutral outline, still a button with a 48 dp target.
+  cancelButton: {
+    minHeight: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.borderMuted,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelLabel: {
+    fontSize: 16,
+    color: colors.textSecondary,
+    textAlign: 'center',
   },
   primaryLabel: {
     fontSize: 17,

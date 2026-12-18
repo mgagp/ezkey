@@ -46,7 +46,9 @@ key button (same blue as Check pending; an orange trial was rejected on the devi
 with a pressed state, separate from a blue-outlined **i** button that
 opens the risk guidance (an alert) without opening the camera. The mode cue sits under the row,
 outside the tap target, and the viewfinder still repeats it. Enrollment Detail keeps the automatic sign-in details folded by default (toggle, accessible
-hint carries the full text) so the screen stays light.
+hint carries the full text) so the screen stays light. In the code panel, **Scan the QR instead** is an outlined button
+(mode cue as a line under it) and **Cancel** a quieter neutral outlined button, so every action
+reads as a button (48 dp targets).
 
 ## Screen Inventory
 
