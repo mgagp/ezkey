@@ -210,9 +210,11 @@ automatic approval. The current contract provides no proof of biometric authenti
   commit `ACCEPTED`. The server refuses the setting on the system integration only. Retiring an
   integration clears its flag (#1922); enabling it on an already retired integration stays accepted
   and is inert, since a retired integration creates no attempt. The previous value in the audit row
-  is read under a row lock, so two concurrent toggles report what each replaced. A refused attempt
-  on the system integration (an attempt to bend L4) is audited as
-  `integration_auto_accept_refused`, status `FAILURE`.
+  is read under a row lock, so two concurrent toggles report what each replaced. Any refused
+  request on the system integration (L4) is audited as `integration_auto_accept_refused`, status
+  `FAILURE`, with the requested value; retirement records `auto_accept_cleared` in its audit row.
+  Integrations retired before #1922 may keep the flag until someone turns it off (the Admin UI
+  keeps that control); they cannot create attempts.
 - **Linkability (#1908).** The phone matches a scan on the installation alone and pulls once
   for each non-administrator enrollment it holds there. The server operator can see one
   device pull several enrollments, possibly of different tenants, within milliseconds.

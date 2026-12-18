@@ -81,6 +81,7 @@ public interface IntegrationRepository
    * @return the locked integration, or empty if not found
    */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "5000"))
   @Query("SELECT i FROM Integration i WHERE i.id = :id")
   Optional<Integration> findByIdForUpdate(@Param("id") Integer id);
 

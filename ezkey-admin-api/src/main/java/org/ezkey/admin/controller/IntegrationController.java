@@ -550,6 +550,7 @@ public class IntegrationController {
     BulkEnrollmentOperationResult revokeResult =
         enrollmentRevocationService.revokeAllByIntegration(
             id, principal, reason, context, tenantId);
+    boolean autoAcceptWasOn = integration.isAutoAcceptEnabled();
     service.retire(id);
 
     auditLogService.log(
@@ -567,6 +568,7 @@ public class IntegrationController {
                     .custom("revoked_enrollments", revokeResult.affectedCount())
                     .custom("skipped_enrollments", revokeResult.skippedCount())
                     .custom("lifecycle_status", IntegrationLifecycleStatus.RETIRED.name())
+                    .custom("auto_accept_cleared", autoAcceptWasOn)
                     .toJson())
             .reason(reason)
             .build());
@@ -591,9 +593,12 @@ public class IntegrationController {
       description =
           "Sets autoAcceptEnabled on the integration (off by default). When on, a person who also"
               + " opted in on their phone can sign in to a known browser by scanning the QR alone."
-              + " Off is the kill switch and applies at once, also to a sign-in already scanned."
+              + " Off is the kill switch: it applies from the next pull or response, also to a"
+              + " sign-in already scanned (a response already past the check can still commit)."
               + " Refused with 409 for the system integration. Audited as"
-              + " integration_auto_accept_changed, with the old and the new value.")
+              + " integration_auto_accept_changed, with the old and the new value; a refusal is"
+              + " audited as integration_auto_accept_refused. Retiring an integration turns it"
+              + " off.")
   @ApiResponses(
       value = {
         @ApiResponse(
@@ -654,7 +659,8 @@ public class IntegrationController {
     try {
       change = service.setAutoAcceptEnabled(id, request.enabled());
     } catch (SystemIntegrationAutoAcceptException e) {
-      // An attempt to bend L4 (administrator MFA never auto-accepts) leaves a trace (#1922).
+      // A refused request on the system integration (L4: administrator MFA never auto-accepts)
+      // leaves a trace (#1922).
       auditLogService.log(
           AuditHelper.createAdminAudit(
                   context,
