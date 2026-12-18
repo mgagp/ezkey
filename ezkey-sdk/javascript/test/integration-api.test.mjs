@@ -89,11 +89,11 @@ test('an unreachable server gives status 0', async () => {
 test('knownBrowser is sent only when true; the QR fields are returned', async () => {
   const fetch = fakeFetch(() => ({
     status: 201,
-    body: { authAttemptId: 1, authAttemptChallenge: 5, timeoutSeconds: 60, expiresAt: 'x', authAttemptQrPayload: 'EZKA1|1|5|sel|http://a', authAttemptQrSvg: '<svg/>' },
+    body: { authAttemptId: 1, authAttemptChallenge: 5, timeoutSeconds: 60, expiresAt: 'x', authAttemptQrPayload: 'EZKA2|8TwuT20EDLaFxFkYPaqn0A|5|sel|http://a', authAttemptQrSvg: '<svg/>' },
   }));
   const client = new EzkeyIntegrationClient({ ...base, fetch });
   const created = await client.createAuthAttemptByUserIdentifier('alice', { knownBrowser: true });
-  assert.equal(created.authAttemptQrPayload, 'EZKA1|1|5|sel|http://a');
+  assert.equal(created.authAttemptQrPayload, 'EZKA2|8TwuT20EDLaFxFkYPaqn0A|5|sel|http://a');
   assert.equal(created.authAttemptQrSvg, '<svg/>');
   assert.deepEqual(JSON.parse(fetch.calls[0].init.body), { userIdentifier: 'alice', knownBrowser: true });
   await client.createAuthAttempt(3, { knownBrowser: false });

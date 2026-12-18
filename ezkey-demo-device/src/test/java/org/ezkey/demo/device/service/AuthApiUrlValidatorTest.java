@@ -119,7 +119,8 @@ class AuthApiUrlValidatorTest {
   void validate_allowedHostOnlyInQueryString_rejects() {
     Set<String> allow = Set.of("allowed");
     assertThat(AuthApiUrlValidator.validate("https://evil.com/?h=allowed", allow)).isNull();
-    assertThat(AuthApiUrlValidator.isHostNotAllowed("https://evil.com/?h=allowed", allow)).isTrue();
+    assertThat(AuthApiUrlValidator.isHostNotAllowed("https://evil.com/?h=allowed", allow))
+        .isFalse();
   }
 
   @Test

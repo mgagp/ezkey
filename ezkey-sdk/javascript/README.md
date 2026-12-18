@@ -39,33 +39,66 @@ Errors are `EzkeyIntegrationError` with `status` (0 when the server could not be
 
 ### Sign in by QR, and the known-browser signal
 
-Every attempt returned by a server that supports QR sign-in carries `authAttemptQrSvg` (an SVG
-document, show it as an image: `data:image/svg+xml;base64,...`) and `authAttemptQrPayload`. Show the
-QR **next to** the code, never instead of it. Both are returned once; do not log them.
+Keep the code visible. When the optional QR fields are present, display `authAttemptQrSvg`
+as an image beside it. Keep the SVG, `authAttemptQrPayload`, code and cookie out of logs.
+A relayed QR can approve someone else's login. On a browser previously approved for that
+account, scanning may suffice. Read [consent and residual risk](../../docs/QR_SIGN_IN.md).
 
-An application may also tell Ezkey that a browser already signed this user in, so that a scan alone
-can sign the person in (only when the integration and the person's device both opted in; never for
-administrators). The helpers keep that signal in a `__Host-` cookie (`HttpOnly`, `SameSite=Strict`,
-90 days at most, 30 days idle); you implement a small `KnownBrowserStore` (only a SHA-256 is stored):
+The browser signal belongs to the application. Never take `knownBrowser` from a request
+body. Without a server-side store, omit the flag. With one, use these three steps. This
+illustrative server code assumes your application's authenticated account lookup,
+per-attempt flow cookie, expiring pending store and transaction functions.
 
 ```ts
-import { readKnownBrowser, rememberBrowser, forgetAllBrowsers } from 'ezkey-javascript-sdk';
+import { beginBrowserLogin, prepareBrowserLogin, forgetAllBrowsers } from 'ezkey-javascript-sdk';
 
-// At create: `username` is the application's own (normalized) username; the Ezkey user identifier
-// is whatever your user table maps it to.
-const knownBrowser = await readKnownBrowser(req, username, store);
-const attempt = await ezkey.createAuthAttemptByUserIdentifier(ezkeyUserIdentifier, { knownBrowser });
+// 1. Starting the login. Capture the context before sending the request to Ezkey.
+const started = await beginBrowserLogin(startRequest, user.username, store);
+const attempt = await ezkey.createAuthAttemptByUserIdentifier(user.ezkeyUserIdentifier, {
+  knownBrowser: started.knownBrowser,
+});
+// Persist started on the server with this pending login and a hash of a fresh flow nonce.
+// Send that nonce in a separate HttpOnly cookie. Require it on wait AND cancel.
 
-// When the attempt ended ACCEPTED and this browser receives its session (one `req`/`res` pair).
-await rememberBrowser(req, res, username, store);
+// 2. Only after the server's wait returns ACCEPTED for that exact pending login.
+verifyFlowCookie(waitRequest, pending);
+const finish = await prepareBrowserLogin(waitRequest, pending.started);
+const headers = db.transaction(() => {
+  consumeOnce(pending);
+  requireSameActiveUser(pending);
+  const browserCookie = finish(store);
+  const sessionCookie = issueSession(pending.userId);
+  return browserCookie ? [sessionCookie, browserCookie] : [sessionCookie];
+});
+response.setHeader('Set-Cookie', headers); // only after commit, also expire the flow cookie
 
-// A visible control, for example "Forget all browsers" on the account page.
-await forgetAllBrowsers(username, store);
+// 3. In a separate, authenticated "Forget all browsers" handler.
+db.transaction(() => {
+  forgetAllBrowsers(currentUser.username, store);
+  closeOtherSessions(currentUser.id, currentSession);
+});
 ```
 
-`readKnownBrowser` fails open (any error means `false`) and refreshes nothing. Without HTTPS pass
-`{ secure: false }`: no cookie is set and no browser is ever known. Design and limits:
-[TB-2026-12-17-qr-sign-in-fluid-path](../../product-docs/global/backlog/TB-2026-12-17-qr-sign-in-fluid-path.md).
+Use one synchronous, transaction-bound `KnownBrowserStore`. Every mutation must return
+`true` when its expected change took effect, or throw. A missing write confirmation aborts
+sign-in. Never pass an async store to this interface. Store only SHA-256 hashes of
+the `__Host-ezkey_known_browser` values, keyed by normalized username as well. The cookie
+uses Secure, HttpOnly, SameSite=Strict and Path=/, with no Domain. With `{ secure: false }`
+on both calls for local HTTP, no browser is known or remembered. Keep flow binding enabled.
+`readKnownBrowser` is a read-only diagnostic. It does not capture a login context.
+
+The generation is persistent and unique to an account lifetime. Rotate it on revocation,
+including when no row exists. Keep the check, session writes and any association changes in
+the same transaction serialized with revocation. Never await in its callback. Other persistence
+models must implement equivalent atomicity. Fail the transaction on any write error.
+`BrowserLoginInvalidated` requires a new login. Never retry a known attempt as explicit.
+
+A known login can update only the same live row. The idle deadline is 30 days after the last
+approval and the absolute deadline is 90 days after the first. Opening a login refreshes
+neither. Only a fresh explicit path can establish a new period. A lookup failure at start
+allows an explicit login without remembering it. Missing generation blocks the login.
+See the [server](../../ezkey-demo-login/src/server/http.ts) and
+[SQLite adapter](../../ezkey-demo-login/src/server/known-browser-store.ts) for the complete flow.
 
 Tests: `npm test` (after `npm run build`).
 

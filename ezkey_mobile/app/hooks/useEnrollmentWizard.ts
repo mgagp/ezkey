@@ -27,6 +27,7 @@ import {DEFAULT_ENROLLMENT_APPROVAL_POLICY} from '../services/security/approvalR
 import {StoredEnrollment} from '../services/storage/enrollmentStorage';
 import {env} from '../config/env';
 import {readIsDebugBuild} from '../config/buildFlavor';
+import {isSignInQrText} from '../utils/signInQr';
 import {DEVICE_KEY_ALGORITHM} from '../utils/deviceKeyAlgorithm';
 import {integrationKeyAlgorithmBindError} from '../utils/integrationKeyAlgorithm';
 import {
@@ -56,7 +57,6 @@ type EnrollmentDraft = {
   serverEnrollmentId: string;
   /** Normalized Auth URL trust-zone id. */
   installationId: string;
-  integrationId: string;
   integrationName: string;
   tenantName?: string;
   tenantId?: number;
@@ -106,6 +106,10 @@ const normalizeSeedPayload = (value: string): string => {
     normalized = normalized.slice(1, -1).trim();
   }
   normalized = normalized.replace(/\\"/g, '"');
+
+  if (isSignInQrText(normalized)) {
+    return normalized;
+  }
 
   // Pipe-delimited paste: proofToken|authUrl. Avoids JSON quoting in a controlled bypass.
   if (!normalized.startsWith('{') && normalized.includes('|')) {
@@ -246,7 +250,6 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
         id: localId,
         serverEnrollmentId,
         installationId,
-        integrationId: serverEnrollmentId,
         integrationName: response.integrationName ?? t('enrollmentWizard.integrationFallback'),
         tenantName: response.tenantName ?? undefined,
         tenantId: response.tenantId,
@@ -410,7 +413,6 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
       }
       const record: StoredEnrollment = {
         id: localEnrollmentId,
-        integrationId: draft.integrationId,
         integrationName: draft.integrationName,
         tenantName: draft.tenantName,
         tenantId: draft.tenantId,
@@ -539,7 +541,14 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
 
   const ingestSeedPayload = useCallback(
     (value: string, source: EnrollmentSeedSource) => {
+      // Scanner dispatch (#1892): a sign-in QR is not an invitation. Point to its entry and stop
+      // here, before any seed logging (the sign-in text is never logged), quoted paste included.
       const normalizedValue = normalizeSeedPayload(value);
+      if (isSignInQrText(normalizedValue)) {
+        setScannerVisible(false);
+        Alert.alert(t('enrollmentWizard.signInQrTitle'), t('enrollmentWizard.signInQrBody'));
+        return;
+      }
       try {
         const parsed = parseQrPayload(normalizedValue);
         logEnrollmentSeedIngest({

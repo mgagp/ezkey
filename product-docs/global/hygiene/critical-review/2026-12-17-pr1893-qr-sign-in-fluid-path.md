@@ -1,5 +1,9 @@
 # Critical review — 2026-12-17 — `pr1893-qr-sign-in-fluid-path`
-
+> **Historical review.** The #1906 device walk superseded the F4 disposition and the
+> original L5 wording. Even two accounts can spend an unrelated pull budget. The revised
+> [brief](../../backlog/TB-2026-12-17-qr-sign-in-fluid-path.md) requires local key
+> selection, explains repeat-lure risk and binds revocation to session issuance.
+> The original findings below remain as reviewed.
 ## Metadata
 
 - **Date:** 2026-12-17

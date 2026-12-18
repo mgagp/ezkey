@@ -18,6 +18,7 @@ import {
   Keyboard,
   Platform,
   ScrollView,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -31,7 +32,16 @@ import {
   useDeleteEnrollment,
   useEnrollments,
   useMarkEnrollmentPendingChecked,
+  useSetEnrollmentAutoSignIn,
 } from '../../hooks/useEnrollments';
+import {requiresProtectedApproval} from '../../services/security/approvalRequirement';
+import {securityPreferenceStorage} from '../../services/storage/securityPreferenceStorage';
+import {isScanCandidate} from '../../services/pendingAuth/scanSignIn';
+import {useScanSignIn} from '../../hooks/useScanSignIn';
+import {EnrollmentScannerModal} from '../../components/EnrollmentScannerModal';
+import {cryptoService} from '../../services/crypto';
+import type {PendingAttempt} from '../../services/pendingAuth/types';
+import type {StoredEnrollment} from '../../services/storage/enrollmentStorage';
 import {RootStackParamList} from '../../navigation/types';
 import {
   isAuthAttemptBindingFailed,
@@ -91,7 +101,9 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
   const [noLongerActive, setNoLongerActive] = useState(false);
   const recentResultStatusLabel = recentAuthResult
     ? recentAuthResult.status === 'approved'
-      ? t('enrollmentDetail.recentActionApproved')
+      ? recentAuthResult.automatic
+        ? t('enrollmentDetail.recentActionApprovedAutomatically')
+        : t('enrollmentDetail.recentActionApproved')
       : recentAuthResult.status === 'rejected'
         ? t('enrollmentDetail.recentActionRejected')
         : t('enrollmentDetail.recentActionFailed')
@@ -209,6 +221,87 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
     setCodeInput('');
     setInlineFeedback(undefined);
   }, []);
+
+  // "Scan the QR instead" (#1892): same scan path as Home; limit the scan to this account.
+  const handleScannedAttempt = useCallback(
+    (scanned: StoredEnrollment, attempt: PendingAttempt) => {
+      setIsEnteringCode(false);
+      setCodeInput('');
+      navigation.push('PendingAuth', {enrollmentId: scanned.id, initialAttempt: attempt});
+    },
+    [navigation],
+  );
+  const scanSignIn = useScanSignIn(handleScannedAttempt, enrollment ? [enrollment] : [], navigation, true);
+  useAccessibilityAnnouncement(scanSignIn.feedback);
+  const autoSignInExplanation = [
+    t('enrollmentDetail.autoSignInBody'),
+    scanSignIn.deviceConfirmation || enrollment?.approvalPolicy === 'required'
+      ? t('scanSignIn.protected')
+      : t('scanSignIn.immediate'),
+    t('enrollmentDetail.autoSignInReenable'),
+  ].join(' ');
+
+  // Automatic sign-in opt-in (#1892, L3): only the person turns it on, after local authentication
+  // (the rule for lowering the security preference); turning it off asks nothing.
+  const setEnrollmentAutoSignIn = useSetEnrollmentAutoSignIn();
+  const [autoSignInBusy, setAutoSignInBusy] = useState(false);
+  const [autoSignInError, setAutoSignInError] = useState<string | undefined>();
+  useAccessibilityAnnouncement(autoSignInError);
+
+  const handleToggleAutoSignIn = useCallback(
+    async (next: boolean) => {
+      if (!enrollment || autoSignInBusy) {
+        return;
+      }
+      setAutoSignInBusy(true);
+      setAutoSignInError(undefined);
+      try {
+        if (next) {
+          if (await cryptoService.canUseProtectedSigning()) {
+            if (!(await cryptoService.authenticateSecurityPreferenceDowngrade())) {
+              setAutoSignInError(t('enrollmentDetail.autoSignInChangeUnavailable'));
+              return;
+            }
+          } else {
+            const required = requiresProtectedApproval({
+              securityPreference: await securityPreferenceStorage.getSecurityLevel(),
+              enrollmentApprovalPolicy: enrollment.approvalPolicy,
+            });
+            if (required || !(await cryptoService.hasNoDeviceCredential())) {
+              setAutoSignInError(t('enrollmentDetail.autoSignInChangeUnavailable'));
+              return;
+            }
+            const consent = await new Promise<boolean>(resolve =>
+              Alert.alert(t('enrollmentDetail.autoSignInTitle'), t('scanSignIn.noLock'), [
+                {text: t('scanSignIn.cancel'), onPress: () => resolve(false)},
+                {text: t('scanSignIn.enable'), onPress: () => resolve(true)},
+              ]),
+            );
+            if (!consent) {
+              return;
+            }
+          }
+          if (navigation.isFocused?.() === false) {
+            return;
+          }
+        }
+        await setEnrollmentAutoSignIn.mutateAsync({id: enrollment.id, enabled: next});
+      } catch (error) {
+        const nativeCode =
+          typeof error === 'object' && error != null && 'code' in error ? error.code : undefined;
+        setAutoSignInError(
+          nativeCode === 'EZK_AUTH_CANCELLED'
+            ? t('enrollmentDetail.autoSignInChangeCancelled')
+            : nativeCode === 'EZK_AUTH_UNAVAILABLE'
+              ? t('enrollmentDetail.autoSignInChangeUnavailable')
+              : t('enrollmentDetail.autoSignInChangeFailed'),
+        );
+      } finally {
+        setAutoSignInBusy(false);
+      }
+    },
+    [autoSignInBusy, enrollment, navigation, setEnrollmentAutoSignIn, t],
+  );
 
   const handleCheckPending = useCallback(async (code: number) => {
     if (!enrollment || isCheckingPending) {
@@ -440,6 +533,12 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
         </View>
       ) : null}
 
+      {scanSignIn.feedback ? (
+        <View style={styles.feedbackBanner} testID="ezkey.e2e.enrollmentDetail.scanFeedback">
+          <Text style={styles.feedbackText}>{scanSignIn.feedback}</Text>
+        </View>
+      ) : null}
+
       {noLongerActive ? (
         <>
           <View style={styles.unusableBanner} testID="ezkey.e2e.enrollmentDetail.noLongerActive">
@@ -498,12 +597,12 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
             }}
             style={[
               styles.primaryButton,
-              !codeReady || isCheckingPending ? styles.disabledButton : undefined,
+              !codeReady || isCheckingPending || scanSignIn.isWorking ? styles.disabledButton : undefined,
             ]}
             onPress={() => handleCheckPending(Number(codeInput))}
-            disabled={!codeReady || isCheckingPending}
+            disabled={!codeReady || isCheckingPending || scanSignIn.isWorking}
             accessibilityRole="button"
-            accessibilityState={{disabled: !codeReady || isCheckingPending, busy: isCheckingPending}}>
+            accessibilityState={{disabled: !codeReady || isCheckingPending || scanSignIn.isWorking, busy: isCheckingPending}}>
             <Text style={styles.primaryLabel}>
               {isCheckingPending
                 ? t('enrollmentDetail.checkingPending')
@@ -527,15 +626,32 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
             keyboardType="number-pad"
             maxLength={6}
             autoFocus
-            editable={!isCheckingPending}
+            editable={!isCheckingPending && !scanSignIn.isWorking}
             accessibilityLabel={t('enrollmentDetail.enterCodeInput')}
             accessibilityHint={t('enrollmentDetail.enterCodeHint')}
           />
           <Text style={styles.codeHint}>{t('enrollmentDetail.enterCodeHint')}</Text>
+          {isScanCandidate(enrollment) ? <TouchableOpacity
+            testID="ezkey.e2e.enrollmentDetail.scanInstead"
+            onPress={() => {
+              setInlineFeedback(undefined);
+              scanSignIn.openScanner();
+            }}
+            disabled={isCheckingPending || scanSignIn.isWorking || autoSignInBusy}
+            accessibilityRole="button"
+            accessibilityState={{
+              disabled: isCheckingPending || scanSignIn.isWorking || autoSignInBusy,
+              busy: scanSignIn.isWorking,
+            }}>
+            <Text style={styles.codeCancel}>
+              {scanSignIn.isWorking ? t('scanSignIn.working') : t('enrollmentDetail.scanInstead')}
+              {'\n'}{scanSignIn.mode}
+            </Text>
+          </TouchableOpacity> : null}
           <TouchableOpacity
             testID="ezkey.e2e.enrollmentDetail.codeCancel"
             onPress={handleCancelCodeEntry}
-            disabled={isCheckingPending}
+            disabled={isCheckingPending || scanSignIn.isWorking}
             accessibilityRole="button">
             <Text style={styles.codeCancel}>{t('enrollmentDetail.enterCodeCancel')}</Text>
           </TouchableOpacity>
@@ -568,11 +684,80 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
           ) : null}
         </View>
       ) : null}
+
+      {/* L4: never offered on an administrator (system-integration) enrollment. */}
+      {!enrollment.isSystemIntegration && enrollment.adminType == null && !isEnteringCode ? (
+        <View style={styles.autoSignInCard} testID="ezkey.e2e.enrollmentDetail.autoSignIn">
+          <View style={styles.autoSignInRow}>
+            <Text style={styles.autoSignInTitle}>{t('enrollmentDetail.autoSignInTitle')}</Text>
+            <Switch
+              testID="ezkey.e2e.enrollmentDetail.autoSignInSwitch"
+              value={enrollment.autoSignInEnabled === true}
+              onValueChange={handleToggleAutoSignIn}
+              disabled={autoSignInBusy}
+              accessibilityLabel={t('enrollmentDetail.autoSignInTitle')}
+              accessibilityHint={autoSignInExplanation}
+            />
+          </View>
+          <Text style={styles.autoSignInBody}>{autoSignInExplanation}</Text>
+          {autoSignInError ? (
+            <Text style={styles.autoSignInError}>{autoSignInError}</Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      <EnrollmentScannerModal
+        key={scanSignIn.sessionId}
+        visible={scanSignIn.scannerVisible}
+        onDismiss={scanSignIn.closeScanner}
+        onScanned={scanSignIn.handleScanned}
+        onAmbiguous={scanSignIn.handleAmbiguous}
+        title={[enrollment.enrollmentName, scanSignIn.mode].filter(Boolean).join(' · ')}
+        cancelLabel={t('scanSignIn.cancel')}
+        debugPaste={
+          scanSignIn.debugPasteAvailable
+            ? {
+                placeholder: t('scanSignIn.debugPastePlaceholder'),
+                actionLabel: t('scanSignIn.debugPasteAction'),
+              }
+            : undefined
+        }
+      />
     </ScrollView>
   );
 };
 
 const useStyles = createThemedStyles(colors => ({
+  autoSignInCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 8,
+  },
+  autoSignInRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  autoSignInTitle: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  autoSignInBody: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    lineHeight: 18,
+  },
+  autoSignInError: {
+    fontSize: 13,
+    color: colors.textPrimary,
+    lineHeight: 18,
+  },
   container: {
     flex: 1,
     padding: 20,

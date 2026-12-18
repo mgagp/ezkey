@@ -25,9 +25,13 @@ const ENROLLMENT_BARCODE_FORMATS = [
   'code-128',
 ] as const;
 
-export const useEnrollmentCodeOutput: UseEnrollmentCodeOutput = onCodeValue => {
+export const useEnrollmentCodeOutput: UseEnrollmentCodeOutput = (onCodeValue, onAmbiguous) => {
   const onBarcodeScanned = useCallback(
     (barcodes: Barcode[]) => {
+      if (onAmbiguous && barcodes.length > 1) {
+        onAmbiguous();
+        return;
+      }
       for (const barcode of barcodes) {
         const value = barcode.rawValue;
         if (value == null || value.length === 0) {
@@ -37,7 +41,7 @@ export const useEnrollmentCodeOutput: UseEnrollmentCodeOutput = onCodeValue => {
         return;
       }
     },
-    [onCodeValue],
+    [onCodeValue, onAmbiguous],
   );
 
   const onScannerError = useCallback((_error: Error) => {
@@ -45,7 +49,7 @@ export const useEnrollmentCodeOutput: UseEnrollmentCodeOutput = onCodeValue => {
   }, []);
 
   return useBarcodeScannerOutput({
-    barcodeFormats: [...ENROLLMENT_BARCODE_FORMATS],
+    barcodeFormats: onAmbiguous ? ['qr-code'] : [...ENROLLMENT_BARCODE_FORMATS],
     onBarcodeScanned,
     onError: onScannerError,
   });

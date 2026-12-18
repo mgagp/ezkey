@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const REPO = resolve(here, '../..');
-export const SHOTS = resolve(here, '../docs/e2e/screenshots');
+export const SHOTS = resolve(here, '.state/screenshots');
 
 export const APP_URL = process.env.E2E_APP_URL ?? 'http://localhost:18082';
 export const DEVICE_URL = process.env.E2E_DEVICE_URL ?? 'http://localhost:8083';
@@ -27,9 +27,10 @@ export interface Enrollment {
 
 export interface Provision {
   run: string;
+  integrationId: number;
   integrationKey: string;
   secretKey: string;
-  enrollments: Record<'alice' | 'carol' | 'dave' | 'bob' | 'oscar', Enrollment>;
+  enrollments: Record<'alice' | 'qr' | 'carol' | 'dave' | 'bob' | 'oscar', Enrollment>;
 }
 
 /** Provisioning result, handed over by the global setup through the environment (never on disk). */
@@ -48,6 +49,7 @@ export interface AppEnv {
   integrationKey?: string | null;
   secretKey?: string | null;
   rateLimitPerMinute?: number;
+  cookieSecure?: boolean;
 }
 
 /** (Re)starts the Demo Login container under test with the given settings; the database volume persists. */
@@ -67,6 +69,7 @@ export async function startApp(env: AppEnv = {}): Promise<void> {
   }
   const vars: Record<string, string> = {
     EZKEY_INTEGRATION_API_URL: env.integrationApiUrl ?? 'http://integration-api:7080',
+    DEMO_LOGIN_COOKIE_SECURE: String(env.cookieSecure ?? false),
     DEMO_LOGIN_AUTH_TTL_SECONDS: String(TTL_SECONDS),
     DEMO_LOGIN_RATE_LIMIT_PER_MINUTE: String(env.rateLimitPerMinute ?? 1000),
   };
@@ -101,10 +104,14 @@ export function appLogs(): string {
   return `${r.stdout}${r.stderr}`;
 }
 
-export async function adminApi(method: string, path: string): Promise<unknown> {
+export async function adminApi(method: string, path: string, body?: unknown): Promise<unknown> {
   const token = process.env.EZKEY_ADMIN_TOKEN;
   if (!token) throw new Error('EZKEY_ADMIN_TOKEN is not set');
-  const res = await fetch(ADMIN_API + path, { method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
+  const res = await fetch(ADMIN_API + path, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
   const text = await res.text();
   if (!res.ok) throw new Error(`${method} ${path} -> ${res.status}: ${text.slice(0, 200)}`);
   return text ? JSON.parse(text) : {};

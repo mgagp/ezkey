@@ -22,10 +22,12 @@
 On the login screen of an integrating application, show a QR code next to the challenge code. The
 person scans it with the Ezkey app instead of typing the code, then approves. For a consumer
 integration that opts in, and only from a browser the application already knows for that person,
-the scan itself can approve: the person clicks "Sign in", scans, and is signed in.
+the scan itself can approve when no phone confirmation is required. The user must be able
+to predict this before aiming the camera.
 
-The QR is a **fluidity** feature, not a hardening one. The public claim is that the fluid path adds
-no phishing exposure compared with today's typed code (lock L5).
+The QR saves typing. It cannot show whether the screen belongs to the intended site.
+The #1906 device walk revises L5 and the R5 bounds. See the
+[implementation guide](../../../../docs/QR_SIGN_IN.md) for what is enforced today.
 
 ## Problem and value
 
@@ -63,23 +65,16 @@ no phishing exposure compared with today's typed code (lock L5).
 **QR login hijacking (QRLjacking).** An attacker opens the real login page in their own browser,
 relays the real QR to a look-alike page, and the victim scans it with their real phone. The device
 signature is valid, and the session goes to the browser that created the attempt: the attacker's.
-The device key proves which phone approved; it does not prove which screen the person was looking
-at. Only origin binding (WebAuthn) or a proximity proof closes that gap, and Ezkey has neither.
+The device signature authenticates the approval. It cannot identify the screen or prove proximity.
 
 What the attacker gains is **one session**, bounded by its lifetime and revocable: not the factor,
 nothing on other integrations. A later sign-in needs a new lure, which R5 makes easier (see below). The same relay works today with the typed code;
 this is the "real-time proxy" residual already named by ADR-0021.
 
-**Why the fluid path does not widen it.** A browser sends a cookie only to the site that set it. In
-QRLjacking the attempt is created by the attacker's browser, which does not hold the victim's
-"known browser" cookie. A relayed QR therefore lands on the explicit path (Approve and Deny), never
-on auto-accept, as long as the attacker's browser has never received an `APPROVED` session for that
-username. A browser that has is covered by R5 below. That argument rests on the cookie properties fixed in § Delegated decisions
-(host-only, `Secure`, `SameSite`, bound to the username). The pattern is borrowed from the mobile pinning design
-([`mobile-certificate-pinning-design-pack.md`](../../mobile-certificate-pinning-design-pack.md)):
-remember what was observed at first contact, require it afterwards, and on a mismatch fall back to
-an explicit path instead of failing blindly. Here the pinned thing is the login context, not a
-certificate.
+**What browser recognition buys.** With an honest integration, an unrecognized browser
+still requires the card. The user's approval can establish recognition for that exact
+account even in a relay. A later attempt may then skip the card (R5). This is a reason to
+offer revocation and explain what a scan can do, not a basis for comparing phishing rates.
 
 ## Decision frame
 
@@ -94,18 +89,17 @@ Only the owner changes these.
 |---|------|
 | L1 | The QR is a **selector** in the ADR-0021 model: screen to phone, started by the person, no push. The typed code stays available on every QR screen (no camera, login opened on the phone itself, accessibility). |
 | L2 | The username stays. Remembering it in the browser is the integrating application's choice. |
-| L3 | Two levels. **QR + Approve** for any integration that shows the QR. **Auto-accept** only when all three hold: the Tenant Admin enabled it on the integration, the person enabled it on that enrollment in the app, and the attempt comes from a **known browser**. The known-browser fact travels inside the integration-signed pending response, so the phone never trusts an unsigned hint. |
+| L3 | A recognized browser for this account, service opt-in and per-enrollment phone opt-in are all necessary to skip the card. The Auth API signs eligibility. Any required device confirmation still applies. |
 | L4 | Never auto-accept for Global Admin or Tenant Admin sign-in. A high-risk integration simply leaves it off. |
-| L5 | The public claim is only: "the fluid path adds no phishing exposure compared with the typed code". Never "phishing-resistant", never "like a passkey", never "screen-bound". |
+| L5 | Describe faster entry, the possibility of immediate approval and the residual risks of relayed QR codes and remembered browsers. Make no claim of equal phishing exposure, phishing resistance, proximity or origin binding (#1906). |
 
 ### Accepted risks
 
 Each lands in `docs/SECURITY_POSTURE.md` when the feature ships.
 
-- **R1. Real-time phishing on the explicit path (QR + Approve).** Same residual as the typed code
-  under ADR-0021. It is the ceiling of every MFA not bound to the origin (push, TOTP, SMS). Only
-  WebAuthn does better, and Ezkey has its own protocol by choice. The attacker gains one session,
-  never the factor.
+- **R1. Real-time phishing on the explicit path.** An attacker can relay a QR or typed
+  code. Approving the request can give that browser a session. The device key stays on
+  the phone.
 - **R2. The integration asserts "known browser".** Ezkey already trusts the integration: it creates
   the attempt and receives the outcome. An integration that always answers "known" brings
   QRLjacking back onto auto-accept. Mitigation: the TypeScript SDK implements the known-browser
@@ -117,10 +111,11 @@ Each lands in `docs/SECURITY_POSTURE.md` when the feature ships.
 - **R4. A known-browser cookie stolen by malware.** Outside the model: malware on that computer
   already exposes the session itself.
 
-- **R5. A browser that won one session by R1 becomes known** (found at scoping, accepted by Marc on
-  2026-12-17). A later lure then needs only a scan. Bounded by a 30-day idle limit, a result screen
-  on the phone after each automatic sign-in, and `forgetAllBrowsers`; details and limits in
-  [`TB-2026-12-17-qr-sign-in-fluid-path`](../TB-2026-12-17-qr-sign-in-fluid-path.md) § Owner decisions.
+- **R5. A browser that gained one session may be remembered**, including after a relay or
+  use of a borrowed computer. Accepted with limits on 2026-12-17. A repeat lure may need
+  only a scan. Require a 30-day idle and 90-day absolute limit, a visible result and
+  opt-out, and account-wide revocation that also blocks late completions. See the
+  [brief](../TB-2026-12-17-qr-sign-in-fluid-path.md) under Owner decisions.
 
 ### Not risks (and why)
 
@@ -178,8 +173,8 @@ lost.
 
 ## Promotion notes
 
-Ready for a `TB-*` when the brief maps L1 to L5 to sections, keeps R1 to R4 word for word, and has
-a critical review by a different model family (a protocol change on the authentication path).
+Promoted to the [brief](../TB-2026-12-17-qr-sign-in-fluid-path.md) after critical review.
+The device walk in #1906 updated the decision trace, including F4, L5 and R5.
 At that first review, test the [soft cut-off](../../../methodology/README.md#autonomy-within-a-frame)
 against the findings marked for follow-up (#1877). Did any warrant reopening the frame? Bring
 any missed stop condition to Marc, even if the finding was tagged `none`.

@@ -171,7 +171,12 @@ public final class AuthApiUrlValidator {
     }
     // Reject userinfo so normalization never keeps credentials or @-authority tricks
     // (e.g. https://evil.com@allowed). Fail closed with a constant message path — no URL echo.
-    if (uri.getUserInfo() != null) {
+    if (uri.getUserInfo() != null
+        || uri.getRawQuery() != null
+        || uri.getRawFragment() != null
+        || uri.getPort() == 0
+        || uri.getPort() > 65535
+        || (uri.getRawAuthority() != null && uri.getRawAuthority().endsWith(":"))) {
       return null;
     }
     String host = uri.getHost();
@@ -184,7 +189,7 @@ public final class AuthApiUrlValidator {
     if (!isHttps && !isDevHttp) {
       return null;
     }
-    String path = uri.getPath();
+    String path = uri.getRawPath();
     if (path != null && path.length() > 1) {
       path = stripTrailingSlashes(path);
     }
@@ -192,7 +197,7 @@ public final class AuthApiUrlValidator {
     StringBuilder normalized = new StringBuilder();
     normalized.append(scheme).append("://").append(hostname);
     int port = uri.getPort();
-    if (port != -1) {
+    if (port != -1 && !(isHttps && port == 443)) {
       normalized.append(':').append(port);
     }
     if (path != null && !path.isEmpty() && !"/".equals(path)) {

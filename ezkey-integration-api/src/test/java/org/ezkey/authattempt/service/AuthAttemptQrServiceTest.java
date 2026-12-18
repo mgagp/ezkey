@@ -29,7 +29,9 @@ import org.slf4j.LoggerFactory;
 @DisplayName("AuthAttemptQrService (#1892)")
 class AuthAttemptQrServiceTest {
 
-  private static final String SELECTOR = "AAAAAAAAAAAAAAAAAAAAAA";
+  private static final String HASH =
+      "d7b4e3762da3268da749b4a42df16ab42d10dd2f214ae3cf1e326a447cadc1e5";
+  private static final String SELECTOR = "AAECAwQFBgcICQoLDA0ODw";
 
   private static AuthAttemptQrService serviceWith(String baseUrl) {
     QrCodeProperties properties = new QrCodeProperties();
@@ -38,14 +40,14 @@ class AuthAttemptQrServiceTest {
   }
 
   @Test
-  @DisplayName("payload is EZKA1|integrationId|code|selector|authUrl, SVG is self-contained")
+  @DisplayName("payload is EZKA2|routeHint|code|selector|authUrl, SVG is self-contained")
   void build_payloadAndSvg() {
     Optional<AuthAttemptQrService.Qr> qr =
-        serviceWith("https://auth.example.org").build(3, 123456, SELECTOR);
+        serviceWith("https://auth.example.org").build(HASH, 42, SELECTOR);
 
     assertThat(qr).isPresent();
     assertThat(qr.get().payload())
-        .isEqualTo("EZKA1|3|123456|" + SELECTOR + "|https://auth.example.org");
+        .isEqualTo("EZKA2|8TwuT20EDLaFxFkYPaqn0A|42|" + SELECTOR + "|https://auth.example.org");
     assertThat(qr.get().svg()).startsWith("<svg").contains("<path").doesNotContain("href");
     assertThat(qr.get().toString()).doesNotContain(SELECTOR).doesNotContain("auth.example.org");
   }
@@ -61,8 +63,8 @@ class AuthAttemptQrServiceTest {
     logger.setLevel(Level.DEBUG);
     try {
       AuthAttemptQrService service = serviceWith("");
-      assertThat(service.build(3, 123456, SELECTOR)).isEmpty();
-      assertThat(service.build(3, 123456, SELECTOR)).isEmpty();
+      assertThat(service.build(HASH, 42, SELECTOR)).isEmpty();
+      assertThat(service.build(HASH, 42, SELECTOR)).isEmpty();
       assertThat(appender.list).hasSize(1);
       assertThat(appender.list.get(0).getFormattedMessage()).doesNotContain(SELECTOR);
     } finally {
@@ -75,8 +77,13 @@ class AuthAttemptQrServiceTest {
   @DisplayName("a malformed selector or missing code builds nothing")
   void build_rejectsMalformedInputs() {
     AuthAttemptQrService service = serviceWith("https://auth.example.org");
-    assertThat(service.build(3, 123456, "short")).isEmpty();
-    assertThat(service.build(3, null, SELECTOR)).isEmpty();
-    assertThat(service.build(null, 123456, SELECTOR)).isEmpty();
+    assertThat(service.build(HASH, 42, "short")).isEmpty();
+    assertThat(service.build(HASH, 42, "AAECAwQFBgcICQoLDA0ODx")).isEmpty();
+    assertThat(service.build(HASH, 9, SELECTOR)).isEmpty();
+    assertThat(service.build(HASH, 1000000, SELECTOR)).isEmpty();
+    assertThat(service.build(HASH.toUpperCase(java.util.Locale.ROOT), 42, SELECTOR)).isEmpty();
+    assertThat(service.build(HASH, null, SELECTOR)).isEmpty();
+    assertThat(service.build("3", 42, SELECTOR)).isEmpty();
+    assertThat(service.build(null, 42, SELECTOR)).isEmpty();
   }
 }

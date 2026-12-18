@@ -13,6 +13,7 @@
 jest.mock('../useEnrollments', () => ({
   useEnrollmentById: jest.fn(),
   useMarkEnrollmentPendingChecked: jest.fn(),
+  useSetEnrollmentAutoSignIn: jest.fn(),
 }));
 
 jest.mock('../../services/api/authAttempts', () => ({
@@ -34,6 +35,7 @@ jest.mock('../../services/crypto', () => ({
 }));
 
 jest.mock('../../services/crypto/authAttemptPayload', () => ({
+  buildAutoRespondPayload: jest.fn(),
   buildPendingPayload: jest.fn(),
   buildRespondPayload: jest.fn(),
   buildRespondResultPayload: jest.fn(),
@@ -63,10 +65,15 @@ jest.mock('../../state/enrollmentStore', () => ({
 
 import React from 'react';
 import {act, create} from 'react-test-renderer';
-import {useEnrollmentById, useMarkEnrollmentPendingChecked} from '../useEnrollments';
+import {
+  useEnrollmentById,
+  useMarkEnrollmentPendingChecked,
+  useSetEnrollmentAutoSignIn,
+} from '../useEnrollments';
 import {authAttemptsApi} from '../../services/api/authAttempts';
 import {cryptoService} from '../../services/crypto';
 import {
+  buildAutoRespondPayload,
   buildPendingPayload,
   buildRespondPayload,
   buildRespondResultPayload,
@@ -79,7 +86,7 @@ import {useEnrollmentStore} from '../../state/enrollmentStore';
 import {usePendingAuth} from '../usePendingAuth';
 import type {PendingAuthState} from '../usePendingAuth';
 import type {PendingAttempt} from '../../services/pendingAuth/types';
-import type {StoredEnrollment} from '../../services/storage/enrollmentStorage';
+import {enrollmentStorage, type StoredEnrollment} from '../../services/storage/enrollmentStorage';
 
 const mockUseEnrollmentById = jest.mocked(useEnrollmentById);
 const mockUseMarkEnrollmentPendingChecked = jest.mocked(useMarkEnrollmentPendingChecked);
@@ -93,6 +100,9 @@ const mockSecurityPreferenceStorage = jest.mocked(securityPreferenceStorage);
 const mockGenerateProofToken = jest.mocked(generateProofToken);
 const mockSha256HexUtf8 = jest.mocked(sha256HexUtf8);
 const mockUseEnrollmentStore = jest.mocked(useEnrollmentStore);
+const mockUseSetEnrollmentAutoSignIn = jest.mocked(useSetEnrollmentAutoSignIn);
+const mockBuildAutoRespondPayload = jest.mocked(buildAutoRespondPayload);
+const mockSetAutoSignIn = jest.fn().mockResolvedValue(undefined);
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -196,6 +206,11 @@ beforeEach(() => {
   mockUseMarkEnrollmentPendingChecked.mockReturnValue({
     mutateAsync: mockMarkPendingChecked,
   } as unknown as ReturnType<typeof useMarkEnrollmentPendingChecked>);
+
+  mockUseSetEnrollmentAutoSignIn.mockReturnValue({
+    mutateAsync: mockSetAutoSignIn,
+  } as unknown as ReturnType<typeof useSetEnrollmentAutoSignIn>);
+  mockBuildAutoRespondPayload.mockReturnValue('auto-respond-payload');
 
   mockUseEnrollmentStore.mockImplementation((selector: (store: any) => any) =>
     selector({setRecentAuthResult: mockSetRecentAuthResult}),
@@ -641,6 +656,170 @@ describe('handleRespond', () => {
 // ---------------------------------------------------------------------------
 // Derived state — primaryTitle and secondaryTitle
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Automatic branch (#1892)
+// ---------------------------------------------------------------------------
+
+describe('automatic sign-in (#1892)', () => {
+  const eligibleAttempt: PendingAttempt = {...sampleAttempt, autoAcceptEligible: true, scanConsent: true};
+  const optedIn: StoredEnrollment = {...sampleEnrollment, autoSignInEnabled: true};
+
+  const useEnrollment = (enrollment: StoredEnrollment) =>
+    mockUseEnrollmentById.mockReturnValue({
+      data: enrollment,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useEnrollmentById>);
+
+  const flush = async () => {
+    await act(async () => {
+      await Promise.resolve();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+  };
+
+  it('runs on mount with the auto string and flag, then shows the result screen', async () => {
+    jest.spyOn(enrollmentStorage, 'getEnrollmentById').mockResolvedValue(optedIn);
+    useEnrollment(optedIn);
+    const {result} = renderHook('enr-1', eligibleAttempt);
+    await flush();
+
+    expect(mockBuildAutoRespondPayload).toHaveBeenCalledWith('attempt-token');
+    expect(mockBuildRespondPayload).not.toHaveBeenCalled();
+    expect(mockCryptoService.signForRespond).toHaveBeenCalledWith(
+      'enr-1',
+      'auto-respond-payload',
+      false,
+    );
+    expect(mockAuthAttemptsApi.respond.mock.calls[0][0]).toMatchObject({
+      authAttemptAccepted: true,
+      authAttemptAutoAccepted: true,
+      authAttemptChallengeResponse: 42,
+    });
+    expect(result.current.autoSignInCompleted).toBe(true);
+    expect(result.current.autoSignInTarget).toBe('Marie Dupont · Acme');
+    expect(defaultNav.goBack).not.toHaveBeenCalled();
+    expect(mockSetRecentAuthResult).toHaveBeenCalledWith(
+      'enr-1',
+      expect.objectContaining({status: 'approved', automatic: true}),
+    );
+    expect(result.current.hasSubmittedServerDecision()).toBe(true);
+  });
+
+  it.each([
+    ['not eligible', sampleAttempt, optedIn],
+    ['signed eligible=false', {...sampleAttempt, autoAcceptEligible: false}, optedIn],
+    ['person did not opt in', eligibleAttempt, sampleEnrollment],
+    ['system integration (L4)', eligibleAttempt, {...optedIn, isSystemIntegration: true}],
+    ['administrator enrollment (L4)', eligibleAttempt, {...optedIn, adminType: 'TENANT_ADMIN' as const}],
+  ])('shows the card and sends nothing when %s', async (_label, attempt, enrollment) => {
+    useEnrollment(enrollment);
+    const {result} = renderHook('enr-1', attempt);
+    await flush();
+
+    expect(result.current.isAutoSigningIn).toBe(false);
+    expect(mockAuthAttemptsApi.respond).not.toHaveBeenCalled();
+  });
+
+  it('respects the captured confirmation even when the preference has changed', async () => {
+    useEnrollment(optedIn);
+    jest.spyOn(enrollmentStorage, 'getEnrollmentById').mockResolvedValue(optedIn);
+    renderHook('enr-1', {...eligibleAttempt, scanProtected: true});
+    await flush();
+    expect(mockCryptoService.signForRespond).toHaveBeenCalledWith('enr-1', 'auto-respond-payload', true);
+  });
+
+  it('honors a turn-off stored between the scan and automatic signing', async () => {
+    useEnrollment(optedIn);
+    jest.spyOn(enrollmentStorage, 'getEnrollmentById').mockResolvedValue(sampleEnrollment);
+    const {result} = renderHook('enr-1', eligibleAttempt);
+    await flush();
+    expect(result.current.isAutoSigningIn).toBe(false);
+    expect(mockCryptoService.signForRespond).not.toHaveBeenCalled();
+    expect(mockAuthAttemptsApi.respond).not.toHaveBeenCalled();
+  });
+
+  it('drops a signature when the decision screen has lost focus', async () => {
+    useEnrollment(optedIn);
+    const nav = {...defaultNav, isFocused: jest.fn().mockReturnValue(true)};
+    jest.spyOn(enrollmentStorage, 'getEnrollmentById').mockResolvedValue(optedIn);
+    mockCryptoService.signForRespond.mockImplementationOnce(async () => {
+      nav.isFocused.mockReturnValue(false);
+      return 'sig';
+    });
+    renderHook('enr-1', eligibleAttempt, nav);
+    await flush();
+    expect(mockCryptoService.signForRespond).toHaveBeenCalledTimes(1);
+    expect(mockAuthAttemptsApi.respond).not.toHaveBeenCalled();
+  });
+
+  it('offers turn-off after a lost automatic response', async () => {
+    useEnrollment(optedIn);
+    jest.spyOn(enrollmentStorage, 'getEnrollmentById').mockResolvedValue(optedIn);
+    mockAuthAttemptsApi.respond.mockRejectedValueOnce(new Error('Network Error'));
+    const {result} = renderHook('enr-1', eligibleAttempt);
+    await flush();
+    expect(result.current.autoSignInUncertain).toBe(true);
+    expect(result.current.autoSignInCompleted).toBe(false);
+    expect(result.current.hasSubmittedServerDecision()).toBe(true);
+    expect(result.current.autoSignInTarget).toContain('Marie Dupont');
+  });
+
+  it('rule 6: goes through the protected prompt, and cancelling it shows the card', async () => {
+    jest.spyOn(enrollmentStorage, 'getEnrollmentById').mockResolvedValue(optedIn);
+    useEnrollment(optedIn);
+    mockRequiresProtectedApproval.mockReturnValue(true);
+    mockCryptoService.signForRespond.mockRejectedValueOnce({code: 'EZK_AUTH_CANCELLED'});
+    const {result} = renderHook('enr-1', eligibleAttempt);
+    await flush();
+
+    expect(mockCryptoService.signForRespond).toHaveBeenCalledWith('enr-1', 'auto-respond-payload', true);
+    expect(mockAuthAttemptsApi.respond).not.toHaveBeenCalled();
+    expect(result.current.isAutoSigningIn).toBe(false);
+    expect(result.current.globalError).toBeUndefined();
+    expect(result.current.hasSubmittedServerDecision()).toBe(false);
+
+    // The card's Approve then sends the explicit string.
+    await act(async () => {
+      await result.current.handleRespond(true);
+    });
+    expect(mockBuildRespondPayload).toHaveBeenCalledWith('attempt-token', true);
+    expect(mockAuthAttemptsApi.respond.mock.calls[0][0]).not.toHaveProperty('authAttemptAutoAccepted');
+  });
+
+  it('a refused automatic approval (signed FAILED) goes back like any failure', async () => {
+    jest.spyOn(enrollmentStorage, 'getEnrollmentById').mockResolvedValue(optedIn);
+    useEnrollment(optedIn);
+    mockAuthAttemptsApi.respond.mockResolvedValueOnce({
+      authAttemptId: 1,
+      authAttemptResult: 'FAILED',
+      authAttemptMessage: 'Refused',
+      authAttemptProofTokenResultSignedByIntegration: 'respond-result-sig',
+    });
+    const {result} = renderHook('enr-1', eligibleAttempt);
+    await flush();
+
+    expect(result.current.autoSignInCompleted).toBe(false);
+    expect(mockSetRecentAuthResult).toHaveBeenCalledWith(
+      'enr-1',
+      expect.not.objectContaining({automatic: true}),
+    );
+    expect(defaultNav.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('the result screen turns automatic sign-in off for this enrollment', async () => {
+    jest.spyOn(enrollmentStorage, 'getEnrollmentById').mockResolvedValue(optedIn);
+    useEnrollment(optedIn);
+    const {result} = renderHook('enr-1', eligibleAttempt);
+    await flush();
+
+    await act(async () => {
+      await result.current.turnOffAutoSignIn();
+    });
+    expect(mockSetAutoSignIn).toHaveBeenCalledWith({id: 'enr-1', enabled: false});
+    expect(result.current.autoSignInTurnedOff).toBe(true);
+  });
+});
 
 describe('derived state', () => {
   it('uses enrollmentName as primaryTitle and the integration as secondary', () => {

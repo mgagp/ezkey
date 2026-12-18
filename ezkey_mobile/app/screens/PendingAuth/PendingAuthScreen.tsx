@@ -57,11 +57,22 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
     secondaryTitle,
     roleLabel,
     handleRespond,
+    isAutoSigningIn,
+    autoSignInCompleted,
+    autoSignInUncertain,
+    autoSignInSaving,
+    autoSignInTarget,
+    turnOffAutoSignIn,
+    autoSignInTurnedOff,
+    autoSignInTurnOffFailed,
+    finishAutoSignIn,
     hasSubmittedServerDecision,
     isRespondInFlight,
+    isAutoInFlight,
     dismissRetryableErrorKeepAttempt,
   } = usePendingAuth(enrollmentId, initialAttempt, {
     canGoBack: () => navigation.canGoBack(),
+    isFocused: () => navigation.isFocused?.() !== false,
     goBack: () => navigation.goBack(),
     navigateToEnrollmentDetail,
   });
@@ -69,8 +80,15 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
   // Leave with a loaded pending attempt → Auth API deny so passwordless-wait unblocks (#831).
   // Skip when approve/deny is already in flight (sync ref) so leave cannot send a second deny (#833 m2).
   // isRespondInFlight already covers the isProcessing window — do not also check isProcessing.
+  // Automatic sign-in (#1892): hold a leave while its respond runs. Leaving then would hide the
+  // result screen and its Turn off action (R5 bound). The hook clears the hold on every exit before
+  // any navigation (result, signed refusal, error), and the HTTP client times out.
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', e => {
+      if (isAutoInFlight()) {
+        e.preventDefault();
+        return;
+      }
       if (!attempt || hasSubmittedServerDecision() || isRespondInFlight()) {
         return;
       }
@@ -87,9 +105,22 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
       });
     });
     return unsubscribe;
-  }, [navigation, attempt, handleRespond, hasSubmittedServerDecision, isRespondInFlight]);
+  }, [
+    navigation,
+    attempt,
+    handleRespond,
+    hasSubmittedServerDecision,
+    isRespondInFlight,
+    isAutoInFlight,
+  ]);
 
   useAccessibilityAnnouncement(globalError);
+  useAccessibilityAnnouncement(
+    autoSignInCompleted
+      ? t('pendingAuth.autoSignedInBody', {name: autoSignInTarget ?? ''})
+      : undefined,
+  );
+  useAccessibilityAnnouncement(autoSignInTurnedOff ? t('pendingAuth.autoTurnedOff') : undefined);
 
   const handleInactiveBack = useCallback(() => {
     if (navigation.canGoBack()) {
@@ -99,6 +130,27 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
     navigateToEnrollmentDetail();
   }, [navigation, navigateToEnrollmentDetail]);
 
+  const turnOffAction = autoSignInTurnedOff ? (
+    <Text style={styles.autoBody} testID="ezkey.e2e.pendingAuth.autoTurnedOff">
+      {t('pendingAuth.autoTurnedOff')}
+    </Text>
+  ) : (
+    <>
+      <Text style={styles.autoHint}>{t('pendingAuth.autoNotYouHint')}</Text>
+      <TouchableOpacity
+        testID="ezkey.e2e.pendingAuth.autoTurnOff"
+        onPress={turnOffAutoSignIn}
+        disabled={autoSignInSaving}
+        style={styles.secondaryButton}
+        accessibilityRole="button">
+        <Text style={styles.secondaryLabel}>{t('pendingAuth.autoTurnOff')}</Text>
+      </TouchableOpacity>
+      {autoSignInTurnOffFailed ? (
+        <Text style={styles.autoHint}>{t('pendingAuth.autoTurnOffFailed')}</Text>
+      ) : null}
+    </>
+  );
+
   return (
     <View style={styles.container}>
       {isEnrollmentLoading ? (
@@ -107,9 +159,17 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
           <Text style={styles.loadingText}>{t('pendingAuth.loading')}</Text>
         </View>
       ) : globalError ? (
-        <View style={styles.errorState} testID="ezkey.e2e.pendingAuth.globalErrorState">
+        <ScrollView
+          contentContainerStyle={styles.errorState}
+          testID="ezkey.e2e.pendingAuth.globalErrorState">
           <Text style={styles.errorTitle}>{t('pendingAuth.errorTitle')}</Text>
           <Text style={styles.errorBody}>{globalError}</Text>
+          {autoSignInUncertain ? (
+            <>
+              <Text style={styles.autoBody}>{autoSignInTarget}</Text>
+              {turnOffAction}
+            </>
+          ) : null}
           {globalErrorRetryable ? (
             <TouchableOpacity
               testID="ezkey.e2e.pendingAuth.tryAgain"
@@ -129,6 +189,37 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
               <Text style={styles.secondaryLabel}>{t('common.back')}</Text>
             </TouchableOpacity>
           )}
+        </ScrollView>
+      ) : autoSignInCompleted ? (
+        // R5 bound (brief TB-2026-12-17 § Owner decisions): every automatic sign-in is shown at once,
+        // with one tap to bring the card back on this enrollment.
+        <ScrollView
+          testID="ezkey.e2e.pendingAuth.autoSignedIn"
+          contentContainerStyle={styles.pendingScrollContent}>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle} accessibilityRole="header">
+              {t('pendingAuth.autoSignedInTitle')}
+            </Text>
+            <Text style={styles.autoBody}>
+              {t('pendingAuth.autoSignedInBody', {name: autoSignInTarget ?? ''})}
+            </Text>
+            {turnOffAction}
+            <TouchableOpacity
+              testID="ezkey.e2e.pendingAuth.autoDone"
+              disabled={autoSignInSaving}
+              onPress={finishAutoSignIn}
+              style={[styles.actionButton, styles.approveButton]}
+              accessibilityRole="button">
+              <Text style={styles.approveLabel}>{t('pendingAuth.autoDone')}</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      ) : isAutoSigningIn ? (
+        <View style={styles.loading} testID="ezkey.e2e.pendingAuth.autoSigningIn">
+          <ActivityIndicator />
+          <Text style={styles.loadingText}>
+            {t('pendingAuth.autoSigningIn', {name: autoSignInTarget ?? ''})}
+          </Text>
         </View>
       ) : (
         attempt && (
@@ -143,16 +234,16 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
                 <Text style={styles.cardTitle}>{primaryTitle}</Text>
               </View>
 
-              {secondaryTitle ? (
-                <Text style={styles.cardSubtitle}>{secondaryTitle}</Text>
-              ) : null}
+              {secondaryTitle ? <Text style={styles.cardSubtitle}>{secondaryTitle}</Text> : null}
               {roleLabel ? <Text style={styles.cardSubtitle}>{roleLabel}</Text> : null}
 
               <View style={styles.challengeSection}>
                 <Text
                   testID="ezkey.e2e.pendingAuth.codeEcho"
                   style={styles.challengeHeading}
-                  accessibilityLabel={t('pendingAuth.codeEchoLabel', {code: attempt.challengeCode})}>
+                  accessibilityLabel={t('pendingAuth.codeEchoLabel', {
+                    code: attempt.challengeCode,
+                  })}>
                   {t('pendingAuth.codeEcho', {code: attempt.challengeCode})}
                 </Text>
               </View>
@@ -241,6 +332,16 @@ const useStyles = createThemedStyles(colors => ({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
+  },
+  autoBody: {
+    fontSize: 16,
+    color: colors.textPrimary,
+    lineHeight: 22,
+  },
+  autoHint: {
+    fontSize: 14,
+    color: colors.textMuted,
+    lineHeight: 20,
   },
   loadingText: {
     fontSize: 14,
@@ -380,7 +481,7 @@ const useStyles = createThemedStyles(colors => ({
     color: colors.textMuted,
   },
   errorState: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,

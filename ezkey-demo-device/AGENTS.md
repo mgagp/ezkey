@@ -85,6 +85,8 @@ When an Admin UI enrollment QR includes `authUrl`, the demo device routes **bind
   still fails override validation — see `CONFIGURATION.md` § Docker. (Code-scanning triage
   2026-10-13, alerts #9 / #10.)
 
+For a sign-in QR (#1906), use the [shared fixture](../docs/QR_SIGN_IN.md) and the selected account's device public key. A manual bind can have distinct public QR and internal HTTP bases in Docker. See [the configuration](CONFIGURATION.md). Never send the pull to an address learned from a sign-in QR.
+
 **Auth API URL defaults** (`ezkey.auth.api.url` / `EZKEY_AUTH_API_URL`):
 
 | Mode | Default / example |

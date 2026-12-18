@@ -3,12 +3,11 @@
 ## Metadata
 
 - **ID:** `TB-2026-12-17-qr-sign-in-fluid-path`
-- **Status:** `under-review` (critical review closed 2026-12-17, findings folded; R5 and D2 decided
-  on 2026-12-17)
+- **Status:** `in-progress` (#1892). Design accepted on 2026-12-17, revised in #1906 after the device walk. See [QR sign-in](../../../docs/QR_SIGN_IN.md) for the current operator and device contract.
 - **Related idea:** [`I-2026-12-16-qr-sign-in-fluid-path`](ideas/I-2026-12-16-qr-sign-in-fluid-path.md)
   (the decision frame: locks L1 to L5, risks R1 to R4, delegated decisions, stop conditions)
 - **Decision:** [ADR-0021](../architecture-decisions.md#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist)
-  § Amendment 2026-12-17 (proposed)
+  § Amendment 2026-12-17 (accepted, revised by #1906)
 - **Lane:** `A`
 - **GitHub issue:** [`#1892`](https://github.com/mgagp/ezkey/issues/1892) (P1, milestone v0.3.0)
 - **Created at:** `2026-12-17`
@@ -21,14 +20,14 @@ An ordinary person signs in to an integrating application by scanning a QR with 
 
 1. **QR + Approve** on every integration that shows the QR. The scan replaces typing the code; the
    card, Approve and Deny stay.
-2. **Auto-accept** only when the three conditions of L3 hold. The scan alone signs the person in.
+2. **Automatic approval** can skip the card when L3 holds. The scan itself can approve only
+   when no local confirmation is required. A phone prompt remains mandatory when required.
 
-The typed code keeps working on every screen and every client. The public claim stays inside L5:
-"the fluid path adds no phishing exposure compared with the typed code", with the residual named in
-§ Owner decisions (R5).
+Keep the code on every login screen. Explain the action before the camera can read it. The
+service decides whether to issue the browser session. L5 describes relay and repeat-lure risk.
 
-The contract is **additive**. A released app that never scans keeps working against the new server:
-the typed pull, its signed strings and its responses do not change.
+The typed contract is **additive**. The prototype QR format is replaced. A released app that never scans keeps working against the new server.
+The typed pull, its signed strings and its responses do not change.
 
 ## Decision lock trace
 
@@ -38,9 +37,9 @@ The locks are the owner's, in the idea. Each one maps to a section of this brief
 |------|---------------|----------------------|
 | L1. The QR is a selector in the ADR-0021 model, started by the person, no push; the typed code stays on every QR screen | § Contract (QR payload, pull), § Slice 2 (demo-login shows both), § Slice 3 (scan and type both reach the pull) | — |
 | L2. The username stays; remembering it is the application's choice | § Contract (create is unchanged for the username), § Slice 2 | — |
-| L3. Two levels; auto-accept needs the integration opt-in, the enrollment opt-in in the app, and a known browser; the known-browser fact is inside the signed pending response | § Contract (eligibility, signed strings), § Slice 3 (phone-side conditions) | — |
+| L3. Skipping the card requires a known browser, server opt-in and local enrollment opt-in. The pending signature covers eligibility. Local confirmation is independent. | § Contract, § Slice 3 | A remotely enforced biometric minimum is separate work under I-2026-0001 |
 | L4. Never auto-accept for Global Admin or Tenant Admin sign-in | § Contract (eligibility is `false` for the system integration and admin enrollments, server-side), § Slice 3 (toggle hidden), § Slice 4 (toggle absent on the system integration) | Admin UI sign-in by QR is deferred (idea § Deferred opportunities) |
-| L5. Public claim limited to "no added phishing exposure compared with the typed code" | § Claims, § Owner decisions (R5) | R5 reaches the claim; Marc accepted it named and bounded (2026-12-17) |
+| L5. Explain faster entry, possible immediate approval and residual relay risk without claiming equal phishing exposure | § Claims, § Owner decisions (R5) | Revised with the owner after the device walk (#1906) |
 
 ## Decision frame
 
@@ -67,10 +66,9 @@ The frame is in the idea and is not copied here. Scoping added:
   codes. Integration API create DTO `AuthAttemptCreateRequestDto` (strict integer for `ttlSeconds`);
   response `AuthAttemptCreateResponseDto` masks the challenge in `toString()` (#756).
 - **Rate limits on pull:** IP ceiling 60/min refunded after proof, per-enrollment budget 10/min
-  charged after proof (#918, #1124). A scan that tries several local enrollments spends one pull per
-  enrollment, and a valid pull that matches nothing is still debited: an enrollment the QR was not
-  for loses one unit of its budget (accepted, §14; revisit if a phone holds many enrollments for one
-  integration).
+  charged after proof (#918, #1124). A valid miss still consumes budget. The device walk
+  invalidated the assumption behind F4. Guessing across accounts would spend other users'
+  quota and write unrelated activity. One scan permits at most one authenticated pull.
 - **Waits:** the integrating application long-polls `wait` in slices capped by the request budget
   (80 s, `REQUEST_BUDGET.md`); demo-login uses 25 s slices. Nothing changes on that path.
 - **Never logged:** the code (`AuthAttemptServiceChallengeLoggingTest`, demo-login rule). The
@@ -81,9 +79,10 @@ The frame is in the idea and is not copied here. Scoping added:
   QR PNG). No JavaScript QR library exists outside the Admin UI (`qrcode`).
 - **`ezkey.qr.auth-base-url`** (`EZKEY_QR_AUTH_BASE_URL`) is an Admin API property today (#1300).
 - **Mobile:** the barcode scanner is in the app (`react-native-vision-camera-barcode-scanner`) for
-  enrollment invitations (`parseQrPayload`, JSON with `enrollmentProofToken` and `authUrl`). Local
-  enrollments carry `integrationId` and the normalized installation (`authUrl`). Protected approval
-  (`requiresProtectedApproval`) prompts on Approve only (#834 Q11).
+  enrollment invitations (`parseQrPayload`, JSON with `enrollmentProofToken` and `authUrl`).
+  Older records put a server enrollment ID in a field called `integrationId`. The device walk
+  exposed different IDs where a simulator had coincidentally equal values. Never route on
+  this legacy field. Bind and existing device keys remain valid (#1908).
 - **demo-login:** `src/server/http.ts` sets the session cookie (`cookieSecure` is configurable for
   local HTTP), CSP `img-src 'self' data:`, no new runtime dependency allowed (module `AGENTS.md`).
 
@@ -102,19 +101,20 @@ The frame is in the idea and is not copied here. Scoping added:
 ### QR payload
 
 ```text
-EZKA1|<integrationId>|<code>|<selector>|<authUrl>
+EZKA2|<routeHint>|<code>|<selector>|<authUrl>
 ```
 
-- `EZKA1`: fixed prefix and version. The app's scanner dispatches on it; an enrollment invitation is
-  JSON and cannot start with it.
-- `integrationId`: decimal, the attempt's integration.
-- `code`: decimal, the attempt's challenge code, no padding. It is the code on the same screen.
-- `selector`: 128 random bits from `SecureRandom`, Base64URL without padding (22 characters).
-- `authUrl`: the Auth API base URL (`ezkey.qr.auth-base-url`). Last segment, so it is the remainder
-  after the fourth `|`.
-- Plain text, not an `https://` URL: a phone's camera app does not open a browser on it. Opening the
-  app from the system camera (deep link) is out of scope.
-- About 70 characters: a small QR, easy to scan from a screen.
+The [wire definition and test vector](../../../docs/QR_SIGN_IN.md#wire-format-and-cross-reader-fixture)
+are normative for all readers and issuers. The fresh 128-bit selector and a digest of the
+enrolled device public key, code and exact URL give the phone a temporary local hint.
+The hint identifies no account by a stable field. A party with a candidate key can recompute it.
+It conveys no authority. Ignore the prototype integration number. Reject the old format.
+
+At Home, compare eligible public keys at the normalized installation. On Detail restrict the
+comparison to the current account. Only one match permits a pull, to the enrolled URL alone.
+No trial signatures or network probes. Refuse multiple codes in view. Recheck the scan
+after signing and immediately before dispatch. Ignore late callbacks and stop after every
+response or error. Missing key material at create leaves manual entry.
 
 **What the selector is for.** The code already selects among at most k live attempts. The selector
 binds the scan to **one exact attempt**. That removes, on the scan path, two of the three ADR-0021
@@ -127,7 +127,7 @@ secret from anyone who sees the screen; approving still needs the enrolled devic
 - **Request:** new optional field `knownBrowser` (JSON boolean, strict: a non-boolean is the same
   generic `400` as `ttlSeconds`). Absent means `false`. Stored on the attempt. The Admin API create
   does not accept it.
-- **Response:** two new fields, returned once:
+- **Response:** two optional fields, returned once when the server can build the QR.
   - `authAttemptQrPayload`: the string above;
   - `authAttemptQrSvg`: the same payload rendered as an SVG document by ZXing on the server, so an
     integrator needs no QR library (demo-login shows it as `data:image/svg+xml`).
@@ -194,9 +194,9 @@ phone checks it; the server cannot see it and does not need to.
   {proofToken}|true|auto
   ```
 
-- The server accepts the auto form only when the row has `auth_attempt_auto_accept_offered = true`.
-  Otherwise, after a valid device signature, the attempt becomes `INVALID` with an audit
-  `auth_attempt_auto_accept_refused` (only a client bug or a tampered client reaches it).
+- The server accepts the auto form only after offering it and rechecking that the integration
+  still allows it. A valid signature on a disallowed auto form yields `INVALID` and an
+  `auth_attempt_auto_accept_refused` audit event, including a switch disabled after the pull.
 - The approval mode is stored (`auth_attempt_auto_accepted`) and written to the respond audit row, so
   a Tenant Admin sees which sign-ins were automatic.
 - Respond result string: unchanged.
@@ -219,10 +219,11 @@ enum).
 3. `AuthAttemptSignaturePayload` gains new builders; the four existing ones are not edited.
 4. The selector is hashed as its 22-character ASCII string (SHA-256 of the UTF-8 bytes), not as a
    decoded byte array.
-5. On the phone, a payload that starts with `EZKA1` but does not parse is rejected ("This QR is not a
-   valid sign-in code"); it is never turned into a typed pull with the code taken from it.
-6. The phone's auto branch goes through the same protected-approval path as Approve
-   (`requiresProtectedApproval`, before `signForRespond`); cancelling the prompt shows the card.
+5. Reserve the `EZKA` family. Reject unsupported versions and malformed content. Never convert
+   scanned digits into a typed pull. Enrollment JSON keeps its own path.
+6. Honor both the confirmation shown at capture and any stricter requirement at signing.
+   Re-read consent. Cancellation returns to the card without sending a decision. An unreadable
+   preference requires protection. A missing or invalid eligibility signature stops the flow.
 
 ### Integration setting (Admin API)
 
@@ -245,50 +246,48 @@ The properties are fixed by the idea; this section fixes how.
 - Value: 256 random bits, Base64URL. The integration stores only its SHA-256, with the username it
   was set for, `createdAt` and `lastUsedAt`. One browser may be bound to several usernames (a shared
   household computer): one row per (hash, username).
-- **Set** only when an attempt created by this browser for username U ends `APPROVED` and this
-  browser receives the session. **Known** at create means: the cookie is present, its hash has a row
-  for exactly U (after the application's own username normalization), `lastUsedAt` is less than 30
-  days old, and `createdAt` is less than 90 days old. Otherwise `knownBrowser = false`.
-- **The 90 days are absolute:** counted from the row's `createdAt` (the first `APPROVED`), and a later
-  approval never extends them. A later `Set-Cookie` keeps the same value and row; it does not create a
-  new one.
-- **`lastUsedAt` advances only when an attempt from that browser for U ends `APPROVED`,** never when
-  the cookie is merely presented at create (opening the login page refreshes nothing).
-- **Fail-open for the signal:** any error reading the cookie or the store sends `false` and the
-  sign-in continues on the explicit path.
-- If the application runs without HTTPS (`cookieSecure = false` in local development), no cookie is
-  set and `knownBrowser` is always `false`. There is never a non-`Secure` known-browser cookie.
-- The SDK exposes: `readKnownBrowser(req, username, store)`, `rememberBrowser(res, username, store)`,
-  `forgetBrowser(req, res, store)` and `forgetAllBrowsers(username, store)`. The store is an interface
-  the application implements; demo-login implements it on its SQLite.
+- Read the account's Ezkey identity and generation together. Match that generation with
+  the one captured by `beginBrowserLogin` before asking Ezkey to create the attempt.
+  A browser association lookup error permits only explicit sign-in without new trust.
+  Missing account generation blocks the login. Without secure cookies the browser stays unknown.
+- Bind each attempt to a separate flow nonce even without a known-browser cookie. Check it on
+  wait and cancel. `ACCEPTED` alone says nothing about the final approval mode.
+- After approval, await `prepareBrowserLogin`. In one synchronous transaction serialized with
+  revocation, consume the pending login, recheck account, binding and generation, run the
+  prepared check and create the session. Require the original sign-in window to still
+  be open at consumption. Send cookies only after commit. Roll back on error. See the
+  [slice 3 review](../hygiene/critical-review/2026-12-18-pr1906-qr-sign-in.md).
+- Both at start and finish require less than 30 days since last use and less than 90 since
+  creation. Known starts can touch only the same live association. If it disappeared or
+  expired, require a new sign-in. Only a fresh explicit path can begin a new period.
+  Merely presenting a cookie advances neither clock.
+- `forgetAllBrowsers` removes the account's associations and rotates its generation even
+  when empty. Demo Login closes its other sessions in the same transaction and preserves
+  other accounts on a shared browser. See the [SDK example](../../../ezkey-sdk/javascript/README.md#sign-in-by-qr-and-the-known-browser-signal).
 
 ## Claims
 
-- **Allowed (L5):** "The QR makes signing in faster. It adds no phishing exposure compared with
-  typing the code." The same place names R5: a browser that already won one session by real-time
-  phishing can later be signed in by a scan alone.
-- **Allowed:** "On the scan path, the QR selects the exact attempt shown on the screen."
-- **Never:** phishing-resistant, like a passkey, screen-bound, origin-bound, push-free sign-in that
-  stops relays.
+- **L5, revised in #1906.** A scan saves typing and selects an exact live attempt. A relay can
+  still present someone else's sign-in. A recognized browser may need only a scan when both
+  parties have opted in and the phone requires no confirmation.
+- Do not claim equal phishing exposure, phishing resistance, passkey equivalence, proximity,
+  origin binding or proof of human intent. The audit records the signed response mode.
 
 ## Owner decisions (2026-12-17)
 
 ### R5 accepted: a browser that wins one session by R1 becomes "known" (D1, option A)
 
 Scoping found this residual beyond R1 to R4 (a stop condition). Marc accepted it as **R5**, named
-and bounded, on 2026-12-17. It lands in `docs/SECURITY_POSTURE.md` with R1 to R4 (slice 4).
+and bounded on 2026-12-17. See [security posture](../../../docs/SECURITY_POSTURE.md).
 
 **What happens.** In QRLjacking on the explicit path (R1), the victim approves and the attacker's
 browser receives the session. The cookie rule then marks that browser as known for the victim's
-username. From then on, an attempt the attacker creates from that browser is eligible, and a later
-lure needs only a scan, with no card: a QR sent by email or shown on a page ("scan to confirm your
-account") signs the attacker in at the scan.
+username. A later lure may then bypass the card if the other eligibility and consent
+conditions still hold. Device confirmation may still be required.
 
-**Why it touches the L5 claim.** Against a person who already believes they are signing in, the
-card stops nothing, so the exposure is the same as with the typed code. Against an unsolicited lure,
-the card is the moment where a careful person can refuse. After one R1 success, that moment is gone
-for that browser and that username. The claim therefore holds as stated for a browser that never won
-a session by R1, and names R5 for the rest (§ Claims).
+**Why L5 changed.** A review card gives the person a chance to refuse. That opportunity
+disappears for an eligible automatic scan. The earlier comparison with manual entry could
+not justify a general claim about exposure. Explain the difference wherever consent is given.
 
 **What already limits it** (by construction, no extra work):
 - it needs one `APPROVED` sign-in on the attacker's browser first. Remotely, that is a successful
@@ -304,8 +303,8 @@ a session by R1, and names R5 for the rest (§ Claims).
 | Bound | What it does | What it does not do |
 |-------|--------------|---------------------|
 | **Idle limit and absolute cap:** known status ends 30 days after the last `APPROVED` sign-in from that browser, and 90 days after the first, whatever happens in between | A browser won once and left unused loses its status; even an active attacker loses it at 90 days and has to win a new explicit approval | An attacker whose lures keep succeeding keeps the status until the 90-day cap. Presenting the cookie without an approval refreshes nothing |
-| **Result screen on the phone** after each automatic sign-in: "Signed in to Family Dashboard automatically", with a "Turn off automatic sign-in" button | Every automatic sign-in is visible at once, on the device the person holds; one tap brings back the card on that enrollment | It is after the fact: the session already exists. It relies on the person noticing a sign-in they did not start. Turning it back on re-arms every browser still inside its window, the attacker's included, unless the browsers were forgotten first |
-| **`forgetAllBrowsers(username)`** in the TypeScript SDK, wired in demo-login as "Forget all browsers" on the home page | The integration (or the person, through it) revokes every known browser for that username, the attacker's included | It depends on the integrating application exposing it; Ezkey cannot revoke an integration's cookie itself (R2's trust boundary). "Forget this browser" alone would not remove the attacker's row |
+| **Result screen** after automatic approval or an uncertain response, with a turn-off control | Restores the card for this enrollment once saved | The phone cannot attest session issuance or revoke an existing session. Re-enabling can reactivate still-live associations |
+| **Forget all browsers** in the service | Rotate the generation, remove this user's associations and close other sessions together. Old waits cannot restore trust | The application must implement this. Forgetting the current browser alone misses a remote one |
 
 **Options set aside, kept visible:**
 - **B. Network co-location now** (browser IP at create compared with the phone's IP at pull, as a
@@ -334,9 +333,9 @@ can come later. Agent recommendation, kept unless Marc says otherwise (2026-12-1
 
 | Decision | Taken here | Rule |
 |----------|------------|------|
-| QR content and encoding | `EZKA1|integrationId|code|selector|authUrl`, plain text, 128-bit selector | §15, ADR-0021 |
+| QR content and encoding | `EZKA2`, temporary hint, code, independent 128-bit selector and Auth base URL | ADR-0021, #1906 |
 | Code inside the QR | Yes: respond and the card echo stay unchanged, codes still travel screen to phone only | ADR-0021 §4 |
-| How the app finds the enrollment | Match `integrationId` and the normalized `authUrl` among local enrollments; never call a host the phone was not enrolled with; several matches are pulled in turn until a `200` | §12, idea L1 |
+| How the app finds the enrollment | A unique local device-key match at the enrolled installation, scoped on Detail. Zero or one pull | §12, L1, F4 revised |
 | QR lifetime | The attempt TTL; a second scan answers `204` | §14 |
 | Format chosen by the request | Scanned pull gets the four-segment pending string; typed pull unchanged | Additive contract, released apps keep working |
 | QR rendering | Server-side SVG in the create response (ZXing is already a dependency) | No new dependency (stop condition) |
@@ -344,7 +343,7 @@ can come later. Agent recommendation, kept unless Marc says otherwise (2026-12-1
 | Approval mode recorded | Signed auto form at respond, stored and audited | Honest audit, §17 (fail-closed if not offered) |
 | Cookie | `__Host-` prefix, `SameSite=Strict`, 90-day max, 30-day idle, set only after `APPROVED` for that browser and username | Idea § Delegated decisions, §12 |
 | Mobile entry | A "Scan to sign in" action on the home screen, and "Scan the QR instead" on the Enter code step | 3-second rule |
-| Mobile opt-in | Per enrollment, off by default, hidden on system-integration enrollments, turning it on asks for local authentication | L3, L4, the existing rule for lowering the security preference |
+| Mobile opt-in | Off per enrollment, hidden for administrators. Authenticate to enable. Explicit separate warning only on confirmed absence of a screen lock with no requirement. Disable immediately | L3, L4 |
 | Protected approval with auto-accept | Auto-accept removes the Approve tap, never the protected prompt; cancelling the prompt falls back to the card | R3, #834 Q11 |
 | Never auto-deny | A scan never denies anything by itself | §18 |
 | Global switch for the instance | Not in this slice; the integration toggle is the kill switch | §14 |
@@ -365,10 +364,11 @@ can come later. Agent recommendation, kept unless Marc says otherwise (2026-12-1
   WebCrypto browser keys.
 - The Java and Python SDKs (they create attempts; they can pass `knownBrowser` later), PAM, Jenkins.
 
-## Slices (one PR each, Sonnet-sized)
+## Slices
 
-Slice 1 lands first and freezes the wire. Slices 2, 3 and 4 then run in parallel: they touch
-different components and change no contract.
+Slices 1 and 2 established the initial protocol and reference app. Slice 3 reopens the QR
+envelope and known-browser lifecycle together in #1906. Keep their readers, examples,
+tests and risk wording consistent in that PR. Slice 4 owns the Admin UI workflow.
 
 ### Slice 1 — contract and core (cloud)
 
@@ -394,19 +394,21 @@ different components and change no contract.
   `APPROVED`, "Forget all browsers" on the home page (the R5 bound; a "forget this browser" control is
   optional and does not replace it), EN and FR copy, e2e matrix and screenshots.
 
-### Slice 3 — mobile (Mac for the device walk)
+### Slice 3 — mobile, local selection and revocation
 
-- Scan dispatch (`EZKA1` → sign-in; enrollment JSON keeps its path), enrollment matching, scanned
+- `EZKA2` issuer and readers, single local selection, enrollment JSON dispatch, scanned
   pull, four-segment verification, card, auto path, result screen, per-enrollment toggle.
 - `MOBILE_APP_STATE_MACHINE.md` (a `ScanSignIn` entry and the auto branch), `MOBILE_FUNCTIONAL_FLOWS.md`,
   i18n EN and FR, unit tests, Maestro flow on Android.
-
+- R5 transaction, rollback and timing tests in the SDK and Demo Login. Record Android camera
+  evidence separately from Maestro, iOS simulator and physical iPhone. Track the button's
+  visual hierarchy separately in [#1910](https://github.com/mgagp/ezkey/issues/1910).
 ### Slice 4 — Admin UI and closing docs (cloud)
 
 - Integration detail: "Automatic sign-in from known browsers" toggle (Tenant Admin copy, off by
   default, absent on the system integration); attempt list and detail: "Approved automatically".
 - Playwright walk EN and FR.
-- `SECURITY_POSTURE.md`: R1 to R4 word for word, plus R5 with its bounds and their limits; the L5 claim; the idea to `done`.
+- Check the Admin help against L5 and the published security posture, then close the idea after the walk.
 
 ## First executable slice
 
@@ -418,15 +420,15 @@ the auto form is refused.
 
 ## Rollback or fallback posture
 
-- Additive wire: reverting a slice leaves the typed path untouched.
-- Operational kill switch: the integration toggle off; the server signs `false` from the next pull.
-- Failure posture (§17): eligibility and the auto respond check are fail-closed (explicit path or
-  `INVALID`); the known-browser signal is fail-open (its absence never blocks a sign-in).
+- Manual entry remains available across versions. Never silently retry a scan as a typed pull.
+- Turning the integration toggle off prevents new offers and rejects outstanding auto responses.
+- A valid `false` shows the card. Invalid signatures stop. Lost browser trust at completion
+  blocks the application session even when Ezkey approved the attempt.
 
 ## Critical flows
 
-- **Nominal fluid:** a known browser, toggle on, the person's opt-in on: click "Sign in", scan,
-  signed in; the phone shows the result screen.
+- **Nominal fluid:** known browser, both switches on. Scan, confirm if required and see the
+  signed approval on the phone. The browser must independently finish session issuance.
 - **Nominal explicit:** a new browser: scan, card "Sign in to Family Dashboard, code 42", Approve.
 - **QRLjacking:** the attacker's browser has no cookie: the victim's scan lands on the card (R1).
 - **R5:** the attacker's browser won one session by R1 and is now known: a later lure needs only a
@@ -435,8 +437,8 @@ the auto form is refused.
 - **Admin:** a scan of an admin sign-in attempt is never eligible (no QR is shown there in this
   slice; a forged payload still gets `false`).
 - **Typed code on a QR screen:** unchanged path, never eligible.
-- **Unknown QR:** a payload with an `authUrl` or `integrationId` the phone has no enrollment for: "No
-  enrollment on this phone for this sign-in", and no network call.
+- **Unknown or ambiguous QR:** wrong installation, missing or duplicate hint, wrong account
+  on Detail, admin-only keys or multiple symbols in frame. Zero pulls and zero activity writes.
 - **Released app:** typed pull against the new server; same strings, same responses.
 
 ## Evidence plan
@@ -453,13 +455,14 @@ PostgreSQL (Testcontainers) unless stated.
    The explicit signature sent with `authAttemptAutoAccepted: true` fails and is never recorded as
    automatic; no endpoint falls back to the other string.
 4. **Compatibility:** a typed pull returns today's three-segment string and no new JSON key
-   (byte-for-byte fixture). On the phone, a malformed `EZKA1` payload is rejected, never pulled.
+   (byte-for-byte fixture). Reject old `EZKA1` or malformed `EZKA2` without pulling.
 5. **Logging:** log-capture proof that the selector, the QR payload and the SVG are never logged
    (core, Integration API); demo-login never logs the cookie value.
 6. **Integration side (slice 2):** cookie attributes, binding to the exact username, set only after
    `APPROVED`, absent when `cookieSecure = false`, `knownBrowser = false` from a browser without the
    cookie (the QRLjacking guard). The 90-day cap holds after later approvals; presenting the cookie
-   without an approval does not move `lastUsedAt`.
+   without an approval does not move `lastUsedAt`. Test 30/90-day boundaries, revocation
+   during a wait, cancellation, two users on one browser, concurrent completions and rollback.
 7. **Live:** clean-start stack: `bruno/` flows; demo-login e2e (QR shown with the code, explicit and
    fluid); Admin UI walk EN and FR; Maestro scan flow on Android; grep of every container's output
    for the selector.

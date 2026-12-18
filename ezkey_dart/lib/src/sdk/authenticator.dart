@@ -353,7 +353,7 @@ class EzkeyAuthenticator {
   }
 
   /// Claims the live pending auth attempt that a scanned QR designates (#1892): [code] and
-  /// [selector] come from the `EZKA1` payload. Returns `null` (HTTP 204) when none matches,
+  /// [selector] come from the `EZKA2` payload. Returns `null` (HTTP 204) when none matches,
   /// including a QR that was already scanned.
   ///
   /// The device signs `token|code|selector` and verifies the four-segment answer

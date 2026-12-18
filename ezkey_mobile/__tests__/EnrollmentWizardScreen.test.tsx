@@ -102,7 +102,7 @@ describe('EnrollmentWizardScreen accessibility', () => {
 describe('EnrollmentWizardScreen challenge stage server (#1185)', () => {
   const draft = {
     id: 'local-1',
-    integrationId: '7',
+    serverEnrollmentId: '7', installationId: 'https://auth.acme.example',
     integrationName: 'Acme portal',
     enrollmentProofToken: 'token-abc',
     integrationPublicKey: 'pubkey',
@@ -202,7 +202,7 @@ describe('EnrollmentWizardScreen paste the enrollment code (#1185)', () => {
         hasDraft: true,
         draft: {
           id: 'local-1',
-          integrationId: '7',
+          serverEnrollmentId: '7', installationId: 'https://auth.acme.example',
           integrationName: 'Acme portal',
           enrollmentProofToken: 'token-abc',
           integrationPublicKey: 'pubkey',

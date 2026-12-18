@@ -12,6 +12,7 @@
 
 package org.ezkey.mobile.crypto
 
+import android.app.KeyguardManager
 import android.security.keystore.KeyInfo
 import android.util.Base64
 import android.util.Log
@@ -69,6 +70,15 @@ class EzkeyCryptoModuleInstrumentedTest {
   }
 
   @Test
+  fun hasNoDeviceCredential_requiresPositiveKeyguardEvidence() {
+    val appContext = InstrumentationRegistry.getInstrumentation().targetContext
+    val keyguard = appContext.getSystemService(KeyguardManager::class.java)
+    val promise = CapturingPromise()
+    module.hasNoDeviceCredential(promise)
+    assertEquals(keyguard?.isDeviceSecure == false, promise.requireResolved())
+  }
+
+  @Test
   fun generateGetPublicKeyAndSign_roundTrip() {
     val enrollmentId = newEnrollmentId()
     val generatePromise = CapturingPromise()
@@ -89,6 +99,12 @@ class EzkeyCryptoModuleInstrumentedTest {
     val publicKeyBytes = Base64.decode(publicKeyBase64, Base64.NO_WRAP)
     val publicKey =
         KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(publicKeyBytes))
+    // EZKA2 hashes the exact enrollment string. Re-reading it must retain padding and no wraps.
+    assertEquals(91, publicKey.encoded.size)
+    assertEquals(Base64.encodeToString(publicKey.encoded, Base64.NO_WRAP), publicKeyBase64)
+    val secondRead = CapturingPromise()
+    module.getPublicKey(enrollmentId, secondRead)
+    assertEquals(publicKeyBase64, secondRead.requireResolved())
     val verifier = Signature.getInstance("SHA256withECDSA")
     verifier.initVerify(publicKey)
     verifier.update(payload.toByteArray(StandardCharsets.UTF_8))
