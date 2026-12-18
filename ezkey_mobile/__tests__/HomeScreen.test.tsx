@@ -10,7 +10,7 @@
 
 import React from 'react';
 import {cryptoService} from '../app/services/crypto';
-import {Text} from 'react-native';
+import {Alert, Text} from 'react-native';
 import renderer from 'react-test-renderer';
 import {useNavigation} from '@react-navigation/native';
 import {HomeScreen} from '../app/screens/Home';
@@ -318,6 +318,20 @@ describe('HomeScreen', () => {
       const admin = {...healthyEnrollment, isSystemIntegration: true};
       const tree = await setupScanner(admin);
       expect(tree.root.findAll(node => node.props.testID === 'ezkey.e2e.home.scanToSignIn')).toHaveLength(0);
+    });
+
+    it('shows the mode cue outside the button and explains risk without opening the camera (#1910)', async () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      const tree = await setupScanner();
+      const cue = tree.root.find(node => node.props.testID === 'ezkey.e2e.home.scanMode');
+      expect(JSON.stringify(cue.props.children)).toContain('review the request');
+      const button = tree.root.find(node => node.props.testID === 'ezkey.e2e.home.scanToSignIn');
+      expect(button.props.accessibilityLabel).toContain('review the request');
+      const info = tree.root.find(node => node.props.testID === 'ezkey.e2e.home.scanToSignInInfo');
+      await renderer.act(async () => { info.props.onPress(); });
+      expect(alert).toHaveBeenCalledWith('Before you scan', expect.stringContaining('approves right away'), expect.any(Array));
+      expect(tree.root.findByType(EnrollmentScannerModal).props.visible).toBe(false);
+      alert.mockRestore();
     });
 
     it('rejects multiple codes, stale callbacks and duplicate frames', async () => {

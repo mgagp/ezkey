@@ -17,6 +17,7 @@ import {
   Button,
   Keyboard,
   Platform,
+  Pressable,
   ScrollView,
   Switch,
   Text,
@@ -81,6 +82,7 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
   // Code entry before the pull (#1651): the code the person reads on the initiating screen selects
   // the attempt. Kept in component state only, then in navigation params; never stored.
   const [isEnteringCode, setIsEnteringCode] = useState(false);
+  const [autoSignInDetailsOpen, setAutoSignInDetailsOpen] = useState(false);
   const [codeInput, setCodeInput] = useState('');
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const layout = useRef({
@@ -631,29 +633,39 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
             accessibilityHint={t('enrollmentDetail.enterCodeHint')}
           />
           <Text style={styles.codeHint}>{t('enrollmentDetail.enterCodeHint')}</Text>
-          {isScanCandidate(enrollment) ? <TouchableOpacity
-            testID="ezkey.e2e.enrollmentDetail.scanInstead"
-            onPress={() => {
-              setInlineFeedback(undefined);
-              scanSignIn.openScanner();
-            }}
-            disabled={isCheckingPending || scanSignIn.isWorking || autoSignInBusy}
-            accessibilityRole="button"
-            accessibilityState={{
-              disabled: isCheckingPending || scanSignIn.isWorking || autoSignInBusy,
-              busy: scanSignIn.isWorking,
-            }}>
-            <Text style={styles.codeCancel}>
-              {scanSignIn.isWorking ? t('scanSignIn.working') : t('enrollmentDetail.scanInstead')}
-              {'\n'}{scanSignIn.mode}
-            </Text>
-          </TouchableOpacity> : null}
+          {isScanCandidate(enrollment) ? (
+            <>
+              <TouchableOpacity
+                testID="ezkey.e2e.enrollmentDetail.scanInstead"
+                style={[
+                  styles.outlineButton,
+                  isCheckingPending || scanSignIn.isWorking || autoSignInBusy ? styles.disabledButton : undefined,
+                ]}
+                onPress={() => {
+                  setInlineFeedback(undefined);
+                  scanSignIn.openScanner();
+                }}
+                disabled={isCheckingPending || scanSignIn.isWorking || autoSignInBusy}
+                accessibilityRole="button"
+                accessibilityHint={scanSignIn.mode}
+                accessibilityState={{
+                  disabled: isCheckingPending || scanSignIn.isWorking || autoSignInBusy,
+                  busy: scanSignIn.isWorking,
+                }}>
+                <Text style={styles.outlineLabel}>
+                  {scanSignIn.isWorking ? t('scanSignIn.working') : t('enrollmentDetail.scanInstead')}
+                </Text>
+              </TouchableOpacity>
+              <Text style={styles.codeHint}>{scanSignIn.mode}</Text>
+            </>
+          ) : null}
           <TouchableOpacity
             testID="ezkey.e2e.enrollmentDetail.codeCancel"
+            style={[styles.cancelButton, isCheckingPending || scanSignIn.isWorking ? styles.disabledButton : undefined]}
             onPress={handleCancelCodeEntry}
             disabled={isCheckingPending || scanSignIn.isWorking}
             accessibilityRole="button">
-            <Text style={styles.codeCancel}>{t('enrollmentDetail.enterCodeCancel')}</Text>
+            <Text style={styles.cancelLabel}>{t('enrollmentDetail.enterCodeCancel')}</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -699,7 +711,21 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
               accessibilityHint={autoSignInExplanation}
             />
           </View>
-          <Text style={styles.autoSignInBody}>{autoSignInExplanation}</Text>
+          <Pressable
+            testID="ezkey.e2e.enrollmentDetail.autoSignInDetailsToggle"
+            onPress={() => setAutoSignInDetailsOpen(open => !open)}
+            accessibilityRole="button"
+            accessibilityState={{expanded: autoSignInDetailsOpen}}
+            style={styles.autoSignInDetailsToggle}>
+            <Text style={styles.autoSignInDetailsLabel}>
+              {autoSignInDetailsOpen ? t('enrollmentDetail.autoSignInHideDetails') : t('enrollmentDetail.autoSignInShowDetails')}
+            </Text>
+          </Pressable>
+          {autoSignInDetailsOpen ? (
+            <Text testID="ezkey.e2e.enrollmentDetail.autoSignInDetails" style={styles.autoSignInBody}>
+              {autoSignInExplanation}
+            </Text>
+          ) : null}
           {autoSignInError ? (
             <Text style={styles.autoSignInError}>{autoSignInError}</Text>
           ) : null}
@@ -747,6 +773,16 @@ const useStyles = createThemedStyles(colors => ({
     fontSize: 15,
     fontWeight: '600',
     color: colors.textPrimary,
+  },
+  autoSignInDetailsToggle: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  autoSignInDetailsLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.primaryLight,
   },
   autoSignInBody: {
     fontSize: 13,
@@ -886,11 +922,36 @@ const useStyles = createThemedStyles(colors => ({
     color: colors.textMuted,
     lineHeight: 18,
   },
-  codeCancel: {
-    fontSize: 15,
-    color: colors.textAccent,
+  // Secondary action: outlined, same shape as the primary button (Material outlined / HIG bordered).
+  outlineButton: {
+    minHeight: 48,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  outlineLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.primaryLight,
     textAlign: 'center',
-    paddingVertical: 8,
+  },
+  // Dismissive action: quieter neutral outline, still a button with a 48 dp target.
+  cancelButton: {
+    minHeight: 48,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.borderMuted,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelLabel: {
+    fontSize: 16,
+    color: colors.textSecondary,
+    textAlign: 'center',
   },
   primaryLabel: {
     fontSize: 17,

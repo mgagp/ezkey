@@ -494,6 +494,17 @@ describe('EnrollmentDetailScreen', () => {
 
     afterEach(() => jest.restoreAllMocks());
 
+    it('keeps the automatic sign-in details folded until asked (#1910)', async () => {
+      const {navigation, route} = renderDetail();
+      const tree = await renderScreen(navigation, route);
+      const ids = () => tree.root.findAll(n => n.props.testID === 'ezkey.e2e.enrollmentDetail.autoSignInDetails');
+      expect(ids()).toHaveLength(0);
+      await renderer.act(async () => {
+        byIdIn(tree)('ezkey.e2e.enrollmentDetail.autoSignInDetailsToggle').props.onPress();
+      });
+      expect(ids().length).toBeGreaterThan(0);
+    });
+
     it('turning automatic sign-in on asks for local authentication first', async () => {
       const {navigation, route} = renderDetail();
       const tree = await renderScreen(navigation, route);
