@@ -81,6 +81,7 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
   // Code entry before the pull (#1651): the code the person reads on the initiating screen selects
   // the attempt. Kept in component state only, then in navigation params; never stored.
   const [isEnteringCode, setIsEnteringCode] = useState(false);
+  const [autoSignInDetailsOpen, setAutoSignInDetailsOpen] = useState(false);
   const [codeInput, setCodeInput] = useState('');
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const layout = useRef({
@@ -699,7 +700,22 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
               accessibilityHint={autoSignInExplanation}
             />
           </View>
-          <Text style={styles.autoSignInBody}>{autoSignInExplanation}</Text>
+          <TouchableOpacity
+            testID="ezkey.e2e.enrollmentDetail.autoSignInDetailsToggle"
+            onPress={() => setAutoSignInDetailsOpen(open => !open)}
+            accessibilityRole="button"
+            accessibilityState={{expanded: autoSignInDetailsOpen}}>
+            <Text style={styles.autoSignInDetailsLink}>
+              {autoSignInDetailsOpen
+                ? t('enrollmentDetail.autoSignInHideDetails')
+                : t('enrollmentDetail.autoSignInShowDetails')}
+            </Text>
+          </TouchableOpacity>
+          {autoSignInDetailsOpen ? (
+            <Text style={styles.autoSignInBody} testID="ezkey.e2e.enrollmentDetail.autoSignInDetails">
+              {autoSignInExplanation}
+            </Text>
+          ) : null}
           {autoSignInError ? (
             <Text style={styles.autoSignInError}>{autoSignInError}</Text>
           ) : null}
@@ -747,6 +763,11 @@ const useStyles = createThemedStyles(colors => ({
     fontSize: 15,
     fontWeight: '600',
     color: colors.textPrimary,
+  },
+  autoSignInDetailsLink: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.primaryLight,
   },
   autoSignInBody: {
     fontSize: 13,

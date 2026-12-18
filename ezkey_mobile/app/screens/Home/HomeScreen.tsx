@@ -336,9 +336,9 @@ export const HomeScreen: React.FC = () => {
                   accessibilityState={{disabled: scanSignIn.isWorking, busy: scanSignIn.isWorking}}
                   accessibilityHint={t('home.scanToSignInHint')}>
                   {scanSignIn.isWorking ? (
-                    <ActivityIndicator color={colors.textOnScanAction} />
+                    <ActivityIndicator color={colors.textOnPrimary} />
                   ) : (
-                    <KeyGlyph color={colors.textOnScanAction} />
+                    <KeyGlyph color={colors.textOnPrimary} />
                   )}
                   <Text style={styles.scanButtonLabel}>
                     {scanSignIn.isWorking ? t('scanSignIn.working') : t('home.scanToSignIn')}
@@ -947,7 +947,7 @@ const useStyles = createThemedStyles(colors => ({
     justifyContent: 'center',
     gap: spacing.sm,
     minHeight: 56,
-    backgroundColor: colors.scanAction,
+    backgroundColor: colors.primary,
     borderRadius: 14,
     paddingVertical: 12,
     paddingHorizontal: spacing.lg,
@@ -958,7 +958,7 @@ const useStyles = createThemedStyles(colors => ({
     shadowOffset: {width: 0, height: 2},
   },
   scanButtonPressed: {
-    backgroundColor: colors.scanActionPressed,
+    opacity: 0.85,
     elevation: 0,
   },
   scanButtonBusy: {
@@ -969,7 +969,7 @@ const useStyles = createThemedStyles(colors => ({
     textAlign: 'center',
     fontSize: 17,
     fontWeight: '700',
-    color: colors.textOnScanAction,
+    color: colors.textOnPrimary,
   },
   scanInfoButton: {
     width: 56,
@@ -978,17 +978,17 @@ const useStyles = createThemedStyles(colors => ({
     justifyContent: 'center',
     borderRadius: 14,
     borderWidth: 2,
-    borderColor: colors.caution,
-    backgroundColor: colors.cautionBg,
+    borderColor: colors.primaryLight,
+    backgroundColor: colors.primaryTint,
   },
   scanInfoButtonPressed: {
-    backgroundColor: colors.cautionBgStrong,
+    opacity: 0.7,
   },
   scanInfoGlyph: {
     fontSize: 22,
     fontWeight: '700',
     fontStyle: 'italic',
-    color: colors.caution,
+    color: colors.primaryLight,
   },
   scanModeCue: {
     marginTop: spacing.sm,

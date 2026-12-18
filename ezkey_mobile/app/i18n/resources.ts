@@ -460,6 +460,8 @@ export const resources = {
         autoSignInTitle: 'Automatic sign-in from known browsers',
         autoSignInBody:
           'Skip the Approve button when the site allows it and recognizes this account’s browser, even on a borrowed computer.',
+        autoSignInShowDetails: 'Show details',
+        autoSignInHideDetails: 'Hide details',
         autoSignInReenable: 'Turning this back on also applies to browsers the site still recognizes.',
         autoSignInChangeCancelled: 'Confirmation was canceled. Automatic sign-in stays off.',
         autoSignInChangeUnavailable: 'Confirmation is not available on this phone right now.',
@@ -936,6 +938,8 @@ export const resources = {
         autoSignInTitle: 'Connexion automatique depuis les navigateurs connus',
         autoSignInBody:
           'Omettez le bouton Approuver si le site le permet et reconnaît le navigateur pour ce compte, même sur un ordinateur emprunté.',
+        autoSignInShowDetails: 'Afficher les détails',
+        autoSignInHideDetails: 'Masquer les détails',
         autoSignInReenable: 'Si vous réactivez cette option, elle s’appliquera aux navigateurs que le site reconnaît encore.',
         autoSignInChangeCancelled: 'La confirmation a été annulée. La connexion automatique reste désactivée.',
         autoSignInChangeUnavailable: 'La confirmation n’est pas disponible sur ce téléphone pour le moment.',
