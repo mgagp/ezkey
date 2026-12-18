@@ -164,7 +164,14 @@ public class EnrollmentRevocationService {
             .findById(enrollmentId)
             .orElseThrow(() -> new ResourceNotFoundException("Enrollment", enrollmentId));
 
-    assertNotSelfRevocation(principal, enrollment);
+    checkSelfRevocationAndAuditRefusal(
+        principal,
+        enrollment,
+        reason,
+        context,
+        tenantId,
+        EventType.ENROLLMENT_REVOKED,
+        AdminAuditConstants.ENROLLMENT_REVOCATION_FAILED);
 
     if (EnrollmentStatus.REVOKED.equals(enrollment.getStatus())) {
       logger.debug("Enrollment {} is already revoked — no-op", enrollmentId);
@@ -239,7 +246,14 @@ public class EnrollmentRevocationService {
             .findById(enrollmentId)
             .orElseThrow(() -> new ResourceNotFoundException("Enrollment", enrollmentId));
 
-    assertNotSelfRevocation(principal, enrollment);
+    checkSelfRevocationAndAuditRefusal(
+        principal,
+        enrollment,
+        reason,
+        context,
+        tenantId,
+        EventType.ENROLLMENT_DEACTIVATED,
+        AdminAuditConstants.ENROLLMENT_DEACTIVATION_FAILED);
 
     if (EnrollmentStatus.REVOKED.equals(enrollment.getStatus())) {
       throw new IllegalStateException(
@@ -618,6 +632,31 @@ public class EnrollmentRevocationService {
         reactivatedCount,
         principal.adminId());
     return new BulkEnrollmentOperationResult(reactivatedCount, 0, reactivatedCount == 0);
+  }
+
+  private void checkSelfRevocationAndAuditRefusal(
+      AdminPrincipal principal,
+      Enrollment enrollment,
+      String reason,
+      ClientContext context,
+      Integer tenantId,
+      EventType type,
+      String failureAction) {
+    try {
+      assertNotSelfRevocation(principal, enrollment);
+    } catch (SelfRevocationNotAllowedException refusal) {
+      // The independent audit transaction survives the rollback caused by the 403 (#1907).
+      auditLogService.log(
+          AuditHelper.createAdminAudit(context, type, failureAction, tenantId)
+              .eventStatus(EventStatus.FAILURE)
+              .adminId(principal.adminId())
+              .enrollmentId(enrollment.getEnrollmentId())
+              .integrationId(enrollment.getIntegrationId())
+              .reason(reason)
+              .errorMessage(refusal.getMessage())
+              .build());
+      throw refusal;
+    }
   }
 
   /**
