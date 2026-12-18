@@ -199,7 +199,7 @@ automatic approval. The current contract provides no proof of biometric authenti
 - **Repeat lure (R5).** A successful phish or an approved login on a borrowed computer can
   leave the browser known. A subsequent scan may approve immediately. The reference app
   enforces 30 days idle, 90 days absolute, and account-wide revocation that invalidates
-  pending logins and ends other sessions. The phone offers immediate opt-out for future
+  pending logins (the reference app also ends other sessions; another application must do so itself). The phone offers immediate opt-out for future
   scans. Re-enabling can reactivate live associations until the service forgets them.
   The bounds belong to the integrating application, not to Ezkey: the server cannot see a
   browser association and cannot check them. Marc accepted R5 with these three bounds on

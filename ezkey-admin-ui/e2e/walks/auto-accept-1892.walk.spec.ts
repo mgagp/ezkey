@@ -21,6 +21,7 @@ const integrations: Record<number, Record<string, unknown>> = {
   1: { ...base, id: 1, autoAcceptEnabled: false },
   2: { ...base, id: 2, code: 'ezkey-admin', name: 'Ezkey Admin MFA', isSystemIntegration: true, autoAcceptEnabled: false },
   3: { ...base, id: 3, code: 'archive', name: 'Archive', lifecycleStatus: 'RETIRED', autoAcceptEnabled: false },
+  4: { ...base, id: 4, code: 'old-app', name: 'Old app', lifecycleStatus: 'RETIRED', autoAcceptEnabled: true },
 };
 
 function attempt(id: number, status: string, autoAccepted: boolean) {
@@ -64,7 +65,7 @@ const copy = {
     cancel: 'Annuler',
     warning: /ne prétend pas qu'il résiste à l'hameçonnage/,
     bounds: /30 jours sans utilisation et 90 jours depuis la première approbation/,
-    auto: 'Approuvée automatiquement',
+    auto: 'Approuvé automatiquement',
     explicit: 'Accepté',
   },
 } satisfies Record<WalkLocale, Record<string, string | RegExp>>;
@@ -138,6 +139,14 @@ for (const locale of ['en', 'fr'] as const) {
         await expect(page.getByTestId('app-main').getByText(id === 2 ? 'ezkey-admin' : 'archive').first()).toBeVisible();
         await expect(page.getByTestId('auto-accept-card')).toHaveCount(0);
       }
+    });
+
+    await test.step('#5b a retired integration whose flag is still on keeps the card, with Turn off only', async () => {
+      await page.goto('/integrations/4');
+      const card = page.getByTestId('auto-accept-card');
+      await expect(card).toBeVisible();
+      await expect(card.getByRole('button', { name: T.turnOff })).toBeVisible();
+      await expect(card.getByRole('button', { name: T.turnOn, exact: true })).toHaveCount(0);
     });
 
     await test.step('#6 attempt list and detail tell automatic from explicit approval', async () => {

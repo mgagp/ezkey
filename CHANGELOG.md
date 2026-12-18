@@ -30,7 +30,7 @@ release: [`RELEASING.md`](RELEASING.md).
   the readers (Demo Device, Dart SDK, Crypto API payload helper) and Ezkey Mobile must move
   together. `EZKA1` is rejected: an old app cannot read a new QR, and a new app rejects an old
   one. Typing the code still works everywhere. The typed pull is unchanged for released apps.
-- The development QR format changes to `EZKA2` for local single-account selection. No new
+- The QR carries a local single-account selection hint (`EZKA2`). No new
   bind field or re-enrollment is needed. The TypeScript SDK pairs `beginBrowserLogin` with
   `prepareBrowserLogin` for revocable browser trust. Demo Login resets pre-upgrade browser
   associations once.

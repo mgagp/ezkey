@@ -164,7 +164,8 @@ function DangerConfirmDialog({
 
 // ── Automatic sign-in from known browsers (#1892) ───────────────────────────
 
-function AutoAcceptCard({ integration }: { integration: IntegrationResponseDto }) {
+/** A retired integration keeps its flag: the card stays only to turn it off. */
+function AutoAcceptCard({ integration, retired }: { integration: IntegrationResponseDto; retired: boolean }) {
   const { t } = useTranslation('integrations');
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -209,7 +210,7 @@ function AutoAcceptCard({ integration }: { integration: IntegrationResponseDto }
                   <ScanLine className="size-3.5" />
                   {t('detail.autoAccept.turnOff')}
                 </Button>
-              ) : (
+              ) : retired ? null : (
                 <Button
                   variant="secondary"
                   size="sm"
@@ -521,8 +522,8 @@ export default function IntegrationDetailPage() {
           </div>
         )}
 
-        {integration && !isSystemIntegration && !isRetired && (
-          <AutoAcceptCard integration={integration} />
+        {integration && !isSystemIntegration && (!isRetired || integration.autoAcceptEnabled === true) && (
+          <AutoAcceptCard integration={integration} retired={isRetired} />
         )}
 
         {integration && !isRetired && integration.operational === false && (
