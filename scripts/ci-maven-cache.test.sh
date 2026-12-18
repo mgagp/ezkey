@@ -495,6 +495,22 @@ else
   failures=$((failures + 1))
 fi
 
+# D4 requires every record, including secondary artifacts in the same file.
+probe_restore() {
+  GITHUB_EVENT_NAME=pull_request MAVEN_REPO="$work/probe" MAVEN_CACHE_KEY="$1" \
+    MAVEN_CACHE_MATCHED="$1" MAVEN_CACHE_HIT=true bash "$SCRIPT" report-restore
+}
+mkdir -p "$work/probe/a"
+marker="$work/probe/a/_remote.repositories"
+printf "# comment\na.jar>central=\n" >"$marker"
+assert_contains "central provenance" "$(probe_restore maven-backend-Linux-v1-a)" "files=1 entries=1 conflicts=0"
+printf "a.pom>alias=\n" >>"$marker"
+if probe_restore maven-docker-Linux-v1-a >/dev/null 2>&1; then
+  echo "FAIL: mixed provenance" >&2
+  failures=$((failures + 1))
+fi
+probe_restore maven-jenkins-Linux-v1-a >/dev/null
+
 # Restore classification.
 restore_line() {
   MAVEN_CACHE_KEY="$1" MAVEN_CACHE_MATCHED="$2" MAVEN_CACHE_HIT="$3" MAVEN_CACHE_PROOF="$4" \

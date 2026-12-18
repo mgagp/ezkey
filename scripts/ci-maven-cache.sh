@@ -162,6 +162,39 @@ cmd_report_restore() {
   fi
   note "EVIDENCE kind=restore scope=${MAVEN_CACHE_SCOPE:-runner} requested=${requested} matched=${matched:-none} result=${result} cache_hit=${hit:-none} bytes=${bytes} proof=${proof}"
   echo "::notice title=Maven restore::${result} matched=${matched:-none} bytes=${bytes}"
+  # #1874 D4. Inspect the untouched restore before any Maven command.
+  if [[ "${GITHUB_EVENT_NAME:-}" == pull_request && "$result" == exact && "$hit" == true &&
+        "$matched" =~ ^maven-(backend|docker)- ]]; then
+    python3 - "$REPO_DIR" "$matched" <<'PY'
+import os
+import pathlib
+import re
+import sys
+
+def fail(error):
+    raise error
+
+files = entries = conflicts = 0
+for root, dirs, names in os.walk(sys.argv[1], onerror=fail):
+    if any((pathlib.Path(root) / d).is_symlink() for d in dirs):
+        sys.exit("Cannot verify symlinked repository directory")
+    if "_remote.repositories" not in names:
+        continue
+    path = pathlib.Path(root) / "_remote.repositories"
+    if path.is_symlink() or not path.is_file():
+        sys.exit("Invalid provenance file")
+    files += 1
+    records = [line for line in path.read_bytes().splitlines() if line and not line.startswith(b"#")]
+    entries += len(records)
+    for record in records or [b""]:
+        if not re.fullmatch(rb"[^>]+>central=", record):
+            conflicts += 1
+            print(f"Conflict {ascii(str(path))} {ascii(record)}")
+print(f"::notice title=Maven provenance::{sys.argv[2]} files={files} entries={entries} conflicts={conflicts}")
+if not files or conflicts:
+    sys.exit("D4 blocked. Do not enable the CI mirror.")
+PY
+  fi
 }
 
 # Tip of main, so a re-run of an old push or dispatch cannot save an old generation.

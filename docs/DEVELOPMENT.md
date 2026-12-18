@@ -532,6 +532,9 @@ silently and `./scripts/build.sh` stays green; CI runners have Docker, so `ci-ga
 them. Locally, start Docker before relying on a green build for a change those tests cover. This
 supersedes the "no Testcontainers" line of `I-2026-07-18` (kept as written).
 
+On exact pull request restores, CI checks every backend and Docker `_remote.repositories` record
+for Central before Maven starts. A conflict blocks the mirror migration (#1874 D4).
+
 **Runner Maven repository (#1829).** The `backend` job is the only writer. The key is
 `maven-backend-<os>-v1-<hash>`. The name is the runner repository; the final plan's
 `maven-host-` name covered this family and the Docker family while they were one change.
