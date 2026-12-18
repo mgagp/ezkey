@@ -290,31 +290,45 @@ public class IntegrationService {
    *
    * <p>Off is the kill switch: the Auth API reads the value at every scanned pull and again at the
    * automatic respond, so the next pull signs {@code eligible=false} and an attempt already scanned
-   * is refused at respond. The system integration is refused whatever the value: automatic sign-in
+   * is refused at respond. The respond re-check takes no lock on the integration row, so a response
+   * that passed the check just before the switch went off can still commit; "off" applies from the
+   * next pull or response. The system integration is refused whatever the value: automatic sign-in
    * is never offered for administrator MFA (L4).
+   *
+   * <p>The row is locked and the previous value is read under that lock, so two concurrent toggles
+   * report the values they really replaced (#1922).
    *
    * @param id the integration id
    * @param enabled the new value
-   * @return the saved integration
+   * @return the saved integration and the value it replaced
    * @throws ResourceNotFoundException when the integration does not exist
    * @throws SystemIntegrationAutoAcceptException for the system integration
    */
   @Transactional
-  public Integration setAutoAcceptEnabled(Integer id, boolean enabled) {
+  public AutoAcceptChange setAutoAcceptEnabled(Integer id, boolean enabled) {
     Integration integration =
         integrationRepository
-            .findById(id)
+            .findByIdForUpdate(id)
             .orElseThrow(() -> new ResourceNotFoundException("Integration", id));
     if (Boolean.TRUE.equals(integration.getIsSystemIntegration())) {
       throw new SystemIntegrationAutoAcceptException(
           "Automatic sign-in is never offered for the system integration (administrator MFA).");
     }
-    if (integration.isAutoAcceptEnabled() == enabled) {
-      return integration;
+    boolean previous = integration.isAutoAcceptEnabled();
+    if (previous == enabled) {
+      return new AutoAcceptChange(integration, previous);
     }
     integration.setAutoAcceptEnabled(enabled);
-    return integrationRepository.save(integration);
+    return new AutoAcceptChange(integrationRepository.save(integration), previous);
   }
+
+  /**
+   * Outcome of {@link #setAutoAcceptEnabled}.
+   *
+   * @param integration the saved integration
+   * @param previous the value read under the row lock, before the change
+   */
+  public record AutoAcceptChange(Integration integration, boolean previous) {}
 
   /** Retires an integration while preserving its historical footprint. */
   @Transactional
@@ -334,6 +348,8 @@ public class IntegrationService {
     }
 
     integration.setLifecycleStatus(IntegrationLifecycleStatus.RETIRED);
+    // A retired integration creates no attempt; do not leave the switch on (#1922).
+    integration.setAutoAcceptEnabled(false);
     return integrationRepository.save(integration);
   }
 

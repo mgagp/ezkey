@@ -84,7 +84,8 @@ class IntegrationControllerAutoAcceptTest {
     Integration before = integration(5, 42, false);
     Integration after = integration(5, 42, true);
     when(integrationService.getById(5)).thenReturn(Optional.of(before));
-    when(integrationService.setAutoAcceptEnabled(5, true)).thenReturn(after);
+    when(integrationService.setAutoAcceptEnabled(5, true))
+        .thenReturn(new IntegrationService.AutoAcceptChange(after, false));
 
     controller.setAutoAccept(
         5, new IntegrationAutoAcceptRequestDto(true), new MockHttpServletRequest());
@@ -105,7 +106,8 @@ class IntegrationControllerAutoAcceptTest {
     authenticateAs(tenantAdmin(42));
     Integration same = integration(5, 42, true);
     when(integrationService.getById(5)).thenReturn(Optional.of(same));
-    when(integrationService.setAutoAcceptEnabled(5, true)).thenReturn(same);
+    when(integrationService.setAutoAcceptEnabled(5, true))
+        .thenReturn(new IntegrationService.AutoAcceptChange(same, true));
 
     controller.setAutoAccept(
         5, new IntegrationAutoAcceptRequestDto(true), new MockHttpServletRequest());
@@ -145,7 +147,7 @@ class IntegrationControllerAutoAcceptTest {
   }
 
   @Test
-  @DisplayName("the system integration refuses, with no audit row")
+  @DisplayName("the system integration refuses, and the refused attempt is audited as a failure")
   void systemIntegration_refuses() {
     authenticateAs(globalAdmin());
     when(integrationService.getById(1)).thenReturn(Optional.of(integration(1, 1, false)));
@@ -158,7 +160,13 @@ class IntegrationControllerAutoAcceptTest {
             controller.setAutoAccept(
                 1, new IntegrationAutoAcceptRequestDto(true), new MockHttpServletRequest()));
 
-    verify(auditLogService, never()).log(any());
+    verify(auditLogService)
+        .log(
+            argThat((AuditLog log) ->
+                log.getEventType() == EventType.INTEGRATION_UPDATED
+                    && "integration_auto_accept_refused".equals(log.getEventAction())
+                    && log.getEventStatus() == EventStatus.FAILURE
+                    && log.getEventDetails().contains("\"auto_accept_enabled_requested\":true")));
   }
 
   private static Integration integration(int id, int tenantId, boolean enabled) {

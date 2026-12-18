@@ -48,6 +48,7 @@ import org.ezkey.integration.dto.IntegrationCreateResponseDto;
 import org.ezkey.integration.dto.IntegrationResponseDto;
 import org.ezkey.integration.exception.IntegrationCodeAlreadyExistsException;
 import org.ezkey.integration.exception.IntegrationCreateValidationException;
+import org.ezkey.integration.exception.SystemIntegrationAutoAcceptException;
 import org.ezkey.integration.exception.SystemIntegrationLifecycleException;
 import org.ezkey.integration.mapper.IntegrationControllerMapper;
 import org.ezkey.integration.service.IntegrationService;
@@ -647,11 +648,33 @@ public class IntegrationController {
       throw new ResourceNotFoundException("Integration", id);
     }
 
-    boolean previous = integration.isAutoAcceptEnabled();
-    Integration saved = service.setAutoAcceptEnabled(id, request.enabled());
+    Integer tenantId =
+        integration.getTenant() != null ? integration.getTenant().getTenantId() : null;
+    IntegrationService.AutoAcceptChange change;
+    try {
+      change = service.setAutoAcceptEnabled(id, request.enabled());
+    } catch (SystemIntegrationAutoAcceptException e) {
+      // An attempt to bend L4 (administrator MFA never auto-accepts) leaves a trace (#1922).
+      auditLogService.log(
+          AuditHelper.createAdminAudit(
+                  context,
+                  EventType.INTEGRATION_UPDATED,
+                  AdminAuditConstants.INTEGRATION_AUTO_ACCEPT_REFUSED,
+                  tenantId)
+              .eventStatus(EventStatus.FAILURE)
+              .adminId(currentAdmin.getAdminId())
+              .integrationId(id)
+              .eventDetails(
+                  AuditDetailsBuilder.builder()
+                      .custom("integration_id", id)
+                      .custom("auto_accept_enabled_requested", request.enabled())
+                      .toJson())
+              .build());
+      throw e;
+    }
+    Integration saved = change.integration();
 
-    if (previous != saved.isAutoAcceptEnabled()) {
-      Integer tenantId = saved.getTenant() != null ? saved.getTenant().getTenantId() : null;
+    if (change.previous() != saved.isAutoAcceptEnabled()) {
       auditLogService.log(
           AuditHelper.createAdminAudit(
                   context,
@@ -664,7 +687,7 @@ public class IntegrationController {
               .eventDetails(
                   AuditDetailsBuilder.builder()
                       .custom("integration_id", id)
-                      .custom("auto_accept_enabled_old", previous)
+                      .custom("auto_accept_enabled_old", change.previous())
                       .custom("auto_accept_enabled_new", saved.isAutoAcceptEnabled())
                       .toJson())
               .build());
