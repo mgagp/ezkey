@@ -38,7 +38,8 @@ has no "Source code (tar.gz)" asset; use the tag archive below.
 JARs. The **attestation** proves the origin: each file (JAR, SBOM, `SHA256SUMS`) was built by the
 `Release` workflow of `mgagp/ezkey`, on GitHub-hosted runners, from the tag `vX.Y.Z`. It is a
 Sigstore keyless signature (SLSA build provenance), with no long-lived project key
-([#1220](https://github.com/mgagp/ezkey/issues/1220)).
+([#1220](https://github.com/mgagp/ezkey/issues/1220)). The level claimed is SLSA Build L2; why
+not L3: [`SECURITY_POSTURE.md`](SECURITY_POSTURE.md#release-provenance-slsa).
 
 ```bash
 V=X.Y.Z                              # the release version

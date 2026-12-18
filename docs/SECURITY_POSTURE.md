@@ -260,6 +260,37 @@ challenge) and an activation code are each enough to become that administrator.
   Admin can issue a new one. Long enough to cover a weekend or a few days away; the risk stays
   bounded, and an intercepted code shows up when the real person finds it already used.
 
+### Release provenance (SLSA)
+
+**Level: SLSA Build L2, self-assessed** against the
+[SLSA v1.2 Build track](https://slsa.dev/spec/v1.2/build-track-basics) on 2026-12-18. No third
+party assessed it, and GitHub's documentation does not give a level for artifact attestations
+used alone.
+
+- **Why L2.** The `Release` workflow ([`release.yml`](../.github/workflows/release.yml)) runs on
+  GitHub-hosted runners, a hosted build platform. Every release file (the four JARs, their
+  CycloneDX SBOMs, `SHA256SUMS`) and every GHCR image digest carries a build provenance
+  attestation in the SLSA provenance format. Sigstore signs it keyless, with a certificate bound
+  to the workflow's GitHub OIDC identity; there is no long-lived project key
+  ([#1220](https://github.com/mgagp/ezkey/issues/1220), [#1853](https://github.com/mgagp/ezkey/issues/1853)).
+  The images are pushed before they are signed: when an image attestation does not verify, the run
+  fails but the image stays in the registry. The guard is the runbook: a new GHCR package is
+  private, and the draft is not published until every job of the run passed
+  ([`RELEASING.md`](../RELEASING.md)). Consumers verify with
+  `gh attestation verify`, pinned to the signer workflow and the tag
+  ([`RUN_RELEASE_JARS.md`](RUN_RELEASE_JARS.md) § 0).
+- **Why not L3 (not claimed).** Two gaps. (a) The build does not run in a reusable workflow, which
+  is the route GitHub documents for Build L3. The signing jobs (`draft`, `images-attest`) are the
+  only ones with `id-token: write` and run no build code, but they are steps of the same workflow.
+  (b) The release build restores the Maven repository cache saved by CI runs on `main` (#1829),
+  so one run can influence another, which L3 isolation excludes. Pull requests cannot write that
+  cache; poisoning it takes a compromised run on `main`.
+- **Source track: not assessed.** Its L4 requires review by two trusted persons, which a solo
+  maintainer cannot meet honestly; a review by an AI agent is not one of them.
+- **L3 is deferred, not refused.** Revisit when an adopter's admission policy asks for L3, or when
+  a release ships to a public package registry
+  ([`ci-cd-best-practices-plan.md`](engineering/ci-cd-best-practices-plan.md) § Diminishing returns).
+
 ## What Ezkey does not do (current limits, stated honestly)
 
 - **It does not defend against a host-rooted adversary in-database.** Because the HMAC key lives on
@@ -340,6 +371,7 @@ accepts the host-boundary limit described above.
 | "Audit rows that were stored are sealed and tamper-evident; write failures do not block business operations, and are logged and raised as an operator alert." | "Guaranteed audit delivery for every security-relevant operation" / "comprehensive audit trail with no omissions." |
 | "Self-hosted, opinionated; for your own backend-oriented applications, aims higher than TOTP (today's common baseline)." | Formal attestation chains, SOC 2 equivalence, or certification-grade assurance. |
 | "Proof tokens and at-rest AES-256/HMAC-SHA256 are symmetric and do not rely on elliptic-curve hardness." | "Post-quantum MFA" / "quantum-resistant" signatures, recovery codes, or protocol (device P-256 and integration Ed25519 are pre-quantum). |
+| "Release files and container images carry signed SLSA build provenance: Build L2, self-assessed." | "SLSA L3", "SLSA compliant" or "certified", "hardened" or "isolated" builds, or any Source track level. |
 | "The mobile apps sign and verify; see the export analysis for what they ship." | Any export-compliance, encryption-law or ANSSI claim in public copy (the position is [ADR-0022](../product-docs/global/architecture-decisions.md#adr-0022--mobile-encryption-export-position-no-own-confidentiality-cryptography-in-the-apps), final 2026-12-14, [#1260](https://github.com/mgagp/ezkey/issues/1260); [analysis](security/mobile-encryption-export-position-2026-12.md)). |
 
 SOC 2 remains a **reference vocabulary** for operational discipline, not a certification target.
