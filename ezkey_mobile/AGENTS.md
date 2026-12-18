@@ -29,7 +29,8 @@ React Native companion app for Ezkey MFA. Core flows only: enroll, list enrollme
   (`auth-attempt-binding-failed` on pending; see `docs/MOBILE_FUNCTIONAL_FLOWS.md`, closed PR #565).
   Identical cards show their local `Added` date; do not add it to unique cards.   Home card title is Purpose (localized Administration for admin MFA, else
   `integrationName`); subtitle is Account (`enrollmentName`); Role line for every
-  system-integration enrollment (FR Role: `Admin tenant`, not *locataire*). After a
+  system-integration enrollment (FR Role: `Admin tenant`, not *locataire*). Order inside an
+  installation: `docs/MOBILE_POSITIONING.md` § Home order within an installation (#1904). After a
   successful delete-one, `navigation.goBack()` —
   exceptional cleanup, not a batch-delete loop.
 - Nested `installation` on each stored enrollment is the local trust zone. Identity is the

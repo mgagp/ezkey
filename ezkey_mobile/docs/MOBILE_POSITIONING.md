@@ -111,13 +111,63 @@ Design density for **one hat per person**, which is the real-life default. A tes
 - Regular vs admin: purpose (Ride Booking vs Administration).
 - Global vs Tenant: role line.
 - Same person name twice: role and/or the existing ` (username)` uniqueness suffix. No client parser of old blobs.
-- Regular enrollments of a distinct business tenant sit in that tenant section; admin MFA stays under the installation with no extra folder.
+- Regular enrollments of a distinct business tenant sit in that tenant section; admin MFA stays under the installation with no extra folder, at the top of the zone ([Home order within an installation](#home-order-within-an-installation)).
 
 **Community / generic branding**
 
 - Host hint when the installation name equals the host. No full URL.
 
 Settings and About stay unchanged unless they reprint enrollment labels.
+
+### Home order within an installation
+
+Decided by Marc on 2026-12-17 (#1904). Home code follows it in the slice that closes #1904; until
+then Home sorts tenant groups alphabetically, so header-less admin cards sit under the section
+above them.
+
+**Why.** The authenticator is pull-only: at an Admin UI login the person opens the app, finds the
+card, taps it, then *Check pending*. A stable, predictable place is the 3-second rule. Several hats
+is the normal case for the admin persona (the IT person of an SME is often Global Admin and Tenant
+Admin for several business units), so the card-density default above does not set the order. A
+regular end user never sees the admin block; the rule costs them nothing.
+
+**Rule.** A card without a tenant section header never comes after a tenant section header. Sort on
+what the person sees (role, account), never on a hidden key.
+
+Order inside one installation:
+
+1. **Admin MFA block**, no header: Global Admin, then Tenant Admin. Same role: Account label,
+   case-insensitive alphabetical (it carries the username typed at the Admin UI login), then newest
+   first.
+2. **Regular enrollments outside a business tenant section** (tenant equals the installation name,
+   or no tenant metadata), newest first.
+3. **Business tenant sections**, alphabetical by tenant name; newest first inside each.
+
+Installations stay alphabetical by name, then host. `favorited` takes no part: no screen sets it.
+
+**Why the top.** Admin MFA is the installation's own system integration, so it sits right under the
+installation header. Its cards already read *Administration*, so the block needs no header, and
+nothing precedes it, so it cannot read as part of a tenant section.
+
+**Rejected** (reopen only on a new fact):
+
+| Option | Why rejected |
+| --- | --- |
+| Keep the alphabetical tenant groups with header-less admin groups | Admin cards read as part of the section above; renaming or adding a tenant moves them. |
+| Admin block at the bottom of the zone | Without a header it reads as part of the last tenant section; with one it repeats the card title. |
+| `Administration` header over the block | Same string at two hierarchy levels (collision rule). |
+| Tenant Admin card inside its managed tenant's section | Admin MFA is on the system integration, not the tenant's; Global Admin has no business tenant; it brings the managed tenant back onto admin cards. |
+| Order Tenant Admin cards by managed tenant name | That name is not on the card, so the order would look random. |
+
+**Deferred:**
+
+- Collapsible admin block: when an adopter reports more than about five admin cards in one zone.
+- Managed tenant on a Tenant Admin card (`Tenant Admin · QA-Apple`): still rejected by the grid
+  above. #1904 reopens it as a question, because a person who helps several business units tells
+  those cards apart only by the username suffix. Not decided.
+
+Code: `app/utils/tenantGrouping.ts`; header visibility: `shouldShowHomeTenantSection` in
+`app/utils/enrollmentDisplay.ts`. The observed order on a device is in #1904.
 
 ## Relationship to Shared Ezkey Positioning Docs
 
