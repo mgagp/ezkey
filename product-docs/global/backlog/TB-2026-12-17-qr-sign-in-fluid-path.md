@@ -112,8 +112,9 @@ It conveys no authority. Ignore the prototype integration number. Reject the old
 
 At Home, compare eligible public keys at the normalized installation. On Detail restrict the
 comparison to the current account. Only one match permits a pull, to the enrolled URL alone.
-No trial signatures or network probes. Ignore late callbacks, refuse multiple codes in view,
-and stop after every response or error. Missing key material at create leaves manual entry.
+No trial signatures or network probes. Refuse multiple codes in view. Recheck the scan
+after signing and immediately before dispatch. Ignore late callbacks and stop after every
+response or error. Missing key material at create leaves manual entry.
 
 **What the selector is for.** The code already selects among at most k live attempts. The selector
 binds the scan to **one exact attempt**. That removes, on the scan path, two of the three ADR-0021
@@ -245,14 +246,17 @@ The properties are fixed by the idea; this section fixes how.
 - Value: 256 random bits, Base64URL. The integration stores only its SHA-256, with the username it
   was set for, `createdAt` and `lastUsedAt`. One browser may be bound to several usernames (a shared
   household computer): one row per (hash, username).
-- Capture the account generation and association in `beginBrowserLogin` before asking Ezkey
-  to create the attempt. A lookup error permits only explicit sign-in without new trust.
+- Read the account's Ezkey identity and generation together. Match that generation with
+  the one captured by `beginBrowserLogin` before asking Ezkey to create the attempt.
+  A browser association lookup error permits only explicit sign-in without new trust.
   Missing account generation blocks the login. Without secure cookies the browser stays unknown.
 - Bind each attempt to a separate flow nonce even without a known-browser cookie. Check it on
   wait and cancel. `ACCEPTED` alone says nothing about the final approval mode.
 - After approval, await `prepareBrowserLogin`. In one synchronous transaction serialized with
   revocation, consume the pending login, recheck account, binding and generation, run the
-  prepared check and create the session. Send cookies only after commit. Roll back on error.
+  prepared check and create the session. Require the original sign-in window to still
+  be open at consumption. Send cookies only after commit. Roll back on error. See the
+  [slice 3 review](../hygiene/critical-review/2026-12-18-pr1906-qr-sign-in.md).
 - Both at start and finish require less than 30 days since last use and less than 90 since
   creation. Known starts can touch only the same live association. If it disappeared or
   expired, require a new sign-in. Only a fresh explicit path can begin a new period.

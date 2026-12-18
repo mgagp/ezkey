@@ -32,7 +32,8 @@ Check the service for the actual session, especially after an uncertain result.
 
 1. Resolve the account in your application and keep the username step. Bind each login to its
    initiating browser with a fresh, unpredictable flow cookie. Require it on wait and cancel,
-   including the first login. Keep pending context on the server.
+   including the first login. Capture identity and account generation in one read. Keep
+   that snapshot with the pending context on the server.
 2. Pass `knownBrowser: true` only for a live browser association for this exact account. Omit
    the flag or send `false` when you have no such mechanism. Never accept it from browser input.
    The Auth API signs the resulting eligibility. It relies on the application's assertion.
@@ -41,7 +42,9 @@ Check the service for the actual session, especially after an uncertain result.
    old-version or unreadable QR requires a fresh request or deliberate manual entry.
 4. After `ACCEPTED`, check the browser, account lifetime and revocation generation again.
    Consume one live attempt, verify or update trust and issue the session atomically, serialized
-   with revocation. An expired or forgotten association on a known start requires a new sign-in.
+   with revocation. At consumption, enforce the original sign-in deadline even if Ezkey
+   returns an earlier approval. An expired or forgotten association on a known start
+   requires a new sign-in.
    A successful wait alone cannot tell you whether the user tapped Approve.
 5. Provide a visible way to forget every browser and end other sessions. The reference
    implementation rotates the account generation even with no rows. It preserves the invoking
@@ -93,7 +96,9 @@ QR = EZKA2|8TwuT20EDLaFxFkYPaqn0A|42|AAECAwQFBgcICQoLDA0ODw|https://auth.example
 ```
 
 Read existing public keys without generating replacements. No unique match means no request.
-A match permits at most one signed `pending` request. Every outcome ends selection, including
+A match permits at most one signed `pending` request. Recheck that the scan is current
+after signing and immediately before sending. Once a request is in flight, leaving the
+screen can discard the reply but cannot undo the pull. Every outcome ends selection, including
 204, 429, invalid signatures and transport failures. The hint stays local. Only the code and
 selector join the device proof in the [signed pull](AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md).
 Verify the four-field pending signature before trusting eligibility. A valid `false` shows

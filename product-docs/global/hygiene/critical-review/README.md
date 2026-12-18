@@ -87,6 +87,8 @@ Never ask bare “No-Go.” Never invent `I-*` / `TB-*` per finding.
   CR5 (Grok reviewing Claude; GO with amendments, 5/5)
 - [`2026-12-17-pr1893-qr-sign-in-fluid-path.md`](2026-12-17-pr1893-qr-sign-in-fluid-path.md) —
   CR6 (Grok 4.7 reviewing Claude; GO with amendments, 4/4)
+- [`2026-12-18-pr1906-qr-sign-in.md`](2026-12-18-pr1906-qr-sign-in.md) —
+  QR sign-in slice 3 (fresh same-family review, GO with amendments, 3/3)
 
 ## How to invoke (operator cheat sheet)
 
