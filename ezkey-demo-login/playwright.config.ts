@@ -14,6 +14,7 @@ export default defineConfig({
   use: {
     baseURL: process.env.E2E_APP_URL ?? 'http://localhost:18082',
     viewport: { width: 900, height: 760 },
-    trace: 'retain-on-failure',
+    // Matrix and guided tour both handle one-time QR payloads and session cookies.
+    trace: 'off',
   },
 });

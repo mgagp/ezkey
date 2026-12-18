@@ -45,6 +45,22 @@ CREATE TABLE IF NOT EXISTS known_browsers (
   PRIMARY KEY (browser_hash, username)
 );
 CREATE INDEX IF NOT EXISTS idx_known_browsers_username ON known_browsers(username);
+CREATE TABLE IF NOT EXISTS login_generations (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  generation TEXT NOT NULL
+);
+INSERT OR IGNORE INTO login_generations SELECT id, hex(randomblob(16)) FROM users;
+CREATE TRIGGER IF NOT EXISTS initialize_login_generation AFTER INSERT ON users BEGIN
+  INSERT INTO login_generations VALUES (NEW.id, hex(randomblob(16)));
+END;
+CREATE TRIGGER IF NOT EXISTS forget_removed_user AFTER DELETE ON users BEGIN
+  DELETE FROM known_browsers WHERE username = OLD.username;
+END;
+CREATE TRIGGER IF NOT EXISTS revoke_inactive_user AFTER UPDATE OF active ON users WHEN NEW.active = 0 BEGIN
+  DELETE FROM known_browsers WHERE username = OLD.username;
+  DELETE FROM sessions WHERE user_id = OLD.id;
+  UPDATE login_generations SET generation = hex(randomblob(16)) WHERE user_id = OLD.id;
+END;
 `;
 
 interface UserRow {
@@ -76,7 +92,38 @@ export class DemoLoginDb {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
     this.db = new DatabaseSync(path);
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
-    this.db.exec(SCHEMA);
+    this.transaction(() => {
+      this.db.exec(SCHEMA);
+      if (this.db.prepare('PRAGMA user_version').get()?.user_version === 0) {
+        // Pre-generation rows identified accounts by reusable usernames alone. Require one
+        // explicit approval after upgrade, preserving users and active sessions.
+        this.db.exec(`
+          DELETE FROM known_browsers;
+          DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE active = 0);
+          PRAGMA user_version = 1;
+        `);
+      }
+    });
+  }
+
+  /** No await inside this write lock. Failed trust or session writes roll back together. */
+  transaction<T>(work: () => T): T {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = work();
+      this.db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  loginGeneration(username: string): string {
+    const row = this.db.prepare(
+      'SELECT generation FROM login_generations JOIN users ON users.id = user_id WHERE users.username = ? AND users.active = 1',
+    ).get(username);
+    return String(row?.generation ?? '');
   }
 
   close(): void {
@@ -160,25 +207,30 @@ export class DemoLoginDb {
     return this.db.prepare('SELECT 1 FROM known_browsers WHERE browser_hash = ? LIMIT 1').get(hash) != null;
   }
 
-  insertKnownBrowser(hash: string, username: string, now: number): void {
-    this.db
-      .prepare('INSERT OR IGNORE INTO known_browsers (browser_hash, username, created_at, last_used_at) VALUES (?, ?, ?, ?)')
+  insertKnownBrowser(hash: string, username: string, now: number): boolean {
+    const result = this.db
+      .prepare('INSERT INTO known_browsers (browser_hash, username, created_at, last_used_at) VALUES (?, ?, ?, ?)')
       .run(hash, username, now, now);
+    return result.changes === 1;
   }
 
-  touchKnownBrowser(hash: string, username: string, now: number): void {
-    this.db.prepare('UPDATE known_browsers SET last_used_at = ? WHERE browser_hash = ? AND username = ?').run(now, hash, username);
+  touchKnownBrowser(hash: string, username: string, now: number): boolean {
+    const result = this.db.prepare('UPDATE known_browsers SET last_used_at = ? WHERE browser_hash = ? AND username = ?')
+      .run(now, hash, username);
+    return result.changes === 1;
   }
 
-  removeKnownBrowser(hash: string, username: string): void {
-    this.db.prepare('DELETE FROM known_browsers WHERE browser_hash = ? AND username = ?').run(hash, username);
+  removeKnownBrowser(hash: string, username: string): boolean {
+    return this.db.prepare('DELETE FROM known_browsers WHERE browser_hash = ? AND username = ?')
+      .run(hash, username).changes === 1;
   }
 
-  removeKnownBrowsersByHash(hash: string): void {
-    this.db.prepare('DELETE FROM known_browsers WHERE browser_hash = ?').run(hash);
-  }
-
-  removeKnownBrowsersForUsername(username: string): void {
+  removeKnownBrowsersForUsername(username: string): boolean {
+    const rotation = this.db.prepare(
+      'UPDATE login_generations SET generation = hex(randomblob(16)) WHERE user_id = (SELECT id FROM users WHERE username = ?)',
+    ).run(username);
+    if (rotation.changes !== 1) return false;
     this.db.prepare('DELETE FROM known_browsers WHERE username = ?').run(username);
+    return true;
   }
 }

@@ -9,6 +9,7 @@ function formatTime(iso: string, lang: Lang): string {
 export function HomePage({ t, lang, me, onSignedOut }: { t: Strings; lang: Lang; me: Me; onSignedOut: () => void }) {
   const [busy, setBusy] = useState(false);
   const [forgotten, setForgotten] = useState(false);
+  const [forgetError, setForgetError] = useState(false);
 
   async function logout() {
     setBusy(true);
@@ -18,11 +19,12 @@ export function HomePage({ t, lang, me, onSignedOut }: { t: Strings; lang: Lang;
 
   async function forgetBrowsers() {
     setBusy(true);
+    setForgetError(false);
     try {
       await api.forgetBrowsers();
       setForgotten(true);
     } catch {
-      /* the button stays: try again */
+      setForgetError(true);
     }
     setBusy(false);
   }
@@ -57,6 +59,7 @@ export function HomePage({ t, lang, me, onSignedOut }: { t: Strings; lang: Lang;
       <section className="border-3 border-ink bg-surface-alt p-4 space-y-2">
         <h2 className="font-black">{t.browsersTitle}</h2>
         <p className="text-sm">{t.browsersBody}</p>
+        {forgetError && <p role="alert" className="text-sm font-black text-error">{t.browsersForgetError}</p>}
         {forgotten ? (
           <p data-testid="home-browsers-forgotten" role="status" className="text-sm font-black">
             {t.browsersForgotten}

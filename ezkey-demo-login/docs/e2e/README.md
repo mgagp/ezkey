@@ -1,15 +1,27 @@
 # Demo Login — end-to-end test matrix
 
-What Demo Login does in each case, proven on a clean-start stack: Playwright drives Demo Login in one
-browser and the Demo Device (the phone) in another. Screenshots below are produced by the run
-(`screenshots/`). Case 01 gained two assertions on 2026-12-17 (QR image next to the code, "Forget all browsers" on the home page; #1892 slice 2), not yet run on a clean-start stack; screenshots 01b and 01e need a refresh there. Last full run: 2026-12-06, 20/20 passed (#1651: the code typed on the device selects the attempt;
-case 04 is now "a wrong code selects nothing"; #1649: every attempt carries a code, the former case
-02 "approved without a code" is gone). On Windows, run `npx playwright test` from Git Bash with
-`EZKEY_ADMIN_TOKEN` exported: `npm run e2e` uses POSIX shell syntax.
+Playwright drives Demo Login in Chromium and uses Demo Device for phone-side actions.
+The 2026-12-17 run passed **22/22** against the local Docker stack with a dedicated test
+container and fresh fixtures (#1906). Case 02 was retired when every attempt gained a code.
+Case 23 uses Chromium's localhost exception for Secure cookies. It does not exercise a production
+TLS termination or a physical camera.
+
+Run screenshots stay in the ignored `e2e/.state/screenshots/` directory. Treat them as sensitive.
+The examples in [screenshots](screenshots/) are curated separately. The refreshed waiting and
+signed-in screens (01b, 01e, 05a, 21b) use a fixed clock, mock responses and the
+[public test vector](../../../docs/QR_SIGN_IN.md#wire-format-and-cross-reader-fixture).
+Never publish a live QR, proof, cookie, enrollment credential or trace.
 
 ## How to run it
 
-From the repository root, with Docker:
+Use a disposable stack. Clean start resets data, and Playwright replaces the dedicated
+`ezkey-demo-login-e2e` container and its data volume. On an existing test stack, skip clean
+start, use a current test admin token and set `E2E_NETWORK` to that stack's network.
+Configure the same public `EZKEY_QR_AUTH_BASE_URL` for the Integration API and Demo Device.
+On Windows use Git Bash with `EZKEY_ADMIN_TOKEN` exported and run `npx playwright test`.
+
+From the repository root on a disposable Docker stack
+
 
 ```bash
 cd ezkey-tests && ./clean-start.sh && cd ..
@@ -24,7 +36,7 @@ port 18082) with a 30-second request lifetime, so the "expired" case takes secon
 minutes. The container is restarted with other settings for the configuration cases.
 
 The three ezkey.org guided-tour images come from `e2e/tour-screens.spec.ts`, run on demand:
-`E2E_TOUR=1 npm run e2e -- e2e/tour-screens.spec.ts`, then `cwebp -q 82` each PNG into
+`E2E_TOUR=1 npm run e2e -- e2e/tour-screens.spec.ts`, then substitute synthetic QR data before converting with `cwebp -q 82` to
 `sites/ezkey-org/community-guided-tour/community-tour-0{5,6,7}-demo-login-*.webp`.
 
 ## Users
@@ -32,6 +44,7 @@ The three ezkey.org guided-tour images come from `e2e/tour-screens.spec.ts`, run
 | Application user | Ezkey side | Used by |
 |---|---|---|
 | `alice` | active enrollment on the Demo Device | 01–06, 14, session cases |
+| `qr` | second active enrollment in the same integration as `alice` | 22–23 |
 | `frank` | (disabled in the application) | 08 |
 | `erin` | no enrollment at all | 09 |
 | `bob` | enrollment created, never activated on a device | 10 |
@@ -44,7 +57,7 @@ The three ezkey.org guided-tour images come from `e2e/tour-screens.spec.ts`, run
 
 | # | Case | What the user sees | Reference shown | Screenshots |
 |---|------|--------------------|-----------------|-------------|
-| 01 | Approved, with a challenge code | Code to enter on the device, countdown, then the signed-in page. Reload keeps the session; sign out ends it. | — | [form](screenshots/01a-login-form.png) · [waiting](screenshots/01b-waiting-with-code.png) · [device](screenshots/01c-device-approve.png) · [device result](screenshots/01d-device-result.png) · [signed in](screenshots/01e-signed-in.png) |
+| 01 | Approved, with a challenge code | Code plus QR, countdown and cancel, then the signed-in page. A failed forget action shows a retryable error. Reload keeps the session and sign-out ends it. | — | [form](screenshots/01a-login-form.png) · [waiting](screenshots/01b-waiting-with-code.png) · [device](screenshots/01c-device-approve.png) · [device result](screenshots/01d-device-result.png) · [signed in](screenshots/01e-signed-in.png) |
 | 03 | Denied on the device | "Sign-in refused" | — | [device](screenshots/03a-device-deny.png) · [app](screenshots/03b-refused.png) |
 | 04 | Wrong code typed on the device | The code selects nothing: the device says no sign-in request matches, the login keeps waiting, and the right code still opens it (#1651) | — | [wrong code](screenshots/04a-device-wrong-code.png) · [right code](screenshots/04b-device-right-code.png) |
 | 05 | Nobody answers | Countdown, then "Request expired" | — | [countdown](screenshots/05a-waiting-countdown.png) · [expired](screenshots/05b-expired.png) |
@@ -64,6 +77,8 @@ The three ezkey.org guided-tour images come from `e2e/tour-screens.spec.ts`, run
 | 19 | Forged session cookie | Sign-in form | — | — |
 | 20 | Expired session | Back to the sign-in form | — | [app](screenshots/20-session-expired.png) |
 | 21 | French | Same flow in French | — | [form](screenshots/21a-fr-login-form.png) · [signed in](screenshots/21b-fr-signed-in.png) |
+| 22 | Same integration, two accounts, signed automatic eligibility | Wrong account fails. The right one can still approve. Unknown and known starts succeed through the expected paths. Disabling automatic approval after the pull makes the automatic response invalid. | — | — |
+| 23 | Forget all in A while B awaits approval | B has a Secure, HttpOnly remembered-browser cookie after sign-out. Forgetting from A invalidates B’s pending login even if the device subsequently approves. B stays signed out and A stays signed in. | `login-not-found` | — |
 
 Device enrollment, done by the setup: [Demo Device verify step](screenshots/00-device-enroll-alice.png).
 

@@ -2,11 +2,15 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
+import { DatabaseSync } from 'node:sqlite';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { EzkeyIntegrationError, type AuthAttemptWaitResult } from 'ezkey-javascript-sdk';
 import type { DemoLoginConfig } from '../../src/server/config.ts';
 import { DemoLoginDb } from '../../src/server/db.ts';
-import { createHandler } from '../../src/server/http.ts';
+import { createHandler, hashToken } from '../../src/server/http.ts';
 import { LoginFlow, type IntegrationClient } from '../../src/server/login-flow.ts';
 
 const config: DemoLoginConfig = {
@@ -27,15 +31,15 @@ class FakeEzkey implements IntegrationClient {
   calls: string[] = [];
   /** Options of each create call. */
   createOptions: Array<Record<string, unknown>> = [];
-  qrPayload: string | null = 'EZKA1|3|7|SELECTORSELECTORSELECT|http://auth.test';
+  qrPayload: string | null = 'EZKA2|8TwuT20EDLaFxFkYPaqn0A|42|AAECAwQFBgcICQoLDA0ODw|https://auth.example.org';
   qrSvg: string | null = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>';
   createError: unknown = null;
   waitError: unknown = null;
   cancelError: unknown = null;
   /** When set, the created attempt is already expired on the app clock. */
   createExpiresAt: string | null = null;
-  challenge: number | null = 7;
-  waitResults: AuthAttemptWaitResult[] = [];
+  challenge: number | null = 42;
+  waitResults: Array<AuthAttemptWaitResult | Promise<AuthAttemptWaitResult>> = [];
 
   async createAuthAttemptByUserIdentifier(userIdentifier: string, options: Record<string, unknown> = {}) {
     this.calls.push(`create:${userIdentifier}`);
@@ -81,15 +85,23 @@ afterEach(async () => {
   db.close();
 });
 
+const browserFlows = new Map<string, string>();
+
 async function post(path: string, body: unknown = {}, headers: Record<string, string> = {}) {
+  const flow = path.split('/')[3];
+  const nonce = flow && browserFlows.get(flow);
+  if (nonce) headers = { cookie: nonce, ...headers };
   const res = await fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
-  return { status: res.status, body: (await res.json()) as Record<string, unknown>, cookie: res.headers.get('set-cookie') };
+  const data = (await res.json()) as Record<string, unknown>;
+  const cookies = res.headers.getSetCookie();
+  if (data.loginId) browserFlows.set(String(data.loginId), cookies[0].split(';')[0]);
+  return { status: res.status, body: data, cookie: cookies.find(c => c.startsWith('demo_login_session=')) ?? null };
 }
 
 test('approved: maps the app user to its Ezkey id, opens a session, /api/me works, logout ends it', async () => {
   const start = await post('/api/login', { username: ' Alice ' });
   assert.equal(start.status, 200);
-  assert.equal(start.body.challengeCode, 7);
+  assert.equal(start.body.challengeCode, 42);
   assert.deepEqual(ezkey.calls, ['create:alice@ezkey']);
 
   ezkey.waitResults.push({ status: 'ACCEPTED', completed: true, timeoutReached: false });
@@ -220,7 +232,7 @@ test('a still-pending Ezkey result expires once the app clock is past the attemp
 
 test('not configured: refused before any call', async () => {
   const flow = new LoginFlow(db, null, 60);
-  await assert.rejects(flow.start('alice'), /not-configured/);
+  await assert.rejects(flow.start('alice', async () => assert.fail(), 'nonce'), /not-configured/);
 });
 
 test('unsafe requests must be same-origin JSON', async () => {
@@ -290,16 +302,16 @@ async function approve(url: string, headers: Record<string, string> = {}) {
   const start = await postTo(url, '/api/login', { username: 'alice' }, headers);
   ezkey.waitResults.push({ status: 'ACCEPTED', completed: true, timeoutReached: false });
   // The browser that started the login carries the flow cookie it was given.
-  const flow = start.cookies.find((c) => c.startsWith('__Host-demo_login_flow='))?.split(';')[0];
+  const flow = start.cookies.find((c) => c.includes('demo_login_flow_'))?.split(';')[0];
   const waitHeaders = { ...headers, cookie: [headers.cookie, flow].filter(Boolean).join('; ') };
   return { start, done: await postTo(url, `/api/login/${start.body.loginId}/wait`, {}, waitHeaders) };
 }
 
 test('the QR comes back as an image next to the code; the code stays', async () => {
   const start = await post('/api/login', { username: 'alice' });
-  assert.equal(start.body.challengeCode, 7);
+  assert.equal(start.body.challengeCode, 42);
   assert.match(String(start.body.qrImage), /^data:image\/svg\+xml;base64,/);
-  assert.equal(JSON.stringify(start.body).includes('EZKA1'), false, 'the raw payload never goes to the browser');
+  assert.equal(JSON.stringify(start.body).includes('EZKA2'), false, 'the raw payload never goes to the browser');
 });
 
 test('an older Ezkey (no QR) or an odd SVG gives no image, the sign-in still works', async () => {
@@ -345,18 +357,20 @@ test('a refused or expired sign-in never makes the browser known', async () => {
   await withSecureServer(async (url) => {
     const start = await postTo(url, '/api/login', { username: 'alice' });
     ezkey.waitResults.push({ status: 'REJECTED', completed: true, timeoutReached: false });
-    const done = await postTo(url, `/api/login/${start.body.loginId}/wait`);
+    const done = await finishLogin(url, start);
+    assert.equal(done.body.state, 'refused');
     assert.equal(done.cookies.some((c) => c.startsWith(KNOWN)), false);
   });
 });
 
-test('a browser that did not start the login (stolen loginId) gets the session but never becomes known', async () => {
+test('a browser that did not start the login (stolen loginId) gets neither a session nor trust', async () => {
   await withSecureServer(async (url) => {
     const start = await postTo(url, '/api/login', { username: 'alice' });
     ezkey.waitResults.push({ status: 'ACCEPTED', completed: true, timeoutReached: false });
-    const done = await postTo(url, `/api/login/${start.body.loginId}/wait`); // no flow cookie
-    assert.equal(done.body.state, 'approved');
-    assert.equal(done.cookies.some((c) => c.startsWith(KNOWN)), false);
+    const done = await postTo(url, '/api/login/' + start.body.loginId + '/wait');
+    assert.equal(done.status, 404);
+    assert.deepEqual(done.cookies.filter(c => !c.includes('Max-Age=0')), []);
+    assert.equal((await finishLogin(url, start)).body.state, 'approved');
   });
 });
 
@@ -369,7 +383,7 @@ test('a planted cookie value is not adopted as the known-browser value', async (
   });
 });
 
-test('"Forget all browsers" needs a session, empties the store and clears the cookie', async () => {
+test('"Forget all browsers" needs a session, revokes this account and preserves the shared cookie', async () => {
   await withSecureServer(async (url) => {
     assert.equal((await postTo(url, '/api/browsers/forget-all')).status, 401);
 
@@ -386,7 +400,7 @@ test('"Forget all browsers" needs a session, empties the store and clears the co
     const otherSession = second.done.cookies.find((c) => c.startsWith('demo_login_session='))!.split(';')[0];
     assert.equal((await fetch(url + '/api/me', { headers: { cookie: otherSession } })).status, 401);
     assert.equal((await fetch(url + '/api/me', { headers: { cookie: session } })).status, 200);
-    assert.ok(out.cookies.some((c) => c.startsWith(KNOWN) && c.includes('Max-Age=0')));
+    assert.deepEqual(out.cookies, []);
 
     for (const cookie of [known, other]) {
       await postTo(url, '/api/login', { username: 'alice' }, { cookie });
@@ -395,7 +409,7 @@ test('"Forget all browsers" needs a session, empties the store and clears the co
   });
 });
 
-test('a failing known-browser store never blocks the sign-in (fail-open)', async () => {
+test('an inconclusive lookup at start permits explicit login without new trust', async () => {
   await withSecureServer(async (url) => {
     const first = await approve(url);
     const known = first.done.cookies.find((c) => c.startsWith(KNOWN))!.split(';')[0];
@@ -408,7 +422,8 @@ test('a failing known-browser store never blocks the sign-in (fail-open)', async
       assert.equal(start.status, 200);
       assert.equal(ezkey.createOptions.at(-1)!.knownBrowser, undefined);
       ezkey.waitResults.push({ status: 'ACCEPTED', completed: true, timeoutReached: false });
-      const done = await postTo(url, `/api/login/${start.body.loginId}/wait`, {}, { cookie: known });
+      const done = await finishLogin(url, start, known);
+      assert.equal(done.cookies.some((c) => c.startsWith(KNOWN)), false);
       assert.equal(done.body.state, 'approved');
     } finally {
       db.findKnownBrowser = original;
@@ -429,7 +444,7 @@ test('never logged: the QR payload, the SVG and the known-browser cookie value s
       await postTo(url, '/api/login', { username: 'alice' }, { cookie: `${KNOWN}=${value}` });
       const joined = lines.join('\n');
       assert.ok(joined.includes('login_started'), 'the flow did log');
-      for (const secret of ['EZKA1', 'SELECTORSELECTORSELECT', '<svg', value]) {
+      for (const secret of ['EZKA2', 'AAECAwQFBgcICQoLDA0ODw', '<svg', value]) {
         assert.equal(joined.includes(secret), false, `logs must not contain ${secret}`);
       }
     });
@@ -438,3 +453,180 @@ test('never logged: the QR payload, the SVG and the known-browser cookie value s
     console.error = err;
   }
 });
+
+function finishLogin(url: string, start: Awaited<ReturnType<typeof postTo>>, browser?: string) {
+  const flow = start.cookies.find(c => c.includes('demo_login_flow_'))!.split(';')[0];
+  return postTo(url, '/api/login/' + start.body.loginId + '/wait', {}, { cookie: [browser, flow].filter(Boolean).join('; ') });
+}
+
+test('revocation blocks outstanding known and explicit approvals and preserves a second user', async () => {
+  await withSecureServer(async url => {
+    const first = await approve(url);
+    const known = first.done.cookies.find(c => c.startsWith(KNOWN))!.split(';')[0];
+    const session = first.done.cookies.find(c => c.startsWith('demo_login_session='))!.split(';')[0];
+    db.addUser('bob', 'Bob', 'bob@ezkey');
+    const bob = await postTo(url, '/api/login', { username: 'bob' }, { cookie: known });
+    ezkey.waitResults.push({ status: 'ACCEPTED', completed: true, timeoutReached: false });
+    assert.equal((await finishLogin(url, bob, known)).body.state, 'approved');
+    const pending = await postTo(url, '/api/login', { username: 'alice' }, { cookie: known });
+    assert.equal(ezkey.createOptions.at(-1)!.knownBrowser, true);
+    const explicit = await postTo(url, '/api/login', { username: 'alice' });
+    await postTo(url, '/api/browsers/forget-all', {}, { cookie: session });
+    for (const start of [pending, explicit]) {
+      ezkey.waitResults.push({ status: 'ACCEPTED', completed: true, timeoutReached: false });
+      const done = await finishLogin(url, start, start === pending ? known : undefined);
+      assert.equal(done.body.error, 'login-not-found');
+      assert.deepEqual(done.cookies.filter(c => !c.includes('Max-Age=0')), []);
+    }
+    await postTo(url, '/api/login', { username: 'bob' }, { cookie: known });
+    assert.equal(ezkey.createOptions.at(-1)!.knownBrowser, true);
+    assert.equal((await approve(url, { cookie: known })).done.body.state, 'approved');
+    assert.equal(ezkey.createOptions.at(-1)!.knownBrowser, undefined);
+  });
+});
+
+test('changed cookie and rollback of a failed session write', async () => {
+  await withSecureServer(async url => {
+    const first = await approve(url);
+    const known = first.done.cookies.find(c => c.startsWith(KNOWN))!.split(';')[0];
+    const start = await postTo(url, '/api/login', { username: 'alice' }, { cookie: known });
+    ezkey.waitResults.push({ status: 'ACCEPTED', completed: true, timeoutReached: false });
+    const changed = await finishLogin(url, start);
+    assert.equal(changed.body.error, 'login-not-found');
+    assert.deepEqual(changed.cookies.filter(c => !c.includes('Max-Age=0')), []);
+    const create = db.createSession.bind(db);
+    const insert = db.insertKnownBrowser.bind(db);
+    let attemptedHash = '';
+    db.insertKnownBrowser = (hash, user, now) => { attemptedHash = hash; return insert(hash, user, now); };
+    db.createSession = () => { throw new Error('simulated write failure'); };
+    try {
+      const { done } = await approve(url);
+      assert.equal(done.status, 500);
+      assert.deepEqual(done.cookies.filter(c => !c.includes('Max-Age=0')), []);
+      assert.ok(attemptedHash);
+      assert.equal(db.hasKnownBrowserHash(attemptedHash), false);
+    } finally {
+      db.createSession = create;
+      db.insertKnownBrowser = insert;
+    }
+  });
+});
+
+test('the local HTTP demo binds the login but never establishes trust', async () => {
+  const start = await postTo(base, '/api/login', { username: 'alice' });
+  const path = '/api/login/' + start.body.loginId;
+  assert.equal((await postTo(base, path + '/wait')).status, 404);
+  assert.equal((await postTo(base, path + '/cancel')).status, 404);
+  assert.deepEqual(ezkey.calls, ['create:alice@ezkey']);
+});
+
+for (const action of ['complete', 'cancel', 'revoke'] as const) {
+  test('two blocked waiters vs ' + action + ' create at most one session and one association', async () => {
+    await withSecureServer(async url => {
+      const owner = await approve(url);
+      const session = owner.done.cookies.find(c => c.startsWith('demo_login_session='))!.split(';')[0];
+      const initial = owner.done.cookies.find(c => c.startsWith(KNOWN))!.split(';')[0];
+      const start = await postTo(url, '/api/login', { username: 'alice' });
+      const cookie = start.cookies[0].split(';')[0];
+      let reached!: () => void;
+      const blocked = new Promise<void>(resolve => { reached = resolve; });
+      let release!: (answer: AuthAttemptWaitResult) => void;
+      const answer = new Promise<AuthAttemptWaitResult>(resolve => { release = resolve; });
+      let entered = 0;
+      ezkey.waitForAuthAttempt = async () => {
+        if (++entered === 2) reached();
+        return answer;
+      };
+      const completions = Promise.all([finishLogin(url, start), finishLogin(url, start)]);
+      await blocked;
+      if (action === 'cancel') {
+        const cancelled = await postTo(url, '/api/login/' + start.body.loginId + '/cancel', {}, { cookie });
+        assert.equal(cancelled.body.state, 'cancelled');
+      } else if (action === 'revoke') {
+        await postTo(url, '/api/browsers/forget-all', {}, { cookie: session });
+      }
+      release({ status: 'ACCEPTED', completed: true, timeoutReached: false });
+      const both = await completions;
+      const successes = both.filter(reply => reply.body.state === 'approved');
+      assert.equal(successes.length, action === 'complete' ? 1 : 0);
+      const others = both.filter(reply => reply.body.state !== 'approved');
+      assert.ok(others.every(reply => reply.body.error === 'login-not-found'));
+      assert.ok(others.every(reply => reply.cookies.every(c => c.includes('Max-Age=0'))));
+      assert.equal(db.deleteSessionsForUser(db.findUser('alice')!.id, hashToken(session.split('=')[1])), successes.length);
+      assert.equal(db.hasKnownBrowserHash(hashToken(initial.split('=')[1])), action !== 'revoke');
+      for (const done of successes) {
+        const known = done.cookies.find(c => c.startsWith(KNOWN))!.split(';')[0];
+        assert.ok(db.findKnownBrowser(hashToken(known.split('=')[1]), 'alice'));
+        assert.ok(done.cookies.some(c => c.startsWith('__Host-demo_login_flow_') && c.includes('Max-Age=0')));
+      }
+    });
+  });
+}
+
+test('upgrade forgets unversioned trust exactly once and never transfers it to a recycled username', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ezkey-demo-upgrade-'));
+  const file = join(directory, 'demo.sqlite');
+  try {
+    const prior = new DatabaseSync(file);
+    prior.exec(`CREATE TABLE known_browsers (
+      browser_hash TEXT NOT NULL, username TEXT NOT NULL COLLATE NOCASE,
+      created_at INTEGER NOT NULL, last_used_at INTEGER NOT NULL,
+      PRIMARY KEY(browser_hash,username));
+      INSERT INTO known_browsers VALUES ('legacy','alice',1,1);`);
+    prior.close();
+    const upgraded = new DemoLoginDb(file);
+    assert.equal(upgraded.hasKnownBrowserHash('legacy'), false);
+    upgraded.addUser('alice', null, 'alice1');
+    const generation = upgraded.loginGeneration('alice');
+    upgraded.insertKnownBrowser('current', 'alice', Date.now());
+    upgraded.close();
+    const reopened = new DemoLoginDb(file);
+    assert.equal(reopened.hasKnownBrowserHash('current'), true);
+    assert.equal(reopened.loginGeneration('alice'), generation);
+    reopened.removeUser('alice');
+    reopened.addUser('alice', null, 'alice2');
+    assert.notEqual(reopened.loginGeneration('alice'), generation);
+    assert.equal(reopened.hasKnownBrowserHash('current'), false);
+    reopened.close();
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+for (const days of [30, 90]) {
+  test('a known approval crossing day ' + days + ' issues no session or association refresh', async t => {
+    const day = 86_400_000;
+    const origin = Date.parse('2026-10-01T00:00:00Z');
+    t.mock.timers.enable({ apis: ['Date'], now: origin });
+    await withSecureServer(async url => {
+      const first = await approve(url);
+      const known = first.done.cookies.find(c => c.startsWith(KNOWN))!.split(';')[0];
+      const hash = hashToken(known.split('=')[1]);
+      // Keep the idle window open while reaching the absolute deadline.
+      if (days === 90) {
+        for (const offset of [25, 50, 75]) {
+          t.mock.timers.setTime(origin + offset * day);
+          assert.equal((await approve(url, { cookie: known })).done.body.state, 'approved');
+        }
+      }
+      db.deleteExpiredSessions();
+      const prior = db.findKnownBrowser(hash, 'alice');
+      assert.equal(prior?.createdAt, origin);
+      t.mock.timers.setTime(origin + days * day - 1000);
+      db.deleteExpiredSessions();
+      const pending = await postTo(url, '/api/login', { username: 'alice' }, { cookie: known });
+      assert.equal(ezkey.createOptions.at(-1)!.knownBrowser, true);
+      t.mock.timers.setTime(origin + days * day);
+      ezkey.waitResults.push({ status: 'ACCEPTED', completed: true, timeoutReached: false });
+      const done = await finishLogin(url, pending, known);
+      assert.equal(done.status, 409);
+      assert.deepEqual(done.cookies.filter(c => !c.includes('Max-Age=0')), []);
+      assert.deepEqual(db.findKnownBrowser(hash, 'alice'), prior);
+      assert.equal(db.deleteSessionsForUser(db.findUser('alice')!.id), 0);
+      const retry = await approve(url, { cookie: known });
+      assert.equal(ezkey.createOptions.at(-1)!.knownBrowser, undefined);
+      assert.equal(retry.done.body.state, 'approved');
+      assert.equal(db.findKnownBrowser(hash, 'alice')?.createdAt, origin + days * day);
+    });
+  });
+}

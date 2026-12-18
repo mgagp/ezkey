@@ -25,6 +25,28 @@ Browser ──► Demo Login back end ──(API key, SDK)──► Ezkey Integr
 - **One Docker image** for the clean start and the community instance. No third-party account is
   needed to run it.
 
+## What the browser remembers
+
+Only scan a sign-in you just started. A QR can be relayed, and a borrowed browser can
+remain recognized. A first approval may let a later scan approve immediately if the
+integration and phone opt in. The phone may still require local confirmation. The code
+always remains available. See the [decision and recovery guide](../docs/QR_SIGN_IN.md).
+
+A per-login cookie binds wait and cancel to the browser even in local HTTP mode. Enabling
+`DEMO_LOGIN_COOKIE_SECURE` on HTTPS also permits remembering a browser per account for
+30 days idle and at most 90 days from the first approval. The service rechecks the live
+association and account generation inside the same SQLite transaction that issues a session.
+A late approval after expiry or revocation requires signing in again.
+
+**Sign out** ends this session. **Forget all browsers** removes this user's associations,
+invalidates outstanding logins, and closes this user's other sessions. It leaves the current
+session and other accounts on this computer intact. Turning off automatic approval on the
+phone alone does not perform these actions.
+
+**Upgrade from slice 2.** The first startup with the generation schema drops the old
+browser associations once. Users and active accounts' sessions are preserved. The next
+sign-in needs an explicit approval. Restart all processes sharing the database together.
+
 ## Run it with the clean start
 
 The clean-start stack (`ezkey-tests/clean-start.sh`) starts Demo Login on http://localhost:8082. It

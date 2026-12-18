@@ -1,8 +1,9 @@
 // Demo Login end-to-end matrix: the browser drives Demo Login and the Demo Device plays the phone.
-// Each case leaves screenshots in docs/e2e/screenshots/ (see docs/e2e/README.md).
+// Each case leaves screenshots in the ignored e2e/.state/screenshots/ (see docs/e2e/README.md).
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { answerOnDevice, appLogs, CONTAINER, DEVICE_URL, openOnDevice, provision, SHOTS, startApp, TTL_SECONDS } from './support';
+import { EzkeyIntegrationClient } from 'ezkey-javascript-sdk';
+import { adminApi, answerOnDevice, APP_URL, appLogs, CONTAINER, DEVICE_URL, openOnDevice, provision, SHOTS, startApp, TTL_SECONDS } from './support';
 
 const p = provision();
 const e = p.enrollments;
@@ -48,6 +49,7 @@ test.describe('outcomes on the device', () => {
     expect(code).toMatch(/^\d{2}$/);
     // The QR sits next to the code and never replaces it (L1, TB-2026-12-17-qr-sign-in-fluid-path).
     await expect(page.getByTestId('login-qr').locator('img')).toHaveAttribute('src', /^data:image\/svg\+xml;base64,/);
+    await expect(page.getByTestId('login-cancel')).toBeInViewport();
     await shot(page, '01b-waiting-with-code');
 
     await openOnDevice(device, e.alice.enrollmentId, code);
@@ -58,6 +60,15 @@ test.describe('outcomes on the device', () => {
     await expect(page.getByTestId('home-welcome')).toContainText('Alice Martin');
     await expect(page.getByTestId('home-forget-browsers')).toBeVisible();
     await shot(page, '01e-signed-in');
+
+    // A lost revocation response must never look like confirmation. Retrying is safe.
+    await page.route('**/api/browsers/forget-all', route => route.abort(), { times: 1 });
+    await page.getByTestId('home-forget-browsers').click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.getByTestId('home-browsers-forgotten')).toHaveCount(0);
+    await page.getByTestId('home-forget-browsers').click();
+    await expect(page.getByTestId('home-browsers-forgotten')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
 
     // The session survives a reload (HttpOnly cookie, server-side session).
     await page.reload();
@@ -271,5 +282,83 @@ test.describe('session', () => {
     await shot(page, '21b-fr-signed-in');
     await page.getByTestId('home-logout').click();
     await page.getByTestId('lang-en').click();
+  });
+});
+
+test.describe('QR and browser trust', () => {
+  test('22 one routed scan, signed eligibility and the server switch at response time', async () => {
+    const client = new EzkeyIntegrationClient({
+      baseUrl: process.env.EZKEY_INTEGRATION_API_URL ?? 'http://localhost:7080',
+      integrationKey: p.integrationKey,
+      secretKey: p.secretKey,
+    });
+    const toggle = (enabled: boolean) =>
+      adminApi('POST', `/api/v1/integrations/${p.integrationId}/auto-accept`, { enabled });
+    await toggle(true);
+    try {
+      for (const scenario of ['explicit', 'automatic', 'disabled-after-pull'] as const) {
+        const knownBrowser = scenario !== 'explicit';
+        const attempt = await client.createAuthAttempt(e.qr.enrollmentId, { knownBrowser });
+        const qr = attempt.authAttemptQrPayload;
+        if (!qr?.startsWith('EZKA2|')) throw new Error('Configure the public Auth URL on the test stack');
+        const scan = async (id: number) => {
+          await device.goto(`${DEVICE_URL}/phone/ezkey/enrollments/${id}/auth`);
+          await device.getByTestId('demo-device-qr-input').fill(qr);
+          await device.getByTestId('demo-device-qr-submit').click();
+        };
+        // Two accounts of the same integration. Selecting the wrong one must leave the QR usable.
+        await scan(e.alice.enrollmentId);
+        await expect(device.getByTestId('demo-device-auth-error')).toBeVisible();
+        await scan(e.qr.enrollmentId);
+        await expect(device.getByTestId('demo-device-auto-eligibility')).toContainText(
+          knownBrowser ? 'offers automatic' : 'does not offer automatic',
+        );
+        if (scenario === 'disabled-after-pull') await toggle(false);
+        if (knownBrowser) {
+          await device.getByTestId('demo-device-auto-approve-button').click();
+          await expect(device.getByTestId('demo-device-result-card')).toBeVisible();
+        } else {
+          await answerOnDevice(device, true);
+        }
+        const result = await client.waitForAuthAttempt(attempt.authAttemptId, { timeoutSeconds: 5 });
+        expect(result.status).toBe(scenario === 'disabled-after-pull' ? 'INVALID' : 'ACCEPTED');
+      }
+    } finally {
+      await toggle(false);
+    }
+  });
+
+  test('23 forget in one browser prevents a late approval in another from issuing a session', async ({ page, browser }) => {
+    // Chromium accepts Secure cookies on localhost. This exercises the real cookie jar.
+    await startApp({ cookieSecure: true });
+    const other = await browser.newPage({ baseURL: APP_URL });
+    const open = async (tab: Page) => {
+      await startLogin(tab, 'qr');
+      const code = (await tab.getByTestId('login-challenge').locator('p').nth(1).innerText()).trim();
+      await openOnDevice(device, e.qr.enrollmentId, code);
+    };
+    try {
+      for (const tab of [page, other]) {
+        await open(tab);
+        await answerOnDevice(device, true);
+        await expect(tab.getByTestId('home')).toBeVisible();
+      }
+      await other.getByTestId('home-logout').click();
+      await expect(other.getByTestId('login-form')).toBeVisible();
+      const known = await other.context().cookies();
+      expect(known.some(c => c.name === '__Host-ezkey_known_browser' && c.secure && c.httpOnly)).toBe(true);
+      await open(other);
+      await page.getByTestId('home-forget-browsers').click();
+      await expect(page.getByTestId('home-browsers-forgotten')).toBeVisible();
+      await answerOnDevice(device, true);
+      await expect(other.getByTestId('login-error-code')).toContainText('login-not-found');
+      await other.reload();
+      await expect(other.getByTestId('login-form')).toBeVisible();
+      await page.reload();
+      await expect(page.getByTestId('home')).toBeVisible();
+    } finally {
+      await other.close();
+      await startApp();
+    }
   });
 });
