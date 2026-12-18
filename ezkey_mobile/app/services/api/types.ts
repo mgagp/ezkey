@@ -48,7 +48,8 @@ export type Installation = {
  */
 export type EnrollmentSummary = {
   id: string;
-  integrationId: string;
+  /** Legacy local records only. This misnamed field held the enrollment id. */
+  integrationId?: string;
   integrationName: string;
   tenantName?: string;
   tenantId?: number;

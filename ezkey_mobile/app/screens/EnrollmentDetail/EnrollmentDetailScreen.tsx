@@ -34,6 +34,9 @@ import {
   useMarkEnrollmentPendingChecked,
   useSetEnrollmentAutoSignIn,
 } from '../../hooks/useEnrollments';
+import {requiresProtectedApproval} from '../../services/security/approvalRequirement';
+import {securityPreferenceStorage} from '../../services/storage/securityPreferenceStorage';
+import {isScanCandidate} from '../../services/pendingAuth/scanSignIn';
 import {useScanSignIn} from '../../hooks/useScanSignIn';
 import {EnrollmentScannerModal} from '../../components/EnrollmentScannerModal';
 import {cryptoService} from '../../services/crypto';
@@ -219,20 +222,24 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
     setInlineFeedback(undefined);
   }, []);
 
-  // "Scan the QR instead" (#1892): same scan path as Home; the QR may belong to another enrollment.
+  // "Scan the QR instead" (#1892): same scan path as Home; limit the scan to this account.
   const handleScannedAttempt = useCallback(
     (scanned: StoredEnrollment, attempt: PendingAttempt) => {
       setIsEnteringCode(false);
       setCodeInput('');
-      if (scanned.id !== enrollmentId) {
-        navigation.push('EnrollmentDetail', {enrollmentId: scanned.id});
-      }
       navigation.push('PendingAuth', {enrollmentId: scanned.id, initialAttempt: attempt});
     },
-    [enrollmentId, navigation],
+    [navigation],
   );
-  const scanSignIn = useScanSignIn(handleScannedAttempt);
+  const scanSignIn = useScanSignIn(handleScannedAttempt, enrollment ? [enrollment] : [], navigation, true);
   useAccessibilityAnnouncement(scanSignIn.feedback);
+  const autoSignInExplanation = [
+    t('enrollmentDetail.autoSignInBody'),
+    scanSignIn.deviceConfirmation || enrollment?.approvalPolicy === 'required'
+      ? t('scanSignIn.protected')
+      : t('scanSignIn.immediate'),
+    t('enrollmentDetail.autoSignInReenable'),
+  ].join(' ');
 
   // Automatic sign-in opt-in (#1892, L3): only the person turns it on, after local authentication
   // (the rule for lowering the security preference); turning it off asks nothing.
@@ -249,8 +256,34 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
       setAutoSignInBusy(true);
       setAutoSignInError(undefined);
       try {
-        if (next && (await cryptoService.canUseProtectedSigning())) {
-          await cryptoService.authenticateSecurityPreferenceDowngrade();
+        if (next) {
+          if (await cryptoService.canUseProtectedSigning()) {
+            if (!(await cryptoService.authenticateSecurityPreferenceDowngrade())) {
+              setAutoSignInError(t('enrollmentDetail.autoSignInChangeUnavailable'));
+              return;
+            }
+          } else {
+            const required = requiresProtectedApproval({
+              securityPreference: await securityPreferenceStorage.getSecurityLevel(),
+              enrollmentApprovalPolicy: enrollment.approvalPolicy,
+            });
+            if (required || !(await cryptoService.hasNoDeviceCredential())) {
+              setAutoSignInError(t('enrollmentDetail.autoSignInChangeUnavailable'));
+              return;
+            }
+            const consent = await new Promise<boolean>(resolve =>
+              Alert.alert(t('enrollmentDetail.autoSignInTitle'), t('scanSignIn.noLock'), [
+                {text: t('scanSignIn.cancel'), onPress: () => resolve(false)},
+                {text: t('scanSignIn.enable'), onPress: () => resolve(true)},
+              ]),
+            );
+            if (!consent) {
+              return;
+            }
+          }
+          if (navigation.isFocused?.() === false) {
+            return;
+          }
         }
         await setEnrollmentAutoSignIn.mutateAsync({id: enrollment.id, enabled: next});
       } catch (error) {
@@ -267,7 +300,7 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
         setAutoSignInBusy(false);
       }
     },
-    [autoSignInBusy, enrollment, setEnrollmentAutoSignIn, t],
+    [autoSignInBusy, enrollment, navigation, setEnrollmentAutoSignIn, t],
   );
 
   const handleCheckPending = useCallback(async (code: number) => {
@@ -564,12 +597,12 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
             }}
             style={[
               styles.primaryButton,
-              !codeReady || isCheckingPending ? styles.disabledButton : undefined,
+              !codeReady || isCheckingPending || scanSignIn.isWorking ? styles.disabledButton : undefined,
             ]}
             onPress={() => handleCheckPending(Number(codeInput))}
-            disabled={!codeReady || isCheckingPending}
+            disabled={!codeReady || isCheckingPending || scanSignIn.isWorking}
             accessibilityRole="button"
-            accessibilityState={{disabled: !codeReady || isCheckingPending, busy: isCheckingPending}}>
+            accessibilityState={{disabled: !codeReady || isCheckingPending || scanSignIn.isWorking, busy: isCheckingPending}}>
             <Text style={styles.primaryLabel}>
               {isCheckingPending
                 ? t('enrollmentDetail.checkingPending')
@@ -593,31 +626,32 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
             keyboardType="number-pad"
             maxLength={6}
             autoFocus
-            editable={!isCheckingPending}
+            editable={!isCheckingPending && !scanSignIn.isWorking}
             accessibilityLabel={t('enrollmentDetail.enterCodeInput')}
             accessibilityHint={t('enrollmentDetail.enterCodeHint')}
           />
           <Text style={styles.codeHint}>{t('enrollmentDetail.enterCodeHint')}</Text>
-          <TouchableOpacity
+          {isScanCandidate(enrollment) ? <TouchableOpacity
             testID="ezkey.e2e.enrollmentDetail.scanInstead"
             onPress={() => {
               setInlineFeedback(undefined);
               scanSignIn.openScanner();
             }}
-            disabled={isCheckingPending || scanSignIn.isWorking}
+            disabled={isCheckingPending || scanSignIn.isWorking || autoSignInBusy}
             accessibilityRole="button"
             accessibilityState={{
-              disabled: isCheckingPending || scanSignIn.isWorking,
+              disabled: isCheckingPending || scanSignIn.isWorking || autoSignInBusy,
               busy: scanSignIn.isWorking,
             }}>
             <Text style={styles.codeCancel}>
               {scanSignIn.isWorking ? t('scanSignIn.working') : t('enrollmentDetail.scanInstead')}
+              {'\n'}{scanSignIn.mode}
             </Text>
-          </TouchableOpacity>
+          </TouchableOpacity> : null}
           <TouchableOpacity
             testID="ezkey.e2e.enrollmentDetail.codeCancel"
             onPress={handleCancelCodeEntry}
-            disabled={isCheckingPending}
+            disabled={isCheckingPending || scanSignIn.isWorking}
             accessibilityRole="button">
             <Text style={styles.codeCancel}>{t('enrollmentDetail.enterCodeCancel')}</Text>
           </TouchableOpacity>
@@ -662,9 +696,10 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
               onValueChange={handleToggleAutoSignIn}
               disabled={autoSignInBusy}
               accessibilityLabel={t('enrollmentDetail.autoSignInTitle')}
+              accessibilityHint={autoSignInExplanation}
             />
           </View>
-          <Text style={styles.autoSignInBody}>{t('enrollmentDetail.autoSignInBody')}</Text>
+          <Text style={styles.autoSignInBody}>{autoSignInExplanation}</Text>
           {autoSignInError ? (
             <Text style={styles.autoSignInError}>{autoSignInError}</Text>
           ) : null}
@@ -672,10 +707,12 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
       ) : null}
 
       <EnrollmentScannerModal
+        key={scanSignIn.sessionId}
         visible={scanSignIn.scannerVisible}
         onDismiss={scanSignIn.closeScanner}
         onScanned={scanSignIn.handleScanned}
-        title={t('scanSignIn.title')}
+        onAmbiguous={scanSignIn.handleAmbiguous}
+        title={[enrollment.enrollmentName, scanSignIn.mode].filter(Boolean).join(' · ')}
         cancelLabel={t('scanSignIn.cancel')}
         debugPaste={
           scanSignIn.debugPasteAvailable

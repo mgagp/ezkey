@@ -30,11 +30,15 @@ describe('securityPreferenceStorage', () => {
     );
   });
 
-  it('returns the default security level when storage contains an unsupported value', async () => {
+  it('requires confirmation for an unknown or unreadable preference', async () => {
     mockAsyncStorage.getItem.mockResolvedValue('biometric-only');
 
     await expect(securityPreferenceStorage.getSecurityLevel()).resolves.toBe(
-      DEFAULT_SECURITY_LEVEL,
+      'confirm-before-approvals',
+    );
+    mockAsyncStorage.getItem.mockRejectedValueOnce(new Error('IO'));
+    await expect(securityPreferenceStorage.getSecurityLevel()).resolves.toBe(
+      'confirm-before-approvals',
     );
   });
 
@@ -47,9 +51,9 @@ describe('securityPreferenceStorage', () => {
     );
   });
 
-  it('normalizes missing or invalid values to the default level', () => {
+  it('uses the default only for an absent preference', () => {
     expect(normalizeSecurityLevel()).toBe(DEFAULT_SECURITY_LEVEL);
-    expect(normalizeSecurityLevel('high-assurance')).toBe(DEFAULT_SECURITY_LEVEL);
+    expect(normalizeSecurityLevel('high-assurance')).toBe('confirm-before-approvals');
     expect(normalizeSecurityLevel('standard')).toBe('standard');
     expect(normalizeSecurityLevel('confirm-before-approvals')).toBe(
       'confirm-before-approvals',

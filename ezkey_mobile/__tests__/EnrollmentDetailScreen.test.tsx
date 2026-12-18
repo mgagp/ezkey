@@ -480,6 +480,7 @@ describe('EnrollmentDetailScreen', () => {
   });
 
   describe('QR sign-in (#1892)', () => {
+    beforeEach(() => { jest.spyOn(cryptoService, 'getPublicKey').mockResolvedValue('device'); });
     const SELECTOR = 'q3JtU1b7x0V2m9aKd8s4Zw';
     const byIdIn = (tree: renderer.ReactTestRenderer) => (id: string) =>
       tree.root.find(node => node.props.testID === id);
@@ -505,6 +506,57 @@ describe('EnrollmentDetailScreen', () => {
 
       expect(cryptoService.authenticateSecurityPreferenceDowngrade).toHaveBeenCalledTimes(1);
       expect(setAutoSignIn).toHaveBeenCalledWith({id: enrollmentId, enabled: true});
+    });
+
+    it.each([true, false])('a confirmed absence of credentials still requires consent (%s)', async allow => {
+      jest.mocked(cryptoService.canUseProtectedSigning).mockResolvedValue(false);
+      jest.spyOn(cryptoService, 'hasNoDeviceCredential').mockResolvedValue(true);
+      const prompt = jest.spyOn(Alert, 'alert').mockImplementation((_title, _body, buttons) => {
+        buttons?.[allow ? 1 : 0].onPress?.();
+      });
+      const {navigation, route} = renderDetail();
+      const tree = await renderScreen(navigation, route);
+      await renderer.act(async () => {
+        await byIdIn(tree)('ezkey.e2e.enrollmentDetail.autoSignInSwitch').props.onValueChange(true);
+      });
+      expect(prompt).toHaveBeenCalledTimes(1);
+      expect(setAutoSignIn).toHaveBeenCalledTimes(allow ? 1 : 0);
+    });
+
+    it('a temporarily unavailable credential does not offer a bypass', async () => {
+      jest.mocked(cryptoService.canUseProtectedSigning).mockResolvedValue(false);
+      jest.spyOn(cryptoService, 'hasNoDeviceCredential').mockResolvedValue(false);
+      const prompt = jest.spyOn(Alert, 'alert');
+      const {navigation, route} = renderDetail();
+      const tree = await renderScreen(navigation, route);
+      await renderer.act(async () => {
+        await byIdIn(tree)('ezkey.e2e.enrollmentDetail.autoSignInSwitch').props.onValueChange(true);
+      });
+      expect(prompt).not.toHaveBeenCalled();
+      expect(setAutoSignIn).not.toHaveBeenCalled();
+    });
+
+    it('never selects B from A even on the same installation', async () => {
+      const b = {...healthyEnrollment, id: 'b', enrollmentId: '2', autoSignInEnabled: true};
+      mockUseEnrollments.mockReturnValue({
+        data: {enrollments: [healthyEnrollment, b], broken: [], collectionError: false},
+        isLoading: false, refetch: jest.fn(),
+      } as never);
+      jest.mocked(cryptoService.getPublicKey).mockImplementation(async id => id === b.id ? 'device' : 'other');
+      const {navigation, route} = renderDetail();
+      const tree = await renderScreen(navigation, route);
+      const byId = byIdIn(tree);
+      await renderer.act(async () => {byId('ezkey.e2e.enrollmentDetail.checkPending').props.onPress();});
+      await renderer.act(async () => {await byId('ezkey.e2e.enrollmentDetail.scanInstead').props.onPress();});
+      const scanner = tree.root.findByType(EnrollmentScannerModal);
+      expect(scanner.props.title).toContain(healthyEnrollment.enrollmentName);
+      await renderer.act(async () => {
+        scanner.props.onScanned('EZKA2|IVnkSK9CSh0SW9y-4zSeVw|57|' + SELECTOR + '|https://auth.acme.example');
+      });
+      expect(cryptoService.getPublicKey).not.toHaveBeenCalledWith(b.id);
+      expect(mockClaimPendingAttempt).not.toHaveBeenCalled();
+      expect(navigation.push).not.toHaveBeenCalled();
+      expect(JSON.stringify(tree.toJSON())).toContain('Scan from Home');
     });
 
     it('a cancelled confirmation leaves it off', async () => {
@@ -577,7 +629,7 @@ describe('EnrollmentDetailScreen', () => {
       expect(scanner.props.visible).toBe(true);
 
       await renderer.act(async () => {
-        scanner.props.onScanned(`EZKA1|1|57|${SELECTOR}|https://auth.acme.example`);
+        scanner.props.onScanned(`EZKA2|IVnkSK9CSh0SW9y-4zSeVw|57|${SELECTOR}|https://auth.acme.example`);
         await new Promise(resolve => setTimeout(resolve, 0));
       });
 
@@ -588,22 +640,25 @@ describe('EnrollmentDetailScreen', () => {
       );
       expect(navigation.push).toHaveBeenCalledWith('PendingAuth', {
         enrollmentId,
-        initialAttempt: pendingAttempt,
+        initialAttempt: {...pendingAttempt, scanConsent: false, scanProtected: false},
       });
     });
 
     it('a QR for a server this phone is not enrolled with makes no call', async () => {
       const {navigation, route} = renderDetail();
       const tree = await renderScreen(navigation, route);
+      const byId = byIdIn(tree);
+      await renderer.act(async () => {byId('ezkey.e2e.enrollmentDetail.checkPending').props.onPress();});
+      await renderer.act(async () => {await byId('ezkey.e2e.enrollmentDetail.scanInstead').props.onPress();});
       const scanner = tree.root.findByType(EnrollmentScannerModal);
 
       await renderer.act(async () => {
-        scanner.props.onScanned(`EZKA1|99|57|${SELECTOR}|https://auth.other.example`);
+        scanner.props.onScanned(`EZKA2|IVnkSK9CSh0SW9y-4zSeVw|57|${SELECTOR}|https://auth.other.example`);
         await new Promise(resolve => setTimeout(resolve, 0));
       });
 
       expect(mockClaimPendingAttempt).not.toHaveBeenCalled();
-      expect(JSON.stringify(tree.toJSON())).toContain('No enrollment on this phone for this sign-in.');
+      expect(JSON.stringify(tree.toJSON())).toContain('No match for this account.');
     });
   });
 });

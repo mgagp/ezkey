@@ -167,14 +167,14 @@ proof token and integration verification material needed for later auth flows.
 
 | Aspect | `EnrollmentSummary` | `StoredEnrollment` | Notes |
 | --- | --- | --- | --- |
-| Identity | `id`, `integrationId` | same | `id` is the installation-scoped local enrollment handle (navigation, storage, Keystore). `integrationId` holds the **server enrollment id** (the bind response carries no integration id), so it is never compared with an integration id; QR sign-in matches on the installation only (#1892). |
+| Identity | `id` | `id`, `enrollmentId` | Use the installation-scoped `id` for storage, Keystore and navigation. `enrollmentId` is the server enrollment. A legacy optional `integrationId` held that enrollment ID. Ignore it. Bind is unchanged and scans route by existing device public key (#1906). |
 | Integration display | `integrationName` | same | Raw integration name. Home card title uses Purpose (localized Administration when `isSystemIntegration`). |
 | Admin MFA flags | `isSystemIntegration`, `adminType` | same | From bind. Purpose + Role; never parsed from `enrollmentName`. |
 | Tenant grouping | `tenantName`, `tenantId`, `tenantDescription` | same | Home section (name + description) when the tenant is a distinct business org. Hidden on admin MFA cards and when the name repeats the installation. |
 | Trust-zone ownership | `installation` object | same | Enrollment belongs to this installation; identity = normalized Auth URL. |
 | Activity timestamps | `createdAt`, `lastActivityAt` | same | Current app uses these as the minimal durable activity snapshot. |
 | Favorites | `favorited` | same | A purely local ordering preference. |
-| Automatic sign-in opt-in | absent | `autoSignInEnabled` | The person's opt-in to automatic sign-in from known browsers (#1892, L3). Off unless exactly `true`; turned on only after local authentication; never offered on admin MFA rows (L4). Persisted in metadata (like `approvalPolicy`), never sent to the server. |
+| Automatic sign-in opt-in | absent | `autoSignInEnabled` | Local, per enrollment, off unless exactly `true`. Never sent as a setting or offered to administrators. See [activation safeguards](../../docs/QR_SIGN_IN.md). Serialize metadata updates to preserve an opt-out across concurrent refreshes. |
 | Server routing | `installation.authUrl` | same | Allows per-installation server targeting. |
 | Proof token | absent | `enrollmentProofToken` | Needed for later `pending` requests and rehydrated from secure storage. |
 | Integration verification key | absent | `integrationPublicKey` | Needed to verify bind, verify result, pending, and respond result signatures. |
@@ -265,8 +265,9 @@ integration signature on the canonical pending payload.
 | `authAttemptId` | Attempt identifier used for respond | `pending` response | No | Pending screen respond submission |
 | `authAttemptProofToken` | One-time proof token for respond | `pending` response | No | Pending screen signing logic |
 | `authAttemptProofTokenSignedByIntegration` | Integration signature over pending payload | `pending` response | No | Pending screen trust check |
-| `challengeCode` | The code the person typed, which selected the attempt | Typed on Enrollment Detail, or read from the sign-in QR (#1892); verified by the pending signature | No | Pending screen card echo and approve |
+| `challengeCode` | Attempt code | Entered manually or scanned. Verified by the signed reply. | No | Card and approval |
 | `autoAcceptEligible` | Eligibility the integration signed in `proofToken|id|code|eligible` | Scanned `pending` response, verified before the object exists (#1892) | Yes (absent on a typed pull) | Automatic branch guard (`canAutoAccept`) |
+| `scanConsent`, `scanProtected` | Capture-time consent and confirmation floor | In memory only. Never take these from the QR or send them to the API. | Yes | Automatic approval and protected signing |
 | `integrationName` | Integration label shown in pending UI | Persisted enrollment record | No | Pending screen display |
 | `tenantName` | Tenant label for fallback identity display | Persisted enrollment record | Yes | Pending screen display |
 | `createdAt` | Local timestamp when the attempt was materialized in UI | Pending screen local state | No | Pending screen result display |

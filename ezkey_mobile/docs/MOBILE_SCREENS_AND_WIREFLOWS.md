@@ -35,6 +35,12 @@ server context and takes the code the person reads on the initiating screen, and
 approve/deny. Home pulls only through **Scan to sign in** (#1892): the person's scan of the QR on the
 integrating screen, which selects the exact attempt; there is no other pull from Home.
 
+**Scan entry (#1906).** Show it for usable non-admin accounts. The action and viewfinder
+announce review, required phone confirmation or possible immediate approval. Home uses a
+conditional warning for mixed accounts. Detail stays on the chosen account. Keep manual
+entry available. [Risk and recovery](../../docs/QR_SIGN_IN.md) also apply to an uncertain
+result. The result confirms approval only. The service confirms the browser session.
+
 ## Screen Inventory
 
 | Screen | Purpose | Primary actions | Main dependencies | In primary flow? |

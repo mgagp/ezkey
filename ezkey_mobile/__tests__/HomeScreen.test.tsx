@@ -9,6 +9,7 @@
  */
 
 import React from 'react';
+import {cryptoService} from '../app/services/crypto';
 import {Text} from 'react-native';
 import renderer from 'react-test-renderer';
 import {useNavigation} from '@react-navigation/native';
@@ -291,7 +292,87 @@ describe('HomeScreen', () => {
   });
 
   describe('Scan to sign in (#1892)', () => {
+    beforeEach(() => { jest.spyOn(cryptoService, 'getPublicKey').mockResolvedValue('device'); });
     const SELECTOR = 'q3JtU1b7x0V2m9aKd8s4Zw';
+
+    const qr = 'EZKA2|IVnkSK9CSh0SW9y-4zSeVw|57|' + SELECTOR + '|https://auth.acme.example';
+    const setupScanner = async (account = healthyEnrollment) => {
+      mockUseEnrollments.mockReturnValue({
+        data: {enrollments: [account], broken: [], collectionError: false},
+        isLoading: false, refetch: jest.fn(),
+      } as never);
+      let tree!: renderer.ReactTestRenderer;
+      await renderer.act(async () => {
+        tree = renderer.create(<HomeScreen />);
+      });
+      return tree;
+    };
+    const open = async (tree: renderer.ReactTestRenderer) => {
+      await renderer.act(async () => {
+        await tree.root.find(node => node.props.testID === 'ezkey.e2e.home.scanToSignIn').props.onPress();
+      });
+      return tree.root.findByType(EnrollmentScannerModal).props;
+    };
+
+    it('hides scan when only administrators are enrolled', async () => {
+      const admin = {...healthyEnrollment, isSystemIntegration: true};
+      const tree = await setupScanner(admin);
+      expect(tree.root.findAll(node => node.props.testID === 'ezkey.e2e.home.scanToSignIn')).toHaveLength(0);
+    });
+
+    it('rejects multiple codes, stale callbacks and duplicate frames', async () => {
+      const tree = await setupScanner();
+      const first = await open(tree);
+      expect(first.title).toContain('review the request');
+      await renderer.act(async () => {
+        first.onAmbiguous();
+        first.onScanned(qr);
+      });
+      expect(JSON.stringify(tree.toJSON())).toContain('just one QR');
+      const second = await open(tree);
+      await renderer.act(async () => {
+        first.onScanned(qr);
+        first.onAmbiguous();
+      });
+      expect(claimPendingAttempt).not.toHaveBeenCalled();
+      jest.mocked(claimPendingAttempt).mockResolvedValue({kind: 'none'});
+      await renderer.act(async () => {
+        second.onScanned(qr);
+        second.onScanned(qr);
+      });
+      expect(claimPendingAttempt).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not follow a late pending response after leaving the screen', async () => {
+      const tree = await setupScanner();
+      const scanner = await open(tree);
+      let complete!: () => void;
+      jest.mocked(claimPendingAttempt).mockImplementation(() => new Promise(resolve => {
+        complete = () => resolve({kind: 'attempt', attempt: {autoAcceptEligible: true} as never});
+      }));
+      await renderer.act(async () => { scanner.onScanned(qr); });
+      expect(claimPendingAttempt).toHaveBeenCalledTimes(1);
+      await renderer.act(async () => { tree.unmount(); });
+      await renderer.act(async () => { complete(); });
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+
+    it('retains the review promised before a later cache update', async () => {
+      const tree = await setupScanner();
+      await open(tree);
+      mockUseEnrollments.mockReturnValue({
+        data: {enrollments: [{...healthyEnrollment, autoSignInEnabled: true}], broken: [], collectionError: false},
+        isLoading: false, refetch: jest.fn(),
+      } as never);
+      await renderer.act(async () => { tree.update(<HomeScreen />); });
+      const scanner = tree.root.findByType(EnrollmentScannerModal).props;
+      expect(scanner.title).toContain('review the request');
+      jest.mocked(claimPendingAttempt).mockResolvedValue({kind: 'attempt', attempt: {autoAcceptEligible: true} as never});
+      await renderer.act(async () => { scanner.onScanned(qr); });
+      expect(mockPush).toHaveBeenLastCalledWith('PendingAuth', expect.objectContaining({
+        initialAttempt: expect.objectContaining({scanConsent: false}),
+      }));
+    });
 
     it('is absent without an enrollment', async () => {
       let tree: renderer.ReactTestRenderer;
@@ -337,7 +418,7 @@ describe('HomeScreen', () => {
       expect(scanner.props.visible).toBe(true);
 
       await renderer.act(async () => {
-        scanner.props.onScanned(`EZKA1|1|57|${SELECTOR}|https://auth.acme.example`);
+        scanner.props.onScanned(`EZKA2|IVnkSK9CSh0SW9y-4zSeVw|57|${SELECTOR}|https://auth.acme.example`);
         await new Promise(resolve => setTimeout(resolve, 0));
       });
 
@@ -346,7 +427,7 @@ describe('HomeScreen', () => {
       });
       expect(mockPush).toHaveBeenNthCalledWith(2, 'PendingAuth', {
         enrollmentId: healthyEnrollment.id,
-        initialAttempt: attempt,
+        initialAttempt: {...attempt, scanConsent: false, scanProtected: false},
       });
     });
 
@@ -361,11 +442,14 @@ describe('HomeScreen', () => {
         tree = renderer.create(<HomeScreen />);
       });
       await renderer.act(async () => {
+        await tree!.root.find(node => node.props.testID === 'ezkey.e2e.home.scanToSignIn').props.onPress();
+      });
+      await renderer.act(async () => {
         tree!.root.findByType(EnrollmentScannerModal).props.onScanned('EZKA1|1|57');
         await new Promise(resolve => setTimeout(resolve, 0));
       });
       expect(claimPendingAttempt).not.toHaveBeenCalled();
-      expect(JSON.stringify(tree!.toJSON())).toContain('This QR is not a valid sign-in code.');
+      expect(JSON.stringify(tree!.toJSON())).toContain('Enter the code');
     });
   });
 });

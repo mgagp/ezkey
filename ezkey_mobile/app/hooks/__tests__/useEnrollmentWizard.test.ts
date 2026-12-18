@@ -386,11 +386,11 @@ describe('handleQrScanned — sign-in QR (#1892)', () => {
     expect(result.current.hasDraft).toBe(false);
   });
 
-  it('also catches a quoted sign-in text', async () => {
+  it.each(['"EZKA2|https://auth.example.com"', '"EZKA3|42"', '"EZKA2|8TwuT20EDLaFxFkYPaqn0A|42|AAECAwQFBgcICQoLDA0ODw|https://auth.example.org"'])('also catches a quoted sign-in text %s', async text => {
     const {result} = renderHook();
 
     await act(async () => {
-      result.current.handleQrScanned('"EZKA1|12|57|q3JtU1b7x0V2m9aKd8s4Zw|https://auth.example.com"');
+      result.current.handleQrScanned(text);
     });
 
     expect(mockParseQrPayload).not.toHaveBeenCalled();

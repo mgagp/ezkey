@@ -138,7 +138,7 @@ describe('canAutoAccept (#1892, L3 and L4)', () => {
           for (const adminType of [undefined, 'TENANT_ADMIN', 'GLOBAL_ADMIN'] as const) {
             if (
               canAutoAccept(
-                {autoAcceptEligible: eligible},
+                {autoAcceptEligible: eligible, scanConsent: optIn},
                 {autoSignInEnabled: optIn, isSystemIntegration: system, adminType},
               )
             ) {

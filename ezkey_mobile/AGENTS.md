@@ -110,6 +110,15 @@ A warm `assembleRelease` or a debug install does **not** prove a Play AAB. When 
 
 ## Android debug build (agents — read first)
 
+For #1906, separate [optical, debug-paste and protocol evidence](../docs/QR_SIGN_IN.md).
+Check the enrolled Auth URL against the tunnel and Integration API configuration without
+printing secrets. Keep the existing stack ports. Never clear app data to retry a scan.
+If Windows Ninja repeats a dirty manifest or long path error, build the same sources and
+local ignored configuration under a short path, then update the debug package in place.
+Open the app before starting a time-limited attempt on a slow wireless connection.
+Check pasted text byte-for-byte if a keyboard changes case. Never normalize the signed
+or hashed input to accommodate a test tool.
+
 **Do not improvise `JAVA_HOME` or bare `./gradlew` on Windows.** The maintainer PATH often exposes **JDK 25** (`C:\Tools\jdk-25…`), which breaks React Native 0.87 Android (`Unsupported class file major version 69`, `com.facebook.react.settings` plugin errors). Android Studio JBR is also **not** always at `C:\Program Files\Android\Android Studio\jbr` (this workstation uses `Android Studio1\jbr`).
 
 **macOS (#1175):** `resolve-android-jdk.sh` finds a JDK 17 under `~/.sdkman/candidates/java/17.*`,

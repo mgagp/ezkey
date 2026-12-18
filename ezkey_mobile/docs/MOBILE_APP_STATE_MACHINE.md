@@ -216,44 +216,28 @@ stateDiagram-v2
 
 ### 2b. Scan to sign in (`ScanSignIn`, #1892)
 
-**Owner code:** `useScanSignIn.ts` (entry, scanner, copy), `scanSignIn.ts` (parse, match, pull in turn),
-`signInQr.ts` (parser), `claimPendingAttempt.ts` with `selector`. Design and frozen strings:
-[`TB-2026-12-17-qr-sign-in-fluid-path`](../../product-docs/global/backlog/TB-2026-12-17-qr-sign-in-fluid-path.md),
-ADR-0021 § Amendment 2026-12-17.
+**Owner code** in `useScanSignIn.ts`, `scanSignIn.ts` and `signInQr.ts`.
+See the [routing fixture and consent matrix](../../docs/QR_SIGN_IN.md).
 
-Two entries reach the same path: **Scan to sign in** on Home (shown when at least one healthy
-enrollment exists) and **Scan the QR instead** on the `EnterCode` step. The typed code keeps working
-everywhere; a typed pull is unchanged on the wire.
-
-| Event | From | To | Guard | Effect |
-| --- | --- | --- | --- | --- |
-| Scan to sign in / Scan the QR instead | Home / `EnterCode` | `ScanSignIn` (scanner open) | Camera granted (or the F2a debug paste field, test harness only) | No network |
-| Scanned text without `EZKA1` | `ScanSignIn` | feedback | — | An enrollment invitation → "This QR adds an account…"; anything else → "not an Ezkey sign-in code". No network |
-| `EZKA1` text that does not parse | `ScanSignIn` | feedback | Rule 5 | "This QR is not a valid sign-in code". Never turned into a typed pull. No network |
-| No local non-administrator enrollment on the QR's normalized `authUrl` (installation) | `ScanSignIn` | feedback | — | "No enrollment on this phone for this sign-in". **No network call**; the QR's URL is never called. The QR's `integrationId` is validated but not matched: the bind response carries no integration id, so the stored `integrationId` holds the server enrollment id. Administrator enrollments are never candidates (no QR selects an administrator attempt in v0.3.0) |
-| Matching enrollments | `ScanSignIn` | `ScanPulling` | One scan at a time (`workingRef`) | For each match, in list order: last-checked timestamp (best-effort), then `claimPendingAttempt(enrollment, code, {selector})` against the enrollment's own `authUrl` |
-| `none` (204) | `ScanPulling` | next match / feedback | — | All `204` → "No sign-in request matches this QR…" (expired, already scanned, wrong selector look alike) |
-| Binding failed or key missing on one match | `ScanPulling` | next match | Enrollment-local failure | If no match yields an attempt, the first such error is shown |
-| `fail_closed` / transport error | `ScanPulling` | feedback | — | Stop at once |
-| `attempt` | `ScanPulling` | `PendingAuth` | Four-segment signature verified | From Home: push Detail, then PendingAuth (Back lands on the enrollment). From Detail: push PendingAuth (Detail of the other enrollment first when the QR is for another one) |
-
-Scanned claim (`claimPendingAttempt` with `selector`): the device signs `deviceProofToken|code|selector`
-and sends `authAttemptSelector`; the app verifies **only** `proofToken|authAttemptId|code|eligible`,
-with `eligible` from `authAttemptAutoAcceptEligible`. A missing or non-boolean flag is a failed
-verification (`invalid_pending_signature`); there is no fallback to the typed string (rule 1). The
-verified flag is kept on the attempt (`autoAcceptEligible`); the selector is not kept.
-
-The enrollment wizard dispatches on the same prefix: an `EZKA1` text scanned or pasted there shows
-"This is a sign-in code" and stops before any seed logging.
+| Event | Guard | Transition |
+| --- | --- | --- |
+| Home or Detail opens scanner | A healthy non-admin account is in scope | Show the mode on the action and in the viewfinder. Snapshot the accounts, consent and required confirmation before requesting permission. Detail scopes to the displayed account. |
+| User closes, leaves or backgrounds the scanner | Invalidate this scan session | Ignore subsequent callbacks. No late navigation or automatic approval. |
+| Multiple symbols, non-sign-in, malformed or old `EZKA` version | Stop before selecting a key | Show feedback. Never extract digits or invoke a typed pull. The enrollment wizard directs sign-in codes here. |
+| One valid `EZKA2` | Compare public-key hints locally at the enrolled installation | An absent or ambiguous match stops without signing, activity writes or network requests. |
+| One unique match | Scanner session still current | Record only its check time. Sign `deviceProofToken\|code\|selector`. Send `authAttemptSelector` to its stored URL once. |
+| `204`, `429`, binding failure, invalid signature or transport error | Never retry another enrollment | Show the appropriate feedback. |
+| Signed reply | Verify only `proofToken\|authAttemptId\|code\|eligible` with an actual boolean flag | Retain verified eligibility and the capture guards, discard the selector. Home puts Detail below Pending Auth. Detail stays on this account. |
 
 ```mermaid
 stateDiagram-v2
-  [*] --> ScanSignIn: Scan to sign in / Scan the QR instead
-  ScanSignIn --> Feedback: not EZKA1 / invalid EZKA1 / no enrollment (no network)
-  ScanSignIn --> ScanPulling: matching enrollments
-  ScanPulling --> ScanPulling: 204 or enrollment-local failure, next match
-  ScanPulling --> Feedback: all 204 / fail_closed / error
-  ScanPulling --> PendingAuthScreen: attempt (eligible signed)
+  [*] --> ScanSignIn
+  ScanSignIn --> Feedback: unsupported, ambiguous or unmatched
+  ScanSignIn --> ScanPulling: unique key and active session
+  ScanPulling --> Feedback: no attempt or error
+  ScanPulling --> PendingAuthScreen: verified attempt in scope
+  ScanSignIn --> [*]: closed
+  ScanPulling --> [*]: abandoned
 ```
 
 ---
@@ -272,13 +256,14 @@ Implementation today is scattered React state + refs (`attempt`, `isProcessing`,
 | `EnrollmentLoading` | `isEnrollmentLoading` | Spinner |
 | `GlobalError` | `globalError` set; retryable | Error + Try again (keeps the loaded attempt) |
 | `NoLongerActive` | **Decided** ([#834](https://github.com/mgagp/ezkey/issues/834) Question 8; wire [#844](https://github.com/mgagp/ezkey/issues/844) m1 / #833; amended #895) | One sentence: the request is no longer active (or distinct “expired” copy). **Back only**, not Try again. **409** `auth-attempt-state-conflict` covers not-found, still `PENDING`, cancelled, already decided, superseded. **409** `auth-attempt-expired` covers wall-clock expiry after ownership proof (#895). |
-| `Ready` | `attempt` set, `!isProcessing` | Request card with `Code N` echo; Approve / Deny; leave-declines hint (Q5). The screen is entered only with the attempt the typed code selected; Approve sends that code, Deny none |
+| `Ready` | `attempt` set, `!isProcessing` | Request card with `Code N` echo; Approve / Deny; leave-declines hint (Q5). The screen is entered only with the attempt the code or scan selected; Approve sends that code, Deny none |
 | `Responding` | `isProcessing` / `respondInFlightRef` | Buttons disabled; “Sending…” on approve |
 | `UncertainDecision` | **Decided** ([#834](https://github.com/mgagp/ezkey/issues/834) Question 10); **delivered on #833** | After `respond` HTTP was sent: timeout / transport / undecidable. Catalog: result uncertain; check the sign-in where it was started; not a failure; Back only; lock `authAttemptId` (blocks leave-as-deny and a second decision). No idempotent respond. |
 | `ResultNotConfirmed` | HTTP 200 but no integration public key, no result signature, or an invalid one ([#834](https://github.com/mgagp/ezkey/issues/834) Questions 2 and 9) | Response sent, confirmation could not be verified; **Back only**; the attempt id stays locked |
 | `SigningUnavailable` | HTTP **503** `integration-signing-unavailable` (#844) | Local catalog; **retryable**. A retry **may** then return terminal **409** (for example wrong challenge already committed `INVALID` before signing failed). Not a Q8/Q10 Back-only state by itself. |
 | `AutoSigningIn` | `isAutoSigningIn` (#1892) | Spinner "Signing in to {integration}…" instead of the card while the automatic branch runs |
-| `AutoSignedIn` | `autoSignInCompleted` (#1892) | Result screen: "Signed in to {integration} automatically", **Turn off automatic sign-in**, Done (R5 bound) |
+| `AutoSignedIn` | `autoSignInCompleted` (#1892) | Verified automatic approval for this account, turn off and Done. The browser confirms the session. |
+| `UncertainDecision` after automatic respond | `autoSignInUncertain` | Check the initiating service. Offer opt-out. No second decision. |
 | `Completed` | After verified respond result + `setRecentAuthResult` | Navigates back to Detail |
 
 Internal refs (#833):
@@ -317,19 +302,18 @@ terminal 409).
 
 ### Automatic branch (#1892)
 
-Phone-side conditions (`canAutoAccept`), all required, anything missing is the card (fail-closed):
-the attempt came from a scanned pull whose verified answer signed `eligible=true`; the person turned
-**Automatic sign-in from known browsers** on for this enrollment (`autoSignInEnabled`, off by
-default, turning it on asks for local authentication like lowering the security preference); the
-enrollment is not an administrator's (`isSystemIntegration` / `adminType`, where the setting is not
-shown either). The server already refuses eligibility for the system integration (L4).
+`canAutoAccept` requires verified `eligible=true`, enrollment opt-in at capture and again
+before signing, and a non-administrator account. A valid `false` shows the card.
+A missing or malformed signed flag never reaches this screen. Device confirmation
+is independent. Preserve required protection at capture and any stricter setting at
+signing. Treat an unreadable preference as protected.
 
 | Event | Guard | Effect |
 | --- | --- | --- |
 | Screen opens with `canAutoAccept` | Once per mount (`autoStartedRef`) | `handleRespond(true, 'auto')`: same path as Approve, including `requiresProtectedApproval` before `signForRespond` (rule 6); the device signs `proofToken|true|auto` and sends `authAttemptAutoAccepted: true` with the code |
 | Leave (back) while the automatic respond runs | Held (`autoInFlightRef`; `beforeRemove` prevented, no deny) | Stay until the respond settles, so the result screen and its Turn off action always show (R5 bound). The hold ends on every outcome before any navigation (result, signed refusal, unconfirmed result, error); the HTTP client times out |
 | Protected prompt cancelled | Nothing sent | Card shows, no error (rule 6); Approve then sends the explicit string |
-| Other failure | — | Branch ends (`autoFallback`); the usual error states apply, then the card |
+| Transport cutoff after send or invalid result signature | Never assume failure or success | Uncertain decision, no retry. Keep the turn-off control available. |
 | Verified `APPROVED` | — | `AutoSignedIn`; recent result recorded as automatic; leave does not deny (decision locked) |
 | Verified `FAILED` (server refused the automatic form) | — | Same as any `FAILED`: back to Detail with the local refusal copy |
 | Turn off automatic sign-in | — | Writes `autoSignInEnabled=false` for this enrollment; next scan shows the card. Forgetting browsers is the integrating application's control (R5 bound 3) |
@@ -422,7 +406,7 @@ stateDiagram-v2
 | Enrollment bind re-entry | `isBinding` early return | useEnrollmentWizard `performBinding` |
 | Enrollment verify re-entry | `isSubmitting`; back no-op | `finalizeEnrollment` / `handleBack` |
 | Detail check re-entry | `isCheckingPending` | EnrollmentDetailScreen |
-| Scan re-entry (#1892) | `workingRef` / `isWorking` | `useScanSignIn` |
+| Scan re-entry (#1892) | `epoch`, `active`, `isWorking` | `useScanSignIn` |
 | Automatic branch runs once (#1892) | `autoStartedRef` | `usePendingAuth` |
 | Respond re-entry | `isProcessing` + refs (#833) | `handleRespond` |
 | Leave vs approve race | `respondInFlightRef` set before any `await` | #833 m2 |

@@ -53,6 +53,19 @@ describe('enrollmentStorage', () => {
     mockDeleteAllSealKeys.mockResolvedValue(true);
   });
 
+  it('keeps a turn-off when a concurrent timestamp update rewrites the collection', async () => {
+    let metadata = JSON.stringify([{id: 'one', autoSignInEnabled: true, approvalPolicy: 'unknown'}]);
+    mockAsyncStorage.getItem.mockImplementation(async () => metadata);
+    mockAsyncStorage.setItem.mockImplementation(async (_key, value) => { metadata = value; });
+    mockSecureStorage.getItem.mockResolvedValue('present');
+    await Promise.all([
+      enrollmentStorage.updateEnrollmentAutoSignIn('one', false),
+      enrollmentStorage.updateEnrollmentLastActivity('one', '2026-12-17T19:00:00.000Z'),
+    ]);
+    expect(JSON.parse(metadata)[0]).toMatchObject({autoSignInEnabled: false, lastActivityAt: '2026-12-17T19:00:00.000Z'});
+    expect((await enrollmentStorage.getEnrollmentById('one'))?.approvalPolicy).toBe('required');
+  });
+
   it('rehydrates a nested installation object from legacy flat storage records', async () => {
     mockAsyncStorage.getItem.mockResolvedValue(
       JSON.stringify([

@@ -113,6 +113,10 @@ class CryptoService {
     return nativeCrypto.deleteKeyPair(localEnrollmentId);
   }
 
+  hasNoDeviceCredential(): Promise<boolean> {
+    return nativeCrypto.hasNoDeviceCredential();
+  }
+
   canUseProtectedSigning(): Promise<boolean> {
     return nativeCrypto.canUseProtectedSigning();
   }

@@ -86,7 +86,7 @@ import {useEnrollmentStore} from '../../state/enrollmentStore';
 import {usePendingAuth} from '../usePendingAuth';
 import type {PendingAuthState} from '../usePendingAuth';
 import type {PendingAttempt} from '../../services/pendingAuth/types';
-import type {StoredEnrollment} from '../../services/storage/enrollmentStorage';
+import {enrollmentStorage, type StoredEnrollment} from '../../services/storage/enrollmentStorage';
 
 const mockUseEnrollmentById = jest.mocked(useEnrollmentById);
 const mockUseMarkEnrollmentPendingChecked = jest.mocked(useMarkEnrollmentPendingChecked);
@@ -662,7 +662,7 @@ describe('handleRespond', () => {
 // ---------------------------------------------------------------------------
 
 describe('automatic sign-in (#1892)', () => {
-  const eligibleAttempt: PendingAttempt = {...sampleAttempt, autoAcceptEligible: true};
+  const eligibleAttempt: PendingAttempt = {...sampleAttempt, autoAcceptEligible: true, scanConsent: true};
   const optedIn: StoredEnrollment = {...sampleEnrollment, autoSignInEnabled: true};
 
   const useEnrollment = (enrollment: StoredEnrollment) =>
@@ -679,6 +679,7 @@ describe('automatic sign-in (#1892)', () => {
   };
 
   it('runs on mount with the auto string and flag, then shows the result screen', async () => {
+    jest.spyOn(enrollmentStorage, 'getEnrollmentById').mockResolvedValue(optedIn);
     useEnrollment(optedIn);
     const {result} = renderHook('enr-1', eligibleAttempt);
     await flush();
@@ -696,7 +697,7 @@ describe('automatic sign-in (#1892)', () => {
       authAttemptChallengeResponse: 42,
     });
     expect(result.current.autoSignInCompleted).toBe(true);
-    expect(result.current.autoSignInTarget).toBe('Acme');
+    expect(result.current.autoSignInTarget).toBe('Marie Dupont · Acme');
     expect(defaultNav.goBack).not.toHaveBeenCalled();
     expect(mockSetRecentAuthResult).toHaveBeenCalledWith(
       'enr-1',
@@ -720,7 +721,52 @@ describe('automatic sign-in (#1892)', () => {
     expect(mockAuthAttemptsApi.respond).not.toHaveBeenCalled();
   });
 
+  it('respects the captured confirmation even when the preference has changed', async () => {
+    useEnrollment(optedIn);
+    jest.spyOn(enrollmentStorage, 'getEnrollmentById').mockResolvedValue(optedIn);
+    renderHook('enr-1', {...eligibleAttempt, scanProtected: true});
+    await flush();
+    expect(mockCryptoService.signForRespond).toHaveBeenCalledWith('enr-1', 'auto-respond-payload', true);
+  });
+
+  it('honors a turn-off stored between the scan and automatic signing', async () => {
+    useEnrollment(optedIn);
+    jest.spyOn(enrollmentStorage, 'getEnrollmentById').mockResolvedValue(sampleEnrollment);
+    const {result} = renderHook('enr-1', eligibleAttempt);
+    await flush();
+    expect(result.current.isAutoSigningIn).toBe(false);
+    expect(mockCryptoService.signForRespond).not.toHaveBeenCalled();
+    expect(mockAuthAttemptsApi.respond).not.toHaveBeenCalled();
+  });
+
+  it('drops a signature when the decision screen has lost focus', async () => {
+    useEnrollment(optedIn);
+    const nav = {...defaultNav, isFocused: jest.fn().mockReturnValue(true)};
+    jest.spyOn(enrollmentStorage, 'getEnrollmentById').mockResolvedValue(optedIn);
+    mockCryptoService.signForRespond.mockImplementationOnce(async () => {
+      nav.isFocused.mockReturnValue(false);
+      return 'sig';
+    });
+    renderHook('enr-1', eligibleAttempt, nav);
+    await flush();
+    expect(mockCryptoService.signForRespond).toHaveBeenCalledTimes(1);
+    expect(mockAuthAttemptsApi.respond).not.toHaveBeenCalled();
+  });
+
+  it('offers turn-off after a lost automatic response', async () => {
+    useEnrollment(optedIn);
+    jest.spyOn(enrollmentStorage, 'getEnrollmentById').mockResolvedValue(optedIn);
+    mockAuthAttemptsApi.respond.mockRejectedValueOnce(new Error('Network Error'));
+    const {result} = renderHook('enr-1', eligibleAttempt);
+    await flush();
+    expect(result.current.autoSignInUncertain).toBe(true);
+    expect(result.current.autoSignInCompleted).toBe(false);
+    expect(result.current.hasSubmittedServerDecision()).toBe(true);
+    expect(result.current.autoSignInTarget).toContain('Marie Dupont');
+  });
+
   it('rule 6: goes through the protected prompt, and cancelling it shows the card', async () => {
+    jest.spyOn(enrollmentStorage, 'getEnrollmentById').mockResolvedValue(optedIn);
     useEnrollment(optedIn);
     mockRequiresProtectedApproval.mockReturnValue(true);
     mockCryptoService.signForRespond.mockRejectedValueOnce({code: 'EZK_AUTH_CANCELLED'});
@@ -742,6 +788,7 @@ describe('automatic sign-in (#1892)', () => {
   });
 
   it('a refused automatic approval (signed FAILED) goes back like any failure', async () => {
+    jest.spyOn(enrollmentStorage, 'getEnrollmentById').mockResolvedValue(optedIn);
     useEnrollment(optedIn);
     mockAuthAttemptsApi.respond.mockResolvedValueOnce({
       authAttemptId: 1,
@@ -761,6 +808,7 @@ describe('automatic sign-in (#1892)', () => {
   });
 
   it('the result screen turns automatic sign-in off for this enrollment', async () => {
+    jest.spyOn(enrollmentStorage, 'getEnrollmentById').mockResolvedValue(optedIn);
     useEnrollment(optedIn);
     const {result} = renderHook('enr-1', eligibleAttempt);
     await flush();

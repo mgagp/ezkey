@@ -147,44 +147,39 @@ it. No confirmation dialog. Decided in the same note (Question 5, #834).
 
 ## Scan to Sign-In Flow (#1892)
 
-The integrating screen shows the code and a QR, `EZKA1|<integrationId>|<code>|<selector>|<authUrl>`.
-Scanning replaces typing the code; it never adds a channel the person did not start. Design, locks and
-the frozen strings: [`TB-2026-12-17-qr-sign-in-fluid-path`](../../product-docs/global/backlog/TB-2026-12-17-qr-sign-in-fluid-path.md);
-states and guards: [MOBILE_APP_STATE_MACHINE.md § 2b and § 3 Automatic branch](MOBILE_APP_STATE_MACHINE.md).
+The login shows a short code and, when available, a QR. Scan only a sign-in you started.
+A relayed QR can approve the wrong browser. See [QR sign-in](../../docs/QR_SIGN_IN.md)
+for the shared format and limitations, and [the state machine](MOBILE_APP_STATE_MACHINE.md)
+for transitions.
 
 ```mermaid
 flowchart TD
-  A[Home: Scan to sign in] --> S[Scanner]
-  B[Enter code step: Scan the QR instead] --> S
-  S --> P{EZKA1 parses?}
-  P -- no --> X[Refuse, no network]
-  P -- yes --> M{Local enrollment on the QR's installation authUrl?}
-  M -- no --> Y[No enrollment on this phone, no network]
-  M -- yes --> Q[Scanned pull: device signs token, code, selector]
-  Q --> V[Verify token, id, code, eligible]
-  V --> C{eligible true and opt-in on and not admin?}
-  C -- no --> D[Card: Approve or Deny]
-  C -- yes --> E[Automatic approval through the protected path]
-  E -- prompt cancelled --> D
-  E --> R[Result screen: Signed in automatically, Turn off]
+  H[Home, all healthy non-admin accounts] --> W[Show the mode before opening the camera]
+  D[Detail, current non-admin account only] --> W
+  W --> S{One valid EZKA2 symbol?}
+  S -- no --> X[Stop without a pull]
+  S -- yes --> M{One local hint match at the enrolled installation?}
+  M -- no --> X
+  M -- yes --> P[One signed pull to the stored URL]
+  P --> V{Verified four-field reply?}
+  V -- no --> F[Stop without a decision]
+  V -- yes --> C{Signed eligibility and opt-in at capture and signing?}
+  C -- no --> R[Review card]
+  C -- yes --> T{Confirmation required?}
+  T -- yes --> B[Ask for device authentication]
+  B -- cancelled --> R
+  B -- unavailable --> F
+  B -- confirmed --> A[Sign automatic approval]
+  T -- no --> A
+  A --> U[Show verified result or uncertainty and offer opt-out]
 ```
 
-| Step | Screen | User/system action | API call | Trust check | Result |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Home or Enter code | Person taps `Scan to sign in` / `Scan the QR instead` and scans | None | `EZKA1` parse (rule 5: a malformed one is refused, never pulled) | Scanner closes |
-| 2 | Same | App finds the local enrollments for the QR's integration and normalized installation | None when nothing matches | The QR's URL only selects; calls go to the enrollment's own `authUrl` | "No enrollment on this phone for this sign-in" when none |
-| 3 | Same | Scanned pull on each match in turn until a `200` | `POST /api/v1/auth-attempts/pending` with `authAttemptSelector` | Device signs `token|code|selector`; app verifies only `token|id|code|eligible` | A `204` everywhere: "No sign-in request matches this QR". Candidates are the non-administrator enrollments on the QR's installation; a binding failure, missing key or `429` on one candidate moves on and is reported only if none answers |
-| 4 | Pending Authentication | Card (QR + Approve), or the automatic branch when the integration signed `eligible=true`, the person's opt-in is on and the enrollment is not an administrator's | — | Fail-closed: any doubt is the card | — |
-| 5 | Pending Authentication | Approve/Deny as in the nominal flow; automatic approval signs `proofToken|true|auto` after `requiresProtectedApproval` | `POST /api/v1/auth-attempts/respond` (`authAttemptAutoAccepted: true` on the automatic form) | Respond result signature as usual | Automatic `APPROVED` shows the result screen with **Turn off automatic sign-in** (R5 bound) |
-
-Per-enrollment opt-in: Enrollment Detail shows **Automatic sign-in from known browsers** (off by
-default) on every enrollment except administrator ones (system integration, L4). Turning it on asks
-for local authentication when the phone offers it (the rule for lowering the security preference);
-turning it off asks nothing. The server still decides eligibility per attempt (integration switch,
-known browser, never the system integration), so the setting alone never signs anyone in.
-
-A scan spends one pull of each tried enrollment's budget, including a valid pull that matches
-nothing (accepted, brief § Pre-existing conditions).
+Consent is off by default. Enabling it asks for device authentication. Only confirmed
+absence of a screen lock with no required protection permits a separate explicit warning.
+Disable without a prompt. Unreadable settings require confirmation. The pre-scan warning
+on Home covers the most permissive eligible account. Detail identifies the chosen account.
+Manual and automatic approvals use the same protection rules. The service is responsible
+for issuing the session, ending sessions and forgetting browser associations.
 
 ## Authentication Exception Flow
 
@@ -201,9 +196,9 @@ nothing (accepted, brief § Pre-existing conditions).
 | Missing respond-result signature | Pending Authentication after respond | HTTP 200 already processed; outcome cannot be trusted | Stay; hide Approve/Deny; do not show approved or denied; do not send a second decision. Say to check the sign-in where it was started. No tenant name. Back only | Person checks that sign-in screen (Question 9) |
 | Invalid respond-result signature | Pending Authentication after respond | HTTP 200 already processed; outcome cannot be trusted | Stay; hide Approve/Deny; do not show approved or denied; do not send a second decision. Say to check the sign-in where it was started. No tenant name. Back only | Person checks that sign-in screen (Question 9) |
 | Verified failed result | Pending Authentication after respond | Attempt ended unsuccessfully | Detail screen shows the latest failed response summary | User can review it and start any future check from Enrollment Detail |
-| Malformed sign-in QR (#1892) | Scan to sign in | Text starts with `EZKA1` but does not parse | "This QR is not a valid sign-in code" | Scan again, or type the code |
-| Sign-in QR for no local enrollment (#1892) | Scan to sign in | No enrollment for that integration and installation | "No enrollment on this phone for this sign-in"; no network call | Use the phone enrolled for that service, or type the code on it |
-| Scanned QR matches nothing (#1892) | Scan to sign in | Every scanned pull answered `204` (expired, already scanned, another attempt) | "No sign-in request matches this QR…" | Start again on the sign-in screen |
+| Unsupported, malformed or multiple sign-in codes | Scanner | No pull | Show format or framing feedback | Isolate one current QR or type the code |
+| No unique key match | Scanner | No signing, activity write or pull | Neutral message, or scope reminder on Detail | Return to Home or open the intended account |
+| No matching attempt | Scanned pull | One `204` | No second candidate | Start again on the sign-in screen |
 | Protected prompt cancelled on the automatic branch (#1892) | Pending Authentication | Nothing sent | The card shows | Approve or Deny on the card |
 | Protected mode downgraded in Settings | Security screen | User tries to switch from protected mode to standard mode | No backend call | Preference would lower local protection | The app requires strong biometric or device-credential confirmation before saving the new value | Protection remains enabled if the user cancels |
 
@@ -255,7 +250,7 @@ person's decision (no silent delete).
 | Select enrollment | Home | Enrollment Detail | Enrollment exists locally |
 | Tap `Check pending` | Enrollment Detail | Pending Authentication | Enrollment exists locally |
 | Scan to sign in (#1892) | Home | Enrollment Detail, then Pending Authentication on top | Scanned pull returned a verified attempt |
-| Scan the QR instead (#1892) | Enrollment Detail (Enter code) | Pending Authentication (Detail of the matched enrollment first if it is another one) | Scanned pull returned a verified attempt |
+| Scan the QR instead (#1892) | Enrollment Detail (Enter code) | Pending Authentication for this account only | One verified matching attempt |
 | Done on the automatic result screen (#1892) | Pending Authentication | Enrollment Detail | Automatic approval confirmed |
 | Respond approved / denied / failed | Pending Authentication | Enrollment Detail | Trusted respond result received and summarized on the detail screen |
 | Retry load/error state | Pending Authentication | Pending Authentication | User taps retry while still resolving the current request |
@@ -282,7 +277,7 @@ person's decision (no silent delete).
 | Verify response acceptance | `enrollmentVerifyPayloadSignedByIntegration` | Ed25519 verification with stored integration public key | Enrollment not persisted |
 | Pending response acceptance | `authAttemptProofTokenSignedByIntegration` | Ed25519 verification with stored integration public key | Pending attempt not displayed |
 | Scanned pending response acceptance (#1892) | Same field over `proofToken|id|code|eligible` | Ed25519; a missing or non-boolean `authAttemptAutoAcceptEligible` fails; no fallback to the typed string | Pending attempt not displayed |
-| Automatic sign-in opt-in on (#1892) | Local per-enrollment setting | Same device confirmation as the security preference downgrade, when available | Setting stays off |
+| Automatic approval opt-in | Local setting per enrollment | Authenticate, or explicitly accept the warning if no lock is configured and protection is optional | Keep off on cancellation, required protection unavailable or ambiguous capability |
 | Respond request preparation | Canonical respond payload | Device ECDSA signature generation | Respond cannot proceed |
 | Security preference downgrade | Local preference change from protected to standard | Android device confirmation (`BIOMETRIC_STRONG | DEVICE_CREDENTIAL`) | Preference is not downgraded |
 | Respond response acceptance | `authAttemptProofTokenResultSignedByIntegration` | Ed25519 verification with stored integration public key | Outcome not trusted or displayed |

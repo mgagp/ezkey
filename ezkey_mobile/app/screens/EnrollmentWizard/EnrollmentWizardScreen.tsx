@@ -40,7 +40,6 @@ type Props = StackScreenProps<RootStackParamList, 'EnrollmentWizard'>;
 
 type EnrollmentDraft = {
   id: string;
-  integrationId: string;
   integrationName: string;
   tenantName?: string;
   tenantId?: number;

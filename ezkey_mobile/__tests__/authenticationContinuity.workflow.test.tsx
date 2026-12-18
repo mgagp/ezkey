@@ -91,6 +91,7 @@ import {
 } from '../app/services/crypto/authAttemptPayload';
 import {requiresProtectedApproval} from '../app/services/security/approvalRequirement';
 import {securityPreferenceStorage} from '../app/services/storage/securityPreferenceStorage';
+import {enrollmentStorage} from '../app/services/storage/enrollmentStorage';
 import {useEnrollmentStore} from '../app/state/enrollmentStore';
 
 const mockUseEnrollments = jest.mocked(useEnrollments);
@@ -365,6 +366,7 @@ describe('authentication continuity (pending linked to respond)', () => {
 
   it('holds the screen while an automatic sign-in is in flight, with no leave-deny (#1892)', async () => {
     mockAuthAttemptsApi.respond.mockImplementation(() => new Promise(() => {}));
+    jest.spyOn(enrollmentStorage, 'getEnrollmentById').mockResolvedValue({...healthyEnrollment, autoSignInEnabled: true} as never);
     mockUseEnrollmentById.mockReturnValue({
       data: {...healthyEnrollment, autoSignInEnabled: true},
       isLoading: false,
@@ -394,7 +396,7 @@ describe('authentication continuity (pending linked to respond)', () => {
             {
               key: 'PendingAuth-key',
               name: 'PendingAuth',
-              params: {enrollmentId, initialAttempt: {...pendingAttempt, autoAcceptEligible: true}},
+              params: {enrollmentId, initialAttempt: {...pendingAttempt, autoAcceptEligible: true, scanConsent: true}},
             } as never
           }
         />,
@@ -426,6 +428,7 @@ describe('authentication continuity (pending linked to respond)', () => {
   });
 
   const renderAutoScreen = async () => {
+    jest.spyOn(enrollmentStorage, 'getEnrollmentById').mockResolvedValue({...healthyEnrollment, autoSignInEnabled: true} as never);
     mockUseEnrollmentById.mockReturnValue({
       data: {...healthyEnrollment, autoSignInEnabled: true},
       isLoading: false,
@@ -460,7 +463,7 @@ describe('authentication continuity (pending linked to respond)', () => {
             {
               key: 'PendingAuth-key',
               name: 'PendingAuth',
-              params: {enrollmentId, initialAttempt: {...pendingAttempt, autoAcceptEligible: true}},
+              params: {enrollmentId, initialAttempt: {...pendingAttempt, autoAcceptEligible: true, scanConsent: true}},
             } as never
           }
         />,

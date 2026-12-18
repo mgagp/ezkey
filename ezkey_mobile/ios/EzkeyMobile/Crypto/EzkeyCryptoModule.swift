@@ -145,6 +145,17 @@ final class EzkeyCryptoModule: NSObject {
 
   // MARK: - Local authentication (gate before signing, as on Android)
 
+  @objc(hasNoDeviceCredential:reject:)
+  func hasNoDeviceCredential(
+    _ resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock
+  ) {
+    var error: NSError?
+    let available = LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
+    resolve(
+      !available && error?.domain == LAError.errorDomain
+        && error?.code == LAError.passcodeNotSet.rawValue)
+  }
+
   @objc(canUseProtectedSigning:reject:)
   func canUseProtectedSigning(
     _ resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock

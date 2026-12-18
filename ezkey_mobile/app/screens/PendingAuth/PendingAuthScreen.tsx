@@ -59,6 +59,8 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
     handleRespond,
     isAutoSigningIn,
     autoSignInCompleted,
+    autoSignInUncertain,
+    autoSignInSaving,
     autoSignInTarget,
     turnOffAutoSignIn,
     autoSignInTurnedOff,
@@ -70,6 +72,7 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
     dismissRetryableErrorKeepAttempt,
   } = usePendingAuth(enrollmentId, initialAttempt, {
     canGoBack: () => navigation.canGoBack(),
+    isFocused: () => navigation.isFocused?.() !== false,
     goBack: () => navigation.goBack(),
     navigateToEnrollmentDetail,
   });
@@ -127,6 +130,27 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
     navigateToEnrollmentDetail();
   }, [navigation, navigateToEnrollmentDetail]);
 
+  const turnOffAction = autoSignInTurnedOff ? (
+    <Text style={styles.autoBody} testID="ezkey.e2e.pendingAuth.autoTurnedOff">
+      {t('pendingAuth.autoTurnedOff')}
+    </Text>
+  ) : (
+    <>
+      <Text style={styles.autoHint}>{t('pendingAuth.autoNotYouHint')}</Text>
+      <TouchableOpacity
+        testID="ezkey.e2e.pendingAuth.autoTurnOff"
+        onPress={turnOffAutoSignIn}
+        disabled={autoSignInSaving}
+        style={styles.secondaryButton}
+        accessibilityRole="button">
+        <Text style={styles.secondaryLabel}>{t('pendingAuth.autoTurnOff')}</Text>
+      </TouchableOpacity>
+      {autoSignInTurnOffFailed ? (
+        <Text style={styles.autoHint}>{t('pendingAuth.autoTurnOffFailed')}</Text>
+      ) : null}
+    </>
+  );
+
   return (
     <View style={styles.container}>
       {isEnrollmentLoading ? (
@@ -135,9 +159,17 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
           <Text style={styles.loadingText}>{t('pendingAuth.loading')}</Text>
         </View>
       ) : globalError ? (
-        <View style={styles.errorState} testID="ezkey.e2e.pendingAuth.globalErrorState">
+        <ScrollView
+          contentContainerStyle={styles.errorState}
+          testID="ezkey.e2e.pendingAuth.globalErrorState">
           <Text style={styles.errorTitle}>{t('pendingAuth.errorTitle')}</Text>
           <Text style={styles.errorBody}>{globalError}</Text>
+          {autoSignInUncertain ? (
+            <>
+              <Text style={styles.autoBody}>{autoSignInTarget}</Text>
+              {turnOffAction}
+            </>
+          ) : null}
           {globalErrorRetryable ? (
             <TouchableOpacity
               testID="ezkey.e2e.pendingAuth.tryAgain"
@@ -157,7 +189,7 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
               <Text style={styles.secondaryLabel}>{t('common.back')}</Text>
             </TouchableOpacity>
           )}
-        </View>
+        </ScrollView>
       ) : autoSignInCompleted ? (
         // R5 bound (brief TB-2026-12-17 § Owner decisions): every automatic sign-in is shown at once,
         // with one tap to bring the card back on this enrollment.
@@ -171,27 +203,10 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
             <Text style={styles.autoBody}>
               {t('pendingAuth.autoSignedInBody', {name: autoSignInTarget ?? ''})}
             </Text>
-            {autoSignInTurnedOff ? (
-              <Text style={styles.autoBody} testID="ezkey.e2e.pendingAuth.autoTurnedOff">
-                {t('pendingAuth.autoTurnedOff')}
-              </Text>
-            ) : (
-              <>
-                <Text style={styles.autoHint}>{t('pendingAuth.autoNotYouHint')}</Text>
-                <TouchableOpacity
-                  testID="ezkey.e2e.pendingAuth.autoTurnOff"
-                  onPress={turnOffAutoSignIn}
-                  style={styles.secondaryButton}
-                  accessibilityRole="button">
-                  <Text style={styles.secondaryLabel}>{t('pendingAuth.autoTurnOff')}</Text>
-                </TouchableOpacity>
-                {autoSignInTurnOffFailed ? (
-                  <Text style={styles.autoHint}>{t('pendingAuth.autoTurnOffFailed')}</Text>
-                ) : null}
-              </>
-            )}
+            {turnOffAction}
             <TouchableOpacity
               testID="ezkey.e2e.pendingAuth.autoDone"
+              disabled={autoSignInSaving}
               onPress={finishAutoSignIn}
               style={[styles.actionButton, styles.approveButton]}
               accessibilityRole="button">
@@ -219,16 +234,16 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
                 <Text style={styles.cardTitle}>{primaryTitle}</Text>
               </View>
 
-              {secondaryTitle ? (
-                <Text style={styles.cardSubtitle}>{secondaryTitle}</Text>
-              ) : null}
+              {secondaryTitle ? <Text style={styles.cardSubtitle}>{secondaryTitle}</Text> : null}
               {roleLabel ? <Text style={styles.cardSubtitle}>{roleLabel}</Text> : null}
 
               <View style={styles.challengeSection}>
                 <Text
                   testID="ezkey.e2e.pendingAuth.codeEcho"
                   style={styles.challengeHeading}
-                  accessibilityLabel={t('pendingAuth.codeEchoLabel', {code: attempt.challengeCode})}>
+                  accessibilityLabel={t('pendingAuth.codeEchoLabel', {
+                    code: attempt.challengeCode,
+                  })}>
                   {t('pendingAuth.codeEcho', {code: attempt.challengeCode})}
                 </Text>
               </View>
@@ -466,7 +481,7 @@ const useStyles = createThemedStyles(colors => ({
     color: colors.textMuted,
   },
   errorState: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,

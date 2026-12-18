@@ -16,7 +16,7 @@
  */
 
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {Keyboard} from 'react-native';
+import {AppState, Keyboard} from 'react-native';
 import {useTranslation} from 'react-i18next';
 import {useEnrollmentById, useSetEnrollmentAutoSignIn} from './useEnrollments';
 import {
@@ -35,7 +35,7 @@ import {cryptoService} from '../services/crypto';
 import {requiresProtectedApproval} from '../services/security/approvalRequirement';
 import {canAutoAccept, PendingAttempt} from '../services/pendingAuth/types';
 import {securityPreferenceStorage} from '../services/storage/securityPreferenceStorage';
-import type {StoredEnrollment} from '../services/storage/enrollmentStorage';
+import {enrollmentStorage, type StoredEnrollment} from '../services/storage/enrollmentStorage';
 import {useEnrollmentStore} from '../state/enrollmentStore';
 import {env} from '../config/env';
 import {
@@ -83,6 +83,7 @@ export function tracePendingAuthRespond(
 type PendingAuthNav = {
   /** Returns true if the navigation stack can go back. */
   canGoBack: () => boolean;
+  isFocused?: () => boolean;
   /** Pops the current screen off the stack. */
   goBack: () => void;
   /** Navigates to the EnrollmentDetail screen for the current enrollment. */
@@ -117,9 +118,11 @@ export type PendingAuthState = {
    * It becomes false, and the card shows, when the protected prompt is cancelled or the branch fails.
    */
   isAutoSigningIn: boolean;
-  /** True after an automatic approval the integration confirmed (signed APPROVED): the result screen. */
+  /** True after a signed APPROVED result from the Auth API. Session issuance belongs to the service. */
   autoSignInCompleted: boolean;
-  /** Name shown on the result screen ("Signed in to {name} automatically"). */
+  autoSignInUncertain: boolean;
+  autoSignInSaving: boolean;
+  /** Service name shown on the automatic approval result screen. */
   autoSignInTarget: string | undefined;
   /** Result-screen bound (R5): turns automatic sign-in off for this enrollment. */
   turnOffAutoSignIn: () => Promise<void>;
@@ -184,6 +187,8 @@ export function usePendingAuth(
   // Automatic branch (#1892): fallback to the card, completion (result screen), turn-off bound.
   const [autoFallback, setAutoFallback] = useState(false);
   const [autoSignInCompleted, setAutoSignInCompleted] = useState(false);
+  const [autoSignInUncertain, setAutoSignInUncertain] = useState(false);
+  const [autoSignInSaving, setAutoSignInSaving] = useState(false);
   const [autoSignInTurnedOff, setAutoSignInTurnedOff] = useState(false);
   const [autoSignInTurnOffFailed, setAutoSignInTurnOffFailed] = useState(false);
   const autoStartedRef = useRef(false);
@@ -308,6 +313,8 @@ export function usePendingAuth(
   const handleRespond = useCallback(
     async (accepted: boolean, mode: 'explicit' | 'auto' = 'explicit') => {
       // Only an approval has an automatic form; never auto-deny (§18).
+      const isActive = () =>
+        isMountedRef.current && nav.isFocused?.() !== false && AppState.currentState !== 'background';
       const automatic = mode === 'auto' && accepted;
       if (
         !enrollment ||
@@ -345,8 +352,13 @@ export function usePendingAuth(
         const enrollmentKeyId = enrollment.id.toString();
         await cryptoService.requireEnrollmentKeyPair(enrollmentKeyId);
         const securityPreference = await securityPreferenceStorage.getSecurityLevel();
-        const shouldProtectRespond = requiresProtectedApproval({
-          enrollmentApprovalPolicy: enrollment.approvalPolicy,
+        const latest = automatic ? await enrollmentStorage.getEnrollmentById(enrollment.id) : enrollment;
+        if (!latest || (automatic && (!isActive() || !canAutoAccept(attempt, latest)))) {
+          setAutoFallback(true);
+          return;
+        }
+        const shouldProtectRespond = attempt.scanProtected === true || requiresProtectedApproval({
+          enrollmentApprovalPolicy: latest.approvalPolicy,
           securityPreference,
         });
         tracePendingAuthRespond('handleRespond_after_prefs', {
@@ -364,6 +376,9 @@ export function usePendingAuth(
         tracePendingAuthRespond('handleRespond_after_device_sign', {
           signedPayloadChars: proofTokenSigned.length,
         });
+        if (automatic && !isActive()) {
+          return;
+        }
         respondHttpStarted = true;
         const response = await authAttemptsApi.respond(
           {
@@ -386,6 +401,7 @@ export function usePendingAuth(
           tracePendingAuthRespond('handleRespond_abort_missing_integration_public_key', {});
           if (isMountedRef.current) {
             // Back-only — no enrollment/key wipe, no auto deny/approve (#844).
+            setAutoSignInUncertain(automatic);
             setGlobalError(t('pendingAuth.resultNotConfirmed'));
             setGlobalErrorRetryable(false);
           }
@@ -398,6 +414,7 @@ export function usePendingAuth(
             authAttemptId: response.authAttemptId,
           });
           if (isMountedRef.current) {
+            setAutoSignInUncertain(automatic);
             setGlobalError(t('pendingAuth.resultNotConfirmed'));
             setGlobalErrorRetryable(false);
           }
@@ -419,6 +436,7 @@ export function usePendingAuth(
             authAttemptId: response.authAttemptId,
           });
           if (isMountedRef.current) {
+            setAutoSignInUncertain(automatic);
             setGlobalError(t('pendingAuth.resultNotConfirmed'));
             setGlobalErrorRetryable(false);
           }
@@ -501,6 +519,7 @@ export function usePendingAuth(
         if (respondHttpStarted && isTransportWithoutHttpResponse(error)) {
           serverDecisionAttemptIdRef.current = respondAttemptId;
           if (isMountedRef.current) {
+            setAutoSignInUncertain(automatic);
             setGlobalError(t('pendingAuth.uncertainDecision'));
             setGlobalErrorRetryable(false);
           }
@@ -527,6 +546,7 @@ export function usePendingAuth(
     [
       attempt,
       enrollment,
+      nav,
       extractErrorOutcome,
       handleReturnToEnrollmentDetail,
       isIntegrationSigningUnavailable,
@@ -558,6 +578,7 @@ export function usePendingAuth(
     if (!enrollment) {
       return;
     }
+    setAutoSignInSaving(true);
     setAutoSignInTurnOffFailed(false);
     try {
       await setEnrollmentAutoSignIn.mutateAsync({id: enrollment.id, enabled: false});
@@ -569,6 +590,8 @@ export function usePendingAuth(
       if (isMountedRef.current) {
         setAutoSignInTurnOffFailed(true);
       }
+    } finally {
+      if (isMountedRef.current) setAutoSignInSaving(false);
     }
   }, [enrollment, setEnrollmentAutoSignIn]);
 
@@ -613,7 +636,10 @@ export function usePendingAuth(
     handleRespond,
     isAutoSigningIn: wantsAuto && !autoSignInCompleted,
     autoSignInCompleted,
-    autoSignInTarget: enrollment?.integrationName ?? attempt?.integrationName,
+    autoSignInUncertain,
+    autoSignInSaving,
+    autoSignInTarget: [enrollment?.enrollmentName, enrollment?.integrationName ?? attempt?.integrationName]
+      .filter(Boolean).join(' · '),
     turnOffAutoSignIn,
     autoSignInTurnedOff,
     autoSignInTurnOffFailed,

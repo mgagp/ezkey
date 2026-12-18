@@ -15,6 +15,7 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -33,6 +34,7 @@ import {createThemedStyles, useTheme} from '../theme';
 type Props = {
   visible: boolean;
   onDismiss: () => void;
+  onAmbiguous?: () => void;
   onScanned: (value: string) => void;
   /** Sheet title; defaults to the enrollment title. */
   title?: string;
@@ -59,6 +61,7 @@ export const EnrollmentScannerModal: React.FC<Props> = ({
   visible,
   onDismiss,
   onScanned,
+  onAmbiguous,
   title = 'Scan enrollment QR',
   cancelLabel = 'Cancel',
   debugPaste,
@@ -92,7 +95,7 @@ export const EnrollmentScannerModal: React.FC<Props> = ({
     [onScanned],
   );
 
-  const barcodeOutput = useEnrollmentCodeOutput(handleScanned);
+  const barcodeOutput = useEnrollmentCodeOutput(handleScanned, onAmbiguous);
 
   const content = useMemo(() => {
     if (device == null) {
@@ -128,6 +131,12 @@ export const EnrollmentScannerModal: React.FC<Props> = ({
                 placeholder={debugPaste.placeholder}
                 autoCapitalize="none"
                 autoCorrect={false}
+                // The debug scanner must preserve every byte, including the case of the raw URL.
+                keyboardType={Platform.OS === 'android' ? 'visible-password' : 'default'}
+                spellCheck={false}
+                autoComplete="off"
+                importantForAutofill="no"
+                textContentType="none"
                 returnKeyType="go"
                 onSubmitEditing={() => {
                   if (pastedText.trim().length > 0) {

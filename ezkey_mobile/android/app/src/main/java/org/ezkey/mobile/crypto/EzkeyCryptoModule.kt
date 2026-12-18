@@ -336,6 +336,17 @@ class EzkeyCryptoModule(reactContext: ReactApplicationContext) :
   }
 
   @ReactMethod
+  fun hasNoDeviceCredential(promise: Promise) {
+    val confirmed = try {
+      val manager = reactApplicationContext.getSystemService(android.app.KeyguardManager::class.java)
+      manager?.isDeviceSecure == false
+    } catch (_: RuntimeException) {
+      false
+    }
+    promise.resolve(confirmed)
+  }
+
+  @ReactMethod
   fun canUseProtectedSigning(promise: Promise) {
     try {
       promise.resolve(canUseProtectedSigningNow())

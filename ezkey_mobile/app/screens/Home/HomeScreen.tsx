@@ -24,6 +24,7 @@ import {
 } from '../../hooks/useEnrollments';
 import {RootStackParamList} from '../../navigation/types';
 import {EnrollmentScannerModal} from '../../components/EnrollmentScannerModal';
+import {isScanCandidate} from '../../services/pendingAuth/scanSignIn';
 import {useScanSignIn} from '../../hooks/useScanSignIn';
 import {useAccessibilityAnnouncement} from '../../hooks/useAccessibilityAnnouncement';
 import type {PendingAttempt} from '../../services/pendingAuth/types';
@@ -299,9 +300,9 @@ export const HomeScreen: React.FC = () => {
     },
     [navigation, setSelected],
   );
-  const scanSignIn = useScanSignIn(handleScannedAttempt);
+  const scanSignIn = useScanSignIn(handleScannedAttempt, healthyEnrollments ?? [], navigation);
   useAccessibilityAnnouncement(scanSignIn.feedback);
-  const showScanToSignIn = (healthyEnrollments?.length ?? 0) > 0;
+  const showScanToSignIn = healthyEnrollments?.some(isScanCandidate);
 
   const fabBottom = insets.bottom + spacing.lg;
 
@@ -328,6 +329,7 @@ export const HomeScreen: React.FC = () => {
               {scanSignIn.isWorking ? <ActivityIndicator color={colors.textOnPrimary} /> : null}
               <Text style={styles.scanButtonLabel}>
                 {scanSignIn.isWorking ? t('scanSignIn.working') : t('home.scanToSignIn')}
+                {'\n'}{scanSignIn.mode}
               </Text>
             </TouchableOpacity>
           ) : null}
@@ -369,10 +371,12 @@ export const HomeScreen: React.FC = () => {
         <Text style={styles.fabLabel}>+</Text>
       </TouchableOpacity>
       <EnrollmentScannerModal
+        key={scanSignIn.sessionId}
         visible={scanSignIn.scannerVisible}
         onDismiss={scanSignIn.closeScanner}
         onScanned={scanSignIn.handleScanned}
-        title={t('scanSignIn.title')}
+        onAmbiguous={scanSignIn.handleAmbiguous}
+        title={scanSignIn.mode}
         cancelLabel={t('scanSignIn.cancel')}
         debugPaste={
           scanSignIn.debugPasteAvailable
@@ -884,6 +888,8 @@ const useStyles = createThemedStyles(colors => ({
     opacity: 0.7,
   },
   scanButtonLabel: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: 16,
     fontWeight: '600',
     color: colors.textOnPrimary,

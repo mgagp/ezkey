@@ -13,6 +13,9 @@ export type PendingAttempt = {
    * which is never eligible.
    */
   autoAcceptEligible?: boolean;
+  /** A later preference change must never weaken the mode shown at capture. */
+  scanConsent?: boolean;
+  scanProtected?: boolean;
 };
 
 /**
@@ -27,11 +30,12 @@ export type PendingAttempt = {
  * @since 2026
  */
 export function canAutoAccept(
-  attempt: Pick<PendingAttempt, 'autoAcceptEligible'>,
+  attempt: Pick<PendingAttempt, 'autoAcceptEligible' | 'scanConsent'>,
   enrollment: {autoSignInEnabled?: boolean; isSystemIntegration?: boolean; adminType?: string},
 ): boolean {
   return (
     attempt.autoAcceptEligible === true &&
+    attempt.scanConsent === true &&
     enrollment.autoSignInEnabled === true &&
     enrollment.isSystemIntegration !== true &&
     enrollment.adminType == null

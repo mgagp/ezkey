@@ -33,11 +33,21 @@
     retryTapIfNoChange: true
 - waitForAnimationToEnd:
     timeout: 1500
-## Same JSON as the enrollment QR (#1301 removed the legacy id|token|url seed).
-## Maestro's JS interpolation rejects two ${...} inside one JSON literal ("Missing close quote"):
-## build the seed with JSON.stringify, then type it.
-- evalScript: '${output.enrollmentSeed = JSON.stringify({enrollmentProofToken: ENROLLMENT_PROOF_TOKEN, authUrl: ENROLLMENT_AUTH_URL})}'
-- inputText: ${output.enrollmentSeed}
+## Android keyboards can rewrite JSON field names. Paste the controlled two-field
+## representation (no ID). Keep the established iOS JSON fixture.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - evalScript: '${output.enrollmentSeed = ENROLLMENT_PROOF_TOKEN + "|" + ENROLLMENT_AUTH_URL}'
+      - setClipboard: ${output.enrollmentSeed}
+      - pasteText
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - evalScript: '${output.enrollmentSeed = JSON.stringify({enrollmentProofToken: ENROLLMENT_PROOF_TOKEN, authUrl: ENROLLMENT_AUTH_URL})}'
+      - inputText: ${output.enrollmentSeed}
 - waitForAnimationToEnd:
     timeout: 1500
 # hideKeyboard fails on iOS (Maestro): Android keeps it, iOS taps a neutral header area (#1175).

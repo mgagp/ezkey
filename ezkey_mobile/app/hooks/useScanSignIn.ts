@@ -14,18 +14,21 @@
  * @since 2026
  */
 
-import {useCallback, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {AppState} from 'react-native';
 import {useTranslation} from 'react-i18next';
 import {useCameraPermission} from 'react-native-vision-camera';
 import {readIsDebugBuild} from '../config/buildFlavor';
 import {env} from '../config/env';
 import {isAuthAttemptBindingFailed, userFacingAuthApiError} from '../services/api/authApiProblem';
-import {signInWithScannedText} from '../services/pendingAuth/scanSignIn';
+import {isScanCandidate, signInWithScannedText} from '../services/pendingAuth/scanSignIn';
 import type {PendingAttempt} from '../services/pendingAuth/types';
 import type {StoredEnrollment} from '../services/storage/enrollmentStorage';
 import {isControlledEnrollmentBypassAvailable} from '../utils/controlledEnrollmentBypass';
 import {parseQrPayload} from '../utils/qrPayload';
-import {useEnrollments, useMarkEnrollmentPendingChecked} from './useEnrollments';
+import {securityPreferenceStorage} from '../services/storage/securityPreferenceStorage';
+import {requiresProtectedApproval} from '../services/security/approvalRequirement';
+import {useMarkEnrollmentPendingChecked} from './useEnrollments';
 
 /**
  * State and actions for one scan-to-sign-in entry point.
@@ -34,6 +37,10 @@ import {useEnrollments, useMarkEnrollmentPendingChecked} from './useEnrollments'
  */
 export type ScanSignInState = {
   scannerVisible: boolean;
+  sessionId: number | undefined;
+  deviceConfirmation: boolean;
+  mode: string;
+  handleAmbiguous: () => void;
   openScanner: () => Promise<void>;
   closeScanner: () => void;
   handleScanned: (value: string) => void;
@@ -63,15 +70,77 @@ const isEnrollmentInvitation = (value: string): boolean => {
  */
 export function useScanSignIn(
   onAttempt: (enrollment: StoredEnrollment, attempt: PendingAttempt) => void,
+  enrollments: readonly StoredEnrollment[],
+  navigation: {
+    addListener?: (event: 'blur' | 'focus', fn: () => void) => () => void;
+    isFocused?: () => boolean;
+  },
+  scoped = false,
 ): ScanSignInState {
   const {t} = useTranslation();
-  const {data} = useEnrollments();
+
   const markEnrollmentPendingChecked = useMarkEnrollmentPendingChecked();
   const {hasPermission, requestPermission} = useCameraPermission();
-  const [scannerVisible, setScannerVisible] = useState(false);
+  // Capture the promise made on the button, even across a camera permission dialog.
+  const [session, setSession] = useState<{
+    id: number;
+    candidates: readonly StoredEnrollment[];
+    mode: string;
+    protectedOnly: boolean;
+  }>();
+  const epoch = useRef(0);
+  const active = useRef<number | undefined>(undefined);
+  const [protectedMode, setProtectedMode] = useState(false);
   const [isWorking, setIsWorking] = useState(false);
-  // Synchronous guard: one scan at a time, even if the camera reports twice before a render.
-  const workingRef = useRef(false);
+  const optedIn = enrollments.filter(e => isScanCandidate(e) && e.autoSignInEnabled === true);
+  const protectedOnly =
+    protectedMode ||
+    (optedIn.length > 0 &&
+      optedIn.every(e => requiresProtectedApproval({enrollmentApprovalPolicy: e.approvalPolicy})));
+  const mode = !optedIn.length
+    ? t('scanSignIn.review')
+    : protectedOnly
+      ? t('scanSignIn.protected')
+      : t('scanSignIn.immediate');
+  const invalidate = useCallback(() => {
+    ++epoch.current;
+    active.current = undefined;
+  }, []);
+  const closeScanner = useCallback(() => {
+    invalidate();
+    setSession(undefined);
+    setIsWorking(false);
+  }, [invalidate]);
+  useEffect(() => {
+    const refresh = () => {
+      const current = epoch.current;
+      securityPreferenceStorage.getSecurityLevel().then(level => {
+        if (current === epoch.current) {
+          setProtectedMode(level === 'confirm-before-approvals');
+        }
+      });
+    };
+    refresh();
+    const focus = navigation.addListener?.('focus', refresh);
+    const blur = navigation.addListener?.('blur', closeScanner);
+    const state = AppState.addEventListener('change', next => {
+      if (next === 'background') {
+        closeScanner();
+      }
+    });
+    return () => {
+      invalidate();
+      state?.remove();
+      focus?.();
+      blur?.();
+    };
+  }, [navigation, closeScanner, invalidate]);
+  const handleAmbiguous = useCallback(() => {
+    if (session != null && active.current === session.id) {
+      closeScanner();
+      setFeedback(t('scanSignIn.multiple'));
+    }
+  }, [closeScanner, session, t]);
   const [feedback, setFeedback] = useState<string | undefined>();
 
   const debugPasteAvailable = isControlledEnrollmentBypassAvailable({
@@ -82,51 +151,82 @@ export function useScanSignIn(
 
   const openScanner = useCallback(async () => {
     setFeedback(undefined);
+    const current = ++epoch.current;
     const granted = hasPermission || (await requestPermission());
+    if (epoch.current !== current || navigation.isFocused?.() === false) {
+      return;
+    }
     if (!granted && !debugPasteAvailable) {
       setFeedback(t('scanSignIn.cameraRequired'));
       return;
     }
-    setScannerVisible(true);
-  }, [debugPasteAvailable, hasPermission, requestPermission, t]);
+    active.current = current;
+    setSession({id: current, candidates: enrollments, mode, protectedOnly});
+  }, [
+    navigation,
+    debugPasteAvailable,
+    hasPermission,
+    requestPermission,
+    t,
+    enrollments,
+    mode,
+    protectedOnly,
+  ]);
 
-  const closeScanner = useCallback(() => setScannerVisible(false), []);
   const clearFeedback = useCallback(() => setFeedback(undefined), []);
 
   const handleScanned = useCallback(
     (value: string) => {
-      setScannerVisible(false);
-      if (workingRef.current) {
+      if (session == null || active.current !== session.id) {
         return;
       }
-      workingRef.current = true;
+      active.current = undefined;
+      setSession(undefined);
+      const isCurrent = () =>
+        epoch.current === session.id &&
+        navigation.isFocused?.() !== false &&
+        AppState.currentState !== 'background';
       setIsWorking(true);
       setFeedback(undefined);
       (async () => {
         try {
-          const result = await signInWithScannedText(value, data?.enrollments ?? [], {
+          const result = await signInWithScannedText(value, session.candidates, {
+            isCurrent,
             onBeforePull: async (enrollment, checkedAt) => {
               try {
                 await markEnrollmentPendingChecked.mutateAsync({id: enrollment.id, checkedAt});
               } catch (storageError) {
-                console.warn('[ScanSignIn] Failed to persist last verification timestamp:', storageError);
+                console.warn(
+                  '[ScanSignIn] Failed to persist last verification timestamp:',
+                  storageError,
+                );
               }
             },
           });
+          if (!isCurrent()) {
+            return;
+          }
           switch (result.kind) {
             case 'attempt':
-              onAttempt(result.enrollment, result.attempt);
+              onAttempt(result.enrollment, {
+                ...result.attempt,
+                scanConsent: result.enrollment.autoSignInEnabled === true,
+                scanProtected:
+                  session.protectedOnly || result.enrollment.approvalPolicy === 'required',
+              });
               return;
             case 'not_sign_in':
               setFeedback(
-                isEnrollmentInvitation(value) ? t('scanSignIn.enrollmentQr') : t('scanSignIn.notSignIn'),
+                isEnrollmentInvitation(value)
+                  ? t('scanSignIn.enrollmentQr')
+                  : t('scanSignIn.notSignIn'),
               );
               return;
             case 'invalid_qr':
               setFeedback(t('scanSignIn.invalidQr'));
               return;
             case 'no_enrollment':
-              setFeedback(t('scanSignIn.noEnrollment'));
+              setFeedback(scoped ? t('scanSignIn.wrongAccount') : t('scanSignIn.noEnrollment'));
               return;
             case 'no_match':
               setFeedback(t('scanSignIn.noMatch'));
@@ -142,24 +242,34 @@ export function useScanSignIn(
               return;
           }
         } catch (error) {
+          if (!isCurrent()) {
+            return;
+          }
           if (isAuthAttemptBindingFailed(error)) {
             setFeedback(t('enrollmentDetail.noLongerActiveTitle'));
           } else {
             const fallback =
-              error instanceof Error ? t('pendingAuth.requestFailed') : t('pendingAuth.unexpectedError');
+              error instanceof Error
+                ? t('pendingAuth.requestFailed')
+                : t('pendingAuth.unexpectedError');
             setFeedback(userFacingAuthApiError(error, fallback));
           }
         } finally {
-          workingRef.current = false;
-          setIsWorking(false);
+          if (isCurrent()) {
+            setIsWorking(false);
+          }
         }
       })();
     },
-    [data?.enrollments, markEnrollmentPendingChecked, onAttempt, t],
+    [navigation, scoped, session, markEnrollmentPendingChecked, onAttempt, t],
   );
 
   return {
-    scannerVisible,
+    scannerVisible: session != null,
+    mode: session?.mode ?? mode,
+    sessionId: session?.id,
+    deviceConfirmation: protectedMode,
+    handleAmbiguous,
     openScanner,
     closeScanner,
     handleScanned,

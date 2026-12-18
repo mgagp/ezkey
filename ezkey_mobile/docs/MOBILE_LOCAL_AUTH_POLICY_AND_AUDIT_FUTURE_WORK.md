@@ -16,6 +16,21 @@ This document is useful when future work touches any of the following:
 - protocol and audit-log extensions for `respond`
 - the difference between declarative audit context and strong server-verifiable security guarantees
 
+## QR approval boundary (#1906)
+
+The integration can prevent automatic approval. It does not currently issue an updatable
+biometric minimum. The app combines the local enrollment policy and the phone-wide
+preference. If either requires confirmation, automatic approval still needs biometrics or
+a device credential. If both allow it and the account opted in, an eligible scan can
+approve without a second gesture. Unreadable policy cannot remove a requirement.
+
+The signed automatic form records how the device responded. It cannot prove biometrics,
+physical proximity, the person's intent or browser session issuance. A server minimum
+would need authenticated policy delivery, update and in-flight semantics, and an explicit
+rule for older clients. A value frozen at bind would go stale. See
+[I-2026-0001](../../product-docs/global/backlog/ideas/I-2026-0001-mobile-respond-local-auth-per-enrollment.md)
+and the [current contract](../../docs/QR_SIGN_IN.md).
+
 ## Executive Summary
 
 The current Android reference app now supports a local user preference that can require device confirmation before
