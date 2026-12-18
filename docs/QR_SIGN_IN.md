@@ -139,8 +139,8 @@ application session. See [mobile policy scope](../ezkey_mobile/docs/MOBILE_LOCAL
 
 ### Recorded runs
 
-One entry per device class. It states what ran, not what is claimed beyond it. Pulls are counted
-on the Auth API.
+One entry per device class. It states what ran, not what is claimed beyond it, and holds for the
+build named in it only. Pulls are counted on the Auth API; attempt states come from the attempt row.
 
 **2026-12-18, iOS simulator, `82cc53bcd`** (`main` after #1920 and #1921). Xcode 27.0, iOS 27.0,
 Debug build, clean-start stack, Auth API over HTTPS through a named tunnel, Demo Login in a
@@ -154,8 +154,9 @@ scripted browser, simulated Face ID, debug paste in place of the camera. An earl
 - **Automatic, known browser, option on:** 1 pull, 1 respond, `autoAccepted` true, session opened.
 - **Known browser, option off:** card shown, 1 pull, 1 respond, `autoAccepted` false.
 - **Typed code, known browser, option on:** the card is required, 1 pull, 1 respond.
-- **Wrong account:** one account's QR in another account's Detail scanner makes 0 requests and leaves
-  the attempt pending. The same QR from Home makes 1 pull, to the right account, and 1 respond.
+- **Wrong account** (the *Detail scope* check of the Routing row): one account's QR in another
+  account's Detail scanner makes 0 requests and leaves the attempt pending. The same QR from Home
+  makes 1 pull, to the right account, and 1 respond.
 - **Protected approval:** a refused Face ID sends nothing, and a later valid one sends 1 respond.
   Cancelling the system sheet sends nothing and shows the "not sent" message. *Try again* restores
   the card without a second pull. Cancelling while turning the account option on leaves it off.
