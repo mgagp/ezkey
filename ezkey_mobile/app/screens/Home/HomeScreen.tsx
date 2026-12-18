@@ -524,6 +524,26 @@ const InstallationSection: React.FC<InstallationSectionProps> = ({
       </TouchableOpacity>
       {expanded ? (
         <View style={styles.installationBody}>
+          {group.adminEnrollments.map(enrollment => (
+            <EnrollmentListItem
+              key={enrollment.id}
+              enrollment={enrollment}
+              onPress={onSelectEnrollment}
+              broken={brokenIds.has(enrollment.id)}
+              showAddedAt={ambiguousIds.has(enrollment.id)}
+              onRemove={onRemoveBroken}
+            />
+          ))}
+          {group.ungroupedEnrollments.map(enrollment => (
+            <EnrollmentListItem
+              key={enrollment.id}
+              enrollment={enrollment}
+              onPress={onSelectEnrollment}
+              broken={brokenIds.has(enrollment.id)}
+              showAddedAt={ambiguousIds.has(enrollment.id)}
+              onRemove={onRemoveBroken}
+            />
+          ))}
           {group.tenantGroups.map(tenantGroup => (
             <View key={`${group.installation.id}:${tenantGroup.tenantId ?? tenantGroup.tenantName}`}>
               {shouldShowHomeTenantSection(
@@ -547,16 +567,6 @@ const InstallationSection: React.FC<InstallationSectionProps> = ({
                 />
               ))}
             </View>
-          ))}
-          {group.ungroupedEnrollments.map(enrollment => (
-            <EnrollmentListItem
-              key={enrollment.id}
-              enrollment={enrollment}
-              onPress={onSelectEnrollment}
-              broken={brokenIds.has(enrollment.id)}
-              showAddedAt={ambiguousIds.has(enrollment.id)}
-              onRemove={onRemoveBroken}
-            />
           ))}
         </View>
       ) : null}

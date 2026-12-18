@@ -110,7 +110,7 @@ sequenceDiagram
 ## 5. Functional Requirements
 
 ### 5.1 Home – Enrollment List
-- Displays all stored enrollments sorted by `favorited` flag then `createdAt`.
+- Displays all stored enrollments grouped by installation: admin MFA block, header-less regular cards, then tenant sections; newest first inside each (`MOBILE_POSITIONING.md` § Home order within an installation, #1904).
 - Each list item shows integration name, tenant/app label, and status badge.
 - Cards expose quick actions: `View` and `Check pending` (manual trigger only).
 - Empty state conveys CTA to add first enrollment and links to Ezkey docs.

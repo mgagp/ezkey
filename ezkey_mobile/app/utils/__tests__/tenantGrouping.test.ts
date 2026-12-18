@@ -87,19 +87,19 @@ describe('groupEnrollmentsByInstallation', () => {
     ]);
   });
 
-  it('sorts enrollments within groups: favorites first, then by createdAt descending', () => {
+  it('sorts enrollments within groups: newest first; favorited takes no part', () => {
     const enrollments = [
       makeEnrollment({
         id: '1',
         tenantName: 'Acme',
         createdAt: '2025-01-01T00:00:00.000Z',
-        favorited: false,
+        favorited: true,
       }),
       makeEnrollment({
         id: '2',
         tenantName: 'Acme',
         createdAt: '2025-01-03T00:00:00.000Z',
-        favorited: true,
+        favorited: false,
       }),
       makeEnrollment({
         id: '3',
@@ -110,6 +110,7 @@ describe('groupEnrollmentsByInstallation', () => {
     ];
     const result = groupEnrollmentsByInstallation(enrollments);
     expect(result[0].tenantGroups[0].enrollments.map(e => e.id)).toEqual(['2', '3', '1']);
+    // The favorite is id 1, the oldest: it is not pinned first.
   });
 
   it('uses installation host as fallback display name when branding is missing', () => {
@@ -154,5 +155,78 @@ describe('groupEnrollmentsByInstallation', () => {
     expect(result).toHaveLength(1);
     expect(result[0].installation.id).toBe('https://ezkey.acme.com');
     expect(result[0].tenantGroups[0].enrollments).toHaveLength(2);
+  });
+
+  describe('Home order within an installation (#1904)', () => {
+    const community = {
+      id: 'https://community.example.com',
+      authUrl: 'https://community.example.com',
+      host: 'community.example.com',
+      name: 'Ezkey Community',
+    };
+    const base = {installation: community, integrationName: 'Ezkey'};
+    const admin = (
+      id: string,
+      adminType: 'GLOBAL_ADMIN' | 'TENANT_ADMIN',
+      tenantName: string,
+      enrollmentName: string,
+      createdAt = '2026-12-01T00:00:00.000Z',
+    ) =>
+      makeEnrollment({
+        ...base,
+        id,
+        isSystemIntegration: true,
+        adminType,
+        tenantName,
+        enrollmentName,
+        createdAt,
+      });
+
+    // The 7 enrollments observed on a Pixel against the community instance, 2026-12-17.
+    const observed = () => [
+      makeEnrollment({...base, id: 'demo-regular', integrationName: 'Demo Login', enrollmentName: 'demo-login-marc1', tenantName: 'Demo Login'}),
+      admin('demo-admin', 'TENANT_ADMIN', 'Demo Login', 'demo-login-marc1'),
+      admin('global', 'GLOBAL_ADMIN', 'Ezkey Community', 'marc'),
+      makeEnrollment({...base, id: 'pam-1', integrationName: 'pam-lightsail-test', tenantName: 'pam-tenant-test1', createdAt: '2026-12-02T00:00:00.000Z'}),
+      makeEnrollment({...base, id: 'pam-2', integrationName: 'pam-lightsail-test', tenantName: 'pam-tenant-test1', createdAt: '2026-12-03T00:00:00.000Z'}),
+      admin('qa-apple', 'TENANT_ADMIN', 'QA-Apple', 'apple-admin'),
+      admin('qa-michel', 'TENANT_ADMIN', 'QA-michel', 'michel-admin'),
+    ];
+
+    it('puts every admin card in the block on top, Global before Tenant, no tenant group for them', () => {
+      const [group] = groupEnrollmentsByInstallation(observed());
+      expect(group.adminEnrollments.map(e => e.id)).toEqual(['global', 'qa-apple', 'demo-admin', 'qa-michel']);
+      expect(group.tenantGroups.map(t => t.tenantName)).toEqual(['Demo Login', 'pam-tenant-test1']);
+      expect(group.tenantGroups[0].enrollments.map(e => e.id)).toEqual(['demo-regular']);
+      expect(group.tenantGroups[1].enrollments.map(e => e.id)).toEqual(['pam-2', 'pam-1']);
+      expect(group.ungroupedEnrollments).toHaveLength(0);
+    });
+
+    it('is stable when a tenant is renamed: admin order depends on role and account only', () => {
+      const renamed = observed().map(e =>
+        e.id === 'qa-apple' ? {...e, tenantName: 'Aaa-first'} : e,
+      );
+      const [group] = groupEnrollmentsByInstallation(renamed);
+      expect(group.adminEnrollments.map(e => e.id)).toEqual(['global', 'qa-apple', 'demo-admin', 'qa-michel']);
+    });
+
+    it('sorts same-role admin cards by Account (case-insensitive), then newest first', () => {
+      const [group] = groupEnrollmentsByInstallation([
+        admin('b-old', 'TENANT_ADMIN', 'T', 'bob', '2026-12-01T00:00:00.000Z'),
+        admin('b-new', 'TENANT_ADMIN', 'T', 'Bob', '2026-12-05T00:00:00.000Z'),
+        admin('a', 'TENANT_ADMIN', 'T', 'alice'),
+      ]);
+      expect(group.adminEnrollments.map(e => e.id)).toEqual(['a', 'b-new', 'b-old']);
+    });
+
+    it('treats a regular tenant equal to the installation name as header-less, before tenant sections', () => {
+      const [group] = groupEnrollmentsByInstallation([
+        makeEnrollment({...base, id: 'same', tenantName: 'ezkey community'}),
+        makeEnrollment({...base, id: 'none', tenantName: ''}),
+        makeEnrollment({...base, id: 'biz', tenantName: 'Acme'}),
+      ]);
+      expect(group.ungroupedEnrollments.map(e => e.id).sort()).toEqual(['none', 'same']);
+      expect(group.tenantGroups.map(t => t.tenantName)).toEqual(['Acme']);
+    });
   });
 });

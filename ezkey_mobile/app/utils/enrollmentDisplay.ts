@@ -168,7 +168,8 @@ export function resolveEnrollmentRole(
 /**
  * Whether Home should render a tenant section header inside an installation.
  *
- * Admin MFA belongs to the system tenant, which is not the business-org cue.
+ * Admin MFA sits in its own header-less block (a Tenant Admin carries its managed tenant, a
+ * Global Admin the system tenant), which is not the business-org cue.
  * A tenant name that repeats the installation is the same collision rule as
  * Detail. Real-life phones usually have one hat; this header exists so a
  * regular enrollment can name its org when that org is not the instance.
