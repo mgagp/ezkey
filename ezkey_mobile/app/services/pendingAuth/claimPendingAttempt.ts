@@ -97,6 +97,10 @@ export type ClaimPendingOptions = {
    * {@code proofToken|id|code|eligible} is verified. When absent, the typed pull is unchanged.
    */
   selector?: string;
+  /** A scan can be invalidated while preparing its signed request. */
+  isCurrent?: () => boolean;
+  /** Record the selected account's activity only once the request is ready. */
+  onBeforePull?: (enrollment: StoredEnrollment, checkedAt: string) => Promise<void> | void;
 };
 
 /**
@@ -115,7 +119,7 @@ export type ClaimPendingOptions = {
  * @param enrollment Stored enrollment used for proof tokens and integration public key
  * @param code Challenge code the person read on the initiating screen and typed on the phone
  * @param options Optional checked-at timestamp and debug step callback
- * @returns Discriminated claim result ({@code none}, {@code attempt}, or {@code fail_closed})
+ * @returns Discriminated claim result ({@code none} (including abandoned scans), {@code attempt}, or {@code fail_closed})
  * @since 2026
  */
 export async function claimPendingAttempt(
@@ -140,6 +144,18 @@ export async function claimPendingAttempt(
       ? buildScannedPendingRequestPayload(deviceProofToken, code, selector)
       : buildPendingRequestPayload(deviceProofToken, code),
   );
+
+  // An abandoned scan must not move a pending attempt to READ. Check after signing
+  // and again after the optional async activity write, with no await before dispatch.
+  if (options?.onBeforePull) {
+    if (options.isCurrent?.() === false) {
+      return {kind: 'none'};
+    }
+    await options.onBeforePull(enrollment, checkedAt);
+  }
+  if (options?.isCurrent?.() === false) {
+    return {kind: 'none'};
+  }
 
   let response;
   try {

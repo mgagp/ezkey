@@ -61,9 +61,12 @@ describe('local sign-in routing', () => {
       const others = Array.from({length: count - 1}, (_, i) => ({...a, id: String(i)}));
       const result = await signInWithScannedText(QR, [...others, b], {onBeforePull});
       expect(result).toEqual({kind: 'attempt', enrollment: b, attempt});
-      expect(onBeforePull).toHaveBeenCalledTimes(1);
       expect(mockClaim).toHaveBeenCalledTimes(1);
-      expect(mockClaim).toHaveBeenCalledWith(b, 57, expect.objectContaining({selector: SELECTOR}));
+      expect(mockClaim).toHaveBeenCalledWith(
+        b,
+        57,
+        expect.objectContaining({selector: SELECTOR, onBeforePull}),
+      );
     },
   );
 

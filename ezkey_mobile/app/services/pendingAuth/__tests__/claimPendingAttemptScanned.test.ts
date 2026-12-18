@@ -17,6 +17,7 @@ jest.mock('../../api/authAttempts', () => ({
 
 jest.mock('../../crypto', () => ({
   cryptoService: {
+    getPublicKey: jest.fn(),
     requireEnrollmentKeyPair: jest.fn(),
     sign: jest.fn(),
     verify: jest.fn(),
@@ -32,6 +33,7 @@ import {cryptoService} from '../../crypto';
 import {generateProofToken} from '../../../utils/generateProofToken';
 import {claimPendingAttempt} from '../claimPendingAttempt';
 import {canAutoAccept} from '../types';
+import {signInWithScannedText} from '../scanSignIn';
 import type {StoredEnrollment} from '../../storage/enrollmentStorage';
 
 const mockPending = jest.mocked(authAttemptsApi.pending);
@@ -68,6 +70,39 @@ describe('claimPendingAttempt, typed and scanned (#1892)', () => {
     mockCrypto.sign.mockResolvedValue('device-sig');
     mockCrypto.verify.mockResolvedValue(true);
   });
+
+  it.each(['signing', 'activity write'] as const)(
+    'does not claim an abandoned scan during %s, and a fresh scan can still claim it',
+    async phase => {
+      const qr = `EZKA2|vNVjF8BJa3Ys4iwiRy__Dg|57|${SELECTOR}|https://auth.example.com/`;
+      mockCrypto.getPublicKey.mockResolvedValue('key-b');
+      mockPending.mockResolvedValue(answer({authAttemptAutoAcceptEligible: true}));
+      let current = true;
+      const onBeforePull = jest.fn(async () => {
+        if (phase === 'activity write') current = false;
+      });
+      mockCrypto.sign.mockImplementationOnce(async () => {
+        if (phase === 'signing') current = false;
+        return 'device-sig';
+      });
+
+      await signInWithScannedText(qr, [enrollment], {isCurrent: () => current, onBeforePull});
+      expect(mockCrypto.sign).toHaveBeenCalledTimes(1);
+      expect(mockPending).not.toHaveBeenCalled();
+      expect(mockCrypto.verify).not.toHaveBeenCalled();
+      expect(onBeforePull).toHaveBeenCalledTimes(phase === 'signing' ? 0 : 1);
+
+      const record = jest.fn();
+      const next = await signInWithScannedText(qr, [enrollment], {
+        isCurrent: () => true,
+        onBeforePull: record,
+      });
+      expect(next.kind).toBe('attempt');
+      expect(record).toHaveBeenCalledTimes(1);
+      expect(record).toHaveBeenCalledWith(enrollment, expect.any(String));
+      expect(mockPending).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('typed pull: unchanged strings, no selector, never eligible', async () => {
     // Even if a server wrongly sent the flag on a typed answer, the typed string is the one verified.
