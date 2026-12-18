@@ -42,6 +42,35 @@ unset GH_TOKEN GITHUB_STEP_SUMMARY || true
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
 
+# Keep fixture restores and counters out of the real job environment.
+unset GITHUB_ENV GITHUB_WORKFLOW_REF MAVEN_ARGS EZKEY_MAVEN_REQUESTS
+mkdir -p "$tmp/bin"
+cat >"$tmp/bin/mvn" <<'STUB'
+#!/usr/bin/env bash
+if [[ "$*" == "-B -v" ]]; then
+  echo "Apache Maven ${TEST_MAVEN:-3.10.0}"
+  echo "Java version: ${TEST_JAVA:-25}.0.2, vendor: test"
+else
+  echo "args=$MAVEN_ARGS" >>"$RUNNER_TEMP/invocations"
+  echo "${TEST_LOG:-}"
+  exit "${TEST_STATUS:-0}"
+fi
+STUB
+chmod +x "$tmp/bin/mvn"
+export PATH="$tmp/bin:$PATH"
+
+python3 - "$ROOT/scripts/ci-maven-settings.xml" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+mirrors = ET.parse(sys.argv[1]).findall(".//{*}mirror")
+assert len(mirrors) == 1
+mirror = mirrors[0]
+assert mirror.findtext("{*}mirrorOf") == "*"
+assert mirror.findtext("{*}id") == "central"
+assert mirror.findtext("{*}url") == "https://repo.maven.apache.org/maven2"
+PY
+
 # Key: jenkins POMs are ignored; other POM content is not; the prefix is stable.
 key_root="${tmp}/tree"
 mkdir -p "${key_root}/ezkey-jenkins/mod" "${key_root}/ezkey-core" "${key_root}/target/generated"
@@ -50,10 +79,14 @@ printf '%s\n' '<project>jenkins</project>' >"${key_root}/ezkey-jenkins/mod/pom.x
 printf '%s\n' '<project>core</project>' >"${key_root}/ezkey-core/pom.xml"
 printf '%s\n' '<project>generated</project>' >"${key_root}/target/generated/pom.xml"
 
+mkdir -p "$key_root/scripts"
+cp "$ROOT/scripts/ci-maven-settings.xml" "$key_root/scripts/"
 key_out="$(MAVEN_KEY_ROOT="${key_root}" RUNNER_OS=Linux bash "${SCRIPT}" key)"
 hash1="$(field "${key_out}" hash)"
 assert_eq "prefix" "$(field "${key_out}" prefix)" "maven-backend-Linux-v1-"
-assert_eq "key joins prefix and hash" "$(field "${key_out}" key)" "maven-backend-Linux-v1-${hash1}"
+assert_eq "key joins prefix and hash" "$(field "${key_out}" key)" "maven-backend-Linux-v1-mvn3.10.0-jdk25-${hash1}"
+assert_contains "Maven upgrade misses" "$(TEST_MAVEN=3.10.1 MAVEN_KEY_ROOT="$key_root" bash "$SCRIPT" key)" "mvn3.10.1-jdk25-"
+assert_contains "JDK upgrade misses" "$(TEST_JAVA=26 MAVEN_KEY_ROOT="$key_root" bash "$SCRIPT" key)" "mvn3.10.0-jdk26-"
 hash_again="$(field "$(MAVEN_KEY_ROOT="${key_root}" RUNNER_OS=Linux bash "${SCRIPT}" key)" hash)"
 assert_eq "key is stable" "${hash_again}" "${hash1}"
 
@@ -74,14 +107,14 @@ mkdir -p "${key_root}/docker" \
   "${key_root}/ezkey-connectors/ezkey-connector-mock" \
   "${key_root}/ezkey-connectors/ezkey-connector-smtp" \
   "${key_root}/scripts"
-printf '%s\n' 'FROM main' >"${key_root}/docker/Dockerfile"
+printf '%s\n' 'FROM maven:3.10.0-eclipse-temurin-25@sha256:abc AS build' >"${key_root}/docker/Dockerfile"
 printf '%s\n' 'FROM mock' >"${key_root}/ezkey-connectors/ezkey-connector-mock/Dockerfile"
 printf '%s\n' 'FROM smtp' >"${key_root}/ezkey-connectors/ezkey-connector-smtp/Dockerfile"
 printf '%s\n' 'warm' >"${key_root}/scripts/ci-warm-docker-maven-repo.sh"
 docker_out="$(MAVEN_CACHE_FAMILY=docker MAVEN_KEY_ROOT="${key_root}" RUNNER_OS=Linux bash "${SCRIPT}" key)"
 docker_hash="$(field "${docker_out}" hash)"
 assert_eq "docker prefix" "$(field "${docker_out}" prefix)" "maven-docker-Linux-v1-"
-assert_eq "docker key joins prefix and hash" "$(field "${docker_out}" key)" "maven-docker-Linux-v1-${docker_hash}"
+assert_eq "docker key joins prefix and hash" "$(field "${docker_out}" key)" "maven-docker-Linux-v1-mvn3.10.0-jdk25-${docker_hash}"
 backend_after_docker_files="$(field "$(MAVEN_KEY_ROOT="${key_root}" RUNNER_OS=Linux bash "${SCRIPT}" key)" hash)"
 assert_eq "docker files do not move the backend key" "${backend_after_docker_files}" "${hash1}"
 printf '%s\n' 'FROM mock-2' >"${key_root}/ezkey-connectors/ezkey-connector-mock/Dockerfile"
@@ -137,7 +170,7 @@ printf '%s\n' 'reactor' >"${repo}/org/ezkey/core/core.jar"
 printf '%s\n' 'lib' >"${repo}/org/apache/commons/commons-lang3/3.18.0/commons-lang3-3.18.0.jar"
 printf '%s\n' 'fail' >"${repo}/org/apache/commons/commons-lang3/3.18.0/commons-lang3-3.18.0.jar.lastUpdated"
 printf '%s\n' 'part' >"${repo}/org/apache/commons/commons-lang3/3.18.0/commons-lang3-3.18.0.jar.part"
-printf '%s\n' 'central' >"${repo}/org/apache/commons/commons-lang3/3.18.0/_remote.repositories"
+printf '%s\n' 'lib.jar>central=' >"${repo}/org/apache/commons/commons-lang3/3.18.0/_remote.repositories"
 MAVEN_REPO="${repo}" bash "${SCRIPT}" prepare-save >/dev/null
 if [[ -e "${repo}/org/ezkey" ]]; then
   echo "FAIL: org/ezkey was saved" >&2
@@ -190,6 +223,8 @@ run_out="$(
     echo "[WARNING] Could not transfer artifact org.example:a:jar:1 from/to central (https://repo.maven.apache.org/maven2): status code: 429, reason phrase: Too Many Requests (429)"
     echo "Retrying request, waiting 5000 ms"
     echo "[WARNING] GET request to https://repo.maven.apache.org/maven2/.meta/prefixes.txt failed (attempt 1 of 4) due to status 429. Retrying in 5000 ms"
+    echo "Loading prefixes from https://repo.maven.apache.org/maven2/.meta/prefixes.txt"
+    echo "[WARNING] Could not transfer metadata /.meta/prefixes.txt from/to MavenFeed (https://example.org): HTTP Status: 401"
     echo "Downloading from mavenfeed: https://red-gate.example/org/example/a/a-1.jar"
   '
 )"
@@ -197,6 +232,7 @@ run_status=$?
 set -e
 assert_eq "sample command status" "${run_status}" "0"
 evidence="$(printf '%s\n' "${run_out}" | awk '/^EVIDENCE kind=step / { print; exit }')"
+assert_contains "all request lines including GET retries and prefix loads" "$evidence" "requests=8 job_requests=8"
 assert_contains "jar addition" "${evidence}" "jar_added=2"
 assert_contains "pom addition" "${evidence}" "pom_added=1"
 assert_contains "cyclonedx addition" "${evidence}" "cyclonedx_added=1"
@@ -206,7 +242,7 @@ assert_contains "metadata GET" "${evidence}" "metadata_get=1"
 assert_contains "prefixes GET" "${evidence}" "prefixes_get=1"
 assert_contains "429" "${evidence}" "http_429=2"
 assert_contains "retry" "${evidence}" "retries=2"
-assert_contains "could not transfer" "${evidence}" "could_not_transfer=1"
+assert_contains "could not transfer" "${evidence}" "could_not_transfer=2"
 assert_contains "central download count ignores other hosts" "${evidence}" "downloading=4"
 assert_contains "other-repository downloads are counted apart" "${evidence}" "downloading_other=1"
 assert_contains "step evidence defaults to the runner scope" "${evidence}" "kind=step scope=runner"
@@ -339,10 +375,10 @@ else
   echo "PASS: ha-smoke does not save a cache"
 fi
 connectors_job="$(awk '/^  connectors:/{f=1} f && /^  [a-z0-9-]+:$/ && !/^  connectors:/{exit} f' "${ci_yml}")"
-if grep -q 'needs: \[changes, ha-smoke\]' <<<"${connectors_job}" && grep -q 'needs.ha-smoke.result' <<<"${connectors_job}"; then
-  echo "PASS: connectors waits until ha-smoke has finished its warm"
+if grep -Fq 'needs: [changes]' <<<"$connectors_job" && ! grep -q 'needs.ha-smoke' <<<"$connectors_job"; then
+  echo "PASS: connectors and ha-smoke warm independently"
 else
-  echo "FAIL: connectors does not wait for ha-smoke" >&2
+  echo "FAIL: connectors still waits for ha-smoke" >&2
   failures=$((failures + 1))
 fi
 # Every job that pulls a Docker Hub image calls the docker-hub-mirror action (#1874); a job added
@@ -495,10 +531,39 @@ else
   failures=$((failures + 1))
 fi
 
+# D4 requires every record, including secondary artifacts in the same file.
+probe_restore() {
+  GITHUB_EVENT_NAME=pull_request MAVEN_REPO="$work/probe" MAVEN_CACHE_KEY="$1" \
+    MAVEN_CACHE_MATCHED="$1" MAVEN_CACHE_HIT=true bash "$SCRIPT" report-restore
+}
+mkdir -p "$work/probe/a"
+marker="$work/probe/a/_remote.repositories"
+printf "# comment\na.jar>central=\n" >"$marker"
+assert_contains "central provenance" "$(probe_restore maven-backend-Linux-v1-a)" "files=1 entries=1 conflicts=0"
+printf "a.pom>alias=\n" >>"$marker"
+if probe_restore maven-docker-Linux-v1-a >/dev/null 2>&1; then
+  echo "FAIL: mixed provenance" >&2
+  failures=$((failures + 1))
+fi
+probe_restore maven-jenkins-Linux-v1-a >/dev/null
+
+printf 'a.jar>central-8fac3ebd6edbaca3c794783fa38088af0aa128e7=\n' >"$marker"
+GITHUB_ENV="$tmp/modes" probe_restore maven-docker-Linux-v1-a >/dev/null
+assert_contains "Docker exact" "$(cat "$tmp/modes")" "EZKEY_MAVEN_DOCKER_OFFLINE=true"
+printf 'bad.jar>central-deadbeef=\n' >>"$marker"
+if probe_restore maven-backend-Linux-v1-a >/dev/null 2>&1; then
+  echo "FAIL: unapproved Central suffix" >&2
+  failures=$((failures + 1))
+fi
+if MAVEN_REPO="$work/probe" bash "$SCRIPT" prepare-save >/dev/null 2>&1; then
+  echo "FAIL: writer accepted an unapproved origin" >&2
+  failures=$((failures + 1))
+fi
+printf 'a.jar>central=\n' >"$marker"
 # Restore classification.
 restore_line() {
   MAVEN_CACHE_KEY="$1" MAVEN_CACHE_MATCHED="$2" MAVEN_CACHE_HIT="$3" MAVEN_CACHE_PROOF="$4" \
-    MAVEN_REPO="${work}" \
+    MAVEN_REPO="$work/probe" \
     bash "${SCRIPT}" report-restore
 }
 assert_contains "exact restore" \
@@ -513,6 +578,48 @@ assert_contains "miss restore" \
 assert_contains "cold skips restore" \
   "$(restore_line maven-backend-Linux-v1-bbb "" "" cold)" \
   "result=skipped"
+
+if restore_line maven-backend-a maven-backend-b true off >/dev/null; then
+  echo "FAIL: inconsistent exact hit" >&2
+  failures=$((failures + 1))
+fi
+GITHUB_ENV="$tmp/modes" restore_line maven-backend-a maven-backend-b false off >/dev/null
+assert_contains "fallback online" "$(cat "$tmp/modes")" "EZKEY_MAVEN_BACKEND_OFFLINE=false"
+GITHUB_ENV="$tmp/modes" restore_line maven-backend-a maven-backend-a true off >/dev/null
+assert_contains "backend exact" "$(cat "$tmp/modes")" "EZKEY_MAVEN_BACKEND_OFFLINE=true"
+if EZKEY_MAVEN_BACKEND_OFFLINE=true TEST_STATUS=1 TEST_LOG="Cannot access Central in offline mode" bash "$SCRIPT" run incomplete -- mvn test >"$tmp/failure"; then
+  echo "FAIL: incomplete exact cache passed" >&2
+  failures=$((failures + 1))
+fi
+assert_contains "recovery" "$(cat "$tmp/failure")" "Bump vN in scripts/ci-maven-cache.sh, then dispatch CI on main"
+assert_eq "no online retry" "$(wc -l <"$RUNNER_TEMP/invocations")" 1
+assert_contains "offline mirror" "$(cat "$RUNNER_TEMP/invocations")" "ci-maven-settings.xml -o"
+if EZKEY_MAVEN_BACKEND_OFFLINE=true TEST_LOG="GET request to https://repo.example/" bash "$SCRIPT" run traffic -- mvn test >/dev/null; then
+  echo "FAIL: exact hit with traffic passed" >&2
+  failures=$((failures + 1))
+fi
+EZKEY_MAVEN_BACKEND_OFFLINE=false bash "$SCRIPT" run fallback -- mvn test >/dev/null
+assert_eq "mirror on miss" "$(tail -1 "$RUNNER_TEMP/invocations")" "args=-s $ROOT/scripts/ci-maven-settings.xml"
+
+# Docker and backend may have opposite results in the same connectors job.
+cat >"$tmp/bin/docker" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >>"$RUNNER_TEMP/docker-args"
+STUB
+chmod +x "$tmp/bin/docker"
+EZKEY_MAVEN_DOCKER_OFFLINE=true EZKEY_MAVEN_BACKEND_OFFLINE=false \
+  bash "$warm" "$tmp/docker-m2" >/dev/null
+assert_eq "each warm invocation isolated" "$(grep -c -- '--network none .*mvn -B -s /src/scripts/ci-maven-settings.xml -o ' "$RUNNER_TEMP/docker-args")" 5
+EZKEY_MAVEN_DOCKER_OFFLINE=false EZKEY_MAVEN_BACKEND_OFFLINE=true \
+  bash "$SCRIPT" run connectors-host -- bash -c 'echo "#56 8.401 [WARNING] Could not transfer metadata /.meta/prefixes.txt from/to MavenFeed: HTTP Status: 429"; mvn test' >"$tmp/mixed"
+assert_contains "BuildKit counted separately" "$(cat "$tmp/mixed")" "offline=true requests=0 job_requests=0 image_requests=1"
+assert_contains "connector inherits backend mode" "$(tail -1 "$RUNNER_TEMP/invocations")" "ci-maven-settings.xml -o"
+GITHUB_ENV="$tmp/job" EZKEY_MAVEN_REQUESTS=4 TEST_LOG="Downloading from central: https://example.org" \
+  bash "$SCRIPT" run count -- mvn test >/dev/null
+assert_contains "job total" "$(cat "$tmp/job")" "EZKEY_MAVEN_REQUESTS=5"
+GITHUB_WORKFLOW_REF=mgagp/ezkey/.github/workflows/release.yml@refs/tags/test GITHUB_ENV="$tmp/release" \
+  probe_restore maven-backend-a >/dev/null
+[[ ! -s "$tmp/release" ]] || failures=$((failures + 1))
 
 set +e
 MAVEN_ARGS="-ntp" bash "${SCRIPT}" run hidden-transfer -- true >/dev/null 2>&1

@@ -4,7 +4,7 @@
 #
 # One writer per family: a successful job on trusted main, and only on an exact
 # miss. Readers restore the same key and the same path and never save.
-# The key is frozen before Maven runs. ezkey-jenkins POMs are omitted from the
+# The key is frozen before resolution. ezkey-jenkins POMs are omitted from the
 # backend and docker keys: that lab uses JDK 21 and has its own family.
 # scripts/lib/fixtures is omitted: those
 # POMs are cookie-name samples, not dependencies, and they are outside the
@@ -16,7 +16,7 @@
 # the reactor), the lab settings, the standalone SDK POM, the pinned Maven image
 # and the test script (#1874).
 # Bump v1 to v2 in that family's prefix and in every restore that uses it when
-# the toolchain changes, a bad fill must be dropped, or the archive passes 1.2 GiB.
+# a bad fill must be dropped, or the archive passes 1.2 GiB.
 #
 # Usage:
 #   ci-maven-cache.sh key
@@ -96,7 +96,8 @@ freeze_hash() {
   local hash
   local -a extras=() skip_jenkins=(-not -path '*/ezkey-jenkins/*')
   case "${FAMILY}" in
-    docker) extras=("${DOCKER_KEY_FILES[@]}") ;;
+    backend) extras=(scripts/ci-maven-settings.xml) ;;
+    docker) extras=(scripts/ci-maven-settings.xml "${DOCKER_KEY_FILES[@]}") ;;
     jenkins)
       extras=("${JENKINS_KEY_FILES[@]}")
       skip_jenkins=()
@@ -134,7 +135,33 @@ freeze_hash() {
 cmd_key() {
   local hash key
   hash="$(freeze_hash)"
-  key="${PREFIX}${hash}"
+  # Keep the family prefix for online fallback. Only a toolchain match can go offline.
+  local toolchain="" version java info
+  case "$FAMILY" in
+    backend)
+      info="$(mvn -B -v)"
+      version="$(awk '/^Apache Maven / {print $3}' <<<"$info")"
+      java="$(awk -F '[ .,]' '/^Java version: / {print $3}' <<<"$info")"
+      ;;
+    docker)
+      # The warm runs in the pinned build image, not the runner's JVM.
+      info="$(awk '/^FROM .* AS build$/ {print $2}' "$KEY_ROOT/docker/Dockerfile")"
+      [[ "$info" =~ ^maven:([0-9.]+)-eclipse-temurin-([0-9]+)@sha256: ]] || {
+        echo "Cannot identify Maven and JDK in the build image" >&2
+        exit 1
+      }
+      version="${BASH_REMATCH[1]}"
+      java="${BASH_REMATCH[2]}"
+      ;;
+  esac
+  if [[ "$FAMILY" != jenkins ]]; then
+    [[ "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ && "$java" =~ ^[0-9]+$ ]] || {
+      echo "Cannot determine Maven version and JDK major" >&2
+      exit 1
+    }
+    toolchain="mvn${version}-jdk${java}-"
+  fi
+  key="${PREFIX}${toolchain}${hash}"
   echo "hash=${hash}"
   echo "key=${key}"
   echo "prefix=${PREFIX}"
@@ -157,11 +184,67 @@ cmd_report_restore() {
   else
     result="fallback"
   fi
-  if [[ "${hit}" == "true" && "${result}" != "exact" && "${result}" != "skipped" ]]; then
-    echo "cache-hit is true but the matched key differs from the requested key" >&2
-  fi
   note "EVIDENCE kind=restore scope=${MAVEN_CACHE_SCOPE:-runner} requested=${requested} matched=${matched:-none} result=${result} cache_hit=${hit:-none} bytes=${bytes} proof=${proof}"
   echo "::notice title=Maven restore::${result} matched=${matched:-none} bytes=${bytes}"
+  # Jenkins and release keep their own resolution policy.
+  [[ "${GITHUB_WORKFLOW_REF:-}" != */release.yml@* ]] || return 0
+  [[ "$requested" != maven-jenkins-* ]] || return 0
+  if [[ ! "$requested" =~ ^maven-(backend|docker)- ]]; then
+    echo "::error::Unknown Maven key"
+    exit 1
+  fi
+  local family="${BASH_REMATCH[1]}" offline=false
+  if [[ "$result" == exact || "$hit" == true ]]; then
+    if [[ "$result" != exact || "$hit" != true ]]; then
+      echo "::error::Inconsistent Maven restore"
+      exit 1
+    fi
+    offline=true
+  fi
+  if [[ -n "$matched" && "$result" != skipped ]]; then
+    check_origins "$matched" || cache_error
+  fi
+  if [[ -n "${GITHUB_ENV:-}" ]]; then
+    echo "EZKEY_MAVEN_${family^^}_OFFLINE=$offline" >>"$GITHUB_ENV"
+  fi
+}
+
+cache_error() {
+  echo "::error::If the Maven cache is incomplete or has invalid provenance, recover as follows. Bump vN in scripts/ci-maven-cache.sh, then dispatch CI on main without inputs."
+  exit 1
+}
+
+check_origins() {
+  python3 - "$REPO_DIR" "$1" <<'PY'
+import os
+import pathlib
+import re
+import sys
+
+def fail(error):
+    raise error
+
+files = entries = conflicts = 0
+for root, dirs, names in os.walk(sys.argv[1], onerror=fail):
+    if any((pathlib.Path(root) / d).is_symlink() for d in dirs):
+        sys.exit("Cannot verify symlinked repository directory")
+    if "_remote.repositories" not in names:
+        continue
+    path = pathlib.Path(root) / "_remote.repositories"
+    if path.is_symlink() or not path.is_file():
+        sys.exit("Invalid provenance file")
+    files += 1
+    records = [line for line in path.read_bytes().splitlines() if line and not line.startswith(b"#")]
+    entries += len(records)
+    for record in records or [b""]:
+        if not re.fullmatch(rb"[^>]+>central(?:-8fac3ebd6edbaca3c794783fa38088af0aa128e7)?=", record):
+            conflicts += 1
+            if conflicts <= 5:
+                print(f"Conflict {ascii(str(path))} {ascii(record)}")
+print(f"::notice title=Maven provenance::{sys.argv[2]} files={files} entries={entries} conflicts={conflicts}")
+if not files or conflicts:
+    sys.exit("Unverified Maven origin (#1874 D4)")
+PY
 }
 
 # Tip of main, so a re-run of an old push or dispatch cannot save an old generation.
@@ -350,6 +433,11 @@ classify_log() {
   echo "downloading=${downloading} downloaded=${downloaded} jar_get=${jar_get} pom_get=${pom_get} metadata_get=${metadata_get} prefixes_get=${prefixes_get} other_get=${other_get} downloading_other=${downloading_other} could_not_transfer=${could_not} http_429=${http_429} retries=${retries} ${central_fields}"
 }
 
+# Count a GET naming a prefix once. Include failures and all repository IDs.
+request_lines() {
+  awk '/(GET|HEAD) request to https?:|Downloading from |\/\.meta\/prefixes\.txt/ && !/Downloaded from / {n++} END {print n+0}'
+}
+
 cmd_run() {
   local label="${1:-}"
   shift || true
@@ -368,6 +456,14 @@ cmd_run() {
     echo "::error::MAVEN_ARGS or MAVEN_OPTS hides transfer progress, so Central lines cannot be counted (#1829)." >&2
     exit 1
   fi
+  local offline=false
+  if [[ "$label" == docker-warm ]]; then
+    offline="${EZKEY_MAVEN_DOCKER_OFFLINE:-false}"
+  elif [[ -v EZKEY_MAVEN_BACKEND_OFFLINE && ( "$1" == mvn || "$label" == connectors-host ) ]]; then
+    offline="$EZKEY_MAVEN_BACKEND_OFFLINE"
+    export MAVEN_ARGS="${MAVEN_ARGS:+$MAVEN_ARGS }-s $ROOT/scripts/ci-maven-settings.xml"
+    if [[ "$offline" == true ]]; then export MAVEN_ARGS="$MAVEN_ARGS -o"; fi
+  fi
   local tmp before after log start end elapsed status diff_out counts traffic listed
   tmp="${RUNNER_TEMP:-/tmp}"
   mkdir -p "${tmp}"
@@ -378,15 +474,34 @@ cmd_run() {
   start="$(date +%s)"
   set +e
   "$@" 2>&1 | tee "${log}"
-  status="${PIPESTATUS[0]}"
+  status=$?
   set -e
   end="$(date +%s)"
   elapsed="$((end - start))"
   snapshot_repo "${after}"
   diff_out="$(diff_snapshots "${before}" "${after}")"
   counts="$(printf '%s\n' "${diff_out}" | awk '/^COUNTS / { sub(/^COUNTS /, ""); print; exit }')"
-  traffic="$(classify_log "${log}")"
-  note "EVIDENCE kind=step scope=${MAVEN_CACHE_SCOPE:-runner} step=${label} elapsed_s=${elapsed} status=${status} ${counts} ${traffic} log=${log}"
+  # Compose interleaves BuildKit output with connector host tests. Image Maven
+  # has a separate policy until slice 5. Keep both counts and the unfiltered log.
+  local runner_log="$log" image_requests=0 requests total
+  if [[ "$label" == connectors-host ]]; then
+    runner_log="$log.runner"
+    awk '!/^#[0-9]+ /' "$log" >"$runner_log"
+    image_requests="$(awk '/^#[0-9]+ /' "$log" | request_lines)"
+  fi
+  traffic="$(classify_log "$runner_log")"
+  requests="$(request_lines <"$runner_log")"
+  total="$requests"
+  if [[ -n "${GITHUB_ENV:-}" ]]; then
+    [[ "${EZKEY_MAVEN_REQUESTS:-0}" =~ ^[0-9]+$ ]] || exit 1
+    total=$((10#${EZKEY_MAVEN_REQUESTS:-0} + requests))
+    echo "EZKEY_MAVEN_REQUESTS=$total" >>"$GITHUB_ENV"
+  fi
+  if [[ "$offline" == true && ( "$requests" != 0 || "$traffic" != *"http_429=0 "* ) ]]; then
+    echo "::error::Unexpected Maven traffic on an exact hit"
+    status=1
+  fi
+  note "EVIDENCE kind=step scope=${MAVEN_CACHE_SCOPE:-runner} step=${label} elapsed_s=${elapsed} status=${status} offline=$offline requests=$requests job_requests=$total image_requests=$image_requests ${counts} ${traffic} log=${log}"
   listed=0
   while IFS= read -r line; do
     case "${line}" in
@@ -405,6 +520,9 @@ cmd_run() {
         ;;
     esac
   done <<<"${diff_out}"
+  if [[ "$offline" == true && "$status" != 0 ]]; then
+    cache_error
+  fi
   return "${status}"
 }
 
@@ -435,6 +553,7 @@ cmd_prepare_save() {
   if [[ "${bytes}" -gt "${limit}" ]]; then
     echo "::warning title=Maven archive size::${bytes} bytes is above 1.2 GiB. Bump ${FAMILY} cache v1 to v2 in scripts/ci-maven-cache.sh (#1829)." >&2
   fi
+  if [[ "$FAMILY" != jenkins ]]; then check_origins "$FAMILY" || cache_error; fi
   note "EVIDENCE kind=prepare scope=${MAVEN_CACHE_SCOPE:-runner} bytes=${bytes} stripped=org/ezkey,lastUpdated,part kept=_remote.repositories"
   echo "::notice title=Maven save prepare::bytes=${bytes} org/ezkey and failed-transfer markers removed"
 }

@@ -148,6 +148,7 @@ jobs:
               - 'scripts/ci-seed-docker-maven-cache.sh'
               - 'scripts/ci-warm-docker-maven-repo.sh'
               - 'scripts/ci-connector-offline-build.sh'
+              - 'scripts/ci-maven-settings.xml'
               - 'scripts/ci-maven-cache.sh'
               - 'scripts/ci-maven-cache.test.sh'
               - 'scripts/ci-ha-lb-smoke.test.sh'
@@ -243,6 +244,7 @@ jobs:
               - 'scripts/ci-seed-docker-maven-cache.sh'
               - 'scripts/ci-warm-docker-maven-repo.sh'
               - 'scripts/ci-connector-offline-build.sh'
+              - 'scripts/ci-maven-settings.xml'
               - 'scripts/ci-maven-cache.sh'
               - 'scripts/ci-maven-cache.test.sh'
               # Delivery scenarios do not read Markdown (#1838).
@@ -959,7 +961,7 @@ jobs:
           fi
 
   # Live HA stack smoke: catch management bind regressions that unit tests miss (#905).
-  # Reader of maven-docker. It warms on a miss and never saves (#1829).
+  # Reader of maven-docker. Exact restores warm offline. This job never saves (#1874).
   ha-smoke:
     name: ha-smoke
     needs: changes
@@ -980,9 +982,9 @@ jobs:
       - name: Docker Hub mirror (#1874)
         uses: ./.github/actions/docker-hub-mirror
 
-      # The image build's repository is maven-docker-<os>-v1-<hash>, written only by
-      # maven-docker-cache on trusted main. This job restores that key, warms when the
-      # exact key missed, and seeds BuildKit. It does not save. Superseded docker-maven-*
+      # The image build's repository is keyed by Maven, JDK and build inputs, written only by
+      # maven-docker-cache on trusted main. This job restores that key, warms offline
+      # on exact hits, and seeds BuildKit. It does not save. Superseded docker-maven-*
       # and setup-java caches are not restored (#1829). The path is part of the cache
       # identity and matches the writer.
       - name: Freeze the Docker Maven cache key
@@ -1316,14 +1318,11 @@ jobs:
   # Heavy: runs on pull requests and nightly, not on the post-merge push.
   connectors:
     name: connectors
-    # Wait for ha-smoke so the two cold Docker warms do not share the runner egress.
-    # A parallel miss gets HTTP 429 on the Spring Boot BOM (#1829). A skipped ha-smoke
-    # (connectors-only path, or heavy=false) still lets this job run.
-    needs: [changes, ha-smoke]
+    # Both Docker warm readers run offline on exact restores (#1874).
+    needs: [changes]
     if: >-
       !cancelled() &&
       needs.changes.result == 'success' &&
-      (needs.ha-smoke.result == 'success' || needs.ha-smoke.result == 'failure' || needs.ha-smoke.result == 'skipped') &&
       (needs.changes.outputs.connectors == 'true' || needs.changes.outputs.workflows == 'true')
       && needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-24.04
