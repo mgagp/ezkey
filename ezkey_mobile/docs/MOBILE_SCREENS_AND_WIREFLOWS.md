@@ -41,6 +41,12 @@ conditional warning for mixed accounts. Detail stays on the chosen account. Keep
 entry available. [Risk and recovery](../../docs/QR_SIGN_IN.md) also apply to an uncertain
 result. The result confirms approval only. The service confirms the browser session.
 
+**Scan entry presentation (#1910).** Presentation only. On Home the action is a warm-orange
+key button (`scanAction`, dark label, pressed state), separate from a bordered **i** button that
+opens the risk guidance (an alert) without opening the camera. The mode cue sits under the row,
+outside the tap target, and the viewfinder still repeats it. The orange is reserved for this
+action so it is not read as adding an enrollment (blue `+`).
+
 ## Screen Inventory
 
 | Screen | Purpose | Primary actions | Main dependencies | In primary flow? |

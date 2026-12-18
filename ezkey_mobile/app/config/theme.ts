@@ -25,6 +25,10 @@ export const darkColors = {
   primaryMuted: '#7090C0',
   /** Faint primary fill (feedback banner, info card header). */
   primaryTint: 'rgba(54, 115, 223, 0.12)',
+  /** Warm orange of ezkey.org: the Home "Scan to sign in" action only (#1910). Dark label: 8:1. */
+  scanAction: '#F28C28',
+  scanActionPressed: '#D9741A',
+  textOnScanAction: '#1b1100',
 
   textPrimary: '#f4f7ff',
   textSecondary: '#c2c8d5',
@@ -108,6 +112,9 @@ export const lightColors: ThemeColors = {
   primaryLight: '#1f5bbd',
   primaryMuted: '#46669a',
   primaryTint: 'rgba(46, 111, 214, 0.1)',
+  scanAction: '#F28C28',
+  scanActionPressed: '#D9741A',
+  textOnScanAction: '#1b1100',
 
   textPrimary: '#111827',
   textSecondary: '#374151',

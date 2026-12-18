@@ -64,6 +64,8 @@ const SURFACES: Key[] = ['background', 'surface', 'surfaceElevated', 'surfaceInf
 const TEXT_ON_FILLS: [Key, Key, Key][] = [
   ['textOnPrimary', 'primary', 'surface'],
   ['textOnSuccess', 'success', 'surface'],
+  ['textOnScanAction', 'scanAction', 'surface'],
+  ['textOnScanAction', 'scanActionPressed', 'surface'],
   ['textOnDanger', 'danger', 'surface'],
   ['error', 'errorBg', 'background'],
   ['errorLight', 'errorBg', 'background'],

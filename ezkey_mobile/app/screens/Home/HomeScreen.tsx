@@ -12,7 +12,7 @@
  */
 
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {ActivityIndicator, Alert, AppState, ScrollView, Text, TouchableOpacity, View} from 'react-native';
+import {ActivityIndicator, Alert, AppState, Pressable, ScrollView, Text, TouchableOpacity, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useNavigation} from '@react-navigation/native';
 import {StackNavigationProp} from '@react-navigation/stack';
@@ -318,20 +318,50 @@ export const HomeScreen: React.FC = () => {
           accessibilityLabel={t('home.groupedByInstallation')}>
           {showUnusableLocalNotice ? <UnusableLocalDataNotice /> : null}
           {showScanToSignIn ? (
-            <TouchableOpacity
-              testID="ezkey.e2e.home.scanToSignIn"
-              style={[styles.scanButton, scanSignIn.isWorking ? styles.scanButtonBusy : undefined]}
-              onPress={scanSignIn.openScanner}
-              disabled={scanSignIn.isWorking}
-              accessibilityRole="button"
-              accessibilityState={{disabled: scanSignIn.isWorking, busy: scanSignIn.isWorking}}
-              accessibilityHint={t('home.scanToSignInHint')}>
-              {scanSignIn.isWorking ? <ActivityIndicator color={colors.textOnPrimary} /> : null}
-              <Text style={styles.scanButtonLabel}>
-                {scanSignIn.isWorking ? t('scanSignIn.working') : t('home.scanToSignIn')}
-                {'\n'}{scanSignIn.mode}
+            <View style={styles.scanBlock}>
+              <View style={styles.scanRow}>
+                <Pressable
+                  testID="ezkey.e2e.home.scanToSignIn"
+                  style={({pressed}) => [
+                    styles.scanButton,
+                    pressed ? styles.scanButtonPressed : undefined,
+                    scanSignIn.isWorking ? styles.scanButtonBusy : undefined,
+                  ]}
+                  onPress={scanSignIn.openScanner}
+                  disabled={scanSignIn.isWorking}
+                  accessibilityRole="button"
+                  accessibilityLabel={scanSignIn.isWorking ? t('scanSignIn.working') : t('home.scanToSignIn')}
+                  accessibilityState={{disabled: scanSignIn.isWorking, busy: scanSignIn.isWorking}}
+                  accessibilityHint={`${t('home.scanToSignInHint')} ${scanSignIn.mode}`}>
+                  {scanSignIn.isWorking ? (
+                    <ActivityIndicator color={colors.textOnScanAction} />
+                  ) : (
+                    <KeyGlyph color={colors.textOnScanAction} />
+                  )}
+                  <Text style={styles.scanButtonLabel}>
+                    {scanSignIn.isWorking ? t('scanSignIn.working') : t('home.scanToSignIn')}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  testID="ezkey.e2e.home.scanToSignInInfo"
+                  style={({pressed}) => [styles.scanInfoButton, pressed ? styles.scanInfoButtonPressed : undefined]}
+                  onPress={() =>
+                    Alert.alert(t('scanSignIn.infoTitle'), t('scanSignIn.infoBody'), [
+                      {text: t('scanSignIn.infoClose')},
+                    ])
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel={t('home.scanToSignInInfo')}
+                  accessibilityHint={t('home.scanToSignInInfoHint')}>
+                  <Text style={styles.scanInfoGlyph} importantForAccessibility="no">
+                    i
+                  </Text>
+                </Pressable>
+              </View>
+              <Text testID="ezkey.e2e.home.scanMode" style={styles.scanModeCue}>
+                {scanSignIn.mode}
               </Text>
-            </TouchableOpacity>
+            </View>
           ) : null}
           {scanSignIn.feedback ? (
             <TouchableOpacity
@@ -661,6 +691,23 @@ const EnrollmentListItem: React.FC<EnrollmentListItemProps> = ({
   );
 };
 
+/** Small key drawn with views (no icon font): a ring and a toothed shaft, suggesting sign-in, not adding. */
+const KeyGlyph: React.FC<{color: string}> = ({color}) => {
+  const styles = useStyles();
+  return (
+    <View
+      style={styles.keyGlyph}
+      accessible={false}
+      importantForAccessibility="no-hide-descendants">
+      <View style={[styles.keyBow, {borderColor: color}]} />
+      <View style={[styles.keyShaft, {backgroundColor: color}]}>
+        <View style={[styles.keyTooth, styles.keyToothNear, {backgroundColor: color}]} />
+        <View style={[styles.keyTooth, styles.keyToothFar, {backgroundColor: color}]} />
+      </View>
+    </View>
+  );
+};
+
 const useStyles = createThemedStyles(colors => ({
   container: {
     flex: 1,
@@ -883,16 +930,34 @@ const useStyles = createThemedStyles(colors => ({
     fontSize: typography.fontSize.base,
     lineHeight: 20,
   },
+  scanBlock: {
+    marginBottom: spacing.md,
+  },
+  scanRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: spacing.sm,
+  },
   scanButton: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.primary,
-    borderRadius: 12,
-    paddingVertical: 14,
+    minHeight: 56,
+    backgroundColor: colors.scanAction,
+    borderRadius: 14,
+    paddingVertical: 12,
     paddingHorizontal: spacing.lg,
-    marginBottom: spacing.md,
+    elevation: 2,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    shadowOffset: {width: 0, height: 2},
+  },
+  scanButtonPressed: {
+    backgroundColor: colors.scanActionPressed,
+    elevation: 0,
   },
   scanButtonBusy: {
     opacity: 0.7,
@@ -900,9 +965,60 @@ const useStyles = createThemedStyles(colors => ({
   scanButtonLabel: {
     flexShrink: 1,
     textAlign: 'center',
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.textOnPrimary,
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.textOnScanAction,
+  },
+  scanInfoButton: {
+    width: 56,
+    minHeight: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: colors.caution,
+    backgroundColor: colors.cautionBg,
+  },
+  scanInfoButtonPressed: {
+    backgroundColor: colors.cautionBgStrong,
+  },
+  scanInfoGlyph: {
+    fontSize: 22,
+    fontWeight: '700',
+    fontStyle: 'italic',
+    color: colors.caution,
+  },
+  scanModeCue: {
+    marginTop: spacing.sm,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textSecondary,
+  },
+  keyGlyph: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  keyToothNear: {
+    right: 1,
+  },
+  keyToothFar: {
+    right: 6,
+  },
+  keyBow: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 3,
+  },
+  keyShaft: {
+    width: 14,
+    height: 3,
+  },
+  keyTooth: {
+    position: 'absolute',
+    bottom: -4,
+    width: 3,
+    height: 5,
   },
   scanFeedback: {
     backgroundColor: colors.surface,
