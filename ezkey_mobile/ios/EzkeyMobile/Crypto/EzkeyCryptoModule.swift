@@ -291,9 +291,11 @@ final class EzkeyCryptoModule: NSObject {
       "EzkeyGitShortSha", errorCode: EzkeyCryptoErrorCode.gitSha,
       resolve: resolve, reject: reject)
   }
+}
 
-  // MARK: - Helpers
+// MARK: - Helpers
 
+extension EzkeyCryptoModule {
   private func resolveInfoValue(
     _ key: String, errorCode: String,
     resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock
