@@ -89,12 +89,9 @@ public class BootstrapCredentialsExtractor {
 
   // Patterns for parsing logs
   private static final Pattern ENROLLMENT_ID_PATTERN = Pattern.compile("Enrollment ID:\\s*(\\d+)");
-  // Proof token format: Base64 URL-safe parts separated by dots (e.g.,
-  // "randomPart.timestamp.saltPart")
-  // Base64 URL-safe includes: A-Z, a-z, 0-9, -, _ (no padding with withoutPadding())
-  // Capture everything after "Enrollment Proof Token: " until end of line (non-greedy to stop at
-  // newline)
-  // Token format: ~43chars.~13digits.~22chars = ~80 chars total
+  // SignatureService.generateProofToken(): 32 random bytes and 16 salt bytes, unpadded.
+  private static final Pattern PROOF_TOKEN =
+      Pattern.compile("[A-Za-z0-9_-]{43}\\.[A-Za-z0-9_-]{22}");
   private static final Pattern ENROLLMENT_PROOF_TOKEN_PATTERN =
       Pattern.compile("Enrollment Proof Token:\\s*([^\\r\\n]+)", Pattern.MULTILINE);
   private static final Pattern ENROLLMENT_CHALLENGE_PATTERN =
@@ -155,12 +152,6 @@ public class BootstrapCredentialsExtractor {
 
       log.info("✅ Bootstrap credentials extracted successfully");
       log.debug("  Enrollment ID: {}", credentials.enrollmentId());
-      log.debug(
-          "  Enrollment Proof Token: {}...",
-          credentials
-              .enrollmentProofToken()
-              .substring(0, Math.min(20, credentials.enrollmentProofToken().length())));
-
       return credentials;
     } catch (Exception e) {
       throw new IllegalStateException(
@@ -217,7 +208,7 @@ public class BootstrapCredentialsExtractor {
    * Loads bootstrap credentials from saved file if available.
    *
    * <p>Checks if credentials file exists and loads it, otherwise extracts from logs. Validates that
-   * the token has the correct format (3 parts separated by dots).
+   * the token has the same two-part format as a freshly extracted token.
    *
    * @return BootstrapCredentials from file or logs
    */
@@ -229,32 +220,14 @@ public class BootstrapCredentialsExtractor {
         log.info("Loading bootstrap credentials from file: {}", CREDENTIALS_FILE_PATH);
         BootstrapCredentials credentials = loadCredentialsFromFile(credentialsPath);
 
-        // Validate token format before using cached credentials
         String token = credentials.enrollmentProofToken();
-        if (token != null) {
-          String[] parts = token.split("\\.");
-          if (parts.length != 3) {
-            log.warn(
-                "Cached token has invalid format (expected 3 parts, got {}). Re-extracting from"
-                    + " logs.",
-                parts.length);
-            log.warn(
-                "Token (first 100 chars): {}",
-                token.length() > 100 ? token.substring(0, 100) + "..." : token);
-            // Delete invalid cache file and re-extract
-            try {
-              Files.delete(credentialsPath);
-              log.info("Deleted invalid credentials cache file");
-            } catch (IOException e) {
-              log.warn("Failed to delete invalid cache file: {}", e.getMessage());
-            }
-            return extractCredentials();
-          }
+        if (token != null && PROOF_TOKEN.matcher(token).matches()) {
+          return credentials;
         }
-
-        return credentials;
+        // Bound stacks redact the bootstrap volume. Never destroy the cache on a failed refresh.
+        log.warn("Missing or malformed cached proof token, refreshing credentials");
       } catch (Exception e) {
-        log.warn("Failed to load credentials from file, extracting from logs: {}", e.getMessage());
+        log.warn("Could not load cached credentials, refreshing credentials");
       }
     }
 
@@ -667,38 +640,11 @@ public class BootstrapCredentialsExtractor {
     // Extract enrollment proof token
     Matcher tokenMatcher = ENROLLMENT_PROOF_TOKEN_PATTERN.matcher(credentialsSection);
     if (!tokenMatcher.find()) {
-      log.error("Failed to find enrollment proof token in logs. Credentials section preview:");
-      log.error(credentialsSection.substring(0, Math.min(500, credentialsSection.length())));
       throw new IllegalStateException("Enrollment Proof Token not found in logs");
     }
-    String enrollmentProofToken = tokenMatcher.group(1).trim(); // Remove any trailing whitespace
-
-    // Debug: Log the raw matched string to see if it's complete
-    String rawMatch = tokenMatcher.group(0);
-    log.debug("Raw regex match: '{}'", rawMatch);
-    log.debug("Extracted token (group 1): '{}'", enrollmentProofToken);
-    log.debug("Extracted enrollment proof token length: {} chars", enrollmentProofToken.length());
-    log.debug(
-        "Extracted enrollment proof token (first 50): {}...",
-        enrollmentProofToken.length() > 50
-            ? enrollmentProofToken.substring(0, 50)
-            : enrollmentProofToken);
-    log.debug(
-        "Extracted enrollment proof token (last 30): ...{}",
-        enrollmentProofToken.length() > 30
-            ? enrollmentProofToken.substring(enrollmentProofToken.length() - 30)
-            : enrollmentProofToken);
-
-    // Validate token format: should have 1 dot (2 parts: randomPart.saltPart)
-    String[] parts = enrollmentProofToken.split("\\.");
-    if (parts.length != 2) {
-      log.error(
-          "Invalid proof token format: expected 2 parts separated by dots, got {} parts",
-          parts.length);
-      log.error("Token parts: {}", java.util.Arrays.toString(parts));
-      throw new IllegalStateException(
-          "Invalid proof token format: expected format 'randomPart.saltPart', got: "
-              + enrollmentProofToken.substring(0, Math.min(100, enrollmentProofToken.length())));
+    String enrollmentProofToken = tokenMatcher.group(1).trim();
+    if (!PROOF_TOKEN.matcher(enrollmentProofToken).matches()) {
+      throw new IllegalStateException("Invalid enrollment proof token format");
     }
 
     // Extract enrollment challenge code

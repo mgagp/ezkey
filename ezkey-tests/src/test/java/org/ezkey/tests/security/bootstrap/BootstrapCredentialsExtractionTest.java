@@ -84,8 +84,6 @@ public class BootstrapCredentialsExtractionTest {
 
     System.out.println("\n✅ Bootstrap credentials extracted successfully:");
     System.out.println("   Enrollment ID: " + credentials.enrollmentId());
-    System.out.println("   Enrollment Proof Token: " + credentials.enrollmentProofToken());
-    System.out.println("   Enrollment Challenge Code: " + credentials.enrollmentChallengeCode());
     System.out.println("   Recovery Codes: " + credentials.recoveryCodes().size() + " codes");
     System.out.println("\n📁 Credentials saved to: .ezkey-test/bootstrap-credentials.json");
   }
