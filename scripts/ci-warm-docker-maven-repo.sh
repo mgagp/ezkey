@@ -77,11 +77,20 @@ mvn_in_image() {
   local attempt=1
   local max_attempts=4
   local attempt_log
+  local -a network=() options=()
+  if [[ -v EZKEY_MAVEN_DOCKER_OFFLINE ]]; then
+    options=(-s /src/scripts/ci-maven-settings.xml)
+    if [[ "$EZKEY_MAVEN_DOCKER_OFFLINE" == true ]]; then
+      network=(--network none)
+      options+=(-o)
+      max_attempts=1
+    fi
+  fi
   while true; do
     attempt_log="$(mktemp)"
-    if docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+    if docker run --rm "${network[@]}" --user "$(id -u):$(id -g)" -e HOME=/tmp \
       -v "${ROOT}:/src" -v "${REPO_DIR}:/m2" -w /src "${BASE_IMAGE}" \
-      mvn -B -Dmaven.repo.local=/m2 "$@" 2>&1 | tee "${attempt_log}"; then
+      mvn -B "${options[@]}" -Dmaven.repo.local=/m2 "$@" 2>&1 | tee "${attempt_log}"; then
       rm -f "${attempt_log}"
       return 0
     fi

@@ -532,16 +532,26 @@ silently and `./scripts/build.sh` stays green; CI runners have Docker, so `ci-ga
 them. Locally, start Docker before relying on a green build for a change those tests cover. This
 supersedes the "no Testcontainers" line of `I-2026-07-18` (kept as written).
 
-On exact pull request restores, CI checks every backend and Docker `_remote.repositories` record
-for Central before Maven starts. A conflict blocks the mirror migration (#1874 D4).
+**Offline runner Maven (#1874, D4 and D5).** CI and the Dependabot license reader use
+`scripts/ci-maven-settings.xml` for backend and Docker warm commands. Its single `*` mirror
+keeps the ID `central` and URL `https://repo.maven.apache.org/maven2`. Before reuse and before
+save, every `_remote.repositories` file must contain records and every record must name
+`central` or `central-8fac3ebd6edbaca3c794783fa38088af0aa128e7`. The suffix is the SHA-1
+of that exact URL, observed in both archives. This checks origin labels, not artifact integrity.
+
+An exact match runs Maven with `-o`. The Docker warm also disables container networking.
+The connectors job tracks backend and Docker hits separately. Misses and prefix restores can
+resolve online through the mirror. Jenkins keeps its own settings and key. Release reads the
+shared backend key and retains its existing online checks, including CycloneDX. The image
+builds themselves are outside this runner policy.
 
 **Runner Maven repository (#1829).** The `backend` job is the only writer. The key is
-`maven-backend-<os>-v1-<hash>`. The name is the runner repository; the final plan's
+`maven-backend-<os>-v1-mvn<version>-jdk<major>-<hash>`. The name is the runner repository; the final plan's
 `maven-host-` name covered this family and the Docker family while they were one change.
-The hash covers every `pom.xml` except under `ezkey-jenkins` (that lab uses JDK 21 and its
+The hash covers the CI settings and every `pom.xml` except under `ezkey-jenkins` (that lab uses JDK 21 and its
 own container) and `scripts/lib/fixtures/` (cookie-name samples, not dependencies, and outside
 the backend path filter, so hashing them would rotate the key on a push that does not save).
-The key is computed once in `scripts/ci-maven-cache.sh` before Maven runs, and the save reuses
+The key is computed once in `scripts/ci-maven-cache.sh` before resolution, and the save reuses
 that value. Readers restore the same path (`/home/runner/.m2/repository`) and the same key, and
 fall back to `maven-backend-<os>-v1-`: `licenses-drift`, Dependabot's `generate` job, the
 `connectors` host tests, and the tag build in `release.yml`. They do not save. `setup-java`'s
@@ -560,8 +570,7 @@ requests, Dependabot, and any `cache_proof` value other than `off` never save. `
 whenever `cache_proof` is not `off` (it is empty on push, pull request and schedule). Proof
 dispatches run backend only, skipped jobs would otherwise count as success, and that hollow
 green would satisfy `release.yml`. Resolver retries stay at Maven's default. Failures stay
-blocking. The normal backend commands stay online; `-o` is only the `cache_proof=restore`
-completeness check. Its connector step runs `ShedLockTestHelperMappingTest`, a stack-free
+blocking. The `cache_proof=restore` check also runs offline on a fallback. Its connector step runs `ShedLockTestHelperMappingTest`, a stack-free
 stand-in. The real connector host tests stay in the `connectors` job.
 
 On `main`, a miss restores by the `maven-backend-<os>-v1-` prefix and then saves the exact key,
@@ -577,12 +586,11 @@ nightly run does nothing when `main` had no commit in the last 24 hours. Recover
 dispatch of `ci.yml` on `main` with `cache_proof` left `off`: every suite runs, and an exact
 miss saves.
 
-**Invalidate a bad fill, or a toolchain change,** by bumping `v1` to `v2` in the prefix inside
-`scripts/ci-maven-cache.sh`. The key does not embed the JDK or Maven version, so a runner-image
-bump does not silently fork the cache; the bump is the lever, and the primary key and the
-fallback prefix move together. After an eviction, a reader restores the newest visible
-`maven-backend-<os>-v1-` entry, or resolves from Central when none is visible, and does not
-save. The next successful `main` backend run fills the exact key again.
+**Recover from an incomplete exact hit.** CI fails without online retry. Bump the affected
+family's `vN` prefix in `scripts/ci-maven-cache.sh` (for example, `v1` to `v2`), merge the fix,
+then dispatch CI on `main` without inputs. Verify the save and the next exact restore.
+Maven version and JDK major come from runner `mvn -B -v` or the pinned Docker build image.
+A toolchain change causes an exact miss and permits an online prefix restore.
 
 **Cache budget.** The repository limit is 10 GiB. Warn at 80 percent. Act at 90 percent, or when
 free space is below one measured runner-plus-Docker pair (about 1.1 GiB): do not add proof
@@ -613,7 +621,11 @@ counters are Central lines only (`central_only=` names them); `downloading_other
 downloads from any other repository id, such as the Jenkins lab's `repo.jenkins-ci.org`.
 `could_not_transfer` is any host,
 which is where jvnet, flyway and MavenFeed show up. Retries and 429s are counted from the log
-wording, any host.
+wording, any host. `requests` counts Maven request lines across repositories once per line
+(GET, HEAD, download starts and prefix loads including transfer failures). `job_requests`
+accumulates them across wrapped steps. These are log signals, not packet counts. A silent
+successful request can escape logging. Offline enforcement comes from Maven's offline mode.
+Any request line or 429 on an offline exact hit fails the step.
 
 **Docker image builds in CI reuse a main-written Maven repository.** Central sometimes throttles
 GitHub runner IPs with HTTP 429: on 2026-11-23 the first request (the Spring Boot BOM) failed
@@ -625,12 +637,12 @@ them; the image build fetched them from Central, got HTTP 429, and its tolerant 
 (`|| true`) hid the first failure until `clean package` failed inside a parallel image build.
 
 **One writer for the Docker family (#1829, PR 2).** The key is
-`maven-docker-<os>-v1-<hash of the POMs, docker/Dockerfile, both connector Dockerfiles and the warm script>`.
+`maven-docker-<os>-v1-mvn<version>-jdk<major>-<hash of the CI settings, POMs, docker/Dockerfile, both connector Dockerfiles and the warm script>`.
 `maven-docker-cache` restores it and, after a green warm on trusted `main` and an exact miss,
 saves that same key. The save step requires `success()`. Pull requests, readers and every
 `cache_proof` value never save. `ha-smoke` and `connectors` restore the key, warm on a miss, and
 seed BuildKit. They do not save, so a pull request no longer keeps its own `docker-maven-` copy.
-On a pull request both miss. `connectors` waits until `ha-smoke` has finished, so the two cold
+Both readers can miss on a POM-changing pull request. `connectors` waits until `ha-smoke` has finished, so the two cold
 resolutions do not share the runner egress and Central does not answer the second with HTTP 429.
 Old `docker-maven-*` keys are not restored; they age out after 7 days unused or go first when a
 main save needs the room. The path is `/home/runner/maven-docker/repository` for every restore
@@ -665,10 +677,7 @@ The first wait is 5 seconds and grows with each attempt, capped at 5 minutes, an
 `aether.connector.http.retryHandler.*`. When those attempts are spent, the invocation fails.
 The resolver's default waits are about half a minute, which did not outlast a sustained
 throttle. The warm script and the Jenkins build then retry that whole invocation up to three
-more times, with a pause, and do not retry a different failure. The Jenkins plugin build
-resolves the same parent POM, so it starts after the warm that is actually running:
-`ha-smoke` and `connectors` on a pull request, and `maven-docker-cache` on a main push
-(those two readers are skipped there, because they are heavy).
+more times, with a pause, and do not retry a different failure. Jenkins runs independently with its own cache (#1889).
 On a miss the warm script then runs those packages offline and drops `org/ezkey`. The connector Dockerfiles mount the BuildKit cache
 `id=maven-cache` read-only as `maven.repo.local.tail` and install the parent POM and
 `checkstyle-config` into a stage-local repository. An empty tail is a normal local build: Maven
