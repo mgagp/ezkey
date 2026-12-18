@@ -2,6 +2,9 @@
 
 Thank you for your interest in contributing. This document summarises how we work and the values that guide analysis and design decisions. For product intent, see **`product-docs/global/product-intent.md`** (root **PRD.md** is a stub). For a first clone on a new machine, see **README.md** § *Host Java reactor* and **`docs/DEVELOPMENT.md`** § *First clone on a new workstation*.
 
+Everyone taking part in the project follows the [Code of Conduct](CODE_OF_CONDUCT.md) (Contributor
+Covenant 2.1). Report a conduct issue privately to **info@ezkey.org**.
+
 ## Project values (analysis and design)
 
 These values guide feature analysis, design, and implementation across the project:
