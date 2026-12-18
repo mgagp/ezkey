@@ -9,7 +9,7 @@
  * Description: Main entry point for Ezkey JavaScript/TypeScript SDK
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.EzkeyException = exports.createDefaultConfig = exports.forgetAllBrowsers = exports.forgetBrowser = exports.rememberBrowser = exports.readKnownBrowser = exports.KNOWN_BROWSER_MAX_AGE_MS = exports.KNOWN_BROWSER_IDLE_MS = exports.KNOWN_BROWSER_COOKIE = exports.EzkeyIntegrationError = exports.EzkeyIntegrationClient = exports.EzkeyAuthAPI = exports.EzkeyAdminAPI = exports.EzkeyClient = void 0;
+exports.EzkeyException = exports.createDefaultConfig = exports.forgetAllBrowsers = exports.BrowserLoginInvalidated = exports.prepareBrowserLogin = exports.beginBrowserLogin = exports.readKnownBrowser = exports.KNOWN_BROWSER_MAX_AGE_MS = exports.KNOWN_BROWSER_IDLE_MS = exports.KNOWN_BROWSER_COOKIE = exports.EzkeyIntegrationError = exports.EzkeyIntegrationClient = exports.EzkeyAuthAPI = exports.EzkeyAdminAPI = exports.EzkeyClient = void 0;
 // Main client
 var client_1 = require("./client");
 Object.defineProperty(exports, "EzkeyClient", { enumerable: true, get: function () { return client_1.EzkeyClient; } });
@@ -28,8 +28,9 @@ Object.defineProperty(exports, "KNOWN_BROWSER_COOKIE", { enumerable: true, get: 
 Object.defineProperty(exports, "KNOWN_BROWSER_IDLE_MS", { enumerable: true, get: function () { return known_browser_1.KNOWN_BROWSER_IDLE_MS; } });
 Object.defineProperty(exports, "KNOWN_BROWSER_MAX_AGE_MS", { enumerable: true, get: function () { return known_browser_1.KNOWN_BROWSER_MAX_AGE_MS; } });
 Object.defineProperty(exports, "readKnownBrowser", { enumerable: true, get: function () { return known_browser_1.readKnownBrowser; } });
-Object.defineProperty(exports, "rememberBrowser", { enumerable: true, get: function () { return known_browser_1.rememberBrowser; } });
-Object.defineProperty(exports, "forgetBrowser", { enumerable: true, get: function () { return known_browser_1.forgetBrowser; } });
+Object.defineProperty(exports, "beginBrowserLogin", { enumerable: true, get: function () { return known_browser_1.beginBrowserLogin; } });
+Object.defineProperty(exports, "prepareBrowserLogin", { enumerable: true, get: function () { return known_browser_1.prepareBrowserLogin; } });
+Object.defineProperty(exports, "BrowserLoginInvalidated", { enumerable: true, get: function () { return known_browser_1.BrowserLoginInvalidated; } });
 Object.defineProperty(exports, "forgetAllBrowsers", { enumerable: true, get: function () { return known_browser_1.forgetAllBrowsers; } });
 // Configuration
 var config_1 = require("./config");

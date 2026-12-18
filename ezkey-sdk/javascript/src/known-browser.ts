@@ -31,32 +31,34 @@ export interface KnownBrowserRecord {
 /**
  * Storage the application implements. Only the SHA-256 (hex) of the cookie value is stored, never the
  * value. One browser may be bound to several usernames: one row per (hash, username).
+ * Synchronous, transaction-bound operations only. Mutations must confirm success with true
+ * or throw. A void return would also accept async implementations in TypeScript.
  */
 export interface KnownBrowserStore {
-  find(hash: string, username: string): Promise<KnownBrowserRecord | null>;
-  /** Inserts the row (a row that already exists is left untouched). */
-  insert(hash: string, username: string, now: number): Promise<void>;
-  /** Sets `lastUsedAt` of the row. */
-  touch(hash: string, username: string, now: number): Promise<void>;
-  /** Whether any row (any username) exists for this browser hash. */
-  hasHash(hash: string): Promise<boolean>;
-  /** Deletes the row of this username for this browser. */
-  remove(hash: string, username: string): Promise<void>;
-  /** Deletes every row of this browser, whatever the username. */
-  removeByHash(hash: string): Promise<void>;
-  /** Deletes every row of this username, whatever the browser. */
-  removeAllForUsername(username: string): Promise<void>;
+  /** Persistent, unique to this account lifetime. Rotate on every account-wide revocation. */
+  generation(username: string): string;
+  find(hash: string, username: string): KnownBrowserRecord | null;
+  insert(hash: string, username: string, now: number): boolean;
+  touch(hash: string, username: string, now: number): boolean;
+  hasHash(hash: string): boolean;
+  remove(hash: string, username: string): boolean;
+  /** Must also rotate the account generation, even if no rows remain. */
+  removeAllForUsername(username: string): boolean;
+}
+
+/** Keep with the pending attempt on the server. Never reconstruct it at completion. */
+export interface BrowserLogin {
+  readonly username: string;
+  readonly generation: string;
+  readonly hash: string | null;
+  readonly createdAt: number | null;
+  readonly knownBrowser: boolean;
+  readonly remember: boolean;
 }
 
 /** The part of a Node `IncomingMessage` (or an Express request) the helpers read. */
 export interface KnownBrowserRequest {
   headers: { cookie?: string | string[] | undefined };
-}
-
-/** The part of a Node `ServerResponse` (or an Express response) the helpers write. */
-export interface KnownBrowserResponse {
-  getHeader(name: string): unknown;
-  setHeader(name: string, value: string | string[]): unknown;
 }
 
 export interface KnownBrowserOptions {
@@ -71,89 +73,103 @@ export interface KnownBrowserOptions {
 
 const VALUE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
-/**
- * Whether this browser may be sent as `knownBrowser: true` for `username`. Fail-open for the signal:
- * any error answers false, and the sign-in continues on the explicit path. Presenting the cookie
- * refreshes nothing.
- */
-export async function readKnownBrowser(
+/** Capture the revocation generation before any await, including the call to Ezkey. */
+export async function beginBrowserLogin(
   req: KnownBrowserRequest,
   username: string,
   store: KnownBrowserStore,
   options: KnownBrowserOptions = {},
+): Promise<BrowserLogin> {
+  const generation = store.generation(username);
+  if (typeof generation !== 'string' || !generation || !username) throw new Error('Missing account generation');
+  const explicit = { username, generation, hash: null, createdAt: null, knownBrowser: false, remember: false };
+  if (options.secure === false) return explicit;
+  const value = readCookieValue(req);
+  const hash = value && await sha256Hex(value);
+  try {
+    const record = hash ? store.find(hash, username) : null;
+    const knownBrowser = record != null && isLive(record, (options.now ?? Date.now)());
+    return { ...explicit, hash, createdAt: record?.createdAt ?? null, knownBrowser, remember: true };
+  } catch {
+    // An inconclusive read permits explicit sign-in only, without granting fresh trust.
+    return { ...explicit, hash };
+  }
+}
+
+/** Hash outside the transaction. Invoke the returned function ONCE in a synchronous transaction
+ * with session creation, serialized against revocation. Throwing aborts the login and rolls back
+ * all writes. Send the returned Set-Cookie header only after commit. The caller must separately
+ * verify the initiating browser's flow nonce, including when there is no remembered cookie.
+ */
+export async function prepareBrowserLogin(
+  req: KnownBrowserRequest,
+  started: BrowserLogin,
+  options: KnownBrowserOptions = {},
+): Promise<(store: KnownBrowserStore) => string | null> {
+  const presented = options.secure === false ? null : readCookieValue(req);
+  const hash = presented && await sha256Hex(presented);
+  const fresh = started.remember && !started.knownBrowser ? randomValue() : null;
+  const freshHash = fresh && await sha256Hex(fresh);
+  let used = false;
+  return (store) => {
+    const { username } = started;
+    if (used || hash !== started.hash || started.generation !== store.generation(username)) {
+      throw new BrowserLoginInvalidated();
+    }
+    used = true;
+    if (!started.remember) return null;
+    if (options.secure === false) throw new BrowserLoginInvalidated();
+    const now = (options.now ?? Date.now)();
+    const record = hash ? store.find(hash, username) : null;
+    const live = record != null && isLive(record, now);
+    if (started.knownBrowser && (!live || record.createdAt !== started.createdAt)) {
+      // ACCEPTED does not say whether the person approved explicitly. Never renew lost trust.
+      throw new BrowserLoginInvalidated();
+    }
+    if (live && hash && presented) {
+      requireWrite(store.touch(hash, username, now));
+      // This browser may also remember a more recently added account. Never shorten its cookie.
+      // Each account's absolute deadline remains enforced by its own row.
+      return null;
+    }
+    if (!fresh || !freshHash) throw new BrowserLoginInvalidated();
+    // Explicit path. Never adopt a client-chosen cookie or overwrite another account's row.
+    const reuse = hash && presented && store.hasHash(hash) === true;
+    if (record && hash) requireWrite(store.remove(hash, username));
+    requireWrite(store.insert(reuse ? hash : freshHash, username, now));
+    return buildCookie(reuse ? presented : fresh, KNOWN_BROWSER_MAX_AGE_MS / 1000);
+  };
+}
+
+export class BrowserLoginInvalidated extends Error {}
+
+/** Read-only convenience for diagnostics. Use beginBrowserLogin to start a login. */
+export async function readKnownBrowser(
+  req: KnownBrowserRequest, username: string, store: KnownBrowserStore, options: KnownBrowserOptions = {},
 ): Promise<boolean> {
   try {
-    if (options.secure === false) return false;
-    const value = readCookieValue(req);
-    if (!value || !username) return false;
-    const record = await store.find(await sha256Hex(value), username);
-    return record != null && isLive(record, (options.now ?? Date.now)());
+    return (await beginBrowserLogin(req, username, store, options)).knownBrowser;
   } catch {
     return false;
   }
 }
 
 /**
- * Call when an attempt this browser created for `username` ended APPROVED and the browser receives its
- * session. Sets the cookie (a fresh value, or the same value and row when the browser is already
- * known: the 90 days are absolute and a later approval never extends them). A pair whose status
- * ran out gets a new row (and so a new 90 days): it earned that through a new explicit approval.
- *
- * Errors from the store are not swallowed: the application decides whether a failed write blocks the
- * sign-in (it should not).
- */
-export async function rememberBrowser(
-  req: KnownBrowserRequest,
-  res: KnownBrowserResponse,
-  username: string,
-  store: KnownBrowserStore,
-  options: KnownBrowserOptions = {},
-): Promise<void> {
-  if (options.secure === false || !username) return;
-  const now = (options.now ?? Date.now)();
-  // One cookie value per browser, shared by every username it signs in (one row per pair).
-  // A presented value is reused only when the store already knows it: a value chosen by a client
-  // (planted in another browser) is never adopted.
-  const presented = readCookieValue(req);
-  const reuse = presented != null && (await store.hasHash(await sha256Hex(presented)));
-  const value = reuse ? presented : randomValue();
-  const hash = await sha256Hex(value);
-  let createdAt = now;
-  const record = await store.find(hash, username);
-  if (record && isLive(record, now)) {
-    await store.touch(hash, username, now);
-    createdAt = record.createdAt;
-  } else {
-    // New pair, or a status that ran out: a new row, counted from this explicit approval.
-    if (record) await store.remove(hash, username);
-    await store.insert(hash, username, now);
-  }
-  const maxAgeSeconds = Math.max(1, Math.floor((createdAt + KNOWN_BROWSER_MAX_AGE_MS - now) / 1000));
-  appendSetCookie(res, buildCookie(value, maxAgeSeconds));
-}
-
-/** Forgets this browser (every username) and clears its cookie. */
-export async function forgetBrowser(
-  req: KnownBrowserRequest,
-  res: KnownBrowserResponse,
-  store: KnownBrowserStore,
-): Promise<void> {
-  const value = readCookieValue(req);
-  if (value) await store.removeByHash(await sha256Hex(value));
-  appendSetCookie(res, buildCookie('', 0));
-}
-
-/**
  * Forgets every browser of `username`, attackers' included (the revocation bound of R5). Wire it to a
  * visible control, for example "Forget all browsers" on the account page.
  */
-export async function forgetAllBrowsers(username: string, store: KnownBrowserStore): Promise<void> {
+export function forgetAllBrowsers(username: string, store: KnownBrowserStore): void {
   if (!username) return;
-  await store.removeAllForUsername(username);
+  requireWrite(store.removeAllForUsername(username));
+}
+
+function requireWrite(confirmed: boolean): void {
+  if (confirmed !== true) throw new BrowserLoginInvalidated();
 }
 
 function isLive(record: KnownBrowserRecord, now: number): boolean {
-  return now - record.lastUsedAt < KNOWN_BROWSER_IDLE_MS && now - record.createdAt < KNOWN_BROWSER_MAX_AGE_MS;
+  return record.createdAt <= record.lastUsedAt && record.lastUsedAt <= now &&
+    now - record.lastUsedAt < KNOWN_BROWSER_IDLE_MS && now - record.createdAt < KNOWN_BROWSER_MAX_AGE_MS;
 }
 
 function readCookieValue(req: KnownBrowserRequest): string | null {
@@ -173,12 +189,6 @@ function readCookieValue(req: KnownBrowserRequest): string | null {
 
 function buildCookie(value: string, maxAgeSeconds: number): string {
   return `${KNOWN_BROWSER_COOKIE}=${value}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${maxAgeSeconds}`;
-}
-
-function appendSetCookie(res: KnownBrowserResponse, cookie: string): void {
-  const existing = res.getHeader('Set-Cookie');
-  const list = Array.isArray(existing) ? existing.map(String) : existing != null ? [String(existing)] : [];
-  res.setHeader('Set-Cookie', [...list, cookie]);
 }
 
 function randomValue(): string {
