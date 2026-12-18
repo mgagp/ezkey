@@ -162,9 +162,29 @@ cmd_report_restore() {
   fi
   note "EVIDENCE kind=restore scope=${MAVEN_CACHE_SCOPE:-runner} requested=${requested} matched=${matched:-none} result=${result} cache_hit=${hit:-none} bytes=${bytes} proof=${proof}"
   echo "::notice title=Maven restore::${result} matched=${matched:-none} bytes=${bytes}"
-  # #1874 D4. Inspect the untouched restore before any Maven command.
-  if [[ "${GITHUB_EVENT_NAME:-}" == pull_request && "$result" == exact && "$hit" == true &&
-        "$matched" =~ ^maven-(backend|docker)- ]]; then
+  # Jenkins and release keep their own resolution policy.
+  [[ "${GITHUB_WORKFLOW_REF:-}" != */release.yml@* ]] || return 0
+  [[ "$requested" =~ ^maven-(backend|docker)- ]] || return 0
+  local family="${BASH_REMATCH[1]}" offline=false
+  if [[ "$result" == exact || "$hit" == true ]]; then
+    [[ "$result" == exact && "$hit" == true ]] || { echo "::error::Inconsistent Maven restore"; exit 1; }
+    offline=true
+  fi
+  if [[ -n "$matched" && "$result" != skipped ]]; then
+    check_origins "$matched" || cache_error
+  fi
+  if [[ -n "${GITHUB_ENV:-}" ]]; then
+    echo "EZKEY_MAVEN_${family^^}_OFFLINE=$offline" >>"$GITHUB_ENV"
+  fi
+}
+
+cache_error() {
+  echo "::error::Check Maven cache completeness and provenance. Bump vN in scripts/ci-maven-cache.sh, then dispatch CI on main without inputs."
+  exit 1
+}
+
+check_origins() {
+  local matched="$1"
     python3 - "$REPO_DIR" "$matched" <<'PY'
 import os
 import pathlib
@@ -187,14 +207,14 @@ for root, dirs, names in os.walk(sys.argv[1], onerror=fail):
     records = [line for line in path.read_bytes().splitlines() if line and not line.startswith(b"#")]
     entries += len(records)
     for record in records or [b""]:
-        if not re.fullmatch(rb"[^>]+>central=", record):
+        if not re.fullmatch(rb"[^>]+>central(?:-8fac3ebd6edbaca3c794783fa38088af0aa128e7)?=", record):
             conflicts += 1
-            print(f"Conflict {ascii(str(path))} {ascii(record)}")
+            if conflicts <= 5:
+                print(f"Conflict {ascii(str(path))} {ascii(record)}")
 print(f"::notice title=Maven provenance::{sys.argv[2]} files={files} entries={entries} conflicts={conflicts}")
 if not files or conflicts:
-    sys.exit("D4 blocked. Do not enable the CI mirror.")
+    sys.exit("Unverified Maven origin (#1874 D4)")
 PY
-  fi
 }
 
 # Tip of main, so a re-run of an old push or dispatch cannot save an old generation.
@@ -401,6 +421,20 @@ cmd_run() {
     echo "::error::MAVEN_ARGS or MAVEN_OPTS hides transfer progress, so Central lines cannot be counted (#1829)." >&2
     exit 1
   fi
+  local offline=false
+  if [[ "$label" == docker-warm ]]; then
+    offline="${EZKEY_MAVEN_DOCKER_OFFLINE:-false}"
+    if [[ "$offline" == true ]]; then
+      docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp \
+        -v "$ROOT:/src" -v "$REPO_DIR:/m2" -w /src "$(awk '/^FROM .* AS build$/ {print $2}' docker/Dockerfile)" \
+        mvn -B -o -s scripts/ci-maven-settings.xml -Dmaven.repo.local=/m2 -N install -DskipTests || cache_error
+      return 0
+    fi
+  elif [[ -v EZKEY_MAVEN_BACKEND_OFFLINE && ( "$1" == mvn || "$label" == connectors-host ) ]]; then
+    offline="$EZKEY_MAVEN_BACKEND_OFFLINE"
+    export MAVEN_ARGS="${MAVEN_ARGS:-} -s $ROOT/scripts/ci-maven-settings.xml"
+    if [[ "$offline" == true ]]; then export MAVEN_ARGS="$MAVEN_ARGS -o"; fi
+  fi
   local tmp before after log start end elapsed status diff_out counts traffic listed
   tmp="${RUNNER_TEMP:-/tmp}"
   mkdir -p "${tmp}"
@@ -438,6 +472,7 @@ cmd_run() {
         ;;
     esac
   done <<<"${diff_out}"
+  if [[ "$offline" == true && "$status" != 0 ]]; then cache_error; fi
   return "${status}"
 }
 

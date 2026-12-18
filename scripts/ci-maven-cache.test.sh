@@ -511,10 +511,11 @@ if probe_restore maven-docker-Linux-v1-a >/dev/null 2>&1; then
 fi
 probe_restore maven-jenkins-Linux-v1-a >/dev/null
 
+printf 'a.jar>central-8fac3ebd6edbaca3c794783fa38088af0aa128e7=\n' >"$marker"
 # Restore classification.
 restore_line() {
   MAVEN_CACHE_KEY="$1" MAVEN_CACHE_MATCHED="$2" MAVEN_CACHE_HIT="$3" MAVEN_CACHE_PROOF="$4" \
-    MAVEN_REPO="${work}" \
+    MAVEN_REPO="$work/probe" \
     bash "${SCRIPT}" report-restore
 }
 assert_contains "exact restore" \
