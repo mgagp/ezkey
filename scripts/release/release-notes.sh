@@ -55,7 +55,7 @@ fi
 cat <<PREAMBLE
 **Public alpha.** Ezkey is a laboratory project: \`0.x\` makes no stability promise, there is no SLA, and this is not a production release.
 
-**This release contains no Admin UI.** You operate Ezkey through the APIs (then the CLI). The Admin UI arrives with the container images.
+**Container images.** The Admin UI and the four services are also published as images on GHCR, built from these same JARs (no demo image). To try them, follow [Evaluate with the published images](https://github.com/mgagp/ezkey/blob/v${version}/docs/EVALUATION_WITH_IMAGES.md).
 
 **Assets.** Four Spring Boot JARs built by CI from tag \`v${version}\`: database migration, Admin API, Auth API and Integration API, with one CycloneDX SBOM each (\`*.cdx.json\`), plus \`SHA256SUMS\`. Every file carries a GitHub build provenance attestation (bundle: \`ezkey-${version}.sigstore.json\`): check the checksums and the attestation as in [Run the release JARs § 0](https://github.com/mgagp/ezkey/blob/v${version}/docs/RUN_RELEASE_JARS.md#0-verify-the-download). They need Java 25 and PostgreSQL. To run them on an empty database, follow [Run the release JARs](https://github.com/mgagp/ezkey/blob/v${version}/docs/RUN_RELEASE_JARS.md). The Android and iOS apps for this version ship through the store test tracks, not as assets here.
 
