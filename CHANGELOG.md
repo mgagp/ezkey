@@ -23,7 +23,8 @@ release: [`RELEASING.md`](RELEASING.md).
   when the service and the account allow it. The phone can still require confirmation.
   Use **Forget all browsers** at the service to withdraw recognition (the reference app also ends other sessions). The server cannot
   see browser associations, so the 30-day idle and 90-day absolute bounds belong to the application.
-  A scan can link several enrollments of one device at the server (#1908).
+  The phone matches the scanned QR to an enrollment locally, by a digest of the device public
+  key, and pulls only when exactly one enrollment matches (#1906).
   Scan only a login you just started. A QR can be relayed.
 - Admin UI: an integration page toggle for automatic sign-in from known browsers (off by
   default, absent on the system integration, off applies at once), and an "Approved
@@ -79,9 +80,16 @@ release: [`RELEASING.md`](RELEASING.md).
 
 ### Security fixes
 
-None. No CVE and no published advisory in this release. Hardening that ships with it: audit of
-refused actions (#1827, #1907, #1922), a bounded audit lock wait (#1767), the explicit device key
-algorithm (#1165), and QR sign-in consent and browser revocation (#1892).
+No CVE in Ezkey's own code and no Ezkey advisory. Dependency advisories fixed in the mobile app's
+lockfile (build and test tooling):
+
+- `semver` 7.x bumped to 7.8.6, a medium ReDoS in range parsing, GHSA-rfgr-cjwv-66j6
+  (PR #1909).
+- `semver` 6.x bumped to 6.3.2 (PR #1869).
+
+Hardening that ships with this release: audit of refused actions (#1827, #1907, #1922), a bounded
+audit lock wait (#1767), the explicit device key algorithm (#1165), and QR sign-in consent and
+browser revocation (#1892).
 
 ## [0.2.0] - 2026-12-14
 
