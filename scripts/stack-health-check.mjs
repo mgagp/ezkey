@@ -69,6 +69,8 @@ const DOCKER_LOGS_SINCE =
 const DOCKER_LOGS_UNTIL =
   args.until || process.env.QUALITY_GATE_LOG_UNTIL || process.env.DOCKER_LOGS_UNTIL || '';
 const CONTAINER_LOG_DIR = args.containerLogDir || '';
+// Host Jenkins, and the throwaway Playwright `*-e2e` containers (often left exited by a PR walk).
+const NON_STACK_CONTAINERS = /^ezkey-jenkins$|-e2e$/;
 const POSTGRES_SERVICE_RE = /postgres/i;
 const POSTGRES_DEADLOCK_RE = /deadlock detected|\b40P01\b/i;
 // A completed wait is not a deadlock. `still waiting for ShareLock` is the
@@ -184,6 +186,11 @@ function scanContainers(allowlist, phaseWindows) {
       names = [];
     }
   }
+
+  // Host tooling that shares the `ezkey` name prefix but is not part of the stack under test:
+  // Jenkins logs span months and its filenames trip the opaque-token pattern (false RED), and an
+  // exited `-e2e` leftover counted as an unhealthy service (false RED).
+  names = names.filter((n) => !NON_STACK_CONTAINERS.test(n));
 
   const services = [];
   const secretHits = [];
