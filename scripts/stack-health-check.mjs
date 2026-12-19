@@ -190,6 +190,8 @@ function scanContainers(allowlist, phaseWindows) {
   // Host tooling that shares the `ezkey` name prefix but is not part of the stack under test:
   // Jenkins logs span months and its filenames trip the opaque-token pattern (false RED), and an
   // exited `-e2e` leftover counted as an unhealthy service (false RED).
+  const skipped = names.filter((n) => NON_STACK_CONTAINERS.test(n));
+  if (skipped.length) console.error(`${KEYWORD}: not scanned (outside the stack): ${skipped.join(', ')}`);
   names = names.filter((n) => !NON_STACK_CONTAINERS.test(n));
 
   const services = [];
