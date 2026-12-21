@@ -916,17 +916,13 @@ public class EzkeyAppController {
       // Automatic branch (#1892), as on the phone: a scanned pull answered "eligible" by the
       // server, on an enrollment the person opted in, signs the automatic approval at once, with
       // no card. Anything else shows the card. Never an automatic deny.
+      // The attempt id and proof token are read before the branch, on every path: CodeQL treats a
+      // method named "auth" called only inside an "if" as a bypassable check (#176 precedent).
+      Integer claimedAttemptId = claim.authAttemptId();
+      String claimedProofToken = claim.authAttemptProofToken();
       if (scanned && Boolean.TRUE.equals(eligible) && rec.autoSignInEnabled()) {
-        return respondToAuth(
-            enrollmentId,
-            pendingResponse.getAuthAttemptId(),
-            Boolean.TRUE,
-            null,
-            pendingResponse.getAuthAttemptProofToken(),
-            false,
-            true,
-            model,
-            session);
+        return approveAutomatically(
+            enrollmentId, claimedAttemptId, claimedProofToken, model, session);
       }
       applyClaimedPendingToModel(model, claim);
       return "phone/ezkey/auth_pending";
@@ -936,6 +932,28 @@ public class EzkeyAppController {
       model.addAttribute("hasPendingAuth", false);
       return "phone/ezkey/auth";
     }
+  }
+
+  /**
+   * Sends the automatic approval of the claimed attempt (#1892): the signed {@code |true|auto}
+   * form.
+   */
+  private String approveAutomatically(
+      Integer enrollmentId,
+      Integer claimedAttemptId,
+      String claimedProofToken,
+      Model model,
+      HttpSession session) {
+    return respondToAuth(
+        enrollmentId,
+        claimedAttemptId,
+        Boolean.TRUE,
+        null,
+        claimedProofToken,
+        false,
+        true,
+        model,
+        session);
   }
 
   /** Parses the typed code: 2 to 6 digits, no sign, no leading zero. {@code null} when invalid. */
