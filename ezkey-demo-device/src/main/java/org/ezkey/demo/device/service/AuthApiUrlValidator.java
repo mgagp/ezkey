@@ -28,7 +28,9 @@ public final class AuthApiUrlValidator {
 
   /** Constant user-facing message when the host is outside the allowlist (never echoes the URL). */
   public static final String HOST_NOT_ALLOWED_MESSAGE =
-      "Auth API host is not allowed on this demo device.";
+      "Auth API host is not allowed on this demo device. Set EZKEY_QR_AUTH_BASE_URL on the Demo"
+          + " Device to the public URL in the QR, or add its host to"
+          + " EZKEY_DEMO_DEVICE_ALLOWED_AUTH_API_HOSTS.";
 
   /**
    * Constant user-facing message when the URL fails format / scheme rules (never echoes the URL).

@@ -272,7 +272,10 @@ public class EzkeyAppController {
     try {
       bindResolution =
           EnrollmentAuthApiUrlResolver.resolveForBind(
-              authApiBaseUrl, configuredAuthApiBase, allowedAuthApiHosts);
+              authApiBaseUrl,
+              configuredAuthApiBase,
+              allowedAuthApiHosts,
+              demoDeviceProperties.getQrAuthBaseUrl());
     } catch (InvalidAuthApiUrlException e) {
       model.addAttribute("pageTitle", "New Enrollment");
       model.addAttribute("configuredAuthApiBase", configuredAuthApiBase);

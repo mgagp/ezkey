@@ -55,6 +55,24 @@ class EnrollmentAuthApiUrlResolverTest {
   }
 
   @Test
+  void resolveForBind_publicIdentityOfConfiguredInstall_usesConfiguredDefaultAndPersistsNothing() {
+    String publicUrl = "https://demo.ngrok-free.dev";
+    BindResolution r =
+        EnrollmentAuthApiUrlResolver.resolveForBind(publicUrl + "/", CONFIG, ALLOW, publicUrl);
+    assertThat(r.apiBaseUrl()).isEqualTo(CONFIG);
+    assertThat(r.enrollmentUrlToPersist()).isNull();
+  }
+
+  @Test
+  void resolveForBind_otherHostThanPublicIdentity_stillRejected() {
+    assertThatThrownBy(() ->
+            EnrollmentAuthApiUrlResolver.resolveForBind(
+                "https://evil.example", CONFIG, ALLOW, "https://demo.ngrok-free.dev"))
+        .isInstanceOf(InvalidAuthApiUrlException.class)
+        .hasMessage(AuthApiUrlValidator.HOST_NOT_ALLOWED_MESSAGE);
+  }
+
+  @Test
   void resolveForBind_hostOutsideAllowlist_throwsConstantMessageWithoutEcho() {
     String evil = "https://evil.example/steal-tokens";
     assertThatThrownBy(() -> EnrollmentAuthApiUrlResolver.resolveForBind(evil, CONFIG, ALLOW))
