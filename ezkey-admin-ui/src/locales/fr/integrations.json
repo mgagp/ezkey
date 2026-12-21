@@ -128,7 +128,7 @@
       "stateOff": "Désactivée",
       "turnOn": "Activer",
       "turnOff": "Désactiver",
-      "intro": "Si elle est activée, une personne qui l'a aussi activée dans l'application Ezkey peut se connecter en scannant seulement le QR, depuis un navigateur que votre application reconnaît déjà pour ce compte. Sinon, elle examine la demande et l'approuve sur son téléphone.",
+      "intro": "Si elle est activée, une personne qui l'a aussi activée dans l'application Ezkey peut se connecter en scannant seulement le QR, depuis un navigateur que votre application reconnaît déjà pour ce compte. Sinon, elle examine la demande et l'approuve sur son téléphone. Ce choix reste sur le téléphone, compte par compte : il n'est pas visible ici.",
       "bounds": "Votre application décide quels navigateurs sont reconnus. Les bornes de référence sont 30 jours sans utilisation et 90 jours depuis la première approbation, avec une commande « Oublier tous les navigateurs ». Ezkey ne peut pas les vérifier à votre place.",
       "killSwitch": "Désactivée par défaut. La désactivation s'applique dès la prochaine demande ou réponse, y compris à un QR déjà scanné. Les connexions déjà approuvées ne sont pas terminées : fermez ces sessions dans votre application.",
       "confirmTitle": "Activer la connexion automatique ?",

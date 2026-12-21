@@ -128,7 +128,7 @@
       "stateOff": "Off",
       "turnOn": "Turn on",
       "turnOff": "Turn off",
-      "intro": "When on, a person who also turned it on in the Ezkey app can sign in by scanning the QR alone, from a browser your application already recognizes for that account. Otherwise they still review the request and approve it on the phone.",
+      "intro": "When on, a person who also turned it on in the Ezkey app can sign in by scanning the QR alone, from a browser your application already recognizes for that account. Otherwise they still review the request and approve it on the phone. That choice is kept on the phone, per account: it is not visible here.",
       "bounds": "Your application decides which browsers are recognized. The reference bounds are 30 days without use and 90 days from the first approval, plus a Forget all browsers control. Ezkey cannot check them for you.",
       "killSwitch": "Off by default. Turning it off applies from the next pull or response, including to a QR already scanned. Sign-ins already approved are not ended: end those sessions in your application.",
       "confirmTitle": "Turn on automatic sign-in?",

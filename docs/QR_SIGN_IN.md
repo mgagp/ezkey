@@ -87,7 +87,9 @@ sign-in QR stops with a message and no request. Inside an enrollment, the same d
 only to that enrollment, like the phone's Detail scanner (a wrong account makes 0 requests).
 
 **Automatic sign-in on the Demo Device** follows the phone's branch. It is **off for each enrollment**
-by default; the enrollment's sign-in page turns it on (with the warning) and off. The Demo Device
+by default; the enrollment's sign-in page turns it on (with the warning) and off. It is a phone
+setting, kept in the enrollment file on the device and never visible in the Admin UI, whose
+per-integration switch is the service side. Both must be on. The Demo Device
 does not recognize browsers: the service does, and the Auth API signs the resulting `eligible`
 flag. When a scan is answered `eligible` and the enrollment has it on, the device signs the
 automatic approval (`proofToken|true|auto`) at once and shows **Signed in automatically** with

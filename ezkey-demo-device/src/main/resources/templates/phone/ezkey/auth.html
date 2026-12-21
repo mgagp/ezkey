@@ -135,11 +135,12 @@
               method="post"
               data-testid="demo-device-auto-form"
               style="margin: 8px;">
+          <div style="font-size: .9rem; color: #ddd; font-weight: 600; margin-bottom: 4px;" data-testid="demo-device-auto-title">Phone setting: automatic sign-in</div>
           <div th:if="${autoSignInEnabled}" data-testid="demo-device-auto-state" style="font-size: .8rem; color: #bbb; margin-bottom: 6px;">
-            Automatic sign-in is on. A scanned sign-in from a browser the service recognizes is approved with no card.
+            On for this account. A scanned sign-in is approved with no card when the service also allows it for this integration and recognizes the browser.
           </div>
           <div th:unless="${autoSignInEnabled}" data-testid="demo-device-auto-state" style="font-size: .8rem; color: #bbb; margin-bottom: 6px;">
-            Automatic sign-in is off. When on, scanning a sign-in from a browser the service recognizes approves it with no card. Anyone holding the QR in front of this device could approve.
+            Off for this account. Both must be on for a sign-in with no card: this phone setting, and the integration's setting in the Admin UI (plus a browser the service recognizes). Anyone holding the QR in front of this device could approve.
           </div>
           <input type="hidden" name="enabled" th:value="${!autoSignInEnabled}">
           <button type="submit" class="btn-primary" style="background: rgba(255,255,255,.1);" data-testid="demo-device-auto-toggle"
