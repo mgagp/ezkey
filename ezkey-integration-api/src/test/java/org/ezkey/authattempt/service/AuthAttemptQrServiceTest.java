@@ -86,4 +86,11 @@ class AuthAttemptQrServiceTest {
     assertThat(service.build("3", 42, SELECTOR)).isEmpty();
     assertThat(service.build(null, 42, SELECTOR)).isEmpty();
   }
+
+  @Test
+  @DisplayName("an Auth API URL that contains the QR separator builds nothing")
+  void build_authUrlWithPipe_buildsNothing() {
+    assertThat(serviceWith("https://auth.example.org/tenant|x").build(HASH, 42, SELECTOR))
+        .isEmpty();
+  }
 }

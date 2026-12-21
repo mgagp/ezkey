@@ -175,6 +175,36 @@ class AuthAttemptPendingServiceScannedTest {
     verify(authAttemptRepository, never()).save(any(AuthAttempt.class));
   }
 
+  @Test
+  @DisplayName("a scanned pull offers nothing when the integration row is missing")
+  void scannedPull_missingIntegration_isNotEligible() {
+    Enrollment enrollment = enrollment();
+    when(enrollment.getIntegrationPrivateKey()).thenReturn("int-priv");
+    when(enrollment.getIntegrationPublicKey()).thenReturn("int-pub");
+    when(enrollment.getIntegrationId()).thenReturn(3);
+    when(enrollmentRepository.findByEnrollmentProofTokenHashAndActive(any(), eq(true)))
+        .thenReturn(Optional.of(enrollment));
+    when(signatureService.validateDeviceSignature(any(), anyString(), any(), eq("device-pk")))
+        .thenReturn(true);
+    when(authAttemptRepository.existsByDeviceProofTokenHash(any())).thenReturn(false);
+    AuthAttempt attempt = attempt(true);
+    when(authAttemptRepository.findAndLockLiveByEnrollmentIdAndStatusAndChallengeAndSelectorHash(
+            any(), any(), any(), any(), any()))
+        .thenReturn(Optional.of(attempt));
+    when(integrationRepository.findById(3)).thenReturn(Optional.empty());
+    when(authAttemptRepository.save(any(AuthAttempt.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+    when(signatureService.signIntegrationPayload(anyString(), eq("int-priv"))).thenReturn("signed");
+    when(signatureService.normalizeIntegrationPublicKeyToBase64("int-pub")).thenReturn("int-pub");
+    when(signatureService.verifyIntegrationSignature(any(), eq("signed"), eq("int-pub")))
+        .thenReturn(true);
+
+    AuthAttemptPendingResponse response = service.pending(scannedRequest(), null);
+
+    assertThat(response.getAuthAttemptAutoAcceptEligible()).isFalse();
+    assertThat(attempt.isAuthAttemptAutoAcceptOffered()).isFalse();
+  }
+
   // ------------------------------------------------------------------ helpers
 
   /** Runs one pull and captures what the integration key signed. */

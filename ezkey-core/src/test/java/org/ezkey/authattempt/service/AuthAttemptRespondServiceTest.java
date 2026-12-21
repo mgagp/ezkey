@@ -840,6 +840,31 @@ class AuthAttemptRespondServiceTest {
   }
 
   @Test
+  @DisplayName("Auto respond on the system integration is refused even when the pull offered it")
+  void respond_auto_systemIntegration_isRefused() {
+    Integration integration = operationalIntegration();
+    integration.setAutoAcceptEnabled(true);
+    integration.setIsSystemIntegration(true);
+    when(integrationRepository.findById(any())).thenReturn(Optional.of(integration));
+    AuthAttempt attempt = readAttempt();
+    attempt.setAuthAttemptAutoAcceptOffered(true);
+    when(authAttemptRepository.findById(42)).thenReturn(Optional.of(attempt));
+    when(enrollmentRepository.findById(7)).thenReturn(Optional.of(enrollmentWithKeys()));
+    when(signatureService.validateDeviceSignature(any(), any(), any(), eq(DEVICE_PUBLIC_KEY)))
+        .thenReturn(true);
+    when(signatureService.signIntegrationPayload(any(), eq(INTEGRATION_PRIVATE_KEY)))
+        .thenReturn("signed-failed");
+
+    AuthAttemptRespondResponse response = respondService.respond(autoRequest(), null);
+
+    assertThat(response.getResult()).isEqualTo(AuthenticationResult.FAILED);
+    assertThat(response.isAutoAcceptRefused()).isTrue();
+    verify(authAttemptTxHelper).markAsInvalid(42);
+    verify(authAttemptRepository, never()).markAutoAccepted(any());
+    verify(authAttemptRepository, never()).updateStatusIfCurrent(any(), any(), any(), any());
+  }
+
+  @Test
   @DisplayName("Auto flag with accepted=false is unverifiable and refused")
   void respond_autoFlag_withRejection_isRefused() {
     AuthAttempt attempt = readAttempt();

@@ -19,10 +19,14 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.util.Optional;
+import org.ezkey.admin.constants.AdminAuditConstants;
 import org.ezkey.admin.exception.EnrollmentLinkedAsAdminException;
 import org.ezkey.admin.exception.SelfRevocationNotAllowedException;
 import org.ezkey.admin.exception.SystemIntegrationRevocationException;
 import org.ezkey.admin.security.AdminPrincipal;
+import org.ezkey.audit.domain.EventStatus;
+import org.ezkey.audit.domain.EventType;
+import org.ezkey.audit.domain.entity.AuditLog;
 import org.ezkey.audit.service.AuditLogService;
 import org.ezkey.audit.util.ClientContext;
 import org.ezkey.authattempt.domain.repository.AuthAttemptRepository;
@@ -41,6 +45,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -149,6 +154,16 @@ class EnrollmentRevocationServiceTest {
           .isInstanceOf(SelfRevocationNotAllowedException.class);
 
       verify(enrollmentRepository, never()).saveAndFlush(any());
+      ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
+      verify(auditLogService).log(captor.capture());
+      AuditLog refusal = captor.getValue();
+      assertThat(refusal.getEventType()).isEqualTo(EventType.ENROLLMENT_REVOKED);
+      assertThat(refusal.getEventAction())
+          .isEqualTo(AdminAuditConstants.ENROLLMENT_REVOCATION_FAILED);
+      assertThat(refusal.getEventStatus()).isEqualTo(EventStatus.FAILURE);
+      assertThat(refusal.getAdminId()).isEqualTo(1);
+      assertThat(refusal.getEnrollmentId()).isEqualTo(1);
+      assertThat(refusal.getReason()).isEqualTo("Valid reason here");
     }
 
     @Test
@@ -218,6 +233,16 @@ class EnrollmentRevocationServiceTest {
           .isInstanceOf(SelfRevocationNotAllowedException.class);
 
       verify(enrollmentRepository, never()).saveAndFlush(any());
+      ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
+      verify(auditLogService).log(captor.capture());
+      AuditLog refusal = captor.getValue();
+      assertThat(refusal.getEventType()).isEqualTo(EventType.ENROLLMENT_DEACTIVATED);
+      assertThat(refusal.getEventAction())
+          .isEqualTo(AdminAuditConstants.ENROLLMENT_DEACTIVATION_FAILED);
+      assertThat(refusal.getEventStatus()).isEqualTo(EventStatus.FAILURE);
+      assertThat(refusal.getAdminId()).isEqualTo(1);
+      assertThat(refusal.getEnrollmentId()).isEqualTo(2);
+      assertThat(refusal.getReason()).isEqualTo("reason");
     }
   }
 
