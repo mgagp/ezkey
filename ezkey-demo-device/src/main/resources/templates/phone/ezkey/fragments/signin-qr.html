@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Scan to sign in (#1892): the Demo Device has no camera, so the QR image is dropped or the text pasted. -->
+<th:block th:fragment="scan(action)">
+        <style>
+          .signin-qr-form { margin: 8px; }
+          .signin-qr-form .signin-qr-label { display: block; font-size: .9rem; color: #bbb; margin: 0 0 6px 0; }
+          .signin-qr-form .signin-qr-input { width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: #fff; font-size: .8rem; box-sizing: border-box; }
+          .signin-qr-form .signin-qr-input::placeholder { color: #888; }
+          .signin-qr-form .signin-qr-submit { display: block; width: 100%; padding: 12px 14px; border-radius: 14px; border: none; background: #0d6efd; color: #fff; font-size: .9rem; text-align: center; cursor: pointer; }
+          .signin-qr-form .signin-qr-submit:hover { background: #0b5ed7; }
+        </style>
+        <form th:action="${action}"
+              class="signin-qr-form"
+              method="post"
+              data-testid="demo-device-qr-form"
+              onsubmit="return typeof demoDeviceArmPendingCheck !== 'function' || demoDeviceArmPendingCheck(this);">
+          <div id="signinQrDropZone"
+               tabindex="0"
+               role="button"
+               aria-label="Scan a sign-in QR from an image"
+               data-testid="demo-device-signin-qr-drop-zone"
+               title="Drop a screenshot, click to choose a file, or paste an image"
+               style="padding: 14px; border: 1px dashed rgba(255,255,255,.3); border-radius: 12px; text-align: center; font-size: .85rem; color: #bbb; cursor: pointer; margin-bottom: 10px;">
+            Drop a screenshot of the sign-in QR here, click to browse, or paste (Ctrl+V) an image.
+          </div>
+          <input type="file" id="signinQrFile" accept="image/*" hidden>
+          <div id="signinQrError" role="alert" data-testid="demo-device-signin-qr-error"
+               style="display:none; margin-bottom: 10px; padding: 10px 12px; border-radius: 12px; font-size: .85rem; background: rgba(220,53,69,.2); color: #f8a8b3;"></div>
+          <label for="qr" class="signin-qr-label">Or paste the QR text (EZKA2|...)</label>
+          <input type="text"
+                 id="qr"
+                 name="qr"
+                 data-testid="demo-device-qr-input"
+                 class="signin-qr-input"
+                 placeholder="EZKA2|..."
+                 autocomplete="off"
+                 spellcheck="false"
+                 required>
+          <button type="submit"
+                  class="signin-qr-submit"
+                  data-testid="demo-device-qr-submit">Scan this QR text</button>
+        </form>
+</th:block>
+<th:block th:fragment="scripts">
+  <script th:src="@{/webjars/jsqr/1.4.0/dist/jsQR.js}"></script>
+  <script th:src="@{/js/signin-qr-import.js(v='20261221-1')}"></script>
+</th:block>
+</body>
+</html>

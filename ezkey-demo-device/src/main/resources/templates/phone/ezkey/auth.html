@@ -129,25 +129,22 @@
                   data-testid="demo-device-auth-recheck"
                   id="demo-device-auth-recheck">Check for Authentication Requests</button>
         </form>
-        <!-- Scanned sign-in (#1892): the Demo Device has no camera, so the QR text is pasted. -->
-        <form th:action="@{'/phone/ezkey/enrollments/' + ${enrollmentId} + '/auth/pull'}"
+        <div th:replace="~{phone/ezkey/fragments/signin-qr :: scan(@{'/phone/ezkey/enrollments/' + ${enrollmentId} + '/auth/pull'})}"></div>
+        <!-- Automatic sign-in consent (#1892): off by default, as on the phone. -->
+        <form th:action="@{'/phone/ezkey/enrollments/' + ${enrollmentId} + '/auto-sign-in'}"
               method="post"
-              data-testid="demo-device-qr-form"
-              onsubmit="return demoDeviceArmPendingCheck(this);">
-          <label for="qr" class="code-label">Or paste the QR text (EZKA2|...)</label>
-          <input type="text"
-                 id="qr"
-                 name="qr"
-                 data-testid="demo-device-qr-input"
-                 class="code-input"
-                 style="letter-spacing: normal; font-size: .8rem;"
-                 placeholder="EZKA2|..."
-                 autocomplete="off"
-                 spellcheck="false"
-                 required>
-          <button type="submit"
-                  class="btn-primary"
-                  data-testid="demo-device-qr-submit">Scan this QR text</button>
+              data-testid="demo-device-auto-form"
+              style="margin: 8px;">
+          <div style="font-size: .9rem; color: #ddd; font-weight: 600; margin-bottom: 4px;" data-testid="demo-device-auto-title">Phone setting: automatic sign-in</div>
+          <div th:if="${autoSignInEnabled}" data-testid="demo-device-auto-state" style="font-size: .8rem; color: #bbb; margin-bottom: 6px;">
+            On for this account. A scanned sign-in is approved with no card when the service also allows it for this integration and recognizes the browser.
+          </div>
+          <div th:unless="${autoSignInEnabled}" data-testid="demo-device-auto-state" style="font-size: .8rem; color: #bbb; margin-bottom: 6px;">
+            Off for this account. Both must be on for a sign-in with no card: this phone setting, and the integration's setting in the Admin UI (plus a browser the service recognizes). Anyone holding the QR in front of this device could approve.
+          </div>
+          <input type="hidden" name="enabled" th:value="${!autoSignInEnabled}">
+          <button type="submit" class="btn-primary" style="background: rgba(255,255,255,.1);" data-testid="demo-device-auto-toggle"
+                  th:text="${autoSignInEnabled} ? 'Turn off automatic sign-in' : 'Turn on automatic sign-in'">Turn on automatic sign-in</button>
         </form>
         <a class="btn-primary" th:href="@{/phone/ezkey}" style="background: rgba(255,255,255,.1);" data-testid="demo-device-back-to-enrollments">Back to Enrollments</a>
       </div>
@@ -158,6 +155,7 @@
        aria-label="Exit to enrollments list"
        data-testid="demo-device-auth-back"></a>
   </div>
+  <th:block th:replace="~{phone/ezkey/fragments/signin-qr :: scripts}"></th:block>
   <script>
     // One-shot arm: reduce a double POST while the Auth API is slow (e.g. keyset reload).
     // The session claim cache covers a GET refresh once the pull answered.

@@ -47,7 +47,37 @@ public final class EnrollmentAuthApiUrlResolver {
    */
   public static BindResolution resolveForBind(
       String submittedAuthApiBaseUrl, String configuredDefault, Set<String> allowedHosts) {
+    return resolveForBind(submittedAuthApiBaseUrl, configuredDefault, allowedHosts, null);
+  }
+
+  /**
+   * Same as {@link #resolveForBind(String, String, Set)}, plus the public identity of the
+   * configured installation ({@code EZKEY_QR_AUTH_BASE_URL}). A submitted URL equal to that
+   * identity is the configured installation itself, reached at its internal address: the bind goes
+   * to {@code configuredDefault} and no enrollment URL is persisted. It never extends the allowlist
+   * to another host.
+   *
+   * @param submittedAuthApiBaseUrl optional hidden form field from QR import
+   * @param configuredDefault {@code ezkey.auth.api.url}
+   * @param allowedHosts effective host allowlist
+   * @param publicBaseUrl public identity of the configured installation, may be {@code null}
+   * @return bind API base and optional persisted enrollment URL
+   * @throws InvalidAuthApiUrlException when a non-blank submitted URL fails validation
+   */
+  public static BindResolution resolveForBind(
+      String submittedAuthApiBaseUrl,
+      String configuredDefault,
+      Set<String> allowedHosts,
+      String publicBaseUrl) {
     if (submittedAuthApiBaseUrl == null || submittedAuthApiBaseUrl.isBlank()) {
+      return new BindResolution(configuredDefault, null);
+    }
+    String submitted = AuthApiUrlValidator.validate(submittedAuthApiBaseUrl);
+    String publicBase =
+        publicBaseUrl == null || publicBaseUrl.isBlank()
+            ? null
+            : AuthApiUrlValidator.validate(publicBaseUrl);
+    if (submitted != null && submitted.equals(publicBase)) {
       return new BindResolution(configuredDefault, null);
     }
     if (AuthApiUrlValidator.isHostNotAllowed(submittedAuthApiBaseUrl, allowedHosts)) {

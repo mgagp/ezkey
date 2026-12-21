@@ -183,6 +183,24 @@ When a gap appears, ask what that person sees, holds and does at that moment, an
 can do at the same moment on the same surfaces. This principle pairs with **#12** (security as a
 posture) and **#15** (simple cases stay simple).
 
+### 19. Every reference client carries the fundamental flows
+
+The Demo Device is the evaluator's phone while the mobile app is not public, and Demo Login, the
+SDK and the PAM module are how an adopter meets a flow first. A flow that ships on one client
+ships on each of them, or the gap is named in the brief and the PR with its reason (keep, adapt,
+or assumed gap). Judge parity on what the person does, not on the screens: the same conditions,
+the same result, the same way to turn it off.
+
+- A feature gated by several switches documents all of them, where each lives and which side
+  owns it (service or device), with one path that shows it working end to end.
+- A change to a URL or configuration contract is walked on the evaluator's stack, as the container
+  sees the network, not only on the host.
+- A test that sends a protocol form by hand does not prove the path a person takes; keep one
+  scenario that follows that path.
+
+Origin: the 2026-12-21 Demo Device walk
+([retrospective](backlog/TB-2026-12-17-qr-sign-in-fluid-path.md#retrospective-2026-12-21-the-demo-device-walk-pr-1934)).
+
 ## How Principles Apply
 
 When designing or reviewing a change:

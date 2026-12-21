@@ -56,8 +56,10 @@ loopback (`localhost` / `127.0.0.1` / `10.0.2.2`). That is intentional:
   not from the intra-compose `auth-api` service name.
 - A QR that embeds `http://auth-api:8080` would fail override validation; use HTTPS on an
   allowlisted host, or use manual token entry so the demo device uses its configured base URL.
-  The local compose default `EZKEY_QR_AUTH_BASE_URL=http://localhost:8080` is the host's view of the
-  Auth API: from inside the demo-device container it does not reach the Auth API, so in the local
-  stack use manual token entry, or set a URL the container can reach and the allowlist accepts.
+  A QR or enrollment code whose `authUrl` equals `EZKEY_QR_AUTH_BASE_URL` (the public identity of
+  this installation, for example an ngrok URL) is bound through the configured `ezkey.auth.api.url`
+  (`http://auth-api:8080` in compose) and no enrollment URL is stored. This never adds the public
+  host to the allowlist. Any other `authUrl` host still needs HTTPS and an allowlist entry
+  (`EZKEY_DEMO_DEVICE_ALLOWED_AUTH_API_HOSTS`, passed through by `docker/docker-compose.yml`).
 
 See [`README.md`](README.md) § Limitations. Index: [`docs/configuration/README.md`](../docs/configuration/README.md).

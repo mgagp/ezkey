@@ -76,6 +76,39 @@ integration ID would still group multiple accounts. Bind already supplies the en
 and both sides have the device public key. No bind change or re-enrollment is needed.
 The old prototype (`EZKA1`) is rejected. Never extract its digits for an automatic retry.
 
+## Demo Device (the phone simulator)
+
+The Demo Device follows the same contract as the phone, with a screenshot in place of the camera.
+On its **home screen**, drop, browse for or paste (Ctrl+V) an image of the sign-in QR, or paste its
+`EZKA2|...` text. It decodes the QR in the browser, compares the hint with **every stored
+enrollment locally** (no request), and needs **exactly one** match. One match opens that
+enrollment's sign-in with **one** signed pull. No match, several matches or a text that is not a
+sign-in QR stops with a message and no request. Inside an enrollment, the same drop zone applies
+only to that enrollment, like the phone's Detail scanner (a wrong account makes 0 requests).
+
+**Automatic sign-in on the Demo Device** follows the phone's branch. A sign-in with no card needs
+**all four** of these, and the Demo Device does not recognize browsers itself:
+
+| Condition | Where it lives | How to set it |
+|---|---|---|
+| Automatic sign-in on for the integration | the service (Auth API) | Admin UI, integration page |
+| The service recognizes the browser (`knownBrowser`) | your application (Demo Login) | approve once with the card from that browser |
+| The attempt was scanned, not typed | the person | drop the QR on the home screen |
+| Automatic sign-in on for this account | the phone, kept in the enrollment file, never visible in the Admin UI | the enrollment's sign-in page, with the warning; **off by default** |
+
+When the Auth API answers `eligible` and the account has it on, the device signs the automatic
+approval (`proofToken|true|auto`, with the attempt's code) at once and shows **Signed in
+automatically** with **Turn off automatic sign-in**. Otherwise it shows the card and says which
+condition was missing. It never denies automatically, and it has no device authentication (the
+warning is the confirmation). To see it work: turn the account option on, sign in once with the
+card, then sign in again. A *Lab* section on the card still sends the automatic form by hand, to
+watch the server refuse it.
+
+An enrollment bound without its own URL is compared with `EZKEY_QR_AUTH_BASE_URL` (the public Auth
+URL), because the container reaches the Auth API at an internal address. This comparison never adds
+a host to the allowlist and never changes where a request goes. See the Demo Device
+[configuration](../ezkey-demo-device/CONFIGURATION.md#docker-httpauth-api8080-vs-http-outside-loopback).
+
 ## Wire format and cross-reader fixture
 
 ```text
