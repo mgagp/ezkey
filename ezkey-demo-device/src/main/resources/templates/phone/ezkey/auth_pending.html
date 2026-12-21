@@ -153,23 +153,30 @@
           <!-- The code the person typed selects this request and is sent again with Approve. -->
           <input type="hidden" name="challengeResponse" th:value="${challengeCode}">
 
+          <!-- Why this card, for a scanned sign-in (#1892): the two causes that look alike. -->
+          <div th:if="${scanned}" data-testid="demo-device-auto-hint"
+               style="margin-top: 12px; font-size: .8rem; color: #bbb;">
+            <span th:if="${autoAcceptEligible and !autoSignInEnabled}">The service recognizes this browser, but automatic sign-in is off for this account. Approve here, then turn it on from the account's sign-in page: the next scan will sign in with no card.</span>
+            <span th:if="${!autoAcceptEligible}">The service did not offer automatic sign-in for this attempt (first sign-in from this browser, or the option is off at the service). Approve here; later scans from a recognized browser can be automatic once it is on.</span>
+          </div>
           <div class="btn-group" style="margin: 16px 0 0 0;">
             <button type="submit" name="approved" value="true" class="btn btn-approve" data-testid="demo-device-approve-button">Approve</button>
             <!-- The code only serves Approve: Deny sends none (#1466). -->
             <button type="submit" name="approved" value="false" class="btn btn-deny" data-testid="demo-device-deny-button">Deny</button>
           </div>
-          <!-- Scanned sign-in (#1892): the automatic form. Always offered on a scanned pull so an
-               evaluator can see the server refuse it when the answer was "not eligible". -->
-          <div th:if="${scanned}" style="margin-top: 12px;">
+          <!-- Lab tool (#1892): the automatic form by hand, to see the server refuse it when the
+               answer was "not eligible". The phone-like automatic sign-in never shows a card. -->
+          <details th:if="${scanned}" style="margin-top: 12px;" data-testid="demo-device-lab-auto">
+            <summary style="font-size: .8rem; color: #888; cursor: pointer;">Lab: send the automatic form</summary>
             <div data-testid="demo-device-auto-eligibility"
-                 style="font-size: .8rem; color: #bbb; margin-bottom: 6px;"
+                 style="font-size: .8rem; color: #bbb; margin: 6px 0;"
                  th:text="${autoAcceptEligible} ? 'The server offers automatic sign-in for this attempt.' : 'The server does not offer automatic sign-in for this attempt.'">Eligibility</div>
             <button type="submit"
                     class="btn btn-approve"
                     style="width: 100%;"
                     th:formaction="@{'/phone/ezkey/enrollments/' + ${enrollmentId} + '/auth/respond?approved=true&auto=true'}"
                     data-testid="demo-device-auto-approve-button">Sign in automatically</button>
-          </div>
+          </details>
           <div class="leave-hint" data-testid="demo-device-leave-declines-hint" th:text="${leaveHint}">Leaving this screen declines the request.</div>
         </form>
       </div>

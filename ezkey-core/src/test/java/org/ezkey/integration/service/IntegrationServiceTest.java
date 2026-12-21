@@ -29,6 +29,7 @@ import org.ezkey.integration.domain.repository.TenantRepository;
 import org.ezkey.integration.exception.IntegrationCreateValidationException;
 import org.ezkey.integration.exception.IntegrationHasEnrollmentsException;
 import org.ezkey.integration.exception.IntegrationLifecycleStateException;
+import org.ezkey.integration.exception.SystemIntegrationAutoAcceptException;
 import org.ezkey.integration.mapper.IntegrationServiceMapper;
 import org.ezkey.service.EntityEligibilityService;
 import org.junit.jupiter.api.DisplayName;
@@ -384,6 +385,33 @@ class IntegrationServiceTest {
     IntegrationService.AutoAcceptChange change = service.setAutoAcceptEnabled(15, true);
 
     assertThat(change.previous()).isTrue();
+    verify(repository, never()).save(any());
+  }
+
+  @Test
+  @DisplayName("the system integration refuses the auto sign-in switch and saves nothing (#1922)")
+  void setAutoAcceptEnabled_systemIntegration_refusesAndSavesNothing() {
+    Integration integration = new Integration();
+    integration.setId(1);
+    integration.setIsSystemIntegration(true);
+    integration.setAutoAcceptEnabled(false);
+    when(repository.findByIdForUpdate(1)).thenReturn(Optional.of(integration));
+
+    assertThatThrownBy(() -> service.setAutoAcceptEnabled(1, true))
+        .isInstanceOf(SystemIntegrationAutoAcceptException.class);
+
+    assertThat(integration.isAutoAcceptEnabled()).isFalse();
+    verify(repository, never()).save(any());
+  }
+
+  @Test
+  @DisplayName("a missing integration cannot change the auto sign-in switch")
+  void setAutoAcceptEnabled_missing_throwsResourceNotFoundException() {
+    when(repository.findByIdForUpdate(404)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.setAutoAcceptEnabled(404, true))
+        .isInstanceOf(ResourceNotFoundException.class);
+
     verify(repository, never()).save(any());
   }
 }

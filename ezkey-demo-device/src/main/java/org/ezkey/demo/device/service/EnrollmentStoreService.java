@@ -152,6 +152,12 @@ public class EnrollmentStoreService {
     /** Defaults to NONE when absent from legacy JSON files. */
     private String devicePrivateKeyStorageTier = "NONE";
 
+    /**
+     * Automatic sign-in consent for this enrollment (#1892), off by default like the mobile app.
+     * Absent from files written before it existed, which therefore read as off.
+     */
+    private boolean autoSignInEnabled;
+
     /** Empty constructor for Jackson deserialization. */
     public Record() {}
 
@@ -212,6 +218,45 @@ public class EnrollmentStoreService {
       this.tenantDescription = tenantDescription;
       this.devicePrivateKeyStorageTier =
           devicePrivateKeyStorageTier != null ? devicePrivateKeyStorageTier : "NONE";
+    }
+
+    /**
+     * Whether the person turned automatic sign-in on for this enrollment.
+     *
+     * @return {@code true} when on
+     */
+    public boolean autoSignInEnabled() {
+      return autoSignInEnabled;
+    }
+
+    /**
+     * Copy of this record with the automatic sign-in consent changed.
+     *
+     * @param enabled new consent value
+     * @return the changed copy
+     */
+    public Record withAutoSignIn(boolean enabled) {
+      Record copy =
+          new Record(
+              enrollmentId,
+              integrationId,
+              enrollmentName,
+              enrollmentUrl,
+              integrationPublicKey,
+              enrollmentProofToken,
+              devicePublicKey,
+              devicePrivateKey,
+              deviceLabel,
+              createdAt,
+              integrationName,
+              integrationDescription,
+              integrationLogo,
+              tenantId,
+              tenantName,
+              tenantDescription,
+              devicePrivateKeyStorageTier);
+      copy.autoSignInEnabled = enabled;
+      return copy;
     }
 
     public Integer enrollmentId() {

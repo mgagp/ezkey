@@ -603,4 +603,102 @@ class EzkeyAppControllerOutcomeTest {
         "Tenant desc",
         "NONE");
   }
+
+  // --- scan from the home screen (#1892): local hint match, then at most one pull ---
+
+  private static final String DOC_KEY =
+      "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEHV3fn1nOPpqTNHs1dZz3hrJEvn40SrGStTfeL2cztynmtzqHlHiOdYI7"
+          + "MQcohE65sKpvC4einoUiPNNWa8FO6Q==";
+  private static final String DOC_QR =
+      "EZKA2|8TwuT20EDLaFxFkYPaqn0A|42|AAECAwQFBgcICQoLDA0ODw|https://auth.example.org";
+
+  /** The fixture installation must be on the allowlist, or every enrollment is skipped. */
+  private void allowFixtureHost() {
+    DemoDeviceProperties props = new DemoDeviceProperties();
+    props.setAllowedAuthApiHosts(java.util.List.of("auth.example.org"));
+    controller =
+        new EzkeyAppController(authApiService, cryptoService, storeService, AUTH_API, props);
+  }
+
+  private static Record scanRecord(int id, String devicePublicKey) {
+    return new Record(
+        id,
+        1,
+        "User " + id,
+        "https://auth.example.org",
+        "integration-public-key",
+        "enrollment-proof",
+        devicePublicKey,
+        "device-private-key",
+        "demo",
+        null,
+        "Acme",
+        "Acme desc",
+        null,
+        2,
+        "Tenant",
+        "Tenant desc",
+        "NONE");
+  }
+
+  @Test
+  @DisplayName("scan: no enrollment matches the QR hint, so no request and an error on home")
+  void scanWithoutMatchMakesNoRequest() {
+    allowFixtureHost();
+    when(storeService.list()).thenReturn(java.util.List.of(scanRecord(1, "other-key")));
+
+    Model model = new ConcurrentModel();
+    String view = controller.scanSignIn(DOC_QR, model, session);
+
+    assertThat(view).isEqualTo("phone/ezkey/home");
+    assertThat(model.getAttribute("error")).isEqualTo(EzkeyAppController.MSG_QR_NO_UNIQUE_MATCH);
+    verify(authApiService, never()).pending(any(), anyString());
+  }
+
+  @Test
+  @DisplayName("scan: one unique match among several makes exactly one pull for that enrollment")
+  void scanUniqueMatchPullsOnce() {
+    allowFixtureHost();
+    when(storeService.list())
+        .thenReturn(java.util.List.of(scanRecord(1, "other-key"), scanRecord(2, DOC_KEY)));
+    when(storeService.load(2)).thenReturn(Optional.of(scanRecord(2, DOC_KEY)));
+    when(cryptoService.generateProofToken()).thenReturn("device-proof");
+    when(cryptoService.signStringToBase64(anyString(), anyString())).thenReturn(DEVICE_SIG);
+    when(authApiService.pending(any(), anyString())).thenReturn(Mono.empty());
+
+    Model model = new ConcurrentModel();
+    controller.scanSignIn(DOC_QR, model, session);
+
+    ArgumentCaptor<org.ezkey.demodevice.generated.dto.AuthAttemptPendingRequestDto> sent =
+        ArgumentCaptor.forClass(
+            org.ezkey.demodevice.generated.dto.AuthAttemptPendingRequestDto.class);
+    verify(authApiService, org.mockito.Mockito.times(1)).pending(sent.capture(), anyString());
+    assertThat(sent.getValue().getEnrollmentId()).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName("scan: two enrollments with the same key are ambiguous, so no request")
+  void scanAmbiguousMakesNoRequest() {
+    allowFixtureHost();
+    when(storeService.list())
+        .thenReturn(java.util.List.of(scanRecord(1, DOC_KEY), scanRecord(2, DOC_KEY)));
+
+    Model model = new ConcurrentModel();
+    String view = controller.scanSignIn(DOC_QR, model, session);
+
+    assertThat(view).isEqualTo("phone/ezkey/home");
+    assertThat(model.getAttribute("error")).isEqualTo(EzkeyAppController.MSG_QR_NO_UNIQUE_MATCH);
+    verify(authApiService, never()).pending(any(), anyString());
+  }
+
+  @Test
+  @DisplayName("scan: text that is not a sign-in QR is refused with no request")
+  void scanUnreadableMakesNoRequest() {
+    Model model = new ConcurrentModel();
+    String view = controller.scanSignIn("not a qr", model, session);
+
+    assertThat(view).isEqualTo("phone/ezkey/home");
+    assertThat(model.getAttribute("error")).isEqualTo(EzkeyAppController.MSG_QR_UNREADABLE);
+    verify(authApiService, never()).pending(any(), anyString());
+  }
 }

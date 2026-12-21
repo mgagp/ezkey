@@ -153,8 +153,18 @@ public class EzkeyAppController {
       "No sign-in request matches this code. Check the code on the sign-in screen.";
 
   /** The pasted QR text is not a well-formed {@code EZKA2} payload (#1892). */
+  static final String MSG_QR_UNREADABLE =
+      "This is not a sign-in QR. Scan a sign-in started from the service, not an enrollment QR.";
+
+  /** No single local enrollment matches the scanned QR: no request was made. */
+  static final String MSG_QR_NO_UNIQUE_MATCH =
+      "No single enrollment on this device matches this QR. Nothing was sent. Check that the"
+          + " sign-in belongs to an enrollment here, or open the enrollment and enter the code.";
+
+  /** The QR does not match the enrollment that was opened. */
   static final String MSG_QR_NOT_VALID =
-      "This QR does not match this account. Paste the sign-in QR text or enter the code.";
+      "This QR does not match this account. Open the enrollment of the user who is signing in,"
+          + " or enter the code.";
 
   /** The typed code is not 2 to 6 digits. */
   static final String MSG_ENTER_CODE =
@@ -272,7 +282,10 @@ public class EzkeyAppController {
     try {
       bindResolution =
           EnrollmentAuthApiUrlResolver.resolveForBind(
-              authApiBaseUrl, configuredAuthApiBase, allowedAuthApiHosts);
+              authApiBaseUrl,
+              configuredAuthApiBase,
+              allowedAuthApiHosts,
+              demoDeviceProperties.getQrAuthBaseUrl());
     } catch (InvalidAuthApiUrlException e) {
       model.addAttribute("pageTitle", "New Enrollment");
       model.addAttribute("configuredAuthApiBase", configuredAuthApiBase);
@@ -645,6 +658,76 @@ public class EzkeyAppController {
   }
 
   /**
+   * Turns automatic sign-in on or off for one enrollment (#1892). Off by default, as on the phone.
+   * The phone asks for device authentication to turn it on; the simulator has none, so the person
+   * confirms the warning on the form instead. Turning it off needs no confirmation.
+   *
+   * @param enrollmentId local enrollment id
+   * @param enabled the new value
+   * @return a redirect to the enrollment's sign-in page
+   */
+  @PostMapping("/enrollments/{enrollmentId}/auto-sign-in")
+  public String setAutoSignIn(
+      @PathVariable("enrollmentId") Integer enrollmentId,
+      @RequestParam("enabled") boolean enabled) {
+    storeService
+        .load(enrollmentId)
+        .ifPresent(rec -> storeService.save(rec.withAutoSignIn(enabled)));
+    return "redirect:/phone/ezkey/enrollments/" + enrollmentId + "/auth";
+  }
+
+  /**
+   * The Auth URL a sign-in QR must carry for this enrollment. A manual enrollment uses the
+   * operator's default installation, which Docker may reach at a different internal address (so the
+   * public identity is compared). An explicit enrollment URL always wins.
+   */
+  private String expectedQrBase(Record rec, String authApiBase) {
+    String publicBase = demoDeviceProperties.getQrAuthBaseUrl();
+    boolean usesDefault = rec.enrollmentUrl() == null || rec.enrollmentUrl().isBlank();
+    return usesDefault && publicBase != null && !publicBase.isBlank() ? publicBase : authApiBase;
+  }
+
+  /**
+   * Scan from the home screen, like Scan to sign in on the phone (#1892). Every stored enrollment
+   * is compared with the QR hint locally, with no request. Exactly one match opens its sign-in with
+   * a single signed pull; none or several stop with no request.
+   *
+   * @param qrInput the QR text, decoded from an image or pasted
+   * @param model Thymeleaf model
+   * @param session HTTP session holding the claim
+   * @return the sign-in view of the matched enrollment, or the home view with an error
+   */
+  @PostMapping("/scan")
+  public String scanSignIn(
+      @RequestParam(value = "qr", required = false) String qrInput,
+      Model model,
+      HttpSession session) {
+    ScannedQr qr = ScannedQr.parse(qrInput).orElse(null);
+    Integer matched = null;
+    boolean ambiguous = false;
+    if (qr != null) {
+      for (Record rec : storeService.list()) {
+        try {
+          String authApiBase =
+              EnrollmentAuthApiUrlResolver.resolveForStoredEnrollment(
+                  rec, configuredAuthApiBase, allowedAuthApiHosts);
+          if (qr.matches(rec.devicePublicKey(), expectedQrBase(rec, authApiBase))) {
+            ambiguous = matched != null;
+            matched = rec.enrollmentId();
+          }
+        } catch (InvalidAuthApiUrlException e) {
+          logger.debug("Skipping an enrollment with a disallowed Auth API URL in the scan");
+        }
+      }
+    }
+    if (qr == null || matched == null || ambiguous) {
+      model.addAttribute("error", qr == null ? MSG_QR_UNREADABLE : MSG_QR_NO_UNIQUE_MATCH);
+      return appHome(model);
+    }
+    return pullPendingAuth(matched, null, qrInput, model, session);
+  }
+
+  /**
    * Shows the code entry, or the claimed request again after a refresh. It never calls the Auth API
    * pending: the person types the code first, and the POST below triggers the pull.
    */
@@ -733,13 +816,7 @@ public class EzkeyAppController {
       Integer code;
       if (scanned) {
         qr = ScannedQr.parse(qrInput).orElse(null);
-        // A manual enrollment uses the operator's default installation. Docker may reach
-        // it at a different internal address. An explicit enrollment URL always wins.
-        String publicBase = demoDeviceProperties.getQrAuthBaseUrl();
-        boolean usesDefault = rec.enrollmentUrl() == null || rec.enrollmentUrl().isBlank();
-        String expectedBase =
-            usesDefault && publicBase != null && !publicBase.isBlank() ? publicBase : authApiBase;
-        if (qr == null || !qr.matches(rec.devicePublicKey(), expectedBase)) {
+        if (qr == null || !qr.matches(rec.devicePublicKey(), expectedQrBase(rec, authApiBase))) {
           model.addAttribute("error", MSG_QR_NOT_VALID);
           model.addAttribute("hasPendingAuth", false);
           return "phone/ezkey/auth";
@@ -835,6 +912,22 @@ public class EzkeyAppController {
               claimExpiresAt,
               scanned ? eligible : null);
       PendingAuthClaimSession.store(session, claim);
+      // Automatic branch (#1892), as on the phone: a scanned pull answered "eligible" by the
+      // server, on an enrollment the person opted in, signs the automatic approval at once, with
+      // no card. Anything else shows the card. Never an automatic deny.
+      // The attempt id and proof token are read before the branch, on every path: CodeQL treats a
+      // method named "auth" called only inside an "if" as a bypassable check (#176 precedent).
+      Integer claimedAttemptId = claim.authAttemptId();
+      String claimedProofToken = claim.authAttemptProofToken();
+      if (scanned && Boolean.TRUE.equals(eligible) && rec.autoSignInEnabled()) {
+        return approveAutomatically(
+            enrollmentId,
+            claimedAttemptId,
+            claimedProofToken,
+            String.valueOf(code),
+            model,
+            session);
+      }
       applyClaimedPendingToModel(model, claim);
       return "phone/ezkey/auth_pending";
     } catch (Exception e) { // CHECKSTYLE IGNORE IllegalCatch
@@ -843,6 +936,30 @@ public class EzkeyAppController {
       model.addAttribute("hasPendingAuth", false);
       return "phone/ezkey/auth";
     }
+  }
+
+  /**
+   * Sends the automatic approval of the claimed attempt (#1892): the signed {@code |true|auto}
+   * form.
+   */
+  private String approveAutomatically(
+      Integer enrollmentId,
+      Integer claimedAttemptId,
+      String claimedProofToken,
+      String challengeResponse,
+      Model model,
+      HttpSession session) {
+    // The Auth API requires the code on every approval, automatic or not (the phone sends it too).
+    return respondToAuth(
+        enrollmentId,
+        claimedAttemptId,
+        Boolean.TRUE,
+        challengeResponse,
+        claimedProofToken,
+        false,
+        true,
+        model,
+        session);
   }
 
   /** Parses the typed code: 2 to 6 digits, no sign, no leading zero. {@code null} when invalid. */
@@ -862,6 +979,7 @@ public class EzkeyAppController {
     model.addAttribute("integrationName", rec.integrationName());
     model.addAttribute("integrationDescription", rec.integrationDescription());
     model.addAttribute("integrationLogo", rec.integrationLogo());
+    model.addAttribute("autoSignInEnabled", rec.autoSignInEnabled());
   }
 
   /**
@@ -1049,7 +1167,7 @@ public class EzkeyAppController {
       if (respondResponse == null) {
         applyResult(model, ResultState.UNCERTAIN, MSG_RESULT_UNCERTAIN);
       } else {
-        applyVerifiedRespondResult(model, rec, authAttemptProofToken, respondResponse);
+        applyVerifiedRespondResult(model, rec, authAttemptProofToken, respondResponse, automatic);
       }
     } catch (Exception e) { // CHECKSTYLE IGNORE IllegalCatch
       WebClientResponseException http =
@@ -1108,12 +1226,14 @@ public class EzkeyAppController {
    * @param rec local enrollment
    * @param authAttemptProofToken proof token from the claimed pending
    * @param respondResponse Auth API answer
+   * @param automatic whether the approval was the automatic form
    */
   private void applyVerifiedRespondResult(
       Model model,
       Record rec,
       String authAttemptProofToken,
-      AuthAttemptRespondResponseDto respondResponse) {
+      AuthAttemptRespondResponseDto respondResponse,
+      boolean automatic) {
     String result =
         respondResponse.getAuthAttemptResult() != null
             ? respondResponse.getAuthAttemptResult().getValue()
@@ -1137,6 +1257,7 @@ public class EzkeyAppController {
     String message = respondResponse.getAuthAttemptMessage();
     if ("APPROVED".equals(result)) {
       applyResult(model, ResultState.SUCCESS, message);
+      model.addAttribute("automaticSignIn", automatic);
     } else if ("DENIED".equals(result)) {
       applyResult(model, ResultState.DENIED, message);
     } else if ("EXPIRED".equals(result)) {

@@ -76,6 +76,26 @@ class EnrollmentStoreRecordJsonRoundtripTest {
   }
 
   @Test
+  void autoSignIn_isOffByDefaultAndRoundTrips() throws Exception {
+    ObjectMapper mapper = new ObjectMapper();
+    EnrollmentStoreService.Record off =
+        new EnrollmentStoreService.Record(
+            4, null, "Name", null, "ik", "pt", "dp", "dk", "D", null, null, null, null, null, null,
+            null, "NONE");
+    assertThat(off.autoSignInEnabled()).isFalse();
+    byte[] json = mapper.writeValueAsBytes(off.withAutoSignIn(true));
+    assertThat(mapper.readValue(json, EnrollmentStoreService.Record.class).autoSignInEnabled())
+        .isTrue();
+    // A file written before the flag existed reads as off.
+    byte[] legacy = mapper.writeValueAsBytes(off);
+    String text = new String(legacy, java.nio.charset.StandardCharsets.UTF_8);
+    String withoutFlag = text.replace(",\"autoSignInEnabled\":false", "");
+    assertThat(
+            mapper.readValue(withoutFlag, EnrollmentStoreService.Record.class).autoSignInEnabled())
+        .isFalse();
+  }
+
+  @Test
   void legacyFileWithRemovedChallengeFlag_stillLoads() throws Exception {
     // Enrollment files written before #1646 carry authAttemptChallengeRequired; the flag is gone
     // (every attempt carries a code) and must be ignored, not fail the load.

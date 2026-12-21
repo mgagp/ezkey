@@ -36,7 +36,8 @@ Values for every analysis and design: the decision compass is
   surfaces; a feature without a written use case is not added to the protocol (§14, §18).
 - **New mode → re-challenge what exists:** a new entry mode or use case triggers a keep / adapt /
   hide pass on existing UI and an inventory of the touched path (timeouts, errors, rate limits,
-  logging), even when the maintainer asks for it.
+  logging), even when the maintainer asks for it. It covers every reference client (mobile, Demo
+  Device, SDK, PAM): carry the flow or name the gap ([§19](product-docs/global/design-principles.md#19-every-reference-client-carries-the-fundamental-flows)).
 - **Admin UI:** sober and pragmatic, no clutter. **Global Admin** = IT-style, instance-level
   (encryption keys…); **Tenant Admin** = business-oriented (end users, integrations, API keys).
   Design and copy reflect that split.
@@ -114,6 +115,7 @@ Run the relevant checks. Report commands, results and reasons for any skipped ch
 | Java | `./scripts/build.sh` (full reactor, Checkstyle included; never bypass) | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) |
 | API contract | clean-start → `./scripts/update-specs.sh` (Admin API alone: `--admin-from-build`, no stack) → `npm run generate:api`; Bruno smoke | `.cursor/rules/openapi-specs.mdc`, [`bruno/README.md`](bruno/README.md) |
 | Admin UI | `npm run lint && npm test && npm run build`; Playwright when a workflow, confirmation path or Demo Device flow changes (state the judgment either way) | [`AGENT_UI_VALIDATION.md`](docs/testing/AGENT_UI_VALIDATION.md) |
+| URL or configuration contract | walk it on the evaluator's stack: clean start, a public `.env`, the container's view of the network (not only the host) | [`ezkey-demo-device/CONFIGURATION.md`](ezkey-demo-device/CONFIGURATION.md) |
 | Mobile | `yarn lint && yarn typecheck && yarn test` | [`ezkey_mobile/AGENTS.md`](ezkey_mobile/AGENTS.md) |
 | Docs only | relative links resolve | — |
 

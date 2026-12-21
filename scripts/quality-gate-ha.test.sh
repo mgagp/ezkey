@@ -1320,6 +1320,8 @@ read_check_verdict() {
   node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); const c=(j.checks||[]).find((x)=>x.id===process.argv[2]); console.log(c?c.verdict:"MISSING");' "$1" "$2"
 }
 
+# An empty log dir keeps the JavaMelody band fixtures off whatever containers run on this host.
+mkdir -p "$TMP/no-container-logs"
 run_route_fixture() {
   set +e
   node "$ROOT/scripts/stack-health-check.mjs" \
@@ -1328,6 +1330,7 @@ run_route_fixture() {
     --jm-ok 1 \
     --thresholds "$ROOT/config/quality-gate/thresholds.json" \
     --allowlist "$ROOT/config/quality-gate/log-allowlist.txt" \
+    --container-log-dir "$TMP/no-container-logs" \
     >"$1.log" 2>&1
   set -e
 }
@@ -1429,6 +1432,7 @@ run_sql_band_fixture() {
     --jm-ok 1 \
     --thresholds "$ROOT/config/quality-gate/thresholds.json" \
     --allowlist "$ROOT/config/quality-gate/log-allowlist.txt" \
+    --container-log-dir "$TMP/no-container-logs" \
     >"$1.log" 2>&1
   set -e
 }
@@ -1664,6 +1668,29 @@ else
   echo "ok - product compose does not set log_lock_waits"
   pass=$((pass+1))
 fi
+
+# 19) Host Jenkins shares the ezkey name prefix but is not the stack under test: its
+# opaque-looking init script names must not turn containers.secretsInRawLogs RED.
+mkdir -p "$TMP/jenkins-logs"
+printf '%s\n' '2026-10-22T14:25:13.097000000Z INFO j.util.groovy.GroovyHookScript#execute: Executing /var/jenkins_home/init.groovy.d/Aa1Bb2Cc3Dd4Ee5Ff6Gg7Hh8Ii9Jj0Kk1Ll2Mm3.groovy' \
+  >"$TMP/jenkins-logs/ezkey-jenkins.log"
+printf '%s\n' '2026-12-18T01:00:00.000000000Z Executing /var/x/Aa1Bb2Cc3Dd4Ee5Ff6Gg7Hh8Ii9Jj0Kk1Ll2Mm3.groovy' \
+  >"$TMP/jenkins-logs/ezkey-pr1902-https-e2e.log"
+printf '%s\n' '2026-12-03T01:00:00.000000000Z LOG:  checkpoint complete' \
+  >"$TMP/jenkins-logs/ezkey-postgres.log"
+JK_OUT="$TMP/jenkins-skip"
+set +e
+node "$ROOT/scripts/stack-health-check.mjs" \
+  --output-dir "$JK_OUT" \
+  --jm-dir "$JM_FIXTURE" \
+  --jm-ok 1 \
+  --thresholds "$DL_THR" \
+  --allowlist "$DL_ALLOW" \
+  --container-log-dir "$TMP/jenkins-logs" \
+  >"$TMP/jenkins-skip.log" 2>&1
+set -e
+assert_eq "$(read_check_verdict "$JK_OUT/health.json" containers.secretsInRawLogs)" "GREEN" \
+  "ezkey-jenkins and *-e2e logs are not scanned for secrets"
 
 echo "passes=$pass fails=$fail"
 [[ "$fail" -eq 0 ]]
