@@ -81,6 +81,14 @@ describe('parseSignInQr (#1892)', () => {
     ['short selector', 'EZKA2|8TwuT20EDLaFxFkYPaqn0A|57|q3JtU1b7x0V2m9aKd8s4Z|https://a.example'],
     ['padded selector', 'EZKA2|8TwuT20EDLaFxFkYPaqn0A|57|q3JtU1b7x0V2m9aKd8s4Z=|https://a.example'],
     [
+      'non-canonical selector',
+      'EZKA2|8TwuT20EDLaFxFkYPaqn0A|57|q3JtU1b7x0V2m9aKd8s4Zx|https://a.example',
+    ],
+    [
+      'non-canonical hint',
+      `EZKA2|8TwuT20EDLaFxFkYPaqn0B|57|${SELECTOR}|https://a.example`,
+    ],
+    [
       'standard Base64 selector',
       'EZKA2|8TwuT20EDLaFxFkYPaqn0A|57|q3JtU1b7x0V2m9aKd8s4+w|https://a.example',
     ],
