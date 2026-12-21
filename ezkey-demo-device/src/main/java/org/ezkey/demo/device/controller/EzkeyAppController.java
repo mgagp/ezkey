@@ -664,8 +664,7 @@ public class EzkeyAppController {
    *
    * @param enrollmentId local enrollment id
    * @param enabled the new value
-   * @param returnTo {@code home} to go back to the list, otherwise the enrollment's sign-in page
-   * @return a redirect to the page the person came from
+   * @return a redirect to the enrollment's sign-in page
    */
   @PostMapping("/enrollments/{enrollmentId}/auto-sign-in")
   public String setAutoSignIn(
