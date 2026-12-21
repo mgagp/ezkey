@@ -487,3 +487,21 @@ PostgreSQL (Testcontainers) unless stated.
 - `ENDPOINT.md`, `AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`, the mobile state machine, `SECURITY_POSTURE.md`
   and ADR-0021 describe the shipped behaviour; the idea is `done`.
 - Anything left goes to one follow-up issue.
+
+## Retrospective 2026-12-21: the Demo Device walk (PR #1934)
+
+A functional walk of the phone simulator on the clean-start stack found eight gaps after the slices
+had merged. They share four causes. Each names the signal that was missing and where the fix now
+lives, so a cold agent finds it before the next flow ships.
+
+| Cause | Gaps | Missing signal | Fix, and where it lives |
+|---|---|---|---|
+| The Demo Device was treated as a test tool, but it is the evaluator's phone | no image drop, no top-level scan, card instead of the automatic path | the brief never asked which clients carry the flow | [principle 19](../design-principles.md#19-every-reference-client-carries-the-fundamental-flows) and the keep / adapt / gap line in [`AGENTS.md`](../../../AGENTS.md) |
+| A configuration contract changed without a walk on the evaluator's stack (#1300) | public `authUrl` refused by the allowlist, `localhost` unreachable from the container, demo-login rate limit | tests ran on the host, not through the container's view of the network | the *Evidence* row for URL and configuration contracts in `AGENTS.md` |
+| A feature gated by several switches had no "how to see it work" | two switches (integration, device), selector versus code | each condition was documented, none was shown together | the "Demo Device" section of [`QR_SIGN_IN.md`](../../../docs/QR_SIGN_IN.md) and principle 19 |
+| A contract detail and a happy path were missed | the automatic approval left out the challenge code | the e2e covered the hand-sent form, never the opted-in no-card path | [`ENDPOINT.md`](../../../docs/ENDPOINT.md) says every approval carries the code; Demo Login e2e `22b` runs the no-card path |
+
+Not a cause: the routing. One local hint comparison and one pull is the contract
+([`QR_SIGN_IN.md`](../../../docs/QR_SIGN_IN.md#why-keep-the-short-code)), and the mobile app and the
+Demo Device now do the same. Remaining, by design: the simulator has no device authentication, so
+turning the option on is confirmed by its warning.

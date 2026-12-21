@@ -330,6 +330,41 @@ test.describe('QR and browser trust', () => {
     }
   });
 
+  test('22b opted-in account signs in automatically with no card, and turns it off', async () => {
+    const client = new EzkeyIntegrationClient({
+      baseUrl: process.env.EZKEY_INTEGRATION_API_URL ?? 'http://localhost:7080',
+      integrationKey: p.integrationKey,
+      secretKey: p.secretKey,
+    });
+    const toggle = (enabled: boolean) =>
+      adminApi('POST', `/api/v1/integrations/${p.integrationId}/auto-accept`, { enabled });
+    const setDeviceOption = (enabled: boolean) =>
+      device.request.post(`${DEVICE_URL}/phone/ezkey/enrollments/${e.qr.enrollmentId}/auto-sign-in`, {
+        form: { enabled: String(enabled) },
+      });
+    await toggle(true);
+    await setDeviceOption(true);
+    try {
+      const attempt = await client.createAuthAttempt(e.qr.enrollmentId, { knownBrowser: true });
+      const qr = attempt.authAttemptQrPayload;
+      if (!qr?.startsWith('EZKA2|')) throw new Error('Configure the public Auth URL on the test stack');
+      // The path a person takes: the home screen, no enrollment chosen, no card, no Lab.
+      await device.goto(`${DEVICE_URL}/phone/ezkey`);
+      await device.getByTestId('demo-device-qr-input').fill(qr);
+      await device.getByTestId('demo-device-qr-submit').click();
+      await expect(device.getByTestId('demo-device-result-success')).toBeVisible();
+      await expect(device.getByTestId('demo-device-result-card')).toContainText('Signed in automatically');
+      const result = await client.waitForAuthAttempt(attempt.authAttemptId, { timeoutSeconds: 5 });
+      expect(result.status).toBe('ACCEPTED');
+      await device.getByTestId('demo-device-auto-off-button').click();
+      await device.goto(`${DEVICE_URL}/phone/ezkey/enrollments/${e.qr.enrollmentId}/auth`);
+      await expect(device.getByTestId('demo-device-auto-toggle')).toContainText('Turn on automatic sign-in');
+    } finally {
+      await setDeviceOption(false);
+      await toggle(false);
+    }
+  });
+
   test('23 forget in one browser prevents a late approval in another from issuing a session', async ({ page, browser }) => {
     // Chromium accepts Secure cookies on localhost. This exercises the real cookie jar.
     await startApp({ cookieSecure: true });

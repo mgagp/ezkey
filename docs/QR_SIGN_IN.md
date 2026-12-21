@@ -86,17 +86,23 @@ enrollment's sign-in with **one** signed pull. No match, several matches or a te
 sign-in QR stops with a message and no request. Inside an enrollment, the same drop zone applies
 only to that enrollment, like the phone's Detail scanner (a wrong account makes 0 requests).
 
-**Automatic sign-in on the Demo Device** follows the phone's branch. It is **off for each enrollment**
-by default; the enrollment's sign-in page turns it on (with the warning) and off. It is a phone
-setting, kept in the enrollment file on the device and never visible in the Admin UI, whose
-per-integration switch is the service side. Both must be on. The Demo Device
-does not recognize browsers: the service does, and the Auth API signs the resulting `eligible`
-flag. When a scan is answered `eligible` and the enrollment has it on, the device signs the
-automatic approval (`proofToken|true|auto`) at once and shows **Signed in automatically** with
-**Turn off automatic sign-in**. Otherwise it shows the card. It never denies automatically. Local
-device authentication has no simulator equivalent. To see it work: sign in once with the card (the
-service remembers the browser), turn the option on, then sign in again. A *Lab* section on the
-card still sends the automatic form by hand, to watch the server refuse it.
+**Automatic sign-in on the Demo Device** follows the phone's branch. A sign-in with no card needs
+**all four** of these, and the Demo Device does not recognize browsers itself:
+
+| Condition | Where it lives | How to set it |
+|---|---|---|
+| Automatic sign-in on for the integration | the service (Auth API) | Admin UI, integration page |
+| The service recognizes the browser (`knownBrowser`) | your application (Demo Login) | approve once with the card from that browser |
+| The attempt was scanned, not typed | the person | drop the QR on the home screen |
+| Automatic sign-in on for this account | the phone, kept in the enrollment file, never visible in the Admin UI | the enrollment's sign-in page, with the warning; **off by default** |
+
+When the Auth API answers `eligible` and the account has it on, the device signs the automatic
+approval (`proofToken|true|auto`, with the attempt's code) at once and shows **Signed in
+automatically** with **Turn off automatic sign-in**. Otherwise it shows the card and says which
+condition was missing. It never denies automatically, and it has no device authentication (the
+warning is the confirmation). To see it work: turn the account option on, sign in once with the
+card, then sign in again. A *Lab* section on the card still sends the automatic form by hand, to
+watch the server refuse it.
 
 An enrollment bound without its own URL is compared with `EZKEY_QR_AUTH_BASE_URL` (the public Auth
 URL), because the container reaches the Auth API at an internal address. This comparison never adds
