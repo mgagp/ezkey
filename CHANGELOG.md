@@ -14,7 +14,7 @@ release: [`RELEASING.md`](RELEASING.md).
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-19
+## [0.3.0] - 2026-12-21
 
 ### Added
 
@@ -61,6 +61,10 @@ release: [`RELEASING.md`](RELEASING.md).
 - Docs: Code of Conduct, release provenance stated as SLSA Build L2, and the code quality signals
   that actually run (#1911, #1912, #1916). CI cache changes are internal
   ([#1874](https://github.com/mgagp/ezkey/issues/1874)).
+- Demo Device (the phone simulator, built from the repository, not published as an image): it scans a
+  sign-in QR from its home screen, reads a QR from a dropped or pasted image, binds an enrollment
+  whose Auth URL is the public one in `EZKEY_QR_AUTH_BASE_URL`, and has a per-enrollment automatic
+  sign-in switch (off by default) ([#1892](https://github.com/mgagp/ezkey/issues/1892), #1934).
 
 ### Fixed
 
