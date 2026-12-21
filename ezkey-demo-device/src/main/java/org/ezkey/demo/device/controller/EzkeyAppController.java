@@ -154,7 +154,8 @@ public class EzkeyAppController {
 
   /** The pasted QR text is not a well-formed {@code EZKA2} payload (#1892). */
   static final String MSG_QR_NOT_VALID =
-      "This QR does not match this account. Paste the sign-in QR text or enter the code.";
+      "This QR does not match this account. Open the enrollment of the user who is signing in,"
+          + " or enter the code.";
 
   /** The typed code is not 2 to 6 digits. */
   static final String MSG_ENTER_CODE =
