@@ -922,7 +922,12 @@ public class EzkeyAppController {
       String claimedProofToken = claim.authAttemptProofToken();
       if (scanned && Boolean.TRUE.equals(eligible) && rec.autoSignInEnabled()) {
         return approveAutomatically(
-            enrollmentId, claimedAttemptId, claimedProofToken, model, session);
+            enrollmentId,
+            claimedAttemptId,
+            claimedProofToken,
+            String.valueOf(code),
+            model,
+            session);
       }
       applyClaimedPendingToModel(model, claim);
       return "phone/ezkey/auth_pending";
@@ -942,13 +947,15 @@ public class EzkeyAppController {
       Integer enrollmentId,
       Integer claimedAttemptId,
       String claimedProofToken,
+      String challengeResponse,
       Model model,
       HttpSession session) {
+    // The Auth API requires the code on every approval, automatic or not (the phone sends it too).
     return respondToAuth(
         enrollmentId,
         claimedAttemptId,
         Boolean.TRUE,
-        null,
+        challengeResponse,
         claimedProofToken,
         false,
         true,

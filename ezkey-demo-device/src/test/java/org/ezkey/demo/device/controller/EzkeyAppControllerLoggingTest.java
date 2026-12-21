@@ -213,6 +213,8 @@ class EzkeyAppControllerLoggingTest {
 
     assertThat(view).isEqualTo("phone/ezkey/auth_result");
     assertThat(sent.getValue().getAuthAttemptAutoAccepted()).isTrue();
+    assertThat(sent.getValue().getAuthAttemptChallengeResponse())
+        .isEqualTo(Integer.valueOf(CHALLENGE));
     verify(cryptoService).signStringToBase64(eq(PROOF_TOKEN + "|true|auto"), anyString());
     assertThat(model.getAttribute("automaticSignIn")).isEqualTo(true);
   }
