@@ -73,6 +73,12 @@
         <div class="text-muted" style="font-size:.85rem; opacity:.8;">Tap an enrollment to start authentication</div>
       </div>
       <a href="/phone/ezkey/enrollment/new" class="new-enrollment-btn" data-testid="demo-device-new-enrollment">+ New Enrollment</a>
+      <div th:if="${error}" role="alert" data-testid="demo-device-home-error"
+           th:text="${error}"
+           style="margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; font-size: .85rem; background: rgba(220,53,69,.2); color: #f8a8b3;"></div>
+      <div style="margin-bottom: 16px;" data-testid="demo-device-home-scan">
+        <div th:replace="~{phone/ezkey/fragments/signin-qr :: scan(@{/phone/ezkey/scan})}"></div>
+      </div>
       <div class="list" th:if="${#lists.isEmpty(enrollments)}" data-testid="demo-device-empty-state">
         <div class="empty">No enrollments stored yet.</div>
       </div>
@@ -159,6 +165,7 @@
       });
     });
   </script>
+  <th:block th:replace="~{phone/ezkey/fragments/signin-qr :: scripts}"></th:block>
 </body>
 </html>
 

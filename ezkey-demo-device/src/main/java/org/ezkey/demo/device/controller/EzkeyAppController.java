@@ -153,6 +153,15 @@ public class EzkeyAppController {
       "No sign-in request matches this code. Check the code on the sign-in screen.";
 
   /** The pasted QR text is not a well-formed {@code EZKA2} payload (#1892). */
+  static final String MSG_QR_UNREADABLE =
+      "This is not a sign-in QR. Scan a sign-in started from the service, not an enrollment QR.";
+
+  /** No single local enrollment matches the scanned QR: no request was made. */
+  static final String MSG_QR_NO_UNIQUE_MATCH =
+      "No single enrollment on this device matches this QR. Nothing was sent. Check that the"
+          + " sign-in belongs to an enrollment here, or open the enrollment and enter the code.";
+
+  /** The QR does not match the enrollment that was opened. */
   static final String MSG_QR_NOT_VALID =
       "This QR does not match this account. Open the enrollment of the user who is signing in,"
           + " or enter the code.";
@@ -649,6 +658,57 @@ public class EzkeyAppController {
   }
 
   /**
+   * The Auth URL a sign-in QR must carry for this enrollment. A manual enrollment uses the
+   * operator's default installation, which Docker may reach at a different internal address (so the
+   * public identity is compared). An explicit enrollment URL always wins.
+   */
+  private String expectedQrBase(Record rec, String authApiBase) {
+    String publicBase = demoDeviceProperties.getQrAuthBaseUrl();
+    boolean usesDefault = rec.enrollmentUrl() == null || rec.enrollmentUrl().isBlank();
+    return usesDefault && publicBase != null && !publicBase.isBlank() ? publicBase : authApiBase;
+  }
+
+  /**
+   * Scan from the home screen, like Scan to sign in on the phone (#1892). Every stored enrollment
+   * is compared with the QR hint locally, with no request. Exactly one match opens its sign-in with
+   * a single signed pull; none or several stop with no request.
+   *
+   * @param qrInput the QR text, decoded from an image or pasted
+   * @param model Thymeleaf model
+   * @param session HTTP session holding the claim
+   * @return the sign-in view of the matched enrollment, or the home view with an error
+   */
+  @PostMapping("/scan")
+  public String scanSignIn(
+      @RequestParam(value = "qr", required = false) String qrInput,
+      Model model,
+      HttpSession session) {
+    ScannedQr qr = ScannedQr.parse(qrInput).orElse(null);
+    Integer matched = null;
+    boolean ambiguous = false;
+    if (qr != null) {
+      for (Record rec : storeService.list()) {
+        try {
+          String authApiBase =
+              EnrollmentAuthApiUrlResolver.resolveForStoredEnrollment(
+                  rec, configuredAuthApiBase, allowedAuthApiHosts);
+          if (qr.matches(rec.devicePublicKey(), expectedQrBase(rec, authApiBase))) {
+            ambiguous = matched != null;
+            matched = rec.enrollmentId();
+          }
+        } catch (InvalidAuthApiUrlException e) {
+          logger.debug("Skipping an enrollment with a disallowed Auth API URL in the scan");
+        }
+      }
+    }
+    if (qr == null || matched == null || ambiguous) {
+      model.addAttribute("error", qr == null ? MSG_QR_UNREADABLE : MSG_QR_NO_UNIQUE_MATCH);
+      return appHome(model);
+    }
+    return pullPendingAuth(matched, null, qrInput, model, session);
+  }
+
+  /**
    * Shows the code entry, or the claimed request again after a refresh. It never calls the Auth API
    * pending: the person types the code first, and the POST below triggers the pull.
    */
@@ -737,13 +797,7 @@ public class EzkeyAppController {
       Integer code;
       if (scanned) {
         qr = ScannedQr.parse(qrInput).orElse(null);
-        // A manual enrollment uses the operator's default installation. Docker may reach
-        // it at a different internal address. An explicit enrollment URL always wins.
-        String publicBase = demoDeviceProperties.getQrAuthBaseUrl();
-        boolean usesDefault = rec.enrollmentUrl() == null || rec.enrollmentUrl().isBlank();
-        String expectedBase =
-            usesDefault && publicBase != null && !publicBase.isBlank() ? publicBase : authApiBase;
-        if (qr == null || !qr.matches(rec.devicePublicKey(), expectedBase)) {
+        if (qr == null || !qr.matches(rec.devicePublicKey(), expectedQrBase(rec, authApiBase))) {
           model.addAttribute("error", MSG_QR_NOT_VALID);
           model.addAttribute("hasPendingAuth", false);
           return "phone/ezkey/auth";

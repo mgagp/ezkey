@@ -76,6 +76,21 @@ integration ID would still group multiple accounts. Bind already supplies the en
 and both sides have the device public key. No bind change or re-enrollment is needed.
 The old prototype (`EZKA1`) is rejected. Never extract its digits for an automatic retry.
 
+## Demo Device (the phone simulator)
+
+The Demo Device follows the same contract as the phone, with a screenshot in place of the camera.
+On its **home screen**, drop, browse for or paste (Ctrl+V) an image of the sign-in QR, or paste its
+`EZKA2|...` text. It decodes the QR in the browser, compares the hint with **every stored
+enrollment locally** (no request), and needs **exactly one** match. One match opens that
+enrollment's sign-in with **one** signed pull. No match, several matches or a text that is not a
+sign-in QR stops with a message and no request. Inside an enrollment, the same drop zone applies
+only to that enrollment, like the phone's Detail scanner (a wrong account makes 0 requests).
+
+An enrollment bound without its own URL is compared with `EZKEY_QR_AUTH_BASE_URL` (the public Auth
+URL), because the container reaches the Auth API at an internal address. This comparison never adds
+a host to the allowlist and never changes where a request goes. See the Demo Device
+[configuration](../ezkey-demo-device/CONFIGURATION.md#docker-httpauth-api8080-vs-http-outside-loopback).
+
 ## Wire format and cross-reader fixture
 
 ```text

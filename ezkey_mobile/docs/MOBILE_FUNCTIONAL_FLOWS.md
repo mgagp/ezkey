@@ -147,6 +147,8 @@ it. No confirmation dialog. Decided in the same note (Question 5, #834).
 
 ## Scan to Sign-In Flow (#1892)
 
+The Demo Device mirrors this routing on its home screen with an image or pasted text instead of a camera: [`QR_SIGN_IN.md`](../../docs/QR_SIGN_IN.md#demo-device-the-phone-simulator).
+
 The login shows a short code and, when available, a QR. Scan only a sign-in you started.
 A relayed QR can approve the wrong browser. See [QR sign-in](../../docs/QR_SIGN_IN.md)
 for the shared format and limitations, and [the state machine](MOBILE_APP_STATE_MACHINE.md)

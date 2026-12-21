@@ -129,38 +129,7 @@
                   data-testid="demo-device-auth-recheck"
                   id="demo-device-auth-recheck">Check for Authentication Requests</button>
         </form>
-        <!-- Scanned sign-in (#1892): the Demo Device has no camera, so the QR text is pasted. -->
-        <form th:action="@{'/phone/ezkey/enrollments/' + ${enrollmentId} + '/auth/pull'}"
-              method="post"
-              data-testid="demo-device-qr-form"
-              onsubmit="return demoDeviceArmPendingCheck(this);">
-          <div id="signinQrDropZone"
-               tabindex="0"
-               role="button"
-               aria-label="Scan a sign-in QR from an image"
-               data-testid="demo-device-signin-qr-drop-zone"
-               title="Drop a screenshot, click to choose a file, or paste an image"
-               style="padding: 14px; border: 1px dashed rgba(255,255,255,.3); border-radius: 12px; text-align: center; font-size: .85rem; color: #bbb; cursor: pointer; margin-bottom: 10px;">
-            Drop a screenshot of the sign-in QR here, click to browse, or paste (Ctrl+V) an image.
-          </div>
-          <input type="file" id="signinQrFile" accept="image/*" hidden>
-          <div id="signinQrError" role="alert" data-testid="demo-device-signin-qr-error"
-               style="display:none; margin-bottom: 10px; padding: 10px 12px; border-radius: 12px; font-size: .85rem; background: rgba(220,53,69,.2); color: #f8a8b3;"></div>
-          <label for="qr" class="code-label">Or paste the QR text (EZKA2|...)</label>
-          <input type="text"
-                 id="qr"
-                 name="qr"
-                 data-testid="demo-device-qr-input"
-                 class="code-input"
-                 style="letter-spacing: normal; font-size: .8rem;"
-                 placeholder="EZKA2|..."
-                 autocomplete="off"
-                 spellcheck="false"
-                 required>
-          <button type="submit"
-                  class="btn-primary"
-                  data-testid="demo-device-qr-submit">Scan this QR text</button>
-        </form>
+        <div th:replace="~{phone/ezkey/fragments/signin-qr :: scan(@{'/phone/ezkey/enrollments/' + ${enrollmentId} + '/auth/pull'})}"></div>
         <a class="btn-primary" th:href="@{/phone/ezkey}" style="background: rgba(255,255,255,.1);" data-testid="demo-device-back-to-enrollments">Back to Enrollments</a>
       </div>
     </div>
@@ -170,8 +139,7 @@
        aria-label="Exit to enrollments list"
        data-testid="demo-device-auth-back"></a>
   </div>
-  <script th:src="@{/webjars/jsqr/1.4.0/dist/jsQR.js}"></script>
-  <script th:src="@{/js/signin-qr-import.js(v='20261221-1')}"></script>
+  <th:block th:replace="~{phone/ezkey/fragments/signin-qr :: scripts}"></th:block>
   <script>
     // One-shot arm: reduce a double POST while the Auth API is slow (e.g. keyset reload).
     // The session claim cache covers a GET refresh once the pull answered.
