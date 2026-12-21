@@ -14,6 +14,8 @@ release: [`RELEASING.md`](RELEASING.md).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
 ### Added
 
 - [QR sign-in](docs/QR_SIGN_IN.md) in Ezkey Mobile and Demo Login (#1892, #1906).
@@ -21,7 +23,8 @@ release: [`RELEASING.md`](RELEASING.md).
   when the service and the account allow it. The phone can still require confirmation.
   Use **Forget all browsers** at the service to withdraw recognition (the reference app also ends other sessions). The server cannot
   see browser associations, so the 30-day idle and 90-day absolute bounds belong to the application.
-  A scan can link several enrollments of one device at the server (#1908).
+  The phone matches the scanned QR to an enrollment locally, by a digest of the device public
+  key, and pulls only when exactly one enrollment matches (#1906).
   Scan only a login you just started. A QR can be relayed.
 - Admin UI: an integration page toggle for automatic sign-in from known browsers (off by
   default, absent on the system integration, off applies at once), and an "Approved
@@ -41,6 +44,28 @@ release: [`RELEASING.md`](RELEASING.md).
 - An evaluation Compose file that runs the published images, `docker/docker-compose.evaluation.yml`,
   and its guide, `docs/EVALUATION_WITH_IMAGES.md` (#1853).
 
+### Changed
+
+- **Wire change, protocol 0.x, backend and app move together.** `POST /api/v1/enrollments/verify`
+  requires `deviceKeyAlgorithm` (only value `ec-p256`), the last segment of the signed
+  verify-device line. A missing or unknown value is refused before any state change
+  ([#1165](https://github.com/mgagp/ezkey/issues/1165)).
+- **Operator action.** `authUrl` is required in the enrollment invitation. The Admin API refuses
+  to start without a valid `ezkey.qr.auth-base-url`; authenticators refuse an invitation without
+  it ([#1300](https://github.com/mgagp/ezkey/issues/1300)).
+- Ezkey Mobile: Home lists the admin MFA block first ([#1904](https://github.com/mgagp/ezkey/issues/1904)),
+  and a clearer "Scan to sign in" action with folded automatic sign-in details
+  ([#1910](https://github.com/mgagp/ezkey/issues/1910)).
+- Release JARs report the tag's short SHA in `gitShortSha`; the release job fails if one does not
+  ([#1852](https://github.com/mgagp/ezkey/issues/1852), proof at the tag).
+- Docs: Code of Conduct, release provenance stated as SLSA Build L2, and the code quality signals
+  that actually run (#1911, #1912, #1916). CI cache changes are internal
+  ([#1874](https://github.com/mgagp/ezkey/issues/1874)).
+- Demo Device (the phone simulator, built from the repository, not published as an image): it scans a
+  sign-in QR from its home screen, reads a QR from a dropped or pasted image, binds an enrollment
+  whose Auth URL is the public one in `EZKEY_QR_AUTH_BASE_URL`, and has a per-enrollment automatic
+  sign-in switch (off by default) ([#1892](https://github.com/mgagp/ezkey/issues/1892), #1934).
+
 ### Fixed
 
 - A late sign-in can no longer recreate forgotten or expired browser trust in Demo Login.
@@ -48,6 +73,27 @@ release: [`RELEASING.md`](RELEASING.md).
 - The audit write no longer waits without bound for a row lock held by the calling transaction:
   it ends after the new optional `ezkey.audit.write.lock-timeout` (default 2 s) and the entry is
   absorbed like any other lost entry (fail-open, alert `AUDIT_WRITE_FAILED`) ([#1767](https://github.com/mgagp/ezkey/issues/1767)).
+- The MFA bootstrap retries a lock conflict with a partition ATTACH (3 attempts, then a visible
+  startup failure; nothing partial is committed)
+  ([#1766](https://github.com/mgagp/ezkey/issues/1766), #1656).
+- Refused enrollment deletions, self-revocation and self-deactivation now leave an audit event
+  ([#1827](https://github.com/mgagp/ezkey/issues/1827), [#1907](https://github.com/mgagp/ezkey/issues/1907)).
+- Retiring an integration turns its automatic sign-in off; the audited previous value is read
+  under a row lock, and the refusal on the system integration is audited
+  ([#1922](https://github.com/mgagp/ezkey/issues/1922)).
+
+### Security fixes
+
+No CVE in Ezkey's own code and no Ezkey advisory. Dependency advisories fixed in the mobile app's
+lockfile (build and test tooling):
+
+- `semver` 7.x bumped to 7.8.6, a medium ReDoS in range parsing, GHSA-rfgr-cjwv-66j6
+  (PR #1909).
+- `semver` 6.x bumped to 6.3.2 (PR #1869).
+
+Hardening that ships with this release: audit of refused actions (#1827, #1907, #1922), a bounded
+audit lock wait (#1767), the explicit device key algorithm (#1165), and QR sign-in consent and
+browser revocation (#1892).
 
 ## [0.2.0] - 2026-12-14
 
