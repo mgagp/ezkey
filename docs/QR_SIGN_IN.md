@@ -86,6 +86,16 @@ enrollment's sign-in with **one** signed pull. No match, several matches or a te
 sign-in QR stops with a message and no request. Inside an enrollment, the same drop zone applies
 only to that enrollment, like the phone's Detail scanner (a wrong account makes 0 requests).
 
+**Automatic sign-in on the Demo Device** follows the phone's branch. It is **off for each enrollment**
+by default; the enrollment's sign-in page turns it on (with the warning) and off. The Demo Device
+does not recognize browsers: the service does, and the Auth API signs the resulting `eligible`
+flag. When a scan is answered `eligible` and the enrollment has it on, the device signs the
+automatic approval (`proofToken|true|auto`) at once and shows **Signed in automatically** with
+**Turn off automatic sign-in**. Otherwise it shows the card. It never denies automatically. Local
+device authentication has no simulator equivalent. To see it work: sign in once with the card (the
+service remembers the browser), turn the option on, then sign in again. A *Lab* section on the
+card still sends the automatic form by hand, to watch the server refuse it.
+
 An enrollment bound without its own URL is compared with `EZKEY_QR_AUTH_BASE_URL` (the public Auth
 URL), because the container reaches the Auth API at an internal address. This comparison never adds
 a host to the allowlist and never changes where a request goes. See the Demo Device

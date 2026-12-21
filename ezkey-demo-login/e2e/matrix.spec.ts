@@ -316,6 +316,7 @@ test.describe('QR and browser trust', () => {
         );
         if (scenario === 'disabled-after-pull') await toggle(false);
         if (knownBrowser) {
+          await device.getByTestId('demo-device-lab-auto').locator('summary').click();
           await device.getByTestId('demo-device-auto-approve-button').click();
           await expect(device.getByTestId('demo-device-result-card')).toBeVisible();
         } else {

@@ -658,6 +658,26 @@ public class EzkeyAppController {
   }
 
   /**
+   * Turns automatic sign-in on or off for one enrollment (#1892). Off by default, as on the phone.
+   * The phone asks for device authentication to turn it on; the simulator has none, so the person
+   * confirms the warning on the form instead. Turning it off needs no confirmation.
+   *
+   * @param enrollmentId local enrollment id
+   * @param enabled the new value
+   * @param returnTo {@code home} to go back to the list, otherwise the enrollment's sign-in page
+   * @return a redirect to the page the person came from
+   */
+  @PostMapping("/enrollments/{enrollmentId}/auto-sign-in")
+  public String setAutoSignIn(
+      @PathVariable("enrollmentId") Integer enrollmentId,
+      @RequestParam("enabled") boolean enabled) {
+    storeService
+        .load(enrollmentId)
+        .ifPresent(rec -> storeService.save(rec.withAutoSignIn(enabled)));
+    return "redirect:/phone/ezkey/enrollments/" + enrollmentId + "/auth";
+  }
+
+  /**
    * The Auth URL a sign-in QR must carry for this enrollment. A manual enrollment uses the
    * operator's default installation, which Docker may reach at a different internal address (so the
    * public identity is compared). An explicit enrollment URL always wins.
@@ -893,6 +913,21 @@ public class EzkeyAppController {
               claimExpiresAt,
               scanned ? eligible : null);
       PendingAuthClaimSession.store(session, claim);
+      // Automatic branch (#1892), as on the phone: a scanned pull answered "eligible" by the
+      // server, on an enrollment the person opted in, signs the automatic approval at once, with
+      // no card. Anything else shows the card. Never an automatic deny.
+      if (scanned && Boolean.TRUE.equals(eligible) && rec.autoSignInEnabled()) {
+        return respondToAuth(
+            enrollmentId,
+            pendingResponse.getAuthAttemptId(),
+            Boolean.TRUE,
+            null,
+            pendingResponse.getAuthAttemptProofToken(),
+            false,
+            true,
+            model,
+            session);
+      }
       applyClaimedPendingToModel(model, claim);
       return "phone/ezkey/auth_pending";
     } catch (Exception e) { // CHECKSTYLE IGNORE IllegalCatch
@@ -920,6 +955,7 @@ public class EzkeyAppController {
     model.addAttribute("integrationName", rec.integrationName());
     model.addAttribute("integrationDescription", rec.integrationDescription());
     model.addAttribute("integrationLogo", rec.integrationLogo());
+    model.addAttribute("autoSignInEnabled", rec.autoSignInEnabled());
   }
 
   /**
@@ -1107,7 +1143,7 @@ public class EzkeyAppController {
       if (respondResponse == null) {
         applyResult(model, ResultState.UNCERTAIN, MSG_RESULT_UNCERTAIN);
       } else {
-        applyVerifiedRespondResult(model, rec, authAttemptProofToken, respondResponse);
+        applyVerifiedRespondResult(model, rec, authAttemptProofToken, respondResponse, automatic);
       }
     } catch (Exception e) { // CHECKSTYLE IGNORE IllegalCatch
       WebClientResponseException http =
@@ -1166,12 +1202,14 @@ public class EzkeyAppController {
    * @param rec local enrollment
    * @param authAttemptProofToken proof token from the claimed pending
    * @param respondResponse Auth API answer
+   * @param automatic whether the approval was the automatic form
    */
   private void applyVerifiedRespondResult(
       Model model,
       Record rec,
       String authAttemptProofToken,
-      AuthAttemptRespondResponseDto respondResponse) {
+      AuthAttemptRespondResponseDto respondResponse,
+      boolean automatic) {
     String result =
         respondResponse.getAuthAttemptResult() != null
             ? respondResponse.getAuthAttemptResult().getValue()
@@ -1195,6 +1233,7 @@ public class EzkeyAppController {
     String message = respondResponse.getAuthAttemptMessage();
     if ("APPROVED".equals(result)) {
       applyResult(model, ResultState.SUCCESS, message);
+      model.addAttribute("automaticSignIn", automatic);
     } else if ("DENIED".equals(result)) {
       applyResult(model, ResultState.DENIED, message);
     } else if ("EXPIRED".equals(result)) {
