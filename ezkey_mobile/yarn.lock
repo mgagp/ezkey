@@ -3108,15 +3108,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@react-native-async-storage/async-storage@npm:3.2.0":
-  version: 3.2.0
-  resolution: "@react-native-async-storage/async-storage@npm:3.2.0"
+"@react-native-async-storage/async-storage@npm:3.2.1":
+  version: 3.2.1
+  resolution: "@react-native-async-storage/async-storage@npm:3.2.1"
   dependencies:
     idb: "npm:8.0.3"
   peerDependencies:
     react: "*"
     react-native: "*"
-  checksum: 10c0/a265c98a3faa6a2a43bc7d53cd3f75cbe54a57b1cd637041901ad3457cbe59164e3a4651af5b6cb2c0ee803b5cd9a16d8a5120cbd38d56642a41e0b54ed4ceb6
+  checksum: 10c0/d20fcc2f0a764fa739ff07cb95e5cb9279a4f20dc747f7090bcfbc6a730f655b4aa2c26303a83499458849b0835013a9d33c500c62d649f679f50b08a7698367
   languageName: node
   linkType: hard
 
@@ -4063,25 +4063,25 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/query-core@npm:5.108.7":
-  version: 5.108.7
-  resolution: "@tanstack/query-core@npm:5.108.7"
-  checksum: 10c0/9205cbd14ecd24cdfa2efd7b3a849d4718d636588f0ee5f6c35a329535335021305a708a5b09bdb72ada636cf55d834594541c07897e1dd9e6ee6945c3543aa7
+"@tanstack/query-core@npm:5.108.8":
+  version: 5.108.8
+  resolution: "@tanstack/query-core@npm:5.108.8"
+  checksum: 10c0/280b4ba6909adabd6d5d6ac9028ea205e4b8fafe89f63e4b6aea9c46dfcd7da634c366c2e34e1785569e62c0573bc922703b7429ad0de244ee9eefbe3c4bbdae
   languageName: node
   linkType: hard
 
-"@tanstack/react-query@npm:5.108.7":
-  version: 5.108.7
-  resolution: "@tanstack/react-query@npm:5.108.7"
+"@tanstack/react-query@npm:5.108.8":
+  version: 5.108.8
+  resolution: "@tanstack/react-query@npm:5.108.8"
   dependencies:
-    "@tanstack/query-core": "npm:5.108.7"
+    "@tanstack/query-core": "npm:5.108.8"
   peerDependencies:
     "@types/react": ^18 || ^19
     react: ^18 || ^19
   peerDependenciesMeta:
     "@types/react":
       optional: true
-  checksum: 10c0/43890f46444d0da6f26cd310b5acca50b4c2678e80657621097f1a7f0a75e82b6a59bc7281ed8f0c4561f1cca3f22b9fe47c54f5fe5088c250bd184bd269ed66
+  checksum: 10c0/69704117df3265154c732a87cd8be2a97e8d1bff7617cbb3015996cca45bf8d24c4889fa05692e981d3c69db37fb16b2cf91a3fa6fd81edba99d87be5c8e92e9
   languageName: node
   linkType: hard
 
@@ -6881,7 +6881,7 @@ __metadata:
   dependencies:
     "@babel/core": "npm:7.29.21"
     "@babel/runtime": "npm:7.29.20"
-    "@react-native-async-storage/async-storage": "npm:3.2.0"
+    "@react-native-async-storage/async-storage": "npm:3.2.1"
     "@react-native-community/cli": "npm:21.1.2"
     "@react-native-masked-view/masked-view": "npm:0.3.2"
     "@react-native/babel-preset": "npm:0.89.1"
@@ -6895,7 +6895,7 @@ __metadata:
     "@react-navigation/native-stack": "npm:7.21.3"
     "@react-navigation/stack": "npm:7.12.4"
     "@rnx-kit/third-party-notices": "npm:3.0.4"
-    "@tanstack/react-query": "npm:5.108.7"
+    "@tanstack/react-query": "npm:5.108.8"
     "@types/jest": "npm:30.0.0"
     "@types/react": "npm:19.3.4"
     "@types/react-test-renderer": "npm:19.3.1"
@@ -6903,7 +6903,7 @@ __metadata:
     eslint: "npm:9.39.4"
     eslint-config-prettier: "npm:10.2.0"
     husky: "npm:9.1.7"
-    i18next: "npm:27.2.13"
+    i18next: "npm:27.2.15"
     jest: "npm:30.5.2"
     js-sha256: "npm:1.1.0"
     lint-staged: "npm:17.7.1"
@@ -7643,15 +7643,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"i18next@npm:27.2.13":
-  version: 27.2.13
-  resolution: "i18next@npm:27.2.13"
+"i18next@npm:27.2.15":
+  version: 27.2.15
+  resolution: "i18next@npm:27.2.15"
   peerDependencies:
     typescript: ^5 || ^6 || ^7
   peerDependenciesMeta:
     typescript:
       optional: true
-  checksum: 10c0/1d14fb96787d5dc37bfd5e0f8a588689572e88e345a396cdf53b715e43fe3a0057addfbdc726dab682df2a690198b803491eaa27a54f125c640254736f420bec
+  checksum: 10c0/07ec909db84b1d38efab0e8f7f744c0f128b2d74830dc03bb9670ac4985802451b1c65cefd9dd40b58ddfdb0e1e2fffe39e3049f279a84ac72a34b57a52c5397
   languageName: node
   linkType: hard
 
