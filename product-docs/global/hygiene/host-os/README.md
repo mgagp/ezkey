@@ -28,8 +28,13 @@ One line each (reason + issue):
   Lightsail automatic snapshots not enabled (#909).
 - **Snapshot before every H1/H2** — rootbeer agent creates the snapshot via AWS CLI profile
   `ezkey-lightsail` before applying OS changes so rollback has a known disk image (#909).
-- **Snapshot retention** — keep the latest pre-intervention snapshot; delete older ones to
-  bound Lightsail snapshot cost and operator clutter (#909).
+- **Snapshot retention (by lineage)** — keep the latest pre-intervention snapshot of **each**
+  lineage (OS `pre-al-*` and app `pre-<sha>-*`) **plus** the previous known-good app
+  snapshot; list the kept set in [`DEPLOYED.md`](../../../../docs/lightsail/community/DEPLOYED.md);
+  delete only on Marc's own go. Same rule as
+  [`UPGRADE-PLAYBOOK.md`](../../../../docs/lightsail/community/UPGRADE-PLAYBOOK.md) § 4.8
+  (#1847 item 6; bounds Lightsail snapshot cost without dropping a same-day OS snapshot when
+  an app window lands the same day) (#909).
 - **CreateInstanceSnapshot exercised** — first H1 runs validated create; IAM Resource ARN
   scoping remains a Christophe follow-up (#909).
 - **pg_dump before H2 and H3 only** — logical DB backup on rootbeer complements the disk
