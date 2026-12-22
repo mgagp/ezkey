@@ -34,7 +34,7 @@ class BuildInfoPropertiesTest {
           .isNotNull();
       Properties props = new Properties();
       props.load(in);
-      // Moves with the parent POM <revision>. The 0.4 train opened after v0.3.0 (RELEASING.md step 6).
+      // Moves with the parent POM <revision>. The 0.4 train opened after v0.3.0 (RELEASING.md).
       assertThat(props.getProperty("build.version")).startsWith("0.4.");
       assertThat(props.getProperty("build.artifact")).isEqualTo("ezkey-admin-api");
     }
