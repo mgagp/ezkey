@@ -154,6 +154,21 @@ A published GitHub **Release** is not required to deploy from an annotated tag w
 names that tag (community may deploy from the tag while the release is still a draft — record
 the decision in the window plan).
 
+**Derive the delta `$PREV..$SHA`** and put it in the announced plan. `$PREV` is the ledger's
+current SHA; a service can be on an older one (read the ledger note).
+
+```bash
+git diff --stat "$PREV" "$SHA" -- '*db/migration*' experimental-hybrid scripts/db \
+  specs/*/deployments ezkey-admin-ui ezkey-demo-login ezkey-connectors ezkey_mobile
+```
+
+From it, name: migrations (and whether a dump is the only rollback), services to recreate,
+compose / Caddyfile / grants files to sync, `.env` keys, Shield schemas to upload, Pages publish,
+and what the published mobile apps cannot do against the new server until a store update.
+
+**Guard 3 client, before the window:** name the app or build, check its version on the device, and,
+if a build or install is needed, check `adb devices` and have the APK ready before the outage.
+
 ### 4.1 Host pre-check (read-only; covered by the window go)
 
 ```bash
@@ -165,6 +180,7 @@ the decision in the window plan).
 #   CHALLENGE key names; any *CHALLENGE_DIGITS*=1 → STOP (admin-api @Min(2))
 #   Keyset metadata: version|length|last_updated (community-host.md § B.3–B.4)
 #   SHA-256 of the three compose files and of Caddyfile.ezkey-online on the VM
+# The Flyway line is rank|version, for example 43|44.
 ```
 
 Compare those hashes to the worktree at `$SHA`:
@@ -293,7 +309,8 @@ Do **not** use `d3-deploy.sh --also-caddy` for a Caddy-only change: without an e
 
 ### 4.4 Deploy (host, one service at a time)
 
-Announce the precise start time (functional outage).
+Announce the precise start time (functional outage) **before** running the deploy, read from the
+clock (`date`), not estimated afterwards.
 
 **Order when Flyway runs:** stop schema consumers (if DROP COLUMN) → **migration** →
 **db-grants** → recreate APIs. Compose makes `db-grants` depend on `migration`
@@ -374,6 +391,10 @@ export CLOUDFLARE_API_SHIELD_TOKEN=<shield-token> \
 ./scripts/cloudflare/upload-auth-api-schema-community.sh --list   # note new ids
 ```
 
+The Shield token lives in the operator's gitignored `.env`: export only that key. In Git Bash,
+`ln -s` **copies** the file by default; if a link is needed use `MSYS=winsymlinks:nativestrict`
+and check with `ls -l`, otherwise delete the copy.
+
 Upload **before** Guard 3 when clients already send the new shape. Mitigation stays **Block** —
 do not change WAF mitigation silently. See the schema docs § *Replace a schema*.
 
@@ -384,7 +405,13 @@ only that schemas are listed/`enabled`). Then `--delete`, `--list`, and confirm 
 appears **exactly once** under its hostname (dashboard operation list or API equivalent). See
 [`auth-api-schema-validation.md`](../../cloudflare/auth-api-schema-validation.md) and
 [`integration-api-schema-validation.md`](../../cloudflare/integration-api-schema-validation.md)
-§ *Replace a schema*. Deletion is not automatic at window close.
+§ *Replace a schema*. Deletion is not automatic at window close. A confirmed login meets the
+precondition; it is **not** the go to delete, which Marc gives explicitly.
+
+To list operations per host: `GET /zones/<zone-id>/api_gateway/operations` on the Cloudflare API
+with the Shield token. A positive check of the Integration schema needs an API key; a keyless
+probe returns 403 and does not tell the schemas apart. Have the key ready, or record that the
+check was not made.
 
 ### 4.7 Public smoke, Guard 2, Guard 3
 
@@ -419,6 +446,12 @@ need their own owner go — see
 [`MOBILE_PLAY_PUBLISHING.md`](../../../ezkey_mobile/docs/MOBILE_PLAY_PUBLISHING.md) and
 [`IOS_TESTFLIGHT.md`](../../../ezkey_mobile/docs/IOS_TESTFLIGHT.md).
 
+**Audit chain after the outage:** expect `AUDIT_CHAIN_HEARTBEAT_STALE`, which resolves itself when
+checkpoints advance ([`ALERTS.md`](../../ALERTS.md)). A Global Admin then declares the interruption
+(cause `PLANNED_SYSTEM_UPGRADE`).
+
+`g3-smoke-evidence.sh` takes the window start as a positional argument, not `--sha`.
+
 Non-blocking log checks: `h3-logs.sh`, `h4-logs.sh` — expect 0
 `Using generated security password` (#737).
 
@@ -435,6 +468,20 @@ Non-blocking log checks: `h3-logs.sh`, `h4-logs.sh` — expect 0
   app snapshot; list the kept set in [`DEPLOYED.md`](DEPLOYED.md). Same rule as
   [`host-os/README.md`](../../../product-docs/global/hygiene/host-os/README.md). Do not apply a
   single “keep only the newest snapshot” reading across lineages on the same day.
+
+### Known gaps (2026-12-21 window)
+
+- **Worktree:** a path under `C:\Users\…` fails the mobile build's path-length preflight and can make
+  `git worktree remove` fail with "Filename too long" (workaround: delete with a `\\?\` path). Use a
+  short path that does **not** exist yet.
+- **Wrong build:** `git worktree add` failed on an existing directory, unnoticed, and an APK was built
+  from an old branch. Never filter its output, and check `git rev-parse HEAD` equals `$SHA` before
+  **any** build.
+- **Script noise (not fixed):** `h3-logs.sh` prints rate-limit configuration lines that bury the
+  signal; `g2b-trusted-proxies.sh` emits `awk` escape warnings.
+- **`.env` name comparison:** `CLOUDFLARE_*` keys of the example are operator-side and expected to be
+  absent from the VM.
+- **Timing:** `g1-snapshot.sh` polls about 3 minutes; the outage was about 2 min 30 s.
 
 ### Known gaps (2026-12-14 window)
 
@@ -576,6 +623,8 @@ Verified against the repository when this file landed:
 ---
 
 ## Appendix C — Window `c2e509c7` (V44) → `318504e1` / `v0.3.0` (V46)
+
+**Executed 2026-12-21** ([ledger](DEPLOYED.md)); kept as a record.
 
 Instance of this playbook for the community upgrade to **v0.3.0**. Reconfirm `$SHA` against
 Marc's written go at launch. Owner decisions below were recorded in the Deploy thread on
