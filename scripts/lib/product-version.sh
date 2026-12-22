@@ -7,7 +7,7 @@
 # Product-train base revision — must match parent pom <revision> (ADR-0017).
 # Bump this constant when advancing the product SemVer train; the alignment gate
 # compares parent <revision> to this value (do not hard-code the train in the gate).
-readonly EZKEY_PRODUCT_REVISION="0.3.0"
+readonly EZKEY_PRODUCT_REVISION="0.4.0"
 
 # Minimum Android versionCode for product line 0.2.0 (Play already shipped vc6 = 0.1.2-alpha).
 # Must stay strictly greater than the highest shipped Play versionCode.

@@ -437,16 +437,16 @@ mvn clean install
 
 #### How Branch Qualifiers Are Generated
 
-- **Feature branches**: `0.3.0-feature-login-SNAPSHOT` (branch name sanitized)
-- **Main/master**: `0.3.0-SNAPSHOT` (no qualifier)
-- **Detached HEAD**: `0.3.0-abc1234-SNAPSHOT` (fallback to git SHA)
+- **Feature branches**: `0.4.0-feature-login-SNAPSHOT` (branch name sanitized)
+- **Main/master**: `0.4.0-SNAPSHOT` (no qualifier)
+- **Detached HEAD**: `0.4.0-abc1234-SNAPSHOT` (fallback to git SHA)
 
 #### IDE Configuration
 
 For IntelliJ IDEA or other IDEs, you can configure Maven to use the wrapper:
 
 1. **IntelliJ IDEA**: Settings → Build, Execution, Deployment → Build Tools → Maven → Runner
-   - Prefer `scripts/mvn-branch.sh` as the Maven executable, or set `-Drevision=0.3.0-<branch>` for local isolation
+   - Prefer `scripts/mvn-branch.sh` as the Maven executable, or set `-Drevision=0.4.0-<branch>` for local isolation
 
 2. **Alternative**: Use the wrapper script as your Maven executable path in IDE settings
 
@@ -460,7 +460,7 @@ and the PR `CI` workflow only.
 **Branch conventions (local version isolation only):**
 - **`main`**: `X.Y.Z-SNAPSHOT` (next development version)
 - **Feature branches**: optional branch-specific revision via `scripts/mvn-branch.sh` or
-  `.mvn/maven.config` (e.g. `-Drevision=0.3.0-feature-login`)
+  `.mvn/maven.config` (e.g. `-Drevision=0.4.0-feature-login`)
 - Feature branches do **not** publish to Maven Central
 
 Living entry points: this section, root `AGENTS.md` § Local Maven version properties,
