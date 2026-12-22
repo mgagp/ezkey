@@ -13,7 +13,7 @@ rewritten. Android remains the reference implementation.
 | Minimum iOS | **15.5** (see *Platform support floor*) |
 | Bundle identifier | Release `org.ezkey.mobile` (same as Android `applicationId`); Debug `org.ezkey.mobile.debug` (#1330, same as the Android debug package) |
 | Display name | Release `Ezkey`; Debug `Ezkey Dev` (`EZKEY_DISPLAY_NAME` build setting). `scripts/ios-lint.sh` fails if the Release identity drifts |
-| Marketing version | `MARKETING_VERSION` `0.4.0` (same as Android `versionName` / `package.json`; synced from the parent POM; train opened after `v0.3.0`, #1211 step 9) |
+| Marketing version | `MARKETING_VERSION` `0.3.1` (same as Android `versionName` / `package.json`; synced from the parent POM; patch train after `v0.3.0`, `RELEASING.md` § Patch release) |
 | Build number | `CURRENT_PROJECT_VERSION` `1` for the first `0.2.0` archive. Apple-only; not the Play `versionCode` |
 | Ruby | Homebrew Ruby 4.0 (macOS system Ruby 2.6 is too old) |
 | CocoaPods | 1.17.0, pinned by `Gemfile.lock`, installed into `vendor/bundle` |

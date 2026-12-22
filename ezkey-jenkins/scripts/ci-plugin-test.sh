@@ -60,13 +60,13 @@ while true; do
       -Dlicense.skipAddThirdParty=true \
       -Dspotless.check.skip=true \
       -Dcheckstyle.skip=true
-    test -f ezkey-sdk/java/target/ezkey-sdk-0.4.0-SNAPSHOT.jar
+    test -f ezkey-sdk/java/target/ezkey-sdk-0.3.1-SNAPSHOT.jar
     mvn -B install:install-file \
       -DgroupId=org.ezkey \
       -DartifactId=ezkey-sdk \
-      -Dversion=0.4.0-SNAPSHOT \
+      -Dversion=0.3.1-SNAPSHOT \
       -Dpackaging=jar \
-      -Dfile=ezkey-sdk/java/target/ezkey-sdk-0.4.0-SNAPSHOT.jar \
+      -Dfile=ezkey-sdk/java/target/ezkey-sdk-0.3.1-SNAPSHOT.jar \
       -DpomFile=ezkey-jenkins/maven/ezkey-sdk-standalone.pom
     mvn -B -f ezkey-jenkins/ezkey-lab-auth/pom.xml -s ezkey-jenkins/maven-settings.xml test
   ' 2>&1 | tee "${attempt_log}"; then
