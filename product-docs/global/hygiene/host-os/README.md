@@ -28,8 +28,13 @@ One line each (reason + issue):
   Lightsail automatic snapshots not enabled (#909).
 - **Snapshot before every H1/H2** — rootbeer agent creates the snapshot via AWS CLI profile
   `ezkey-lightsail` before applying OS changes so rollback has a known disk image (#909).
-- **Snapshot retention** — keep the latest pre-intervention snapshot; delete older ones to
-  bound Lightsail snapshot cost and operator clutter (#909).
+- **Snapshot retention (by lineage)** — keep the latest pre-intervention snapshot of **each**
+  lineage (OS `pre-al-*` and app `pre-<sha>-*`) **plus** the previous known-good app
+  snapshot; list the kept set in [`DEPLOYED.md`](../../../../docs/lightsail/community/DEPLOYED.md);
+  delete only on Marc's own go. Same rule as
+  [`UPGRADE-PLAYBOOK.md`](../../../../docs/lightsail/community/UPGRADE-PLAYBOOK.md) § 4.8
+  (#1847 item 6; bounds Lightsail snapshot cost without dropping a same-day OS snapshot when
+  an app window lands the same day) (#909).
 - **CreateInstanceSnapshot exercised** — first H1 runs validated create; IAM Resource ARN
   scoping remains a Christophe follow-up (#909).
 - **pg_dump before H2 and H3 only** — logical DB backup on rootbeer complements the disk
@@ -37,8 +42,10 @@ One line each (reason + issue):
   require it (#909).
 - **AL2023 deterministic upgrades** — `dnf check-release-update`, then
   `dnf upgrade --releasever=2023.x.YYYYMMDD` (never `latest`) so the host does not float.
-  Plain `dnf update` stays on the locked repo and is a no-op for fixes that shipped in a
-  newer release (the 2026-11-02 H1 practice; #909).
+  Pinning the **latest dated** release is a **cumulative direct jump**: one step can skip
+  multiple intermediate releases (e.g. `BEHIND=4` on 2026-12-22). Sequential hops are not
+  required. Plain `dnf update` stays on the locked repo and is a no-op for fixes that
+  shipped in a newer release (the 2026-11-02 H1 practice; #909).
 - **dnf-automatic not adopted** — conflicts with deterministic `releasever` upgrades and would
   apply patches without the snapshot / Marc-go gates; no swap for auto-apply. The 2026-11-22
   detection change does not enable it (#909).
@@ -54,9 +61,12 @@ One line each (reason + issue):
   snapshot + `dnf upgrade` + reboot + post verification; snapshot rotation, rollback, and
   the docs PR merge each need their own go (reason: one window must not silently delete
   rollback assets or land ledger edits) (#909).
-- **H1 post-reboot wait (2026-12-14)** — do not run `sm-public.sh` until `ezkey-exp-*`
-  healthchecks are healthy (or admin-api leaves 502); early smoke is a false failure while
-  Spring is still starting (~1m30–2m API outage is expected) (#909).
+- **H1 post-reboot wait (2026-12-14, refined 2026-12-22)** — do not run `sm-public.sh` until
+  every long-running `ezkey-exp-*` with a healthcheck is `healthy` (`caddy` only needs
+  `Up`). `instance-info` HTTP 200 can land while Spring APIs are still `health: starting`
+  (2026-12-22: API 200 at +102 s, all healthy at +120 s). Expected reboot outage
+  **~1m30s–3m15s** (measured: 3m11s, 1m53s, 1m55s, 1m36s, 1m45s, and 1m42s API 200 /
+  2m00s all healthy on 2026-12-22) (#909).
 - **H1 sensitive packages are a flag, not a hard stop (2026-12-14, Marc-approved)** — glibc,
   systemd, openssl / openssl-libs, openssh, containerd, runc, and docker / docker-ce must be
   named explicitly in the plan presented before the go; the go is then given knowing that
@@ -155,6 +165,16 @@ cloud agents document and open the ledger PR only (no SSH).
 - Never print `.env`, PEMs, Origin CA material, AWS keys, or the origin / static IP into chat,
   commits, or campaign notes.
 
+**Rootbeer / Git Bash pitfalls (observed 2026-12-22):**
+
+- **Timezone for snapshot names.** `TZ=America/Toronto date` falls back to **GMT** on
+  Rootbeer Git Bash when `/usr/share/zoneinfo/America/Toronto` is missing (would have
+  named a snapshot `…-1301` instead of `…-0801`). Prefer plain `date` when Rootbeer's
+  system clock is already Toronto time; verify with `date '+%Y-%m-%d %H:%M:%S %Z'`.
+- **LF `.sh` via Git Bash.** Write helper scripts with LF line endings and run them under
+  Git Bash. Avoid PowerShell one-liners that re-quote arguments (e.g. `uname '-r'`) or
+  introduce CRLF.
+
 ### Go semantics (H1)
 
 - **Window go:** Marc's **explicit** go, written by Marc in the **executing** agent's own
@@ -188,10 +208,15 @@ Hard stops — return with evidence; do not apply:
 | Stop when | Why |
 |-----------|-----|
 | Root disk tight: `df -h /` shows **Use% ≥ 85** or **Avail < 2G** (Marc-approved 2026-12-14) | Upgrade + new kernel can fill the volume |
-| Any `ezkey-exp-*` container not `Up` / not `(healthy)` (except `caddy`, which has no healthcheck) | Do not reboot an already-broken stack |
+| Any **long-running** `ezkey-exp-*` container not `Up` / not `(healthy)` (except `caddy`, which has no healthcheck) | Do not reboot an already-broken stack |
 | Restart policy on app containers is not `unless-stopped` | Post-reboot recovery assumption fails |
 | `LATEST` / target `releasever` does not match the go (unexpected or older than installed) | Wrong pin |
 | `RELEASE_UPDATE=unknown` or probe failure | Fix the probe first |
+
+**One-shot containers are not a STOP.** `ezkey-exp-db-grants` and `ezkey-exp-migration`
+(`restart=no`) stay `Exited (0)` after a successful run and after reboot. Pre-check with
+`docker ps` (no `-a`), or ignore those two names when using `docker ps -a`. A cold agent
+that treats every `Exited (0)` as a hard stop false-stops a healthy host.
 
 ### H1 cold-start checklist
 
@@ -214,10 +239,12 @@ packages) were named in the plan the go answered.
 **2. Pre-apply host posture (after go, before snapshot)**
 
 ```bash
-ssh ezkey-online 'df -h /; echo ---; docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.Image}}"; echo ---; docker ps -aq | xargs -r docker inspect --format "{{.Name}} restart={{.HostConfig.RestartPolicy.Name}}"'
+ssh ezkey-online 'df -h /; echo ---; docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Image}}"; echo ---; docker ps -aq | xargs -r docker inspect --format "{{.Name}} restart={{.HostConfig.RestartPolicy.Name}}"'
+# Optional: docker ps -a to confirm one-shots Exited (0) — do not STOP on them
 ```
 
-Apply STOP table (hard stops only). Record `uname -r` and `gitShortSha` before change:
+Apply STOP table (hard stops only; long-running containers, not one-shots). Record
+`uname -r`, `df -h /`, and `gitShortSha` before change:
 
 ```bash
 ssh ezkey-online 'uname -r'
@@ -234,7 +261,9 @@ name `pre-al-<target>-YYYYMMDD-HHMM` (ET), not a git SHA.
 PROFILE=ezkey-lightsail
 REGION=ca-central-1
 INSTANCE=ezkey-online
-TS=$(TZ=America/Toronto date +%Y%m%d-%H%M)
+# Prefer plain `date` on Rootbeer when the system clock is already Toronto (see pitfalls)
+date '+%Y-%m-%d %H:%M:%S %Z'   # verify local zone before naming
+TS=$(date +%Y%m%d-%H%M)
 N="pre-al-TARGET-${TS}"
 aws --profile "$PROFILE" --region "$REGION" lightsail create-instance-snapshot \
   --instance-name "$INSTANCE" --instance-snapshot-name "$N" \
@@ -252,6 +281,9 @@ done
 
 **4. Apply (never `latest`, never plain `dnf update`)**
 
+`--releasever=TARGET` is a **cumulative direct jump** to that dated release (may skip several
+intermediate releases in one step when `BEHIND>1`). Still never use floating `latest`.
+
 ```bash
 ssh ezkey-online 'sudo dnf upgrade -y --releasever=TARGET'
 ```
@@ -259,9 +291,14 @@ ssh ezkey-online 'sudo dnf upgrade -y --releasever=TARGET'
 **5. Reboot** when `needs-restarting -r` exits 1, or the upgrade installed a new kernel /
 glibc — under the **same** window go. Do not leave a new kernel on the old userspace.
 
+`ssh ezkey-online 'sudo reboot'` may exit **0** (not 255) while the SSH session stays alive
+for ~8 s. Poll for SSH **drop** first, then for SSH **return**:
+
 ```bash
+T_REBOOT=$(date +%s)
 ssh ezkey-online 'sudo reboot' || true
-# wait for SSH (often ~20–40 s)
+# wait until SSH is down (drop), then until it answers again
+until ! ssh -o ConnectTimeout=3 -o BatchMode=yes ezkey-online 'true' 2>/dev/null; do sleep 2; done
 until ssh -o ConnectTimeout=5 ezkey-online 'echo up'; do sleep 5; done
 ```
 
@@ -270,26 +307,35 @@ up upgraded libraries (`unless-stopped` containers).
 
 **6. Post-reboot wait gate (before smoke)**
 
-Expect **~1 min 30 s – 2 min** of Spring API 502 while containers are `health: starting`
-(observed 2026-12-14: ~1 min 45 s). demo-login `/healthz` may return 200 earlier; that is
-**not** enough to run public smoke.
+Record **two** outage clocks from `T_REBOOT`:
+
+| Clock | Meaning | Typical |
+|-------|---------|---------|
+| **API 200** | `instance-info` (or admin-api) returns HTTP 200 | often earlier |
+| **All containers healthy** | every long-running `ezkey-exp-*` with a healthcheck is `healthy`; `caddy` is `Up` | can lag API 200 by ~15–20 s |
+
+Expected reboot outage **~1m30s–3m15s** (history: 3m11s, 1m53s, 1m55s, 1m36s, 1m45s;
+2026-12-22: **1m42s** API 200 / **2m00s** all healthy). demo-login `/healthz` or
+`instance-info` 200 alone is **not** enough to run public smoke.
 
 ```bash
-# Poll until every ezkey-exp-* with a healthcheck is healthy (caddy has none — running is enough)
+# Poll until every long-running ezkey-exp-* with a healthcheck is healthy
+# (caddy has none — Up is enough). Ignore Exited (0) one-shots.
 ssh ezkey-online 'docker ps --format "{{.Names}} {{.Status}}" | sort'
-# and/or: leave 502
-until code=$(curl -sS -o /dev/null -w "%{http_code}" https://admin-api.ezkey.online/); \
-  [ "$code" != "502" ]; do echo "admin-api=$code"; sleep 5; done
+until code=$(curl -sS -o /dev/null -w "%{http_code}" \
+  https://admin-api.ezkey.online/api/v1/public/instance-info); \
+  [ "$code" = "200" ]; do echo "instance-info=$code"; sleep 5; done
+# keep polling docker until healthy — do not sm-public yet on API 200 alone
 ```
 
-**Only then:**
+**Only then** (all long-running containers healthy):
 
 ```bash
 ./scripts/lightsail/window/sm-public.sh
 # expect: 401 403 401 200 200 200
 ./scripts/lightsail/os-patch-check.sh --target community
 # expect: RELEASE_UPDATE=no … BEHIND=0 CRITICAL=0 IMPORTANT=0
-ssh ezkey-online 'uname -r'
+ssh ezkey-online 'uname -r; df -h /'
 curl -sS https://admin-api.ezkey.online/api/v1/public/instance-info
 # gitShortSha must match the pre-H1 value
 ```
@@ -348,7 +394,10 @@ ssh ezkey-online 'sudo reboot'
 ### Post
 
 Same as H1 post-checks after the host returns (SSH, Docker `unless-stopped` services, m6,
-public smoke). Update `DEPLOYED.md` + campaign note. Rotate snapshots (keep latest pre-H2).
+public smoke). Update `DEPLOYED.md` + campaign note. Snapshot **deletion / rotation** follows
+the lineage retention rule (keep latest pre-intervention of each lineage plus previous
+known-good app snapshot); propose a delete list, but **do not delete** without a separate
+owner go.
 
 ---
 

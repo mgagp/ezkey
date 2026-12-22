@@ -176,6 +176,78 @@ class EzkeyAppControllerLoggingTest {
     assertNoSecrets(joined);
   }
 
+  private AuthAttemptPendingResponseDto scannedPending(boolean eligible) {
+    when(cryptoService.generateProofToken()).thenReturn(DEVICE_PROOF);
+    when(cryptoService.signStringToBase64(anyString(), anyString())).thenReturn(DEVICE_SIG);
+    AuthAttemptPendingResponseDto pending = new AuthAttemptPendingResponseDto();
+    pending.authAttemptId(AUTH_ATTEMPT_ID);
+    pending.authAttemptProofToken(PROOF_TOKEN);
+    pending.authAttemptProofTokenSignedByIntegration(INTEGRATION_SIG);
+    pending.authAttemptAutoAcceptEligible(eligible);
+    when(authApiService.pending(any(), anyString()))
+        .thenReturn(Mono.just(new PendingAuthPull(pending, null)));
+    when(cryptoService.validateSignature(anyString(), anyString(), anyString())).thenReturn(true);
+    return pending;
+  }
+
+  @Test
+  @DisplayName("scanned, eligible and opted in: the automatic approval is sent at once, no card")
+  void scannedEligibleOptedIn_signsTheAutomaticFormAtOnce() {
+    when(storeService.load(ENROLLMENT_ID))
+        .thenReturn(Optional.of(sampleRecord().withAutoSignIn(true)));
+    scannedPending(true);
+    AuthAttemptRespondResponseDto respond = new AuthAttemptRespondResponseDto();
+    respond.authAttemptId(AUTH_ATTEMPT_ID);
+    respond.authAttemptResult(AuthAttemptRespondResponseDto.AuthAttemptResultEnum.APPROVED);
+    respond.authAttemptMessage("ok");
+    respond.authAttemptProofTokenResultSignedByIntegration("result-sig");
+    org.mockito.ArgumentCaptor<org.ezkey.demodevice.generated.dto.AuthAttemptRespondRequestDto>
+        sent =
+            org.mockito.ArgumentCaptor.forClass(
+                org.ezkey.demodevice.generated.dto.AuthAttemptRespondRequestDto.class);
+    when(authApiService.respond(sent.capture(), anyString())).thenReturn(Mono.just(respond));
+
+    Model model = new ConcurrentModel();
+    String view =
+        controller.pullPendingAuth(ENROLLMENT_ID, null, QR_TEXT, model, new MockHttpSession());
+
+    assertThat(view).isEqualTo("phone/ezkey/auth_result");
+    assertThat(sent.getValue().getAuthAttemptAutoAccepted()).isTrue();
+    assertThat(sent.getValue().getAuthAttemptChallengeResponse())
+        .isEqualTo(Integer.valueOf(CHALLENGE));
+    verify(cryptoService).signStringToBase64(eq(PROOF_TOKEN + "|true|auto"), anyString());
+    assertThat(model.getAttribute("automaticSignIn")).isEqualTo(true);
+  }
+
+  @Test
+  @DisplayName("scanned and eligible but not opted in: the card, nothing sent")
+  void scannedEligibleNotOptedIn_showsTheCard() {
+    when(storeService.load(ENROLLMENT_ID)).thenReturn(Optional.of(sampleRecord()));
+    scannedPending(true);
+
+    Model model = new ConcurrentModel();
+    String view =
+        controller.pullPendingAuth(ENROLLMENT_ID, null, QR_TEXT, model, new MockHttpSession());
+
+    assertThat(view).isEqualTo("phone/ezkey/auth_pending");
+    verify(authApiService, never()).respond(any(), anyString());
+  }
+
+  @Test
+  @DisplayName("scanned, opted in but not eligible: the card, nothing sent")
+  void scannedNotEligibleOptedIn_showsTheCard() {
+    when(storeService.load(ENROLLMENT_ID))
+        .thenReturn(Optional.of(sampleRecord().withAutoSignIn(true)));
+    scannedPending(false);
+
+    Model model = new ConcurrentModel();
+    String view =
+        controller.pullPendingAuth(ENROLLMENT_ID, null, QR_TEXT, model, new MockHttpSession());
+
+    assertThat(view).isEqualTo("phone/ezkey/auth_pending");
+    verify(authApiService, never()).respond(any(), anyString());
+  }
+
   @Test
   @DisplayName("a scanned answer without the signed flag is refused, no fallback to the typed form")
   void scannedPull_missingFlag_isRefused() {

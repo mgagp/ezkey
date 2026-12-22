@@ -109,10 +109,16 @@ When the Auth contract changes on a kept-DB community window:
    place for now. While both schemas are listed, do **not** require “each operation once” —
    that check belongs only after the old schema is deleted (step 5).
 5. **Delete the old schema id** only as a **separate step**, after the new format is deployed
-   **and** Marc has confirmed in the Deploy thread a successful **Global Admin** access to the
-   community instance. Deletion is not automatic at the end of the window. Then
-   `--delete <old-id>`, `--list`, and **only then** confirm each Auth operation appears **once**
-   under `auth-api.ezkey.online`.
+   **and** proof of validation is on record: Marc has confirmed in the Deploy thread a
+   successful **Global Admin login** to the community instance (not only that schemas are
+   listed or `enabled`). Before that delete go, run the *Functional checks after upload*
+   (including a negative probe that yields Cloudflare **403** / Error **1020** under Block)
+   while both schemas are still listed, and record the result in the window evidence /
+   [`DEPLOYED.md`](../lightsail/community/DEPLOYED.md). Deletion is not automatic at the end
+   of the window. Then `--delete <old-id>`, `--list`, and **only then** confirm each Auth
+   operation appears **exactly once** under `auth-api.ezkey.online` (Cloudflare API Shield
+   operation list for that hostname, or the API equivalent). Record that “once” check in the
+   ledger (#1847 item 5).
 6. If an external client sees Cloudflare 403/1020 while both schemas are active because they
    disagree on a required field, do not silently change mitigation to **None**. Prefer completing
    Marc's Global Admin confirmation and then deleting the stale schema.

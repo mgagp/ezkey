@@ -53,7 +53,7 @@ HITL shape. See root [`AGENTS.md`](../../../AGENTS.md) for keywords.
 | [`corpus-ablation/`](corpus-ablation/) | `corpus-ablation` | Cursor plans / prompt scaffolds → canon + discoverability; skill `.claude/skills/corpus-ablation` (**not scheduled** — pending challenger repositioning, coordinator 2026-10-19) |
 | [`agent-surface/`](agent-surface/) | (on demand) | Review of what a cold agent loads (root `CLAUDE.md` / `AGENTS.md`, Cursor rules, skills): mission → rules → done → evidence, soft 200-line root guardrail |
 | [`critical-review/`](critical-review/) | `critical-review` | Launched adversarial / critical review (fresh cloud agent, forced ≠ author model family, read-only HITL); tools Stage 2 |
-| [`host-os/`](host-os/) | `host-os` (H1/H2/H3) | Community Lightsail host OS hygiene (`ezkey-online`, AL2023); signal `scripts/lightsail/os-patch-check.sh`; **rootbeer-local only** (#909) |
+| [`host-os/`](host-os/) | `host-os` (H1/H2/H3; **runbook**, not a `.claude/skills/` skill) | Community Lightsail host OS hygiene (`ezkey-online`, AL2023); signal `scripts/lightsail/os-patch-check.sh`; **rootbeer-local only** (#909) |
 
 ## Cadence & automation
 
@@ -160,8 +160,8 @@ Repo-is-memory decisions (one line + reason):
 | **Ops: `docker-log-hygiene`** (`scripts/ops/docker-log-hygiene.sh`) | Ops / Lightsail | Pre-upgrade + after compose up | On community upgrade checklist | Missing `max-size` / `max-file` | Fix before `--remote-up` | Operator on VM |
 | **Ops: `verify-javamelody-non-exposure`** / **`check-javamelody-spring-json`** / **`validate-caddy-observability-regexp`** | Ops / security | After JM or Caddy change; JM deploy smoke | On change + with monthly JM/pentest when JM in scope | Exposure / JSON drift / regexp | Fail = fix | Operator / security review |
 | **Host OS detect** (weekly read-only; [`host-os/`](host-os/); `./scripts/lightsail/os-patch-check.sh --target community`) | `host-os` | Hygiene pass, rootbeer-local | **Weekly** | `RELEASE_UPDATE` line (latest dated release, not the locked repo) | Report only on newer release with Important/Critical, or on `unknown`; quiet when `no` or `yes` with both counts 0 | None (read-only) |
-| **Host OS H1** (dated release with Important/Critical; `dnf upgrade --releasever=<dated>`; [`host-os/`](host-os/)) | `host-os` | Deploy, rootbeer-local | When the weekly check reports | Same signal | Snapshot before apply; rotate older snapshots; reboot or docker restart | **Marc go** |
-| **Host OS H2** (quarterly dated release + reboot; [`host-os/`](host-os/)) | `host-os` | Deploy, rootbeer-local | **Quarterly** Jan / Apr / Jul / Oct | `dnf check-release-update` → pin `--releasever=<dated>` (never `latest`) | Snapshot + pg_dump (rootbeer) before apply; reboot or docker restart | **Marc go** |
+| **Host OS H1** (dated release with Important/Critical; `dnf upgrade --releasever=<dated>`; [`host-os/`](host-os/)) | `host-os` | Deploy, rootbeer-local | When the weekly check reports | Same signal | Snapshot before apply; reboot or docker restart; snapshot deletion only on separate owner go (lineage retention) | **Marc go** |
+| **Host OS H2** (quarterly dated release + reboot; [`host-os/`](host-os/)) | `host-os` | Deploy, rootbeer-local | **Quarterly** Jan / Apr / Jul / Oct | `dnf check-release-update` → pin `--releasever=<dated>` (never `latest`) | Snapshot + pg_dump (rootbeer) before apply; reboot or docker restart; snapshot deletion only on separate owner go | **Marc go** |
 | **Host OS H3** (major / new instance blue-green; [`host-os/`](host-os/)) | `host-os` | Ad hoc | **Plan by 2028** (AL2023 EOL 2029-06-30) | EOL proximity + register `amazon-linux-community` | `create-instance` + `bootstrap-host` + pg_dump restore + static IP move | **Marc go**; deploy executes; security review on posture |
 
 Doctor biweekly rotation order (repeat): **Java → mobile → React → …**. Empty high-signal lot → no campaign note.

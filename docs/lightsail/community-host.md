@@ -1078,7 +1078,17 @@ Presence, mode, and metadata only — **never** print key material, blob bytes, 
 1. Build on the operator machine or in CI — **no git clone / build on the VM**.
 2. `docker load` images on the VM; verify label `org.opencontainers.image.revision` matches the intended SHA.
 3. Install only files required by the delta (compose snippets, scripts) after `diff` against the live copies.
-4. `diff` the candidate compose against the VM’s; then `$C config -q` from `<compose-dir>`.
+4. **Manual compose sync** (when the announced plan lists a compose file; same sequence as
+   [`community/UPGRADE-PLAYBOOK.md`](community/UPGRADE-PLAYBOOK.md) § 4.3b), **before**
+   `d3-deploy.sh`:
+   1. Copy the target file to the VM under a **candidate** name (for example
+      `docker-compose.yml.candidate-<short>`) — never overwrite the live file first.
+   2. `diff -u` the live file against the candidate on the VM; the hunks must match the
+      announced plan (any unexpected hunk stops and returns to Marc).
+   3. Backup: `cp -p` the live file to `*.bak.pre-<short>-<TS>` (mode **600** — § C.4).
+   4. Replace the live file with the candidate content, then `$C config -q` from
+      `<compose-dir>`.
+   5. Do **not** use blind `--sync-operator-files`.
 
 ### F. Deployment, one step at a time
 

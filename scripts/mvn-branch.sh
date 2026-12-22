@@ -3,7 +3,7 @@
 # collisions between different git branches when building locally.
 #
 # Product version formula is CI-friendly ${revision}${changelist} only (ADR-0017 / #1211).
-# Off main/master this script always keeps -SNAPSHOT (e.g. 0.3.0-<branch>-SNAPSHOT).
+# Off main/master this script always keeps -SNAPSHOT (e.g. 0.4.0-<branch>-SNAPSHOT).
 # Empty changelist off main is refused — never emit a release-looking local coordinate.
 #
 # Usage: ./scripts/mvn-branch.sh [maven-args...]

@@ -55,14 +55,14 @@
 	<properties>
 		<!--
 		  Product SemVer (ADR-0017 / #1211): one version for the whole monorepo.
-		  CI-friendly formula: ${revision}${changelist} → 0.3.0-SNAPSHOT in dev.
-		  Release cuts clear changelist (empty) so the coordinate is 0.3.0.
+		  CI-friendly formula: ${revision}${changelist} → 0.4.0-SNAPSHOT in dev.
+		  Release cuts clear changelist (empty) so the coordinate is 0.4.0.
 		  Local branch/worktree isolation: scripts/mvn-branch.sh appends a qualifier to
-		  revision (e.g. -Drevision=0.3.0-feature-x). Do not put a custom property inside
+		  revision (e.g. -Drevision=0.4.0-feature-x). Do not put a custom property inside
 		  <version> — flatten resolveCiFriendliesOnly only expands revision/changelist/sha1.
 		  npm / Android / SDK consumers sync from these properties via scripts/sync-version.sh.
 		-->
-		<revision>0.3.0</revision>
+		<revision>0.4.0</revision>
 		<changelist>-SNAPSHOT</changelist>
 		<!-- Full git SHA stamped into META-INF/build-info.properties (revision) by the release build (#1852);
 		     "unknown" elsewhere (exposed as null, never empty: build-info rejects null): the Docker images stamp EZKEY_BUILD_REVISION instead (#1477). -->
@@ -73,7 +73,7 @@
 		<maven.compiler.target>25</maven.compiler.target>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-		<spring-boot.version>4.2.0</spring-boot.version>
+		<spring-boot.version>4.2.1</spring-boot.version>
 		<mapstruct.version>1.6.3</mapstruct.version>
 		<springdoc.version>3.3.0</springdoc.version>
 		<!-- SpotBugs engine + Maven plugin (report-only via java-doctor-curated; not a build gate) -->

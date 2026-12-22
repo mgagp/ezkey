@@ -74,7 +74,10 @@ publishes the draft.
   assets: [`MOBILE_PLAY_PUBLISHING.md`](ezkey_mobile/docs/MOBILE_PLAY_PUBLISHING.md),
   [`IOS_TESTFLIGHT.md`](ezkey_mobile/docs/IOS_TESTFLIGHT.md).
 - **Deploys** keep the git SHA ledger ([`DEPLOYED.md`](docs/lightsail/community/DEPLOYED.md)); a
-  tag names a release cut, it does not replace the ledger.
+  tag names a release cut, it does not replace the ledger. After the release is published (or
+  when Marc authorizes deploy from the annotated tag while the GitHub release is still a
+  draft), upgrading the community instance follows
+  [`docs/lightsail/community/UPGRADE-PLAYBOOK.md`](docs/lightsail/community/UPGRADE-PLAYBOOK.md).
 - **Signing and SBOM** (#1220): GitHub artifact attestations, no project key to hold. The
   workflow keeps the OIDC token (`id-token: write`) in the draft job, which runs no build code.
   The SBOM goal (`cyclonedx-maven-plugin`, parent POM `pluginManagement`) is bound to no phase:

@@ -36,7 +36,8 @@ Values for every analysis and design: the decision compass is
   surfaces; a feature without a written use case is not added to the protocol (§14, §18).
 - **New mode → re-challenge what exists:** a new entry mode or use case triggers a keep / adapt /
   hide pass on existing UI and an inventory of the touched path (timeouts, errors, rate limits,
-  logging), even when the maintainer asks for it.
+  logging), even when the maintainer asks for it. It covers every reference client (mobile, Demo
+  Device, SDK, PAM): carry the flow or name the gap ([§19](product-docs/global/design-principles.md#19-every-reference-client-carries-the-fundamental-flows)).
 - **Admin UI:** sober and pragmatic, no clutter. **Global Admin** = IT-style, instance-level
   (encryption keys…); **Tenant Admin** = business-oriented (end users, integrations, API keys).
   Design and copy reflect that split.
@@ -114,6 +115,7 @@ Run the relevant checks. Report commands, results and reasons for any skipped ch
 | Java | `./scripts/build.sh` (full reactor, Checkstyle included; never bypass) | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) |
 | API contract | clean-start → `./scripts/update-specs.sh` (Admin API alone: `--admin-from-build`, no stack) → `npm run generate:api`; Bruno smoke | `.cursor/rules/openapi-specs.mdc`, [`bruno/README.md`](bruno/README.md) |
 | Admin UI | `npm run lint && npm test && npm run build`; Playwright when a workflow, confirmation path or Demo Device flow changes (state the judgment either way) | [`AGENT_UI_VALIDATION.md`](docs/testing/AGENT_UI_VALIDATION.md) |
+| URL or configuration contract | walk it on the evaluator's stack: clean start, a public `.env`, the container's view of the network (not only the host) | [`ezkey-demo-device/CONFIGURATION.md`](ezkey-demo-device/CONFIGURATION.md) |
 | Mobile | `yarn lint && yarn typecheck && yarn test` | [`ezkey_mobile/AGENTS.md`](ezkey_mobile/AGENTS.md) |
 | Docs only | relative links resolve | — |
 
@@ -184,7 +186,12 @@ time** with the operator (HITL). Hygiene index and cadence:
 | `critical-review` | Read-only adversarial review by a different model family |
 | `corpus-ablation` | Prune ephemeral scaffolds into canon |
 | `monthly-digest` | Monthly activity digest for ezkey.org |
-| `host-os` | Community Lightsail AL2023 H1/H2/H3; rootbeer-local only (#909) |
+
+**Not a skill:** Community Host OS H1/H2/H3 has **no** `.claude/skills/host-os/` entry. The
+canonical runbook is
+[`product-docs/global/hygiene/host-os/README.md`](product-docs/global/hygiene/host-os/README.md)
+(lane keyword `host-os` in the hygiene index; rootbeer-local only; #909). See also *Where to
+read* above.
 
 Opening a GitHub issue: use the [`github-issue`](.claude/skills/github-issue/SKILL.md) skill (five
 mandatory label groups, verified after create). An unlabeled issue is incomplete.
@@ -197,4 +204,4 @@ mandatory label groups, verified after create). An unlabeled issue is incomplete
 - **Git Bash, macOS, Linux:** run repo scripts directly; plain `git commit` with a HEREDOC and
   `gh pr create --body-file` work.
 - **Parallel worktrees:** to keep local Maven artifacts apart, copy `.mvn/maven.config.example` to
-  `.mvn/maven.config` (gitignored) and set a revision suffix such as `-Drevision=0.3.0-wt1`.
+  `.mvn/maven.config` (gitignored) and set a revision suffix such as `-Drevision=0.4.0-wt1`.

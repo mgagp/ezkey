@@ -128,7 +128,7 @@
 
         <!-- Dynamic Title -->
         <div class="result-title"
-             th:text="${success ? 'Authentication Successful' :
+             th:text="${success ? (automaticSignIn == true ? 'Signed in automatically' : 'Authentication Successful') :
                         denied ? 'Authentication Denied' :
                         failed ? 'Authentication Failed' :
                         expired ? 'Request Expired' :
@@ -151,6 +151,14 @@
       
       <!-- Action Button -->
       <div class="mt-auto">
+        <!-- Every automatic sign-in is shown at once with the way to turn it off (R5), as on the phone. -->
+        <form th:if="${automaticSignIn == true}"
+              th:action="@{'/phone/ezkey/enrollments/' + ${enrollmentId} + '/auto-sign-in'}"
+              method="post"
+              data-testid="demo-device-auto-off-form">
+          <input type="hidden" name="enabled" value="false">
+          <button type="submit" class="btn-primary" style="background: rgba(255,255,255,.1);" data-testid="demo-device-auto-off-button">Turn off automatic sign-in for this account</button>
+        </form>
         <a class="btn-primary" th:href="@{/phone/ezkey}" data-testid="demo-device-back-to-enrollments">Back to Enrollments</a>
       </div>
     </div>

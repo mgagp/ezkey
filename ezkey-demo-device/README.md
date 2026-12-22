@@ -20,6 +20,9 @@ retired: its manual sync had drifted from the Auth API contract (#943).
   userinfo are rejected the same way. Docker’s `http://auth-api:8080` is the configured default
   base URL (config path); override validation still requires HTTPS outside loopback — see
   `CONFIGURATION.md`.
+- **Scan to sign in (#1892).** The home screen accepts a screenshot or pasted text of a sign-in QR
+  and routes it exactly like the phone: local hint comparison across all enrollments, exactly one
+  match, one pull. Contract and failure cases: [`docs/QR_SIGN_IN.md`](../docs/QR_SIGN_IN.md#demo-device-the-phone-simulator).
 - UI pages show a limitations banner so operators see this in ~3 seconds.
 
 Decision trace: CodeQL alerts #9 / #10 (SSRF / ReDoS on Auth API URL handling), code-scanning

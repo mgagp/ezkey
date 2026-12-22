@@ -36,6 +36,10 @@ Signed: **Deploy**.
 
 Marc writes **one go** in the **Deploy** thread for the announced window (target SHA named).
 That go covers exactly what Marc writes. Another bot's relayed go does **not** count.
+If Deploy briefs a helper to execute, paste Marc's go **verbatim with its timestamp** into
+the helper brief; paraphrase is invalid (same rule as Host OS H1 — see
+[`host-os/README.md`](../../../product-docs/global/hygiene/host-os/README.md) § *Go semantics
+(H1)* / *Helper brief*; #1847 item 7).
 
 Default posture (unless Marc's written go names otherwise):
 
@@ -104,8 +108,16 @@ export AWS_PROFILE=ezkey-lightsail
 
 ### Git Bash (Windows)
 
+- Always **Git Bash**, never `cmd.exe`. See
+  [`.cursor/rules/windows-agent-shell.mdc`](../../../.cursor/rules/windows-agent-shell.mdc).
 - `MSYS_NO_PATHCONV=1` **only** for `docker exec` commands that carry a `/path`.
 - Quote flags a CRLF `sed` could truncate (example: `uname '-r'`).
+- **PowerShell agent shell:** PowerShell rewrites `$vars` and quotes inside an inline
+  `bash -lc '…'` string. Pattern used on community windows: write a `.sh` file, copy it to
+  the workstation, run
+  `& 'C:\Program Files\Git\bin\bash.exe' C:/Users/<operator>/<dir>/<script>.sh`, then clean
+  the temp dir (#1847 item 9). Do not rely on a one-line `-lc` string for multi-step window
+  work.
 
 ---
 
@@ -119,6 +131,11 @@ export AWS_PROFILE=ezkey-lightsail
   separate (export or repo-root `.env` for Shield scripts only). Read key-by-key; never source
   wholesale; never display. Pages and Shield tokens are **never** mixed in the same call.
 - Scripts present under `scripts/lightsail/window/` (this repo).
+- **Throwaway worktree:** use a detached worktree at `$SHA` (do not modify the main operator
+  checkout beyond `git fetch` / `git worktree add`). After the window, confirm the main
+  checkout branch and SHA are unchanged (`git rev-parse`). When a Shield script must read the
+  repo-root `.env` from the worktree, add a **symlink** to that `.env` inside the worktree —
+  never open, print, or copy it (#1847 item 10).
 
 ---
 
@@ -129,9 +146,28 @@ export AWS_PROFILE=ezkey-lightsail
 ```bash
 git fetch origin
 [ "$(git rev-parse origin/main)" = "$SHA" ] || echo "STOP: main moved — reconfirm target"
-git worktree add "$WT" "$SHA"
+git worktree add --detach "$WT" "$SHA"
 git -C "$WT" rev-parse HEAD   # must equal $SHA
 ```
+
+A published GitHub **Release** is not required to deploy from an annotated tag when Marc's go
+names that tag (community may deploy from the tag while the release is still a draft — record
+the decision in the window plan).
+
+**Derive the delta `$PREV..$SHA`** and put it in the announced plan. `$PREV` is the ledger's
+current SHA; a service can be on an older one (read the ledger note).
+
+```bash
+git diff --stat "$PREV" "$SHA" -- '*db/migration*' experimental-hybrid scripts/db \
+  specs/*/deployments ezkey-admin-ui ezkey-demo-login ezkey-connectors ezkey_mobile
+```
+
+From it, name: migrations (and whether a dump is the only rollback), services to recreate,
+compose / Caddyfile / grants files to sync, `.env` keys, Shield schemas to upload, Pages publish,
+and what the published mobile apps cannot do against the new server until a store update.
+
+**Guard 3 client, before the window:** name the app or build, check its version on the device, and,
+if a build or install is needed, check `adb devices` and have the APK ready before the outage.
 
 ### 4.1 Host pre-check (read-only; covered by the window go)
 
@@ -143,6 +179,50 @@ git -C "$WT" rev-parse HEAD   # must equal $SHA
 #   DB owner (datname|owner) for a possible dump restore --db-owner
 #   CHALLENGE key names; any *CHALLENGE_DIGITS*=1 → STOP (admin-api @Min(2))
 #   Keyset metadata: version|length|last_updated (community-host.md § B.3–B.4)
+#   SHA-256 of the three compose files and of Caddyfile.ezkey-online on the VM
+# The Flyway line is rank|version, for example 43|44.
+```
+
+Compare those hashes to the worktree at `$SHA`:
+
+```bash
+cd "$WT"
+sha256sum experimental-hybrid/lightsail/docker-compose.yml \
+  experimental-hybrid/lightsail/docker-compose.javamelody.yml \
+  experimental-hybrid/lightsail/docker-compose.connector-smtp.yml \
+  experimental-hybrid/lightsail/Caddyfile.ezkey-online
+# scripts/db is not hashed by h0-state.sh — compare separately when grants change:
+sha256sum scripts/db/apply-grants.sql scripts/db/verify-grants.sh
+```
+
+**Mounted Caddyfile pre-check (#1847 item 3):** also compare
+`docker exec ezkey-exp-caddy sha256sum /etc/caddy/Caddyfile` to the worktree
+`Caddyfile.ezkey-online`. Record both hashes and `same` / `drift`. Any drift goes into the
+announced plan ([`community-host.md`](../community-host.md) § D.3) even when this window does
+not change Caddy.
+
+**`.env` key names only (never print values):** compare key names in the target
+`experimental-hybrid/lightsail/.env.ezkey-online.example` with the live VM `.env`. Example
+presence checks (counts only; do not `cat` or echo the line):
+
+```bash
+# On the VM, from <compose-dir> (via rh.sh / SSH Git Bash):
+grep -c '^EZKEY_QR_AUTH_BASE_URL=' .env
+# Expected for community: 1. Do not print the value.
+```
+
+`h0-state.sh` lists only a few key **names** today and does **not** include
+`EZKEY_QR_AUTH_BASE_URL` — treat QR (and any new compose-injected keys) as a separate name-only
+check. Optional script improvement: #1847 / open scripts follow-up.
+
+**API Shield per API (until `s0-shield-check.sh` prints one line per API — #1847 item 4):**
+
+```bash
+cd "$WT"
+for a in auth integration; do
+  git diff --quiet "$PREV" "$SHA" -- specs/$a-api/deployments/community-cloudflare-openapi.json \
+    && echo "$a: unchanged" || echo "$a: CHANGED — upload"
+done
 ```
 
 ### 4.2 Guard 1 — backups
@@ -163,6 +243,12 @@ git -C "$WT" rev-parse HEAD   # must equal $SHA
 snapshot name `pre-<short>-<ts>` state `available`.
 
 ### 4.3 Images (local, worktree `$WT`)
+
+The community instance is **built from the target SHA** on the operator machine and exported
+with `export-backend-images-to-lightsail.sh`. Published GHCR evaluation images
+(`ghcr.io/mgagp/ezkey-*:X.Y.Z`) are for adopters evaluating a release — see
+[`EVALUATION_WITH_IMAGES.md`](../../EVALUATION_WITH_IMAGES.md) — not the community kept-DB
+path.
 
 ```bash
 cd "$WT"
@@ -185,9 +271,46 @@ done
 Omit `--include-demo-login` / omit connector build when the plan leaves them on the previous SHA.
 `--apis-only` skips the migration image — use only when Flyway did not change.
 
+### 4.3b Manual compose sync (when the announced plan lists a compose file)
+
+Do this **before** `d3-deploy.sh`, only when the announced plan lists
+`docker-compose.yml` (or another compose file) and under the window go
+([`community-host.md`](../community-host.md) § C.4, D.3, E.3–E.4):
+
+1. Copy the target file to the VM under a **candidate** name (never overwrite the live file
+   first), for example `docker-compose.yml.candidate-<short>`.
+2. On the VM: `diff -u docker-compose.yml docker-compose.yml.candidate-<short>`. The diff must
+   match the announced plan. Any unexpected hunk **stops** the step and returns to Marc.
+3. Backup: `cp -p docker-compose.yml docker-compose.yml.bak.pre-<short>-<TS>` (mode 600).
+4. Replace the live file with the candidate content, then `$C config -q` from `<compose-dir>`.
+5. Do **not** use blind `--sync-operator-files` (Forbidden, § 2).
+
+### 4.3c Caddy-only change (separate go unless Marc's window go names it)
+
+No automatic Caddy recreate in a typical API window. When the plan is Caddyfile-only (or a
+Caddyfile drift must be closed under Marc's Caddy go):
+
+1. Backup the live `Caddyfile.ezkey-online` on the VM (`cp -p`, timestamp suffix).
+2. `diff` the candidate against the live file; unexpected hunks stop the step.
+3. Validate with a **throwaway** container, for example
+   `docker run --rm -v "$PWD/Caddyfile.ezkey-online.candidate:/etc/caddy/Caddyfile:ro" <caddy-image> caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`
+   (use the pinned community Caddy image digest from [`DEPLOYED.md`](DEPLOYED.md)).
+4. Write **in place** so the bind-mount inode stays the same:
+   `cat Caddyfile.ezkey-online.candidate > Caddyfile.ezkey-online` — never `mv` / `cp` over the
+   live path as the primary apply.
+5. Recreate **caddy alone**:
+   `$C up -d --no-deps --no-build --force-recreate caddy`.
+6. Verify: `docker exec ezkey-exp-caddy sha256sum /etc/caddy/Caddyfile` equals the target;
+   Caddy logs clean; public smoke as needed.
+
+Do **not** use `d3-deploy.sh --also-caddy` for a Caddy-only change: without an explicit
+`--services` list it also recreates the three APIs (#1847 item 2). The three API proxies carry
+`response_header_timeout 95s` (#784).
+
 ### 4.4 Deploy (host, one service at a time)
 
-Announce the precise start time (functional outage).
+Announce the precise start time (functional outage) **before** running the deploy, read from the
+clock (`date`), not estimated afterwards.
 
 **Order when Flyway runs:** stop schema consumers (if DROP COLUMN) → **migration** →
 **db-grants** → recreate APIs. Compose makes `db-grants` depend on `migration`
@@ -208,6 +331,23 @@ hurt live writers / when images stay schema-compatible. Drop `--with-migration` 
 
 Do **not** recreate postgres, caddy, the JavaMelody collector, or connector-smtp unless the
 announced plan names them.
+
+**`--stop-apis-first` / `demo-login` (#1847 item 1):** `d3-deploy.sh --stop-apis-first` still
+stops `demo-login` together with the three APIs even when `demo-login` is not in `--services`,
+and nothing restarts it. Until a separate **scripts** PR fixes `d3-deploy.sh`, when the plan
+leaves `demo-login` on its previous image: after deploy run
+`docker start ezkey-exp-demo-login` and check `https://demo-login.ezkey.online/healthz` = 200.
+When `demo-login` **is** in `--services`, recreate covers it — still verify `/healthz` = 200.
+
+After recreate, when the compose delta added env to a service, confirm the **container** sees
+it (compose without `env_file` will not inject a `.env` key that the compose file never
+references). Example for QR on integration-api:
+
+```bash
+docker exec ezkey-exp-integration-api printenv EZKEY_QR_AUTH_BASE_URL
+# Expect the public Auth API base URL. Do not paste the value into chat/git.
+# integration-api logs: no "QR sign-in payload not built" warning line.
+```
 
 **Stop** if migration exit ≠ 0, logs show `Materializing` / `Generating new keyset`, or a
 service never becomes healthy. On a failed migration with a partial schema: **do not** restart
@@ -251,17 +391,31 @@ export CLOUDFLARE_API_SHIELD_TOKEN=<shield-token> \
 ./scripts/cloudflare/upload-auth-api-schema-community.sh --list   # note new ids
 ```
 
+The Shield token lives in the operator's gitignored `.env`: export only that key. In Git Bash,
+`ln -s` **copies** the file by default; if a link is needed use `MSYS=winsymlinks:nativestrict`
+and check with `ls -l`, otherwise delete the copy.
+
 Upload **before** Guard 3 when clients already send the new shape. Mitigation stays **Block** —
 do not change WAF mitigation silently. See the schema docs § *Replace a schema*.
 
-**Do not delete old schemas yet.** After Guards and Marc's confirmation of a successful Global
-Admin access to the community instance, run `--delete <old-id>` for each previous schema,
-then `--list`, and confirm each operation appears once. Deletion is not automatic at window
-close.
+**Do not delete old schemas yet.** Deletion is a **separate step** after Guards. Required
+proof before `--delete <old-id>` (#1847 item 5): Marc confirms in the Deploy thread a
+**successful Global Admin login** on the community instance (the validation evidence — not
+only that schemas are listed/`enabled`). Then `--delete`, `--list`, and confirm each operation
+appears **exactly once** under its hostname (dashboard operation list or API equivalent). See
+[`auth-api-schema-validation.md`](../../cloudflare/auth-api-schema-validation.md) and
+[`integration-api-schema-validation.md`](../../cloudflare/integration-api-schema-validation.md)
+§ *Replace a schema*. Deletion is not automatic at window close. A confirmed login meets the
+precondition; it is **not** the go to delete, which Marc gives explicitly.
+
+To list operations per host: `GET /zones/<zone-id>/api_gateway/operations` on the Cloudflare API
+with the Shield token. A positive check of the Integration schema needs an API key; a keyless
+probe returns 403 and does not tell the schemas apart. Have the key ready, or record that the
+check was not made.
 
 ### 4.7 Public smoke, Guard 2, Guard 3
 
-Wait until **all** recreated APIs are healthy, then:
+Wait until **all** recreated APIs (and `demo-login` when in scope) are healthy, then:
 
 ```bash
 ./scripts/lightsail/window/rl.sh --window-dir "$EZKEY_WINDOW_DIR" sm-public.sh
@@ -283,7 +437,20 @@ IPs. Then:
 ```
 
 Guard 3: human Admin UI (`admin.community`) + the Demo Login / app path from the plan.
-Evidence helper (counts only): `g3-smoke-evidence.sh`.
+**Name the app** used for Guard 3 in the announced plan (for example Pixel Debug build vs Play
+update). Evidence helper (counts only): `g3-smoke-evidence.sh`.
+
+**Mobile ordering:** publish or update the mobile apps only **after** the server window and any
+required edge (API Shield) schema uploads. Store publishes are outside the Deploy window go and
+need their own owner go — see
+[`MOBILE_PLAY_PUBLISHING.md`](../../../ezkey_mobile/docs/MOBILE_PLAY_PUBLISHING.md) and
+[`IOS_TESTFLIGHT.md`](../../../ezkey_mobile/docs/IOS_TESTFLIGHT.md).
+
+**Audit chain after the outage:** expect `AUDIT_CHAIN_HEARTBEAT_STALE`, which resolves itself when
+checkpoints advance ([`ALERTS.md`](../../ALERTS.md)). A Global Admin then declares the interruption
+(cause `PLANNED_SYSTEM_UPGRADE`).
+
+`g3-smoke-evidence.sh` takes the window start as a positional argument, not `--sha`.
 
 Non-blocking log checks: `h3-logs.sh`, `h4-logs.sh` — expect 0
 `Using generated security password` (#737).
@@ -292,15 +459,34 @@ Non-blocking log checks: `h3-logs.sh`, `h4-logs.sh` — expect 0
 
 - Update [`DEPLOYED.md`](DEPLOYED.md) in a window docs PR (Marc merges): full SHA, UTC time,
   Flyway before→after, measured outage, Pages and Shield ids, kid unchanged (yes/no), guards,
-  which services moved and which stayed.
+  which services moved and which stayed, compose sync if any.
 - Cleanup: remote/local image tars, throwaway worktree, `/tmp` script artefacts.
 - Do **not** delete the dump or the snapshot in the same window. After a successful window,
   **propose** older pre-intervention snapshots to Marc for deletion; delete only after his go.
+- **Snapshot retention by lineage (#1847 item 6):** keep the latest pre-intervention snapshot
+  of **each** lineage (OS `pre-al-*` and app `pre-<sha>-*`) **plus** the previous known-good
+  app snapshot; list the kept set in [`DEPLOYED.md`](DEPLOYED.md). Same rule as
+  [`host-os/README.md`](../../../product-docs/global/hygiene/host-os/README.md). Do not apply a
+  single “keep only the newest snapshot” reading across lineages on the same day.
+
+### Known gaps (2026-12-21 window)
+
+- **Worktree:** a path under `C:\Users\…` fails the mobile build's path-length preflight and can make
+  `git worktree remove` fail with "Filename too long" (workaround: delete with a `\\?\` path). Use a
+  short path that does **not** exist yet.
+- **Wrong build:** `git worktree add` failed on an existing directory, unnoticed, and an APK was built
+  from an old branch. Never filter its output, and check `git rev-parse HEAD` equals `$SHA` before
+  **any** build.
+- **Script noise (not fixed):** `h3-logs.sh` prints rate-limit configuration lines that bury the
+  signal; `g2b-trusted-proxies.sh` emits `awk` escape warnings.
+- **`.env` name comparison:** `CLOUDFLARE_*` keys of the example are operator-side and expected to be
+  absent from the VM.
+- **Timing:** `g1-snapshot.sh` polls about 3 minutes; the outage was about 2 min 30 s.
 
 ### Known gaps (2026-12-14 window)
 
-- **§4.4 `--stop-apis-first`:** the 2026-12-11 gap recurred on the `1fec3938` → `c2e509c7` window: `demo-login` was stopped even though it was not in `--services`, and nothing restarted it. Mitigated again with `docker start ezkey-exp-demo-login` (healthy 17:23:30Z). Still no dedicated GitHub issue for a script fix.
-- **Caddy-only recreate:** `d3-deploy.sh --also-caddy` without `--services` also recreates the three APIs. For a Caddyfile-only change (for example `response_header_timeout` 95s, #784), recreate caddy alone with `$C up -d --no-deps --no-build --force-recreate caddy` after syncing the file (a plain `up -d` does not reload a bind-mounted Caddyfile). Closed 2026-12-14 13:18 ET under Marc's Caddy go.
+- **§4.4 `--stop-apis-first` / `demo-login`:** the 2026-12-11 gap recurred on the `1fec3938` → `c2e509c7` window: `demo-login` was stopped even though it was not in `--services`, and nothing restarted it. Mitigated again with `docker start ezkey-exp-demo-login` (healthy 17:23:30Z). Tracked in **#1847 item 1** (script fix still open — keep the manual restart until a separate scripts PR lands).
+- **Caddy-only recreate:** procedure promoted to § 4.3c. `d3-deploy.sh --also-caddy` without `--services` also recreates the three APIs — do not use it for Caddy-only work (#1847 item 2). Historical closeout: 2026-12-14 13:18 ET under Marc's Caddy go (`response_header_timeout` 95s, #784).
 
 ### Known gaps (2026-12-11 window)
 
@@ -329,9 +515,14 @@ campaign note — different surface.)
 
 ## 5. Rollback (separate go unless Marc's window go already named it)
 
-Image retag alone is enough **only** when Flyway did not drop or reshape mapped columns.
+Image retag alone is enough **only** when Flyway did not drop or reshape mapped columns **and**
+did not add a new `CHECK` (or similar) on an existing column that older application code can
+violate.
 
-When migrations drop columns: **dump restore** is required. Post-dump writes are lost (no SLA).
+When migrations drop or reshape columns, **or** add a constraint that older images break (for
+example V45 `chk_enrollment_device_key_with_algorithm`: old finalize/reset paths write the
+device public key without the algorithm column): **dump restore** is required. An image-only
+rollback onto the new schema is not valid. Post-dump writes are lost (no SLA).
 
 ```bash
 # After Marc's go naming dump restore:
@@ -428,5 +619,88 @@ Verified against the repository when this file landed:
 | `community-host.md` § F.1 said run `db-grants` before `migration` | Compose: `db-grants` `depends_on` `migration` with `service_completed_successfully`. Canon and this playbook use **migration then db-grants**. |
 | Old Shield schema deletion inside the single window go / automatic closeout | Marc (Deploy thread, 2026-12-08 ~8:19 ET): delete old schemas only after the new format is deployed **and** Marc confirms a successful Global Admin access. Separate step; not automatic. |
 | 490181e1 window ran db-grants before migration | That historical order contradicted compose dependency; do not repeat when both run. |
+
+---
+
+## Appendix C — Window `c2e509c7` (V44) → `318504e1` / `v0.3.0` (V46)
+
+**Executed 2026-12-21** ([ledger](DEPLOYED.md)); kept as a record.
+
+Instance of this playbook for the community upgrade to **v0.3.0**. Reconfirm `$SHA` against
+Marc's written go at launch. Owner decisions below were recorded in the Deploy thread on
+**2026-12-21**; they frame the plan and do **not** replace a separate explicit go for the
+docs PR merge or for the live window.
+
+| Field | Value |
+|-------|-------|
+| Previous (ledger Current at authorship) | `c2e509c717071b6cb1c4e75429362cf76e8c2bbd` (Flyway V44) |
+| Target | `318504e174f7712565e2ea305fa6372c64afd329` (tag `v0.3.0`, Flyway V46) |
+| `origin/main` after the tag (at authorship) | `b76d0223` (#1945, `sites/ezkey-org/` only) — not the deploy target |
+| demo-login | **Deploy** at target (QR sign-in / Demo Login path, #1892) |
+| connector-smtp | **Stay** at `490181e1` |
+| Compose | Sync `docker-compose.yml` only: adds `EZKEY_QR_AUTH_BASE_URL` (plus comment) to **integration-api**. Other compose files, Caddyfile, and `scripts/db` unchanged for this delta |
+| Caddyfile | No change expected (`dc3d9866…` at `c2e509c7` and at `v0.3.0`); still run the mounted-hash pre-check (§ 4.1) |
+| `.env` keys | `EZKEY_QR_AUTH_BASE_URL` already in `.env.ezkey-online.example` at `c2e509c7` (passed to admin-api and auth-api). 0.3.0 adds it to **integration-api** via compose — confirm name presence on the VM and **inside** the integration-api container after recreate |
+| Admin UI Pages | **Required** — `npm ci` in `ezkey-admin-ui` before publish (§ Known gaps 2026-12-10) |
+| API Shield Auth + Integration | **Both upload required** (artifacts Auth `052dbdb7…` → `c29dc1bc…`, Integration `a07fc2df…` → `24b08d58…`). Live schema ids at authorship: Auth `74f12587…`, Integration `56faa988…` — become the “old” ids after upload; note **new** ids from `--list`. Delete old only after Global Admin login confirmation |
+| ezkey.org | **Outside this window** |
+| Guard 3 (Pixel) | **Debug app 0.3.0** (Marc, 2026-12-21) |
+| Snapshots | Keep the three current snapshots until an explicit rotation go (Marc, 2026-12-21) |
+| GitHub Release `v0.3.0` | May still be a **draft**; deploy from the annotated tag is allowed when the go names `318504e1` / `v0.3.0` (Marc, 2026-12-21) |
+| Rollback | Dump restore (V45 CHECK on existing enrollment columns; image-only rollback invalid) |
+
+### Migrations
+
+| Version | Effect |
+|---------|--------|
+| V45 | Adds `device_key_algorithm` on enrollment; CHECKs tie key ↔ algorithm; `SET LOCAL lock_timeout = '2s'` |
+| V46 | QR sign-in selector / auto-accept columns on auth_attempt + integration; `SET LOCAL lock_timeout = '2s'` |
+
+No columns dropped. `--stop-apis-first` remains justified (lock_timeout / writer posture).
+
+### Owner decisions (Marc, Deploy thread, 2026-12-21)
+
+1. Target = `318504e1` (commit of tag `v0.3.0`), not later `main` tip.
+2. Leave `connector-smtp` at `490181e1`.
+3. Open the runbook / #1847 docs PR **before** the live 0.3.0 window.
+4. Deploy from tag `v0.3.0` is allowed while the GitHub release is still a draft.
+5. Guard 3 uses the Pixel **Debug** 0.3.0 app.
+6. Keep the three current snapshots until an explicit rotation go.
+
+### Mandatory for this window
+
+1. Guard 1 dump is the rollback path — non-optional (CHECK constraints, not only DROP COLUMN).
+2. Manual compose sync (§ 4.3b) before `d3-deploy.sh` so integration-api receives
+   `EZKEY_QR_AUTH_BASE_URL`.
+3. `--stop-apis-first` + `--with-migration` + `--with-db-grants`.
+4. Recreate: admin-api, auth-api, integration-api, **demo-login**. Leave connector-smtp,
+   postgres, caddy, collector alone.
+5. Post-recreate: integration-api `printenv EZKEY_QR_AUTH_BASE_URL`; no QR warning in logs;
+   `demo-login` `/healthz` = 200.
+6. Admin UI publish (`npm ci` first); Shield Auth + Integration **upload**; do **not** delete
+   old schemas in the same automatic closeout.
+7. Guard 3: Admin UI MFA + Demo Login with **Pixel Debug 0.3.0** (QR scan). Mobile store
+   publish stays outside this window go (server + edge schemas first).
+8. After Marc confirms successful Global Admin login: delete old Shield schemas; `--list`;
+   each operation once under its hostname.
+
+### Expected compose / artifact hashes (repo, for pre-check)
+
+| File | At `c2e509c7` | At `v0.3.0` / `318504e1` |
+|------|---------------|---------------------------|
+| `docker-compose.yml` | `6a8d1c05…` | `46d93fc4…` (QR lines on integration-api) |
+| `Caddyfile.ezkey-online` | `dc3d9866…` | `dc3d9866…` (unchanged) |
+| Auth community OpenAPI artifact | `052dbdb7…` | `c29dc1bc…` |
+| Integration community OpenAPI artifact | `a07fc2df…` | `24b08d58…` |
+
+### Open for a separate scripts PR (#1847)
+
+This docs PR does **not** change scripts. Still open:
+
+- Item 1: fix `d3-deploy.sh` so `--stop-apis-first` does not leave `demo-login` stopped when
+  it is not in `--services` (manual restart remains until then).
+- Item 4: `s0-shield-check.sh` prints one line per API (vs DEPLOYED uploaded hashes).
+- Optional: `h0-state.sh` also hashes `scripts/db/*` and reports presence (name only) of
+  `EZKEY_QR_AUTH_BASE_URL`.
 
 — Deploy

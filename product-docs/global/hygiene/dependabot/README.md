@@ -202,6 +202,8 @@ Monthly endoflife.date check:
 | [`TEMPLATE.md`](TEMPLATE.md) | Copy for each Monday (or full) campaign |
 | [`daily-log.md`](daily-log.md) | Append-only weekday light entries (dated sections) |
 | `YYYY-MM-DD-pass-N.md` | Dated Monday / full instance (lots table + validation evidence) |
+| [`2026-12-14-pass-1.md`](2026-12-14-pass-1.md) | Monday full 2026-12-14 (propose-only; RN 0.89 GA lot) |
+| [`2026-12-21-pass-1.md`](2026-12-21-pass-1.md) | Monday full 2026-12-21 (propose-only; Boot 4.2.1 + Admin UI semver advisory) |
 | [`handoff-centralize-core-pins.md`](handoff-centralize-core-pins.md) | Implemented on `hygiene/java-dependency-pins`: Tink / ShedLock / ipaddress now parent-pinned |
 
 ## Standing deferrals (`deferred:*`)
@@ -214,7 +216,7 @@ only unlabeled (or non-deferred) Dependabot PRs. The peel skips **both** labels.
 
 | PRs | Topic | Re-evaluate when |
 |-----|--------|------------------|
-| `#337`, `#498`, `#347` | TypeScript 7 (SDK + Admin UI group + migration idea) | TS 7.1 / typescript-eslint Node API readiness (~months), not routine weekday/Monday passes |
+| `#337`, `#498`, `#347` | TypeScript 7 (SDK + Admin UI group + migration idea) | TS **7.1.2** is npm `latest` (GA); hold remains until **typescript-eslint** peers admit TS 7.x (still `<6.1.0` on 8.76.0). Not routine weekday/Monday lots — see [`2026-12-21-pass-1.md`](2026-12-21-pass-1.md) |
 
 Note: Dependabot `#450` (Admin UI TS 7 group) was superseded/closed when `#498` opened; keep `#498`
 in the standing set. See empty-queue pass [`2026-09-21-pass-1.md`](2026-09-21-pass-1.md).
@@ -270,7 +272,7 @@ Alerts API 403. See [`2026-11-16-pass-1.md`](2026-11-16-pass-1.md).
 
 Routine peel still skips any PR labeled `deferred:rn-upgrade`. To park *future* RN-coupled mobile
 deps until a line bump: comment + `gh pr edit <n> --add-label deferred:rn-upgrade`.
-The semver-major ignore on `@react-native-community/cli*` in `/ezkey_mobile` (CLI 21 targets RN `^0.89`; reference `#1415`, closed unmerged) was lifted with the RN 0.89 migration block (`#1835`): `react-native`, CLI 21 and `@react-native/community-cli-plugin` (now an explicit devDependency, no longer auto-detected) move together in the `mobile-rn-core` group. **2026-12-14:** RN **0.89.0** is GA (`npm` `latest` since 2026-12-09); the T4 HITL lot proposed in the Monday note `2026-12-14-pass-1` is that migration (vision-camera / worklets / nitro were already at their latest release and compatible with 0.89, so they needed no change). Do not reopen `#1415`.
+The semver-major ignore on `@react-native-community/cli*` in `/ezkey_mobile` (CLI 21 targets RN `^0.89`; reference `#1415`, closed unmerged) was lifted with the RN 0.89 migration block (`#1835`): `react-native`, CLI 21 and `@react-native/community-cli-plugin` (now an explicit devDependency, no longer auto-detected) move together in the `mobile-rn-core` group. **2026-12-14:** RN **0.89.0** was GA; the T4 HITL lot in `2026-12-14-pass-1` proposed that migration. **2026-12-15 / 2026-12-18:** `#1835` landed RN **0.89.0** and `#1917` landed **0.89.1** on `main` (vision-camera / nitro stayed at their then-latest; worklets has a new 0.14.2 patch in the 2026-12-21 pulse). Do not reopen `#1415`.
 
 **Process rule:** when Dependabot closes a deferred lot (supersede / recreate) but human
 validation remains, open a tracking **issue** (like `#627`) so residual work stays visible — open
