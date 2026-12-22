@@ -186,7 +186,12 @@ time** with the operator (HITL). Hygiene index and cadence:
 | `critical-review` | Read-only adversarial review by a different model family |
 | `corpus-ablation` | Prune ephemeral scaffolds into canon |
 | `monthly-digest` | Monthly activity digest for ezkey.org |
-| `host-os` | Community Lightsail AL2023 H1/H2/H3; rootbeer-local only (#909) |
+
+**Not a skill:** Community Host OS H1/H2/H3 has **no** `.claude/skills/host-os/` entry. The
+canonical runbook is
+[`product-docs/global/hygiene/host-os/README.md`](product-docs/global/hygiene/host-os/README.md)
+(lane keyword `host-os` in the hygiene index; rootbeer-local only; #909). See also *Where to
+read* above.
 
 Opening a GitHub issue: use the [`github-issue`](.claude/skills/github-issue/SKILL.md) skill (five
 mandatory label groups, verified after create). An unlabeled issue is incomplete.

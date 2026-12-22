@@ -20,8 +20,9 @@
 | `RELEASE_UPDATE` line | `RELEASE_UPDATE=yes / no / unknown` with `CRITICAL=` and `IMPORTANT=` |
 | Critical / Important (count + packages of interest) | _(flag in the pre-go plan if present: glibc, systemd, openssl, openssh, containerd, runc, docker — not a hard stop)_ |
 | Kernel (`uname -r`) before | |
+| `df -h /` before | Use% / Avail (STOP if Use% ≥ 85 or Avail < 2G) |
 | `needs-restarting -r` before | exit 1 = reboot required / exit 0 = no reboot |
-| `docker ps` summary | |
+| `docker ps` summary | _(long-running only for STOP; one-shots may be Exited (0))_ |
 | `gitShortSha` before (`instance-info`) | |
 
 Command: `./scripts/lightsail/os-patch-check.sh --target community`
@@ -50,14 +51,15 @@ Command: `./scripts/lightsail/os-patch-check.sh --target community`
 |-------|-------|
 | Locked `releasever` (after) | |
 | Kernel (`uname -r`) after | |
+| `df -h /` after | Use% / Avail |
 | `needs-restarting -r` after | |
 | Critical / Important remaining | |
-| `docker ps` summary | _(all `ezkey-exp-*` with healthchecks healthy; caddy running)_ |
+| `docker ps` summary | _(all long-running `ezkey-exp-*` with healthchecks healthy; caddy running; one-shots may stay Exited (0))_ |
 | `gitShortSha` after | _(must match before)_ |
 
 ## Post-checks
 
-- [ ] Wait gate: no `sm-public.sh` until containers healthy / admin-api left 502 (expect ~1m30–2m API outage)
+- [ ] Wait gate: no `sm-public.sh` until **all** long-running containers healthy (not merely API / `instance-info` HTTP 200)
 - [ ] `sm-public.sh` → `401 403 401 200 200 200`
 - [ ] `os-patch-check.sh --target community` → `BEHIND=0` (clean enough to close)
 - [ ] `curl -sS https://admin-api.ezkey.online/api/v1/public/instance-info` — `gitShortSha` unchanged
@@ -68,5 +70,6 @@ Command: `./scripts/lightsail/os-patch-check.sh --target community`
 
 - **Result:** success / rolled back / aborted
 - **Rollback used:** none / snapshot→new instance + static IP (own Marc go) / pg_dump restore
-- **Outage:** _(API 502 window, America/Toronto)_
+- **Outage (API 200):** _(from reboot to `instance-info` HTTP 200, America/Toronto)_
+- **Outage (all containers healthy):** _(from reboot to every long-running healthcheck healthy / caddy Up)_
 - **Notes:** _(Marc go verbatim quote + timestamp; snapshot rotation deferred unless own go)_
