@@ -75,7 +75,7 @@ services:
 
   migration:
     <<: *app-security
-    image: ${EZKEY_IMAGE_REGISTRY:-ghcr.io/mgagp}/ezkey-migration:${EZKEY_VERSION:?set EZKEY_VERSION to a published release, for example 0.3.0}
+    image: ${EZKEY_IMAGE_REGISTRY:-ghcr.io/mgagp}/ezkey-migration:${EZKEY_VERSION:?set EZKEY_VERSION to a published release, for example 0.3.1}
     depends_on:
       postgres:
         condition: service_healthy
@@ -108,7 +108,7 @@ services:
 
   admin-api:
     <<: *app-security
-    image: ${EZKEY_IMAGE_REGISTRY:-ghcr.io/mgagp}/ezkey-admin-api:${EZKEY_VERSION:?set EZKEY_VERSION to a published release, for example 0.3.0}
+    image: ${EZKEY_IMAGE_REGISTRY:-ghcr.io/mgagp}/ezkey-admin-api:${EZKEY_VERSION:?set EZKEY_VERSION to a published release, for example 0.3.1}
     depends_on:
       postgres:
         condition: service_healthy
@@ -147,7 +147,7 @@ services:
 
   auth-api:
     <<: *app-security
-    image: ${EZKEY_IMAGE_REGISTRY:-ghcr.io/mgagp}/ezkey-auth-api:${EZKEY_VERSION:?set EZKEY_VERSION to a published release, for example 0.3.0}
+    image: ${EZKEY_IMAGE_REGISTRY:-ghcr.io/mgagp}/ezkey-auth-api:${EZKEY_VERSION:?set EZKEY_VERSION to a published release, for example 0.3.1}
     depends_on:
       postgres:
         condition: service_healthy
@@ -178,7 +178,7 @@ services:
 
   integration-api:
     <<: *app-security
-    image: ${EZKEY_IMAGE_REGISTRY:-ghcr.io/mgagp}/ezkey-integration-api:${EZKEY_VERSION:?set EZKEY_VERSION to a published release, for example 0.3.0}
+    image: ${EZKEY_IMAGE_REGISTRY:-ghcr.io/mgagp}/ezkey-integration-api:${EZKEY_VERSION:?set EZKEY_VERSION to a published release, for example 0.3.1}
     depends_on:
       postgres:
         condition: service_healthy
@@ -208,7 +208,7 @@ services:
 
   admin-ui:
     <<: *app-security
-    image: ${EZKEY_IMAGE_REGISTRY:-ghcr.io/mgagp}/ezkey-admin-ui:${EZKEY_VERSION:?set EZKEY_VERSION to a published release, for example 0.3.0}
+    image: ${EZKEY_IMAGE_REGISTRY:-ghcr.io/mgagp}/ezkey-admin-ui:${EZKEY_VERSION:?set EZKEY_VERSION to a published release, for example 0.3.1}
     depends_on:
       admin-api:
         condition: service_healthy

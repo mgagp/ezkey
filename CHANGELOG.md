@@ -14,6 +14,26 @@ release: [`RELEASING.md`](RELEASING.md).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-22
+
+Security release. Upgrade from any earlier version. Since `0.3.0`: no database migration, no API
+change and no configuration change.
+
+### Changed
+
+- Dependencies, patch and minor updates: Spring Boot 4.2.1, Admin UI and Ezkey Mobile libraries,
+  and the pinned Maven build image.
+
+### Security fixes
+
+- **Denial of service in the Auth API, high severity** (GHSA-v927-p7mq-8f5c, PR #1955). A small
+  request to `POST /api/v1/enrollments/verify` with a malformed signature could make the server
+  allocate gigabytes of memory, without a device key or a valid signature, while an enrollment was
+  waiting for verification. Signature lengths are now checked before any copy, and a signature
+  longer than 72 bytes is refused. Affects `0.2.0` and `0.3.0`. No workaround is documented:
+  upgrade.
+- `semver` 6.x bumped to 6.3.2 in the Admin UI lockfile (build tooling, PR #1950).
+
 ## [0.3.0] - 2026-12-21
 
 ### Added

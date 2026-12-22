@@ -56,6 +56,23 @@ publishes the draft.
    (`scripts/lib/product-version.sh`) and the parent POM `<revision>`, then runs
    `./scripts/sync-version.sh`. Android `versionCode` only ever goes up.
 
+## Patch release
+
+A fix for the last release also ships from `main`: the release workflow refuses a tag that is not
+on `main`, and there is no maintenance branch. When the next train is already open (step 6):
+
+1. Check that `main` holds only patch-level changes since the last tag
+   (`git log vX.Y.Z..origin/main`). If it holds a feature or a contract change, stop: that is a
+   minor release, or a maintenance branch to decide first.
+2. In the release-prep PR, also set the version back to the patch `X.Y.Z+1`
+   (`EZKEY_PRODUCT_REVISION`, parent POM `<revision>`, `./scripts/sync-version.sh`). Android
+   `versionCode` does not move back.
+3. Follow steps 2 to 5, then reopen the next train (step 6). Merge nothing else on `main` between
+   the release-prep merge and the tag.
+
+First used for `0.3.1`: a security fix had to ship while `0.4.0` was open, and `main` held no
+feature. One release line keeps the signing workflow unchanged.
+
 ## Rules
 
 - **Who may release.** Repository ruleset "Protect release tags (v*)" is active on

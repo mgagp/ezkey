@@ -49,9 +49,9 @@ avoids conflating method/deploy pointers with the product line —
 | **iOS `CURRENT_PROJECT_VERSION`** | Apple build integer. Starts at **1** for the `0.2.0` line. Increases on each App Store Connect upload. Not tied to `versionCode`. |
 
 **When a number moves (public alpha).** Servers, Admin UI, and the community host stay on the git
-SHA. After tag `v0.3.0`, `main` is the next train: Maven `0.4.0-SNAPSHOT`
-([#1211](https://github.com/mgagp/ezkey/issues/1211) step 9). `versionName` and iOS
-`MARKETING_VERSION` follow that train with `-SNAPSHOT` removed, so the workspace name is `0.4.0`.
+SHA. After tag `v0.3.0`, `main` carries the patch train `0.3.1-SNAPSHOT`, until `v0.3.1` is tagged
+and the `0.4.0` train reopens ([`RELEASING.md`](../RELEASING.md) § Patch release). `versionName` and iOS
+`MARKETING_VERSION` follow that train with `-SNAPSHOT` removed, so the workspace name is `0.3.1`.
 Store builds already uploaded keep the name they shipped with (`0.2.0`, Play through versionCode
 11) until the next upload. Each Play upload still raises `versionCode`, and each Apple upload
 still raises `CURRENT_PROJECT_VERSION`, even when the name stays. Several device builds of one cut
@@ -73,24 +73,24 @@ Parent POM CI-friendly properties are the **single source of truth**:
 
 | Property | Dev default | Role |
 |----------|-------------|------|
-| `revision` | `0.4.0` (`EZKEY_PRODUCT_REVISION` in `scripts/lib/product-version.sh`) | Product SemVer core; alignment gate reads the expected train from that constant |
+| `revision` | `0.3.1` (`EZKEY_PRODUCT_REVISION` in `scripts/lib/product-version.sh`) | Product SemVer core; alignment gate reads the expected train from that constant |
 | `changelist` | `-SNAPSHOT` | Dev suffix; clear for a release cut on main |
 
-Full Maven coordinate = `${revision}${changelist}` (e.g. `0.4.0-SNAPSHOT`).
+Full Maven coordinate = `${revision}${changelist}` (e.g. `0.3.1-SNAPSHOT`).
 `flatten-maven-plugin` (`resolveCiFriendliesOnly`) resolves those placeholders in installed POMs.
 Do not embed custom properties inside `<version>` — flatten would leave them unresolved.
 
 `scripts/mvn-branch.sh` (local feature builds): off `main`/`master`, always keep `-SNAPSHOT`
-(e.g. `0.4.0-<branch>-SNAPSHOT`). Empty changelist off main is refused — never emit a
+(e.g. `0.3.1-<branch>-SNAPSHOT`). Empty changelist off main is refused — never emit a
 release-looking local coordinate.
 
 | Surface | Mapped form | Notes |
 |---------|-------------|-------|
 | Maven reactor modules | inherit `${revision}${changelist}` | No hard-coded module versions |
-| npm (Admin UI, `ezkey-javascript-sdk`, generated `ezkey-admin-client` / `ezkey-auth-client`) | Maven string as-is | e.g. `0.4.0-SNAPSHOT` |
+| npm (Admin UI, `ezkey-javascript-sdk`, generated `ezkey-admin-client` / `ezkey-auth-client`) | Maven string as-is | e.g. `0.3.1-SNAPSHOT` |
 | .NET | deferred | No SDK in tree (#1232). When a client returns (#1219): `PackageVersion` keeps the Maven string; `AssemblyVersion` / `FileVersion` are numeric `major.minor.patch.0` only |
-| Python (`ezkey-python-sdk`, `ezkey-cli`) | `-SNAPSHOT` → `.dev0` (PEP 440) | e.g. `0.4.0.dev0` |
-| Mobile `package.json` / Android `versionName` / iOS `MARKETING_VERSION` | strip trailing `-SNAPSHOT` only | e.g. `0.4.0`; keep `-alpha.N` when present |
+| Python (`ezkey-python-sdk`, `ezkey-cli`) | `-SNAPSHOT` → `.dev0` (PEP 440) | e.g. `0.3.1.dev0` |
+| Mobile `package.json` / Android `versionName` / iOS `MARKETING_VERSION` | strip trailing `-SNAPSHOT` only | e.g. `0.3.1`; keep `-alpha.N` when present |
 | Android `versionCode` | monotonic integer **> 6** | Floor `7` for the `0.2.0` train (Play already shipped vc6). Not copied onto iOS |
 | iOS `CURRENT_PROJECT_VERSION` | left as-is by sync | Apple build integer; `1` on the first `0.2.0` archive |
 | Jenkins lab `ezkey.sdk.version` + install-file pins | Maven string | Lab **plugin** HPI SemVer stays independent (ADR-0017 exception / #1211) |
