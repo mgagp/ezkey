@@ -359,3 +359,21 @@ Weekday light pass (Hygiene pass), 09:23 ET. Queue: 2 Dependabot PRs open (#1913
   - #1913 `typescript-eslint` 8.76.0 (`admin-ui-typescript`, T2 Admin UI tooling) `49dfb5bd`. Initially `dirty` after #1914/#1915; rebased via `@dependabot rebase`, CI green on `858ac26f` (`mergeable_state: clean`).
 - Held: none (Dependabot queue empty; #347 `deferred:later-train` skipped by light pass).
 - Validation: PR CI green on both (`admin-ui`, `ci-gate`, `Analyze (javascript-typescript)`, `dependency-review`, `version-alignment`). Admin UI only, no `./scripts/build.sh` closeout needed; local Playwright browser run for `lucide-react` 1.92.0 / `i18next` 27.2.13 deferred to next full/closeout pass; no mobile changes (phone smoke N/A).
+
+## 2026-12-21 (evening)
+
+Follow-up after Monday full [`2026-12-21-pass-1.md`](2026-12-21-pass-1.md) (`#1935`). Hygiene pass. Node **24**.
+
+- Merged on `main`:
+  - `#1948` `9e84fe07` — `chore(release): open the 0.4.0 train`
+  - `#1939` `70d84750` — `mobile-tooling` (`@babel/core` + `@babel/runtime` 7.29.20)
+  - `#1935` `a67c4a9e` — Monday Dependabot full note
+  - `#1943` `dce64ce2` — mobile `orval` 8.53.0 → 8.54.0 (**O0**: 0 diff in the committed generated API client). Phone smoke tracked on the `#627` pattern (non-blocking for merge; gates the next Play AAB)
+  - `#1938` `df776654` — `admin-ui-minor-patch` (7 updates including `orval` 8.53.0 → 8.54.0). Admin UI codegen diff `df776654^` (`dce64ce2`, Orval 8.53.0) vs `df776654` (Orval 8.54.0) on Node 24: **228** generated files, `diff -rq` empty, tree SHA-256 `f6319a184885b4cfcf9937a9eb4d1a46b89b62fe6f4b15a3dd1be7d2800ae985` both sides → **O0**
+- Hygiene PRs opened this follow-up (not merged here):
+  - `#1950` Lot A — Admin UI lockfile-only nested `semver` 6.3.1 → 6.3.2 (`GHSA-rfgr-cjwv-66j6`)
+  - `#1951` Lot B — mobile `lint-staged` 17.7.0 → 17.7.1
+- Docs: `ezkey-admin-ui/AGENTS.md` and `ezkey_mobile/AGENTS.md` Orval exact-pin lines synced **8.52.0 → 8.54.0** (matches merged `#1938` / `#1943`)
+- Residual: phone smoke for `#1943` on the `#627` pattern before the next Play AAB
+
+— Hygiene pass
