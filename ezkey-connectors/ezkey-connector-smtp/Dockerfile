@@ -8,7 +8,7 @@
 # Those installs go to a stage-local repository. The BuildKit cache id=maven-cache is a
 # read-only tail (maven.repo.local.tail). An empty tail is a normal local build (#1829).
 # External bases use tag@sha256 of the multi-arch index so Dependabot can bump tag and digest.
-FROM maven:3.10.0-eclipse-temurin-25@sha256:84bd96155bf37d1be2858433aee89320f487c2d21faf06406640e7dc2b82d686 AS build
+FROM maven:3.10.2-eclipse-temurin-25@sha256:25a72c8162e96dc6ed3a4e73abc5487bdf23860a57a0b5917f63ba6b8ff8eea2 AS build
 WORKDIR /build
 COPY docker/mvn-proxy.sh /usr/local/bin/mvn-proxy
 COPY .mvn .mvn
