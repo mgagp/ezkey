@@ -469,6 +469,15 @@ Non-blocking log checks: `h3-logs.sh`, `h4-logs.sh` — expect 0
   [`host-os/README.md`](../../../product-docs/global/hygiene/host-os/README.md). Do not apply a
   single “keep only the newest snapshot” reading across lineages on the same day.
 
+### Known gaps (2026-12-22 window)
+
+- **Image-only window:** with no Flyway, compose or grants change, use `--apis-only` for the export and
+  run `d3-deploy.sh` with `--services` alone, the service that carries the fix first. Each API was out
+  for about 30 s and `demo-login` was not stopped.
+- **Guard 3 evidence:** `g3-smoke-evidence.sh` counts events only. Check that the Demo Login attempt
+  itself is `ACCEPTED` (or `login_approved` in the `demo-login` log): a first test was reported as
+  passed while its only attempt had been cancelled.
+
 ### Known gaps (2026-12-21 window)
 
 - **Worktree:** a path under `C:\Users\…` fails the mobile build's path-length preflight and can make
