@@ -33,7 +33,7 @@ Marc / [#1211](https://github.com/mgagp/ezkey/issues/1211).
 | **Not a product version** | `methodology/*` | Methodology pack releases; keep as-is. |
 | **Not a product version** | `deploy/*` | Movable deploy pointers (e.g. `deploy/community`); keep as-is. |
 
-**Trace:** A release is the tag, not a commit: CI builds `X.Y.Z` from the tag with `-Dchangelist=` while `main` stays on `X.Y.Z-SNAPSHOT`, and opens a draft that the maintainer publishes — no release/bump commit pair on a PR-only `main`, and nothing public before a human check — [#1211](https://github.com/mgagp/ezkey/issues/1211) step 3.
+**Trace:** A release is the tag, not a commit: CI builds `X.Y.Z` from the tag with `-Dchangelist=` while `main` stays on `X.Y.Z-SNAPSHOT`, and opens a draft that the maintainer publishes — no release/bump commit pair on a PR-only `main`, and no release asset public before a human check (the container images are public as soon as the tag run pushes them: [`RELEASING.md`](../RELEASING.md) § Watch the release run) — [#1211](https://github.com/mgagp/ezkey/issues/1211) step 3.
 
 **Trace:** Existing `methodology/*` and `deploy/*` tags stay and are **not** product versions —
 avoids conflating method/deploy pointers with the product line —

@@ -346,6 +346,8 @@ jobs:
       # A version tag is never overwritten (RELEASING.md). scripts/release/image-state.sh answers
       # `absent` (push), `same <digest>` (built from this tag commit: a re-run reuses it) or fails
       # (other revision, or a registry error that is not "not found"). No `latest` tag.
+      # Each image gets three tries: GHCR answered `unknown blob` on three runs of v0.3.1, then
+      # accepted the same push unchanged.
       - name: Build and push the five images
         env:
           OWNER: ${{ github.repository_owner }}
@@ -357,30 +359,40 @@ jobs:
           meta="${RUNNER_TEMP}/images-meta"
           for svc in migration admin-api auth-api integration-api admin-ui; do
             ref="ghcr.io/${owner}/ezkey-${svc}"
-            state="$(bash scripts/release/image-state.sh "${ref}:${VERSION}" "$tag_sha")"
-            if [[ "$state" == same\ * ]]; then
-              echo "${ref}:${VERSION} already built from ${tag_sha}: reused"
-              echo "${state#same }" > "${meta}/${svc}.digest"
-              [[ "$svc" == "admin-ui" ]] || cp "dist/ezkey-${svc}-${VERSION}.cdx.json" "${meta}/${svc}.cdx.json"
-              echo "${ref}@${state#same }" | tee -a "$GITHUB_STEP_SUMMARY"
-              continue
-            fi
-            labels=(--label "org.opencontainers.image.source=https://github.com/${REPO}"
-                    --label "org.opencontainers.image.version=${VERSION}"
-                    --label "org.opencontainers.image.revision=${tag_sha}")
-            if [[ "$svc" == "admin-ui" ]]; then
-              docker buildx build --provenance=false --sbom=false --push "${labels[@]}" \
-                -f ezkey-admin-ui/docker/Dockerfile \
-                --build-arg BUILD_MODE=production --build-arg "VITE_GIT_SHA=${tag_sha:0:7}" \
-                -t "${ref}:${VERSION}" --metadata-file "${meta}/${svc}.meta.json" ezkey-admin-ui
-            else
-              docker buildx build --provenance=false --sbom=false --push "${labels[@]}" \
-                -f docker/Dockerfile --build-arg JAR_SOURCE=release-jars \
-                --build-arg "OCI_IMAGE_REVISION=${tag_sha}" --target "$svc" \
-                -t "${ref}:${VERSION}" --metadata-file "${meta}/${svc}.meta.json" \
-                "${RUNNER_TEMP}/image-context"
-              cp "dist/ezkey-${svc}-${VERSION}.cdx.json" "${meta}/${svc}.cdx.json"
-            fi
+            for attempt in 1 2 3; do
+              # Ask again before each try: a push that failed late may have created the tag.
+              state="$(bash scripts/release/image-state.sh "${ref}:${VERSION}" "$tag_sha")"
+              if [[ "$state" == same\ * ]]; then
+                echo "${ref}:${VERSION} already built from ${tag_sha}: reused"
+                echo "${state#same }" > "${meta}/${svc}.digest"
+                [[ "$svc" == "admin-ui" ]] || cp "dist/ezkey-${svc}-${VERSION}.cdx.json" "${meta}/${svc}.cdx.json"
+                echo "${ref}@${state#same }" | tee -a "$GITHUB_STEP_SUMMARY"
+                continue 2
+              fi
+              labels=(--label "org.opencontainers.image.source=https://github.com/${REPO}"
+                      --label "org.opencontainers.image.version=${VERSION}"
+                      --label "org.opencontainers.image.revision=${tag_sha}")
+              if [[ "$svc" == "admin-ui" ]]; then
+                build=(-f ezkey-admin-ui/docker/Dockerfile
+                       --build-arg BUILD_MODE=production --build-arg "VITE_GIT_SHA=${tag_sha:0:7}"
+                       ezkey-admin-ui)
+              else
+                build=(-f docker/Dockerfile --build-arg JAR_SOURCE=release-jars
+                       --build-arg "OCI_IMAGE_REVISION=${tag_sha}" --target "$svc"
+                       "${RUNNER_TEMP}/image-context")
+              fi
+              if docker buildx build --provenance=false --sbom=false --push "${labels[@]}" \
+                -t "${ref}:${VERSION}" --metadata-file "${meta}/${svc}.meta.json" "${build[@]}"; then
+                break
+              fi
+              if [[ "$attempt" -eq 3 ]]; then
+                echo "::error::${svc}: build and push failed 3 times"
+                exit 1
+              fi
+              echo "::warning::${svc}: build and push failed (try ${attempt} of 3), trying again"
+              sleep $((attempt * 15))
+            done
+            [[ "$svc" == "admin-ui" ]] || cp "dist/ezkey-${svc}-${VERSION}.cdx.json" "${meta}/${svc}.cdx.json"
             digest="$(jq -r '."containerimage.digest"' "${meta}/${svc}.meta.json")"
             [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no digest for ${svc}"; exit 1; }
             echo "$digest" > "${meta}/${svc}.digest"

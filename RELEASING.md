@@ -5,8 +5,9 @@ grammar, mobile numbers): [`docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md`](docs/VE
 Release notes: [`CHANGELOG.md`](CHANGELOG.md). Issue: [#1211](https://github.com/mgagp/ezkey/issues/1211).
 
 A release is a tag, not a commit: the tree stays on `X.Y.Z-SNAPSHOT`, and CI builds the release
-coordinate `X.Y.Z` from the tag (`-Dchangelist=`). Nothing is published until the maintainer
-publishes the draft.
+coordinate `X.Y.Z` from the tag (`-Dchangelist=`). The JARs stay in a draft until the maintainer
+publishes it. **The container images do not wait:** the five GHCR packages are public, so pushing the
+tag makes the `X.Y.Z` images available to everyone, while the release is still a draft.
 
 ## Checklist
 
@@ -15,7 +16,12 @@ publishes the draft.
    above it. The `### Security fixes` section lists every fixed vulnerability by issue or
    advisory, or says `None`; the **security review** function confirms it in the PR. Preview the
    notes with `./scripts/release/release-notes.sh X.Y.Z`. Merge on the maintainer's go.
-2. **Wait for `ci-gate`** to succeed on that merge commit on `main`.
+2. **Wait for `ci-gate`** to succeed on that merge commit on `main`. It must print `success`:
+
+   ```bash
+   gh api "repos/mgagp/ezkey/commits/<SHA>/check-runs?check_name=ci-gate" --jq '.check_runs[].conclusion'
+   ```
+
 3. **Tag** (maintainer). `<SHA>` is the release-prep merge commit. Tag that commit, not
    `origin/main`: `main` can move between the `ci-gate` check and the tag.
 
@@ -34,7 +40,7 @@ publishes the draft.
    GitHub artifact attestation (SLSA build provenance, Sigstore keyless) and opens a **draft
    pre-release** with the notes and the attestation bundle `ezkey-X.Y.Z.sigstore.json`. Once the
    draft exists, the `images` job pushes the five GHCR images (the four services from those same
-   JARs, and the Admin UI) and `images-attest` signs and verifies each digest. If it stops on
+   JARs, and the Admin UI; three tries each) and `images-attest` signs and verifies each digest. If it stops on
    `ci-gate`, re-run it once the gate is green. Do not publish the draft before every job of the run
    is green.
 5. **Check, then publish.** Download the assets and follow
@@ -55,6 +61,30 @@ publishes the draft.
 6. **Open the next train.** A PR sets the next version in `EZKEY_PRODUCT_REVISION`
    (`scripts/lib/product-version.sh`) and the parent POM `<revision>`, then runs
    `./scripts/sync-version.sh`. Android `versionCode` only ever goes up.
+
+## Watch the release run
+
+A run takes about 5 minutes. A draft on the Releases page does **not** mean the run succeeded: the
+draft comes second, the images after it.
+
+| Job | Proves | Public at once |
+|-----|--------|----------------|
+| `build` | Tag, `ci-gate` and version are right; JARs and SBOMs built | No |
+| `draft` | JARs signed, draft created | No |
+| `images` | Five images pushed | **Yes** |
+| `images-attest` (five of them) | Each image signed and verified | **Yes** |
+
+When a job is red, open it and read the first `ERROR` line:
+
+- **`ci-gate has not succeeded`:** the tag was pushed too early. Wait for the gate, then re-run the
+  failed jobs. Keep the tag.
+- **Registry or network error** (for example `unknown blob`): re-run the failed jobs. Images already
+  pushed are reused. If two re-runs in a row add no image, stop and look for the cause.
+- **Version, checksum, content or signature error:** do not re-run. Find the cause first.
+
+```bash
+gh run rerun <run-id> --repo mgagp/ezkey --failed
+```
 
 ## Patch release
 
@@ -104,7 +134,9 @@ feature. One release line keeps the signing workflow unchanged.
   never overwritten, no `latest`: an existing tag built from the same commit is reused (so a failed
   `images` job can be re-run), any other existing tag or an unreadable registry fails the job
   (`scripts/release/image-state.sh`). If a draft is redone with a new tag commit (rule above),
-  delete that version's five GHCR package versions first, by hand. Images are `linux/amd64` only. Service images are built
+  delete that version's five GHCR package versions first, by hand. Do the same when a draft is
+  abandoned, for example because a fix replaced it: its images are public even though the release
+  is not. Images are `linux/amd64` only. Service images are built
   from the attested JARs (`scripts/release/image-context.sh`, `docker/Dockerfile` with
   `JAR_SOURCE=release-jars`): no second Maven build. Signing: `actions/attest` provenance and
   SBOM attestations with `push-to-registry`, in the `images-attest` job (`id-token: write`, no build
