@@ -6,10 +6,8 @@ This index provides a lightweight list of active ideas and their current state.
 
 ## Current prioritization anchor (read first)
 
-**“What should be next?”** — the release milestone
-[`v0.2.0`](https://github.com/mgagp/ezkey/milestone/1) (every open `priority:p1` issue) and the
-P1/P2/P3 tiers in [`issue-priority.md`](issue-priority.md) (Marc, 2026-11-29). How ideas relate to
-issues (hybrid model, 2026-11-30): same file, § *Ideas, visions and issues*.
+For the next release, start with the [milestone budget and selected outcomes](milestone-capacity.md).
+The [priority tiers](issue-priority.md) guide selection and explain how ideas relate to issues.
 
 **“Where are we?”** — posture reference (canon, no longer the next-work gate since 2026-11-30):
 

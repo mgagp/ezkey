@@ -51,6 +51,9 @@ same digest and inside the word budget below.
 
 ## Procedure
 
+Alongside the public digest, update the [internal milestone capacity review](../../../product-docs/global/backlog/milestone-capacity.md#monthly-capacity-review)
+using the same Toronto window and the delivery evidence for each selected outcome.
+
 1. **Fix the window.** Determine `YYYY-MM`. The range is the calendar month in
    **America/Toronto**: from 00:00 on the 1st through 00:00 on the 1st of the next month. Pass
    absolute instants to `git` and to the GitHub API. GitHub day qualifiers such as
