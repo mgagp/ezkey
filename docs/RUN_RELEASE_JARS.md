@@ -19,6 +19,9 @@ empty database: PASS
 ([comment on #1211](https://github.com/mgagp/ezkey/issues/1211#issuecomment-7710379978)). A draft
 has no "Source code (tar.gz)" asset; use the tag archive below.
 
+Proven for `0.3.1` on 2026-12-22: draft assets and images verified, then the steps below on an empty
+PostgreSQL 19 database with Java 25. The migration completed and the three APIs reported `UP`.
+
 ## What you need
 
 - Java 25 and a PostgreSQL server you administer (the project tests with PostgreSQL 19), with
@@ -134,8 +137,13 @@ as is. Before opening a port, read [`SECURITY_POSTURE.md`](SECURITY_POSTURE.md):
 rate limits and trusted proxies are yours to configure. `RECOVERY_PRIMARY` keeps the first
 admin's enrollment secrets out of the log (step 6).
 
+`EZKEY_QR_AUTH_BASE_URL` is required since `0.3.0` (#1300): it is the Auth API address that enrollment
+invitations carry, and the Admin API refuses to start without it. `http://localhost:8080` is enough for
+this local check; a phone needs an address it can reach. The guide at tags `v0.3.0` and `v0.3.1` omits it.
+
 ```bash
 JARS="$PWD"
+export EZKEY_QR_AUTH_BASE_URL=http://localhost:8080
 for api in admin auth integration; do
   mkdir -p "run/$api" && cp -r "$SRC/ezkey-$api-api/config" "run/$api/"
 done
