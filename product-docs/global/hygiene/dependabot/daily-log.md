@@ -377,3 +377,16 @@ Follow-up after Monday full [`2026-12-21-pass-1.md`](2026-12-21-pass-1.md) (`#19
 - Residual: phone smoke for `#1943` on the `#627` pattern before the next Play AAB
 
 — Hygiene pass
+
+## 2026-12-24
+
+Weekday light pass (Hygiene pass), 09:14 ET. Queue: 2 Dependabot PRs open (#1969, #1972), both opened 2026-12-23 ~09:24 ET after that day's pass. Concurrency check: no other hygiene/Dependabot pass or cloud agent in flight on these PRs; last merge on main before this pass was #1973 (2026-12-23 20:17 ET). GitHub write: connector as mgagp.
+
+- Merged (squash, pinned to head SHA):
+  - #1972 mobile-minor-patch (@tanstack/react-query 5.108.8 → 5.108.9, react-i18next 18.0.3 → 18.0.4; T1 mobile runtime patches) → a7ea7cf5. All 30 checks green on 79b9fc57, including mobile / js-validate, mobile / android-jvm-unit-tests, mobile-ios / ios-xctest, licenses-drift, ci-gate. Auto-merge did not fire: dependabot-auto-merge.yml pins --match-head-commit to the Dependabot head, and dependabot-mobile-licenses.yml then pushed a licenses commit (79b9fc57), so the armed auto-merge no longer matched.
+  - #1969 maven-minor-patch (com.google.zxing:core and javase 3.5.4 → 3.6.0; T3 Maven runtime minor, QR generation, not crypto) → 36953a1d. All 30 checks green on f7085400 (backend, ha-smoke, demo-login, connectors, CodeQL, ci-gate). Minor, so not auto-merge eligible.
+- Held: none (#347 deferred:later-train skipped by light pass).
+- Validation: PR CI only. Closeout ladder for the T3 Maven lot (./scripts/build.sh + clean-start + functional P0) deferred to the next Monday full pass (2026-12-28). Mobile phone smoke tracked, not blocking (#627 pattern).
+- Note for the method: when the licenses workflow adds a commit, auto-merge pinned to the Dependabot head is lost; the next curated pass merges by hand (seen on #1969 and #1972).
+
+— Hygiene pass
