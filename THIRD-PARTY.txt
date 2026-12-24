@@ -181,5 +181,5 @@ Lists of 183 third-party dependencies.
      (EDL-1.0) TXW2 Runtime (org.glassfish.jaxb:txw2:4.0.9 - https://eclipse-ee4j.github.io/jaxb-ri/)
      (Apache-2.0) unbescape (org.unbescape:unbescape:1.1.8.RELEASE - https://www.unbescape.org)
      (MIT) webjars-locator-lite (org.webjars:webjars-locator-lite:1.1.5 - https://webjars.org)
-     (Apache-2.0) ZXing Core (com.google.zxing:core:3.5.4 - https://github.com/zxing/zxing/core)
-     (Apache-2.0) ZXing Java SE extensions (com.google.zxing:javase:3.5.4 - https://github.com/zxing/zxing/javase)
+     (Apache-2.0) ZXing Core (com.google.zxing:core:3.6.0 - https://github.com/zxing/zxing/core)
+     (Apache-2.0) ZXing Java SE extensions (com.google.zxing:javase:3.6.0 - https://github.com/zxing/zxing/javase)

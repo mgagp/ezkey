@@ -83,7 +83,7 @@
 		<!-- maven-pmd-plugin version (narrow ruleset under config/java-doctor/; not a build gate) -->
 		<pmd.version>3.28.0</pmd.version>
 		<jacoco.version>0.8.16</jacoco.version>
-		<zxing.version>3.5.4</zxing.version>
+		<zxing.version>3.6.0</zxing.version>
 		<spotless.version>3.12.0</spotless.version>
 		<!-- Nested Spotless pin; Dependabot typically misses the plugin XML. Pulse in dependabot-curated. -->
 		<!-- 2.0.0 (2026-10-30): new layout engine; cleanup pass on by default (Spotless 3.10.4 supports <cleanup>). -->
