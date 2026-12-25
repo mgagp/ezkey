@@ -14,8 +14,8 @@ here.
 
 | Lane | What | Who merges |
 |---|---|---|
-| **Fast** | Every **patch** (third digit), React Native, camera, Gradle and container images included. **Minor** of development tooling (npm, pip), of a Maven library outside the backend frameworks, and of Orval on mobile (CI regenerates the committed client, so green means no change) | GitHub, as soon as `ci-gate` is green. No go to ask, no lot, no log entry |
-| **Held** | **Minor** of a library shipped in a UI or a client (visible or functional effect); of Spring, Hibernate, Flyway or PostgreSQL (posture); of a code generator outside mobile; of GitHub Actions, container images and Android Gradle (no job proves them). Every **major**. Digest-only image refreshes (Dependabot reports no version) | Marc, on a one-line recommendation from the curated pass |
+| **Fast** | Every **patch** (third digit), React Native, camera, Gradle and container images included. **Minor** of development tooling (npm, pip) outside the React Native core group, of a Maven library outside the backend frameworks and springdoc, and of Orval on mobile (CI regenerates the committed client, so green means no change) | GitHub, as soon as `ci-gate` is green. No go to ask, no lot, no log entry |
+| **Held** | **Minor** of a library shipped in a UI or a client (visible or functional effect); of Spring, Hibernate, Flyway or PostgreSQL (posture); of a code generator outside mobile, springdoc included (CI compares only the Admin API spec with the code); of React Native and its tooling; of GitHub Actions, container images and Android Gradle (no job proves them). Every **major**. Digest-only image refreshes (Dependabot reports no version) | Marc, on a one-line recommendation from the curated pass |
 | **Held, any digit** | Cryptography and authentication libraries (security review); labels `hitl*`, `deferred:*`; `/bruno` (no CI job covers it) | Marc |
 
 - **Red CI is a real signal, not a request for approval.** The curated pass fixes the cause or
@@ -28,10 +28,13 @@ here.
   and tooling never share a group with a held minor.
 - **License files do not block a patch.** CI accepts version-only drift of `THIRD-PARTY.txt` and
   `thirdPartyLicenses.json` and still fails when a component, a license or a license text changes.
-  Release preparation refreshes both ([`RELEASING.md`](../../../../RELEASING.md)); the mobile release
-  scripts refuse a stale snapshot. Reason: the bot commit that refreshed them left the PR's CI runs
+  Release preparation refreshes both ([`RELEASING.md`](../../../../RELEASING.md)); the release workflow
+  and the mobile release scripts refuse a stale one. Reason: the bot commit that refreshed them left the PR's CI runs
   in `action_required` until Marc approved them, and made mobile PRs of the same day conflict.
-- **CodeQL is not waited for:** only `ci-gate` is required on `main`. The scan on `main` still reports.
+- **CodeQL is not waited for:** only `ci-gate` is required on `main`. The scan of the PR still reports.
+- **A fast-lane merge starts no workflow on `main`** (GitHub ignores events caused by its own token).
+  The nightly CI, the weekly CodeQL run and the daily Maven dependency submission cover `main`; two
+  updates that only break together therefore show up the next morning, not at once.
 
 Why it changed: of the last 137 merged Dependabot PRs (2026-11-20 to 2026-12-25), Marc merged 89 by
 hand, mostly tooling minors, or patches held by a minor in the same group.
@@ -71,7 +74,7 @@ The Gradle wrapper (ignored by Dependabot in the `/ezkey_mobile/android` entry, 
 **Maven dependency graph:** Dependabot PR updates are separate from GitHub’s Insights dependency
 graph. Ezkey submits the full transitive Maven graph via
 [`.github/workflows/maven-dependency-submission.yml`](../../../../.github/workflows/maven-dependency-submission.yml)
-(JDK 25 + `checkstyle-config` install; `main` / `workflow_dispatch` only — not `ci-gate`).
+(JDK 25 + `checkstyle-config` install; `main`, daily and `workflow_dispatch` — not `ci-gate`).
 **Automatic dependency submission** is one repo-wide toggle (Settings → Advanced Security →
 Dependency graph → Automatic dependency submission); set to **Disabled** (2026-10-08) so the
 dedicated workflow feeds the graph. Details:

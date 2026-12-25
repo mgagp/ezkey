@@ -58,6 +58,11 @@ fi
 if deps_match 'orval' && [[ "$DIRECTORY" != "/ezkey_mobile" ]]; then
   decide false "minor of a code generator: read the generated diff"
 fi
+# React Native tooling moves with the runtime, even when Dependabot proposes it alone.
+if [[ "$DIRECTORY" == "/ezkey_mobile" ]] &&
+  deps_match '(^|[ ,])(react|react-native|react-test-renderer|@types/react(-test-renderer)?|@react-native(-community)?/[^ ,]+)([ ,]|$)'; then
+  decide false "minor of the React Native core group: moves as a whole"
+fi
 case "$ECOSYSTEM" in
   npm_and_yarn | pip)
     [[ "$DEP_TYPE" == "direct:development" ]] && decide true "minor, development tooling"
@@ -66,6 +71,10 @@ case "$ECOSYSTEM" in
   maven)
     if deps_match 'org\.springframework|hibernate|flyway|postgresql'; then
       decide false "minor of a backend framework: posture review"
+    fi
+    # CI compares only the Admin API spec with the code, not the Auth and Integration ones.
+    if deps_match 'springdoc'; then
+      decide false "minor of the OpenAPI generator library: refresh the specs"
     fi
     decide true "minor, backend library covered by the backend and ha-smoke jobs"
     ;;

@@ -18,16 +18,18 @@ base >THIRD-PARTY.txt
 git add THIRD-PARTY.txt
 git -c user.name=t -c user.email=t@example.org commit -qm base
 
-# check <pass|fail> <name> <sed expression>
+# check <pass|fail> <name> <sed expression> [script option]
 check() {
   base | sed -E "$3" >THIRD-PARTY.txt
   local got=pass
-  bash "$SCRIPT" >/dev/null 2>&1 || got=fail
+  bash "$SCRIPT" ${4:+"$4"} >/dev/null 2>&1 || got=fail
   [[ "$got" == "$1" ]] || { echo "FAIL: $2 (expected $1, got $got)" >&2; exit 1; }
   echo "ok: $2"
 }
 check pass "unchanged" ''
 check pass "version only" 's/1\.22\.1/1.22.2/'
+check pass "strict, unchanged" '' --strict
+check fail "strict, version only" 's/1\.22\.1/1.22.2/' --strict
 check fail "license changed" 's/Apache-2\.0/GPL-3.0/'
 check fail "component replaced" 's/:commons-codec:/:commons-other:/'
 check fail "component removed" '/Angus/d'

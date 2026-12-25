@@ -18,7 +18,7 @@ tag makes the `X.Y.Z` images available to everyone, while the release is still a
    notes with `./scripts/release/release-notes.sh X.Y.Z`. Refresh the license list shipped in the
    JARs, because dependency PRs may leave versions behind:
    `mvn -B -Pno-checkstyle -DskipTests install && mvn -B -Plicenses -DskipTests generate-resources`,
-   then commit `THIRD-PARTY.txt` if it changed. Merge on the maintainer's go.
+   then commit `THIRD-PARTY.txt` if it changed (the release workflow refuses a stale one). Merge on the maintainer's go.
 2. **Wait for `ci-gate`** to succeed on that merge commit on `main`. It must print `success`:
 
    ```bash
@@ -73,6 +73,7 @@ draft comes second, the images after it.
 | Job | Proves | Public at once |
 |-----|--------|----------------|
 | `build` | Tag, `ci-gate` and version are right; JARs and SBOMs built | No |
+| `licenses` | `THIRD-PARTY.txt` lists the exact versions in the JARs | No |
 | `draft` | JARs signed, draft created | No |
 | `images` | Five images pushed | **Yes** |
 | `images-attest` (five of them) | Each image signed and verified | **Yes** |
@@ -81,6 +82,8 @@ When a job is red, open it and read the first `ERROR` line:
 
 - **`ci-gate has not succeeded`:** the tag was pushed too early. Wait for the gate, then re-run the
   failed jobs. Keep the tag.
+- **`THIRD-PARTY.txt drifted`:** step 1 was missed. Refresh the file in a PR, then redo the tag
+  (§ Rules, unpublished draft).
 - **Registry or network error** (for example `unknown blob`): re-run the failed jobs. Images already
   pushed are reused. If two re-runs in a row add no image, stop and look for the cause.
 - **Version, checksum, content or signature error:** do not re-run. Find the cause first.

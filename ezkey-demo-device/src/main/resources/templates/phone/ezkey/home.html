@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title th:text="${pageTitle}">Ezkey App</title>
-  <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.8/css/bootstrap.min.css}">
+  <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
   <style>
     body { min-height: 100vh; display: grid; place-items: center; background:#f2f2f2; padding:1.5rem; gap: 1rem; }
     .lab-banner {
@@ -157,7 +157,7 @@
        aria-label="Exit to phone home"
        data-testid="demo-device-exit-to-phone"></a>
   </div>
-  <script th:src="@{/webjars/bootstrap/5.3.8/js/bootstrap.bundle.min.js}"></script>
+  <script th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
   <script>
     document.addEventListener('DOMContentLoaded', function () {
       document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {

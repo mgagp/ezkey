@@ -716,14 +716,14 @@ exception that **does** start a Docker stack on PRs that touch backend/docker pa
 [`.github/workflows/maven-dependency-submission.yml`](../.github/workflows/maven-dependency-submission.yml)
 submits the full (transitive) Maven graph to GitHub Insights. It triggers only on push to `main`
 that touches `pom.xml` / `**/pom.xml` / `.mvn/**` / `checkstyle-config/**` / the workflow file
-itself, or via `workflow_dispatch`. It uses **JDK 25** and installs the unpublished
+itself, daily (a Dependabot fast-lane merge triggers no push workflow), or via `workflow_dispatch`. It uses **JDK 25** and installs the unpublished
 `checkstyle-config` reactor module first — the same bootstrap as the `backend` job — so
 resolution succeeds. It is **not** part of `ci-gate`.
 
 **Release (not a PR check):** workflow
 [`.github/workflows/release.yml`](../.github/workflows/release.yml) runs on a pushed `v*` tag. It
 refuses a lightweight tag, a tag off `main`, a tag that differs from the POM `<revision>`, a commit
-without a green `ci-gate`, and a CHANGELOG section without Security fixes. Then it builds the four
+without a green `ci-gate`, a CHANGELOG section without Security fixes, and a `THIRD-PARTY.txt` with stale versions. Then it builds the four
 backend JARs and their CycloneDX SBOMs from the tag, writes `SHA256SUMS`, attests every file (SLSA
 build provenance, #1220) and opens a draft pre-release. The build restores the runner Maven
 repository and does not save it (#1829); a miss still builds. Manual `cache_proof` builds those

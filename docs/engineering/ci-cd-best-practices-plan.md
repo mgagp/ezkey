@@ -57,13 +57,14 @@ five language analyses uploaded on `main` at that commit.
 Workflow [`.github/workflows/maven-dependency-submission.yml`](../../.github/workflows/maven-dependency-submission.yml):
 
 - **Triggers:** `push` to `main` when paths match `pom.xml`, `**/pom.xml`, `checkstyle-config/**`,
-  `.mvn/**`, or the workflow file itself; plus `workflow_dispatch`.
+  `.mvn/**`, or the workflow file itself; plus a daily schedule (a Dependabot fast-lane merge
+  triggers no push workflow) and `workflow_dispatch`.
 - **Permissions:** workflow top-level `permissions: {}`; job `submit-maven` sets
   `contents: write` for graph upload. Checkouts use `persist-credentials: false`.
 - **Bootstrap:** JDK **25** + install unpublished `checkstyle-config` (same as backend CI).
 - **Implication for “main green”:** a docs-only push to `main` does **not** re-run this
-  workflow. Graph freshness is judged on the last POM/`checkstyle-config`/`.mvn` change (or a
-  manual dispatch), not on every green `ci-gate` on `main`.
+  workflow. Graph freshness is judged on the last POM/`checkstyle-config`/`.mvn` change (or the
+  daily run or a manual dispatch), not on every green `ci-gate` on `main`.
 
 #### 1.1.2 Dependabot version updates (`.github/dependabot.yml`)
 
