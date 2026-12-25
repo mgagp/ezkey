@@ -6924,7 +6924,7 @@ __metadata:
     react-native-vision-camera: "npm:5.2.5"
     react-native-vision-camera-barcode-scanner: "npm:5.2.5"
     react-native-vision-camera-worklets: "npm:5.2.5"
-    react-native-worklets: "npm:0.14.2"
+    react-native-worklets: "npm:0.15.0"
     react-test-renderer: "npm:19.3.1"
     typescript: "npm:6.0.3"
     zustand: "npm:5.1.0"
@@ -10546,9 +10546,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-worklets@npm:0.14.2":
-  version: 0.14.2
-  resolution: "react-native-worklets@npm:0.14.2"
+"react-native-worklets@npm:0.15.0":
+  version: 0.15.0
+  resolution: "react-native-worklets@npm:0.15.0"
   dependencies:
     "@babel/generator": "npm:^7.27.1"
     "@babel/plugin-transform-arrow-functions": "npm:^7.27.1"
@@ -10570,9 +10570,14 @@ __metadata:
   peerDependencies:
     "@babel/core": "*"
     "@react-native/metro-config": "*"
+    metro: ">=0.87.4"
+    metro-runtime: "*"
     react: "*"
     react-native: 0.87 - 0.89
-  checksum: 10c0/46fbeba9b0fad44a6b2a371fa2472b32e097ff952d18f5eadf223e002a94ee9f630e58674076153286ff835a6a6f2c089efd59bc2ef8cda17bf9790b71f117d8
+  peerDependenciesMeta:
+    metro-runtime:
+      optional: true
+  checksum: 10c0/efd87d5339de2edb6b20fc5bb878907465016e91ad6223fbeac1ed9e6b003fb1f8a354af0756d7930d2a21baa0cdb7cfd027c2c2074d5d6dc8a63b2cb6b3ef3c
   languageName: node
   linkType: hard
 
