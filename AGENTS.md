@@ -26,7 +26,8 @@ cited here as §N). This page only indexes them. **Open the named section before
 | Change entity states or irreversible actions | §11 |
 | Call a third-party service | §16 |
 
-When two choices are defensible, name in the PR the principle that settled it. A change that bends
+When two choices are defensible, name in the PR the principle that settled it; if principles conflict,
+[this order](product-docs/global/design-principles.md#when-two-principles-conflict) decides. A change that bends
 a principle or the intent stops there: it is Marc's decision (ADR).
 
 What most often goes wrong without them:

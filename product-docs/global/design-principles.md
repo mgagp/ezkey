@@ -226,10 +226,25 @@ When designing or reviewing a change:
 
 - Restate the change intent in one line.
 - Identify which principles apply.
-- If any principle is in tension with the change, document it as an ADR and explain the trade-off explicitly.
+- If two principles conflict, apply the order below. If the change bends a principle, document it as an
+  ADR and explain the trade-off explicitly.
 - Keep the change proportional to the intent — do not over-engineer, do not under-specify.
 - When a side effect or control can fail, name **fail-open** vs **fail-closed** (principle **#17**)
   if availability and integrity/honesty pull in different directions.
+
+### When two principles conflict
+
+The higher line wins (Marc, 2026-12-25):
+
+1. **Honesty and security:** no claim beyond what can be verified, no weakened guarantee (#4, #12, #17).
+2. **Data and devices we do not control:** what must stay readable, and apps already installed (#2).
+3. **Clarity for the person** who signs in, operates or integrates (#5, #10, #18).
+4. **Simplicity:** the smaller solution (#1, #2, #15).
+5. **Reach and scale:** more clients, more volume (#14).
+
+The order settles a real conflict; it does not justify more than the need. A stronger security option
+that protects nothing Ezkey claims still loses to simplicity. Name the line that settled it in the pull
+request. An ADR is still required when the change bends a principle rather than ranking two.
 
 ## Related Documents
 
