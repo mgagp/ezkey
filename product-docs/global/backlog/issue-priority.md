@@ -19,9 +19,9 @@ issue; they do not wait to be asked again.
 - **The label is the source of truth.** Agents read and write labels through the REST API;
   GitHub Project fields need GraphQL, which some agent sessions cannot use. No separate
   "Priority" field in the Project.
-- **Milestone:** every open P1 issue belongs to the release milestone `v0.2.0` (the first
-  product version, see [`VERSIONING_AND_DEPLOY_TRACEABILITY.md`](../../../docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md)).
-  The milestone progress bar is the "how far from release" signal.
+- **Release scope.** The first release grouped open P1 issues in `v0.2.0`. For subsequent
+  releases, Marc selects issues against the [milestone budget](milestone-capacity.md).
+  GitHub milestone membership records the current selection.
 - **Project board:** the board view is filtered on `label:priority:p1`; its Status column
   (Backlog, Todo, In progress, Done) is Marc's working order. Agents do not depend on it.
 - **Parallel work:** see *Hosts and waves* below.
