@@ -271,7 +271,10 @@ Ezkey is succeeding when:
 - integrations can be completed through well-documented APIs,
 - enrollment and authentication remain cryptographically coherent end to end,
 - the product remains self-hostable and operationally legible,
-- the documentation reflects the same simplicity and pragmatism that the product claims to value.
+- the documentation reflects the same simplicity and pragmatism that the product claims to value,
+- agents working from the written intent and principles reach the decisions the maintainer would, so
+  that their autonomy grows without the project drifting
+  ([principle 20](design-principles.md#20-autonomy-follows-alignment); Marc, 2026-12-25).
 
 ## Related Documents
 

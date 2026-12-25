@@ -17,6 +17,10 @@ on:
       - 'checkstyle-config/**'
       - '.mvn/**'
       - '.github/workflows/maven-dependency-submission.yml'
+  # A merge armed by the Dependabot fast lane (GITHUB_TOKEN) starts no push workflow: without this
+  # daily run the graph, and the alerts computed from it, would keep the old versions.
+  schedule:
+    - cron: '41 6 * * *'
   workflow_dispatch:
 
 permissions: {}

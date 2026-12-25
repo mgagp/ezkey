@@ -16,6 +16,10 @@ echo "Using JAVA_HOME=${JAVA_HOME}"
 # shellcheck source=assert-release-production-clean-env.sh
 source "${MOBILE_ROOT}/scripts/assert-release-production-clean-env.sh"
 
+# Pull requests may carry version-only drift; a shipped app may not.
+cd "${MOBILE_ROOT}"
+node scripts/check-third-party-licenses-freshness.mjs
+
 cd "${MOBILE_ROOT}/android"
 ./gradlew bundleRelease --no-daemon
 

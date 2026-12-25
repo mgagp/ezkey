@@ -9,7 +9,9 @@
  * On failure, prints a concise package-level diff (added / removed / changed
  * name·version·license) so CI merge-base drift is self-explanatory.
  *
- * Usage: node scripts/check-third-party-licenses-freshness.mjs
+ * Usage: node scripts/check-third-party-licenses-freshness.mjs [--allow-version-drift]
+ *   --allow-version-drift  pass when only package versions or links moved (pull requests).
+ *                          Release scripts run without it, so a shipped app lists exact versions.
  *
  * When this fails (including on Dependabot PRs): from ezkey_mobile/ run
  *   yarn install --immutable
@@ -35,6 +37,18 @@ function stripGeneratedAt(doc) {
   }
   const {generatedAt: _generatedAt, ...rest} = doc;
   return rest;
+}
+
+/**
+ * Reduce the snapshot to what attribution depends on: which components ship on which platform,
+ * under which license and license text. Versions, version-bearing ids and links are dropped.
+ */
+function stripVersions(doc) {
+  const packages = (doc?.packages ?? []).map(pkg => {
+    const {id: _id, version: _version, website: _website, ...rest} = pkg;
+    return JSON.stringify(rest);
+  });
+  return {...doc, packages: [...new Set(packages)].sort()};
 }
 
 function stableStringify(value) {
@@ -167,6 +181,16 @@ function main() {
     console.log(
       `License snapshot is fresh (${packageCount} packages; generatedAt ignored for comparison).`,
     );
+    return;
+  }
+
+  if (
+    process.argv.includes('--allow-version-drift') &&
+    stableStringify(stripVersions(stripGeneratedAt(committed))) ===
+      stableStringify(stripVersions(stripGeneratedAt(regenerated)))
+  ) {
+    console.log('License snapshot: only versions or links moved. Accepted here; release scripts');
+    console.log('require a fresh snapshot (yarn license:app-data).');
     return;
   }
 

@@ -22,11 +22,11 @@ License validation should be integrated into the CI/CD pipeline to ensure:
 # Generate license file (licenses profile only)
 mvn -B -ntp -Plicenses -DskipTests generate-resources
 
-# Check if file changed
-git diff --exit-code THIRD-PARTY.txt
+# Fail when a component or a license changed (version-only drift passes)
+./scripts/check-third-party-drift.sh
 ```
 
-Dependabot Maven PRs: `.github/workflows/dependabot-maven-licenses.yml` regenerates and commits `THIRD-PARTY.txt` (read-only Maven job + separate write job). After that bot push, Dependabot will not auto-rebase — use `@dependabot recreate` if a rebase is needed.
+Dependabot Maven PRs: `.github/workflows/dependabot-maven-licenses.yml` regenerates and commits `THIRD-PARTY.txt` when a component or a license changed (read-only Maven job + separate write job). After that bot push, Dependabot will not auto-rebase — use `@dependabot recreate` if a rebase is needed.
 
 **npm (React Native)**:
 ```bash

@@ -7,8 +7,8 @@
 #
 # Runs:
 #   1. yarn license:check  (allowlist of direct runtime dependency licenses)
-#   2. node scripts/check-third-party-licenses-freshness.mjs
-#      (regenerate snapshot; fail if committed JSON differs ignoring generatedAt)
+#   2. node scripts/check-third-party-licenses-freshness.mjs --allow-version-drift
+#      (regenerate snapshot; fail if a component, a license or a license text changed)
 #
 # Works on Linux CI and Windows Git Bash. Requires yarn install already done.
 #
@@ -36,8 +36,8 @@ echo "==> License allowlist (yarn license:check)"
 yarn license:check
 
 echo ""
-echo "==> License snapshot freshness (ignore generatedAt)"
-node scripts/check-third-party-licenses-freshness.mjs
+echo "==> License snapshot freshness (components and licenses)"
+node scripts/check-third-party-licenses-freshness.mjs --allow-version-drift
 
 echo ""
 echo "License CI checks passed."

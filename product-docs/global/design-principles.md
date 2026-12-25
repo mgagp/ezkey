@@ -72,7 +72,7 @@ Administrators follow the same rule (#1313). One source per piece of information
 
 ### 11. Lifecycle without surprise
 
-Lifecycle rules prefer reversible actions first. Irreversible actions (revoke, retire, delete) require a reason and strong guards. No persistent downstream cascade; reactivation restores healthy state cleanly. See [ADR-0004](architecture-decisions.md#adr-0004-lifecycle-without-persistent-cascade) and [`lifecycle-model.md`](lifecycle-model.md).
+Lifecycle rules prefer reversible actions first. Irreversible actions (revoke, retire, delete) require a reason and strong guards. No persistent downstream cascade; reactivation restores healthy state cleanly. See [ADR-0004](architecture-decisions.md#adr-0004--lifecycle-without-persistent-downstream-cascade) and [`lifecycle-model.md`](lifecycle-model.md).
 
 ### 12. Security is not a feature, it is a posture
 
@@ -201,16 +201,72 @@ the same result, the same way to turn it off.
 Origin: the 2026-12-21 Demo Device walk
 ([retrospective](backlog/TB-2026-12-17-qr-sign-in-fluid-path.md#retrospective-2026-12-21-the-demo-device-walk-pr-1934)).
 
+### 20. Autonomy follows alignment
+
+Ezkey is built solo and AI-first, and agents carry more of the work as they improve. Watching every
+step is not what keeps that safe; a written compass shared by Marc and the agents is.
+
+- **The agent decides alone** when the intent, a principle or an agreed frame settles the question, and
+  names in the pull request what settled it.
+- **It returns to Marc** when a change would bend the intent or a principle, revise the functional
+  behaviour or the security posture beyond the frame, or strengthen a public claim.
+- **The repository is the memory.** Decisions, discussions and reasons live in the documents, the
+  issues and the Git history. When Marc settles a point the text left open or got wrong, the owning
+  text is corrected in the same change, so the next agent finds the answer.
+- **Autonomy widens through proof, not trust:** add the test that would catch the mistake, then drop
+  the approval step ([merge lanes](hygiene/dependabot/README.md#merge-lanes) are the first instance).
+
+The working rules are in [Autonomy within a frame](../methodology/README.md#autonomy-within-a-frame).
+This principle pairs with **#9** (one canonical place), **#13** (transparency) and **#15** (simple cases
+stay simple). (Marc, 2026-12-25.)
+
+### 21. Interface craft is the agent's job
+
+Marc is a back-end developer, and so are the reflexes the agents pick up from this repository. Marc says
+what a person must be able to do and understand; the agent brings the interface knowledge without being
+asked for it.
+
+- **Follow the platform's published practice by default:** WCAG and ARIA patterns on the web, Material
+  Design on Android, the Human Interface Guidelines on iPhone. A departure is named in the pull request,
+  like any trade-off.
+- **A screen is judged by looking at it,** not by its passing tests. In about 3 seconds a person sees
+  where to act and what that action authorizes.
+- **Craft serves clarity.** It does not add decoration, options or screens (#1, #10), and it never hides
+  a security fact to look cleaner (#12).
+
+Origin: QR sign-in (#1906). The flow was right from the database to the end-to-end tests, but the sign-in
+button was a box holding a title, a warning and advice: a clickable paragraph. The button and its
+explanation were separated afterwards, on the device walk (#1910). Marc's account:
+[My agent is a little too much like me](https://ezkey.org/my-agent-is-a-little-too-much-like-me.html).
+
+The working checklist is [`.claude/rules/ui.md`](../../.claude/rules/ui.md). This principle pairs with
+**#5**, **#10**, **#18** and **#20**. (Marc, 2026-12-25.)
+
 ## How Principles Apply
 
 When designing or reviewing a change:
 
 - Restate the change intent in one line.
 - Identify which principles apply.
-- If any principle is in tension with the change, document it as an ADR and explain the trade-off explicitly.
+- If two principles conflict, apply the order below. If the change bends a principle, document it as an
+  ADR and explain the trade-off explicitly.
 - Keep the change proportional to the intent — do not over-engineer, do not under-specify.
 - When a side effect or control can fail, name **fail-open** vs **fail-closed** (principle **#17**)
   if availability and integrity/honesty pull in different directions.
+
+### When two principles conflict
+
+The higher line wins (Marc, 2026-12-25):
+
+1. **Honesty and security:** no claim beyond what can be verified, no weakened guarantee (#4, #12, #17).
+2. **Data and devices we do not control:** what must stay readable, and apps already installed (#2).
+3. **Clarity for the person** who signs in, operates or integrates (#5, #10, #18, #21).
+4. **Simplicity:** the smaller solution (#1, #2, #15).
+5. **Reach and scale:** more clients, more volume (#14).
+
+The order settles a real conflict; it does not justify more than the need. A stronger security option
+that protects nothing Ezkey claims still loses to simplicity. Name the line that settled it in the pull
+request. An ADR is still required when the change bends a principle rather than ranking two.
 
 ## Related Documents
 

@@ -1,7 +1,6 @@
-# Auto-merge Dependabot semver-PATCH PRs once required checks are green.
-# Decision: Marc 2026-10-30 (hygiene inflow reduction). Exclusions: crypto libs
-# (security review), Docker / docker-compose images, Gradle / Android Gradle,
-# RN-core / vision-camera groups, and any PR labelled deferred:* or hitl*.
+# Fast lane: auto-merge Dependabot PRs once required checks are green, with no further approval.
+# What is eligible is decided by scripts/dependabot-merge-lane.sh (tested in ci-gate); the policy is
+# product-docs/global/hygiene/dependabot/README.md § Merge lanes (Marc 2026-10-30, widened 2026-12-25).
 #
 # Safety: `gh pr merge --auto` only waits if `main` REQUIRES status checks. If no
 # required check is configured, GitHub would merge immediately, so this workflow
@@ -20,6 +19,12 @@ on:
 permissions:
   contents: read
 
+# One decision at a time per PR, the latest event wins: an older run must not arm a merge after the
+# run that saw a `hitl` label.
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   auto-merge:
     if: >-
@@ -35,32 +40,43 @@ jobs:
         id: meta
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
-      - name: Decide eligibility
+      # The policy comes from main as it is now, never from the PR branch (this job can write) nor from
+      # the PR's base commit (it can predate a tightened policy).
+      - name: Checkout the policy from main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          persist-credentials: false
+          sparse-checkout: scripts/dependabot-merge-lane.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Decide the merge lane
         id: gate
         env:
           UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+          DEP_TYPE: ${{ steps.meta.outputs.dependency-type }}
           ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
+          DIRECTORY: ${{ steps.meta.outputs.directory }}
           DEPS: ${{ steps.meta.outputs.dependency-names }}
-          GROUP: ${{ steps.meta.outputs.dependency-group }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
-          reason=""
-          [ "$UPDATE_TYPE" = "version-update:semver-patch" ] || reason="update-type=$UPDATE_TYPE"
-          case "$ECOSYSTEM" in docker|docker_compose|docker-compose|gradle) reason="ecosystem=$ECOSYSTEM";; esac
-          case "$GROUP" in mobile-rn-core|mobile-vision-camera|android-gradle-*|docker-*|compose-*) reason="group=$GROUP";; esac
-          if echo "$LABELS" | grep -Eiq '(^|,)(deferred:|hitl)'; then reason="labels=$LABELS"; fi
-          # Crypto libraries: never auto-merged (security review).
-          # Keep list in sync with skill + hygiene README wording (exact tokens).
-          if echo "$DEPS" | grep -Eiq 'tink|bouncycastle|bcprov|bcpkix|bcutil|conscrypt|crypto|sha256|sha2|sodium|@noble/|jose|jsonwebtoken|jwt|keychain|biometric'; then
-            reason="crypto deps=$DEPS"
-          fi
-          if [ -n "$reason" ]; then
-            echo "Not eligible: $reason"
-            echo "eligible=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "Eligible: $DEPS ($UPDATE_TYPE, $ECOSYSTEM)"
-            echo "eligible=true" >> "$GITHUB_OUTPUT"
-          fi
+          set -euo pipefail
+          bash scripts/dependabot-merge-lane.sh | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
+      # A label added later (hitl, deferred:*) or a push that brings in a minor must also stop a
+      # merge this workflow armed. One armed by Marc is his decision and stays.
+      - name: Disarm the fast lane when the PR is held
+        if: steps.gate.outputs.eligible != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          set -euo pipefail
+          by=$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest.enabledBy.login // ""')
+          case "$by" in
+            app/github-actions | github-actions*) gh pr merge --disable-auto "$PR_URL" ;;
+            *) echo "Nothing armed by this workflow." ;;
+          esac
 
       - name: Require status checks on main (fail-safe)
         if: steps.gate.outputs.eligible == 'true'

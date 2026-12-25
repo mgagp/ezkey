@@ -145,7 +145,7 @@ Exact track lists vary; these lines must appear (from `play_upload_internal.py` 
 ## Versioning policy
 
 Product SemVer is **one version for the whole monorepo**
-([ADR-0017](../../product-docs/global/architecture-decisions.md#adr-0017-product-versioning-one-semver-for-the-monorepo),
+([ADR-0017](../../product-docs/global/architecture-decisions.md#adr-0017--product-versioning--one-semver-for-the-monorepo),
 [`docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md`](../../docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md),
 [#1211](https://github.com/mgagp/ezkey/issues/1211)). Do not invent a second product line for
 mobile; an own cadence later would be a **separate** decision.
@@ -370,8 +370,9 @@ yarn license:app-data
 CI runs:
 
 1. `yarn license:check` (`js-validate`) — direct dependency license allowlist.
-2. Snapshot freshness (`js-validate`) — regenerates the JSON and fails if the committed file
-   differs, **ignoring `generatedAt`** so timestamp-only drift does not fail. On failure it prints a
+2. Snapshot freshness (`js-validate`) — regenerates the JSON and fails if a component,
+   a license or a license text changed. Version-only drift passes on a pull request;
+   `bundle-release.sh` and `ios-testflight-upload.sh` refuse it, so a shipped app lists exact versions. On failure it prints a
    concise package-level diff (added / removed / version or license changes).
 3. Android export freshness (`android-jvm-unit-tests`) — re-runs the AboutLibraries export and
    fails if `licenses/android-libraries.json` changed.
@@ -387,7 +388,7 @@ then regenerate. No bot write token is required; the CI failure message spells o
 
 `yarn license:app-data` keeps the previous `generatedAt` when nothing else changed, so a no-op
 regeneration leaves the file byte-identical. The `dependabot-mobile-licenses` workflow relies on
-this to commit only real license changes (no timestamp-only commits, no extra CI approval).
+this, and commits only when a component or a license changed (no extra CI approval otherwise).
 
 Local equivalent: `yarn license:ci` (or `./scripts/check-third-party-licenses-ci.sh`).
 

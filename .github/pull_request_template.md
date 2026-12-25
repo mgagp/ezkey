@@ -20,6 +20,7 @@ Closes #
 
 ## Checklist
 
+- [ ] Trade-offs name the principle (`design-principles.md` §N) or intent section that settled them (or N/A)
 - [ ] Decisions recorded in the owning doc (or N/A)
 - [ ] Docs updated when behavior or operator workflow changed
 - [ ] Can this request exceed 100 s? (If yes: 202 + polled job, server-side cap, DB single-slot — see `product-intent.md` / #789)

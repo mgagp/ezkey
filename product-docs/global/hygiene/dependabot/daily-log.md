@@ -1,14 +1,8 @@
-# Dependabot curated — weekday daily log
+# Dependabot curated: log
 
-Append-only residual for **weekday light** `dependabot-curated` passes.
-
-**Rules** (see [`README.md`](README.md) § Cadence):
-
-- Append a `## YYYY-MM-DD` section **only when** the pass merged, held, or deferred something.
-- **Silent when the actionable queue is empty** — do not write an empty-day entry.
-- Keep each section short (lots touched, Orval O-tier if any, concurrency check, validation one-liner).
-- Monday full passes still write a dedicated `YYYY-MM-DD-pass-N.md` from [`TEMPLATE.md`](TEMPLATE.md);
-  they may summarize this file’s entries for the week.
+Append-only, newest at the bottom. A few dated lines, only for what no PR holds: a stuck Dependabot, an
+alert decision, a surprise worth remembering. Entries before 2026-12-25 use the retired tiers (T1–T4,
+O0–O3); the current policy is in [`README.md`](README.md).
 
 ---
 

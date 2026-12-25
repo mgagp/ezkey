@@ -30,7 +30,7 @@ It also includes an Admin UI for human administration, giving operators a direct
 
 ## Status
 
-Ezkey is in **public alpha**. This repository is the product source. Product SemVer is **one version for the whole monorepo** (starts at `0.2.0`) — live deploy identity remains the **git SHA**. See [`docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md`](docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md) and [ADR-0017](product-docs/global/architecture-decisions.md#adr-0017-product-versioning-one-semver-for-the-monorepo) ([#1211](https://github.com/mgagp/ezkey/issues/1211)). Pull-request and `main` feedback from GitHub Actions is described in [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) § Continuous Integration (required-check candidate: `ci-gate`).
+Ezkey is in **public alpha**. This repository is the product source. Product SemVer is **one version for the whole monorepo** (starts at `0.2.0`) — live deploy identity remains the **git SHA**. See [`docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md`](docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md) and [ADR-0017](product-docs/global/architecture-decisions.md#adr-0017--product-versioning--one-semver-for-the-monorepo) ([#1211](https://github.com/mgagp/ezkey/issues/1211)). Pull-request and `main` feedback from GitHub Actions is described in [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) § Continuous Integration (required check: `ci-gate`).
 
 Releases with JARs, SBOMs, `SHA256SUMS` and attestations are published on [GitHub Releases](https://github.com/mgagp/ezkey/releases). [v0.2.0](https://github.com/mgagp/ezkey/releases/tag/v0.2.0) (2026-12-14) is a pre-release, and the Admin UI is not included yet. **Releases** are annotated `v*` tags; each gets a GitHub Release with the four backend JARs (migration, Admin API, Auth API, Integration API) built by CI, one SBOM per JAR, `SHA256SUMS`, a build provenance attestation on every file, and notes from [`CHANGELOG.md`](CHANGELOG.md). Run them with [`docs/RUN_RELEASE_JARS.md`](docs/RUN_RELEASE_JARS.md); how a release is cut: [`RELEASING.md`](RELEASING.md). **Admin UI:** the JAR assets contain no Admin UI. From `0.3.0` a release also publishes container images on GHCR, the Admin UI included, with provenance and SBOM attestations: evaluate them with [`docs/EVALUATION_WITH_IMAGES.md`](docs/EVALUATION_WITH_IMAGES.md). No demo image is published; the evaluation device is the mobile app or the Demo Device built from a clone. To build everything from source, use the source stack below.
 
@@ -107,6 +107,7 @@ Use Git Bash on Windows. Do not start with a bare `mvn checkstyle:check` on an e
 ## Documentation
 
 - [`product-docs/global/product-intent.md`](product-docs/global/product-intent.md) — Product intent (canonical). Root [`PRD.md`](PRD.md) is a stub that points here.
+- [`product-docs/global/design-principles.md`](product-docs/global/design-principles.md) — How a trade-off is settled, for people and agents.
 - [`docs/PROJECT_POSITIONING.md`](docs/PROJECT_POSITIONING.md) - Strategic positioning and project philosophy.
 - [`docs/README.md`](docs/README.md) - Documentation index.
 - [`docs/ECOSYSTEM_REPOSITORIES.md`](docs/ECOSYSTEM_REPOSITORIES.md) - Planned integration repos (SMS, directory sync shells) beside the core monorepo.

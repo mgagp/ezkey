@@ -57,13 +57,14 @@ five language analyses uploaded on `main` at that commit.
 Workflow [`.github/workflows/maven-dependency-submission.yml`](../../.github/workflows/maven-dependency-submission.yml):
 
 - **Triggers:** `push` to `main` when paths match `pom.xml`, `**/pom.xml`, `checkstyle-config/**`,
-  `.mvn/**`, or the workflow file itself; plus `workflow_dispatch`.
+  `.mvn/**`, or the workflow file itself; plus a daily schedule (a Dependabot fast-lane merge
+  triggers no push workflow) and `workflow_dispatch`.
 - **Permissions:** workflow top-level `permissions: {}`; job `submit-maven` sets
   `contents: write` for graph upload. Checkouts use `persist-credentials: false`.
 - **Bootstrap:** JDK **25** + install unpublished `checkstyle-config` (same as backend CI).
 - **Implication for “main green”:** a docs-only push to `main` does **not** re-run this
-  workflow. Graph freshness is judged on the last POM/`checkstyle-config`/`.mvn` change (or a
-  manual dispatch), not on every green `ci-gate` on `main`.
+  workflow. Graph freshness is judged on the last POM/`checkstyle-config`/`.mvn` change (or the
+  daily run or a manual dispatch), not on every green `ci-gate` on `main`.
 
 #### 1.1.2 Dependabot version updates (`.github/dependabot.yml`)
 
@@ -89,8 +90,8 @@ Workflow [`.github/workflows/maven-dependency-submission.yml`](../../.github/wor
   (~L253–276).
 
 **Groups:** Maven SpotBugs/Checkstyle/Rewrite; Admin UI eslint/typescript/vite; mobile tooling /
-RN-core / vision-camera / navigation; site / android-gradle / docker / compose minor-patch groups
-(see file). **Orval is not grouped** (solo PRs → Orval risk grid).
+RN-core / vision-camera / navigation; then per-directory dev / patch / minor groups that follow the merge lanes
+(see file). **Orval is not grouped** (solo PRs).
 
 **Known gap — Android Gradle CVE alerts:** version updates only; native Android CVE alerts are
 **not** produced because the dependency graph does not capture these Gradle deps
@@ -138,14 +139,13 @@ aspiration in `DEVELOPMENT.md` but not wired — see G18 hygiene).
 
 **Ruleset vs bot autonomy:** Required status is **`ci-gate` only** — path-filtered jobs may skip;
 every change to `main` goes through a PR, and Dependabot and agent PRs merge when `ci-gate` is green
-and Marc (or auto-merge for allowed Dependabot patches) merges. Agents and Dependabot **cannot**
+and Marc (or the Dependabot fast lane) merges. Agents and Dependabot **cannot**
 self-approve. Admin bypass (`actor_id: 5`, PRs only) remains the solo-maintainer escape hatch on a
 PR whose checks are stuck; it no longer permits a direct push. Soft merge bar (#787) still applies
 in process even when bypass is available.
 
-**`allow_auto_merge`:** currently **false**. Options for later: enable for **T1-only** Dependabot
-lots under `dependabot-curated`, or keep an **explicit decision not to enable** (preferred until
-alerts + dependency-review land). Record the choice in the Monday campaign note when decided.
+**`allow_auto_merge`:** used only by the Dependabot fast lane
+([Merge lanes](../../product-docs/global/hygiene/dependabot/README.md#merge-lanes)).
 
 ### 1.3 Security product features (mixed verification)
 
@@ -156,7 +156,7 @@ alerts + dependency-review land). Record the choice in the Monday campaign note 
 | **Automatic dependency submission** | Docs say Disabled 2026-10-08; Actions still lists dynamic workflow type | **to confirm by Marc in Settings** (listing ≠ enabled) |
 | **Dependabot version updates** | `dependabot.yml` + open Dependabot PRs + dynamic “Dependabot Updates” workflow | **Verified on** |
 | **Dependabot alerts** | Enabled 2026-11-06 (`PUT …/vulnerability-alerts`, Marc's decision): 156 open at activation, triage per [`hygiene/dependabot`](../../product-docs/global/hygiene/dependabot/README.md) § *Alerts* | **Verified on** |
-| **Dependabot security updates** | `security_and_analysis.dependabot_security_updates: enabled`. Patch-level PRs enter `dependabot-auto-merge.yml` with its exclusions (crypto, Docker, Gradle, RN core, `deferred:*`, `hitl*`) | **On by decision** (2026-11-06, after stock triage) |
+| **Dependabot security updates** | `security_and_analysis.dependabot_security_updates: enabled`. They follow the [merge lanes](../../product-docs/global/hygiene/dependabot/README.md#merge-lanes) | **On by decision** (2026-11-06, after stock triage) |
 | **Secret scanning** | `security_and_analysis.secret_scanning: enabled` (API, 2026-11-05) | **Verified on** |
 | **Secret scanning push protection** | `security_and_analysis.secret_scanning_push_protection: enabled` (API, 2026-11-05) | **Verified on** |
 | **Code scanning — Advanced** | #805 merged; five analyses uploaded on `main` at `f26cbe55` | **G1 done** |
@@ -175,7 +175,7 @@ alerts + dependency-review land). Record the choice in the Monday campaign note 
 |----------|-------------|
 | Merge bar | Maintainer go + `ci-gate` green + **zero open CodeQL alerts** + **zero unresolved review threads** (recorded in [#787](https://github.com/mgagp/ezkey/pull/787); also PR template / `AGENTS.md`) |
 | Peer review | Soft process (“Manual Review”); **not** ruleset-enforced (solo: author cannot approve own PR) |
-| Dependabot curation | [#678](https://github.com/mgagp/ezkey/pull/678) risk model: tiers **T1–T4**; Orval **O0–O3** grid; Docker + Android Gradle under HITL until [#702](https://github.com/mgagp/ezkey/pull/702); labels `deferred:later-train` and `deferred:rn-upgrade`; weekday **autonomous light** passes for **T1–T3** and Orval **O0/O1**. Canon: [`product-docs/global/hygiene/dependabot/`](../../product-docs/global/hygiene/dependabot/) + skill `dependabot-curated` |
+| Dependabot curation | [Merge lanes](../../product-docs/global/hygiene/dependabot/README.md#merge-lanes) decide what merges by itself; skill `dependabot-curated` handles the rest (2026-12-25, replaces the T1–T4 and O0–O3 tiers of [#678](https://github.com/mgagp/ezkey/pull/678)) |
 | CodeQL triage | Hygiene lane `product-docs/global/hygiene/code-scanning/` + SLAs in `SECURITY_POSTURE` |
 | Deploy traceability | Git SHA ledger + monorepo product SemVer (ADR-0017 / [#1211](https://github.com/mgagp/ezkey/issues/1211); [`VERSIONING_AND_DEPLOY_TRACEABILITY.md`](../VERSIONING_AND_DEPLOY_TRACEABILITY.md)). GitHub Releases: pre-release [v0.2.0](https://github.com/mgagp/ezkey/releases/tag/v0.2.0) (2026-12-14) with four JARs, one SBOM per JAR, `SHA256SUMS` and attestations. The Admin UI and container images are not in that release |
 | Labels | Rich lane/type/component/priority/status set (verified via `gh label list`) |
