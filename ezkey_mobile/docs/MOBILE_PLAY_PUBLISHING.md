@@ -145,7 +145,7 @@ Exact track lists vary; these lines must appear (from `play_upload_internal.py` 
 ## Versioning policy
 
 Product SemVer is **one version for the whole monorepo**
-([ADR-0017](../../product-docs/global/architecture-decisions.md#adr-0017--product-versioning-one-semver-for-the-monorepo),
+([ADR-0017](../../product-docs/global/architecture-decisions.md#adr-0017--product-versioning--one-semver-for-the-monorepo),
 [`docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md`](../../docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md),
 [#1211](https://github.com/mgagp/ezkey/issues/1211)). Do not invent a second product line for
 mobile; an own cadence later would be a **separate** decision.

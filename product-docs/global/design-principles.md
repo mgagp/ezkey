@@ -72,7 +72,7 @@ Administrators follow the same rule (#1313). One source per piece of information
 
 ### 11. Lifecycle without surprise
 
-Lifecycle rules prefer reversible actions first. Irreversible actions (revoke, retire, delete) require a reason and strong guards. No persistent downstream cascade; reactivation restores healthy state cleanly. See [ADR-0004](architecture-decisions.md#adr-0004--lifecycle-without-persistent-cascade) and [`lifecycle-model.md`](lifecycle-model.md).
+Lifecycle rules prefer reversible actions first. Irreversible actions (revoke, retire, delete) require a reason and strong guards. No persistent downstream cascade; reactivation restores healthy state cleanly. See [ADR-0004](architecture-decisions.md#adr-0004--lifecycle-without-persistent-downstream-cascade) and [`lifecycle-model.md`](lifecycle-model.md).
 
 ### 12. Security is not a feature, it is a posture
 
