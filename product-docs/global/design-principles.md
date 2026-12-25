@@ -220,6 +220,28 @@ The working rules are in [Autonomy within a frame](../methodology/README.md#auto
 This principle pairs with **#9** (one canonical place), **#13** (transparency) and **#15** (simple cases
 stay simple). (Marc, 2026-12-25.)
 
+### 21. Interface craft is the agent's job
+
+Marc is a back-end developer, and so are the reflexes the agents pick up from this repository. Marc says
+what a person must be able to do and understand; the agent brings the interface knowledge without being
+asked for it.
+
+- **Follow the platform's published practice by default:** WCAG and ARIA patterns on the web, Material
+  Design on Android, the Human Interface Guidelines on iPhone. A departure is named in the pull request,
+  like any trade-off.
+- **A screen is judged by looking at it,** not by its passing tests. In about 3 seconds a person sees
+  where to act and what that action authorizes.
+- **Craft serves clarity.** It does not add decoration, options or screens (#1, #10), and it never hides
+  a security fact to look cleaner (#12).
+
+Origin: QR sign-in (#1906). The flow was right from the database to the end-to-end tests, but the sign-in
+button was a box holding a title, a warning and advice: a clickable paragraph. The button and its
+explanation were separated afterwards, on the device walk (#1910). Marc's account:
+[My agent is a little too much like me](https://ezkey.org/my-agent-is-a-little-too-much-like-me.html).
+
+The working checklist is [`.claude/rules/ui.md`](../../.claude/rules/ui.md). This principle pairs with
+**#5**, **#10**, **#18** and **#20**. (Marc, 2026-12-25.)
+
 ## How Principles Apply
 
 When designing or reviewing a change:
@@ -238,7 +260,7 @@ The higher line wins (Marc, 2026-12-25):
 
 1. **Honesty and security:** no claim beyond what can be verified, no weakened guarantee (#4, #12, #17).
 2. **Data and devices we do not control:** what must stay readable, and apps already installed (#2).
-3. **Clarity for the person** who signs in, operates or integrates (#5, #10, #18).
+3. **Clarity for the person** who signs in, operates or integrates (#5, #10, #18, #21).
 4. **Simplicity:** the smaller solution (#1, #2, #15).
 5. **Reach and scale:** more clients, more volume (#14).
 

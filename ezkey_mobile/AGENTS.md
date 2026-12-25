@@ -20,6 +20,8 @@ React Native companion app for Ezkey MFA. Core flows only: enroll, list enrollme
 ## Directives
 
 - Keep the app simple. Avoid feature creep, decorative UI, and extra screens.
+- **Before changing a screen, read [`../.claude/rules/ui.md`](../.claude/rules/ui.md):** Material Design on
+  Android, Human Interface Guidelines on iPhone, and look at the rendered screen before calling it done.
 - Production IA: Home list + Scan to sign in (#1892) + primary add + Settings hub (What's new, About, Language, Danger Zone,
   Licenses). Release announcements are a top-of-home card plus Settings → What's new — not a
   floating bottom-left badge. About stays static identity (version, site, support).

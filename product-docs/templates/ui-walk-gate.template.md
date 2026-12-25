@@ -35,6 +35,8 @@ Scope: **any human UI surface** (Admin UI, demo apps, tester pages, mobile copy)
 | | | |
 
 - [ ] Visual composition checked (presence of an element is not enough)
+- [ ] Interface craft checked on the rendered screen, per platform: actions look like actions, text does
+      not ([`ui.md`](https://github.com/mgagp/ezkey/blob/main/.claude/rules/ui.md))
 
 ## Realistic timing and error states (human-approval flows)
 

@@ -3,7 +3,7 @@
 @AGENTS.md
 
 Scoped rules load by themselves: [`.claude/rules/java.md`](.claude/rules/java.md) when you touch a
-Java file. Project skills are in [`.claude/skills/`](.claude/skills/).
+Java file, [`.claude/rules/ui.md`](.claude/rules/ui.md) when you touch a screen. Project skills are in [`.claude/skills/`](.claude/skills/).
 
 ## Verification functions in Claude Code
 

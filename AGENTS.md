@@ -22,7 +22,7 @@ cited here as §N). This page only indexes them. **Open the named section before
 | Scope a feature, position Ezkey, write public copy | Intent: [Nature and Ambition](product-docs/global/product-intent.md#nature-and-ambition), [Scale and positioning](product-docs/global/product-intent.md#scale-and-positioning-compass), [Non-Goals](product-docs/global/product-intent.md#non-goals-and-boundaries) |
 | Add an option, an abstraction, a dependency, a compatibility path | §1, §2, §7, §14, §15 |
 | Touch the protocol, cryptography, a trust boundary, a failure mode | Intent: [Security and Trust Model](product-docs/global/product-intent.md#security-and-trust-model); §3, §4, §12, §17, §18 |
-| Change a screen, a message, a flow, an entry mode | §10, §18, §19; [`operator-alignment-guide.md`](product-docs/global/operator-alignment-guide.md) |
+| Change a screen, a message, a flow, an entry mode | §10, §18, §19, §21; [`ui.md`](.claude/rules/ui.md) (platform UI practice); [`operator-alignment-guide.md`](product-docs/global/operator-alignment-guide.md) |
 | Change entity states or irreversible actions | §11 |
 | Call a third-party service | §16 |
 

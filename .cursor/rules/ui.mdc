@@ -1,0 +1,8 @@
+---
+description: Ezkey interface craft for web and mobile screens (canonical file is .claude/rules/ui.md)
+globs: "ezkey_mobile/app/**/*.tsx,ezkey-admin-ui/src/**/*.tsx,ezkey-demo-login/src/web/**,ezkey-demo-device/src/main/resources/templates/**"
+alwaysApply: false
+---
+
+Read and follow [`.claude/rules/ui.md`](../../.claude/rules/ui.md) before writing or editing a
+screen. It is the single source for Ezkey interface craft (shared with Claude Code).
