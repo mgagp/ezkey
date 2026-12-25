@@ -180,7 +180,7 @@ updates:
 
   # Yarn 4 workspace (packageManager: yarn@4.x). Dependabot npm ecosystem updates
   # package.json + yarn.lock. Keep RN-core / vision-camera / Orval out of tooling batches —
-  # see skill dependabot-curated § Mobile RN pulse. Do not group orval (solo PRs → Orval risk grid).
+  # see hygiene/dependabot/README.md § Known gates. Do not group orval (solo PRs, own CI proof).
   # mobile-tooling excludes eslint / jest (ungrouped) — RN deps:monitor gates.
   - package-ecosystem: "npm"
     directory: "/ezkey_mobile"

@@ -40,7 +40,7 @@ HITL shape. See root [`AGENTS.md`](../../../AGENTS.md) for keywords.
 | [`sonarqube/`](sonarqube/) | `sonarqube-local` | **Mac only.** SonarQube Community + Postgres in Docker. Stopped between campaigns. Not CI, not a standing cadence, no GitHub issue |
 | [`pam-doctor/`](pam-doctor/) | `pam-doctor-curated` | Linux PAM module (`ezkey-pam/src`) clang-format / clang-tidy / cppcheck passes, plus an on-demand ASan / UBSan / Valgrind replay (`./scripts/pam-doctor-sanitizers.sh`). macOS install track excluded |
 | [`mobile-doctor/`](mobile-doctor/) | `mobile-doctor-curated` | Ezkey Mobile static-analysis curated passes |
-| [`dependabot/`](dependabot/) | `dependabot-curated` | Near-continuous Dependabot triage (weekday light + Monday full), Orval O0–O3 grid, Java BOM / Mobile RN / Admin UI advisory pulses |
+| [`dependabot/`](dependabot/) | `dependabot-curated` | Merge lanes, known gates, deferrals and overrides; the pass handles red or held PRs and alerts |
 | [`../../../ezkey_mobile/docs/MOBILE_ANDROID_PLATFORM_SUPPORT.md`](../../../ezkey_mobile/docs/MOBILE_ANDROID_PLATFORM_SUPPORT.md) | `Platform support floor — quarterly review` | Android `minSdk` and iOS deployment target, reviewed every 3 months against the usable device pool; the inventory of what each floor pins and what a raise would delete (#1745). Handoff: [`HANDOFF-mobile-platform-support-quarterly-review.md`](../backlog/handoffs/HANDOFF-mobile-platform-support-quarterly-review.md) |
 | [`major-upgrades/`](major-upgrades/) | (quarterly in `dependabot-curated` + monthly GHA) | Platform / runtime / base-image major-upgrade register (`registry.yaml`); light path vs dedicated issue; monthly [`endoflife-check.yml`](../../../.github/workflows/endoflife-check.yml) |
 | [`report-intake/`](report-intake/) | (standing procedure) | First response within 14 days on every report channel: issue reminder workflow, GitHub private reports, `security@ezkey.org` mail contract |
@@ -67,8 +67,7 @@ Repo-is-memory decisions (one line + reason):
 - **Issue-label hygiene (templates + opened-issue workflow)** — ~96 issues arrived unlabeled because Cursor vuln-scanner and GitHub MCP/Cursor-app creates bypassed `gh issue create --label`; rule + AGENTS now require labels for every create path with post-create verify, issue forms ship default labels, and `issues: [opened]` adds `status:needs-challenge` (plus `security:vuln-scanner` for `cursor[bot]`) when type/lane/component are missing.
 - **google-java-format 2.0.0 adopted (keep cleanup default on)** — nested Spotless pin `1.36.1`→`2.0.0` (2026-10-30 layout engine; cleanup on by default). Spotless 3.10.4 compatible without bump; Checkstyle needed no alignment; `.git-blame-ignore-revs` lists the #1136 squash SHA `11f87001…` (not the pre-squash tip). Refs [#1136](https://github.com/mgagp/ezkey/pull/1136).
 - **Dependabot inflow reduction and merge lanes** — grouped updates, PR limit 5, deferred majors ignored; patches and low-risk minors merge on green CI, the rest waits for Marc. Owner: [`dependabot/README.md` § Merge lanes](dependabot/README.md#merge-lanes) (Marc 2026-10-30, widened 2026-12-25).
-- **Dependabot auto-merge gate posture** — Spring Boot / Spring Security and GitHub Actions patch bumps stay eligible for auto-merge; rely on the gate, and if a problem occurs understand it and add unit/functional tests before excluding (Marc 2026-10-30).
-- **Dependabot curated at 09:14 ET weekdays (light) / Monday full** — fixed clock so agents and
+- **Dependabot curated at 09:14 ET on weekdays** — fixed clock so agents and
   humans share one slot; avoids ad-hoc “whenever” drift.
 - **Code-scanning triage Monday 10:15 ET** (moved from 09:17) — avoid collision with the
   Dependabot Monday full pass; weekday light still catches new high/critical.
@@ -106,12 +105,10 @@ Repo-is-memory decisions (one line + reason):
 - **SonarQube is a Mac campaign, not a standing cadence** — start
   `./scripts/sonarqube-up.sh up` when a campaign begins, stop it when the note is written.
   The Postgres volume keeps history. No launchd. See [`sonarqube/`](sonarqube/).
-- **Mobile `yarn deps:monitor --strict` on Monday full** — empty Dependabot mobile queue is not
-  proof the stack is current; strict monitor feeds the Mobile RN pulse.
-- **Admin UI advisory pulse on Monday full** — `npm audit --json` in `ezkey-admin-ui/`, reduced to
-  distinct GHSA. An empty Dependabot PR queue is not proof the lockfile is free of advisories.
-  `package-lock.json` and `yarn.lock` for the same GHSA count once. A GHSA already in the
-  vulnerability register, with its `next_recheck` still ahead, stays waiting (Marc 2026-11-13).
+- **Dependabot curated reduced to judgment** — tiers, lots and the separate Java, mobile and Admin UI
+  pulses are retired; the pass handles red PRs, held PRs and alerts, and checks on Monday that
+  Dependabot is not stuck. Owner: [`dependabot/README.md` § Cadence](dependabot/README.md#cadence)
+  (Marc 2026-12-25).
 - **Host OS weekly read-only check (hygiene pass)** — `os-patch-check.sh --target community` reports
   only when a newer dated AL2023 release has Important or Critical advisories (or the probe
   is `unknown`). Plain `dnf update` on the locked releasever is a no-op and hides those
@@ -130,9 +127,7 @@ Repo-is-memory decisions (one line + reason):
 
 | Procedure | Owner lane | Trigger | Cadence | Signal | Prioritization rule | Human gate |
 |-----------|------------|---------|---------|--------|---------------------|------------|
-| **Dependabot curated** (skill [`.claude/skills/dependabot-curated`](../../../.claude/skills/dependabot-curated/SKILL.md); docs [`dependabot/`](dependabot/)) | `dependabot-curated` | Cloud agent / operator keyword | **Weekdays 09:14 ET** light; **Monday** full | Open Dependabot PRs + Java BOM + Mobile RN + Admin UI advisory pulses | **T1–T4**; Orval **O0–O3** (Admin UI ≠ mobile) | Weekday light: autonomous T1–T3 + O0/O1; Monday full HITL default; Marc on T4 / O3 / crypto majors |
-| **Mobile `deps:monitor --strict`** (`ezkey_mobile` `yarn deps:monitor --strict`) | `dependabot-curated` (Monday full) | Part of Monday full Mobile RN pulse | **Monday** with full pass | Actionable vs ecosystem-gated deferred | Feeds mobile lots (T1–T4 / Orval grid) | Same as Dependabot curated |
-| **Admin UI advisory pulse** (`ezkey-admin-ui` `npm audit --json`, reduced to distinct GHSA) | `dependabot-curated` (Monday full) | Part of Monday full | **Monday** with full pass | Distinct GHSA vs the vulnerability register; duplicate lockfile manifests count once | A lot only when the GHSA is new or the register date is due | Same as Dependabot curated |
+| **Dependabot curated** (skill [`dependabot-curated`](../../../.claude/skills/dependabot-curated/SKILL.md); policy [`dependabot/`](dependabot/)) | `dependabot-curated` | Cloud agent / operator keyword | **Weekdays 09:14 ET**; **Monday** adds the stuck-Dependabot check, all alerts and dates | Red or held Dependabot PRs, alerts | [Merge lanes](dependabot/README.md#merge-lanes) | Marc on held PRs, one list per pass |
 | **Dependabot alert pass** (open alerts vs [`vulnerability-register.yaml`](vulnerability-register.yaml)) | `dependabot-curated` | Weekday `vuln-recheck` when the token is set; Monday full dispositions every open alert | **Weekdays 17:14 UTC**; **Monday** full | An open alert missing from the register, including a new medium | Medium alerts are not held until Monday | Hygiene pass dispositions; Security review on a dismissal; owner go when the path is shipped or doubtful |
 | **Dismissed-alert check** (template `revisit` date, or a realized register trigger) | `dependabot-curated` and `vuln-recheck` | A comment dated `revisit YYYY-MM-DD`, or a published version that satisfies the trigger | **Weekdays 17:14 UTC**; **Monday** full | The date is due that UTC day, or the trigger is realized | `first_patched_version` moving from none to a version is not the signal | Hygiene pass updates the row or opens the fix. A new dismissal still uses the validated template |
 | **Upstream-wait recheck** ([`vuln-recheck.yml`](../../../.github/workflows/vuln-recheck.yml); `scripts/vuln-recheck.py`) | Hygiene pass | Schedule and `workflow_dispatch` | **Weekdays 17:14 UTC** | A `wait_upstream` trigger a published version already satisfies, or a `next_recheck` date that has arrived | Realized `fix_underway` is a note. Realized `wait_upstream`, `dismissed` or `not_used` is actionable. `BLOCKING GHSA: n / total` is informational | Owner creates `VULN_RECHECK_TOKEN` (Dependabot alerts: read) for the alert half. Job permission is `contents: read`. Owner go to dismiss Scorecard #218 |

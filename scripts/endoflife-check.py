@@ -325,7 +325,7 @@ def _format_issue_body(
             "",
             "## Next steps",
             "",
-            "- Quarterly register walk (Jan / Apr / Jul / Oct Monday full "
+            "- Quarterly register walk (Jan / Apr / Jul / Oct Monday "
             "`dependabot-curated`) — see "
             "`product-docs/global/hygiene/major-upgrades/README.md`.",
             "- Do **not** treat this issue as a CI failure; it is signal only.",

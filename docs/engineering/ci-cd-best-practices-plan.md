@@ -90,7 +90,7 @@ Workflow [`.github/workflows/maven-dependency-submission.yml`](../../.github/wor
 
 **Groups:** Maven SpotBugs/Checkstyle/Rewrite; Admin UI eslint/typescript/vite; mobile tooling /
 RN-core / vision-camera / navigation; then per-directory dev / patch / minor groups that follow the merge lanes
-(see file). **Orval is not grouped** (solo PRs → Orval risk grid).
+(see file). **Orval is not grouped** (solo PRs).
 
 **Known gap — Android Gradle CVE alerts:** version updates only; native Android CVE alerts are
 **not** produced because the dependency graph does not capture these Gradle deps
@@ -174,7 +174,7 @@ in process even when bypass is available.
 |----------|-------------|
 | Merge bar | Maintainer go + `ci-gate` green + **zero open CodeQL alerts** + **zero unresolved review threads** (recorded in [#787](https://github.com/mgagp/ezkey/pull/787); also PR template / `AGENTS.md`) |
 | Peer review | Soft process (“Manual Review”); **not** ruleset-enforced (solo: author cannot approve own PR) |
-| Dependabot curation | [#678](https://github.com/mgagp/ezkey/pull/678) risk model: tiers **T1–T4**; Orval **O0–O3** grid; Docker + Android Gradle under HITL until [#702](https://github.com/mgagp/ezkey/pull/702); labels `deferred:later-train` and `deferred:rn-upgrade`; weekday **autonomous light** passes for **T1–T3** and Orval **O0/O1**. Canon: [`product-docs/global/hygiene/dependabot/`](../../product-docs/global/hygiene/dependabot/) + skill `dependabot-curated` |
+| Dependabot curation | [Merge lanes](../../product-docs/global/hygiene/dependabot/README.md#merge-lanes) decide what merges by itself; skill `dependabot-curated` handles the rest (2026-12-25, replaces the T1–T4 and O0–O3 tiers of [#678](https://github.com/mgagp/ezkey/pull/678)) |
 | CodeQL triage | Hygiene lane `product-docs/global/hygiene/code-scanning/` + SLAs in `SECURITY_POSTURE` |
 | Deploy traceability | Git SHA ledger + monorepo product SemVer (ADR-0017 / [#1211](https://github.com/mgagp/ezkey/issues/1211); [`VERSIONING_AND_DEPLOY_TRACEABILITY.md`](../VERSIONING_AND_DEPLOY_TRACEABILITY.md)). GitHub Releases: pre-release [v0.2.0](https://github.com/mgagp/ezkey/releases/tag/v0.2.0) (2026-12-14) with four JARs, one SBOM per JAR, `SHA256SUMS` and attestations. The Admin UI and container images are not in that release |
 | Labels | Rich lane/type/component/priority/status set (verified via `gh label list`) |

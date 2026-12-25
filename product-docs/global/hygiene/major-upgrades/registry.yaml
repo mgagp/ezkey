@@ -227,7 +227,7 @@
   issue: 1471 # Christophe's opinion-only issue for the 4.2 line
   last_review: 2026-11-23
   notes: >
-    Patches via Java BOM pulse; line change → light path + short opinion-only security issue.
+    Patches via Dependabot (fast lane); line change → light path + short opinion-only security issue.
     Flyway, pgJDBC, and Hibernate follow this BOM; no flyway.version override unless a real
     obligation (blocking bug, security, hard incompatibility). Marc 2026-11-20.
     4.2 (Dependabot #1458) goes now, not after a 3-month soak: Ezkey is a lab with no official

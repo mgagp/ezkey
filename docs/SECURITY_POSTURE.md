@@ -696,7 +696,7 @@ schedule, `workflow_dispatch` and any change to the CodeQL setup analyze every l
 
 - **Weekly** triage at **Monday 10:15 ET**: **Fred proposes, Christophe decides and
   executes**. (**2026-10-19:** moved from 09:17 ET so the pass does not collide with
-  Dependabot curated Monday full at 09:14 ET — see
+  Dependabot curated at 09:14 ET — see
   [`../product-docs/global/hygiene/README.md`](../product-docs/global/hygiene/README.md)
   § *Cadence & automation*.)
 - **Same Monday slot — remediation budget:** remediate **up to 3 real alerts per week**
@@ -792,7 +792,7 @@ uses the `not_used` row.
 
 #### Override guardrails
 
-- Patch or minor only. A major stays on the Dependabot T4 path (Marc decides). Dev tooling
+- Patch or minor only. A major is held for Marc ([merge lanes](../product-docs/global/hygiene/dependabot/README.md#merge-lanes)). Dev tooling
   whose only fix is a major takes dated `tolerable_risk`, as in the matrix.
 - Every live override is one row under **Active overrides** in
   [`../product-docs/global/hygiene/dependabot/README.md`](../product-docs/global/hygiene/dependabot/README.md).

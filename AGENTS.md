@@ -47,7 +47,7 @@ What most often goes wrong without them:
   is named (§19).
 - **Name fail-open vs fail-closed** at a critical boundary (§17).
 
-**Autonomy within a frame.** Read the compass and check the current issue and PR against it.
+**Autonomy within a frame (§20).** Read the compass and check the current issue and PR against it.
 For a takeover, multi-step slice or issue-only task, agree four lines with Marc before editing:
 **objective**, **quality criteria**, **done** (Marc authorizes merge), **constraints** (scope,
 contract, worktree). Use the issue or existing PR and reuse an agreed frame.
@@ -174,7 +174,7 @@ time** with the operator (HITL). Hygiene index and cadence:
 | `java-doctor-curated` | Java static analysis (SpotBugs, Semgrep, PMD) |
 | `mobile-doctor-curated` | Ezkey Mobile static analysis |
 | `pam-doctor-curated` | Experimental PAM C module (format, clang-tidy, cppcheck, sanitizers) |
-| `dependabot-curated` | Dependabot PR triage and merges; platform majors via [`major-upgrades`](product-docs/global/hygiene/major-upgrades/README.md) |
+| `dependabot-curated` | What Dependabot automation leaves: red or held PRs, alerts; platform majors via [`major-upgrades`](product-docs/global/hygiene/major-upgrades/README.md) |
 | `security-pentest-curated` | Live local-stack DAST / OpenAPI fuzzing |
 | `javamelody-curated` | Performance pass on JavaMelody counters after a known workload |
 | `quality-gate` | On-demand full-suite and stack-health gate |
@@ -194,5 +194,6 @@ mandatory label groups, verified after create). An unlabeled issue is incomplete
   `bash` (it may resolve to WSL).
 - **Git Bash, macOS, Linux:** run repo scripts directly; plain `git commit` with a HEREDOC and
   `gh pr create --body-file` work.
+- **New scripts are Bash (`.sh`)**, on Windows too (Git Bash); PowerShell only when Bash cannot do it.
 - **Parallel worktrees:** to keep local Maven artifacts apart, copy `.mvn/maven.config.example` to
   `.mvn/maven.config` (gitignored) and set a revision suffix such as `-Drevision=0.3.1-wt1`.

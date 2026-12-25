@@ -69,11 +69,9 @@ React Native companion app for Ezkey MFA. Core flows only: enroll, list enrollme
 
 - Orval is pinned exactly in `package.json`. Config uses verb-aware defaults only (`query: { version: 5 }` —
   no global `useQuery` / `useMutation`). Same Option B as Admin UI `TB-2026-05-28` checkpoints 8.10 / 8.11.
-  Bump autonomy follows the **Orval risk grid** (O0–O3) in skill `dependabot-curated` § *Orval risk
-  grid* (pointer: [`../product-docs/global/hygiene/dependabot/README.md`](../product-docs/global/hygiene/dependabot/README.md));
-  evaluate mobile **separately** from Admin UI. Generated client is committed — PR diff is the
-  oracle. Phone smoke after O0/O1 is recommended, non-blocking for merge, tracked (e.g. `#627`) and
-  gates the next Play AAB.
+  Orval patches and minors merge by themselves when CI (`yarn api:drift`) finds no change in the committed
+  client; otherwise see skill `dependabot-curated` § *Generated clients*. Walk the app on a phone before
+  the next store build.
   Do not enable `useDatesTransform` unless Admin UI does — it is opt-in date deserialization.
   Orval 8.33+ types `getHeaders` via `RequestInit['headers']` (RN types already cover this); the
   former `orval-dom-shim.d.ts` (`HeadersInit`) is no longer required.

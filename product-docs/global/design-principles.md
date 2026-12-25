@@ -72,7 +72,7 @@ Administrators follow the same rule (#1313). One source per piece of information
 
 ### 11. Lifecycle without surprise
 
-Lifecycle rules prefer reversible actions first. Irreversible actions (revoke, retire, delete) require a reason and strong guards. No persistent downstream cascade; reactivation restores healthy state cleanly. See [ADR-0004](architecture-decisions.md#adr-0004-lifecycle-without-persistent-cascade) and [`lifecycle-model.md`](lifecycle-model.md).
+Lifecycle rules prefer reversible actions first. Irreversible actions (revoke, retire, delete) require a reason and strong guards. No persistent downstream cascade; reactivation restores healthy state cleanly. See [ADR-0004](architecture-decisions.md#adr-0004--lifecycle-without-persistent-cascade) and [`lifecycle-model.md`](lifecycle-model.md).
 
 ### 12. Security is not a feature, it is a posture
 
@@ -200,6 +200,25 @@ the same result, the same way to turn it off.
 
 Origin: the 2026-12-21 Demo Device walk
 ([retrospective](backlog/TB-2026-12-17-qr-sign-in-fluid-path.md#retrospective-2026-12-21-the-demo-device-walk-pr-1934)).
+
+### 20. Autonomy follows alignment
+
+Ezkey is built solo and AI-first, and agents carry more of the work as they improve. Watching every
+step is not what keeps that safe; a written compass shared by Marc and the agents is.
+
+- **The agent decides alone** when the intent, a principle or an agreed frame settles the question, and
+  names in the pull request what settled it.
+- **It returns to Marc** when a change would bend the intent or a principle, revise the functional
+  behaviour or the security posture beyond the frame, or strengthen a public claim.
+- **The repository is the memory.** Decisions, discussions and reasons live in the documents, the
+  issues and the Git history. When Marc settles a point the text left open or got wrong, the owning
+  text is corrected in the same change, so the next agent finds the answer.
+- **Autonomy widens through proof, not trust:** add the test that would catch the mistake, then drop
+  the approval step ([merge lanes](hygiene/dependabot/README.md#merge-lanes) are the first instance).
+
+The working rules are in [Autonomy within a frame](../methodology/README.md#autonomy-within-a-frame).
+This principle pairs with **#9** (one canonical place), **#13** (transparency) and **#15** (simple cases
+stay simple). (Marc, 2026-12-25.)
 
 ## How Principles Apply
 

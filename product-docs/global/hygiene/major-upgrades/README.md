@@ -30,7 +30,7 @@ base images, Spring Boot line, React Native line, Gradle / AGP / Kotlin, TypeScr
 
 It does **not** track ordinary application libraries. Crypto and auth library majors on npm or
 Maven (for example `js-sha256`, Boot-managed Spring Security, `nimbus-jose-jwt`) stay under the
-`dependabot-curated` T4 rule: human review plus security-owner opinion. Do not add those to
+Dependabot lane, held for Marc with a security review. Do not add those to
 `registry.yaml`.
 
 **Exception:** libraries whose **majors Dependabot ignores** because they sit in the Gradle

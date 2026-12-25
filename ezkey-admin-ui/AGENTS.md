@@ -18,7 +18,7 @@ recreate `ezkey-tenant-ui` or `docker-compose.tenant-ui.yml`.
 - React Router v7 — `createBrowserRouter`, lazy-loaded pages, `ProtectedRoute` guard
 - Tailwind CSS v4 — no `tailwind.config.ts`; all theme tokens in `src/index.css` under `@theme {}`
 - TanStack Query v5 — data fetching, caching, pagination
-- Orval (exact pin in `package.json`) — OpenAPI → TanStack Query client (`npm run generate:api` → `src/generated/admin-api/`). **`orval.config.ts` must not set global `useQuery` or `useMutation`** — Orval 8.10+ applies explicit globals to all HTTP verbs and breaks hook shapes; keep `query: { version: 5 }` only (verb-aware defaults: GET → query, mutations → `useMutation`). Bump autonomy follows the **Orval risk grid** (O0–O3) in skill `dependabot-curated` § *Orval risk grid* (pointer: [`product-docs/global/hygiene/dependabot/README.md`](../product-docs/global/hygiene/dependabot/README.md)); evaluate Admin UI **separately** from mobile. `src/generated/` is gitignored — codegen diff = generate on base vs bump locally. Migration history: [`product-docs/global/backlog/TB-2026-05-28-admin-ui-orval-upgrade.md`](../product-docs/global/backlog/TB-2026-05-28-admin-ui-orval-upgrade.md).
+- Orval (exact pin in `package.json`) — OpenAPI → TanStack Query client (`npm run generate:api` → `src/generated/admin-api/`). **`orval.config.ts` must not set global `useQuery` or `useMutation`** — Orval 8.10+ applies explicit globals to all HTTP verbs and breaks hook shapes; keep `query: { version: 5 }` only (verb-aware defaults: GET → query, mutations → `useMutation`). Bumps: skill `dependabot-curated` § *Generated clients*. `src/generated/` is gitignored — codegen diff = generate on base vs bump locally. Migration history: [`product-docs/global/backlog/TB-2026-05-28-admin-ui-orval-upgrade.md`](../product-docs/global/backlog/TB-2026-05-28-admin-ui-orval-upgrade.md).
 - **OpenAPI spec:** `ezkey-admin-ui/openapi-spec.json` is a **committed physical copy** of `specs/admin-api/openapi-spec.json` (module Docker build context cannot see `../specs/`; CI `cmp` drift check; refreshed by `scripts/update-specs.sh` — no git symlink, #833). `src/generated/` is gitignored — run `npm run generate:api` after **every checkout** (and after a spec refresh). A missing/stale Orval client crashes screens such as Integrity at runtime. Prefer generated hooks / fetch functions over hand-written `api.get` / `api.post`. `@/lib/api-client` is the Orval mutator backbone plus `fetchBlobUrl` and session helpers (`fetchApi`, `ApiError`). No axios.
 - **Install scripts (npm v12 prep):** `package.json` `allowScripts` approves `esbuild@0.28.1` (Vite + Orval transitive dep; native binary postinstall). After dependency changes, run `npm approve-scripts --allow-scripts-pending` if npm warns about uncovered scripts.
 - React Hook Form + Zod — forms and validation
@@ -362,7 +362,7 @@ the main Java `docker/docker-compose.yml` / daily `clean-start` (would slow ever
 
 ## Browser UI Tests
 
-- Agent validation ladder (build → API → Playwright): [`docs/testing/AGENT_UI_VALIDATION.md`](../../docs/testing/AGENT_UI_VALIDATION.md)
+- Agent validation ladder (build → API → Playwright): [`docs/testing/AGENT_UI_VALIDATION.md`](../docs/testing/AGENT_UI_VALIDATION.md)
 - The Admin UI now has a **Playwright** browser suite under `e2e/`.
 - The primary validation model is **device-backed end to end**:
   - start the EZKey backend stack with `clean-start`
