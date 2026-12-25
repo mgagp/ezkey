@@ -5,10 +5,6 @@
 Scoped rules load by themselves: [`.claude/rules/java.md`](.claude/rules/java.md) when you touch a
 Java file. Project skills are in [`.claude/skills/`](.claude/skills/).
 
-## Taking over a task: goal frame
-
-Follow the shared [goal frame](AGENTS.md#mission-and-compass) before starting work.
-
 ## Verification functions in Claude Code
 
 [`product-docs/global/team-roles.md`](product-docs/global/team-roles.md) lists the functions and

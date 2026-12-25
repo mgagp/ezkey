@@ -765,6 +765,13 @@ jobs:
       - name: Playwright test image matches the locked @playwright/test
         run: bash scripts/check-playwright-image.sh
 
+      # Which Dependabot PRs merge without a person, and what license drift a PR may carry.
+      - name: Dependabot merge-lane unit tests
+        run: bash scripts/dependabot-merge-lane.test.sh
+
+      - name: Third-party drift helper unit tests
+        run: bash scripts/check-third-party-drift.test.sh
+
   # Drift gate for committed root THIRD-PARTY.txt. Generation is profile-only
   # (`mvn -Plicenses generate-resources`); never part of the default build.
   licenses-drift:
@@ -823,14 +830,11 @@ jobs:
       - name: Install reactor (warm jars for generate-resources)
         run: bash scripts/ci-maven-cache.sh run licenses-install -- mvn -B -Pno-checkstyle -DskipTests install
 
-      - name: Regenerate THIRD-PARTY.txt and fail on drift
+      - name: Regenerate THIRD-PARTY.txt and fail on a component or license change
         run: |
           set -euo pipefail
           bash scripts/ci-maven-cache.sh run licenses-drift -- mvn -B -Plicenses -DskipTests generate-resources
-          if ! git diff --exit-code THIRD-PARTY.txt; then
-            echo "::error::THIRD-PARTY.txt drifted. Regenerate with: mvn -Plicenses generate-resources"
-            exit 1
-          fi
+          bash scripts/check-third-party-drift.sh
 
       - name: Record that this job does not save the runner Maven repository
         if: always()

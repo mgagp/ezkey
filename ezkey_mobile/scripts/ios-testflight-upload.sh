@@ -37,6 +37,9 @@ if ! [[ "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
   exit 2
 fi
 
+# Pull requests may carry version-only drift; a shipped app may not.
+(cd "$MOBILE_ROOT" && node scripts/check-third-party-licenses-freshness.mjs)
+
 OUT_DIR="${MOBILE_ROOT}/build/testflight/${BUILD_NUMBER}"
 ARCHIVE="${OUT_DIR}/EzkeyMobile.xcarchive"
 mkdir -p "$OUT_DIR"

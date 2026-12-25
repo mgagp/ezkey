@@ -25,10 +25,10 @@ This folder holds the product-wide living truth for Ezkey. It is the canonical e
 ## Reading Order
 
 1. `product-intent.md`
-2. `roadmap.md`
-3. `features-and-phases.md`
-4. `architecture-overview.md`
-5. `design-principles.md`
+2. `design-principles.md`
+3. `roadmap.md`
+4. `features-and-phases.md`
+5. `architecture-overview.md`
 6. `lifecycle-model.md`
 7. `test-strategy.md`
 8. `spec-test-traceability.md`

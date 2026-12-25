@@ -6,6 +6,9 @@
 # open-pull-requests-limit 10 -> 5, ignore deferred majors (TypeScript 7 has its own
 # gate; ESLint 10 on mobile waits for the community eslint-comments plugin).
 # Majors stay solo PRs. Crypto libs stay solo (never grouped, never auto-merged).
+# Groups follow the merge lanes (2026-12-25): fast-lane updates (patches, development tooling) never
+# share a PR with a minor that waits for Marc, because one held update holds the whole group. The
+# first matching group wins, so order matters. Policy: scripts/dependabot-merge-lane.sh.
 
 version: 2
 updates:
@@ -36,8 +39,8 @@ updates:
         patterns:
           - "org.openrewrite.maven:*"
           - "org.openrewrite:*"
-      # Catch-all minor+patch (Marc 2026-10-30). Crypto stays solo: security review.
-      maven-minor-patch:
+      # Crypto stays solo: security review.
+      maven-patch:
         applies-to: version-updates
         patterns:
           - "*"
@@ -45,8 +48,22 @@ updates:
           - "com.google.crypto.tink:*"
           - "org.bouncycastle:*"
         update-types:
-          - "minor"
           - "patch"
+      # Held minors (backend frameworks, code generator) stay solo so the others can merge.
+      maven-minor:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "com.google.crypto.tink:*"
+          - "org.bouncycastle:*"
+          - "org.springframework*"
+          - "org.hibernate*"
+          - "org.flywaydb*"
+          - "org.postgresql:*"
+          - "org.openapitools:*"
+        update-types:
+          - "minor"
 
   - package-ecosystem: "npm"
     directory: "/ezkey-admin-ui"
@@ -89,14 +106,29 @@ updates:
           - "@playwright/*"
           - "playwright"
           - "playwright-core"
-      # Catch-all minor+patch (Marc 2026-10-30); majors stay solo.
-      admin-ui-minor-patch:
+      # Catch-all (Marc 2026-10-30); majors stay solo.
+      admin-ui-dev:
+        applies-to: version-updates
+        dependency-type: "development"
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "orval"
+        update-types:
+          - "minor"
+          - "patch"
+      admin-ui-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "patch"
+      admin-ui-minor:
         applies-to: version-updates
         patterns:
           - "*"
         update-types:
           - "minor"
-          - "patch"
 
   - package-ecosystem: "npm"
     directory: "/ezkey-sdk/javascript"
@@ -123,13 +155,28 @@ updates:
       sdk-js-typescript:
         patterns:
           - "typescript"
-      sdk-js-minor-patch:
+      sdk-js-dev:
+        applies-to: version-updates
+        dependency-type: "development"
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "@openapitools/*"
+        update-types:
+          - "minor"
+          - "patch"
+      sdk-js-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "patch"
+      sdk-js-minor:
         applies-to: version-updates
         patterns:
           - "*"
         update-types:
           - "minor"
-          - "patch"
 
   # Yarn 4 workspace (packageManager: yarn@4.x). Dependabot npm ecosystem updates
   # package.json + yarn.lock. Keep RN-core / vision-camera / Orval out of tooling batches —
@@ -194,10 +241,11 @@ updates:
       mobile-navigation:
         patterns:
           - "@react-navigation/*"
-      # Catch-all minor+patch (Marc 2026-10-30). Excludes RN core / vision-camera
+      # Catch-all (Marc 2026-10-30). Excludes RN core / vision-camera
       # (own groups above), orval (O-grid solo) and eslint / jest (RN gates).
-      mobile-minor-patch:
+      mobile-dev:
         applies-to: version-updates
+        dependency-type: "development"
         patterns:
           - "*"
         exclude-patterns:
@@ -212,6 +260,36 @@ updates:
         update-types:
           - "minor"
           - "patch"
+      mobile-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "orval"
+          - "@orval/*"
+          - "eslint"
+          - "eslint-*"
+          - "@eslint/*"
+          - "jest"
+          - "jest-*"
+          - "@jest/*"
+        update-types:
+          - "patch"
+      mobile-minor:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "orval"
+          - "@orval/*"
+          - "eslint"
+          - "eslint-*"
+          - "@eslint/*"
+          - "jest"
+          - "jest-*"
+          - "@jest/*"
+        update-types:
+          - "minor"
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -228,14 +306,19 @@ updates:
       codeql-action:
         patterns:
           - "github/codeql-action/*"
-      # Catch-all minor+patch (Marc 2026-10-30).
-      actions-minor-patch:
+      # Catch-all (Marc 2026-10-30).
+      actions-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "patch"
+      actions-minor:
         applies-to: version-updates
         patterns:
           - "*"
         update-types:
           - "minor"
-          - "patch"
 
   - package-ecosystem: "pip"
     directory: "/ezkey-cli-python"
@@ -250,14 +333,27 @@ updates:
     labels:
       - "dependencies"
     groups:
-      # Catch-all minor+patch (Marc 2026-10-30).
-      cli-python-minor-patch:
+      # Catch-all (Marc 2026-10-30).
+      cli-python-dev:
         applies-to: version-updates
+        dependency-type: "development"
         patterns:
           - "*"
         update-types:
           - "minor"
           - "patch"
+      cli-python-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "patch"
+      cli-python-minor:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
 
   # -------------------------------------------------------------------------
   # Wave 0.3 — close Dependabot coverage gaps (security hygiene, config only).
@@ -305,13 +401,26 @@ updates:
     labels:
       - "dependencies"
     groups:
-      product-docs-site-minor-patch:
+      product-docs-site-dev:
         applies-to: version-updates
+        dependency-type: "development"
         patterns:
           - "*"
         update-types:
           - "minor"
           - "patch"
+      product-docs-site-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "patch"
+      product-docs-site-minor:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
 
   # Android native deps (androidx.biometric, play app-update; conscrypt-android was removed in #1744).
   # settings.gradle uses includeBuild("../node_modules/@react-native/gradle-plugin"),
@@ -340,13 +449,18 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     groups:
-      android-gradle-minor-patch:
+      android-gradle-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "patch"
+      android-gradle-minor:
         applies-to: version-updates
         patterns:
           - "*"
         update-types:
           - "minor"
-          - "patch"
 
   # Dockerfile base images with parseable registry tags (alpine, node,
   # eclipse-temurin, playwright, …). Version bumps only — not CVE alerts.
@@ -429,7 +543,16 @@ updates:
         versions:
           - ">= 26"
     groups:
-      docker-images-minor-patch:
+      docker-images-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        # Solo PR: it must match @playwright/test (scripts/check-playwright-image.sh).
+        exclude-patterns:
+          - "playwright"
+        update-types:
+          - "patch"
+      docker-images-minor:
         applies-to: version-updates
         patterns:
           - "*"
@@ -438,7 +561,6 @@ updates:
           - "playwright"
         update-types:
           - "minor"
-          - "patch"
 
   # Jenkins lab plugin builder (#1664). Separate from the shared docker entry so
   # the JDK 21 tag is not a minor/patch bump: maven major, minor, and patch are
@@ -488,10 +610,15 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     groups:
-      compose-images-minor-patch:
+      compose-images-patch:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - "patch"
+      compose-images-minor:
         applies-to: version-updates
         patterns:
           - "*"
         update-types:
           - "minor"
-          - "patch"

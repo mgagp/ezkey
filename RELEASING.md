@@ -15,7 +15,10 @@ tag makes the `X.Y.Z` images available to everyone, while the release is still a
    complete it from the PRs merged since the last release, and add a new empty `## [Unreleased]`
    above it. The `### Security fixes` section lists every fixed vulnerability by issue or
    advisory, or says `None`; the **security review** function confirms it in the PR. Preview the
-   notes with `./scripts/release/release-notes.sh X.Y.Z`. Merge on the maintainer's go.
+   notes with `./scripts/release/release-notes.sh X.Y.Z`. Refresh the license list shipped in the
+   JARs, because dependency PRs may leave versions behind:
+   `mvn -B -Pno-checkstyle -DskipTests install && mvn -B -Plicenses -DskipTests generate-resources`,
+   then commit `THIRD-PARTY.txt` if it changed. Merge on the maintainer's go.
 2. **Wait for `ci-gate`** to succeed on that merge commit on `main`. It must print `success`:
 
    ```bash

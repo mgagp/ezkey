@@ -1,6 +1,8 @@
 # Regenerate root THIRD-PARTY.txt on Dependabot PRs that touch Maven POMs
 # (Dependabot never regenerates it, so licenses-drift would go red and need a
 # manual push). Decision: Marc 2026-11-02 (licenses drift stop).
+# Since 2026-12-25 only when a component or a license changed: a bot commit leaves the PR's CI
+# runs waiting for a manual approval, and CI accepts version-only drift until the release PR.
 #
 # Security: Maven runs only in a read-only `generate` job. The write-capable
 # `push` job never runs Maven / setup-java / cache — it only downloads the
@@ -103,8 +105,8 @@ jobs:
       - name: Detect drift
         id: diff
         run: |
-          if git diff --quiet -- THIRD-PARTY.txt; then
-            echo "THIRD-PARTY.txt already fresh."
+          # Version-only drift is accepted by CI: no bot commit, so the PR keeps its own CI runs.
+          if bash scripts/check-third-party-drift.sh; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "THIRD-PARTY.txt changed; uploading artifact."

@@ -7,17 +7,45 @@ This folder is **peripheral** to product vision / ADR / backlog execution. It re
 lot decisions (merge / hold / defer) so cold sessions can see *why* a PR was batched or left alone —
 without inventing `I-*` / `TB-*` for routine bumps.
 
+## Merge lanes
+
+Who merges a Dependabot PR (Marc, 2026-12-25; first version 2026-10-30). The policy runs in
+[`scripts/dependabot-merge-lane.sh`](../../../../scripts/dependabot-merge-lane.sh), tested in
+`ci-gate` and applied by `dependabot-auto-merge.yml`. This table explains it; other documents link
+here.
+
+| Lane | What | Who merges |
+|---|---|---|
+| **Fast** | Every **patch** (third digit), React Native, camera, Gradle and container images included. **Minor** of development tooling (npm, pip), of a Maven library outside the backend frameworks, and of Orval on mobile (CI regenerates the committed client, so green means no change) | GitHub, as soon as `ci-gate` is green. No go to ask, no lot, no log entry |
+| **Held** | **Minor** of a library shipped in a UI or a client (visible or functional effect); of Spring, Hibernate, Flyway or PostgreSQL (posture); of a code generator outside mobile; of GitHub Actions, container images and Android Gradle (no job proves them). Every **major**. Digest-only image refreshes (Dependabot reports no version) | Marc, on a one-line recommendation from the curated pass |
+| **Held, any digit** | Cryptography and authentication libraries (security review); labels `hitl*`, `deferred:*`; `/bruno` (no CI job covers it) | Marc |
+
+- **Red CI is a real signal, not a request for approval.** The curated pass fixes the cause or
+  labels the PR `hitl`. A known one: an RN or native patch leaves `ios/Podfile.lock` stale, and only a
+  Mac regenerates it.
+- **To widen the fast lane, add the missing proof first** (a CI job or a test that would fail on
+  the regression), then the rule and its test case in the script. If a fast-lane merge breaks
+  `main`, revert it, add the test that should have caught it, and only then consider an exclusion.
+- **Groups in `dependabot.yml` follow the lanes.** One held update holds its whole group, so patches
+  and tooling never share a group with a held minor.
+- **License files do not block a patch.** CI accepts version-only drift of `THIRD-PARTY.txt` and
+  `thirdPartyLicenses.json` and still fails when a component, a license or a license text changes.
+  Release preparation refreshes both ([`RELEASING.md`](../../../../RELEASING.md)); the mobile release
+  scripts refuse a stale snapshot. Reason: the bot commit that refreshed them left the PR's CI runs
+  in `action_required` until Marc approved them, and made mobile PRs of the same day conflict.
+- **CodeQL is not waited for:** only `ci-gate` is required on `main`. The scan on `main` still reports.
+
+Why it changed: of the last 137 merged Dependabot PRs (2026-11-20 to 2026-12-25), Marc merged 89 by
+hand, mostly tooling minors, or patches held by a minor in the same group.
+
 ## Cadence (standing policy)
 
 Goal: **maximum agent autonomy for minimum risk**, with proportional targeted tests, so upgrade
 PRs stop accumulating.
 
-**Trial period:** one week starting **2026-10-07**. Review the method at the **Monday 2026-10-12**
-full pass (keep, tune, or roll back).
-
 | Layer | Cadence | Notes |
 |-------|---------|-------|
-| Dependabot opens PRs | **Daily** for Maven (`/`) and npm (`/ezkey-admin-ui`, `/ezkey-sdk/javascript`, `/ezkey_mobile`); **weekly** for `github-actions`, `pip`, and npm at `/bruno` | Cooldown ~**3** days patch/minor, ~**7** days semver-major (npm/maven/pip); Actions uses `default-days: 3` only (schema has no semver keys). `open-pull-requests-limit: 10` per ecosystem — see `.github/dependabot.yml` |
+| Dependabot opens PRs | **Daily** for Maven (`/`) and npm (`/ezkey-admin-ui`, `/ezkey-sdk/javascript`, `/ezkey_mobile`); **weekly** for `github-actions`, `pip`, and npm at `/bruno` | Cooldown ~**3** days patch/minor, ~**7** days semver-major (npm/maven/pip); Actions uses `default-days: 3` only (schema has no semver keys). `open-pull-requests-limit: 5` per ecosystem — see `.github/dependabot.yml` |
 | Agent curation — weekday light | **Weekdays 09:14 ET** | T1–T3 + Orval **O0/O1** only; **silent when queue empty**; default autonomy on that scope |
 | Agent curation — Monday full | **Monday 09:14 ET** (or first working day) | Full lots + **Java BOM** + **Mobile RN** pulses (`yarn deps:monitor --strict`) + **Admin UI advisory pulse** (`npm audit --json`, reduced to distinct GHSA) + holds review; one campaign note from `TEMPLATE.md` |
 | Concurrency | **One owning pass per day** | Before merge/close/hygiene PR: if concurrent merges (~30 min) or another in-flight pass → back off, report only |
@@ -43,7 +71,7 @@ out of the changelog path; Monday still owns the durable decision table.
 
 ## What we cover
 
-Ecosystems in [`.github/dependabot.yml`](../../../.github/dependabot.yml), plus Monday pulses that
+Ecosystems in [`.github/dependabot.yml`](../../../../.github/dependabot.yml), plus Monday pulses that
 Dependabot alone cannot prove current:
 
 | Surface | Dependabot | Mandatory pulse |
@@ -70,8 +98,7 @@ bundle (checked from Android and iOS source maps). Fix what ships first; refresh
 dismiss the rest with a written reason. Transitive overrides and the dismissal line are
 [`docs/SECURITY_POSTURE.md`](../../../../docs/SECURITY_POSTURE.md) § *Transitive dependency
 overrides*; the live list is § *Active overrides* below. Security-update PRs are on since the
-stock was triaged (2026-11-06); patch-level ones go through `dependabot-auto-merge.yml` with
-its exclusions.
+stock was triaged (2026-11-06); they follow § *Merge lanes*.
 `update-types` in an `ignore` rule filters version updates only, so a security PR can still propose
 a deferred major such as TypeScript 7. It will not auto-merge. Treat it as T4 (Marc decides) and
 label it `deferred:later-train` if deferred; it is not a configuration error.
@@ -152,7 +179,7 @@ full matrix elsewhere — pin lines in Admin UI / mobile `AGENTS.md` point here 
 Summary: generated-output diff is the **primary oracle**; O0 bit-identical and O1 additive/cosmetic
 are autonomous (with proportional tests); O2 needs characterization tests against the old version
 first; O3 (config/shim/behavior/major) stays HITL. Exact pin, Option B (`query: { version: 5 }`
-only), Node engines pre-flight, and AGENTS pin sync always apply.
+only) and Node engines pre-flight always apply. The version lives in `package.json` only.
 
 Evidence: 2026-10-05 Admin Orval 8.32→8.39 (#658) — empty codegen diff, 112 vitest green → O0.
 
@@ -339,7 +366,7 @@ agent may still pick the hygiene-branch exception even though `GH_TOKEN` is in t
 Dependabot Maven updates **declared** POM versions. It does not inventory Boot-managed transitives
 (Hibernate, Spring Framework, Spring Security, Flyway, …). Those move only with
 `spring-boot.version`. An empty Maven PR queue is not proof that Java is current — the
-`open-pull-requests-limit` is **10** per ecosystem (stay current; no smoothing).
+`open-pull-requests-limit` is **5** per ecosystem.
 
 On every Monday-full `dependabot-curated` pass the agent must:
 
@@ -387,7 +414,7 @@ replace the mobile stack inventory. Groups:
 
 | Group | Intent |
 |-------|--------|
-| `mobile-tooling` | Prettier / Husky / lint-staged / TypeScript / Babel **only**. Excludes `eslint`, `eslint-*`, `@eslint/*`, `jest`, `@types/jest` so gated majors stay **ungrouped** (solo PRs; never auto-merged). Provenance: #581 closed after HITL — that group had bundled ESLint 10 + Jest 30 with safe Babel patches. |
+| `mobile-tooling` | Prettier / Husky / lint-staged / TypeScript / Babel **only**. Excludes `eslint`, `eslint-*`, `@eslint/*`, `jest`, `@types/jest` so gated majors stay **ungrouped** (solo PRs). Provenance: #581 closed after HITL — that group had bundled ESLint 10 + Jest 30 with safe Babel patches. |
 | `mobile-rn-core` | `react` / `react-native` / presets / CLI / test-renderer types |
 | `mobile-vision-camera` | VisionCamera + worklets + nitro family (coupled with RN) |
 | `mobile-navigation` | `@react-navigation/*` |
@@ -409,8 +436,8 @@ On every Monday-full `dependabot-curated` pass the agent must:
    actionable upgrades, propose lots from the pulse (hygiene-branch only when no PR exists).
 4. Escalators: RN-core coupled slice = T3 minimum (major RN line → T4 HITL); vision-camera /
    worklets / nitro stay coupled with RN (never silent-batch with tooling); Orval = risk grid +
-   generate + unit tests. Autonomy may merge tooling-only T1–T3 and Orval O0/O1; never auto-merge
-   RN-core / vision-camera without Marc.
+   generate + unit tests. Who merges: § *Merge lanes* (patches merge themselves, minors of
+   RN-core / vision-camera wait for Marc).
 
 Authority: skill `dependabot-curated` § *Mobile RN pulse*.
 
@@ -516,7 +543,7 @@ or OSV advisory applies to the Boot-managed versions (logback 1.5.38, Jackson 3 
 - Hygiene index: [`../README.md`](../README.md)
 - Keyword contract: root [`AGENTS.md`](../../../../AGENTS.md) § Dependabot curated
 - Skill: [`.claude/skills/dependabot-curated/SKILL.md`](../../../../.claude/skills/dependabot-curated/SKILL.md)
-- Dependabot config: [`.github/dependabot.yml`](../../../.github/dependabot.yml)
+- Dependabot config: [`.github/dependabot.yml`](../../../../.github/dependabot.yml)
 - Hygiene vs program: [`../../methodology/decisions/2026-06-06-methodological-closeout-vs-code-hygiene.md`](../../methodology/decisions/2026-06-06-methodological-closeout-vs-code-hygiene.md)
 - Sibling lanes: [`../react-doctor/`](../react-doctor/), [`../java-doctor/`](../java-doctor/)
 

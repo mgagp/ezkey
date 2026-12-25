@@ -97,7 +97,7 @@ jobs:
         run: yarn validate:ci
 
       # Allowlist + committed app/data/thirdPartyLicenses.json freshness.
-      # Compares regenerated snapshot ignoring generatedAt (timestamp-only drift OK).
+      # Version-only drift passes here; the release scripts refuse it.
       # On failure (incl. Dependabot): yarn license:app-data and commit the JSON.
       - name: License allowlist + snapshot freshness
         working-directory: ezkey_mobile

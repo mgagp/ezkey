@@ -29,11 +29,12 @@ Lockfile: committed [`ezkey-admin-ui/package-lock.json`](../ezkey-admin-ui/packa
 
 ## Automated watch
 
-- **[`.github/dependabot.yml`](../.github/dependabot.yml)** schedules weekly updates for Maven (repo root), npm (`ezkey-admin-ui`, `ezkey-sdk/javascript`), GitHub Actions, and pip (`ezkey-cli-python`).
+- **[`.github/dependabot.yml`](../.github/dependabot.yml)** schedules updates for Maven (repo root), npm (`ezkey-admin-ui`, `ezkey-sdk/javascript`), GitHub Actions, and pip (`ezkey-cli-python`).
 - **Weekly triage:** use the **`dependabot-curated`** hygiene lane (skill
   [`.claude/skills/dependabot-curated/SKILL.md`](../.claude/skills/dependabot-curated/SKILL.md),
   campaign notes under [`product-docs/global/hygiene/dependabot/`](../product-docs/global/hygiene/dependabot/))
-  to batch PRs by risk tier with human–AI HITL — not silent auto-merge.
+  for what the fast lane does not merge by itself
+  ([Merge lanes](../product-docs/global/hygiene/dependabot/README.md#merge-lanes)).
 - **OWASP Dependency-Check** is **not** wired as a Maven profile in this repo; run ad hoc or add a CI job if you want continuous CVE reports. Dependency hygiene is part of continuous operational discipline — see [`../product-docs/global/normative-posture.md`](../product-docs/global/normative-posture.md).
 
 ## 2026-05 pass — what was done

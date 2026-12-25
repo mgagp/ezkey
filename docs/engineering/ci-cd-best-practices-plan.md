@@ -89,7 +89,7 @@ Workflow [`.github/workflows/maven-dependency-submission.yml`](../../.github/wor
   (~L253–276).
 
 **Groups:** Maven SpotBugs/Checkstyle/Rewrite; Admin UI eslint/typescript/vite; mobile tooling /
-RN-core / vision-camera / navigation; site / android-gradle / docker / compose minor-patch groups
+RN-core / vision-camera / navigation; then per-directory dev / patch / minor groups that follow the merge lanes
 (see file). **Orval is not grouped** (solo PRs → Orval risk grid).
 
 **Known gap — Android Gradle CVE alerts:** version updates only; native Android CVE alerts are
@@ -138,14 +138,13 @@ aspiration in `DEVELOPMENT.md` but not wired — see G18 hygiene).
 
 **Ruleset vs bot autonomy:** Required status is **`ci-gate` only** — path-filtered jobs may skip;
 every change to `main` goes through a PR, and Dependabot and agent PRs merge when `ci-gate` is green
-and Marc (or auto-merge for allowed Dependabot patches) merges. Agents and Dependabot **cannot**
+and Marc (or the Dependabot fast lane) merges. Agents and Dependabot **cannot**
 self-approve. Admin bypass (`actor_id: 5`, PRs only) remains the solo-maintainer escape hatch on a
 PR whose checks are stuck; it no longer permits a direct push. Soft merge bar (#787) still applies
 in process even when bypass is available.
 
-**`allow_auto_merge`:** currently **false**. Options for later: enable for **T1-only** Dependabot
-lots under `dependabot-curated`, or keep an **explicit decision not to enable** (preferred until
-alerts + dependency-review land). Record the choice in the Monday campaign note when decided.
+**`allow_auto_merge`:** used only by the Dependabot fast lane
+([Merge lanes](../../product-docs/global/hygiene/dependabot/README.md#merge-lanes)).
 
 ### 1.3 Security product features (mixed verification)
 
@@ -156,7 +155,7 @@ alerts + dependency-review land). Record the choice in the Monday campaign note 
 | **Automatic dependency submission** | Docs say Disabled 2026-10-08; Actions still lists dynamic workflow type | **to confirm by Marc in Settings** (listing ≠ enabled) |
 | **Dependabot version updates** | `dependabot.yml` + open Dependabot PRs + dynamic “Dependabot Updates” workflow | **Verified on** |
 | **Dependabot alerts** | Enabled 2026-11-06 (`PUT …/vulnerability-alerts`, Marc's decision): 156 open at activation, triage per [`hygiene/dependabot`](../../product-docs/global/hygiene/dependabot/README.md) § *Alerts* | **Verified on** |
-| **Dependabot security updates** | `security_and_analysis.dependabot_security_updates: enabled`. Patch-level PRs enter `dependabot-auto-merge.yml` with its exclusions (crypto, Docker, Gradle, RN core, `deferred:*`, `hitl*`) | **On by decision** (2026-11-06, after stock triage) |
+| **Dependabot security updates** | `security_and_analysis.dependabot_security_updates: enabled`. They follow the [merge lanes](../../product-docs/global/hygiene/dependabot/README.md#merge-lanes) | **On by decision** (2026-11-06, after stock triage) |
 | **Secret scanning** | `security_and_analysis.secret_scanning: enabled` (API, 2026-11-05) | **Verified on** |
 | **Secret scanning push protection** | `security_and_analysis.secret_scanning_push_protection: enabled` (API, 2026-11-05) | **Verified on** |
 | **Code scanning — Advanced** | #805 merged; five analyses uploaded on `main` at `f26cbe55` | **G1 done** |

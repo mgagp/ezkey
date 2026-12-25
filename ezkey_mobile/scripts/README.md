@@ -224,7 +224,8 @@ exports under `licenses/`, the iOS entries from `ios/Podfile.lock`, and the C/C+
 compiled into React Native (texts in `licenses/texts/`). Runs on any OS; no `pod install` needed. `license:android` (`export-android-licenses.sh`) runs the
 AboutLibraries Gradle export with JDK 17.
 
-Freshness ignores `generatedAt` only. On failure it prints a concise package-level
+In CI, freshness ignores `generatedAt` and version-only drift (`--allow-version-drift`); the release
+scripts run it without that flag. On failure it prints a concise package-level
 diff (added / removed / version or license changes). See
 [`docs/MOBILE_PLAY_PUBLISHING.md`](../docs/MOBILE_PLAY_PUBLISHING.md) § *In-app third-party
 licenses snapshot*.

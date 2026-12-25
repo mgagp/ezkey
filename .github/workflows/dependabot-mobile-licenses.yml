@@ -64,12 +64,26 @@ jobs:
           corepack enable
           corepack yarn install --immutable --mode=skip-build
 
+      # Version-only drift is accepted by CI: no bot commit, so the PR keeps its own CI runs and
+      # two mobile PRs of the same day no longer conflict on this file (2026-12-25).
+      - name: Check whether a component or a license changed
+        id: drift
+        working-directory: ezkey_mobile
+        run: |
+          if node scripts/check-third-party-licenses-freshness.mjs --allow-version-drift; then
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Regenerate third-party licenses snapshot
+        if: steps.drift.outputs.stale == 'true'
         working-directory: ezkey_mobile
         run: corepack yarn license:app-data
 
       - name: Commit and push if changed
         id: push
+        if: steps.drift.outputs.stale == 'true'
         env:
           BRANCH: ${{ github.event.pull_request.head.ref }}
           GITHUB_TOKEN: ${{ github.token }}
