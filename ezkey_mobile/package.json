@@ -98,7 +98,7 @@
     "husky": "9.1.7",
     "jest": "30.5.2",
     "lint-staged": "17.7.1",
-    "orval": "8.54.0",
+    "orval": "8.55.0",
     "prettier": "3.10.3",
     "react-native-svg-transformer": "1.5.3",
     "react-test-renderer": "19.3.1",
