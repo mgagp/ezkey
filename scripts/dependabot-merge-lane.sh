@@ -4,11 +4,13 @@
 # § Merge lanes explains it. Tests: scripts/dependabot-merge-lane.test.sh
 #
 # Input (environment, from dependabot/fetch-metadata):
-#   UPDATE_TYPE  version-update:semver-patch|minor|major, empty for a digest-only refresh
+#   UPDATE_TYPE  version-update:semver-patch|minor|major, usually empty for a digest-only refresh
 #   DEP_TYPE     direct:production|direct:development|indirect (production wins in a group)
 #   ECOSYSTEM    npm_and_yarn, maven, pip, github_actions, docker, docker_compose, gradle...
 #   DIRECTORY    manifest directory
 #   DEPS         comma-separated dependency names
+#   PREV_VERSIONS, NEW_VERSIONS
+#                comma-separated versions, one per dependency, in the same order
 #   LABELS       comma-separated PR labels
 # Output: "eligible=true|false" and "reason=..." (GITHUB_OUTPUT format). Unknown input is held.
 set -euo pipefail
@@ -18,6 +20,8 @@ DEP_TYPE="${DEP_TYPE:-}"
 ECOSYSTEM="${ECOSYSTEM:-}"
 DIRECTORY="${DIRECTORY:-}"
 DEPS="${DEPS:-}"
+PREV_VERSIONS="${PREV_VERSIONS:-}"
+NEW_VERSIONS="${NEW_VERSIONS:-}"
 LABELS="${LABELS:-}"
 
 decide() {
@@ -26,6 +30,17 @@ decide() {
   exit 0
 }
 deps_match() { grep -Eiq "$1" <<<"$DEPS"; }
+# True when every dependency moves from one version to a different one.
+versions_move() {
+  local -a prev new
+  local i
+  IFS=, read -ra prev <<<"$PREV_VERSIONS"
+  IFS=, read -ra new <<<"$NEW_VERSIONS"
+  ((${#new[@]} > 0)) || return 1
+  for i in "${!new[@]}"; do
+    [[ -n "${new[i]}" && -n "${prev[i]:-}" && "${prev[i]}" != "${new[i]}" ]] || return 1
+  done
+}
 
 [[ -n "$DEPS" ]] || decide false "no dependency metadata"
 
@@ -38,6 +53,12 @@ if deps_match 'tink|bouncycastle|bcprov|bcpkix|bcutil|conscrypt|crypto|sha256|sh
 fi
 if [[ "$DIRECTORY" == "/bruno" ]]; then
   decide false "no CI job covers /bruno: a green ci-gate proves nothing"
+fi
+
+# An image can change digest under the same tag. Dependabot may call that a patch (#1994), but a tag
+# such as 24-alpine can hide a minor: only a visible version change counts.
+if [[ "$ECOSYSTEM" == docker* ]] && ! versions_move; then
+  decide false "image digest refresh: no version change to judge"
 fi
 
 case "$UPDATE_TYPE" in
