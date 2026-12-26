@@ -6913,7 +6913,7 @@ __metadata:
     react-i18next: "npm:18.0.4"
     react-native: "npm:0.89.1"
     react-native-config: "npm:1.7.2"
-    react-native-gesture-handler: "npm:3.5.1"
+    react-native-gesture-handler: "npm:3.5.2"
     react-native-keychain: "npm:11.0.0"
     react-native-nitro-image: "npm:0.15.2"
     react-native-nitro-modules: "npm:0.37.2"
@@ -10399,16 +10399,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-gesture-handler@npm:3.5.1":
-  version: 3.5.1
-  resolution: "react-native-gesture-handler@npm:3.5.1"
+"react-native-gesture-handler@npm:3.5.2":
+  version: 3.5.2
+  resolution: "react-native-gesture-handler@npm:3.5.2"
   dependencies:
     "@types/react-test-renderer": "npm:^19.1.0"
     invariant: "npm:^2.2.4"
   peerDependencies:
     react: "*"
     react-native: "*"
-  checksum: 10c0/03600386ce949c889ce8362129d04f6727e3641ea771b7548930b10e2a87c52d09a31109077a5aeb636ae26ba02e8c1df61b64d21b0704c7713cf6d8ef789e2f
+  checksum: 10c0/3752098ed17cb4e9945887c39607c42827814ed836bec8927834fd8e1b8637e6a84e8ab7b16006100618edc613287632b9563064b6bd350551e55200fcb86d65
   languageName: node
   linkType: hard
 
