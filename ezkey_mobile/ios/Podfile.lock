@@ -2872,7 +2872,7 @@ SPEC CHECKSUMS:
   ReactCommon: 08a74d480097e3f7e21006b77f4c6d37b1f73e57
   ReactNativeDependencies: 890532ff89b1599792ad71429ec6a2b4f47a5907
   RNCMaskedView: 8f397fb5e787d1857ba32319f04a3b2634347302
-  RNGestureHandler: aabc5140ff1f537adc2baa042c484e74ae794293
+  RNGestureHandler: 264a2eaf72d2db90102c5fcfdbbfc4fd9ffb778a
   RNKeychain: df60a54b024b77a5eee67aeb2d2a2d5817b516a7
   RNScreens: e3f237337e7a16bf6bf1ab02323207b8a82d3688
   RNSVG: 8a159b4b930e2b0f466dfc1d52fa5c38963c5eb6
