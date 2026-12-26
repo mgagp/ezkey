@@ -58,6 +58,8 @@ jobs:
           ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
           DIRECTORY: ${{ steps.meta.outputs.directory }}
           DEPS: ${{ steps.meta.outputs.dependency-names }}
+          PREV_VERSIONS: ${{ join(fromJSON(steps.meta.outputs.updated-dependencies-json).*.prevVersion, ',') }}
+          NEW_VERSIONS: ${{ join(fromJSON(steps.meta.outputs.updated-dependencies-json).*.newVersion, ',') }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
           set -euo pipefail

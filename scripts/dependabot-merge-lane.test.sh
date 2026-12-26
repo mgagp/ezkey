@@ -4,11 +4,12 @@ set -euo pipefail
 LANE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/dependabot-merge-lane.sh"
 fails=0
 
-# check <expected> <name> <update> <dep-type> <ecosystem> <directory> <deps> [labels]
+# check <expected> <name> <update> <dep-type> <ecosystem> <directory> <deps> [labels] [previous versions] [new versions]
 check() {
   local got
   got="$(UPDATE_TYPE="${3:+version-update:semver-$3}" DEP_TYPE="${4:+direct:$4}" ECOSYSTEM="$5" \
-    DIRECTORY="$6" DEPS="$7" LABELS="${8:-dependencies}" bash "$LANE" | sed -n 's/^eligible=//p')"
+    DIRECTORY="$6" DEPS="$7" LABELS="${8:-dependencies}" \
+    PREV_VERSIONS="${9:-}" NEW_VERSIONS="${10:-}" bash "$LANE" | sed -n 's/^eligible=//p')"
   if [[ "$got" == "$1" ]]; then
     echo "ok: $2"
   else
@@ -23,7 +24,8 @@ check true "shipped npm patch (#1978)" patch $P $N /ezkey-admin-ui "i18next"
 check true "Spring Boot patch (#1937)" patch $P maven / "org.springframework.boot:spring-boot-dependencies"
 check true "React Native patch (#1804)" patch $P $N /ezkey_mobile "react-native"
 check true "worklets patch (#1940)" patch $P $N /ezkey_mobile "react-native-worklets"
-check true "compose image patch (#1957)" patch $P docker_compose /docker "axllent/mailpit"
+check true "compose image patch (#1957)" patch $P docker_compose /docker "axllent/mailpit" "" "v1.35.0" "v1.35.1"
+check true "same image in three directories (#1959)" patch $P docker /docker "maven, maven, maven" "" "3.10.0-e,3.10.0-e,3.10.0-e" "3.10.2-e,3.10.2-e,3.10.2-e"
 check true "Gradle test patch (#1613)" patch $P gradle /ezkey_mobile/android "org.junit.jupiter:junit-jupiter"
 check true "Actions patch" patch $P github_actions / "github/codeql-action/init"
 # Third digit, still held.
@@ -48,10 +50,15 @@ check false "React types on mobile" minor $D $N /ezkey_mobile "@types/react"
 check true "React types on Admin UI" minor $D $N /ezkey-admin-ui "@types/react"
 check true "mobile lint plugin minor" minor $D $N /ezkey_mobile "eslint-plugin-react-native"
 check false "Actions minor (#1669)" minor $P github_actions / "ruby/setup-ruby"
-check false "image minor (#1725)" minor $P docker /docker/bootstrap-init "alpine"
+check false "image minor (#1725)" minor $P docker /docker/bootstrap-init "alpine" "" "3.24" "3.25"
 # Major, digest and unknown input.
 check false "major (#1681)" major $D maven / "io.rest-assured:rest-assured"
-check false "digest-only refresh (#1865)" "" $P docker /ezkey-admin-ui/docker "node"
+check false "digest-only refresh (#1865)" "" $P docker /ezkey-admin-ui/docker "node" "" "" "24-alpine"
+check false "digest labelled patch (#1994)" patch $P docker /docker/bootstrap-init "alpine" "" "" "3.25"
+check false "digest labelled patch, same tag twice" patch $P docker_compose /docker "haproxy" "" "3.5-alpine" "3.5-alpine"
+check false "digest behind a real patch in a group" patch $P docker /docker "maven, alpine" "" "3.10.0,3.25" "3.10.2,3.25"
+check false "digest without previous version in a group" patch $P docker /docker "maven, alpine" "" "3.10.0," "3.10.2,3.25"
+check false "image patch without versions" patch $P docker /docker "maven"
 check false "no metadata" patch $P $N /ezkey-admin-ui ""
 
 [[ $fails -eq 0 ]] || { echo "$fails test(s) failed" >&2; exit 1; }
