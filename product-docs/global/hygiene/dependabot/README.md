@@ -14,8 +14,8 @@ here.
 
 | Lane | What | Who merges |
 |---|---|---|
-| **Fast** | Every **patch** (third digit), React Native, camera, Gradle and container images included. **Minor** of development tooling (npm, pip) outside the React Native core group, of a Maven library outside the backend frameworks and springdoc, and of Orval on mobile (CI regenerates the committed client, so green means no change) | GitHub, as soon as `ci-gate` is green. No go to ask, no lot, no log entry |
-| **Held** | **Minor** of a library shipped in a UI or a client (visible or functional effect); of Spring, Hibernate, Flyway or PostgreSQL (posture); of a code generator outside mobile, springdoc included (CI compares only the Admin API spec with the code); of React Native and its tooling; of GitHub Actions, container images and Android Gradle (no job proves them). Every **major**. Digest-only image refreshes, even when Dependabot calls one a patch (#1994): a tag such as `24-alpine` can hide a minor | Marc, on a one-line recommendation from the curated pass |
+| **Fast** | Every **patch** (third digit), React Native, camera, Gradle and container images included. **Minor** of development tooling (npm, pip) outside the React Native core group, of a Maven library outside the backend frameworks and springdoc, of Orval on mobile (CI regenerates the committed client, so green means no change), and of the Admin UI libraries the walks prove: `lucide-react`, `clsx`, `tailwind-merge`, `i18next`, `i18next-browser-languagedetector`, `react-i18next`, `react-hook-form`, `@hookform/resolvers`, `@tanstack/react-query` | GitHub, as soon as `ci-gate` is green. No go to ask, no lot, no log entry |
+| **Held** | **Minor** of any other library shipped in a UI or a client (visible or functional effect); of Spring, Hibernate, Flyway or PostgreSQL (posture); of a code generator outside mobile, springdoc included (CI compares only the Admin API spec with the code); of React Native and its tooling; of GitHub Actions, container images and Android Gradle (no job proves them). Every **major**. Digest-only image refreshes, even when Dependabot calls one a patch (#1994): a tag such as `24-alpine` can hide a minor | Marc, on a one-line recommendation from the curated pass |
 | **Held, any digit** | Cryptography and authentication libraries (security review); labels `hitl*`, `deferred:*`; `/bruno` (no CI job covers it) | Marc |
 
 - **Red CI is a real signal, not a request for approval.** The curated pass fixes the cause or
@@ -24,6 +24,11 @@ here.
 - **To widen the fast lane, add the missing proof first** (a CI job or a test that would fail on
   the regression), then the rule and its test case in the script. If a fast-lane merge breaks
   `main`, revert it, add the test that should have caught it, and only then consider an exclusion.
+- **Why these Admin UI libraries** (2026-12-28): each was broken on purpose in the built bundle, and the
+  `admin-ui-walks` job went red every time. Still held: `react` and `react-dom` (the runtime under
+  everything), `react-router-dom` (it carries the route guards), `zod` (the walks reach only a few of
+  its validators) and `qrcode` (no test decodes the QR). The walks assert behaviour and a few computed
+  styles, not pixels: a redrawn icon passes.
 - **Groups in `dependabot.yml` follow the lanes.** One held update holds its whole group, so patches
   and tooling never share a group with a held minor.
 - **License files do not block a patch.** CI accepts version-only drift of `THIRD-PARTY.txt` and

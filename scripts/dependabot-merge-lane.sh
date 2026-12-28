@@ -30,6 +30,18 @@ decide() {
   exit 0
 }
 deps_match() { grep -Eiq "$1" <<<"$DEPS"; }
+# Shipped Admin UI libraries whose visible effect the walks prove (job admin-ui-walks): breaking any of
+# them on purpose turns a walk red. Keep in step with the admin-ui-walked-minor group of dependabot.yml.
+WALKED_ADMIN_UI='@hookform/resolvers @tanstack/react-query clsx i18next i18next-browser-languagedetector lucide-react react-hook-form react-i18next tailwind-merge'
+# True when every dependency of the PR is in the list above.
+all_walked() {
+  local dep
+  local -a deps
+  IFS=', ' read -ra deps <<<"$DEPS"
+  for dep in "${deps[@]}"; do
+    [[ " $WALKED_ADMIN_UI " == *" $dep "* ]] || return 1
+  done
+}
 # True when every dependency moves from one version to a different one.
 versions_move() {
   local -a prev new
@@ -71,7 +83,7 @@ case "$UPDATE_TYPE" in
     ;;
 esac
 
-# Minor: only what the PR's own CI exercises and nobody sees on a screen.
+# Minor: only what the PR's own CI exercises.
 if deps_match 'openapi-generator'; then
   decide false "minor of a code generator: read the generated diff"
 fi
@@ -87,6 +99,9 @@ fi
 case "$ECOSYSTEM" in
   npm_and_yarn | pip)
     [[ "$DEP_TYPE" == "direct:development" ]] && decide true "minor, development tooling"
+    if [[ "$DIRECTORY" == "/ezkey-admin-ui" ]] && all_walked; then
+      decide true "minor of an Admin UI library covered by the admin-ui-walks job"
+    fi
     decide false "minor of a shipped library: visible or functional effect"
     ;;
   maven)

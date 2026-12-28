@@ -124,6 +124,22 @@ updates:
           - "*"
         update-types:
           - "patch"
+      # Minors the admin-ui-walks job proves: fast lane. Same list as WALKED_ADMIN_UI in
+      # scripts/dependabot-merge-lane.sh. Before admin-ui-minor: the first match wins.
+      admin-ui-walked-minor:
+        applies-to: version-updates
+        patterns:
+          - "@hookform/resolvers"
+          - "@tanstack/react-query"
+          - "clsx"
+          - "i18next"
+          - "i18next-browser-languagedetector"
+          - "lucide-react"
+          - "react-hook-form"
+          - "react-i18next"
+          - "tailwind-merge"
+        update-types:
+          - "minor"
       admin-ui-minor:
         applies-to: version-updates
         patterns:
