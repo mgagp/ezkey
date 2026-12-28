@@ -15,7 +15,8 @@
 # nightly schedule runs every suite on main instead, and does nothing when main
 # had no commit in the last 24 h.
 #
-# Playwright Admin UI browser tests need a live Docker stack — not a PR gate.
+# Admin UI: the mocked Playwright walks run here (admin-ui-walks). The device-backed
+# browser tests need a live Docker stack — not a PR gate.
 name: CI
 
 on:
@@ -396,8 +397,62 @@ jobs:
       - name: Assert no demo strings in production build
         run: bash scripts/assert-no-demo-in-build.sh dist
 
+  # Scripted walks against a mocked Admin API: the only check that sees the screens, so it is the
+  # proof behind the npm minors of the merge lane (scripts/dependabot-merge-lane.sh). They walk the
+  # bundle a user gets, not the dev server; `--mode test` only adds demo mode, which one walk opens.
+  # No retry: a flaky walk must show, not pass on the second try.
+  admin-ui-walks:
+    name: admin-ui-walks
+    needs: changes
+    if: needs.changes.outputs.admin-ui == 'true' || needs.changes.outputs.workflows == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ezkey-admin-ui
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7 — Node from root .nvmrc (24 LTS)
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+          cache-dependency-path: ezkey-admin-ui/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Orval API client
+        run: npm run generate:api
+
+      - name: Bundle (test mode)
+        run: npx vite build --mode test
+
+      # The runner image already has the system libraries, so no --with-deps (apt).
+      - name: Install headless Chromium
+        run: npx playwright install --only-shell chromium
+
+      - name: Walk the screens (EN and FR)
+        env:
+          PLAYWRIGHT_WALK_BUNDLE: '1'
+        run: npm run test:walk -- --workers=4 --forbid-only
+
+      # Mocked data only: no credential reaches a trace.
+      - name: Upload the report of a failed walk
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: admin-ui-walks-report
+          path: ezkey-admin-ui/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Demo Login (#1430) and the TypeScript SDK it uses. The browser matrix (e2e/) needs a live
-  # clean-start stack, so it is not a PR gate (same as the Admin UI Playwright suite).
+  # clean-start stack, so it is not a PR gate (same as the device-backed Admin UI suite).
   demo-login:
     name: demo-login
     needs: changes
@@ -1513,7 +1568,7 @@ jobs:
   # failure or cancellation of any needed job fails the gate.
   ci-gate:
     name: ci-gate
-    needs: [changes, admin-ui, demo-login, backend, version-alignment, licenses-drift, maven-docker-cache, ha-smoke, mobile, mobile-ios, cli-python, ezkey-pam, ezkey-pam-macos, lightsail, dart-sdk, ezkey-jenkins, connectors, quality-gate, product-docs]
+    needs: [changes, admin-ui, admin-ui-walks, demo-login, backend, version-alignment, licenses-drift, maven-docker-cache, ha-smoke, mobile, mobile-ios, cli-python, ezkey-pam, ezkey-pam-macos, lightsail, dart-sdk, ezkey-jenkins, connectors, quality-gate, product-docs]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -1525,6 +1580,7 @@ jobs:
           set -euo pipefail
           echo "changes=${{ needs.changes.result }}"
           echo "admin-ui=${{ needs.admin-ui.result }}"
+          echo "admin-ui-walks=${{ needs.admin-ui-walks.result }}"
           echo "demo-login=${{ needs.demo-login.result }}"
           echo "backend=${{ needs.backend.result }}"
           echo "version-alignment=${{ needs.version-alignment.result }}"
@@ -1561,6 +1617,7 @@ jobs:
 
           for pair in \
             "admin-ui:${{ needs.admin-ui.result }}" \
+            "admin-ui-walks:${{ needs.admin-ui-walks.result }}" \
             "demo-login:${{ needs.demo-login.result }}" \
             "backend:${{ needs.backend.result }}" \
             "version-alignment:${{ needs.version-alignment.result }}" \

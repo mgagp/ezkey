@@ -410,9 +410,16 @@ against the Vite dev server with the Admin API mocked. No Docker stack, no Demo 
 - Pitfall: labels are uppercased by CSS. Compare `textContent`, not `innerText`.
 - `npm run test:browser` runs only the device-backed project (`chromium`); walks never need the
   stack.
-- **Not a CI gate** (decision, PR for this harness): walks assert exact operator copy for one
-  slice, so any later copy change would fail an unrelated PR. They are a reproducible record you
-  re-run when the slice is touched again. Revisit if a walk proves stable over several copy edits.
+- **In `ci-gate`** (job `admin-ui-walks`): the walks prove the visible behaviour that lets npm minors
+  merge without a person. Before 2026-12-28 they were a re-run-on-demand record; the #1494 walk had
+  then been failing unnoticed since a copy change (#1887). A PR that changes the copy of a walked
+  screen updates the walk in the same PR.
+- CI walks the bundle, with 4 workers. Same thing locally: `npm run build:test`, then
+  `PLAYWRIGHT_WALK_BUNDLE=1 npm run test:walk -- --workers=4` (no dev server running).
+- `shipped-libraries.walk.spec.ts` has no Walk Gate record: it covers what the other walks let through
+  when a shipped library breaks (icons, class merging, plurals, rich text, URL filters, paging, QR
+  shape). It reads its expected copy from `src/locales/`. A new shipped library gets a step there
+  before its minors join the fast lane.
 
 ## React Doctor curated pass
 
