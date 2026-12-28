@@ -234,6 +234,54 @@ class EzkeyAppControllerLoggingTest {
   }
 
   @Test
+  @DisplayName("typed pull never auto-approves, even when the enrollment opted in")
+  void typedPullOptedIn_neverAutoApproves() {
+    when(storeService.load(ENROLLMENT_ID))
+        .thenReturn(Optional.of(sampleRecord().withAutoSignIn(true)));
+    when(cryptoService.generateProofToken()).thenReturn(DEVICE_PROOF);
+    when(cryptoService.signStringToBase64(anyString(), anyString())).thenReturn(DEVICE_SIG);
+    AuthAttemptPendingResponseDto pending = new AuthAttemptPendingResponseDto();
+    pending.authAttemptId(AUTH_ATTEMPT_ID);
+    pending.authAttemptProofToken(PROOF_TOKEN);
+    pending.authAttemptProofTokenSignedByIntegration(INTEGRATION_SIG);
+    pending.authAttemptAutoAcceptEligible(true);
+    when(authApiService.pending(any(), anyString()))
+        .thenReturn(Mono.just(new PendingAuthPull(pending, null)));
+    when(cryptoService.validateSignature(anyString(), anyString(), anyString())).thenReturn(true);
+
+    Model model = new ConcurrentModel();
+    String view =
+        controller.pullPendingAuth(ENROLLMENT_ID, CHALLENGE, model, new MockHttpSession());
+
+    assertThat(view).isEqualTo("phone/ezkey/auth_pending");
+    verify(authApiService, never()).respond(any(), anyString());
+  }
+
+  @Test
+  @DisplayName("turning automatic sign-in on persists the consent for that enrollment")
+  void setAutoSignIn_persistsConsent() {
+    when(storeService.load(ENROLLMENT_ID)).thenReturn(Optional.of(sampleRecord()));
+
+    String view = controller.setAutoSignIn(ENROLLMENT_ID, true);
+
+    org.mockito.ArgumentCaptor<Record> saved = org.mockito.ArgumentCaptor.forClass(Record.class);
+    verify(storeService).save(saved.capture());
+    assertThat(saved.getValue().autoSignInEnabled()).isTrue();
+    assertThat(view).isEqualTo("redirect:/phone/ezkey/enrollments/" + ENROLLMENT_ID + "/auth");
+  }
+
+  @Test
+  @DisplayName("turning automatic sign-in on for a missing enrollment saves nothing")
+  void setAutoSignIn_missingEnrollmentSavesNothing() {
+    when(storeService.load(ENROLLMENT_ID)).thenReturn(Optional.empty());
+
+    String view = controller.setAutoSignIn(ENROLLMENT_ID, true);
+
+    verify(storeService, never()).save(any());
+    assertThat(view).isEqualTo("redirect:/phone/ezkey/enrollments/" + ENROLLMENT_ID + "/auth");
+  }
+
+  @Test
   @DisplayName("scanned, opted in but not eligible: the card, nothing sent")
   void scannedNotEligibleOptedIn_showsTheCard() {
     when(storeService.load(ENROLLMENT_ID))

@@ -229,6 +229,17 @@ class SignatureServiceTest {
   }
 
   @Test
+  @DisplayName("F-6cced8319c: validateSignature refuses a crafted DER length without throwing")
+  void testRejectCraftedDerLength() {
+    byte[] attack = {0x30, 0x06, 0x02, (byte) 0x84, 0x7F, (byte) 0xFF, (byte) 0xFF, (byte) 0xF0};
+    String crafted = Base64.getEncoder().encodeToString(attack);
+
+    assertFalse(
+        signatureService.validateSignature(testData, crafted, base64PublicKey),
+        "A crafted DER length must fail closed on the verify path");
+  }
+
+  @Test
   @DisplayName("Should reject signature for modified data")
   void testSignatureValidationWithModifiedData() throws Exception {
     // Arrange

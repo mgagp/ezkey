@@ -23,16 +23,23 @@ final class EcdsaDerCodec {
 
   private EcdsaDerCodec() {}
 
+  /**
+   * Same P-256 DER cap as ezkey-core {@code EcdsaDerCodec}: 72 bytes. A declared INTEGER length
+   * must fit in the remaining buffer before {@link Arrays#copyOfRange}, which otherwise zero-pads
+   * and can allocate gigabytes from a short input (CWE-789; F-6cced8319c).
+   */
+  private static final int MAX_DER_SIGNATURE_LENGTH = 72;
+
   static BigInteger[] decodeSignature(byte[] der) {
     try {
-      if (der.length < 8 || der[0] != 0x30) {
+      if (der.length < 8 || der.length > MAX_DER_SIGNATURE_LENGTH || der[0] != 0x30) {
         return null;
       }
       int pos = 1;
       int seqLen = readDerLength(der, pos);
       int seqLenFieldSize = lengthFieldSize(der[pos]);
       pos += seqLenFieldSize;
-      if (pos + seqLen > der.length) {
+      if (seqLen < 0 || seqLen > der.length - pos) {
         return null;
       }
       if (der[pos++] != 0x02) {
@@ -41,6 +48,9 @@ final class EcdsaDerCodec {
       int rLen = readDerLength(der, pos);
       int rLenFieldSize = lengthFieldSize(der[pos]);
       pos += rLenFieldSize;
+      if (rLen < 0 || rLen > der.length - pos) {
+        return null;
+      }
       byte[] rBytes = Arrays.copyOfRange(der, pos, pos + rLen);
       pos += rLen;
       BigInteger r = new BigInteger(1, rBytes);
@@ -50,6 +60,9 @@ final class EcdsaDerCodec {
       int sLen = readDerLength(der, pos);
       int sLenFieldSize = lengthFieldSize(der[pos]);
       pos += sLenFieldSize;
+      if (sLen < 0 || sLen > der.length - pos) {
+        return null;
+      }
       byte[] sBytes = Arrays.copyOfRange(der, pos, pos + sLen);
       BigInteger s = new BigInteger(1, sBytes);
       return new BigInteger[] {r, s};

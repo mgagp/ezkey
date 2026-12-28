@@ -118,4 +118,15 @@ public class SignatureCompatibilityTest {
         deviceCryptoService.validateSignature(data, highSSignature, testKeyPair.base64PublicKey()),
         "High-S malleable variant must be rejected (SEC-012)");
   }
+
+  @Test
+  void validateSignatureRejectsCraftedDerLength() {
+    byte[] attack = {0x30, 0x06, 0x02, (byte) 0x84, 0x7F, (byte) 0xFF, (byte) 0xFF, (byte) 0xF0};
+    String crafted = Base64.getEncoder().encodeToString(attack);
+
+    assertFalse(
+        deviceCryptoService.validateSignature(
+            "pending-proof-token", crafted, testKeyPair.base64PublicKey()),
+        "A crafted DER length must fail closed on the Demo Device verify path");
+  }
 }

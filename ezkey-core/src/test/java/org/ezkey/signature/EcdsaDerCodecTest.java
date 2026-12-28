@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
  *   <li>Regression coverage for F-6cced8319c (CWE-789): a declared {@code INTEGER} length that
  *       exceeds the bytes actually present must be refused, not zero-padded by {@link
  *       java.util.Arrays#copyOfRange}
+ *   <li>The 72-byte P-256 cap: a 73-byte buffer is refused
  * </ul>
  *
  * <p><b>Project:</b> Ezkey - Open Source Cryptographic MFA Platform
@@ -116,6 +117,15 @@ class EcdsaDerCodecTest {
     BigInteger[] result = EcdsaDerCodec.decodeSignature(oversized);
 
     assertNull(result);
+  }
+
+  @Test
+  @DisplayName("Refuses a 73-byte buffer, one past the P-256 DER cap")
+  void refusesOneByteOverCap() {
+    byte[] oversized = new byte[73];
+    oversized[0] = 0x30;
+
+    assertNull(EcdsaDerCodec.decodeSignature(oversized));
   }
 
   @Test
