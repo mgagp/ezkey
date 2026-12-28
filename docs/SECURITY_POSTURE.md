@@ -384,6 +384,19 @@ used alone.
 - **It does not encrypt general PII under the platform keyset.** Contacts, admin names/emails, audit
   IP/UA, and free-text auth context are stored in cleartext. Keyset loss is an availability /
   re-enrollment problem for encrypted columns, not a PII confidentiality guarantee.
+- **Demo Device is a demo tool with no request-forgery protection, by decision (#1944).** It has no
+  login, no device lock and no CSRF token on its `POST` forms (bind, verify, scan, automatic
+  sign-in, respond), and its enrollment ids are sequential integers. A web page opened in the
+  browser of someone who runs the simulator can submit those forms to it. What that can do is
+  bounded: it can enroll the simulator into the page author's tenant, turn on the per-account
+  automatic sign-in option, or open a sign-in the evaluator then still sees; an automatic approval
+  also needs the integration switch, a recognized browser and a scanned QR (see
+  [QR sign-in](#qr-sign-in-and-automatic-approvals-1892-1906)), and carries the attempt's code. The
+  simulator is not published as an image and runs on the evaluator's machine; every page says so.
+  The compose files publish its port (`8083`, `3080`) on every host interface, so anyone on the same
+  network can also reach it directly; nothing here treats that network as trusted. Reopen with a
+  per-session token if it is ever published or run for real users. Proposed in #1944 for Marc's review on
+  2026-12-28.
 - **Demo Login's API key is a plain environment variable.** The integration key and secret of the
   demo tenant's integration live in the community `.env` and the container environment (#1430).
   Its users and session-token hashes live in a SQLite file on the `demo-login-data` volume. There

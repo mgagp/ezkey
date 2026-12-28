@@ -15,6 +15,27 @@ possible action); its internals stay simple. Ezkey never deploys it: it runs loc
 token-only invitation (#1301) and still targeted a retired Auth host. Do not recreate a mirror; if
 evaluators need a prebuilt image one day, publish it from this monorepo's CI.
 
+## Security posture: a local demo tool, not an authenticator (#1944, Marc)
+
+The Demo Device has no Spring Security, no CSRF token, no login and no device lock, **by decision**:
+its name says what it is, and a simulator that is clearly weaker than the phone does not tempt
+anyone to use it as the real authenticator. Marc's rule: if the limit is stated, it is stated; it
+is not a deliverable and it does not get fixed by growing the module into a product.
+
+- **Every page shows the notice** (`fragments/lab-notice.html`, `data-testid="demo-device-limitations-banner"`).
+  A new page includes it; `DemoPostureNoticeTest` fails otherwise. Change the wording in that one
+  fragment.
+- **Unprotected on purpose:** every `POST` (`bind`, `verify`, `scan`, `auto-sign-in`, `respond`).
+  A page on another origin can submit them from a browser that reaches the simulator. Enrollment
+  ids are small integers. The server-side four conditions for automatic sign-in
+  ([`QR_SIGN_IN.md`](../docs/QR_SIGN_IN.md)) and the signed, code-bearing approval stay the real
+  controls; the simulator adds none.
+- **It runs on the evaluator's machine only.** Do not publish it as an image, do not put it behind
+  the community instance or a public tunnel. Full reasoning and what an attacker can reach:
+  [`SECURITY_POSTURE.md`](../docs/SECURITY_POSTURE.md) § *What Ezkey does not do*.
+- Reopen only if the Demo Device is published as an image (a registry package) or an adopter
+  runs it for real users; then add a per-session token on every `POST`.
+
 ## Home screen tenant grouping
 
 Bind response `tenantId` / `tenantName` / `tenantDescription` are persisted on `EnrollmentStoreService.Record`. The Ezkey app home groups enrollments via `EnrollmentTenantGrouper` into `tenantGroups` (header + list per tenant). Use `EnrollmentTenantGrouper.normalizeTenantName`: null `tenantId` / absent name → **Platform**. Do not invent “Unknown tenant”. Prefer that helper over ad-hoc sorting in the controller or template.
