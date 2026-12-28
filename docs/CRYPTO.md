@@ -72,13 +72,14 @@ The device algorithm is named on the wire, like the integration one. `POST /api/
 
 - Backend: [`SignatureService.java`](../ezkey-core/src/main/java/org/ezkey/signature/SignatureService.java), [`Ed25519SpkiBytes.java`](../ezkey-core/src/main/java/org/ezkey/signature/Ed25519SpkiBytes.java), [`EcdsaDerCodec.java`](../ezkey-core/src/main/java/org/ezkey/signature/EcdsaDerCodec.java)
 - Mobile proof token (TS): [`generateProofToken.ts`](../ezkey_mobile/app/utils/generateProofToken.ts)
-- Android: [`EzkeyCryptoModule.kt`](../ezkey_mobile/android/app/src/main/java/org/ezkey/mobile/crypto/EzkeyCryptoModule.kt), [`IntegrationKeyVerifier.kt`](../ezkey_mobile/android/app/src/main/java/org/ezkey/mobile/crypto/IntegrationKeyVerifier.kt)
+- Android: [`EzkeyCryptoModule.kt`](../ezkey_mobile/android/app/src/main/java/org/ezkey/mobile/crypto/EzkeyCryptoModule.kt), [`IntegrationKeyVerifier.kt`](../ezkey_mobile/android/app/src/main/java/org/ezkey/mobile/crypto/IntegrationKeyVerifier.kt), [`EcdsaDerCodec.kt`](../ezkey_mobile/android/app/src/main/java/org/ezkey/mobile/crypto/EcdsaDerCodec.kt) (mirror of the core DER decoder, including the 72-byte P-256 cap)
+- Demo Device: [`EcdsaDerCodec.java`](../ezkey-demo-device/src/main/java/org/ezkey/demo/device/service/EcdsaDerCodec.java) (same mirror)
 - Payload format: [`AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md`](AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md)
 
 ## Compatibility tests
 
-- Java: `SignatureServiceTest`, auth/enrollment service tests; `ezkey-demo-device` `SignatureCompatibilityTest`.
-- Android JVM: `IntegrationKeyVerifierTest` (optional golden files under `ezkey_mobile/android/app/src/test/resources/fixtures/`).
+- Java: `SignatureServiceTest`, `EcdsaDerCodecTest` (P-256 DER length cap, F-6cced8319c), auth/enrollment service tests; `ezkey-demo-device` `SignatureCompatibilityTest` and its mirrored `EcdsaDerCodecTest`.
+- Android JVM: `IntegrationKeyVerifierTest`, `EcdsaDerCodecTest` (same DER length cap as core), `EcdsaLowSTest` (optional golden files under `ezkey_mobile/android/app/src/test/resources/fixtures/`).
 
 ## Validation and debugging (mobile)
 

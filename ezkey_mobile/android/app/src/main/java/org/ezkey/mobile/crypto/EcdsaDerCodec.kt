@@ -20,16 +20,23 @@ import java.util.Arrays
  */
 internal object EcdsaDerCodec {
 
+  /**
+   * Same P-256 DER cap as ezkey-core {@code EcdsaDerCodec}: 72 bytes. A declared INTEGER length
+   * must fit in the remaining buffer before {@link Arrays#copyOfRange}, which otherwise zero-pads
+   * and can allocate gigabytes from a short input (CWE-789; F-6cced8319c).
+   */
+  private const val MAX_DER_SIGNATURE_LENGTH = 72
+
   fun decodeSignature(der: ByteArray): Array<BigInteger>? {
     return try {
-      if (der.size < 8 || der[0] != 0x30.toByte()) {
+      if (der.size < 8 || der.size > MAX_DER_SIGNATURE_LENGTH || der[0] != 0x30.toByte()) {
         return null
       }
       var pos = 1
       val seqLen = readDerLength(der, pos)
       val seqLenFieldSize = lengthFieldSize(der[pos])
       pos += seqLenFieldSize
-      if (pos + seqLen > der.size) {
+      if (seqLen < 0 || seqLen > der.size - pos) {
         return null
       }
       if (der[pos++].toInt() != 0x02) {
@@ -38,6 +45,9 @@ internal object EcdsaDerCodec {
       val rLen = readDerLength(der, pos)
       val rLenFieldSize = lengthFieldSize(der[pos])
       pos += rLenFieldSize
+      if (rLen < 0 || rLen > der.size - pos) {
+        return null
+      }
       val rBytes = Arrays.copyOfRange(der, pos, pos + rLen)
       pos += rLen
       val r = BigInteger(1, rBytes)
@@ -47,6 +57,9 @@ internal object EcdsaDerCodec {
       val sLen = readDerLength(der, pos)
       val sLenFieldSize = lengthFieldSize(der[pos])
       pos += sLenFieldSize
+      if (sLen < 0 || sLen > der.size - pos) {
+        return null
+      }
       val sBytes = Arrays.copyOfRange(der, pos, pos + sLen)
       val s = BigInteger(1, sBytes)
       arrayOf(r, s)
