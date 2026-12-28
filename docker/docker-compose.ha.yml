@@ -204,7 +204,7 @@ services:
   # HAProxy for Admin API
   haproxy-admin:
     # Pin tag + digest (Christophe #1134); 3.4 LTS, image 3.4.7 as of 2026-11-02
-    image: haproxy:3.5-alpine@sha256:41a4f3b35868f48abfb9627e7a4d488da2b81874a3c9d2e53b0d3493a09e31a1
+    image: haproxy:3.5-alpine@sha256:41d4b184a81d499ecd2fbb5cd3e268a7c93d7c0a4398c26133e1efada4766cd4
     container_name: ezkey-haproxy-admin
     depends_on:
       admin-api-1:
@@ -324,7 +324,7 @@ services:
   # HAProxy for Auth API
   haproxy-auth:
     # Pin tag + digest (Christophe #1134); 3.4 LTS, image 3.4.7 as of 2026-11-02
-    image: haproxy:3.5-alpine@sha256:41a4f3b35868f48abfb9627e7a4d488da2b81874a3c9d2e53b0d3493a09e31a1
+    image: haproxy:3.5-alpine@sha256:41d4b184a81d499ecd2fbb5cd3e268a7c93d7c0a4398c26133e1efada4766cd4
     container_name: ezkey-haproxy-auth
     depends_on:
       auth-api-1:
@@ -444,7 +444,7 @@ services:
   # HAProxy for Integration API
   haproxy-integration:
     # Pin tag + digest (Christophe #1134); 3.4 LTS, image 3.4.7 as of 2026-11-02
-    image: haproxy:3.5-alpine@sha256:41a4f3b35868f48abfb9627e7a4d488da2b81874a3c9d2e53b0d3493a09e31a1
+    image: haproxy:3.5-alpine@sha256:41d4b184a81d499ecd2fbb5cd3e268a7c93d7c0a4398c26133e1efada4766cd4
     container_name: ezkey-haproxy-integration
     depends_on:
       integration-api-1:
