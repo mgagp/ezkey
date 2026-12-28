@@ -91,9 +91,12 @@ For structural analogies (Global Admin ≈ IT/platform ops; Tenant Admin ≈ Dev
 
 ### Scale and positioning compass
 
-Ezkey is the middle path for SMEs: for their own applications, aim higher than TOTP, and not built for
-large-enterprise scale. Large enterprises have the means and the need to meet much stricter standards, and they are not
-the target market. Weigh designs against SME volumes: directory changes, for example, typically involve
+An adopter can be an organization or an individual who wants control over the authentication
+process and the data it produces. An SME running its own applications is one example. The
+common motivation is data sovereignty (Marc, 2026-12-28, #2005).
+
+For applications the adopter owns, aim higher than TOTP. Use SME workloads as the sizing
+baseline. Large-enterprise scale remains outside the design target. Directory changes typically involve
 a handful of people at a time, even where the user base is much larger. Do not size a decision on bulk
 scenarios unless a real adopter signal calls for it (Marc, 2026-11-05, #1206).
 
