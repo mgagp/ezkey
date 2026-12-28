@@ -61,7 +61,7 @@ then write one line: **PR · what changes for Ezkey · check done · merge, defe
 
 | Held update | Extra check |
 |---|---|
-| Admin UI shipped minor | Playwright walk of the screens that use it |
+| Admin UI shipped minor outside the fast lane | `admin-ui-walks` is green on the PR; look at what it does not prove (§ *Merge lanes*): route guards, validators, a phone reading the QR |
 | Code generator (Admin UI Orval, OpenAPI generator) | § *Generated clients* |
 | Mobile shipped minor, React Native, camera | Debug build on a phone or simulator; a toolchain change also takes the [cold release gate](../../../ezkey_mobile/docs/MOBILE_DEPENDENCY_HYGIENE_CEREMONY.md) |
 | Spring, Hibernate, Flyway, PostgreSQL minor | Release notes for changed defaults; clean start and `ezkey-tests` |

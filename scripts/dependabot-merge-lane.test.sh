@@ -41,7 +41,17 @@ check true "Maven library minor" minor $P maven / "net.javacrumbs.shedlock:shedl
 check true "mobile Orval minor (#1943)" minor $D $N /ezkey_mobile "orval"
 check false "Admin UI Orval minor" minor $D $N /ezkey-admin-ui "orval"
 check false "OpenAPI generator minor (#1590)" minor $D maven / "org.openapitools:openapi-generator-maven-plugin"
-check false "shipped npm minor (#1641)" minor $P $N /ezkey-admin-ui "lucide-react"
+check true "walked Admin UI minor (#1641)" minor $P $N /ezkey-admin-ui "lucide-react"
+check true "walked Admin UI minors in a group (#1953)" minor $P $N /ezkey-admin-ui "react-hook-form, @tanstack/react-query"
+check false "walked minor grouped with Orval (#1993)" minor $P $N /ezkey-admin-ui "lucide-react, orval"
+check false "walked minor grouped with a held library" minor $P $N /ezkey-admin-ui "i18next, zod"
+check false "Admin UI router minor" minor $P $N /ezkey-admin-ui "react-router-dom"
+check false "Admin UI React minor" minor $P $N /ezkey-admin-ui "react, react-dom"
+check false "Admin UI QR library minor" minor $P $N /ezkey-admin-ui "qrcode"
+check false "name that only starts like a walked library" minor $P $N /ezkey-admin-ui "i18next-http-backend"
+check false "same library on mobile, no walk" minor $P $N /ezkey_mobile "react-i18next"
+check false "walked library major" major $P $N /ezkey-admin-ui "lucide-react"
+check false "walked library minor with the hitl label" minor $P $N /ezkey-admin-ui "lucide-react" "hitl"
 check false "Spring minor" minor $P maven / "org.springframework.boot:spring-boot-dependencies"
 check false "springdoc minor" minor $P maven / "org.springdoc:springdoc-openapi-starter-webmvc-ui"
 check false "springdoc inside a group" minor $P maven / "org.mapstruct:mapstruct, org.springdoc:springdoc-openapi-starter-webmvc-ui"
@@ -60,6 +70,17 @@ check false "digest behind a real patch in a group" patch $P docker /docker "mav
 check false "digest without previous version in a group" patch $P docker /docker "maven, alpine" "" "3.10.0," "3.10.2,3.25"
 check false "image patch without versions" patch $P docker /docker "maven"
 check false "no metadata" patch $P $N /ezkey-admin-ui ""
+
+# A library in one list only would be held with its group, or grouped with held ones.
+walked="$(sed -n "s/^WALKED_ADMIN_UI='\(.*\)'$/\1/p" "$LANE" | tr ' ' '\n' | sort)"
+grouped="$(sed -n '/^      admin-ui-walked-minor:/,/update-types:/s/^ *- "\(.*\)"$/\1/p' \
+  "$(dirname "$LANE")/../.github/dependabot.yml" | sort)"
+if [[ -n "$walked" && "$walked" == "$grouped" ]]; then
+  echo "ok: walked libraries match the dependabot.yml group"
+else
+  echo "FAIL: WALKED_ADMIN_UI and the admin-ui-walked-minor group differ" >&2
+  fails=$((fails + 1))
+fi
 
 [[ $fails -eq 0 ]] || { echo "$fails test(s) failed" >&2; exit 1; }
 echo "All merge-lane tests passed."

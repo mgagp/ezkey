@@ -512,6 +512,7 @@ inventory and improvement plan:
 |-----|--------------|----------------|
 | `changes` | Always | Path filter outputs (one per suite, plus `workflows` = `ci.yml` and `heavy` = not a push); all forced on `workflow_dispatch` and nightly |
 | `admin-ui` | `ezkey-admin-ui/**`, `specs/**` (except `*.md`), or a `ci.yml` change | `cmp` of `specs/admin-api/openapi-spec.json` vs `ezkey-admin-ui/openapi-spec.json`; Node from root `.nvmrc` (24 LTS); `npm ci`; `generate:api`; `tsc -b`; lint; Vitest; `vite build`; no-demo assert on `dist/` |
+| `admin-ui-walks` | Same path filter as `admin-ui` | Playwright walks of the built bundle against a mocked Admin API, EN and FR, no retry (`npm run test:walk`, no stack). The HTML report of a failed run is an artifact |
 | `backend` | Java reactor paths / root `pom.xml` / `scripts/build.sh` / `.mvn/**` / `docker/**` (except `*.md`) or workflows | JDK 25; install `checkstyle-config`; `spotless:check`; Checkstyle; full-reactor `install -DskipTests` (so `ezkey-tests` **compiles**); `test -pl '!ezkey-tests'` (H2 unit tests plus the Testcontainers real-Postgres classes, since the runner has Docker; **does not run** the Docker `ezkey-tests` suite) |
 | `ha-smoke` | Same path filter as `backend` (or `ci.yml`); PRs and nightly only | Live HA clean-start + HTTP probes through each HAProxy LB (and crypto management); expect documented status codes, never 503 (#905). On failure it prints the state and logs of unhealthy or restarted containers before teardown (#1259). Script: `scripts/ci-ha-lb-smoke.sh` |
 | `connectors` | `ezkey-connectors/**` (except `*.md`), the Admin API delivery port, its functional tests and `scripts/ci-connector-scenarios.sh` (or `ci.yml`); PRs and nightly only | Mock connector unit tests, then the Docker delivery scenarios and the log canary (#1206) |
@@ -707,7 +708,7 @@ failure with `./scripts/update-specs.sh --admin-from-build` (Maven and Docker, n
 refreshed files. The Auth API and Integration API specs are not checked this way yet: they still
 refresh from a live stack.
 
-**Not in PR CI:** Playwright Admin UI browser tests (need a live Docker stack + Demo Device),
+**Not in PR CI:** device-backed Admin UI browser tests (need a live Docker stack + Demo Device),
 running the full `ezkey-tests` functional suite, doctor-curated / java-doctor / pentest hygiene
 passes, and any tag-triggered Maven Central release (not implemented). The `ha-smoke` job is the
 exception that **does** start a Docker stack on PRs that touch backend/docker paths.
