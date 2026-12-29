@@ -4062,25 +4062,25 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/query-core@npm:5.108.9":
-  version: 5.108.9
-  resolution: "@tanstack/query-core@npm:5.108.9"
-  checksum: 10c0/d6a8dd6de4fd5bc8b4cb46d738dea3788d485f7077e00627c432a32eb361bcfe82770e949e627d3a6035bc7c519252cbadef46a36c7c89a45dd39c63553dd790
+"@tanstack/query-core@npm:5.108.10":
+  version: 5.108.10
+  resolution: "@tanstack/query-core@npm:5.108.10"
+  checksum: 10c0/ce00e8960750ea7e1696e467db43d088b93fc2cbe9601904946303265d0edadf2dab07dc50e18c9e2a50abc166f739d0af0e054d0c2419bcbf6ee1f6c9235859
   languageName: node
   linkType: hard
 
-"@tanstack/react-query@npm:5.108.9":
-  version: 5.108.9
-  resolution: "@tanstack/react-query@npm:5.108.9"
+"@tanstack/react-query@npm:5.108.10":
+  version: 5.108.10
+  resolution: "@tanstack/react-query@npm:5.108.10"
   dependencies:
-    "@tanstack/query-core": "npm:5.108.9"
+    "@tanstack/query-core": "npm:5.108.10"
   peerDependencies:
     "@types/react": ^18 || ^19
     react: ^18 || ^19
   peerDependenciesMeta:
     "@types/react":
       optional: true
-  checksum: 10c0/d47a65023fdb5f2dcd9d9581d049be1be04651ffc1a6b03e170f1a2ac30ed8b88ade8a87fe50332e95115ccb21a4fe71fd4a9038f08ec653313cb0ebcc5eb077
+  checksum: 10c0/7aa4b9c3d821c58f8d44daa755ce34c8fb0ebe1f9a1a19b139a7fcc86aefd762bb4741243adfa1a47f3390c0f3a5092fbdd674dbe7d9d8d1339af875e2e16532
   languageName: node
   linkType: hard
 
@@ -6894,7 +6894,7 @@ __metadata:
     "@react-navigation/native-stack": "npm:7.22.0"
     "@react-navigation/stack": "npm:7.13.0"
     "@rnx-kit/third-party-notices": "npm:3.0.4"
-    "@tanstack/react-query": "npm:5.108.9"
+    "@tanstack/react-query": "npm:5.108.10"
     "@types/jest": "npm:30.0.0"
     "@types/react": "npm:19.3.4"
     "@types/react-test-renderer": "npm:19.3.1"
@@ -6902,14 +6902,14 @@ __metadata:
     eslint: "npm:9.39.4"
     eslint-config-prettier: "npm:10.2.0"
     husky: "npm:9.1.7"
-    i18next: "npm:27.2.16"
+    i18next: "npm:27.2.17"
     jest: "npm:30.5.2"
     js-sha256: "npm:1.1.0"
     lint-staged: "npm:17.7.1"
     orval: "npm:8.56.0"
     prettier: "npm:3.10.3"
     react: "npm:19.3.1"
-    react-i18next: "npm:18.0.4"
+    react-i18next: "npm:18.0.5"
     react-native: "npm:0.89.1"
     react-native-config: "npm:1.7.2"
     react-native-gesture-handler: "npm:3.5.2"
@@ -7642,15 +7642,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"i18next@npm:27.2.16":
-  version: 27.2.16
-  resolution: "i18next@npm:27.2.16"
+"i18next@npm:27.2.17":
+  version: 27.2.17
+  resolution: "i18next@npm:27.2.17"
   peerDependencies:
     typescript: ^5 || ^6 || ^7
   peerDependenciesMeta:
     typescript:
       optional: true
-  checksum: 10c0/7028b5cef87ddd8e6c28287706f375a2119d146c3e7a9ab645b0716b89dec29ca82febefdd74e1c163e79b0eec6f99a7e2a3f20b458e4ad3805446080d223c47
+  checksum: 10c0/dca94c982011c1c29dfe9a325ad82e236761c9020cb0d45896aa011b94f4440e60d57a85273b458dc1fe97ba4284d907454d22a073a4e42f2da4c7c5eacba537
   languageName: node
   linkType: hard
 
@@ -10362,9 +10362,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-i18next@npm:18.0.4":
-  version: 18.0.4
-  resolution: "react-i18next@npm:18.0.4"
+"react-i18next@npm:18.0.5":
+  version: 18.0.5
+  resolution: "react-i18next@npm:18.0.5"
   dependencies:
     html-parse-stringify: "npm:^4.0.1"
   peerDependencies:
@@ -10377,7 +10377,7 @@ __metadata:
       optional: true
     typescript:
       optional: true
-  checksum: 10c0/e5064b41c3408be46c83844832900646b73bc2230ac09ce282f8f98cf9120f0687f2e37d43de3fbd342b37fea577ac93360281b38e8b952528a580e7f3b491ae
+  checksum: 10c0/fd4f44cd399bebb438722beae17ee7c43a35cfbb256d73f85f77116f1cef01e8837f1b46b6f21b50ef3ff35b6dfec83ad5be2b4ba8dae726fa04f0a66061ff26
   languageName: node
   linkType: hard
 
