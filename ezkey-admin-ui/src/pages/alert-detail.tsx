@@ -655,10 +655,11 @@ export default function AlertDetailPage() {
                     <p className="text-xs text-fg-muted">
                       {t('alerts:detail.manualResolveDescription')}
                     </p>
-                    <label className="text-xs font-medium">
+                    <label htmlFor="alert-manual-resolve-note" className="text-xs font-medium">
                       {t('alerts:detail.manualResolveNoteLabel')}
                     </label>
                     <Textarea
+                      id="alert-manual-resolve-note"
                       value={manualResolveNote}
                       onChange={(e) => setManualResolveNote(e.target.value)}
                       maxLength={500}
