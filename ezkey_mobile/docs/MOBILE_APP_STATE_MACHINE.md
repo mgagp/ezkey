@@ -84,6 +84,22 @@ have both the QR and the challenge in hand before scanning.
   their own phone. Separate channels are the ideal, not a requirement, and showing both on screen while
   reading the code aloud stays valid. Ezkey draws security boundaries without dogmatism.
 
+**One chance to answer.** Bind claims the invitation once. At verify, after the
+device proves knowledge of the invitation token, a wrong six-digit answer
+invalidates that enrollment. Start again with a fresh invitation. We accept the
+cost of a typo to avoid tracking guesses and coordinating additional states
+across the API and phone (Marc, 2026-12-30, #2005). Local
+input correction and requests refused before proof do not spend that chance.
+See the [verify contract](../../docs/ENDPOINT.md#c-enrollment-process-device-binding)
+and [server checks](../../ezkey-core/src/main/java/org/ezkey/enrollment/service/EnrollmentVerifyService.java).
+
+The [current wizard](../app/hooks/useEnrollmentWizard.ts) can clear the digits
+and retain a draft after a verify error. This permits another submission on
+screen. The [API test](../../ezkey-tests/src/test/java/org/ezkey/tests/security/enrollment/EnrollmentFlowSecurityTest.java)
+expects 400 for the wrong answer and 409 on resubmission. After confirmed
+invalidation the useful action is to request a new invitation. A lost response
+alone cannot establish invalidation.
+
 **During the session:** the operator can still read the challenge while the enrollment is `BOUND`,
 because verify runs at that state. Before giving it after a scan, they confirm who they are speaking
 to: a device has already scanned.
@@ -145,7 +161,7 @@ stateDiagram-v2
   DraftReady --> Verifying: primary + 6 digits
   Verifying --> Done: verify + persist OK
   Verifying --> ChallengeError: verify/persist fail
-  ChallengeError --> Verifying: primary retry
+  ChallengeError --> Verifying: resubmit from retained draft
   DraftReady --> ScanIdle: back (clear draft)
   DraftReady --> [*]: secondary cancel → Home
   Done --> [*]
@@ -154,6 +170,10 @@ stateDiagram-v2
   end note
   note right of DraftReady
     Guard: isBinding/isSubmitting block back
+  end note
+  note right of ChallengeError
+    Local retry can reach the API.
+    An INVALID invitation stays invalid.
   end note
 ```
 

@@ -45,8 +45,9 @@ Once signed, pass only display data to the trusted screen adapter. Keep the
 challenge and signature in memory in the original invocation. Include both
 in the body of every same-origin wait, including renewals. Keep them out of
 the DOM, URLs, persistent storage and diagnostic output. Discard them on
-completion, cancellation, navigation or expiry. If the pair is lost, start
-a new login. Never submit a wait without it to recover a pending flow.
+completion, cancellation, navigation or expiry. If the pair is lost, stop.
+Check any uncertain outcome before starting a new login. Never submit a
+wait without the pair to recover a pending flow.
 
 Do not run the ordinary page login handler in parallel. The isolated script
 handles cancellation and refreshes the app on cookie success. Use cookie
@@ -164,7 +165,8 @@ transit separately under the [Demo timing limit](../../TB-2026-12-28-central-bro
 
 ## Wait renewal and session issuance
 
-**F5 · proposed H2 cases.** Use a controlled clock and the
+**[F5 decision](../../TB-2026-12-28-central-browser-proof.md#wait-renewal) · H2 cases to run.**
+Use a controlled clock and the
 [existing timing constraints](../../TB-2026-12-28-central-browser-proof.md#pre-existing-conditions-touched).
 Allow for scheduling and network delays in a live run. The following example
 assumes a 120 s lifetime, negligible overhead and two separate successful
@@ -183,7 +185,7 @@ example. Count attempts, signatures, waits, polls and issued sessions separately
 Move approval to 55 s for a three-wait Demo case. An 80 s Admin slice with a
 120 s lifetime does not normally allow three waits.
 
-**Proposed renewal rule.** Keep one loop per flow in the isolated script.
+**Renewal rule.** Keep one loop per flow in the isolated script.
 Renew only on a recognized slice end while the original invocation is live,
 before the original deadline and without cancellation. For Demo require a
 well-formed `PENDING` or `READ` result with explicit `completed: false` and
@@ -208,6 +210,36 @@ new login. A lost response can coexist with a valid session. Race two valid
 waits for the same attempt and require at most one issue. Repeat with a
 mobile approval before expiry but the first joint decision at or after
 `expiresAt`. Expect zero new sessions even if the stored status is `ACCEPTED`.
+
+## Sign-in feedback walk
+
+**[F6](../../TB-2026-12-28-central-browser-proof.md#sign-in-feedback) · candidate messages.**
+Use disposable identities. In H1, check the toolbar cases. In H2, use both
+issuers and a separate Demo Device profile. Ask the tester what to do next
+within three seconds, then check the actual session count.
+
+| Situation | Suggested copy or action | Required observation |
+|---|---|---|
+| Toolbar detects the wrong origin | “Open your usual sign-in page from your bookmark.” | No login, signature or link derived from the page. |
+| Toolbar finds no local key for the configured target | “Use the browser profile you paired with Ezkey.” | No attempt or mobile prompt. Never infer server revocation or offer automatic pairing. |
+| Signing fails after creation, before the first wait | “Signing stopped. Start again from the Ezkey extension.” | Hide the code and QR. Cancel if possible. Otherwise let the attempt expire. No weaker path. |
+| A normal wait slice ends | Keep the current countdown and device instructions. | No new gesture or approval request. |
+| Issuer confirms sign-in ended without a session, even after mobile approval | “Sign-in did not complete. Start a new sign-in from the Ezkey extension.” | Discard this flow. On repeated failure direct the user to the operator. Never ask for approval of the old request. |
+| A final response goes missing or another wait may have won | “We couldn’t confirm sign-in. Check your session.” | Stop renewal. Check the existing identity route in cookie mode. No automatic login, repeat approval or assertion of failure. |
+
+Keep established refusal, expiry and rate-limit guidance when the outcome
+is known. Use the same safe message and action for indistinguishable server
+refusals. Test Admin decoys and real attempts with the same unusable proof.
+Compare visible copy, API shape, timing and retry behavior. In Demo check
+the displayed error reference as well as the text. Neither may imply an
+integration mismatch solely from a 403.
+
+For response loss, cut the response before and after the issuer commits.
+Check both profiles and issuer records. A current identity can predate this
+login or come from another tab. A signed-out check can race a late commit.
+Neither alone proves what happened to the attempt. If still uncertain, keep
+the outcome unknown and refer to the operator. Use issuer records for bearer
+tests. Keep proofs, codes and session material out of reports.
 
 ## Evidence to collect
 

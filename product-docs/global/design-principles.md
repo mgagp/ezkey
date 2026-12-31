@@ -61,6 +61,15 @@ different assumption. State what fails then. An agent may simplify within the ag
 frame (§20). Moving the boundary, weakening a promise or accepting a new gap goes back
 to the owner. [Honesty and security come first](#when-two-principles-conflict).
 
+**When considering a retry, ask what the person gets to do twice.** In
+[enrollment](../../ezkey_mobile/docs/MOBILE_APP_STATE_MACHINE.md#product-intent-one-bind-session)
+we accept the cost of a fresh invitation after an incorrect six-digit answer
+from a device that proved it holds the token. This avoids another guess, a
+shared retry counter and more recovery states. Renewing a
+login wait can be simpler when it grants no new attempt, time or authority.
+An unknown outcome calls for checking what committed before repeating an action
+(Marc, 2026-12-30, #2005).
+
 ### 5. Developer-first and operator-first
 
 The product is designed from the perspective of the engineer integrating it and the operator running it. Interfaces, documentation, and error messages are written for those audiences first, not for marketing or certification narratives.

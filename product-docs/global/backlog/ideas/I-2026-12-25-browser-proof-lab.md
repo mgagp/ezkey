@@ -77,6 +77,11 @@ and verified transport on the full protected path before drawing B2 conclusions.
 Wider Clean Start adoption (H3) stays independent so unrelated clients do not
 delay the lab. The trust anchor and tools still need a decision.
 
+On 2026-12-30 Marc chose [one authorization rule across existing wait cadences](../TB-2026-12-28-central-browser-proof.md#wait-renewal)
+for F5 (#2005). Renew the wait within the same attempt, without another
+signing ceremony. This keeps Demo inside its SDK budget and avoids unnecessary
+Admin requests. Stop automatic renewal when the outcome is uncertain.
+
 ### Accepted risks
 
 Marc allows loss of access on a lost profile in the lab. On 2026-12-28 he accepted

@@ -12,7 +12,7 @@
 - **Reviewer agent:** fresh read-only session on public files from the target commit
 - **Verdict:** GO with amendments
 - **Amend rate:** pending completion
-- **Status:** Open · F5 next
+- **Status:** Open · F6 next
 
 ## Decisions
 
@@ -22,6 +22,7 @@
 | F2 | Admin recovery and first privileged session | S2 after verification | amend | Marc accepted the [protected issuance rule](../../backlog/TB-2026-12-28-central-browser-proof.md#admin-recovery-and-first-access) on 2026-12-30. Recovery stays accessible without a paired browser. New ordinary access requires a fresh B2 login. |
 | F3 | Browser eligibility when the mobile credential changes | S2 | amend | Marc chose [option 3](../../backlog/ideas/browser-proof-lab/phone-replacement.md#option-3-in-lab-a) on 2026-12-30. Retain the browser key, suspend its authorization and require a separate local continuity check. Independent lifetimes remain open for study. |
 | F4 | Trusted local HTTPS for Clean Start | S2 | amend | Marc chose [H1 then H2](../../backlog/TB-2026-12-28-central-browser-proof.md#trusted-local-https) on 2026-12-30. H3 stays independent. The [fixture design](../../backlog/handoffs/HANDOFF-clean-start-local-https.md) must still identify the mechanism and secure approval for the trust anchor and any new dependency before G1. |
+| F5 | Owner lock trace and pre-existing conditions | S2 | amend | Marc accepted [wait renewal](../../backlog/TB-2026-12-28-central-browser-proof.md#wait-renewal) on 2026-12-30. Preserve each application's cadence, one signature per attempt, verification per protected wait and one consumption. No new renewal ceremony. |
 
 ## Lessons
 
@@ -35,7 +36,7 @@
 
 ## Follow-ups
 
-The F1 through F4 amendments update the brief, decision frame and
+The F1 through F5 amendments update the brief, decision frame and
 [extension walk](../../backlog/ideas/browser-proof-lab/extension-runbook.md)
 on `docs/lab-a-browser-proof`. The review covered the original design.
 The revised API remains a proposal. No prototype or G1 approval follows.
@@ -52,12 +53,19 @@ ends before login. The [optional Maven helper](../../../../ezkey-tests/src/test/
 performs a passwordless login. Source review did not establish an active bypass.
 Exercise these boundaries on the protected stack before claiming F2 works.
 
-**F5 · S2, open.** Review the draft [owner lock trace](../../backlog/TB-2026-12-28-central-browser-proof.md#vision-lock-trace),
+**F5 evidence.** The [owner lock trace](../../backlog/TB-2026-12-28-central-browser-proof.md#vision-lock-trace),
 [pre-existing conditions](../../backlog/TB-2026-12-28-central-browser-proof.md#pre-existing-conditions-touched)
-and [renewal cases](../../backlog/ideas/browser-proof-lab/extension-runbook.md#wait-renewal-and-session-issuance).
+and [renewal cases](../../backlog/ideas/browser-proof-lab/extension-runbook.md#wait-renewal-and-session-issuance)
+map the decisions to source and expected outcomes.
 The original review covered a separate proof submission. With B2, count
 proof checks per wait request. Host and runtime evidence remains pending.
 
-Other open topics are operator feedback (F6), product scope (F7) and
+**F6 · S2, open.** Review [sign-in feedback](../../backlog/TB-2026-12-28-central-browser-proof.md#sign-in-feedback).
+The original 204 submission is gone under B2. A locally signed request can
+still fail after phone approval. Distinguish a local setup problem, a
+definitive refusal and an unknown session outcome without disclosing account
+or browser eligibility.
+
+Other open topics are product scope (F7) and
 logging (F8). The maintainer discussion also tracks cancellation (F9) and
 the timing of the WebAuthn comparison (F10). All remain open.
