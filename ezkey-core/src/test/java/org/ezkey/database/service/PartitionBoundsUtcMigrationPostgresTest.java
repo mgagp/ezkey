@@ -160,79 +160,101 @@ class PartitionBoundsUtcMigrationPostgresTest {
     ZonedDateTime local = asOf.atZone(zoneId);
     LocalDate currentMonth = local.toLocalDate().withDayOfMonth(1);
     LocalDate nextMonth = currentMonth.plusMonths(1);
-    try (Connection connection = connect(database);
-        Statement statement = connection.createStatement()) {
-      dropMonthPartitions(statement);
-      createLocalMonth(statement, "ezkey_auth_attempt", currentMonth, zoneId, false);
-      createLocalMonth(statement, "ezkey_auth_attempt", nextMonth, zoneId, false);
-      createLocalMonth(statement, "ezkey_audit_log", currentMonth, zoneId, true);
-      createLocalMonth(statement, "ezkey_audit_log", nextMonth, zoneId, true);
+    try (Connection connection = connect(database)) {
+      installLocalMonthHelpers(connection);
+      dropMonthPartitions(connection);
+      createLocalMonth(connection, "ezkey_auth_attempt", currentMonth, zoneId, false);
+      createLocalMonth(connection, "ezkey_auth_attempt", nextMonth, zoneId, false);
+      createLocalMonth(connection, "ezkey_audit_log", currentMonth, zoneId, true);
+      createLocalMonth(connection, "ezkey_audit_log", nextMonth, zoneId, true);
     }
   }
 
-  private static void dropMonthPartitions(Statement statement) throws SQLException {
-    try (ResultSet rs =
-        statement.executeQuery(
-            "SELECT c.relname FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid"
-                + " JOIN pg_class p ON p.oid = i.inhparent"
-                + " WHERE p.relname IN ('ezkey_auth_attempt', 'ezkey_audit_log')"
-                + " AND c.relname ~ '^ezkey_(auth_attempt|audit_log)_\\d{4}_\\d{2}$'"
-                + " ORDER BY c.relname")) {
+  /**
+   * Session helpers so CREATE/DROP identifiers and bounds are bound parameters. Java never
+   * concatenates those values into SQL (CodeQL {@code java/sql-injection}).
+   */
+  private static void installLocalMonthHelpers(Connection connection) throws SQLException {
+    try (Statement statement = connection.createStatement()) {
+      statement.execute(
+          "CREATE OR REPLACE FUNCTION pg_temp.ezkey_drop_month_partition(p_name text)"
+              + " RETURNS void LANGUAGE plpgsql AS $fn$"
+              + " BEGIN"
+              + " IF p_name !~ '^ezkey_(auth_attempt|audit_log)_[0-9]{4}_[0-9]{2}$' THEN"
+              + " RAISE EXCEPTION 'unexpected partition name';"
+              + " END IF;"
+              + " EXECUTE format('DROP TABLE IF EXISTS %I CASCADE', p_name);"
+              + " END $fn$");
+      statement.execute(
+          "CREATE OR REPLACE FUNCTION pg_temp.ezkey_create_local_month("
+              + " p_parent text, p_name text, p_from timestamptz, p_to timestamptz,"
+              + " p_audit boolean) RETURNS void LANGUAGE plpgsql AS $fn$"
+              + " BEGIN"
+              + " IF p_parent NOT IN ('ezkey_auth_attempt', 'ezkey_audit_log') THEN"
+              + " RAISE EXCEPTION 'unexpected parent';"
+              + " END IF;"
+              + " IF p_name !~ '^ezkey_(auth_attempt|audit_log)_[0-9]{4}_[0-9]{2}$' THEN"
+              + " RAISE EXCEPTION 'unexpected partition name';"
+              + " END IF;"
+              + " IF p_audit THEN"
+              + " EXECUTE format("
+              + " 'CREATE TABLE %I PARTITION OF %I FOR VALUES FROM (%L) TO (%L)"
+              + " PARTITION BY LIST (api_name)', p_name, p_parent, p_from, p_to);"
+              + " EXECUTE format("
+              + " 'CREATE TABLE %I PARTITION OF %I FOR VALUES IN (%L)',"
+              + " p_name || '_admin', p_name, 'ADMIN_API');"
+              + " EXECUTE format("
+              + " 'CREATE TABLE %I PARTITION OF %I FOR VALUES IN (%L)',"
+              + " p_name || '_auth', p_name, 'AUTH_API');"
+              + " EXECUTE format("
+              + " 'CREATE TABLE %I PARTITION OF %I FOR VALUES IN (%L)',"
+              + " p_name || '_integration', p_name, 'INTEGRATION_API');"
+              + " ELSE"
+              + " EXECUTE format("
+              + " 'CREATE TABLE %I PARTITION OF %I FOR VALUES FROM (%L) TO (%L)',"
+              + " p_name, p_parent, p_from, p_to);"
+              + " END IF;"
+              + " END $fn$");
+    }
+  }
+
+  private static void dropMonthPartitions(Connection connection) throws SQLException {
+    try (Statement statement = connection.createStatement();
+        ResultSet rs =
+            statement.executeQuery(
+                "SELECT c.relname FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid"
+                    + " JOIN pg_class p ON p.oid = i.inhparent"
+                    + " WHERE p.relname IN ('ezkey_auth_attempt', 'ezkey_audit_log')"
+                    + " AND c.relname ~ '^ezkey_(auth_attempt|audit_log)_\\d{4}_\\d{2}$'"
+                    + " ORDER BY c.relname")) {
       List<String> names = new ArrayList<>();
       while (rs.next()) {
         names.add(rs.getString(1));
       }
-      for (String name : names) {
-        if (!name.matches("ezkey_(auth_attempt|audit_log)_\\d{4}_\\d{2}")) {
-          throw new IllegalStateException("unexpected partition name: " + name);
+      try (PreparedStatement drop =
+          connection.prepareStatement("SELECT pg_temp.ezkey_drop_month_partition(?)")) {
+        for (String name : names) {
+          drop.setString(1, name);
+          drop.execute();
         }
-        statement.execute("DROP TABLE IF EXISTS " + name + " CASCADE");
       }
     }
   }
 
   private static void createLocalMonth(
-      Statement statement, String parent, LocalDate month, ZoneId zoneId, boolean audit)
+      Connection connection, String parent, LocalDate month, ZoneId zoneId, boolean audit)
       throws SQLException {
     String name = parent + "_" + String.format("%04d_%02d", month.getYear(), month.getMonthValue());
     OffsetDateTime from = month.atStartOfDay(zoneId).toOffsetDateTime();
     OffsetDateTime to = month.plusMonths(1).atStartOfDay(zoneId).toOffsetDateTime();
-    if (audit) {
-      statement.execute(
-          "CREATE TABLE "
-              + name
-              + " PARTITION OF "
-              + parent
-              + " FOR VALUES FROM ('"
-              + from
-              + "') TO ('"
-              + to
-              + "') PARTITION BY LIST (api_name)");
-      for (String[] leaf :
-          new String[][] {
-            {"ADMIN_API", "_admin"}, {"AUTH_API", "_auth"}, {"INTEGRATION_API", "_integration"}
-          }) {
-        statement.execute(
-            "CREATE TABLE "
-                + name
-                + leaf[1]
-                + " PARTITION OF "
-                + name
-                + " FOR VALUES IN ('"
-                + leaf[0]
-                + "')");
-      }
-    } else {
-      statement.execute(
-          "CREATE TABLE "
-              + name
-              + " PARTITION OF "
-              + parent
-              + " FOR VALUES FROM ('"
-              + from
-              + "') TO ('"
-              + to
-              + "')");
+    try (PreparedStatement create =
+        connection.prepareStatement("SELECT pg_temp.ezkey_create_local_month(?, ?, ?, ?, ?)")) {
+      create.setString(1, parent);
+      create.setString(2, name);
+      create.setObject(3, from);
+      create.setObject(4, to);
+      create.setBoolean(5, audit);
+      create.execute();
     }
   }
 
