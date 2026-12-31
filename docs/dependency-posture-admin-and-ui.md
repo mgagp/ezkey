@@ -8,7 +8,7 @@ This note captures the **baseline inventory**, **2026-05 hygiene pass**, and **f
 | --- | --- | --- |
 | Spring Boot (Java reactor) | `spring-boot.version` in root [`pom.xml`](../pom.xml) | 4.1.1 |
 | SpringDoc OpenAPI | `springdoc.version` in root `pom.xml` | 3.0.3 |
-| MapStruct | `mapstruct.version` in root `pom.xml` | 1.6.3 |
+| MapStruct | `mapstruct.version` in root `pom.xml` | 1.7.0 |
 | Admin UI toolchain | [`ezkey-admin-ui/package.json`](../ezkey-admin-ui/package.json) | React 19, Vite 7, TypeScript ~5.9, Tailwind 4 |
 
 Bumped third-party libraries under the parent [`dependencyManagement`](../pom.xml) (ZXing, Bucket4j, Caffeine, Tink, ShedLock, ipaddress) should move together when security or compatibility requires it.
