@@ -102,11 +102,24 @@ Minimum evidence:
    and an N+1 build. Do not publish N+1 before both pass.
 4. Say in the [changelog](../CHANGELOG.md) that self-hosters must update the server before their
    users receive the N+1 app, and that servers older than 0.4.0 cannot refuse it cleanly (section 3).
-5. Publish Android and iOS independently. Neither waits for the other.
+5. Record the rollback target in the deploy ledger
+   ([`DEPLOYED.md`](lightsail/community/DEPLOYED.md)): the last server commit and edge schema that
+   passed step 3 together.
+6. Publish Android and iOS independently. Neither waits for the other.
 
 An app store can update a phone before a self-hoster updates the server. That person cannot sign in
 until it is. From server 0.4.0, the app says that the server must be updated. Revisit this limit at
 the first adopter.
+
+### Rollback once N+1 is published
+
+As soon as one store has distributed N+1, a server that speaks only N locks out every updated phone,
+and the older app cannot be pushed back to them. From then on:
+
+- Roll back only to a server and edge schema that speak **both** generations, or fix forward. On the
+  first N+1 deployment there is often no earlier one, so expect to fix forward.
+- Going back to an N-only server withdraws N+1. Marc decides, and users are told what stops working.
+- Before publication, the ordinary rollback of the playbook applies.
 
 ## 5. Open the window
 

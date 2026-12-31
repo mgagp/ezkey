@@ -1832,7 +1832,9 @@ protocol cleanly and progressively at the next incompatible change.
 1. **Baseline.** The 0.3.x wire contract is generation 1. A generation counts incompatible wire
    contracts, not releases.
 2. **Window.** The Auth API supports the current generation and the one before it, never more.
-3. **Order.** The server is deployed first. Android and iOS builds then ship independently.
+3. **Order.** The server is deployed first. Android and iOS builds then ship independently. Once one of
+   them is distributed, a rollback keeps both generations, or the fix goes forward. Returning to a
+   server without the newer generation is an owner decision.
 4. **Sunset.** The previous generation is retired after an announcement and at least 30 days after its
    successor is available to both mobile audiences. Its code is then deleted.
 5. **Security exception.** An unsafe contract can be withdrawn early, by owner decision, with the
