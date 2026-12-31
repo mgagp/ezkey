@@ -46,23 +46,42 @@ hand, mostly tooling minors, or patches held by a minor in the same group.
 
 ## Agent-authored lane
 
-Who merges an agent-authored PR that Dependabot did not open (owner, 2026-12-31). The Dependabot
-fast lane above does not cover these PRs. The classifier is
-[`scripts/agent-merge-lane.sh`](../../../../scripts/agent-merge-lane.sh). Other documents that say
-merge belongs to the owner point here for this exception. Reason: maximum agent autonomy at
-minimum risk, on the same bar as a Dependabot fast-lane merge, without widening that lane.
+Who merges an agent-authored PR that Dependabot did not open (owner, 2026-12-31, #2042). The
+Dependabot fast lane above does not cover these PRs. The classifier is
+[`scripts/agent-merge-lane.sh`](../../../../scripts/agent-merge-lane.sh); tests:
+`bash scripts/agent-merge-lane.test.sh`. Other documents that say merge belongs to the owner
+point here. Reason: maximum agent autonomy at minimum risk, without widening the Dependabot lane.
+
+The lane is **inactive until workflow wiring lands**. Until then the script only detects
+eligibility and merge stays with the owner.
 
 | Category | Entry | Held |
 |---|---|---|
-| **Light documentation** | Docs-only Markdown whose diff is a typo or a stale version anchor, and that changes no rule, policy, mandate, cadence, ignore rule, HITL hold, security claim or contract | Owning guides (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, module `AGENTS.md`), skills, hygiene and module READMEs, methodology, product intent, design principles, team roles, security and protocol docs, `CONFIGURATION.md`, any added or removed line, any edit that touches a rule word |
-| **Patch version bump** | Third-digit bumps in a manifest (`pom.xml`, `package.json`, pip requirements, `setup.py`) plus lockfile and license companions (`yarn.lock`, `package-lock.json`, `THIRD-PARTY.txt`, `thirdPartyLicenses.json`) | Minor or major; a new or removed dependency; crypto/auth names; security-sensitive source next to the bump |
+| **Light documentation** | Path allowlist only: top-level `docs/*.md` and dated hygiene notes, minus the deny list below. Diff is a 1:1 typo (Levenshtein ≤ 2) with no digit or version change, or a verified stale anchor in `docs/dependency-posture-admin-and-ui.md` whose new value equals the `pom.xml` source of truth. Caps: 5 files, 20 changed lines | Anything off the allowlist, including `docs/AUDIT_LOG_INTEGRITY.md`, `docs/cloudflare/**`, `docs/security/**`, `product-docs/global/hygiene/security-pentest/**`, `docs/decisions/**`, `product-docs/global/decisions/**`, `sites/**`, `normative-posture.md`, CHANGELOG and release notes, script-consumed files (`ezkey_mobile/docs/IOS_ANDROID_PARITY.md`, `docs/REQUEST_BUDGET.md`, `product-docs/global/ui-walk-done-gate.md`), owning guides, skills, READMEs, added or removed lines, mode changes, rule-word edits |
+| **Patch version bump** | Strict third-digit upgrade (`x.y.z` only, no qualifier, no downgrade, no prerelease) in `pom.xml`, `package.json` or pip `requirements*.txt`. npm and yarn stay in this lane: the classifier parses the manifest as JSON, requires the companion lockfile, checks that every `resolved` host is unchanged, and checks that the new version is recorded. Caps: 5 files, 40 changed lines. Target version published at least 3 days earlier (npm registry, Maven Central or PyPI); unknown publish time or offline lookup is held | Minor or major; lockfile-only; manifest without lockfile; license-file rewrite; `setup.py`; `didactic/` and `scripts/` requirements; Tink, Bouncy Castle, Spring Security, Spring Boot BOM, PostgreSQL JDBC, `expo-secure-store`, `okhttp`, `dompurify`, `helmet`, and the existing crypto/auth names, matched on package or word boundaries |
 
-Held on either category, matching the Dependabot exclusions: labels `hitl*` and `deferred:*`;
-`/bruno`; digest-only image refreshes with an unchanged tag; Docker; Android Gradle; workflow and
-CI files; `dependabot.yml`; JDK. A Dependabot PR stays on the Dependabot lanes.
+Held on either category: labels `hitl*` and `deferred:*`; `/bruno`; digest-only image refreshes;
+Docker; Android Gradle; workflow and CI files; `dependabot.yml`; JDK; empty diffs; missing base
+or head; unknown paths; deletions; renames; symlinks; binaries; mixed doc and code; gitlinks.
+A Dependabot PR stays on the Dependabot lanes. The affected module CI job must conclude
+`success`; `skipped` is held. The lane itself reads those conclusions (`CHECK_RUNS`, or the
+check-runs API).
 
-**Merge bar.** `ci-gate` green, 0 CodeQL alerts, 0 unresolved review threads, squash auto-merge
-pinned to the head SHA, no `--admin` merge, no ruleset bypass. Unknown input is held.
+**npm and yarn stay in the lane** (#2042). A plain-text lockfile compare held real patches such
+as `06576e83b` because integrity lines carry no version token. Structured compare plus a required
+lockfile is enough for this lane; declaring npm and yarn out would leave the common Admin UI and
+mobile patches on the owner for no extra proof.
+
+**Residuals** (human review still catches these; the script does not): a prose edit that changes
+meaning with no digit, version or rule-word change; lockfile integrity that still points at the
+same host; registry provenance and attestations; the vulnerability register. Follow-up: decide
+the exclusion list once for both lanes.
+
+**Merge bar.** `ci-gate` green, affected jobs `success`, 0 CodeQL alerts, 0 unresolved review
+threads, squash auto-merge pinned to the head SHA, no `--admin` merge, no ruleset bypass.
+Unknown input is held. If a merge on this lane breaks `main`, revert it, add the test that
+should have caught it, and only then consider an exclusion (same rule as the Dependabot fast
+lane).
 
 **Enforcement.** Compared options, least risk first:
 
@@ -73,11 +92,18 @@ pinned to the head SHA, no `--admin` merge, no ruleset bypass. Unknown input is 
 | Script (this classifier, with tests) | Reads the actual diff, fail-closed, same shape as [`scripts/dependabot-merge-lane.sh`](../../../../scripts/dependabot-merge-lane.sh). Chosen |
 | Workflow | Required to arm squash auto-merge. This change does not edit `.github/workflows/` |
 
-Until the owner lands the workflow described in the pull request that introduced this lane, the
-script detects eligibility and merge stays with the owner. `ci-gate` runs the classifier tests
-through the existing `scripts/dependabot-merge-lane.test.sh` step, so the proof does not wait on
-that workflow. Widening the lane follows the Dependabot rule: add the missing proof first, then
-the rule and its test case.
+`ci-gate` runs the classifier tests through the existing `scripts/dependabot-merge-lane.test.sh`
+step. The standalone command is `bash scripts/agent-merge-lane.test.sh`. Widening the lane
+follows the Dependabot rule: add the missing proof first, then the rule and its test case.
+
+**Pre-arming checklist** (no workflow change in #2042):
+
+1. Recheck CodeQL right before the merge; an alert that appears after arming must disarm.
+2. A `gh pr view` failure in the disarm step fails the job (fail closed).
+3. Kill switch: disable the workflow, or add a `hitl` label.
+4. Put an `agent-auto-merged` label on every merge (do not create the label until arming).
+5. Agents open PRs as the owner's account, so author identity is not a boundary.
+6. `set -o pipefail` in every workflow step that pipes the classifier.
 
 ## Cadence
 

@@ -418,7 +418,7 @@ and [`docs/cloudflare/integration-api-schema-validation.md`](../docs/cloudflare/
 - `cloudflare/upload-integration-api-schema.sh` - list or upload community Integration artifact (same shield token; does not delete Auth)
 - `cloudflare/upload-integration-api-schema-community.sh` - thin alias of `upload-integration-api-schema.sh`
 - `dependabot-merge-lane.sh` / `dependabot-merge-lane.test.sh` - Dependabot fast-lane classifier
-- `agent-merge-lane.sh` / `agent-merge-lane.test.sh` - agent-authored lane classifier (light docs, patch bumps). Policy: [`product-docs/global/hygiene/dependabot/README.md`](../product-docs/global/hygiene/dependabot/README.md) § Agent-authored lane
+- `agent-merge-lane.sh` / `agent-merge-lane.test.sh` - agent-authored lane classifier (light docs, patch bumps). Standalone tests: `bash scripts/agent-merge-lane.test.sh`. Policy: [`product-docs/global/hygiene/dependabot/README.md`](../product-docs/global/hygiene/dependabot/README.md) § Agent-authored lane (#2042)
 
 ## Recommended Workflow
 

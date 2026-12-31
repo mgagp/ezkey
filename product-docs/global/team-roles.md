@@ -4,8 +4,8 @@ The project names **functions** first. Each function is a check that an issue st
 acceptance line and a PR backs with proof (a command, a skill run, a recorded review). It is played
 by the session doing the work, by an independent Claude Code pass, or by **Marc**, who owns every
 decision and every merge, except the Dependabot fast lane and the
-[agent-authored lane](hygiene/dependabot/README.md#agent-authored-lane) (reason: those two lanes
-are standing owner rules, not a delegation). How Claude Code runs them: [`CLAUDE.md`](../../CLAUDE.md) § *Verification
+[agent-authored lane](hygiene/dependabot/README.md#agent-authored-lane) (inactive until workflow
+wiring lands, #2042; reason: those two lanes are standing owner rules, not a delegation). How Claude Code runs them: [`CLAUDE.md`](../../CLAUDE.md) § *Verification
 functions in Claude Code*.
 
 | Function | What it checks | How it runs | Grokbot alias |
