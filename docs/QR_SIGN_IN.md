@@ -104,6 +104,10 @@ warning is the confirmation). To see it work: turn the account option on, sign i
 card, then sign in again. A *Lab* section on the card still sends the automatic form by hand, to
 watch the server refuse it.
 
+Manual walks that start many sign-ins from one browser can hit Demo Login's **429**: it allows 10
+sign-in starts per client address per minute. Raise `DEMO_LOGIN_RATE_LIMIT_PER_MINUTE` for the
+walk (see the [Demo Login configuration](../ezkey-demo-login/CONFIGURATION.md)); the default stays 10.
+
 An enrollment bound without its own URL is compared with `EZKEY_QR_AUTH_BASE_URL` (the public Auth
 URL), because the container reaches the Auth API at an internal address. This comparison never adds
 a host to the allowlist and never changes where a request goes. See the Demo Device
