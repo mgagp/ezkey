@@ -30,7 +30,7 @@ is not a deliverable and it does not get fixed by growing the module into a prod
   ids are small integers. The server-side four conditions for automatic sign-in
   ([`QR_SIGN_IN.md`](../docs/QR_SIGN_IN.md)) and the signed, code-bearing approval stay the real
   controls; the simulator adds none.
-- **It runs on the evaluator's machine only.** Do not publish it as an image, do not put it behind
+- **It runs on the evaluator's machine only.** The compose files publish its port on `127.0.0.1` only (Marc, 2026-12-30). Do not publish it as an image, do not put it behind
   the community instance or a public tunnel. Full reasoning and what an attacker can reach:
   [`SECURITY_POSTURE.md`](../docs/SECURITY_POSTURE.md) § *What Ezkey does not do*.
 - Reopen only if the Demo Device is published as an image (a registry package) or an adopter

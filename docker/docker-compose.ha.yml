@@ -535,7 +535,7 @@ services:
     volumes:
       - demo-device-data-ha:/app/data
     ports:
-      - "8083:8083"
+      - "127.0.0.1:8083:8083"
       - "127.0.0.1:8084:8084"
     networks:
       - ezkey-network-ha

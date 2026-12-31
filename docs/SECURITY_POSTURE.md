@@ -393,8 +393,8 @@ used alone.
   also needs the integration switch, a recognized browser and a scanned QR (see
   [QR sign-in](#qr-sign-in-and-automatic-approvals-1892-1906)), and carries the attempt's code. The
   simulator is not published as an image and runs on the evaluator's machine; every page says so.
-  The compose files publish its port (`8083`, `3080`) on every host interface, so anyone on the same
-  network can also reach it directly; nothing here treats that network as trusted. Reopen with a
+  The compose files publish its port (`8083`, `3080`) on `127.0.0.1` only, so another device on the
+  network cannot reach it; an operator who publishes it wider owns that choice. Reopen with a
   per-session token if it is ever published or run for real users. Proposed in #1944 for Marc's review on
   2026-12-28.
 - **Demo Login's API key is a plain environment variable.** The integration key and secret of the
