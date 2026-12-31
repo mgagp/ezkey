@@ -19,10 +19,11 @@ same digest and inside the word budget below.
 
 - **Enter when:** the operator asks for the monthly digest / monthly activity recap, or a
   calendar month has closed and a recap is wanted.
-- **Exit when:** the digest is distilled into the template, the bilingual pages and the
-  index, RSS, and sitemap edits are in the digest PR, and the word count is at or under the cap.
+- **Exit when:** the maintainer's recollection pass is folded into the draft, the bilingual pages
+  and the index, RSS, and sitemap edits are in the digest PR, and the word count is at or under
+  the cap.
 - **Call next:** Communication / editorial review of the public copy, then the Cloudflare
-  preview for the operator's visual check. Production waits for the operator's explicit go.
+  preview for the maintainer's final reading. Production waits for the maintainer's explicit go.
 - **Not needed when:** the operator wants a product-facing **versioned** release note (use
   `changelog.html` when that lane carries real content).
 
@@ -36,11 +37,12 @@ same digest and inside the word budget below.
   in plain language. Those codes never appear in the public copy.
 - Template: `sites/ezkey-org-editorial/templates/monthly-digest.template.md`.
 - The word budget and the unfinished-work rules below.
+- The maintainer's remarks on the first draft, given in conversation (see **Recollection pass**).
 
 ## Output
 
 - A draft at `sites/ezkey-org-editorial/fr/draft-monthly-digest-YYYY-MM.md`
-  (body authored in English first).
+  (body authored in English first, with a French reading copy at the end, draft only).
 - Published bilingual HTML detail pages: `sites/ezkey-org/monthly-digest-YYYY-MM.html` (EN) and
   `sites/ezkey-org/fr/monthly-digest-YYYY-MM.html` (FR).
 - **Index excerpt** (draft section in the markdown file; published into the matching
@@ -86,18 +88,22 @@ same digest and inside the word budget below.
    **Still in motion** after "In short" and before the subject palette.
 8. **Omit empty sections** — only render buckets that saw real activity, and omit **Still in
    motion** when nothing qualifies. Keep the palette order so months stay comparable.
-9. **Publish bilingually:** create EN + FR HTML for the detailed digest; prepend the index entry on
-   `monthly-digest.html` and `fr/monthly-digest.html`; add matching RSS `<item>` at the top of
-   [`monthly-digest.rss`](../../../sites/ezkey-org/monthly-digest.rss) and
-   [`fr/monthly-digest.rss`](../../../sites/ezkey-org/fr/monthly-digest.rss); add detail URLs to
-   `sitemap.xml`. On the first digest published under the ongoing-work rule, update the index
-   lede (EN and FR) as described under **Monthly digests index**, and align the one-line
-   description in `sites/ezkey-org/README.md` (it still says the months are Git-distilled only).
-   Leave already published detail pages as they are.
-10. **Hand off.** Stop once the draft pages are in the digest PR. Coordination routes
-    Communication / editorial review of the public copy, then a Cloudflare preview
-    (`scripts/cloudflare/deploy-ezkey-org-preview.sh`) for the operator's visual check.
-    Production (`scripts/cloudflare/deploy-ezkey-org-production.sh`) waits for the operator's
+9. **Stop for the first reading.** Give the maintainer the first draft as text, in the language
+   they work in. No HTML, no index edit, and no preview yet. Wait for their remarks.
+10. **Fold the remarks in** as described under **Recollection pass**. If the first draft was written
+    before the month closed, rerun steps 2 and 3 now and correct what changed.
+11. **Build the pages bilingually:** create EN + FR HTML for the detailed digest; prepend the
+    index entry on `monthly-digest.html` and `fr/monthly-digest.html`; add matching RSS `<item>` at the top of
+    [`monthly-digest.rss`](../../../sites/ezkey-org/monthly-digest.rss) and
+    [`fr/monthly-digest.rss`](../../../sites/ezkey-org/fr/monthly-digest.rss); add detail URLs to
+    `sitemap.xml`. On the first digest published under the ongoing-work rule, update the index
+    lede (EN and FR) as described under **Monthly digests index**, and align the one-line
+    description in `sites/ezkey-org/README.md` (it still says the months are Git-distilled only).
+    Leave already published detail pages as they are.
+12. **Hand off.** Stop once the pages are in the digest PR. Coordination routes Communication /
+    editorial review of the public copy, then a Cloudflare preview
+    (`scripts/cloudflare/deploy-ezkey-org-preview.sh`) for the maintainer's final reading.
+    Production (`scripts/cloudflare/deploy-ezkey-org-production.sh`) waits for the maintainer's
     explicit go. This ritual publishes ezkey.org only.
 
 ## Index excerpt rules
@@ -171,6 +177,37 @@ technical months drowned the reader.
   before the window end, for whom. Work not merged by then, and issue themes, go only in
   **Still in motion**, and only when they serve the same one or two product intentions.
 
+## Recollection pass
+
+Recorded 2026-12-31 (Marc). Applies from the December 2026 digest onward. Git shows what landed.
+It does not show what the maintainer weighed, noticed, or read that month. Reading the first draft
+brings those thoughts back, and this pass puts them into the text.
+
+1. **Collect.** The remarks come from the maintainer only, after they read the first draft. Do not
+   guess them, and do not write a memory or an opinion they did not give.
+2. **Check each remark by its nature.**
+   - *A decision or a fact about the project:* check it against the repository. If they disagree,
+     tell the maintainer before writing. A decision the repository does not record yet also goes
+     to its owning document.
+   - *An impression:* keep it as the maintainer's view, never as a measured result.
+   - *Something from the wider field:* confirm it with a public source and its date. One clause is
+     usually enough, tied to what it changed for Ezkey.
+3. **Place it.** Put the remark in the section it explains, in the digest's own voice. Do not add a
+   section for remarks, except the signed note in step 5. Use only what helps an outside reader; not every remark has to appear.
+4. **Keep the proportion.** The word cap still holds. When a remark needs room, cut the weakest
+   sentence of the first draft. Keep the English and French versions in step.
+5. **Signed note, only on request.** When the maintainer dictates a personal text and asks for it
+   as its own section, place it before "In short", in the first person and signed. Keep their
+   words, order the ideas, cut repetition, and link an article that already makes the point. It
+   sits outside the word cap; the digest itself stays under it. First used for December 2026, as a
+   year-end note.
+6. **Name the gaps.** Compare the remarks with the product intent, the design principles and the
+   agent rules. Report any difference to the maintainer; do not change those documents or soften
+   the text to hide it.
+7. **Report back.** Tell the maintainer, in conversation, where each remark went and which ones
+   were left out, with the reason. The repository is public: a remark left out because it is
+   private is not written in the draft, its source note, or the PR.
+
 ## Word budget
 
 Recorded 2026-12-01 (Marc). Past published months are the upper bound, not the target.
@@ -188,6 +225,7 @@ sits under that median.
 
 - **Target:** about **400** English words / **480** French words (about two minutes).
 - **Hard cap:** **500** English / **600** French. Stay at or under the cap.
+- **First draft:** stay near the target. The room up to the cap is for the recollection pass.
 - The higher French budget is room for the same sentences, not for new ideas.
 - If **Still in motion** would push the digest over the cap, shorten the subject buckets.
   Keep that note to 2-4 sentences. Do not open a second, longer section to make room.
