@@ -96,6 +96,11 @@ to the affected paths (#2005). Keep ordinary Clean Start unchanged. Only the
 protected H2 stack must automate initial enrollment without printing setup
 credentials. The invitation closes after use, but the device keeps the token.
 
+On 2026-12-31 Marc chose [option B for cancellation](../TB-2026-12-28-central-browser-proof.md#cancellation-and-session-issuance)
+for F9 (#2005). The application issuing the session decides atomically between
+cancellation and consumption of that flow. This lets Alice cancel after phone
+approval until the issuer consumes the flow. Later she can sign out.
+
 ### Accepted risks
 
 Marc allows loss of access on a lost profile in the lab. On 2026-12-28 he accepted
@@ -221,7 +226,6 @@ Reopen the relay question before promoting any self-service path. For a future r
 session count and each profile's `/me` result. Require exactly one session for the
 paired initiator on success. Require zero for a different profile, origin or flow,
 missing proof, or a login the issuer has confirmed cancelled or expired even
-when the device approved. [F9](../TB-2026-12-28-central-browser-proof.md#cancellation-and-session-issuance)
-will settle the cancellation cutoff.
+when the device approved. Exercise [both cancellation orderings](browser-proof-lab/extension-runbook.md#cancellation-walk).
 A concurrent wait must never yield a second session. Record the operator effort as
 well as the outcome before judging [product fit](../../design-principles.md).

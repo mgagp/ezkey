@@ -246,7 +246,7 @@ tests. Keep proofs, codes and session material out of reports.
 
 ## Cancellation walk
 
-**[F9](../../TB-2026-12-28-central-browser-proof.md#cancellation-and-session-issuance) · proposed tests for B.**
+**[F9](../../TB-2026-12-28-central-browser-proof.md#cancellation-and-session-issuance) · option B selected, checks pending.**
 Control ordering at the issuer in tests. Click timing alone cannot establish
 which operation won. Run both applications with a valid flow and proof.
 
@@ -254,10 +254,10 @@ which operation won. Run both applications with a valid flow and proof.
 |---|---|
 | Cancel wins while pending or read | No session. Stop renewal. A late response or a second wait cannot revive the flow. |
 | Phone approves, pause before local consumption, cancel wins, resume wait | Preserve mobile acceptance for audit. Zero sessions, no remembered browser update and no credential rotation. |
-| Issuance commits first, delay delivery, then cancel | Exactly one session. No cancellation confirmation. Check the session and use normal sign-out. Preserve unrelated sessions. |
+| Issuance commits first, delay delivery, then cancel | Exactly one session. No cancellation confirmation. Check the session and use normal sign-out. Cancellation must leave unrelated sessions alone. |
 | Lose the cancellation reply or navigate away with a wait in flight | Keep an unconfirmed result uncertain. No automatic restart. Inspect issuer records and both profiles. |
 
-Repeat with two waits and a duplicate cancel. Verify at most one issuance,
+Repeat with two waits, including a renewal, and a duplicate cancel. Verify at most one issuance,
 zero after confirmed cancellation, and no effect on a separate login.
 Check wrong flow bindings and Admin decoys for equivalent generic feedback
 and timing. Record outcomes without secrets.
@@ -311,7 +311,7 @@ the ordinary extension UI refuses to create.
 | M rejects after the extension signs | Zero sessions on any wait. |
 | Approve after one or more [wait renewals](#wait-renewal-and-session-issuance) | One signing gesture and signature, one Core proof verification per valid wait and exactly one session. Check that the extension never calls the Authentication API. |
 | Drop the proof before renewal or call ordinary GET wait on the protected attempt | Zero sessions from that request, including after a valid earlier slice. No alternate transport. An ordinary unprotected integration still works. |
-| Race cancellation against issuance | Compare the issuer's outcome with the [proposed F9 cases](#cancellation-walk). |
+| Race cancellation against issuance | Check the [F9 cases](#cancellation-walk). Zero sessions if cancellation wins, exactly one if issuance commits first. |
 | Expire, disable a parent or revoke the key before Core decides | Zero sessions. Include a previously accepted but expired result. |
 | Lose a final response or race two waits on one authorized flow | At most one new session. Verify the original deadline never moves. Inspect the issuer before retrying. |
 | Unknown Admin name or decoy, repeated invalid input, storage outage | No authorization, no key or account disclosure. Compare shapes and timing, verify limits and inspect redacted logs. |

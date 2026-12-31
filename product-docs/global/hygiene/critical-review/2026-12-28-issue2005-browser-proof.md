@@ -12,7 +12,7 @@
 - **Reviewer agent:** fresh read-only session on public files from the target commit
 - **Verdict:** GO with amendments
 - **Amend rate:** pending completion
-- **Status:** Open · F9 next
+- **Status:** Open · F10 next
 
 ## Decisions
 
@@ -74,5 +74,16 @@ The invitation closes while the token remains in use. Check actual service
 output and the protected stack from startup in the [logging walk](../../backlog/ideas/browser-proof-lab/extension-runbook.md#logging-checks).
 No runtime evidence has been collected.
 
-The maintainer discussion continues with [cancellation (F9)](../../backlog/TB-2026-12-28-central-browser-proof.md#cancellation-and-session-issuance)
-and the timing of the WebAuthn comparison (F10). Both remain open.
+### Maintainer follow-ups
+
+These questions arose after the independent review and do not change its
+finding count or severity ratings.
+
+**F9 · Decided.** On 2026-12-31 Marc chose [option B](../../backlog/TB-2026-12-28-central-browser-proof.md#cancellation-and-session-issuance)
+for #2005. Cancellation remains effective until the issuer atomically
+consumes the flow. Today's Admin 204 cannot establish that cancellation won.
+[Test both orderings](../../backlog/ideas/browser-proof-lab/extension-runbook.md#cancellation-walk)
+and retain F6 handling for lost replies.
+
+**F10 · Open.** Decide [when to compare the browser proof with WebAuthn](../../backlog/TB-2026-12-28-central-browser-proof.md#webauthn-comparison)
+and what evidence would justify a separate experiment.

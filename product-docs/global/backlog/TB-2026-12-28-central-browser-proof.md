@@ -29,6 +29,7 @@ This mapping carries them into the brief. G1 remains open.
 | F6 · Option C, local guidance and private server reasons | [Sign-in feedback](#sign-in-feedback) | [Test what Alice does next](ideas/browser-proof-lab/extension-runbook.md#sign-in-feedback-walk) after a confirmed refusal and after a lost response. |
 | F7 · Lab only | [Promotion decision](ideas/I-2026-12-25-browser-proof-lab.md#promotion-notes) | An optional supported mode requires a separate ADR based on measured results and approved by Marc. |
 | F8 · Scope logging fixes and protect H2 bootstrap | [Logging and bootstrap](#logging-and-bootstrap) | [Capture actual output](ideas/browser-proof-lab/extension-runbook.md#logging-checks) from startup. Keep ordinary Clean Start unchanged and preserve automated enrollment in H2. |
+| F9 · B, cancellation until atomic consumption | [Cancellation and session issuance](#cancellation-and-session-issuance) | [Test both orderings](ideas/browser-proof-lab/extension-runbook.md#cancellation-walk) at each issuer, including a lost reply. A confirmed cancellation excludes issuance even after phone approval. |
 
 ## Browser proof transport
 
@@ -336,7 +337,7 @@ browser interoperability. This check exercises only encoding and verification.
 | Slice ends while pending | Send the same pair again only for the same live flow. Verify anew. No deadline extension, cached authorization or second user gesture. Loss of the pair prevents renewal. Check any uncertain outcome before starting over. |
 | Device accepts before or during a wait | Keep the signed mobile outcome. Either order can succeed only on a wait carrying a valid proof for the same attempt. Before authorizing, recheck deadline, scope, policy, key generation, eligible parents and cancellation. A previous wait cannot satisfy the proof requirement. |
 | Missing, malformed, stale or invalid proof, unavailable verifier or rate limit | Fail closed. Bound work and request size, reject duplicate fields and invalid encodings. Preserve the decoy response and timing envelope. A failed request cannot alter another flow or yield any authorization. |
-| Rejection, effective cancellation, expiry or account replacement | No new authorization. Check expiry even for stored approvals. [F9](#cancellation-and-session-issuance) must settle when cancellation takes effect. |
+| Rejection, effective cancellation, expiry or account replacement | No new authorization. Check expiry even for stored approvals. Under [F9](#cancellation-and-session-issuance) a cancellation that wins at the issuer blocks every wait for that flow. |
 
 **Integration boundary.** Apply the joint check before constructing the wait DTO,
 including its nested attempt and any device token. Keep the raw mobile outcome
@@ -385,7 +386,7 @@ stack. The last column describes proposed checks for B2. No protected walk has r
 | [Integration controller:228,444–504,544–563](../../../ezkey-integration-api/src/main/java/org/ezkey/integration/api/controller/IntegrationApiAuthAttemptController.java), [integration-api.ts:102,158–174,210–230](../../../ezkey-sdk/javascript/src/integration-api.ts) | GET defaults to 30 s / 2 s. Server caps the slice. SDK starts a 60 s timer and clears it before reading the body. | Check the protected POST, bounded body handling and strict response shape. Never request an 80 s slice through a 60 s client. |
 | [login-flow.ts:66,158–216](../../../ezkey-demo-login/src/server/login-flow.ts), [http.ts:110,182–219](../../../ezkey-demo-login/src/server/http.ts), [login-page.tsx:36–42,95–121](../../../ezkey-demo-login/src/web/login-page.tsx) | Demo requests up to 25 s with 1 s polls. UI repeats on pending and shows read status. Flow cookie lasts 600 s. Pending map cap 1,000. | A cookie cannot extend the attempt. Check the deadline and consume once inside the SQLite write transaction. |
 | [Admin wait factory:44–50,94–103](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/AdminAuthAttemptWaitRequestFactory.java), [AdminAuthService.java:358–415,466–495,524–538](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/AdminAuthService.java), [login.tsx:39,125–189,532–561](../../../ezkey-admin-ui/src/pages/login.tsx) | Poll every 2 s. Remaining time plus 15 s is capped by the request slice. UI counts down and can renew a 408 after ≥5 s while live. | Keep the waiter secret, decoy behavior and countdown. Scheduling slack grants no extra validity. One protected wait loop in the isolated script. |
-| [AuthAttemptRepository.java:171–197,384–388](../../../ezkey-core/src/main/java/org/ezkey/authattempt/domain/repository/AuthAttemptRepository.java), [AuthAttemptPendingService.java:364–367](../../../ezkey-core/src/main/java/org/ezkey/authattempt/service/AuthAttemptPendingService.java) | Device retrieval sets `READ`. Response and cancellation use conditional writes. Admin marks session issuance only once. | Recheck eligibility at issuance. Keep the [Demo commit limit](#decision-rules-and-failure-behavior) explicit. F9 still owns cancellation ordering. |
+| [AuthAttemptRepository.java:171–197,384–388](../../../ezkey-core/src/main/java/org/ezkey/authattempt/domain/repository/AuthAttemptRepository.java), [AuthAttemptPendingService.java:364–367](../../../ezkey-core/src/main/java/org/ezkey/authattempt/service/AuthAttemptPendingService.java) | Device retrieval sets `READ`. Response and cancellation use conditional writes. Admin marks session issuance only once. | Recheck eligibility at issuance. Enforce [F9](#cancellation-and-session-issuance) locally and keep the [Demo commit limit](#decision-rules-and-failure-behavior) explicit. |
 | [Demo config:53](../../../ezkey-demo-login/src/server/config.ts), [Integration limits:54–57](../../../ezkey-integration-api/CONFIGURATION.md), [Admin limits:172–180,253–254](../../../ezkey-admin-api/CONFIGURATION.md) | Defaults per minute include 10 Demo starts per IP, 200 Integration waits/cancels per key and 10/20/100 Admin waits/cancels per IP+attempt/IP/process. Concurrent Admin waits cap at 10/IP and 100/process. | Count each renewal. Verify limits on protected routes and measure overlapping waits, refusals and decoys in a rate-limited run. |
 | [Admin error mapping:39–55,76–80](../../../ezkey-admin-ui/src/lib/map-passwordless-wait-error.ts), [Demo mapping:250–263](../../../ezkey-demo-login/src/server/login-flow.ts) | Admin accepts a timeout type or status 408. Demo maps 403 to an integration mismatch. | Classify by typed outcome. Fail closed on missing evidence. Apply [F6](#sign-in-feedback) before choosing a user action. |
 | [Admin:50–53](../../../ezkey-admin-api/config/application-docker.properties), [Integration:53–56](../../../ezkey-integration-api/config/application-docker.properties), [Auth dev:49–52](../../../ezkey-auth-api/config/application-docker-dev.properties), [Demo:6–18](../../../ezkey-demo-login/src/server/log.ts) | Docker Admin and Integration set Ezkey INFO, Spring Web and SQL bind WARN. Auth dev sets DEBUG, INFO and WARN respectively. Demo logs fields to standard streams. | Check effective levels with profile overrides. Capture all container output on success, refusal and malformed or oversized bodies (F8). |
@@ -487,9 +488,11 @@ before adding a public error code, permission or endpoint.
 
 ## Cancellation and session issuance
 
-**F9 · Open for Marc (#2005).** Alice approves on her phone, then clicks
-Cancel while the browser still shows a countdown. The application has yet
-to issue her session. Can it still honor the cancellation?
+**F9 · Marc chose B on 2026-12-31 (#2005).** Alice approves on her phone,
+then clicks Cancel while the browser still shows a countdown. If the issuer
+accepts her cancellation before it consumes that flow, no session can follow.
+If issuance commits first, cancellation cannot undo it. Delivery of the
+response to the browser may come later.
 
 **Current behavior at `ae39d4de8`.** The [Admin UI](../../../ezkey-admin-ui/src/pages/login.tsx)
 stops waiting and sends a best-effort cancel. [AdminAuthService:748–784](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/AdminAuthService.java)
@@ -511,11 +514,12 @@ the order of events in a different application.
 | B · Let the issuer decide until it consumes the flow | If cancellation wins locally, no session can follow for that flow, even after approval. Once issuance commits, use normal sign-out. | Keep Demo's local check. Admin needs a durable cancellation decision mutually exclusive with issuance. |
 | C · Also revoke a session already issued | Requires identifying and revoking exactly that session. Earlier use remains possible. | Adds revocation authority, correlation and recovery for lost responses. |
 
-**Recommendation for Lab A · B.** Keep the mobile decision for audit.
+**Lab A rule.** Keep the mobile decision for audit.
 Use the existing flow binding for cancellation. At each issuer, serialize
-cancellation and consumption for the same flow. In Admin, a conditional
-write must exclude the competing outcome in the same transaction as the
-corresponding change. Check this before token rotation. In Demo, keep
+cancellation and consumption for the same flow. Once either wins, duplicate
+requests and renewed waits cannot change the outcome. In Admin, make the
+two writes mutually exclusive and commit consumption with session creation.
+Check the result of the conditional write before token rotation. In Demo, keep
 consumption inside the synchronous write before remembering a browser.
 This local guarantee does not extend the [Core revocation window](#decision-rules-and-failure-behavior).
 
@@ -524,7 +528,7 @@ alone cannot establish that issuance was prevented. Only confirm cancellation
 when the issuer can guarantee it. Otherwise follow [F6](#sign-in-feedback)
 and preserve decoy behavior. Never silently revoke a different session.
 The storage and response contract remain open. Exercise [both orderings](ideas/browser-proof-lab/extension-runbook.md#cancellation-walk)
-before accepting the guarantee.
+before claiming the implementation meets this rule.
 
 ## Logging and bootstrap
 
@@ -612,19 +616,56 @@ anchor and any new dependency. F4 authorizes no installation. Check trust
 across two empty-stack starts. Recreate the lab pairings on each empty
 database. The extension never installs a root or bypasses TLS.
 
-## Remaining review
+## WebAuthn comparison
 
-Compare against WebAuthn used solely for the browser assertion. Both designs
-need trusted registration, challenge binding and control of the local flow.
-WebAuthn supplies browser-enforced RP scope and origin data. Here the extension,
-its updates and two small login adapters carry much of that responsibility.
-See [WebAuthn verification](https://www.w3.org/TR/webauthn-3/#sctn-verifying-assertion)
-and [NIST verifier name binding](https://pages.nist.gov/800-63-4/sp800-63b.html#phish).
+**F10 · Open for Marc (#2005).** When could a comparison still change
+what we build? Apply [§4](../design-principles.md#where-to-stop) to the
+same login. Keep the enrolled Ezkey phone, explicit mobile approval,
+trusted first registration, central verification and local session issuer.
+Vary only the browser proof. The comparison authorizes no new dependency,
+fallback or change to [product intent](../product-intent.md#non-goals-and-boundaries).
+
+**Two questions.** Can an unrelated site get a valid proof for the service?
+Can another profile on the genuine site use the same credential? The first
+concerns [verifier name binding](https://pages.nist.gov/800-63-4/sp800-63b.html#phish).
+The second tests what pairing means to the adopter.
+
+| Check | Lab A extension | Narrow WebAuthn comparison |
+|---|---|---|
+| Initial trust | Supervise import of the public key for one account, profile and origin. Trust the extension installation and updates. | Supervise [registration](https://www.w3.org/TR/webauthn-3/#sctn-registering-a-new-credential) at the application origin. Assume no attestation requirement. Record the credential ID, public key, account and relying party (RP) configuration. |
+| Recurring proof | Trust the extension to start its own login, check the top-level origin and sign the challenge for that flow. Core checks the signed statement. | The app calls `navigator.credentials.get()` on its own origin. Core [verifies the assertion](https://www.w3.org/TR/webauthn-3/#sctn-verifying-assertion), including challenge, exact expected origin, RP ID hash, flags and signature. The [RP ID](https://www.w3.org/TR/webauthn-3/#rp-id) alone does not distinguish ports. |
+| Access from another profile | Expect refusal when that profile lacks the paired key. A healthy extension and separate key storage are assumptions. A signature cannot attest a unique profile. | Test actual credential availability. Even a [single-device credential](https://www.w3.org/TR/webauthn-3/#sctn-credential-backup) says nothing about which browser profile can invoke that authenticator. |
+| Cost to measure | Installation, permissions, updates, two app adapters and support after profile loss. | Registration, prompts, available authenticators, server library and RP configuration. Account for handling repeat waits within one attempt without treating an assertion as a fresh login or prompting again. |
+
+In both designs bind the challenge to the application's original local flow.
+The issuer must still enforce F9. Neither signature by itself determines
+which browser receives a cookie. Compare these outcomes separately.
+
+1. Alice starts in paired profile A and approves. Expect one session for A.
+2. A remote, unpaired B starts a genuine login and Alice approves its QR.
+   B has no access to her credential. Expect zero sessions for that attempt.
+3. A second profile on Alice's healthy workstation starts its own flow on
+   the genuine site. Can it invoke the same credential with the user's
+   cooperation? Record this separately from the remote relay. Accepting
+   that profile would reopen the current pairing requirement.
+
+**Timing options.** Deferring everything to the F7 ADR saves design effort
+but may surface a simpler alternative late. Building both now would require
+two implementations before we know which question needs measurement.
+The proposed middle course is to compare designs before G1, exercise only
+the extension in Lab A and revisit the comparison with H2 results. If a
+specific uncertainty could change the decision, propose a separate, bounded
+WebAuthn test before promotion. Label estimates and untested outcomes as
+such. If the design comparison already changes the case for the extension,
+return to Marc before coding. The [F7 ADR](ideas/I-2026-12-25-browser-proof-lab.md#promotion-notes)
+remains necessary for any supported mode.
+
+## Remaining review
 
 The [independent review](../hygiene/critical-review/2026-12-28-issue2005-browser-proof.md)
 covered the original direct submission proposal. The [owner decisions](#vision-lock-trace)
-now include the [F8 logging scope](#logging-and-bootstrap).
-F9 is next. Settle [when cancellation takes effect](#cancellation-and-session-issuance).
+now include the [F9 cancellation rule](#cancellation-and-session-issuance).
+F10 is next. Decide [when to compare the two browser proofs](#webauthn-comparison).
 Before G1, resolve the remaining findings including revocation timing, origin
 configuration and installation effort. Stop if a page can choose the signed
 challenge, a weaker path issues a session, or keeping the extension trustworthy
