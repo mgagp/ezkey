@@ -27,7 +27,7 @@ ezkey-org:exclude-end -->
 <!-- Meta line: "Monthly digest · December 2026" -->
 <!-- Eyebrow label: "December 2026 in review" -->
 
-# First versions, and a sign-in that starts with you
+# First versions, and sign-in by QR code
 
 December gave Ezkey its first numbered versions and tied every approval to the person who is signing in.
 
@@ -79,15 +79,15 @@ ezkey-org:exclude-end -->
 
 ## Index excerpt (draft only)
 
-Ezkey's first numbered versions, sign-in by typed code or QR that starts with the person signing in, and a year-end note on working with agents.
+Ezkey's first numbered versions, sign-in by typed code or QR code, and a year-end note on working with agents.
 
 ## Index excerpt FR (draft only)
 
-Les premières versions numérotées d'Ezkey, une connexion par code ou QR qui part de la personne qui se connecte, et un mot de fin d'année sur le travail avec les agents.
+Les premières versions numérotées d'Ezkey, une connexion par code saisi ou par code QR, et un mot de fin d'année sur le travail avec les agents.
 
 ## French reading copy (draft only)
 
-# Premières versions, et une connexion qui part de vous
+# Premières versions, et la connexion par code QR
 
 Décembre a donné à Ezkey ses premières versions numérotées et lié chaque approbation à la personne qui se connecte.
 
