@@ -395,8 +395,7 @@ used alone.
   simulator is not published as an image and runs on the evaluator's machine; every page says so.
   The compose files publish its port (`8083`, `3080`) on `127.0.0.1` only, so another device on the
   network cannot reach it; an operator who publishes it wider owns that choice. Reopen with a
-  per-session token if it is ever published or run for real users. Proposed in #1944 for Marc's review on
-  2026-12-28.
+  per-session token if it is ever published or run for real users. Accepted by Marc on 2026-12-30 (#1944).
 - **Demo Login's API key is a plain environment variable.** The integration key and secret of the
   demo tenant's integration live in the community `.env` and the container environment (#1430).
   Its users and session-token hashes live in a SQLite file on the `demo-login-data` volume. There
