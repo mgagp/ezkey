@@ -27,6 +27,7 @@ This mapping carries them into the brief. G1 remains open.
 | F4 · H1 then H2 | [Trusted local HTTPS](#trusted-local-https) | H3 is independent. Agree the local trust mechanism before G1. |
 | F5 · Keep each application's cadence and one authorization rule | [Wait renewal](#wait-renewal) | [Count requests and sessions](ideas/browser-proof-lab/extension-runbook.md#wait-renewal-and-session-issuance). No new gesture, attempt or deadline on renewal. |
 | F6 · Option C, local guidance and private server reasons | [Sign-in feedback](#sign-in-feedback) | [Test what Alice does next](ideas/browser-proof-lab/extension-runbook.md#sign-in-feedback-walk) after a confirmed refusal and after a lost response. |
+| F7 · Lab only | [Promotion decision](ideas/I-2026-12-25-browser-proof-lab.md#promotion-notes) | An optional supported mode requires a separate ADR based on measured results and approved by Marc. |
 
 ## Browser proof transport
 
@@ -363,10 +364,12 @@ the decoy timing envelope. An Admin success response lost in transit cannot
 authorize a second issue. Inspect the first session before starting over.
 
 **Operations.** Use short transactions around mutations. Never hold a database
-connection for a browser gesture or long wait. Log only an internal correlation
+connection for a browser gesture or long wait. For new browser-proof events
+log only an internal correlation
 ID, coarse outcome and duration. Sanitize caller-controlled values. No raw
 challenges, fingerprints, signatures, codes, QR content, credentials or cookies
 in logs, traces or evidence. Test both success and refusal with log capture.
+See the [bootstrap constraint](#logging-and-bootstrap) before claiming coverage.
 Keep scope checks aligned with [lifecycle governance](../../../docs/LIFECYCLE_GOVERNANCE.md).
 
 ## Pre-existing conditions touched
@@ -481,6 +484,44 @@ Keep diagnostics with the operator under [the logging rules](#decision-rules-and
 Try the [feedback walk](ideas/browser-proof-lab/extension-runbook.md#sign-in-feedback-walk)
 before adding a public error code, permission or endpoint.
 
+## Logging and bootstrap
+
+**F8 · S3, open for Marc.** At `6095ef5ca`, the [Admin controller](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/controller/AdminAuthController.java)
+sanitizes the username for its own login and recovery messages. The original
+value still reaches [AdminAuthService](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/AdminAuthService.java)
+(196, 235) and [AdminRecoveryService](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/AdminRecoveryService.java)
+(189, 214, 229, 253, 271). Both write it to application logs. The existing
+[controller test](../../../ezkey-admin-api/src/test/java/org/ezkey/admin/controller/AdminAuthControllerLoggingTest.java)
+captures the controller logger. The [service challenge test](../../../ezkey-admin-api/src/test/java/org/ezkey/admin/service/AdminAuthServiceChallengeLoggingTest.java)
+checks the challenge. Neither establishes safe username handling in both services.
+
+**Proposed scope.** In the Admin change remove redundant username fields on
+the touched paths. Route any necessary caller-controlled text through
+[LogSanitizer](../../../ezkey-core/src/main/java/org/ezkey/util/LogSanitizer.java)
+at the logging call. It neutralizes control characters and leaves ordinary
+names readable. Omit secrets entirely, even at DEBUG. Preserve identity lookup,
+structured audit semantics and F6 responses. In the protected [Demo error path](../../../ezkey-demo-login/src/server/login-flow.ts)
+use a controlled outcome instead of copying exception text or upstream details.
+Avoid a repository-wide rewrite.
+
+**Separate H2 constraint.** [Compose](../../../docker/docker-compose.yml)
+defaults to `FULL`. [Admin bootstrap](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/AdminBootstrapService.java)
+deliberately prints the initial enrollment token, challenge and QR, as required
+by its [current test](../../../ezkey-admin-api/src/test/java/org/ezkey/admin/service/AdminBootstrapServiceLoggingTest.java).
+The [two current modes](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/config/BootstrapCredentialsOutputMode.java)
+keep recovery codes out of logs. `RECOVERY_PRIMARY` also omits the bind material
+from the credentials file that [bootstrap-init](../../../docker/bootstrap-init/bootstrap-init.sh)
+needs to enroll Demo Device on an empty stack.
+
+**Proposal for the protected run only.** Preserve [F2](#admin-recovery-and-first-access)
+automation by supplying initial enrollment material only through the restricted
+credentials file and suppressing its console output at the source. Verify
+removal of the bind material after use. This requires a separate decision on
+the bootstrap change. Neither current mode alone meets both goals. Leave
+ordinary Clean Start unchanged. H1 can proceed independently. Keep full H2
+logging evidence pending until the [output checks](ideas/browser-proof-lab/extension-runbook.md#logging-checks)
+pass from startup onward.
+
 ## Trusted local HTTPS
 
 **F4 · Marc chose H1 then H2 for Lab A on 2026-12-30
@@ -522,8 +563,8 @@ and [NIST verifier name binding](https://pages.nist.gov/800-63-4/sp800-63b.html#
 
 The [independent review](../hygiene/critical-review/2026-12-28-issue2005-browser-proof.md)
 covered the original direct submission proposal. The [owner decisions](#vision-lock-trace)
-now include F6 [sign-in feedback](#sign-in-feedback). F7 is next. Review
-[what would require a product decision](ideas/I-2026-12-25-browser-proof-lab.md#promotion-notes).
+now include the [F7 lab boundary](ideas/I-2026-12-25-browser-proof-lab.md#promotion-notes).
+F8 is next. Review [application logging and bootstrap](#logging-and-bootstrap).
 Before G1, resolve the remaining findings including revocation timing, origin
 configuration and installation effort. Stop if a page can choose the signed
 challenge, a weaker path issues a session, or keeping the extension trustworthy

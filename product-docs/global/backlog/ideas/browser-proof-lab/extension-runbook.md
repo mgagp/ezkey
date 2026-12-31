@@ -244,6 +244,30 @@ Neither alone proves what happened to the attempt. If still uncertain, keep
 the outcome unknown and refer to the operator. Use issuer records for bearer
 tests. Keep proofs, codes and session material out of reports.
 
+## Logging checks
+
+**[F8](../../TB-2026-12-28-central-browser-proof.md#logging-and-bootstrap) · proposed checks.**
+Use disposable identities and synthetic test values. Keep raw output in the
+isolated fixture. Retain only coverage, component, effective level, outcome
+and counts. Do not attach raw logs, credentials files or traces to the report.
+
+1. Capture the actual Admin login and recovery service loggers on success and
+   refusal, including an unknown user. Check for a known safe event so empty
+   capture cannot pass. Verify caller text is omitted or neutralized and the
+   credential values never appear. Check normal and diagnostic levels.
+2. In H1 inspect extension and page diagnostics. In H2 capture all containers
+   from startup, including bootstrap, proxy and Demo services. Check that
+   automated enrollment still completes, the credentials file has restricted
+   access, bind material is removed after use and first access still needs B2.
+3. Exercise a successful wait, refusal, renewal, lost response, malformed
+   and oversized requests (400/413 where applicable). Include errors before
+   the controller runs. Check the actual emitting component, including its
+   exception output. Match short codes in context to avoid counting an
+   unrelated number as a disclosure.
+4. Report missing coverage separately. Stop the protected walk on exposed
+   credentials, retire test material and repeat from a clean fixture after
+   correction. Filtering a report cannot establish that logs were clean.
+
 ## Evidence to collect
 
 Repeat for Demo and Admin with typed selection and QR wherever available. On A,
