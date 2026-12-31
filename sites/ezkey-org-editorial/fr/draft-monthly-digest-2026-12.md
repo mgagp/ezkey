@@ -29,7 +29,7 @@ ezkey-org:exclude-end -->
 
 # First versions, and sign-in by QR code
 
-December gave Ezkey its first numbered versions and tied every approval to the person who is signing in.
+December gave Ezkey its first numbered versions and fixed a security bug that could match an authentication request to the wrong person.
 
 ## A year-end note
 
@@ -47,7 +47,7 @@ Agents are probabilistic machines, and I still believe [we should not clip their
 
 ## In short
 
-December served two intentions. The first was to make sure that the person who approves a sign-in is the one who just started it. The second was to turn a repository into versions that someone can download, verify and upgrade. Both were tested quickly: a serious flaw turned up right after the second version, and the fix became the third. The year had opened on a text console for administering Ezkey; it closes on versions anyone can download.
+December served two intentions. The first was to fix a security bug that could let an authentication request be matched to the wrong person. The second was to turn a repository into versions that someone can download, verify and upgrade. Both were tested quickly: a serious flaw turned up right after the second version, and the fix became the third. The year had opened on a text console for administering Ezkey; it closes on versions anyone can download.
 
 ## Still in motion
 
@@ -89,7 +89,7 @@ Les premières versions numérotées d'Ezkey, une connexion par code saisi ou pa
 
 # Premières versions, et la connexion par code QR
 
-Décembre a donné à Ezkey ses premières versions numérotées et lié chaque approbation à la personne qui se connecte.
+Décembre a donné à Ezkey ses premières versions numérotées et corrigé une faille de sécurité qui pouvait associer une demande d'authentification à la mauvaise personne.
 
 ## Mot de fin d'année
 
@@ -107,7 +107,7 @@ Les agents sont des machines probabilistes, et je crois toujours qu'[il ne faut 
 
 ## En bref
 
-Décembre a servi deux intentions. La première : s'assurer que la personne qui approuve une connexion est bien celle qui vient de la lancer. La seconde : passer d'un dépôt de code à des versions qu'on peut télécharger, vérifier et mettre à niveau. Les deux ont vite été mises à l'épreuve : une faille sérieuse est apparue juste après la deuxième version, et son correctif est devenu la troisième. L'année s'était ouverte sur une console texte pour administrer Ezkey; elle se termine sur des versions que chacun peut télécharger.
+Décembre a servi deux intentions. La première : corriger une faille de sécurité qui pouvait associer une demande d'authentification à la mauvaise personne. La seconde : passer d'un dépôt de code à des versions qu'on peut télécharger, vérifier et mettre à niveau. Les deux ont vite été mises à l'épreuve : une faille sérieuse est apparue juste après la deuxième version, et son correctif est devenu la troisième. L'année s'était ouverte sur une console texte pour administrer Ezkey; elle se termine sur des versions que chacun peut télécharger.
 
 ## Encore en cours
 
