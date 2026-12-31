@@ -6,6 +6,10 @@ documents only. The Ezkey extension directory, HTTPS fixture, key import and
 [proposed API](../../TB-2026-12-28-central-browser-proof.md) still need to be built.
 Use disposable test identities and a dedicated browser profile.
 
+Follow [B2, selected in F1](../../TB-2026-12-28-central-browser-proof.md#browser-proof-transport).
+Count one signature per login and one Core verification per protected wait
+request. Do not install a second proof transport as a fallback.
+
 ## What runs where
 
 Think of the extension as a small local client installed in one browser profile.
@@ -15,10 +19,10 @@ or in deciding which key to trust.
 
 | Proposed file | Job | Boundary |
 |---|---|---|
-| `manifest.json` | Declare Manifest V3, toolbar action, worker and permissions. | Request `activeTab`, `scripting` and a single configured HTTPS Auth host. No all-sites access, cookie-reading permission or external messaging. |
+| `manifest.json` | Declare Manifest V3, toolbar action, worker and permissions. | Request `activeTab` and `scripting`. No Authentication API host permission, all-sites access, cookie-reading permission or external messaging. |
 | `popup.html`, `popup.js` | Show the configured account, verified origin and actions **Create key** or **Sign in**. Show the public fingerprint during setup. | Open from the browser toolbar. Closing this temporary window must not lose a pending wait. |
-| `worker.js` | Hold the signing logic, look up a non-extractable private CryptoKey in extension-origin IndexedDB and send the short proof request. | No raw private key export, sync, remote code, free-form fetch or externally callable signing function. A non-extractable key can still be used by compromised extension code. |
-| `login.js` | Run in the isolated world of the selected top-level document. Start the same-origin login, then display its result and run the existing wait and cancel loop. | Only two fixed route adapters, Demo and Admin. Keep the cookie browser-managed and the Admin waiter secret inside the isolated flow. |
+| `worker.js` | Look up a non-extractable private CryptoKey in extension-origin IndexedDB. Sign once and return the signature privately to the initiating script. | No network submission, private key export, sync, remote code or externally callable signing function. Compromised extension code could still use the key. |
+| `login.js` | Run in the isolated world of the selected top-level document. Start the same-origin login and own the protected wait and cancel loop. | Use only fixed Demo and Admin routes. Keep the cookie browser-managed and the Admin waiter secret inside the isolated flow. |
 
 The [temporary tab permission](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab)
 allows access after a user gesture. It does not certify a login. Bind the gesture
@@ -28,22 +32,25 @@ extension-generated invocation ID. Use the browser's
 to identify the document. Validate before login, before signing and before
 continuing. Discard stale callbacks. If navigation interrupts a wait, cancel
 when possible and let the server deadline expire otherwise. Navigation cannot
-retract a proof or session already committed.
+retract an in-flight request or a session already committed.
 
 The isolated script issues its own same-origin POST with the configured username
 and existing CSRF protections. Use a fresh response from the fixed endpoint.
 Reject redirects. Keep display data in the script until the worker responds.
 Accept the challenge only from this invocation's private result. Do not read
 one from a page event or DOM. Validate every [extension message](https://developer.chrome.com/docs/extensions/develop/concepts/messaging)
-and sender. Reject arbitrary URLs and page-initiated operations. The worker
-posts to a fixed Authentication API path with credentials omitted and redirects
-disabled. [Host permissions](https://developer.chrome.com/docs/extensions/develop/concepts/network-requests)
-alone cannot constrain the request to that path.
+and sender. Reject arbitrary URLs and page-initiated operations.
 
-After submission, pass only display data to the trusted screen adapter. Keep
-one owner of the wait loop. Do not run the ordinary page login handler in
-parallel. The isolated script handles cancellation and refreshes the app on
-cookie success. Use cookie mode for the interactive Admin walk and separately
+Once signed, pass only display data to the trusted screen adapter. Keep the
+challenge and signature in memory in the original invocation. Include both
+in the body of every same-origin wait, including renewals. Keep them out of
+the DOM, URLs, persistent storage and diagnostic output. Discard them on
+completion, cancellation, navigation or expiry. If the pair is lost, start
+a new login. Never submit a wait without it to recover a pending flow.
+
+Do not run the ordinary page login handler in parallel. The isolated script
+handles cancellation and refreshes the app on cookie success. Use cookie
+mode for the interactive Admin walk and separately
 verify bearer issuance at the API boundary. A closed popup or an idle
 [Chrome service worker](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle)
 can disappear during a long wait. Losing the worker before proof completion
@@ -102,8 +109,8 @@ claiming compatibility. See [Mozilla's temporary installation guide](https://ext
 ## Evidence to collect
 
 Repeat for Demo and Admin with typed selection and QR wherever available. On A,
-click **Sign in** in the toolbar. Check the exact origin. After proof submission
-use M to approve. Inspect the new session count and check `GET /api/me` for Demo
+click **Sign in** in the toolbar. Check the exact origin. Once the code or QR
+appears, use M to approve. Inspect the new session count and check `GET /api/me` for Demo
 or `GET /api/v1/admin/auth/me` for Admin from both profiles. Clear test sessions
 between rows. Use a controlled integration fixture to exercise invalid states
 the ordinary extension UI refuses to create.
@@ -115,9 +122,12 @@ the ordinary extension UI refuses to create.
 | Two flows in A, approval and proof on different attempts | Zero sessions. No transfer across flows, accounts, tenants or origins. |
 | Other port, frame, redirected login, replaced document before signing, or page-provided challenge | No signature for the foreign flow. No new session. |
 | Missing extension, absent key, wrong key, invalid proof, absent positive SDK marker or old server | No protected session. Never retry as ordinary login. |
-| Device accepts before proof, or rejects after proof | Zero sessions even if the missing evidence arrives later. |
+| M approves before the first protected wait | Zero sessions until a valid wait for that live flow. Exactly one on joint success. A late wait after expiry must fail. |
+| M rejects after the extension signs | Zero sessions on any wait. |
+| Let two wait slices time out, then approve during the third | One signing gesture, one signature, three Core verifications and exactly one session. Count requests separately from internal polls. Check that the extension never calls the Authentication API. |
+| Drop the proof before renewal or call ordinary GET wait on the protected attempt | Zero sessions from that request, including after a valid earlier slice. No alternate transport. An ordinary unprotected integration still works. |
 | Cancel before consumption, expire, disable a parent or revoke the key before Core decides | Zero sessions. Include a previously accepted but expired result. |
-| Repeat proof, lose its reply, race two waits on one authorized flow | At most one new session. Verify the original deadline never moves. |
+| Lose a final response or race two waits on one authorized flow | At most one new session. Verify the original deadline never moves. Inspect the issuer before retrying. |
 | Unknown Admin name or decoy, repeated invalid input, storage outage | No authorization, no key or account disclosure. Compare shapes and timing, verify limits and inspect redacted logs. |
 | Direct Admin API request without proof, including bearer mode | No new cookie, token or session. Check alternate issuance and recovery routes. |
 

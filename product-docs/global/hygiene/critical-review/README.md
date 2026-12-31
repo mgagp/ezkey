@@ -89,6 +89,8 @@ Never ask bare “No-Go.” Never invent `I-*` / `TB-*` per finding.
   CR6 (Grok 4.7 reviewing Claude; GO with amendments, 4/4)
 - [`2026-12-18-pr1906-qr-sign-in.md`](2026-12-18-pr1906-qr-sign-in.md) —
   QR sign-in slice 3 (fresh same-family review, GO with amendments, 3/3)
+- [`2026-12-28-issue2005-browser-proof.md`](2026-12-28-issue2005-browser-proof.md) —
+  Lab A browser proof (Claude reviewing Codex, open)
 
 ## How to invoke (operator cheat sheet)
 

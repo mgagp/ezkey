@@ -7,8 +7,8 @@
 - **Priority:** `P3` (experimental)
 - **GitHub issue:** `#2005`
 - **Created at:** `2026-12-25`
-- **Updated at:** `2026-12-28`
-- **Last reviewed at:** `2026-12-28`
+- **Updated at:** `2026-12-30`
+- **Last reviewed at:** `2026-12-30`
 - **Captured by:** Marc
 - **Component tags:** `core`, `auth-api`, `integration-api`, `demo-login`, `demo-device`, `admin-ui`, `admin-api`, `sdk`, `security`
 - **Lane:** program. A new browser participant and a first-use trust decision cross application boundaries.
@@ -56,6 +56,11 @@ Login, Demo Device and Admin UI. Document what the experiment assumes about the
 first key before detailed design. Administrator involvement in subsequent experiments
 is open. The [design discussion](browser-proof-lab/first-pairing.md) proposes the scope.
 
+On 2026-12-30 Marc selected [B2 for Lab A](../TB-2026-12-28-central-browser-proof.md#browser-proof-transport)
+after review F1 (#2005). The issuer carries the proof with each protected wait
+and Core verifies it. This keeps verification central without adding an anonymous
+submission route. B1 remains a design alternative only.
+
 ### Accepted risks
 
 Marc allows loss of access on a lost profile in the lab. On 2026-12-28 he accepted
@@ -67,8 +72,9 @@ should become a product policy, the trust channel and bootstrap remain open.
 
 Use the existing enrollment semantics as a reference, distinguish session issuance
 from device approval and compare candidates by user effort and observable outcomes.
-Explore central verification in the Authentication API first. Keep the integrating
-application responsible for its own session and avoid distributing keys to it.
+Keep mobile approval on the Authentication API. Keep the integrating application
+responsible for its own session and avoid distributing browser verification keys to it.
+Measure retries and issuer effort before reconsidering the transport.
 
 ### Stop and return to the owner if
 

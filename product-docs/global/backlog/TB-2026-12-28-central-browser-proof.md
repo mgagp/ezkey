@@ -8,17 +8,33 @@
 - **Lane:** A · program · P3
 - **GitHub issue:** `#2005` · [review and decision](https://github.com/mgagp/ezkey/issues/2005)
 - **Created at:** `2026-12-28`
-- **Updated at:** `2026-12-28`
+- **Updated at:** `2026-12-30`
 - **Captured by:** Codex with Marc
 
-## Decision for review
+## Browser proof transport
 
-Let Ezkey verify the browser signature in the Authentication API and combine the
-result with mobile approval in Core. Let each application issue its own session.
-The application already knows which browser started its login. Ezkey already
-knows the enrollment and the attempt. **One fresh attempt per local flow** joins
-those two decisions without giving the extension an integration API key or
-requiring every integrator to maintain a browser key directory.
+**Marc chose B2 for Lab A on 2026-12-30** ([review F1](../hygiene/critical-review/2026-12-28-issue2005-browser-proof.md#decisions),
+[#2005](https://github.com/mgagp/ezkey/issues/2005)). The extension signs once.
+Every protected wait carries that proof through the application that will issue
+the session. Core verifies it for that request and checks the mobile decision
+on the same attempt. The issuer alone can consume the local flow, once.
+
+| Option | What the issuer and Core would do | Decision |
+|---|---|---|
+| A · direct submission | The extension sends a signature directly to the Authentication API. Core stores a receipt. | Set aside. This keeps the signature out of the app but adds a public route and a separate submission to correlate. |
+| B1 · separate deposit | The issuer checks the local flow and forwards proof once over an authenticated route. Later waits rely on a stored receipt. | Reserve for a design review if repeated verification proves costly or verification must precede the mobile prompt. It requires receipt expiry, retry and invalidation rules. |
+| B2 · proof on every wait | The issuer checks the flow on every wait. Core verifies the supplied proof each time. | Selected. No separate deposit or durable proof receipt. The app now handles sensitive proof data on every slice. |
+
+**B1 is a design alternative only.** Plan only B2 for Lab A. Never switch
+to B1, ordinary wait or mobile-only authorization on failure. A change of
+transport needs a new decision. The Authentication API still serves the phone.
+Future device-assisted pairing remains a separate question.
+
+**One fresh attempt per local flow** lets the SDK carry the proof without
+distributing a browser key directory or giving the extension integration
+credentials. Presenting two values together cannot establish physical
+co-location. The design depends on trusted challenge provenance, an immutable
+mapping to the initiating flow and secrecy of both the proof and the flow binding.
 
 Imagine two profiles. Alice approves the code for B on her genuine phone while
 sitting at paired profile A. B can have the correct login cookie and a genuine
@@ -40,12 +56,12 @@ sequenceDiagram
     B-->>M: User sees relayed code or QR B
     M->>E: Genuine approval of B
     A->>S: A toolbar click starts a separate flow A
-    Note over A,E: A can sign only its own fresh challenge A
-    B->>S: Wait on flow B
-    S->>E: Check attempt B
+    Note over E,A: A can sign only its own fresh challenge A
+    B->>S: Wait on flow B with an unpaired signature
+    S->>E: Check that proof against attempt B
     E-->>S: No joint authorization for B
     S-->>B: No session
-    Note over A,S: A has no approval for A either
+    Note over S,A: A has no approval for A either
 ```
 
 ### Scope and trust
@@ -84,17 +100,21 @@ sequenceDiagram
 | Demo backend → Integration API · `POST /api/v1/auth-attempts` | Existing authenticated create, existing request. Add `browserChallenge` to 201. Use a single configured origin per integration. |
 | Extension's tab → Demo Login · `POST /api/login` | Pass that field through on 200 alongside the current login, display data and flow cookie. Store one immutable login → attempt mapping. |
 | Extension's tab → Admin API · `POST /api/v1/admin/auth/login` | Same additive field on the pending 200, including a random indistinguishable value for decoys. Admin uses its own configured origin, key and waiter secret. |
-| Extension worker → Authentication API · **new** `POST /api/v1/auth-attempts/browser-proof` | JSON with only `browserChallenge` and `browserSignature`. One short request per login. No cookies, waiter secret, device proof token or integration credentials. |
+| Isolated script → Demo Login · `POST /api/login/{loginId}/wait` | Send `browserChallenge` and `browserSignature` in the body on every slice. Demo checks the flow cookie and resolves the attempt from its own mapping. |
+| Demo backend → Integration API · proposed `POST /api/v1/auth-attempts/{id}/wait` | Authenticate the integration, check attempt ownership and carry the same pair alongside the wait settings. Only a joint success may return `ACCEPTED` and top-level `browserProofVerified: true`. The local cookie stays with Demo. |
+| Isolated script → Admin API · `POST /api/v1/admin/auth/passwordless-wait` | Add the same pair to the current attempt ID, selector and waiter secret on each slice. Verify the local capability and use Core directly. Keep the Admin secret inside this exchange. |
 | Enrolled device → Authentication API · `POST /api/v1/auth-attempts/pending` and `/respond` under the same prefix | Existing typed and scanned paths and [signed strings](../../../docs/AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md) stay unchanged. Keep explicit approval for the baseline. |
-| Demo backend → Integration API · `GET /api/v1/auth-attempts/{id}/wait` | Return 200 with `ACCEPTED` and top-level `browserProofVerified: true` only on joint success. An accepted device outcome without authorization yields a generic 403 with no attempt body. Keep ordinary pending, refusal, timeout and cancellation behavior. |
-| Tab → Demo `POST /api/login/{loginId}/wait` or Admin `POST /api/v1/admin/auth/passwordless-wait` | No new inputs. Demo checks the positive marker server-side. Admin calls the same Core decision directly. Both enforce their own session conditions. |
+| Integration API · existing `GET /api/v1/auth-attempts/{id}/wait` | Keep ordinary integrations unchanged. Refuse this route for protected attempts before mapping the outcome, including when the device already approved. |
 
-The success marker distinguishes a protected result from an older server returning
-plain `ACCEPTED`. The protected SDK path must demand the challenge at create **and**
-the marker plus matching attempt ID on success. Reject a missing, malformed or
-contradictory response. Never trust a marker from the page. No local signature
-verification, extra key lookup, proof polling endpoint or reusable browser token.
-A legacy application that ignores policy cannot be covered by this claim.
+These paths and fields are proposed for review. POST keeps the proof out of
+URLs and avoids relying on a GET body ([RFC 9110 §9.3.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.3.1)).
+The exact failure codes and messages remain open under F6. A protected failure
+must not return an accepted attempt, a device token or an authorization marker.
+
+The protected SDK must require the challenge at create. On success it checks the
+authenticated response for `ACCEPTED`, completion, the expected nested attempt ID
+and the positive marker. Reject missing or contradictory evidence, including a
+plain `ACCEPTED` from an older server. A page cannot assert verification.
 
 ### One login, two independent proofs
 
@@ -116,29 +136,36 @@ sequenceDiagram
     C-->>I: Challenge and display data
     I-->>S: 201 created
     S-->>T: Flow cookie, loginId, challenge, code and QR
-    T-->>X: Private result for this document and invocation
-    X->>H: POST browser-proof with challenge and signature
-    H->>C: Verify and record while pending
-    H-->>X: 204 received, no authorization result
-    X-->>T: Continue only in original document
-    T-->>U: Display code or QR
-    par Local wait
-        T->>S: Wait with local flow binding
-        S->>I: Wait for that attempt
+    T-->>X: Challenge from this document and invocation
+    X-->>T: Sign once and return only to the initiating script
+    par Protected wait
+        loop One request per wait slice
+            T->>S: POST wait with flow cookie, challenge and signature
+            S->>S: Check flow and resolve attempt
+            S->>I: Authenticated POST wait for that attempt with proof
+            I->>C: Verify proof for this request and await device
+            opt Still pending at slice boundary
+                C-->>I: No decision yet
+                I-->>S: Pending
+                S-->>T: Renew within original deadline
+            end
+        end
     and Mobile decision
+        T-->>U: Display code or QR
         U->>M: Select and approve this attempt
         M->>H: Existing signed response
         H->>C: Record mobile decision
     end
-    I->>C: Evaluate both proofs and current eligibility
+    I->>C: Check final request, mobile decision and live eligibility
     C-->>I: Joint success
     I-->>S: ACCEPTED and browserProofVerified true
     S->>S: Check and consume local flow once
     S-->>T: Session cookie
 ```
 
-The display order avoids a race during ordinary use. An independent caller can
-always display a code or QR earlier. Server enforcement must work in either case.
+The happy path shows a single signature even across several wait slices. The
+screen can present the selector while the first wait is in flight. B2 does not
+promise that Core verifies the browser before the device sees the request.
 
 ```mermaid
 sequenceDiagram
@@ -150,10 +177,14 @@ sequenceDiagram
     T->>A: POST login
     A->>C: Create protected admin attempt
     A-->>T: Challenge, waiter secret and display data
-    T->>H: Worker submits browser proof only
-    H->>C: Verify against admin key
-    H-->>T: 204
-    T->>A: Tab posts passwordless-wait with original waiter secret
+    T->>T: Sign origin and login challenge once
+    T->>A: POST passwordless-wait with selector, secret and proof
+    A->>C: Check proof after validating the waiter
+    opt Wait slice ends while still live
+        A-->>T: Retryable slice timeout
+        T->>A: Renew same wait with same secret and proof
+        A->>C: Verify proof again for this request
+    end
     M->>H: Approve the admin attempt
     H->>C: Record decision
     A->>C: Recheck joint decision in issuance transaction
@@ -184,9 +215,9 @@ sequenceDiagram
    top-level origin. Restrict the fixture to canonical ASCII HTTPS origins,
    lowercase DNS name, no trailing dot, default port omitted, exact non-default
    port included, no slash or path. Compare parsed origins for equality. Reject
-   frames, redirects, document changes and ambiguous input. The Authentication
-   API reconstructs the origin from storage. Neither HTTP Origin on the worker's
-   request nor a string supplied by a page can identify the login tab.
+   frames, redirects, document changes and ambiguous input. Core reconstructs
+   the expected origin from stored configuration. The HTTP origin of a backend
+   request cannot identify the login tab.
 4. Sign the UTF-8 bytes of the following three lines, with two LF bytes, no BOM
    and no final newline. Replace the last line with the exact encoded value.
    Use the observed application origin on line two, even when the API is on
@@ -206,11 +237,18 @@ Pin the algorithm and validate the public key at import. Do not take a public
 key, origin, algorithm or identity from the proof body.
 
 ```http
-POST /api/v1/auth-attempts/browser-proof HTTP/1.1
+POST /api/v1/auth-attempts/12345/wait HTTP/1.1
 Content-Type: application/json
 
-{"browserChallenge":"<43 characters>","browserSignature":"<86 characters>"}
+{"timeout":25,"polling":1,"browserChallenge":"<43 characters>","browserSignature":"<86 characters>"}
 ```
+
+This Integration API example omits the normal authorization header. Core stores
+the challenge digest. Each wait must therefore present the original challenge
+as well as the signature. Core loads the attempt by its authorized ID, compares
+the digest of the decoded challenge with that attempt's stored digest, then
+verifies the signature over the canonical encoded challenge and expected origin.
+The proof cannot select or change the attempt.
 
 The cryptographic link to the other fields relies on the immutable mapping.
 The extension never signs a challenge from the DOM, a QR, a URL, clipboard,
@@ -228,12 +266,11 @@ browser interoperability. This check exercises only encoding and verification.
 
 | Event | Required effect |
 |---|---|
-| Proof arrives for a live pending attempt | Verify with the exact active key. Under a short transaction recheck the immutable binding, eligibility and deadline and record a receipt for that attempt once. Serialize against approval, cancellation and key changes. Retrying the same submission cannot extend time or create another grant. |
-| Invalid signature, missing key, decoy, unknown or stale challenge | No receipt, no mutation of an existing receipt. Return the same empty 204 as for a committed proof. The worker learns only that processing finished. Preserve decoy shape and measure timing for distinguishability. Use equivalent bounded work on misses. |
-| Malformed or oversized body, rate limit, outage | Bound JSON size and reject duplicate fields or invalid encoding (400, oversized 413). Limit per source before lookup (429), bound verification work and monitor aggregate failures. On unavailable storage return 503. No positive result on error. Retry a lost reply once with the same bytes within the original deadline. Otherwise cancel or expire. |
-| Device accepts first | Preserve the signed mobile outcome. Freeze the lack of proof for this attempt. No late proof may upgrade a terminal decision. Start a new login. This trades a possible early-approval retry for a simple ordering rule. |
-| Proof first, then device accepts | Recheck both records on the authenticated result path. Require matching scope, unexpired attempt, live policy and key generation and eligible parents. A browser receipt alone never creates a session. |
-| Rejection, cancellation, timeout or replaced account | No new authorization. Invalidate outstanding evidence on cancellation or loss of eligibility. Enforce deadlines on use independently of cleanup. Purge transient proof records after expiry. Cancel wins if committed before consumption. An issued session has its own lifecycle. |
+| Protected wait starts | Check the local binding and caller scope. Verify the proof against the active key once per request. Keep the result scoped to that request and key generation. Internal polling does not require another signature. |
+| Slice ends while pending | Send the same pair again only for the same live flow. Verify anew. No deadline extension, cached authorization or second user gesture. Loss of the pair prevents renewal. Restart with a new login. |
+| Device accepts before or during a wait | Keep the signed mobile outcome. Either order can succeed only on a wait carrying a valid proof for the same attempt. Before authorizing, recheck deadline, scope, policy, key generation, eligible parents and cancellation. A previous wait cannot satisfy the proof requirement. |
+| Missing, malformed, stale or invalid proof, unavailable verifier or rate limit | Fail closed. Bound work and request size, reject duplicate fields and invalid encodings. Preserve the decoy response and timing envelope. A failed request cannot alter another flow or yield any authorization. |
+| Rejection, effective cancellation, expiry or account replacement | No new authorization. Check expiry even for stored approvals. The target is for cancellation committed before consumption to win. F9 must settle the race with the existing Admin cancel behavior. |
 
 **Integration boundary.** Apply the joint check before constructing the wait DTO,
 including its nested attempt and any device token. Keep the raw mobile outcome
@@ -277,13 +314,13 @@ Baseline `0edaf9a40`. Line numbers locate current behavior, not implemented proo
 | [Core wait](../../../ezkey-core/src/main/java/org/ezkey/authattempt/service/AuthAttemptWaitService.java) lines 115, 246 and [wait DTO](../../../ezkey-core/src/main/java/org/ezkey/authattempt/dto/AuthAttemptWaitResponseDto.java) line 55 | An accepted outcome can persist past expiry. Check authorization separately before mapping either status or nested data. |
 | [TypeScript SDK](../../../ezkey-sdk/javascript/src/integration-api.ts) line 158, [Demo flow](../../../ezkey-demo-login/src/server/login-flow.ts) lines 117, 158, 197 and [HTTP handler](../../../ezkey-demo-login/src/server/http.ts) line 182 | Extend parsing, enforce the positive marker, preserve the flow cookie and one local consumer. Keep Demo's bounded wait slices. |
 | [Admin service](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/AdminAuthService.java) lines 358, 469, 524, 936 and [Admin login](../../../ezkey-admin-ui/src/pages/login.tsx) line 146 | Preserve the secret, decoy shape, one-time issuance and existing 408 retry behavior within the deadline. |
-| [Core budgets](../../../ezkey-core/CONFIGURATION.md), [Caddy](../../../docker/caddy/Caddyfile) and [Auth API](../../../ezkey-auth-api/CONFIGURATION.md) | Recheck the 80 s wait slice, 90 s request budget and 95 s proxy timeout on the chosen route. Give the separate proof POST a short client timeout (candidate 5 s). Verify external HTTPS routing and limits from the actual host. |
+| [Core budgets](../../../ezkey-core/CONFIGURATION.md) and [Caddy](../../../docker/caddy/Caddyfile) | Recheck the 80 s wait slice, 90 s request budget and 95 s proxy timeout. Demo requests 25 s slices with 1 s polling. Measure verification cost per HTTP request and check limits on the actual host. |
 
 ### Interface and evidence gate
 
 - **Keep** the typed selector, QR, explicit device decision and cancellation.
   **Adapt** both login screens to ask for the toolbar action and show the
-  existing display data only after submission. **Hide** ordinary start and
+  existing display data once the extension returns the signature. **Hide** ordinary start and
   automatic approval for this baseline. A direct request must still fail closed.
   [Known-browser recognition](../../../docs/QR_SIGN_IN.md#limits-and-evidence)
   and matching IP never satisfy the proof requirement.
@@ -305,7 +342,7 @@ Baseline `0edaf9a40`. Line numbers locate current behavior, not implemented proo
   keys and fixtures. Never silently flip protected accounts to ordinary login.
   Keep the public alpha untouched.
 
-## Decision after review
+## Remaining review
 
 Compare against WebAuthn used solely for the browser assertion. Both designs
 need trusted registration, challenge binding and control of the local flow.
@@ -314,8 +351,9 @@ its updates and two small login adapters carry much of that responsibility.
 See [WebAuthn verification](https://www.w3.org/TR/webauthn-3/#sctn-verifying-assertion)
 and [NIST verifier name binding](https://pages.nist.gov/800-63-4/sp800-63b.html#phish).
 
-Before G1, obtain an independent critical review from another model family and
-the maintainer's decision on ordering, revocation timing, origin configuration,
-alternate issuance and installation effort. Stop if a page can choose the signed
+The [independent review](../hygiene/critical-review/2026-12-28-issue2005-browser-proof.md)
+covered the original direct submission proposal. F1 settles transport for the
+lab. Before G1, resolve the remaining findings including alternate issuance,
+revocation timing, origin configuration and installation effort. Stop if a page can choose the signed
 challenge, a weaker path issues a session, or keeping the extension trustworthy
 costs more than the narrow benefit justifies. No gate or stack walk has run.
