@@ -107,6 +107,9 @@
   "engines": {
     "node": ">=24"
   },
+  "resolutions": {
+    "orval/js-yaml": "4.3.3"
+  },
   "lint-staged": {
     "*.{ts,tsx,js,jsx}": [
       "yarn lint --fix --max-warnings=0",
