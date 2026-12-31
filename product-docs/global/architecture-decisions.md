@@ -1833,10 +1833,12 @@ protocol cleanly and progressively at the next incompatible change.
    contracts, not releases.
 2. **Window.** The Auth API supports the current generation and the one before it, never more.
 3. **Order.** The server is deployed first. Android and iOS builds then ship independently. Once one of
-   them is distributed, a rollback keeps both generations, or the fix goes forward. Returning to a
-   server without the newer generation is an owner decision.
+   them is distributed, a rollback keeps every generation still supported, or the fix goes forward.
+   Returning to a server without the newer generation is an owner decision. A generation withdrawn for
+   security never comes back.
 4. **Sunset.** The previous generation is retired after an announcement and at least 30 days after its
-   successor is available to both mobile audiences. Its code is then deleted.
+   successor is available to both mobile audiences. Its code is then deleted. The window covers changes
+   that keep existing enrollments. A change that forces re-enrollment is a separate owner decision.
 5. **Security exception.** An unsafe contract can be withdrawn early, by owner decision, with the
    reason and the instructions published.
 6. **Marker.** The request names its generation in an HTTP header on the existing `/api/v1` routes. An

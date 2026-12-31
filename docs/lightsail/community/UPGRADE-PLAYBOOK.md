@@ -527,8 +527,8 @@ campaign note — different surface.)
 
 ## 5. Rollback (separate go unless Marc's window go already named it)
 
-If a mobile app of a new protocol generation is already published, the target must speak both
-generations. Read
+If a mobile app of a new protocol generation is already published, the target must speak every
+generation still supported, and none withdrawn for security. Read
 [*Rollback once N+1 is published*](../../MOBILE_PROTOCOL_TRANSITIONS.md#rollback-once-n1-is-published)
 first.
 

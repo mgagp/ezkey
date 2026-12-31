@@ -30,6 +30,7 @@ Ask this in the design and again in the PR:
 | **Compatible** | Every flow of the installed apps still works unchanged | Ship normally. No new generation. |
 | **Coexistence** | An established flow would break | New generation. Follow sections 2 to 6. |
 | **Security cutover** | Keeping the old contract is unsafe | Follow section 7. |
+| **Forced re-enrollment** | Existing enrollments cannot continue, for example with a new device key algorithm | Stop: Marc decides. The window does not cover it. |
 
 Look beyond the OpenAPI diff. A break can also come from a signed string, an accepted value, a status
 code or error type, a new required field, a QR format, or the edge schema (API Shield). An optional
@@ -47,8 +48,11 @@ field is compatible only when its absence keeps today's behavior.
   cannot verify.
 - Some operations carry no device signature. For each one that N+1 changes, name in the PR the first
   write that cannot be undone, and what stops a request read as the wrong generation from reaching it.
-- An existing enrollment works in both generations. A change that forces re-enrollment is not a
-  coexistence change.
+  Bind is the main case: its body is one proof token, so an N+1 bind without its marker looks like an N
+  bind. The N+1 body then carries a field of its own, and the server refuses that field when the marker
+  does not say N+1.
+- An existing enrollment works in both generations. If it cannot, the change is a forced
+  re-enrollment (section 1), not a coexistence change.
 - Keep the N code easy to delete, and open the issue that retires it in the same PR.
 - An app build speaks one generation. It does not carry both. The only exception is reading QR codes.
 - **QR codes: read first, issue later.** The app reads a QR code before it can send the marker, and the
@@ -124,8 +128,10 @@ the first adopter.
 As soon as one store has distributed N+1, a server that speaks only N locks out every updated phone,
 and the older app cannot be pushed back to them. From then on:
 
-- Roll back only to a server and edge schema that speak **both** generations, or fix forward. On the
-  first N+1 deployment there is often no earlier one, so expect to fix forward.
+- Roll back only to a server and edge schema that speak **every generation still supported**, or fix
+  forward. During the window, that means both N and N+1. On the first N+1 deployment there is often no
+  earlier one, so expect to fix forward.
+- Never bring back a generation withdrawn by a security cutover (section 7).
 - Going back to an N-only server withdraws N+1. Marc decides, and users are told what stops working.
 - Before publication, the ordinary rollback of the playbook applies.
 
