@@ -39,7 +39,7 @@ Each decision is recorded with enough context to be understood years later: why 
 | [ADR-0020](#adr-0020--database-errors-reach-the-api-through-three-paths-not-a-code-table) | Database errors reach the API through three paths, not a code table | accepted | 2026-11-26 |
 | [ADR-0021](#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist) | The challenge code selects the attempt; attempts coexist | accepted | 2026-12-02 |
 | [ADR-0022](#adr-0022--mobile-encryption-export-position-no-own-confidentiality-cryptography-in-the-apps) | Mobile encryption export position: no own confidentiality cryptography in the apps | final | 2026-12-09 |
-| [ADR-0023](#adr-0023--one-previous-protocol-generation-stays-supported-for-mobile-clients) | One previous protocol generation stays supported for mobile clients | proposed | 2026-12-31 |
+| [ADR-0023](#adr-0023--one-previous-protocol-generation-stays-supported-for-mobile-clients) | One previous protocol generation stays supported for mobile clients | accepted | 2026-12-31 |
 
 ## ADR-0001 — Backend-first cryptographic protocol
 
@@ -1813,7 +1813,7 @@ Google's questionnaire; publishing new compiled artifacts (Q7, 2026-12-14).
 
 - **ID:** ADR-0023.
 - **Date:** 2026-12-31.
-- **Status:** proposed. The owner accepts it by an explicit go on the PR for #1966.
+- **Status:** accepted (Marc, #1966).
 - **Scope:** global (Auth API, Ezkey Mobile, device-side reference clients).
 - **Owners:** Platform architecture, Mobile.
 
