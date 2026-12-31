@@ -30,7 +30,7 @@ Ask this in the design and again in the PR:
 | **Compatible** | Every flow of the installed apps still works unchanged | Ship normally. No new generation. |
 | **Coexistence** | An established flow would break | New generation. Follow sections 2 to 6. |
 | **Security cutover** | Keeping the old contract is unsafe | Follow section 7. |
-| **Forced re-enrollment** | Existing enrollments cannot continue, for example with a new device key algorithm | Stop: Marc decides. The window does not cover it. |
+| **Forced re-enrollment** | Existing enrollments cannot continue, for example because the old device keys are no longer accepted | Stop: Marc decides. The window does not cover it. |
 
 Look beyond the OpenAPI diff. A break can also come from a signed string, an accepted value, a status
 code or error type, a new required field, a QR format, or the edge schema (API Shield). An optional
