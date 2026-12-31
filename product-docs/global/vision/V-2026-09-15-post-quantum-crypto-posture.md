@@ -5,8 +5,9 @@
 - **ID:** `V-2026-09-15-post-quantum-crypto-posture`
 - **Status:** `promoted`
 - **Created at:** `2026-09-15`
-- **Updated at:** `2026-11-03`
+- **Updated at:** `2026-12-31`
 - **Captured by:** Marc
+- **Umbrella issue:** [#2033](https://github.com/mgagp/ezkey/issues/2033)
 
 ## Intent
 
@@ -24,9 +25,10 @@ The map is honest and verified against code. It separates what is already adequa
 pre-quantum, and which evolutions would close the gaps. It also records **when** each evolution
 becomes worth doing.
 
-It is a **medium-term watch item**, not a delivery commitment. Nothing here changes wire formats.
-The honest-claims canon lives in [`docs/SECURITY_POSTURE.md`](../../../docs/SECURITY_POSTURE.md);
-this note explains it.
+It is a **medium-term watch and lab item**, not a delivery commitment. Nothing here changes wire
+formats. The honest-claims canon lives in
+[`docs/SECURITY_POSTURE.md`](../../../docs/SECURITY_POSTURE.md); this note explains it. The honest
+line stays: **device P-256 and integration Ed25519 are pre-quantum**.
 
 ## Motivation
 
@@ -49,30 +51,65 @@ this note explains it.
   This version records the corrected map.
 - **Honest claims landed first.** #1158 (2026-11-03) removed two "resistant to quantum attacks"
   overclaims on recovery codes and stated the limit in `SECURITY_POSTURE.md`.
+- **Owner decisions (Marc, 2026-12-31, #2033)** locked the lab posture below. Paths 1–3 are closed
+  (#1174, #1180, #1165). This note is the watch and lab map that follows them.
+
+## Owner decisions (Marc, 2026-12-31, #2033)
+
+1. **PQ adoption belongs to Ezkey's lab and exploration strand.** Ezkey is an AI-first lab project.
+   It adopts the most structuring security elements pragmatically, even when some guarantees cannot
+   be formally validated.
+2. **The path is chosen mainly on technology availability, not on an adopter's request.** An
+   adopter request is no longer a wake-up trigger on its own.
+3. **Ezkey draws a complexity line.**
+   - It adopts strong primitives when they are cheap to use well (reference: StrongBox or Secure
+     Enclave for non-extractable device private keys).
+   - It does **not** build key-to-key transition procedures. An algorithm change stays a **flag
+     day**: clean start, re-enrollment and a mobile release.
+   - It does **not** promise wall-to-wall guarantees that only sophisticated attestation protocols
+     such as WebAuthn could verify.
+   - The backend records whether a device key is strongly hardware-protected as **reported by the
+     client**. It cannot validate that formally (#1634), and the documents must say so.
+4. **Algorithm naming in the protocol paves the way.** The algorithm identifiers are the agility
+   groundwork for a future algorithm: `deviceKeyAlgorithm` = `ec-p256` (#1165, V45) and
+   `integrationKeyAlgorithm` = `ed25519`.
 
 ## Context that shapes the decisions
 
-| Fact (2026-11-03) | Consequence |
+| Fact (2026-12-31) | Consequence |
 | --- | --- |
-| **No adopters.** Local work runs on clean starts. The community instance is the only public install: an alpha with no SLA, where a clean start is acceptable. | No enrollment needs migrating. An algorithm change is a **flag day**: clean start + re-enrollment + one mobile release. |
-| A protocol change is cheapest **before** the first adopter (no backward compatibility, no capability negotiation). | Algorithm-agility hooks are worth laying down **now**. The algorithms themselves can wait. |
-| Device post-quantum signing is arriving in platforms: iOS 26 CryptoKit and Secure Enclave, Android 17 (API 37) Keystore. Ezkey mobile targets iOS **15.5** and Android **minSdk 31**. | Any post-quantum slice that needs those platforms is **gated by OS adoption**. Raising minimum OS versions would be premature today. |
-| NIST IR 8547 (final 2026-10-27) deprecates quantum-vulnerable signatures (ECDSA, EdDSA) **after 2030** and disallows them **after 2035**. The Canadian roadmap targets high-priority systems by end of 2031 and all by end of 2035. | There is a dated external horizon. "P3, later" now has wake-up conditions. |
+| **No adopters.** Local work runs on clean starts. The community instance is the only public install: an alpha with no SLA, where a clean start is acceptable. | No enrollment needs migrating. An algorithm change is a **flag day**: clean start + re-enrollment + one mobile release (complexity line, #2033). |
+| A protocol change is cheapest **before** the first adopter (no backward compatibility, no capability negotiation). | Algorithm-agility hooks (`deviceKeyAlgorithm`, `integrationKeyAlgorithm`) are the groundwork (#2033 decision 4). The algorithms themselves wait on technology. |
+| Device post-quantum signing is arriving in platforms: iOS 26 CryptoKit and Secure Enclave, Android 17 (API 37) Keystore. Ezkey mobile targets iOS **15.5** and Android **minSdk 37** (#1744; `ezkey_mobile/android/build.gradle`). | Android already meets the API-37 floor. A device-side PQ slice that needs iOS 26 remains **gated by iOS adoption**. Raising the iOS floor for PQ alone would be premature today. |
+| NIST IR 8547 (final 2026-10-27) deprecates quantum-vulnerable signatures (ECDSA, EdDSA) **after 2030** and disallows them **after 2035**. The Canadian roadmap targets high-priority systems by end of 2031 and all by end of 2035. | There is a dated external horizon. "P3, later" now has technology and schedule wake-up conditions (not adopter demand). |
 
-## Inventory (verified on `main`, 2026-11-03)
+## Inventory (verified on `main`, 2026-12-31)
 
 | Element | Mechanism (code) | Post-quantum status |
 | --- | --- | --- |
 | Proof tokens (enrollment, auth attempt, device) | 32 random bytes + 16 random "salt" bytes, Base64URL (`SignatureService.generateProofToken`) | Symmetric secret, ≥ 256 bits: adequate |
-| At-rest field encryption | Tink `AES256_GCM` (optional `CHACHA20_POLY1305`) | Adequate |
+| At-rest field encryption | Tink `AES256_GCM` (optional `CHACHA20_POLY1305`; `TinkProperties`) | Adequate |
 | Audit chain, CSRF tokens | `HmacSHA256` (`AuditHmacService`, `AdminCsrfTokenService`) | Adequate |
 | Admin bearer tokens | Opaque, SHA-256 hash-only lookup | Adequate |
 | Recovery codes | 32 digits ≈ 106 bits, BCrypt, single-use (`AdminRecoveryService`) | Classical hardening. Grover gives no practical attack. Never a post-quantum claim. |
 | Integration API secret keys | `ezkey_skey_` + 40 hex = 160 bits, BCrypt (`ApiKeyService`) | Adequate in practice (see Decisions: no Grover-driven lengthening) |
-| **Device signature** | EC P-256, `SHA256withECDSA`, Android Keystore / StrongBox, generated once per enrollment | **Pre-quantum (Shor)** |
-| **Integration signature** | Ed25519, server-held, Tink-encrypted private key, generated once per enrollment | **Pre-quantum (Shor)** |
-| Algorithm identifiers on the wire | Integration: `integrationKeyAlgorithm` (`ed25519`), in the signed bind line, mobile fail-closed. Device: `deviceKeyAlgorithm` (`ec-p256`) on verify, in the signed verify line, stored per enrollment and used to dispatch pending/respond (#1165, done). | Symmetric on the wire. |
+| **Device signature** | EC P-256, `SHA256withECDSA`, Android Keystore / StrongBox (when available), iOS Secure Enclave; verified via `SignatureService.validateDeviceSignature` | **Pre-quantum (Shor)** |
+| **Integration signature** | Ed25519, server-held, Tink-encrypted private key; `SignatureService.generateEd25519KeyPair` / `signIntegrationPayload` | **Pre-quantum (Shor)** |
+| Algorithm identifiers on the wire | Integration: `integrationKeyAlgorithm` (`ed25519`), in the signed bind line, mobile fail-closed. Device: `deviceKeyAlgorithm` (`ec-p256`) on verify, in the signed verify line, stored per enrollment and used to dispatch pending/respond (#1165, done, V45). | Agility groundwork (#2033 decision 4). |
 | No other asymmetric primitive | No JWT, no RSA in product code | — |
+
+### Per-surface PQ map (2026-12-31)
+
+| Surface | What runs | PQ status | Code / record |
+| --- | --- | --- | --- |
+| **auth-api / mobile** | Device EC P-256 verify on enroll verify, pending and respond (fail closed) | **Pre-quantum** | `SignatureService.validateDeviceSignature`; `EnrollmentVerifyService`, `AuthAttemptPendingService`, `AuthAttemptRespondService` |
+| **integration-api** | Creates and waits on auth attempts; **no** `SignatureService` / P-256 call in this module. Pending and respond-result Ed25519 signatures are produced on the auth path in core | **Pre-quantum** (indirect; Ed25519 on the auth path) | `IntegrationApiAuthAttemptController`; `AuthAttemptPendingService.signIntegrationPayload`, `AuthAttemptRespondService.signIntegrationPayload` |
+| **admin-api** | Generates Ed25519 enrollment keys at bootstrap / provisioning; MFA login reads attempt status (no device P-256 verify in this module) | **Pre-quantum** (key gen; APPROVED indirect) | `AdminBootstrapService`, `AdminProvisioningService` → `generateEd25519KeyPair` |
+| **demo-login / PAM** | Rely on Integration API attempt status (`ACCEPTED` / wait); no local asymmetric verify of the device key | **Pre-quantum** (indirect via attempt status → device P-256 check) | demo-login wait client; `ezkey-pam` `ezkey_wait_status_decide` |
+| **audit** | HMAC-SHA256 chain | **Adequate** | `AuditHmacService` (`HmacSHA256`) |
+| **at-rest** | Tink AES-256-GCM (optional ChaCha20-Poly1305) | **Adequate** | `TinkProperties` / `ezkey-core-security` |
+| **transport** | Hybrid TLS key exchange on the **community** instance only (probe); no claim for self-hosted edges | **Hybrid PQ KEX (community)** / classical elsewhere | #1174; [`DEPLOYED.md`](../../../docs/lightsail/community/DEPLOYED.md) § Transport TLS |
+| **SSH admin** | Hybrid PQ key exchange on the operator SSH channel; authentication still classical | **Hybrid PQ KEX (KEX only)** | #1177; [`DEPLOYED.md`](../../../docs/lightsail/community/DEPLOYED.md) § Admin SSH note |
 
 ## Threat framing (corrected)
 
@@ -177,9 +214,9 @@ Consequences:
 | Application-layer ML-KEM wrapping of pending/respond | **Rejected** | It duplicates TLS and adds large accidental complexity. Revisit only if Ezkey must run over a transport it cannot make hybrid. |
 | Lengthen API keys (160 → 256 bits) or recovery codes "because of Grover" | **Removed from this program** | Grover parallelizes poorly, and each iteration would be a BCrypt evaluation. NIST does not ask to double AES-128. Lengthening is ordinary hygiene if ever wanted, not post-quantum work. |
 | Integration key cycling ([`I-2026-07-05`](../backlog/ideas/I-2026-07-05-enrollment-integration-key-cycling.md)) | **Decoupled from post-quantum** | Its value is recovery from classical key compromise. It must not be marketed as post-quantum. |
-| In-protocol enrollment re-key ceremony (old key signs new hybrid key) | **Deferred, documentation only** | It only matters for long-lived enrollments. **Trigger:** first adopter with production enrollments. If needed, it must run **before** a CRQC exists, while the old signature still means something. |
-| Device algorithm identifier on the wire | **Accepted, separate issue: #1165** | It is cheapest before the first adopter, and it unblocks any future device algorithm. |
-| Hybrid signatures (Ed25519/P-256 + ML-DSA) | **Medium-term lab slice, gated by OS adoption** | See Path 4. The code is feasible today. Mobile minimum OS versions make it premature. |
+| In-protocol enrollment re-key ceremony (old key signs new hybrid key) | **Won't-do** under the complexity line (#2033) | Ezkey builds no key-to-key transition procedures. An algorithm change stays a flag day (clean start, re-enrollment, mobile release). A ceremony that only WebAuthn-grade attestation could make wall-to-wall would also cross the complexity line. |
+| Device algorithm identifier on the wire | **Done** (#1165, V45) | Agility groundwork for a future device algorithm (#2033 decision 4). |
+| Hybrid signatures (Ed25519/P-256 + ML-DSA) | **Medium-term lab slice, gated by technology availability** | See Path 4. Feasible on the server today. Mobile still gated (iOS 26 for device ML-DSA; Android ML-DSA verifier choice for integration verify). |
 
 ## Evolution paths and triggers
 
@@ -187,10 +224,10 @@ Consequences:
 | --- | --- | --- |
 | **0 — Honest claims** | `SECURITY_POSTURE.md`, recovery-code wording, `CRYPTO.md` pointer | **Done** (#1158) |
 | **1 — TLS probe** | `scripts/lightsail/tls-pq-probe.sh`: X25519MLKEM768 vs X25519 control at the edge and on the origin, plus Caddy version/digest. Results go to the community deploy ledger; the Caddy registry entry carries a capability note. The local proxy stack is plain HTTP (no TLS hop). | **Done** (#1174, 2026-11-03). Re-probe after Caddy image refreshes. |
-| **2 — Admin crypto exposure** | Characterize what the Admin API enrollment DTO returns at each lifecycle state. Remove crypto material with no operator use (device and integration public keys, and other candidates found by the characterization). Full contract cycle: DTO, OpenAPI, Orval, Admin UI, CLI TUI, Bruno, i18n, community redeploy. | Follow-up issue, to be opened |
-| **3 — Device algorithm identifier** | `deviceKeyAlgorithm` in the signed verify-device line, persisted, fail-closed dispatch | #1165 (`status:needs-challenge`) |
-| **4 — Hybrid signatures** | **Design both sides, implement integration first.** Integration: Ed25519 **and** ML-DSA over the same canonical lines; both must verify; `integrationKeyAlgorithm` becomes e.g. `ed25519+ml-dsa-65`. Device later: hardware P-256 **and** ML-DSA (Keystore / Secure Enclave where available, explicit storage tier otherwise). One flag day: clean start + one mobile release. | **Medium term.** Watch triggers below. Needs a design pack and a written security-owner opinion on mobile crypto libraries. |
-| **5 — Re-key ceremony** | See Decisions | Documentation only until the first adopter |
+| **2 — Admin crypto exposure** | Characterize what the Admin API enrollment DTO returns at each lifecycle state. Remove crypto material with no operator use (device and integration public keys, and other candidates found by the characterization). Full contract cycle: DTO, OpenAPI, Orval, Admin UI, CLI TUI, Bruno, i18n, community redeploy. | **Done** (#1180) |
+| **3 — Device algorithm identifier** | `deviceKeyAlgorithm` in the signed verify-device line, persisted, fail-closed dispatch | **Done** (#1165, V45) |
+| **4 — Hybrid signatures** | **Design both sides, implement integration first.** Integration: Ed25519 **and** ML-DSA over the same canonical lines; both must verify; `integrationKeyAlgorithm` becomes e.g. `ed25519+ml-dsa-65`. Device later: hardware P-256 **and** ML-DSA (Keystore / Secure Enclave where available, explicit storage tier otherwise). One flag day: clean start + one mobile release. | **Medium-term lab.** Technology triggers below. Needs a design pack and a written security-owner opinion on mobile crypto libraries. Umbrella: #2033. |
+| **5 — Re-key ceremony** | In-protocol re-key (old key signs new hybrid key) | **Won't-do** (#2033 complexity line): no key-transition procedures; flag day only |
 
 ### Path 4 feasibility (facts gathered 2026-11-03)
 
@@ -198,8 +235,8 @@ Consequences:
 | --- | --- | --- |
 | Auth API signing, Crypto API, Demo Device | JDK 25 native ML-DSA (JDK 24+, JEP 497) | Ready. No new dependency, consistent with ADR-0006 "JDK-native". Keys fit existing `TEXT` columns and Tink encryption. |
 | iOS verify / sign | CryptoKit `MLDSA65`, Secure Enclave support | iOS **26+** only. App target is 15.5, so a fallback library or a minimum-OS raise is needed. |
-| Android verify (minSdk 37) | No platform verifier below API 37, which is now the floor (#1744). Candidates: Bouncy Castle, a JS library in React Native, a native library. | **Most sensitive choice.** No independent audit of `@noble/post-quantum` was found. |
-| Android device signing | Keystore `KEY_ALGORITHM_ML_DSA_65` | API **37** (Android 17)+ only; hardware-backed availability per device unconfirmed |
+| Android verify (minSdk 37, #1744) | Platform Ed25519 verify is available at the floor. For ML-DSA verify, candidates: Bouncy Castle, a JS library in React Native, a native library. | **Most sensitive choice for Path 4.** No independent audit of `@noble/post-quantum` was found (2026-11-03). |
+| Android device signing | Keystore `KEY_ALGORITHM_ML_DSA_65` | API **37** (Android 17)+ only (already the app floor); hardware-backed availability per device unconfirmed |
 | Dart SDK | `pqcrypto` (pure Dart, official KAT vectors pass, no FIPS validation) or `mldsa_native` (FFI) | Lab-grade feasible |
 | Python CLI | pyca `cryptography` 48+ (OpenSSL 3.5+ or AWS-LC) | Ready |
 | Payload size (ML-DSA-65) | Public key 1952 B; signature 3309 B (~4.4 KB Base64URL) | About +4.4 KB per signed response. Negligible over HTTPS. |
@@ -219,21 +256,25 @@ Re-check these at each quarterly major-upgrade review (see
 [`hygiene/major-upgrades/README.md`](../hygiene/major-upgrades/README.md) § Quarterly review),
 and whenever a mobile minimum-OS change is discussed.
 
-1. Ezkey mobile minimum OS versus iOS 26 and Android API 37, and the share of active testers
-   above each.
+1. Ezkey mobile minimum OS versus iOS 26 (Android already at API 37, #1744), and the share of
+   active testers on iOS 26+.
 2. Android ML-DSA verification library options, and any independent audit of a JS candidate.
 3. Hybrid TLS status: re-run `scripts/lightsail/tls-pq-probe.sh` after Caddy image refreshes or
    Cloudflare TLS changes.
 4. External horizon: NIST IR 8547 (deprecated after 2030), Canadian ITSM.40.001 (2031 / 2035).
-5. First-adopter discussions. Each one re-opens Path 5 and the agility hooks (#1165,
-   [`I-2026-0025`](../backlog/ideas/I-2026-0025-auth-api-protocol-capability-versioning.md)).
+5. Capability negotiation hooks if a future protocol change needs more than a flag day
+   ([`I-2026-0025`](../backlog/ideas/I-2026-0025-auth-api-protocol-capability-versioning.md)).
+   Path 5 (re-key ceremony) stays won't-do under the complexity line (#2033).
 
-**Wake-up rule for Path 4.** Move from watch to design pack when any of these is true:
+**Wake-up rule for Path 4.** Move from watch to design pack when any of these is true
+(technology triggers only; #2033):
 
-- minimum OS versions can reach iOS 26 / API 37 for the device side;
-- an acceptable Android verifier exists for the integration side;
-- a first regulated adopter asks;
-- the 2028 review arrives.
+- minimum OS versions can reach iOS 26 for the device side (Android already at API 37, #1744);
+- an acceptable Android ML-DSA verifier exists for the integration side;
+- the scheduled review arrives (re-check at each quarterly major-upgrade review; next named
+  horizon: 2028).
+
+An adopter request alone is **not** a wake-up trigger.
 
 ## Testability (claims → checks)
 
@@ -247,16 +288,18 @@ and whenever a mobile minimum-OS change is discussed.
 
 ## Promotion criteria
 
-- Paths 1–3 are tracked as GitHub issues (#1174 probe; #1165 device algorithm; the Admin
-  exposure issue to open).
+- Paths 1–3 are **done** (#1174 probe; #1180 Admin crypto exposure; #1165 device algorithm).
 - Path 4 is promoted to a design pack (`TB-*` or ADR) only when the wake-up rule fires. No
   `TB-*` is opened "for post-quantum" without it.
-- Parent idea
+- Path 5 is won't-do (#2033). Do not open an implementation issue for an in-protocol re-key
+  ceremony.
+- Umbrella GitHub issue: [#2033](https://github.com/mgagp/ezkey/issues/2033). Parent idea
   [`I-2026-09-15-post-quantum-protocol-evolution`](../backlog/ideas/I-2026-09-15-post-quantum-protocol-evolution.md)
   carries the watch status.
 
 ## Related documents
 
+- Umbrella issue: [#2033](https://github.com/mgagp/ezkey/issues/2033)
 - Honest claims: [`docs/SECURITY_POSTURE.md`](../../../docs/SECURITY_POSTURE.md);
   algorithms: [`docs/CRYPTO.md`](../../../docs/CRYPTO.md);
   [ADR-0006](../architecture-decisions.md#adr-0006-dual-signing-algorithms-device-ec-p256-integration-ed25519)

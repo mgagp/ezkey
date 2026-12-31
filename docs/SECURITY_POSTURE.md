@@ -365,6 +365,12 @@ used alone.
   (106 bits) is classical hardening, not a post-quantum property. Algorithms:
   [`CRYPTO.md`](CRYPTO.md). Map, decisions and watch list:
   [`V-2026-09-15-post-quantum-crypto-posture`](../product-docs/global/vision/V-2026-09-15-post-quantum-crypto-posture.md).
+  - **PQ is lab exploration driven by technology availability (#2033).** It belongs to Ezkey's
+    AI-first lab strand; the path is chosen mainly when platforms and libraries are ready, not when
+    an adopter asks.
+  - **Complexity line (#2033):** the backend records the device hardware key tier as
+    client-reported, not attested (#1634); Ezkey builds no key-to-key transition procedures (an
+    algorithm change stays a flag day); it makes no WebAuthn-grade wall-to-wall guarantees.
 - **It does not depend on, or guarantee, any third-party channel.** SMS and email are optional,
   operator-triggered, peripheral capabilities; Ezkey is fully operational without them.
 - **It does not claim guaranteed delivery of every audit event.** Audit writes use a dedicated
