@@ -3,6 +3,10 @@
 **Status:** open · 2026-12-30 · independent design session ·
 [Lab A / F4, #2005](https://github.com/mgagp/ezkey/issues/2005)
 
+**Settled scope, 2026-12-30.** Marc selected [H1 then H2](../TB-2026-12-28-central-browser-proof.md#trusted-local-https)
+for Lab A. Keep H3 independent. The implementation, local trust anchor and
+any new dependencies remain open for review before G1.
+
 ## Start a fresh session with this prompt
 
 Read this file in full. Work in French with Marc and write repository material
@@ -22,7 +26,7 @@ issues, PRs and local changes independently. Leave the Lab A worktree untouched.
   functional baseline remains available separately. No silent fallback.
 - **Done for this session.** Deliver a topology, option comparison, proposed
   trust lifecycle and runbook, evidence plan, rough effort by milestone and a
-  recommendation on what gates Lab A. Distinguish repository evidence from live
+  proposed way to meet H1 and H2. Distinguish repository evidence from live
   results. Marc decides scope, dependencies, implementation and merge.
 - **Constraints.** Begin with a read-only investigation. Do not change trust
   stores, DNS, host files, policy, key material, containers or test volumes in
@@ -36,7 +40,7 @@ Map each client → server hop with its actual DNS name, port, TLS terminator,
 certificate subject alternative names, trust source and verification owner.
 Include a topology diagram. Report three different scopes.
 
-1. **Browser-facing evidence for Lab A.** Trusted HTTPS for the two real login
+1. **H1 · Browser-facing evidence for Lab A.** Trusted HTTPS for the two real login
    origins, same-origin Admin UI → Admin API routes and Demo Login → its own
    backend. Include Demo Device as a browser surface and the public Auth URL
    in QR codes where exercised. Example names are `admin.ezkey.test`,
@@ -44,17 +48,17 @@ Include a topology diagram. Report three different scopes.
    repeatable name resolution strategy before using them. B2 sends the browser
    proof through each application. The extension needs no CA management or
    direct Auth host permission.
-2. **Verified origin connections.** Inventory Caddy → upstream, Demo Login →
+2. **H2 · Verified origin connections.** Inventory Caddy → upstream, Demo Login →
    Integration API, Demo Device → Auth API, bootstrap → APIs, test helpers
    and the service calls carrying authentication material. Show how to trust
    internal names, validate upstream TLS and exclude unintended direct access.
    If any hop remains HTTP, label it explicitly. An edge-only rehearsal can
-   test browser behavior but cannot establish end-to-end TLS. Identify which
-   paths must be secured before claiming the protected B2 walk.
-3. **Broader migration.** Price the remaining functional and elective suites,
+   test browser behavior but cannot establish the protected B2 result. Apply
+   the H2 rule to each hop and mark missing verification as blocking that walk.
+3. **H3 · Independent migration.** Price the remaining functional and elective suites,
    HA, health checks, management endpoints, OpenAPI generation, Bruno, CI,
    remote clients and non-HTTP transports separately. Do not make a global
-   migration a prerequisite for the initial signing exercise. State what
+   migration a prerequisite for either lab milestone. State what
    evidence would justify changing the Clean Start default.
 
 ## Repository starting points
@@ -65,7 +69,7 @@ Include a topology diagram. Report three different scopes.
   the distinct [API proxy](../../../../docker/caddy/Caddyfile) and
   [proxy override](../../../../docker/docker-compose.with-proxy.yml).
   The current proxy maps HTTP ports. Check how its data directory survives
-  container replacement. Preserve API path exclusions, 95 s wait budget,
+  container replacement. Preserve API path exclusions, 95 s proxy timeout,
   trusted proxy rules and header rewriting. Prove forwarded host, scheme and
   real client IP behavior on the chosen topology.
 - Map [Compose](../../../../docker/docker-compose.yml), [Clean Start](../../../../ezkey-tests/clean-start.sh),

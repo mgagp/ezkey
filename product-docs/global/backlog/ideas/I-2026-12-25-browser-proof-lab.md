@@ -71,6 +71,12 @@ On 2026-12-30 Marc chose [F3 option 3](browser-proof-lab/phone-replacement.md#op
 Require independent local confirmation of continuity before another protected login.
 This avoids routine key regeneration while account continuity remains unproven.
 
+On 2026-12-30 Marc chose [H1 then H2](../TB-2026-12-28-central-browser-proof.md#trusted-local-https)
+for F4 (#2005). Require trusted browser origins before testing extension behavior
+and verified transport on the full protected path before drawing B2 conclusions.
+Wider Clean Start adoption (H3) stays independent so unrelated clients do not
+delay the lab. The trust anchor and tools still need a decision.
+
 ### Accepted risks
 
 Marc allows loss of access on a lost profile in the lab. On 2026-12-28 he accepted

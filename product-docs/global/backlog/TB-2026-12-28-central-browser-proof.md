@@ -11,6 +11,21 @@
 - **Updated at:** `2026-12-30`
 - **Captured by:** Codex with Marc
 
+## Vision lock trace
+
+**F5 · draft for review.** The [idea's decision frame](ideas/I-2026-12-25-browser-proof-lab.md#decision-frame)
+is the source of the owner decisions, accepted risks, delegation and stop conditions.
+This mapping carries them into the brief. G1 remains open.
+
+| Owner decision | Where it applies | Evidence or deferral |
+|---|---|---|
+| Minimal extension and controlled first key | [Scope and trust](#scope-and-trust) | [Local comparison](ideas/browser-proof-lab/first-pairing.md#first-lab-boundary) before sign-in. Remote operator or device-assisted pairing needs its own trust analysis. |
+| Clean Start with Demo Login, Demo Device and Admin UI | [Interface and evidence gate](#interface-and-evidence-gate) | Use separate profiles and both issuer counts. Physical mobile and store distribution are outside this experiment. |
+| F1 · B2, central verification, local session | [Transport](#browser-proof-transport) and [contract](#proposed-recurring-contract) | One signature per attempt. Present it on every protected wait. B1 would require another design decision. |
+| F2 · Opt-in, recovery without ordinary access | [Admin recovery](#admin-recovery-and-first-access) | Include the first Global Admin. A missing eligible profile can block access. |
+| F3 · Keep the key, suspend authorization | [Phone replacement](#phone-replacement) | [Test both lifecycles](ideas/browser-proof-lab/extension-runbook.md#phone-replacement-walk) before reconsidering independent lifetimes. |
+| F4 · H1 then H2 | [Trusted local HTTPS](#trusted-local-https) | H3 is independent. Agree the local trust mechanism before G1. |
+
 ## Browser proof transport
 
 **Marc chose B2 for Lab A on 2026-12-30** ([review F1](../hygiene/critical-review/2026-12-28-issue2005-browser-proof.md#decisions),
@@ -68,7 +83,7 @@ sequenceDiagram
 
 - **Owner scope.** Minimal extension, Demo Login, Demo Device and Admin UI on
   Docker Clean Start. See [the walk](ideas/browser-proof-lab/extension-runbook.md).
-  No separate vision locks. The [trusted setup](ideas/browser-proof-lab/first-pairing.md#first-lab-boundary)
+  The [trusted setup](ideas/browser-proof-lab/first-pairing.md#first-lab-boundary)
   supplies the first key. Device-authorized pairing, invitations and remote operator
   confirmation are deferred. Loss of the profile can lock out a lab account.
 - **Trusted components.** Healthy browser and extension, trusted install and
@@ -350,19 +365,43 @@ challenges, fingerprints, signatures, codes, QR content, credentials or cookies
 in logs, traces or evidence. Test both success and refusal with log capture.
 Keep scope checks aligned with [lifecycle governance](../../../docs/LIFECYCLE_GOVERNANCE.md).
 
-## Existing seams to verify before coding
+## Pre-existing conditions touched
 
-Baseline `0edaf9a40`. Line numbers locate current behavior, not implemented proof support.
+**F5 · repository evidence at `a620ad7c3`.** Defaults can differ from the running
+stack. The last column describes proposed checks for B2. No protected walk has run.
 
-| Location | Why it matters |
-|---|---|
-| [Integration controller](../../../ezkey-integration-api/src/main/java/org/ezkey/integration/api/controller/IntegrationApiAuthAttemptController.java) lines 228, 444, 544 | Owns create, wait and cancel. Audit all serialized shapes. |
-| [Core wait](../../../ezkey-core/src/main/java/org/ezkey/authattempt/service/AuthAttemptWaitService.java) lines 115, 246 and [wait DTO](../../../ezkey-core/src/main/java/org/ezkey/authattempt/dto/AuthAttemptWaitResponseDto.java) line 55 | An accepted outcome can persist past expiry. Check authorization separately before mapping either status or nested data. |
-| [TypeScript SDK](../../../ezkey-sdk/javascript/src/integration-api.ts) line 158, [Demo flow](../../../ezkey-demo-login/src/server/login-flow.ts) lines 117, 158, 197 and [HTTP handler](../../../ezkey-demo-login/src/server/http.ts) line 182 | Extend parsing, enforce the positive marker, preserve the flow cookie and one local consumer. Keep Demo's bounded wait slices. |
-| [Admin service](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/AdminAuthService.java) lines 358, 469, 524, 936 and [Admin login](../../../ezkey-admin-ui/src/pages/login.tsx) line 146 | Preserve the secret, decoy shape, one-time issuance and existing 408 retry behavior within the deadline. |
-| [Core budgets](../../../ezkey-core/CONFIGURATION.md) and [Caddy](../../../docker/caddy/Caddyfile) | Recheck the 80 s wait slice, 90 s request budget and 95 s proxy timeout. Demo requests 25 s slices with 1 s polling. Measure verification cost per HTTP request and check limits on the actual host. |
+| Existing path and lines | Current behavior | Check for Lab A |
+|---|---|---|
+| [EzkeyCoreProperties.java:83–99](../../../ezkey-core/src/main/java/org/ezkey/config/EzkeyCoreProperties.java), [AuthAttemptService.java:457–522,636](../../../ezkey-core/src/main/java/org/ezkey/authattempt/service/AuthAttemptService.java) | 120 s default and maximum applied lifetime. Three live attempts per enrollment by default. | Use the returned `expiresAt` even on renewal. One login still occupies one attempt. |
+| [AuthAttemptWaitService.java:131–186,227–236,332](../../../ezkey-core/src/main/java/org/ezkey/authattempt/service/AuthAttemptWaitService.java), [wait DTO:29–44](../../../ezkey-core/src/main/java/org/ezkey/authattempt/dto/AuthAttemptWaitResponseDto.java) | Short transactions per poll. Wait 1–300 s. Poll interval 1–60 s, bounded by the wait. `PENDING` and `READ` remain open until expiry. Final status can outlive expiry. | Polling never asks for a signature. Check the deadline again before exposing any joint result. |
+| [Integration controller:228,444–504,544–563](../../../ezkey-integration-api/src/main/java/org/ezkey/integration/api/controller/IntegrationApiAuthAttemptController.java), [integration-api.ts:102,158–174,210–230](../../../ezkey-sdk/javascript/src/integration-api.ts) | GET defaults to 30 s / 2 s. Server caps the slice. SDK starts a 60 s timer and clears it before reading the body. | Check the protected POST, bounded body handling and strict response shape. Never request an 80 s slice through a 60 s client. |
+| [login-flow.ts:66,158–216](../../../ezkey-demo-login/src/server/login-flow.ts), [http.ts:110,182–219](../../../ezkey-demo-login/src/server/http.ts), [login-page.tsx:36–42,95–121](../../../ezkey-demo-login/src/web/login-page.tsx) | Demo requests up to 25 s with 1 s polls. UI repeats on pending and shows read status. Flow cookie lasts 600 s. Pending map cap 1,000. | A cookie cannot extend the attempt. Check the deadline and consume once inside the SQLite write transaction. |
+| [Admin wait factory:44–50,94–103](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/AdminAuthAttemptWaitRequestFactory.java), [AdminAuthService.java:358–415,466–495,524–538](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/AdminAuthService.java), [login.tsx:39,125–189,532–561](../../../ezkey-admin-ui/src/pages/login.tsx) | Poll every 2 s. Remaining time plus 15 s is capped by the request slice. UI counts down and can renew a 408 after ≥5 s while live. | Keep the waiter secret, decoy behavior and countdown. Scheduling slack grants no extra validity. One protected wait loop in the isolated script. |
+| [AuthAttemptRepository.java:171–197,384–388](../../../ezkey-core/src/main/java/org/ezkey/authattempt/domain/repository/AuthAttemptRepository.java), [AuthAttemptPendingService.java:364–367](../../../ezkey-core/src/main/java/org/ezkey/authattempt/service/AuthAttemptPendingService.java) | Device retrieval sets `READ`. Response and cancellation use conditional writes. Admin marks session issuance only once. | Recheck eligibility at issuance. Keep the [Demo commit limit](#decision-rules-and-failure-behavior) explicit. F9 still owns cancellation ordering. |
+| [Demo config:53](../../../ezkey-demo-login/src/server/config.ts), [Integration limits:54–57](../../../ezkey-integration-api/CONFIGURATION.md), [Admin limits:172–180,253–254](../../../ezkey-admin-api/CONFIGURATION.md) | Defaults per minute include 10 Demo starts per IP, 200 Integration waits/cancels per key and 10/20/100 Admin waits/cancels per IP+attempt/IP/process. Concurrent Admin waits cap at 10/IP and 100/process. | Count each renewal. Verify limits on protected routes and measure overlapping waits, refusals and decoys in a rate-limited run. |
+| [Admin error mapping:39–55,76–80](../../../ezkey-admin-ui/src/lib/map-passwordless-wait-error.ts), [Demo mapping:250–263](../../../ezkey-demo-login/src/server/login-flow.ts) | Admin accepts a timeout type or status 408. Demo maps 403 to an integration mismatch. | Classify by typed outcome. Fail closed on missing evidence. Leave error wording to F6. |
+| [Admin:50–53](../../../ezkey-admin-api/config/application-docker.properties), [Integration:53–56](../../../ezkey-integration-api/config/application-docker.properties), [Auth dev:49–52](../../../ezkey-auth-api/config/application-docker-dev.properties), [Demo:6–18](../../../ezkey-demo-login/src/server/log.ts) | Docker Admin and Integration set Ezkey INFO, Spring Web and SQL bind WARN. Auth dev sets DEBUG, INFO and WARN respectively. Demo logs fields to standard streams. | Check effective levels with profile overrides. Capture all container output on success, refusal and malformed or oversized bodies (F8). |
 
-### Interface and evidence gate
+### F5 proposal
+
+Keep each application's existing wait duration and polling interval. One
+shared 80 s slice could exhaust the SDK timer. A shared 25 s slice would
+increase Admin renewals and proof checks without improving the session
+binding. Keep the authorization rule common. Renew only on an expected
+slice result for the live flow. On an ambiguous failure stop automatic
+renewal and check whether the issuer already committed. See the
+[90 s example](ideas/browser-proof-lab/extension-runbook.md#wait-renewal-and-session-issuance).
+Revisit a distinct renewal response if the Admin timeout signal proves
+ambiguous in the protected walk. This proposal adds no renewal endpoint or
+response type beyond the [B2 proposal](#proposed-recurring-contract).
+
+## Host
+
+- [repo] [Caddyfile:45–86](../../../docker/caddy/Caddyfile) rewrites forwarded IPs. [Demo:89–96](../../../ezkey-demo-login/src/server/http.ts) can trust the first forwarded value. Prove the actual proxy chain and direct-port isolation live before GO.
+- [repo] [Budget:53–59,95](../../../ezkey-core/src/main/java/org/ezkey/config/HttpRequestBudgetProperties.java) defaults to 80 s per slice within 90 s per request. Both API Caddy and [Admin UI Caddy:29](../../../ezkey-admin-ui/docker/Caddyfile) allow 95 s for upstream response headers. Check the actual H2 path. No Cloudflare or tunnel is assumed.
+- [repo] [Clean Start:87–97](../../../ezkey-tests/clean-start.sh) normally selects permissive test profiles. Check active limits, ports, TLS and log levels on the [isolated stack](handoffs/HANDOFF-clean-start-local-https.md). Live evidence is pending.
+
+## Interface and evidence gate
 
 - **Keep** the typed selector, QR, explicit device decision and cancellation.
   **Adapt** both login screens to ask for the toolbar action and show the
@@ -391,28 +430,33 @@ Baseline `0edaf9a40`. Line numbers locate current behavior, not implemented proo
 
 ## Trusted local HTTPS
 
-**F4 · open for Marc.** Which evidence must precede each lab result? Apply
-[§4](../design-principles.md#where-to-stop). A different site can have a valid
+**F4 · Marc chose H1 then H2 for Lab A on 2026-12-30
+([#2005](https://github.com/mgagp/ezkey/issues/2005)).** H3 is independent.
+This separates evidence about the signing document from evidence about the
+whole login path without requiring a migration of unrelated test clients.
+Neither milestone has been demonstrated.
+
+Apply [§4](../design-principles.md#where-to-stop). A different site can have a valid
 certificate too. If setup learns its target from that site's QR or page, TLS
 can succeed for the wrong target. Choose the [expected service identity](https://www.rfc-editor.org/rfc/rfc9525.html#section-6.1)
 independently. Agree on the [exact web origin](https://www.rfc-editor.org/rfc/rfc6454.html#section-4)
 in the extension, issuer and verifier before pairing.
 
-The following scopes are proposals for the isolated lab. None has been tested.
-
-| Scope | What it would establish | What must pass |
+| Scope | Evidence required for | What must pass |
 |---|---|---|
-| Browser exercise | The extension signs only in the intended top-level document. | Compare each configured HTTPS origin (scheme, host, effective port) against an independent operator record. Check the same origin on each use. Require verified TLS 1.3. Refuse a lookalike site even with a valid certificate, another port, an untrusted chain, a redirect or a challenge from another tab. No foreign signature or session. |
-| Protected B2 walk | The right issuer delivers a session only to the authorized flow under the stated trust assumptions. | Also verify TLS 1.3 and peer identity on each HTTP hop carrying setup, challenge, proof, decision or session material, including proxy upstreams. Exclude alternate routes. Exercise success and refusal at the issuer. A browser-only run cannot establish this result. |
-| Wider Clean Start adoption | Other suites and clients can use the same trusted setup. | Decide separately after measuring compatibility, setup effort and removal. Leave existing unprotected test runs isolated. |
+| H1 · Browser exercise | Signing in the intended top-level document | Compare each configured HTTPS origin (scheme, host, effective port) against an independent operator record. Check the same origin on each use. Require verified TLS 1.3. Refuse a lookalike site even with a valid certificate, another port, an untrusted chain, a redirect or a challenge from another tab. No signature for the foreign flow. |
+| H2 · Protected B2 walk | Session delivery to the authorized flow under the stated trust assumptions | Keep H1. Also verify TLS 1.3 and peer identity on each HTTP hop carrying setup, challenge, proof, decision or session material, including proxy upstreams. Exclude alternate routes. Exercise success and refusal at each issuer. A browser-only run cannot establish this result. |
+| H3 · Independent Clean Start migration | Adoption by other suites and clients | Decide separately after measuring compatibility, setup effort and removal. Leave existing test runs isolated. H3 gates neither H1 nor H2. |
 
 The [proxy override](../../../docker/docker-compose.with-proxy.yml) maps HTTP
 ports. [Compose](../../../docker/docker-compose.yml) also sends Demo Login to
 the Integration API and Demo Device to the Authentication API over HTTP by
-default. Keep the [HTTPS handoff](handoffs/HANDOFF-clean-start-local-https.md)
-independent. Compare host-issued certificates served by Caddy with its internal
-issuer. Check trust across two empty-stack starts. Recreate the lab pairings
-on each empty database. The extension never installs a root or bypasses TLS.
+default. The [HTTPS handoff](handoffs/HANDOFF-clean-start-local-https.md)
+compares host-issued certificates served by Caddy with its internal issuer.
+Before G1, identify the mechanism and obtain owner approval for the trust
+anchor and any new dependency. F4 authorizes no installation. Check trust
+across two empty-stack starts. Recreate the lab pairings on each empty
+database. The extension never installs a root or bypasses TLS.
 
 ## Remaining review
 
@@ -425,8 +469,10 @@ and [NIST verifier name binding](https://pages.nist.gov/800-63-4/sp800-63b.html#
 
 The [independent review](../hygiene/critical-review/2026-12-28-issue2005-browser-proof.md)
 covered the original direct submission proposal. F1 settles transport, F2
-protected Admin issuance and F3 [phone replacement](#phone-replacement).
-F4 is next. Decide [which HTTPS evidence gates the lab](#trusted-local-https).
+protected Admin issuance, F3 [phone replacement](#phone-replacement) and
+F4 the [HTTPS milestones](#trusted-local-https). F5 is next. Review the
+[owner decisions](#vision-lock-trace), [existing constraints](#pre-existing-conditions-touched)
+and [wait cases](ideas/browser-proof-lab/extension-runbook.md#wait-renewal-and-session-issuance).
 Before G1, resolve the remaining findings including revocation timing, origin
 configuration and installation effort. Stop if a page can choose the signed
 challenge, a weaker path issues a session, or keeping the extension trustworthy

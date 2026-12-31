@@ -86,23 +86,27 @@ claiming compatibility. See [Mozilla's temporary installation guide](https://ext
 
 ## Prepare the future stack
 
-1. Choose the opt-in protected run on an isolated test host and an empty database.
-   The protected configuration still needs to be built. Use the default Docker
-   bootstrap without `--mvn-bootstrap`. The [F2 rule](../../TB-2026-12-28-central-browser-proof.md#admin-recovery-and-first-access)
-   applies from the first login. Follow
-   [Clean Start](../../../../../docs/DEVELOPMENT.md#rootbeer-preflight) from
-   `ezkey-tests/` with `./clean-start.sh` in Git Bash. **This removes test
-   volumes.** Never use a retained deployment. Check the [local ports](../../../../../docs/LOCAL_STACK_PORTS.md)
-   and record the exact stack revision.
-2. Follow the [F4 discussion](../../TB-2026-12-28-central-browser-proof.md#trusted-local-https)
-   and [HTTPS handoff](../../handoffs/HANDOFF-clean-start-local-https.md).
-   Check the configured login origins against the trusted host record before
-   generating keys. Use distinct trusted HTTPS hosts for Demo Login, Admin UI,
+Use an isolated test host and an empty database. Check [local ports](../../../../../docs/LOCAL_STACK_PORTS.md)
+and record the stack revision. [Clean Start](../../../../../docs/DEVELOPMENT.md#rootbeer-preflight)
+(`./clean-start.sh` in Git Bash from `ezkey-tests/`) **removes test volumes**
+and can run bootstrap automatically. Never use a retained deployment. The
+ordinary command alone cannot supply the protected configuration.
+
+1. **H1 · browser exercise.** Follow [F4](../../TB-2026-12-28-central-browser-proof.md#trusted-local-https)
+   and the [HTTPS handoff](../../handoffs/HANDOFF-clean-start-local-https.md).
+   Compare login origins against the independent host record before generating
+   disposable keys. Use distinct trusted HTTPS hosts for Demo Login, Admin UI,
    Demo Device and the public Authentication API URL used by QR. Serve each
    application's login, wait, cancel and identity routes under its own UI origin.
-   Verify the certificate chain, TLS 1.3, cookie
-   scope, proxy timeouts and container reachability. Do not treat Docker service
-   names or plain HTTP port mappings as browser origins. Stop on TLS warnings.
+   Verify the certificate chain, TLS 1.3 and cookie scope. Stop on TLS warnings.
+   Record the intended signing case and foreign-origin refusals with test data.
+2. **H2 · protected run.** Require H1. The opt-in stack must verify TLS 1.3
+   and peer identity from each actual client, including Caddy and both Demo
+   containers, before transmitting protected material on that hop. Include
+   bootstrap in the checks. Exclude direct HTTP alternatives and verify proxy
+   headers and timeouts. Stop on missing evidence. Use the Docker enrollment
+   path without `--mvn-bootstrap` under [F2](../../TB-2026-12-28-central-browser-proof.md#admin-recovery-and-first-access).
+   Record H1 and H2 separately. H3 is outside this walk.
 3. Let Docker bind and verify the first Global Admin on Demo Device. Inspect
    it in separate profile **M**. Expect zero ordinary sessions. In profile **A**
    follow [trusted setup](first-pairing.md#first-lab-boundary) for this admin,
@@ -158,6 +162,53 @@ transit separately under the [Demo timing limit](../../TB-2026-12-28-central-bro
    A and none for B. Record operator time and any lockout. Keep fingerprints
    and raw proof material out of the results.
 
+## Wait renewal and session issuance
+
+**F5 · proposed H2 cases.** Use a controlled clock and the
+[existing timing constraints](../../TB-2026-12-28-central-browser-proof.md#pre-existing-conditions-touched).
+Allow for scheduling and network delays in a live run. The following example
+assumes a 120 s lifetime, negligible overhead and two separate successful
+logins. The phone reads each attempt at 20 s and approves at 90 s.
+
+| Time | Demo Login | Admin UI |
+|---|---|---|
+| 0 s | Sign once and start wait 1. | Sign once and start wait 1. |
+| 20 s | Device retrieval changes the attempt to `READ`. No session. | Same. The browser can still be waiting for its first response. |
+| 25, 50, 75 s | Each pending result starts the next wait with the original proof. | Wait 1 continues. Internal polls never require a new signature. |
+| 80 s | Wait 4 continues. | A live slice ends. Renew once with the original proof and waiter secret. |
+| 90 s and next poll | Joint success during wait 4. Consume once. | Joint success during wait 2. Issue once. |
+
+Expect four request-level proof checks for Demo and two for Admin in this
+example. Count attempts, signatures, waits, polls and issued sessions separately.
+Move approval to 55 s for a three-wait Demo case. An 80 s Admin slice with a
+120 s lifetime does not normally allow three waits.
+
+**Proposed renewal rule.** Keep one loop per flow in the isolated script.
+Renew only on a recognized slice end while the original invocation is live,
+before the original deadline and without cancellation. For Demo require a
+well-formed `PENDING` or `READ` result with explicit `completed: false` and
+`timeoutReached: true` at the SDK boundary. The Demo backend passes the
+pending result to the script. For Admin require the expected 408 `auth-timeout` problem and
+the existing minimum elapsed time of 5 s. The [Admin exception](../../../../../ezkey-admin-api/src/main/java/org/ezkey/admin/exception/AdminAuthenticationWaitSliceElapsedException.java)
+shares its wire type with a real timeout. Only the server can confirm live
+eligibility. A [bare HTTP 408](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.9)
+does not establish that the application ended a slice.
+
+Check for a delayed or incomplete response body separately. The current
+[SDK timer](../../../../../ezkey-sdk/javascript/src/integration-api.ts) ends
+before body parsing. Demo's [Node setting](../../../../../ezkey-demo-login/src/server/main.ts)
+of 60 s for [requestTimeout](https://nodejs.org/docs/latest-v24.x/api/http.html#serverrequesttimeout)
+limits receiving the incoming request. Neither guarantees timely completion
+of a protected wait. Require bounded reads and reject late results.
+
+Exercise an early 408, an untyped 408, transport loss, malformed data, a
+missing proof and a lost final response. Stop automatic renewal on ambiguity.
+If issuance may have committed, check the issuer and each profile before a
+new login. A lost response can coexist with a valid session. Race two valid
+waits for the same attempt and require at most one issue. Repeat with a
+mobile approval before expiry but the first joint decision at or after
+`expiresAt`. Expect zero new sessions even if the stored status is `ACCEPTED`.
+
 ## Evidence to collect
 
 Repeat for Demo and Admin with typed selection and QR wherever available. On A,
@@ -177,7 +228,7 @@ the ordinary extension UI refuses to create.
 | Missing extension, absent key, wrong key, invalid proof, absent positive SDK marker or old server | No protected session. Never retry as ordinary login. |
 | M approves before the first protected wait | Zero sessions until a valid wait for that live flow. Exactly one on joint success. A late wait after expiry must fail. |
 | M rejects after the extension signs | Zero sessions on any wait. |
-| Let two wait slices time out, then approve during the third | One signing gesture, one signature, three Core verifications and exactly one session. Count requests separately from internal polls. Check that the extension never calls the Authentication API. |
+| Approve after one or more [wait renewals](#wait-renewal-and-session-issuance) | One signing gesture and signature, one Core proof verification per valid wait and exactly one session. Check that the extension never calls the Authentication API. |
 | Drop the proof before renewal or call ordinary GET wait on the protected attempt | Zero sessions from that request, including after a valid earlier slice. No alternate transport. An ordinary unprotected integration still works. |
 | Cancel before consumption, expire, disable a parent or revoke the key before Core decides | Zero sessions. Include a previously accepted but expired result. |
 | Lose a final response or race two waits on one authorized flow | At most one new session. Verify the original deadline never moves. Inspect the issuer before retrying. |
