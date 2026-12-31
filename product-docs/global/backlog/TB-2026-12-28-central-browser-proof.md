@@ -78,20 +78,52 @@ sequenceDiagram
   The server cannot independently inspect a tab, detect a cloned profile or
   attest the binary that signed. No physical proximity, hardware protection,
   session theft protection or general phishing-resistance claim follows.
-- **Policy.** In the isolated lab require proof for the whole dedicated Demo
-  integration and the Admin passwordless surface, independently of whether a
-  key exists. Pin the requirement at both the issuer and Ezkey. Missing key,
+- **Policy.** Opt in at stack setup. Require proof for the dedicated Demo
+  integration and the Admin passwordless surface in the protected run,
+  independently of whether a key exists. Pin the requirement at both the issuer
+  and Ezkey before allowing sign-in. Missing key,
   unsupported client, stale configuration or missing evidence stops issuance.
   No request flag may weaken policy. Keep ordinary integrations unchanged.
-  Do not offer an alternate session route for the protected account. Inventory
-  recovery, bootstrap, bearer issuance and other login routes before enabling it.
-  Stop the experiment if any can silently issue an equivalent session.
+  Stop the experiment if any alternate route can silently issue an equivalent session.
 - **First key.** Use a host-local fixture after normal mobile enrollment, including
   for the first Global Admin. Generate one distinct P-256 key per profile,
   account and origin. Compare SHA-256 over the DER SubjectPublicKeyInfo bytes
   (all 64 hex digits) in the toolbar and the verifier's import preview. Confirm
   the target, activate once and close import. Reject duplicates or replacement.
   Only the public key enters Ezkey. No new public pairing endpoint in Lab A.
+
+## Admin recovery and first access
+
+**F2 · Marc, 2026-12-30, [#2005](https://github.com/mgagp/ezkey/issues/2005).**
+Recovery can restore the mobile credential without the paired browser. It must
+never grant ordinary Admin privileges or authorize a browser key. A successful
+reset revokes the admin's existing session tokens. First activation, bootstrap,
+recovery, reset and successful mobile verification each issue **zero** ordinary
+sessions. For every protected Global or Tenant Admin, including the initial
+Global Admin, start a fresh B2 login after setup or recovery. Enforce the same
+decision for a session cookie and a bearer token.
+
+| Operation | What it may authorize | Boundary to preserve |
+|---|---|---|
+| First activation or Docker bootstrap | Prepare the first mobile enrollment | Keep activation material scoped to setup. No privileged test account exception. |
+| Recovery code → `RECOVERY` token | Reset only the eligible admin's own enrollment under existing checks | No paired browser required. Consume the token on successful reset. No ordinary API access, browser import or replacement. |
+| Reset → mobile bind and verify | Establish the replacement mobile credential | Invalidate pre-reset attempts for session issuance, including approvals still in flight. Never carry an old wait into the new credential lifetime. |
+| Fresh protected login | One ordinary `SESSION` after both proofs and local consumption | A missing eligible profile can leave the admin locked out. [F3](ideas/browser-proof-lab/phone-replacement.md) concerns which browser key remains eligible. |
+
+**Progressive adoption.** Leave ordinary Clean Start and existing functional
+and elective test runs outside the experiment by default. Select an isolated
+protected run before creating attempts. Use the default Docker enrollment path,
+then supervised local pairing, then B2. The optional Maven token bootstrap
+also performs a login. Keep it outside the protected run until it can supply
+B2. Never accept a pre-issued token, a special username or a test switch as
+proof. If protected setup cannot complete, stop that run.
+
+**Implementation follow-up.** Recheck callers of `authenticateAfterMfa` before
+removing the unused session issuer in the Admin change. If a caller exists,
+review its authority before proceeding. The [review note](../hygiene/critical-review/2026-12-28-issue2005-browser-proof.md#follow-ups)
+records the source evidence. Extend Bruno `authentication-login-admin`,
+`admin-provisioning-admin`, `enrollments-admin` and `enrollments-auth` with
+the [Admin walk](ideas/browser-proof-lab/extension-runbook.md#admin-recovery-walk).
 
 ## Proposed recurring contract
 
@@ -329,7 +361,8 @@ Baseline `0edaf9a40`. Line numbers locate current behavior, not implemented proo
   Java and Dart SDKs and PAM have no protected browser flow in this experiment.
   Keep them off protected integrations and prove no downgrade for older clients.
 - Future contract work covers OpenAPI generation, TypeScript SDK and UI
-  regeneration, Bruno `auth-attempts-auth`, `auth-attempts-integration-api`,
+  regeneration, the [F2 checks](#admin-recovery-and-first-access),
+  Bruno `auth-attempts-auth`, `auth-attempts-integration-api`,
   `authentication-login-admin`, `auth-attempts-scanned` and a review of
   `auth-attempts-admin` for alternate reads. Exercise both correct and incorrect
   origin bytes, signature encodings, races, decoys and log redaction.
@@ -352,8 +385,11 @@ See [WebAuthn verification](https://www.w3.org/TR/webauthn-3/#sctn-verifying-ass
 and [NIST verifier name binding](https://pages.nist.gov/800-63-4/sp800-63b.html#phish).
 
 The [independent review](../hygiene/critical-review/2026-12-28-issue2005-browser-proof.md)
-covered the original direct submission proposal. F1 settles transport for the
-lab. Before G1, resolve the remaining findings including alternate issuance,
-revocation timing, origin configuration and installation effort. Stop if a page can choose the signed
+covered the original direct submission proposal. F1 settles transport and F2
+settles protected Admin issuance. Next, decide [browser trust after phone
+replacement](ideas/browser-proof-lab/phone-replacement.md). The [local HTTPS
+handoff](handoffs/HANDOFF-clean-start-local-https.md) can proceed independently.
+Before G1, resolve the remaining findings including revocation timing, origin
+configuration and installation effort. Stop if a page can choose the signed
 challenge, a weaker path issues a session, or keeping the extension trustworthy
 costs more than the narrow benefit justifies. No gate or stack walk has run.

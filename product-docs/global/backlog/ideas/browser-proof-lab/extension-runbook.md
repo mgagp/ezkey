@@ -86,25 +86,50 @@ claiming compatibility. See [Mozilla's temporary installation guide](https://ext
 
 ## Prepare the future stack
 
-1. Use an isolated test host and an empty database. Follow
+1. Choose the opt-in protected run on an isolated test host and an empty database.
+   The protected configuration still needs to be built. Use the default Docker
+   bootstrap without `--mvn-bootstrap`. The [F2 rule](../../TB-2026-12-28-central-browser-proof.md#admin-recovery-and-first-access)
+   applies from the first login. Follow
    [Clean Start](../../../../../docs/DEVELOPMENT.md#rootbeer-preflight) from
    `ezkey-tests/` with `./clean-start.sh` in Git Bash. **This removes test
    volumes.** Never use a retained deployment. Check the [local ports](../../../../../docs/LOCAL_STACK_PORTS.md)
    and record the exact stack revision.
-2. Supply distinct trusted HTTPS hosts for Demo Login, Admin UI and the
+2. See the [HTTPS handoff](../../handoffs/HANDOFF-clean-start-local-https.md).
+   Supply distinct trusted HTTPS hosts for Demo Login, Admin UI and the
    Authentication API. Serve each application's login, wait, cancel and identity
    routes under its own UI origin. Verify the certificate chain, TLS 1.3, cookie
    scope, proxy timeouts and container reachability. Do not treat Docker service
    names or plain HTTP port mappings as browser origins. Stop on TLS warnings.
-3. Use Admin UI demo-mode presets and existing mobile bootstrap. Enroll the test
-   identities with Demo Device in separate profile **M**. Verify the selected
-   account and integration on each surface. Confirm any bootstrap sessions are
-   closed before measuring sessions.
-4. Follow [trusted setup](first-pairing.md#first-lab-boundary) for Demo and
-   Admin independently. Compare the full fingerprint in A with the host-local
-   import for each. Inspect the active records and close provisioning. Enable
-   the dedicated protected configuration before allowing test sign-ins.
-   Prepare profile **B** without A's key. Confirm both profiles start signed out.
+3. Let Docker bind and verify the first Global Admin on Demo Device. Inspect
+   it in separate profile **M**. Expect zero ordinary sessions. In profile **A**
+   follow [trusted setup](first-pairing.md#first-lab-boundary) for this admin,
+   compare the full fingerprint locally and close the import. First sign-in
+   must require the paired profile and explicit mobile approval.
+4. Only after that protected sign-in, use Admin UI demo-mode presets to
+   prepare disposable Tenant Admin and Demo identities. Enroll and pair them
+   separately. Inspect each target, origin and key before closing its import.
+   Sign out and record a baseline. Prepare profile **B** without A's key.
+   Verify both profiles are signed out before measuring new sessions.
+
+## Admin recovery walk
+
+Use a disposable Tenant Admin for the reset. Protect access to the first
+Global Admin. Repeat the Global Admin case on a separate disposable stack.
+Count new `SESSION` records as well as cookies, bearer responses and `/me`.
+
+1. Verify that activation alone gives no ordinary access. Establish one valid
+   session through B2 and retain a separate unfinished attempt for this test.
+2. From unpaired B, recover with an eligible unused code. The limited token
+   must fail on ordinary Admin routes and cannot grant browser trust. Reset
+   only the owning enrollment. Verify that the token is consumed, existing
+   sessions are revoked and no new session was issued.
+3. Complete replacement bind and verify. Expect zero new sessions. The old
+   wait must still fail, even if approved before reset. Check that B cannot
+   sign in using the replacement phone alone.
+4. With an eligible browser under the chosen [F3 policy](phone-replacement.md),
+   start a fresh login and approve on the new device. Expect exactly one
+   session. Check cookie and bearer configurations separately. Repeat the
+   ordinary functional baseline outside the protected run to detect regressions.
 
 ## Evidence to collect
 

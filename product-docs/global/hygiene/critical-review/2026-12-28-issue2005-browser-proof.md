@@ -12,13 +12,14 @@
 - **Reviewer agent:** fresh read-only session on public files from the target commit
 - **Verdict:** GO with amendments
 - **Amend rate:** pending completion
-- **Status:** Open · F2 next
+- **Status:** Open · F3 next
 
 ## Decisions
 
 | # | Finding | Severity | Decision | Notes |
 |---|---|---|---|---|
 | F1 | How the browser proof reaches the session issuer | S1 | amend | Marc selected [B2](../../backlog/TB-2026-12-28-central-browser-proof.md#browser-proof-transport) on 2026-12-30. B1 is reserved for a future design decision. |
+| F2 | Admin recovery and first privileged session | S2 after verification | amend | Marc accepted the [protected issuance rule](../../backlog/TB-2026-12-28-central-browser-proof.md#admin-recovery-and-first-access) on 2026-12-30. Recovery stays accessible without a paired browser. New ordinary access requires a fresh B2 login. |
 
 ## Lessons
 
@@ -29,22 +30,25 @@
 
 ## Follow-ups
 
-The F1 amendment updates the brief, decision frame and
+The F1 and F2 amendments update the brief, decision frame and
 [extension walk](../../backlog/ideas/browser-proof-lab/extension-runbook.md)
 on `docs/lab-a-browser-proof`. The review covered the original design.
 The revised API remains a proposal. No prototype or G1 approval follows.
 
-**F2 for owner review.** The reviewer flagged a possible full session after
-Admin recovery. At the reviewed revision, `authenticateAfterMfa` has no caller
+**F2 evidence.** The original S1 finding inferred a full session from a recovery
+comment. At the reviewed revision, `authenticateAfterMfa` has no caller
 in the Java sources. The [session validator](../../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/AdminTokenValidationService.java)
 requires `SESSION`. [Recovery reset](../../../../ezkey-admin-api/src/main/java/org/ezkey/admin/controller/AdminEnrollmentController.java)
-returns enrollment material. Check the [recovery boundary tests](../../../../ezkey-tests/src/test/java/org/ezkey/tests/security/admin/RecoveryTokenPrivilegeBoundarySecurityTest.java)
-and distinguish [Docker enrollment](../../../../docker/bootstrap-init/bootstrap-init.sh)
-from the [optional Maven login](../../../../ezkey-tests/src/test/java/org/ezkey/tests/util/AdminBootstrapService.java).
-Decide when the first protected session may be issued after setup or recovery.
-Browser key continuity across a reset belongs to F3.
+returns enrollment material. The [reset service](../../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/AdminRecoveryService.java)
+revokes existing sessions. The [recovery boundary tests](../../../../ezkey-tests/src/test/java/org/ezkey/tests/security/admin/RecoveryTokenPrivilegeBoundarySecurityTest.java)
+and [activation tests](../../../../ezkey-admin-api/src/test/java/org/ezkey/admin/controller/ActivationCodeBearerSecurityWebMvcTest.java)
+document the distinction. [Docker enrollment](../../../../docker/bootstrap-init/bootstrap-init.sh)
+ends before login. The [optional Maven helper](../../../../ezkey-tests/src/test/java/org/ezkey/tests/util/AdminBootstrapService.java)
+performs a passwordless login. Source review did not establish an active bypass.
+Exercise these boundaries on the protected stack before claiming F2 works.
 
-Remaining topics are key lifetime (F3), HTTPS setup (F4), design constraints
+Remaining topics are [key lifetime](../../backlog/ideas/browser-proof-lab/phone-replacement.md)
+(F3), [HTTPS setup](../../backlog/handoffs/HANDOFF-clean-start-local-https.md) (F4), design constraints
 and timing inventory (F5), operator feedback (F6), product scope (F7) and
 logging (F8). The maintainer discussion also tracks cancellation (F9) and
 the timing of the WebAuthn comparison (F10). All remain open.

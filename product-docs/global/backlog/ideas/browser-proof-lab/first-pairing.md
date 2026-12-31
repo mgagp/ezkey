@@ -39,8 +39,8 @@ has no such browser proof. Report actual outcomes per issuer and client once tes
    the verified test fixture. Reject an existing association. Close the setup path
    before testing. A single self-hosting operator can do this under the same physical
    setup assumption.
-2. Use this same initial condition for the first Global Admin. Keep the existing
-   mobile bootstrap. Exercise Admin UI as a protected login target and Demo Login
+2. Follow the [first access and recovery decision](../../TB-2026-12-28-central-browser-proof.md#admin-recovery-and-first-access)
+   for the first Global Admin. Exercise Admin UI as a protected login target and Demo Login
    as an integrating application. Use Demo Device in a separate profile. A clean
    Docker run tests protocol behavior, while camera use and human recognition of
    the extension require a separate walk.

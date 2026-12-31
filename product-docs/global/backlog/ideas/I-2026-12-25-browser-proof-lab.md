@@ -61,6 +61,12 @@ after review F1 (#2005). The issuer carries the proof with each protected wait
 and Core verifies it. This keeps verification central without adding an anonymous
 submission route. B1 remains a design alternative only.
 
+On 2026-12-30 Marc accepted [F2](../TB-2026-12-28-central-browser-proof.md#admin-recovery-and-first-access)
+(#2005). Keep the lab opt-in. An admin can recover mobile enrollment without
+the paired profile. In the protected run only a fresh B2 login grants ordinary
+access, including for the first Global Admin. [F3](browser-proof-lab/phone-replacement.md)
+separately asks whether a phone replacement changes browser eligibility.
+
 ### Accepted risks
 
 Marc allows loss of access on a lost profile in the lab. On 2026-12-28 he accepted
@@ -83,7 +89,7 @@ fallback or a broader security claim. Agree the contract and evidence before cod
 
 ### Deferred opportunities
 
-Browser transfer, recovery, extension distribution and hardware attestation can wait
+Browser transfer, lost-profile recovery, extension distribution and hardware attestation can wait
 until the controlled experiment establishes value.
 
 ## First contact to design next
