@@ -37,6 +37,12 @@ field is compatible only when its absence keeps today's behavior.
   signed contract applies to it. A failed verification is final: never retry it as the other generation.
 - Every device-signed string that changes meaning in N+1 is distinct from its N form, so changing or
   removing the unsigned marker cannot turn one into the other.
+- When a string signed by the server changes, the device-signed string of the same operation changes
+  too, even if the request is otherwise identical. If the marker is lost, the device signature then
+  fails before anything is recorded. Otherwise the server could record a decision whose result the app
+  cannot verify.
+- Some operations carry no device signature. For each one that N+1 changes, name in the PR the first
+  write that cannot be undone, and what stops a request read as the wrong generation from reaching it.
 - An existing enrollment works in both generations. A change that forces re-enrollment is not a
   coexistence change.
 - Keep the N code easy to delete, and open the issue that retires it in the same PR.
@@ -70,7 +76,9 @@ Minimum evidence:
 - An automated N client against the new server. The candidate is the `ezkey_dart` end-to-end suite
   (`ezkey_dart/scripts/e2e.sh`) taken from the previous release tag. This has not been tried yet
   (#2036). That suite also provisions through the Admin API, so a failure there is not a protocol failure.
-- Fixed test vectors for the signed strings of both generations.
+- Fixed test vectors for the signed strings of both generations, in both directions (device and server).
+- For each operation that N+1 changes, an N+1 request sent without its marker: refused, and nothing
+  recorded.
 - One pass with the real N app on Android and on iOS. The Dart suite does not show how a shipped app
   behaves.
 

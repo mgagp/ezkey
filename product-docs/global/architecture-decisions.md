@@ -1842,7 +1842,9 @@ protocol cleanly and progressively at the next incompatible change.
    state change. Implementation: #2036, planned for v0.4.0, before the first generation 2. The
    refusal holds from the first server that reads the header. 0.3.x servers ignore it.
 7. **One signed contract per request.** The generation selects it, and a failed verification is final.
-   Signed strings that change meaning differ between generations, because the header is not signed.
+   Signed strings that change meaning differ between generations, because the header is not signed. A
+   change to a server-signed string also changes the device-signed string of the same operation, so a
+   lost header fails before the decision is recorded.
 8. **One generation per app build.** A newer app against an older server that reads the header shows a
    clear message instead of falling back.
 
