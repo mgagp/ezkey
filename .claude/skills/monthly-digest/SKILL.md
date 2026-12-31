@@ -193,10 +193,18 @@ brings those thoughts back, and this pass puts them into the text.
    - *Something from the wider field:* confirm it with a public source and its date. One clause is
      usually enough, tied to what it changed for Ezkey.
 3. **Place it.** Put the remark in the section it explains, in the digest's own voice. Do not add a
-   section for remarks. Use only what helps an outside reader; not every remark has to appear.
+   section for remarks, except the signed note in step 5. Use only what helps an outside reader; not every remark has to appear.
 4. **Keep the proportion.** The word cap still holds. When a remark needs room, cut the weakest
    sentence of the first draft. Keep the English and French versions in step.
-5. **Report back.** Tell the maintainer, in conversation, where each remark went and which ones
+5. **Signed note, only on request.** When the maintainer dictates a personal text and asks for it
+   as its own section, place it before "In short", in the first person and signed. Keep their
+   words, order the ideas, cut repetition, and link an article that already makes the point. It
+   sits outside the word cap; the digest itself stays under it. First used for December 2026, as a
+   year-end note.
+6. **Name the gaps.** Compare the remarks with the product intent, the design principles and the
+   agent rules. Report any difference to the maintainer; do not change those documents or soften
+   the text to hide it.
+7. **Report back.** Tell the maintainer, in conversation, where each remark went and which ones
    were left out, with the reason. The repository is public: a remark left out because it is
    private is not written in the draft, its source note, or the PR.
 
