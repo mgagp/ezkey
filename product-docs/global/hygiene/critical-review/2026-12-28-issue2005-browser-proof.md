@@ -11,8 +11,30 @@
 - **Launcher:** Marc
 - **Reviewer agent:** fresh read-only session on public files from the target commit
 - **Verdict:** GO with amendments
-- **Amend rate:** pending completion
-- **Status:** Open · F10 next
+- **Amend rate:** 8/8 (100%) · 0 deferred, 0 skipped
+- **Status:** Closed · 2026-12-31 · [G1 remains open](../../backlog/TB-2026-12-28-central-browser-proof.md#remaining-review)
+
+## Review summary
+
+All eight findings changed the design. Marc also settled two follow-up
+questions. The [decision trace](../../backlog/TB-2026-12-28-central-browser-proof.md#vision-lock-trace)
+maps F1–F10 to the draft and its evidence plan. The independent review
+examined the original direct submission proposal at `789861fb7`. Its
+verdict does not establish that the revised B2 design works.
+
+The main change is where the proof travels. The extension starts its own
+flow and signs once. The issuer carries the proof on every protected wait.
+Core verifies it against that same attempt and checks mobile approval.
+The issuer alone may consume the local flow or cancel it. A mobile approval
+can therefore remain valid for audit while the issuer grants no session.
+
+The [format check](../../backlog/TB-2026-12-28-central-browser-proof.md#what-is-signed-and-what-is-stored)
+established Node-to-Java signature compatibility for a sample. The decisive
+[experiment](../../backlog/ideas/browser-proof-lab/extension-runbook.md#evidence-to-collect)
+is still pending. For each application, observe exactly one session for a
+paired initiator with both proofs and zero for a remote unpaired initiator
+whose genuine QR or code Alice approves. Inspect the issuer and both profiles.
+Record a second profile on the same workstation separately under F10.
 
 ## Decisions
 
@@ -76,8 +98,8 @@ No runtime evidence has been collected.
 
 ### Maintainer follow-ups
 
-These questions arose after the independent review and do not change its
-finding count or severity ratings.
+The walkthrough added F9 and took up the reviewer's closing question on
+WebAuthn as F10. Both are outside the eight ranked findings.
 
 **F9 · Decided.** On 2026-12-31 Marc chose [option B](../../backlog/TB-2026-12-28-central-browser-proof.md#cancellation-and-session-issuance)
 for #2005. Cancellation remains effective until the issuer atomically
@@ -85,5 +107,7 @@ consumes the flow. Today's Admin 204 cannot establish that cancellation won.
 [Test both orderings](../../backlog/ideas/browser-proof-lab/extension-runbook.md#cancellation-walk)
 and retain F6 handling for lost replies.
 
-**F10 · Open.** Decide [when to compare the browser proof with WebAuthn](../../backlog/TB-2026-12-28-central-browser-proof.md#webauthn-comparison)
-and what evidence would justify a separate experiment.
+**F10 · Decided.** On 2026-12-31 Marc chose [option B](../../backlog/TB-2026-12-28-central-browser-proof.md#webauthn-comparison)
+for #2005. Compare architectures before G1. Test only the extension in
+Lab A. Revisit the choice [after H2](../../backlog/ideas/browser-proof-lab/extension-runbook.md#comparison-after-h2)
+and propose a separate WebAuthn experiment only if it could change the decision.

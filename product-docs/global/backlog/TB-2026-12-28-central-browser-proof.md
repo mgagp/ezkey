@@ -3,7 +3,7 @@
 ## Metadata
 
 - **ID:** `TB-2026-12-28-central-browser-proof`
-- **Status:** `draft` · design for review, no implementation or approved wire contract
+- **Status:** `draft` · [review decisions complete](#remaining-review), G1 open, no implementation or approved wire contract
 - **Related idea:** [Browser proof at sign-in and decision frame](ideas/I-2026-12-25-browser-proof-lab.md#decision-frame)
 - **Lane:** A · program · P3
 - **GitHub issue:** `#2005` · [review and decision](https://github.com/mgagp/ezkey/issues/2005)
@@ -30,6 +30,7 @@ This mapping carries them into the brief. G1 remains open.
 | F7 · Lab only | [Promotion decision](ideas/I-2026-12-25-browser-proof-lab.md#promotion-notes) | An optional supported mode requires a separate ADR based on measured results and approved by Marc. |
 | F8 · Scope logging fixes and protect H2 bootstrap | [Logging and bootstrap](#logging-and-bootstrap) | [Capture actual output](ideas/browser-proof-lab/extension-runbook.md#logging-checks) from startup. Keep ordinary Clean Start unchanged and preserve automated enrollment in H2. |
 | F9 · B, cancellation until atomic consumption | [Cancellation and session issuance](#cancellation-and-session-issuance) | [Test both orderings](ideas/browser-proof-lab/extension-runbook.md#cancellation-walk) at each issuer, including a lost reply. A confirmed cancellation excludes issuance even after phone approval. |
+| F10 · B, compare before building | [WebAuthn comparison](#webauthn-comparison) | Only the extension enters Lab A. Revisit the comparison with [H2 evidence](ideas/browser-proof-lab/extension-runbook.md#comparison-after-h2) before proposing any second experiment. |
 
 ## Browser proof transport
 
@@ -618,8 +619,9 @@ database. The extension never installs a root or bypasses TLS.
 
 ## WebAuthn comparison
 
-**F10 · Open for Marc (#2005).** When could a comparison still change
-what we build? Apply [§4](../design-principles.md#where-to-stop) to the
+**F10 · Marc chose B on 2026-12-31 (#2005).** Compare designs before G1,
+exercise only the extension in Lab A and revisit the comparison after H2.
+Apply [§4](../design-principles.md#where-to-stop) to the
 same login. Keep the enrolled Ezkey phone, explicit mobile approval,
 trusted first registration, central verification and local session issuer.
 Vary only the browser proof. The comparison authorizes no new dependency,
@@ -649,24 +651,37 @@ which browser receives a cookie. Compare these outcomes separately.
    cooperation? Record this separately from the remote relay. Accepting
    that profile would reopen the current pairing requirement.
 
-**Timing options.** Deferring everything to the F7 ADR saves design effort
-but may surface a simpler alternative late. Building both now would require
-two implementations before we know which question needs measurement.
-The proposed middle course is to compare designs before G1, exercise only
-the extension in Lab A and revisit the comparison with H2 results. If a
-specific uncertainty could change the decision, propose a separate, bounded
-WebAuthn test before promotion. Label estimates and untested outcomes as
-such. If the design comparison already changes the case for the extension,
-return to Marc before coding. The [F7 ADR](ideas/I-2026-12-25-browser-proof-lab.md#promotion-notes)
+**Design assessment.** The paired profile is the open research question.
+WebAuthn already addresses service identity. Its credential scope alone
+does not settle the second-profile case. The extension gives us a specific
+assumption to test about key isolation in a healthy profile. That justifies
+trying it first. We have measured neither the isolation nor the operating
+cost. If remote relay alone becomes the goal, return to Marc before coding.
+
+Waiting until the F7 ADR could surface a simpler design too late. Building
+both now would commit to two implementations before we know which question
+needs measurement. After H2, [compare the observations](ideas/browser-proof-lab/extension-runbook.md#comparison-after-h2)
+with this analysis. Propose a separate, bounded WebAuthn test only if a
+specified result could change the choice. The [F7 ADR](ideas/I-2026-12-25-browser-proof-lab.md#promotion-notes)
 remains necessary for any supported mode.
 
 ## Remaining review
 
-The [independent review](../hygiene/critical-review/2026-12-28-issue2005-browser-proof.md)
-covered the original direct submission proposal. The [owner decisions](#vision-lock-trace)
-now include the [F9 cancellation rule](#cancellation-and-session-issuance).
-F10 is next. Decide [when to compare the two browser proofs](#webauthn-comparison).
-Before G1, resolve the remaining findings including revocation timing, origin
-configuration and installation effort. Stop if a page can choose the signed
-challenge, a weaker path issues a session, or keeping the extension trustworthy
-costs more than the narrow benefit justifies. No gate or stack walk has run.
+The [review summary](../hygiene/critical-review/2026-12-28-issue2005-browser-proof.md#review-summary)
+records the scope of the independent review and the [ten decisions](#vision-lock-trace).
+G1 remains open. Before coding, agree the following with Marc.
+
+1. **Trust and installation.** Select the [H1 and H2 trust mechanism](#trusted-local-https),
+   confirm the exact origins and local import authority, and approve the trust
+   anchor and any new dependency. Define acceptable installation effort.
+2. **Issuance contract.** Confirm the [B2 fields and routes](#proposed-recurring-contract),
+   how Admin records [F9](#cancellation-and-session-issuance) and reports an
+   uncertain result, and whether the [Demo revocation window](#decision-rules-and-failure-behavior)
+   is acceptable. A stronger guarantee across both databases requires redesign.
+3. **Experiment.** Agree the [evidence and rollback](#interface-and-evidence-gate)
+   and the scope of the first implementation. Record a proceed, revise or stop
+   decision in [#2005](https://github.com/mgagp/ezkey/issues/2005).
+
+Stop if a page can choose the signed challenge, a weaker path issues a
+session, or keeping the extension trustworthy costs more than the narrow
+benefit justifies. No gate or stack walk has run.

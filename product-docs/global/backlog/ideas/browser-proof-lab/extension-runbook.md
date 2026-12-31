@@ -324,3 +324,24 @@ revocation race described in the [design](../../TB-2026-12-28-central-browser-pr
 Stop on any unauthorized session. Revoke test sessions, remove test profiles
 and retire the isolated stack. A successful simulation leaves physical device,
 human recognition and real deployment questions open.
+
+## Comparison after H2
+
+Under [F10 option B](../../TB-2026-12-28-central-browser-proof.md#webauthn-comparison),
+collect only extension results in Lab A. For the remote relay case, B
+represents an independent initiator with no access to A's credential.
+Record whether B was simulated locally or ran on another host.
+
+Separately, load the extension in a fresh, unpaired profile on A's healthy
+workstation. Use the same account and genuine origin. Check that the
+extension cannot use A's key. If it stops before creating an attempt,
+record that local refusal separately from the issuer test with an approved
+attempt and missing proof. Require zero sessions in both cases. Repeat
+the positive control in A.
+
+Report installation and pairing time, prompts per login, permissions,
+integration changes and support steps. Keep WebAuthn estimates separate
+from observations. If proposing a later experiment, name the unanswered
+question and the result that would change the choice. Record any proposal
+in [#2005](https://github.com/mgagp/ezkey/issues/2005). No second browser
+proof or fallback is enabled in this walk.

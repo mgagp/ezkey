@@ -101,6 +101,11 @@ for F9 (#2005). The application issuing the session decides atomically between
 cancellation and consumption of that flow. This lets Alice cancel after phone
 approval until the issuer consumes the flow. Later she can sign out.
 
+On 2026-12-31 Marc chose [option B for the WebAuthn comparison](../TB-2026-12-28-central-browser-proof.md#webauthn-comparison)
+for F10 (#2005). Compare the two designs before G1. Build only the extension
+as the browser proof in Lab A. Revisit the comparison after H2 and propose
+a separate WebAuthn experiment only if its result could change the decision.
+
 ### Accepted risks
 
 Marc allows loss of access on a lost profile in the lab. On 2026-12-28 he accepted
