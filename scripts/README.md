@@ -38,7 +38,9 @@ client exists (#1219; empty shell removed in #1232):
 ```
 
 `check-version-alignment.sh` also runs `check-doc-version-anchors.sh`, so the existing
-`version-alignment` CI job fails when a living documentation anchor drifts from its manifest.
+`version-alignment` CI job fails when the posture Version anchors table drifts from its manifests.
+The checker reads `pom.xml` and `ezkey-admin-ui/package.json`. It does not read lockfiles and does
+not check major-upgrades registry `current`.
 
 Mapping rules (Android strips `-SNAPSHOT`; Python maps it to `.dev0`): see
 [`docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md`](../docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md)

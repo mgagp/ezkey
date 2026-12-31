@@ -109,10 +109,8 @@ Repo-is-memory decisions (one line + reason):
   pulses are retired; the pass handles red PRs, held PRs and alerts, and checks on Monday that
   Dependabot is not stuck. Owner: [`dependabot/README.md` § Cadence](dependabot/README.md#cadence)
   (Marc 2026-12-25).
-- **Living documentation version anchors follow the manifests** — `scripts/check-doc-version-anchors.sh`
-  compares hand-copied current versions in the doc corpus with `pom.xml`, `package.json`, lockfiles,
-  Docker tags, `.nvmrc` and Gradle. Reason: a Dependabot fast-lane merge has no human to refresh those
-  copies (#2006 / #2039).
+- **Living documentation version anchors** — owner:
+  [`dependabot/README.md`](dependabot/README.md) (living documentation anchors).
 - **Host OS weekly read-only check (hygiene pass)** — `os-patch-check.sh --target community` reports
   only when a newer dated AL2023 release has Important or Critical advisories (or the probe
   is `unknown`). Plain `dnf update` on the locked releasever is a no-op and hides those

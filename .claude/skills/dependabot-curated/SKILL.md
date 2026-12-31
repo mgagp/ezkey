@@ -20,10 +20,10 @@ Policy, coverage, gates and deferrals are in the
   needs more than a small companion fix. Then open one PR and close Dependabot's with its number.
 - **CI is the proof.** Do not replay locally what the PR's jobs already ran. Run only the extra check
   named below for that kind of update.
-- **Living doc anchors follow the manifests.** After a bump, `./scripts/check-doc-version-anchors.sh`
-  must pass. The `version-alignment` job runs it. A red job means a living current statement still
-  quotes the old version: update that statement in the same PR. Dated pass notes, changelogs and
-  historical records stay as written.
+- **Living doc anchors.** Patch bumps never touch a doc. Only the posture Version anchors table
+  quotes a current line, at major.minor. After a minor bump of Spring Boot, SpringDoc, MapStruct or
+  an Admin UI major, update that table in a normal PR. `./scripts/check-doc-version-anchors.sh` must
+  pass. Dated pass notes, changelogs and historical records stay as written.
 - **One pass at a time.** If another agent is working on dependency PRs, report and stop.
 - **Cloud agent:** the default `gh` identity may be read-only; `GH_TOKEN`, when set, is Marc's
   (`gh auth status`; never print it). Its scope is this repository: contents, pull requests, issues and
@@ -118,8 +118,8 @@ posture's dismissal format with its `revisit` date. Otherwise Marc decides.
 4. **`last-reviewed`** in `.github/security-insights.yml`, and §1 of
    `docs/engineering/ci-cd-best-practices-plan.md`, when something they describe changed.
 5. **First Monday pass of January, April, July and October:** walk the `major-upgrades` register.
-6. **Living doc anchors:** run `./scripts/check-doc-version-anchors.sh`. A mismatch is a living
-   current statement that drifted from its manifest.
+6. **Living doc anchors:** run `./scripts/check-doc-version-anchors.sh`. A mismatch is a posture
+   table line that drifted from its manifest.
 
 ## Generated clients (Orval)
 

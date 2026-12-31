@@ -6,7 +6,7 @@ This document describes the technical structure of the Admin API backend: the st
 
 ## Stack
 
-- **Java 25**, **Spring Boot 4.2** — backend framework (`java.version` and `spring-boot.version` in root `pom.xml`).
+- **Java** and **Spring Boot** — backend framework (`java.version` and `spring-boot.version` in root `pom.xml`).
 - **Spring Web MVC** — REST endpoints.
 - **Spring Data JPA + MyBatis** — persistence (mixed as documented in repo rules).
 - **Flyway** — database migrations under [`../../../ezkey-core/src/main/resources/db/migration/`](../../../ezkey-core/src/main/resources/db/migration/).

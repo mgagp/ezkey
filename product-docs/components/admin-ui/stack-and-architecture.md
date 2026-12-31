@@ -6,11 +6,11 @@ This document describes the technical structure of the Admin UI, the libraries i
 
 ## Stack
 
-- **Vite 8** — build tooling and dev server (HMR via `npm run dev`).
-- **React 19 + TypeScript** (strict mode, `verbatimModuleSyntax`).
-- **React Router v7** — `createBrowserRouter`, lazy-loaded pages, `ProtectedRoute` guard.
-- **Tailwind CSS v4** — theme tokens declared in `src/index.css` (`@theme {}`); no `tailwind.config.ts`.
-- **TanStack Query v5** — data fetching, caching, pagination.
+- **Vite** — build tooling and dev server (HMR via `npm run dev`; version in `ezkey-admin-ui/package.json`).
+- **React + TypeScript** (strict mode, `verbatimModuleSyntax`; versions in `ezkey-admin-ui/package.json`).
+- **React Router** — `createBrowserRouter`, lazy-loaded pages, `ProtectedRoute` guard.
+- **Tailwind CSS** — theme tokens declared in `src/index.css` (`@theme {}`); no `tailwind.config.ts`.
+- **TanStack Query** — data fetching, caching, pagination.
 - **React Hook Form + Zod** — forms and validation.
 - **Fetch API** — no axios; always use `api.*` from `@/lib/api-client`.
 - **i18next** — locale-aware translation (EN and FR).

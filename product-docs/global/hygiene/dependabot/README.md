@@ -40,10 +40,14 @@ here.
 - **A fast-lane merge starts no workflow on `main`** (GitHub ignores events caused by its own token).
   The nightly CI, the weekly CodeQL run and the daily Maven dependency submission cover `main`; two
   updates that only break together therefore show up the next morning, not at once.
-- **Living documentation anchors follow the manifests** (`scripts/check-doc-version-anchors.sh`, run
-  by the existing `version-alignment` job). Reason: Dependabot #2006 auto-merged MapStruct 1.7.0 and
-  left `docs/dependency-posture-admin-and-ui.md` on 1.6.3 until #2039; a memory rule would miss the
-  next fast-lane bump the same way.
+- **Living documentation anchors:** only the Version anchors table in
+  `docs/dependency-posture-admin-and-ui.md` quotes a current line, at major.minor (Admin UI majors).
+  Every other living doc points at the manifest. `scripts/check-doc-version-anchors.sh` checks that
+  table with token boundaries; it does not read lockfiles and does not check major-upgrades
+  `current`. Patch bumps never touch a doc. A minor change to the posture table goes through a
+  normal PR; light docs stays strict with no carve-out. Reason: Dependabot #2006 auto-merged
+  MapStruct 1.7.0 and left that table stale until #2039; quoting patch digits would fail the
+  fast lane on every later patch (#2041).
 
 Why it changed: of the last 137 merged Dependabot PRs (2026-11-20 to 2026-12-25), Marc merged 89 by
 hand, mostly tooling minors, or patches held by a minor in the same group.
@@ -95,7 +99,7 @@ Updates that wait for something outside this repository. Do not propose them aga
 
 | Gate | Waits for |
 |---|---|
-| TypeScript 7 | A `typescript-eslint` release whose peer range admits it (8.77.0 stops below 6.1.0) |
+| TypeScript 7 | A `typescript-eslint` release whose peer range admits it (see `ezkey-admin-ui/package-lock.json`) |
 | ESLint 10, mobile | React Native lint plugins that no longer call removed APIs ([memo](../../../../ezkey_mobile/docs/MOBILE_ESLINT10_JEST30_UNBLOCK_MEMO.md)) |
 | Babel 8, mobile | Official React Native support; Metro, Jest and codegen run Babel 7 (#1425) |
 | React Native and the camera family | Move as coupled groups (`mobile-rn-core`, `mobile-vision-camera`). ESLint, Jest and Orval stay out of the mobile groups so that a gated major stays visible |

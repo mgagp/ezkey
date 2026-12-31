@@ -6,7 +6,7 @@ This document describes the mobile app's technical structure at a level sufficie
 
 ## Stack
 
-- **React Native 0.89.1**, **React 19.3.1**, **TypeScript 6.0.3**.
+- **React Native**, **React**, **TypeScript** — versions in [`ezkey_mobile/package.json`](../../../ezkey_mobile/package.json).
 - **Yarn 4 (Berry)** — package manager.
 - **Axios** — HTTP client wrapped by a shared service.
 - **Zustand** — lightweight state stores.

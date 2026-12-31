@@ -179,7 +179,7 @@ if [[ "$failed" -ne 0 ]]; then
 fi
 echo "Version alignment check passed"
 
-# Living documentation anchors (hand-copied versions in docs/, product-docs/,
-# AGENTS.md, README, hygiene registers) must match the manifests. The dedicated
-# version-alignment CI job already runs this script, so no workflow edit is required.
+# The posture Version anchors table must match the manifests at major.minor.
+# The dedicated version-alignment CI job already runs this script, so no
+# workflow edit is required.
 bash "${ROOT}/scripts/check-doc-version-anchors.sh"
