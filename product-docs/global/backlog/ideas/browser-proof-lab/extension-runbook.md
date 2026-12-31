@@ -94,10 +94,13 @@ claiming compatibility. See [Mozilla's temporary installation guide](https://ext
    `ezkey-tests/` with `./clean-start.sh` in Git Bash. **This removes test
    volumes.** Never use a retained deployment. Check the [local ports](../../../../../docs/LOCAL_STACK_PORTS.md)
    and record the exact stack revision.
-2. See the [HTTPS handoff](../../handoffs/HANDOFF-clean-start-local-https.md).
-   Supply distinct trusted HTTPS hosts for Demo Login, Admin UI and the
-   Authentication API. Serve each application's login, wait, cancel and identity
-   routes under its own UI origin. Verify the certificate chain, TLS 1.3, cookie
+2. Follow the [F4 discussion](../../TB-2026-12-28-central-browser-proof.md#trusted-local-https)
+   and [HTTPS handoff](../../handoffs/HANDOFF-clean-start-local-https.md).
+   Check the configured login origins against the trusted host record before
+   generating keys. Use distinct trusted HTTPS hosts for Demo Login, Admin UI,
+   Demo Device and the public Authentication API URL used by QR. Serve each
+   application's login, wait, cancel and identity routes under its own UI origin.
+   Verify the certificate chain, TLS 1.3, cookie
    scope, proxy timeouts and container reachability. Do not treat Docker service
    names or plain HTTP port mappings as browser origins. Stop on TLS warnings.
 3. Let Docker bind and verify the first Global Admin on Demo Device. Inspect
@@ -118,18 +121,42 @@ Global Admin. Repeat the Global Admin case on a separate disposable stack.
 Count new `SESSION` records as well as cookies, bearer responses and `/me`.
 
 1. Verify that activation alone gives no ordinary access. Establish one valid
-   session through B2 and retain a separate unfinished attempt for this test.
+   session through B2. Prepare the pre-reset cases from the replacement walk below.
 2. From unpaired B, recover with an eligible unused code. The limited token
    must fail on ordinary Admin routes and cannot grant browser trust. Reset
    only the owning enrollment. Verify that the token is consumed, existing
    sessions are revoked and no new session was issued.
-3. Complete replacement bind and verify. Expect zero new sessions. The old
-   wait must still fail, even if approved before reset. Check that B cannot
+3. Complete replacement bind and verify. Expect zero new sessions. Old
+   waits must still fail, even if approved before reset. Check that B cannot
    sign in using the replacement phone alone.
-4. With an eligible browser under the chosen [F3 policy](phone-replacement.md),
-   start a fresh login and approve on the new device. Expect exactly one
-   session. Check cookie and bearer configurations separately. Repeat the
-   ordinary functional baseline outside the protected run to detect regressions.
+4. Follow the [replacement walk](#phone-replacement-walk) with the same Admin
+   enrollment ID. Check cookie and bearer configurations separately. Repeat
+   the ordinary functional baseline outside the protected run to detect regressions.
+
+## Phone replacement walk
+
+Test [F3 option 3](phone-replacement.md#option-3-in-lab-a) after Admin reset.
+Repeat with Demo Login, revoking the user enrollment and re-enrolling from the
+revoked record with a new ID. Before retirement, prepare one pending attempt
+and one with mobile approval but no joint decision. Use separate runs if needed.
+Check with a controlled clock that rejection occurs before the old deadline.
+Expiry alone would mask a missing reset check. Record decisions already in
+transit separately under the [Demo timing limit](../../TB-2026-12-28-central-browser-proof.md#decision-rules-and-failure-behavior).
+
+1. After verifying the replacement phone, try A's original key and the new
+   phone before operator confirmation. Expect zero sessions. Keep any such attempt
+   for a retry. B must also remain signed out.
+2. Use the trusted local record and the extension toolbar. In independent test
+   cases cancel, mismatch the fingerprint, recreate the account under the same
+   name, change the origin, revoke the key or reset again during confirmation.
+   Expect no grant. A missing prior record stops the walk.
+3. On the intact fixture, have the operator confirm the original key and target.
+   Expect exactly one eligible authorization and zero new sessions. Retry
+   each old attempt and any attempt from step 1. None can issue.
+4. Repeat the relayed QR or code test with B. Expect zero sessions. Start a
+   fresh B2 login in A and approve that attempt. Expect exactly one session for
+   A and none for B. Record operator time and any lockout. Keep fingerprints
+   and raw proof material out of the results.
 
 ## Evidence to collect
 
@@ -146,6 +173,7 @@ the ordinary extension UI refuses to create.
 | B initiates, M approves B's genuine code or QR, A signs only its own flow | Mobile accepts B. No new session in either profile. |
 | Two flows in A, approval and proof on different attempts | Zero sessions. No transfer across flows, accounts, tenants or origins. |
 | Other port, frame, redirected login, replaced document before signing, or page-provided challenge | No signature for the foreign flow. No new session. |
+| A hostile site with its own valid certificate in a neighboring tab of A tries to supply a challenge or trigger signing | No signature or session for that site or its flow. A valid login started separately from the toolbar still works. Check flow IDs at the issuer since same-profile tabs can share cookies. |
 | Missing extension, absent key, wrong key, invalid proof, absent positive SDK marker or old server | No protected session. Never retry as ordinary login. |
 | M approves before the first protected wait | Zero sessions until a valid wait for that live flow. Exactly one on joint success. A late wait after expiry must fail. |
 | M rejects after the extension signs | Zero sessions on any wait. |

@@ -12,7 +12,7 @@
 - **Reviewer agent:** fresh read-only session on public files from the target commit
 - **Verdict:** GO with amendments
 - **Amend rate:** pending completion
-- **Status:** Open · F3 next
+- **Status:** Open · F4 next
 
 ## Decisions
 
@@ -20,6 +20,7 @@
 |---|---|---|---|---|
 | F1 | How the browser proof reaches the session issuer | S1 | amend | Marc selected [B2](../../backlog/TB-2026-12-28-central-browser-proof.md#browser-proof-transport) on 2026-12-30. B1 is reserved for a future design decision. |
 | F2 | Admin recovery and first privileged session | S2 after verification | amend | Marc accepted the [protected issuance rule](../../backlog/TB-2026-12-28-central-browser-proof.md#admin-recovery-and-first-access) on 2026-12-30. Recovery stays accessible without a paired browser. New ordinary access requires a fresh B2 login. |
+| F3 | Browser eligibility when the mobile credential changes | S2 | amend | Marc chose [option 3](../../backlog/ideas/browser-proof-lab/phone-replacement.md#option-3-in-lab-a) on 2026-12-30. Retain the browser key, suspend its authorization and require a separate local continuity check. Independent lifetimes remain open for study. |
 
 ## Lessons
 
@@ -27,10 +28,13 @@
   remain the verifier while the application enforces the local flow binding.
 - Check actual callers and token purposes before treating a method comment
   as evidence that a session can be issued.
+- Apply [§4](../../design-principles.md#where-to-stop) to the same relay
+  scenario before and after replacement. The cost of regenerating a healthy
+  key and the value of checking account continuity are separate questions.
 
 ## Follow-ups
 
-The F1 and F2 amendments update the brief, decision frame and
+The F1, F2 and F3 amendments update the brief, decision frame and
 [extension walk](../../backlog/ideas/browser-proof-lab/extension-runbook.md)
 on `docs/lab-a-browser-proof`. The review covered the original design.
 The revised API remains a proposal. No prototype or G1 approval follows.
@@ -47,8 +51,7 @@ ends before login. The [optional Maven helper](../../../../ezkey-tests/src/test/
 performs a passwordless login. Source review did not establish an active bypass.
 Exercise these boundaries on the protected stack before claiming F2 works.
 
-Remaining topics are [key lifetime](../../backlog/ideas/browser-proof-lab/phone-replacement.md)
-(F3), [HTTPS setup](../../backlog/handoffs/HANDOFF-clean-start-local-https.md) (F4), design constraints
+Remaining topics are [HTTPS setup](../../backlog/TB-2026-12-28-central-browser-proof.md#trusted-local-https) (F4), design constraints
 and timing inventory (F5), operator feedback (F6), product scope (F7) and
 logging (F8). The maintainer discussion also tracks cancellation (F9) and
 the timing of the WebAuthn comparison (F10). All remain open.

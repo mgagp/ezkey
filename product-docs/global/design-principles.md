@@ -37,6 +37,30 @@ Durable state, verification, and policy decisions live on the backend. Clients o
 
 Every boundary between components is named and documented. For each boundary, the document answers: who is trusted for what, what is verified, and what happens on failure.
 
+#### Where to stop
+
+**Cut options first. Keep the guarantee.** In design and review ask *if we remove this
+step, who can now do what, under the same assumptions?* (Marc, 2026-12-30,
+[#2005](https://github.com/mgagp/ezkey/issues/2005).)
+
+1. Name the outcome, the person it protects and a credible way it could fail. Separate what
+   the verifier checks from what a client reports and what the operator must get right at
+   setup. Say how to establish that trust, detect a relevant change and stop safely.
+2. Compare the simplest supported path with and without the step. Name one success and one
+   refusal an observer can check at the point that grants access. Compare alternatives,
+   including TOTP where relevant, against that same scenario. The 80/20 rule budgets
+   complexity. It gives no percentage of attacks prevented or security multiplier.
+3. If the promise fails inside the agreed boundary, keep the control or find a simpler one
+   that passes the same test. If extra ceremony only covers another device family or a
+   different threat model, record the limit, the cost to users and operators, and what
+   evidence would reopen it. Prefer one defensible path over a switch for every alternative.
+
+An ordinary hostile site in a neighboring tab still acts from outside the trusted origin.
+Test that case even on a healthy computer. A compromised browser or extension breaks a
+different assumption. State what fails then. An agent may simplify within the agreed
+frame (§20). Moving the boundary, weakening a promise or accepting a new gap goes back
+to the owner. [Honesty and security come first](#when-two-principles-conflict).
+
 ### 5. Developer-first and operator-first
 
 The product is designed from the perspective of the engineer integrating it and the operator running it. Interfaces, documentation, and error messages are written for those audiences first, not for marketing or certification narratives.

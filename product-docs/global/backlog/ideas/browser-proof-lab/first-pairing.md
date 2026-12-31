@@ -36,9 +36,11 @@ has no such browser proof. Report actual outcomes per issuer and client once tes
    origin. Use a trusted local operator to import the public key into the selected
    verifier. Compare the full public-key fingerprint with the extension's own display
    and verify the target account, integration and origin before enabling it. Record
-   the verified test fixture. Reject an existing association. Close the setup path
-   before testing. A single self-hosting operator can do this under the same physical
-   setup assumption.
+   the verified public key and target in the trusted local fixture, outside logs
+   and test reports. Reject an existing association. Close the setup path before
+   testing. A single self-hosting operator can do this under the same physical
+   setup assumption. [Phone replacement](phone-replacement.md#option-3-in-lab-a)
+   uses a separate check against this prior record.
 2. Follow the [first access and recovery decision](../../TB-2026-12-28-central-browser-proof.md#admin-recovery-and-first-access)
    for the first Global Admin. Exercise Admin UI as a protected login target and Demo Login
    as an integrating application. Use Demo Device in a separate profile. A clean

@@ -64,8 +64,12 @@ submission route. B1 remains a design alternative only.
 On 2026-12-30 Marc accepted [F2](../TB-2026-12-28-central-browser-proof.md#admin-recovery-and-first-access)
 (#2005). Keep the lab opt-in. An admin can recover mobile enrollment without
 the paired profile. In the protected run only a fresh B2 login grants ordinary
-access, including for the first Global Admin. [F3](browser-proof-lab/phone-replacement.md)
-separately asks whether a phone replacement changes browser eligibility.
+access, including for the first Global Admin.
+
+On 2026-12-30 Marc chose [F3 option 3](browser-proof-lab/phone-replacement.md#option-3-in-lab-a)
+(#2005). Keep the browser key and suspend authorization on mobile replacement.
+Require independent local confirmation of continuity before another protected login.
+This avoids routine key regeneration while account continuity remains unproven.
 
 ### Accepted risks
 
@@ -90,7 +94,9 @@ fallback or a broader security claim. Agree the contract and evidence before cod
 ### Deferred opportunities
 
 Browser transfer, lost-profile recovery, extension distribution and hardware attestation can wait
-until the controlled experiment establishes value.
+until the controlled experiment establishes value. Revisit [independent key
+lifetimes](browser-proof-lab/phone-replacement.md#evidence-that-would-change-the-decision)
+when the continuity tests and operator cost are known.
 
 ## First contact to design next
 

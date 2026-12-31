@@ -26,8 +26,8 @@ Do not commit, push, open PRs/issues, or comment anywhere. Your only output is t
 - Settled decisions you must not reopen without a new signal: {{LOCKS or "see artifact"}}
 
 ## Baseline compass (read first, briefly)
-AGENTS.md (§ Cold-start, § Project values) · product-docs/global/product-intent.md ·
-product-docs/global/design-principles.md (especially §17 fail-open vs fail-closed) ·
+AGENTS.md (Mission and compass) · product-docs/global/product-intent.md ·
+product-docs/global/design-principles.md (§4 Where to stop, §17 fail-open vs fail-closed) ·
 product-docs/methodology/README.md (values compass, three rules) ·
 product-docs/global/vision/V-2026-09-26-public-alpha-posture-closeout.md ·
 product-docs/global/operator-alignment-guide.md (adopter posture: Ezkey is never the adopter's
@@ -36,6 +36,10 @@ Then only what the target needs: {{TIER2 list}}.
 
 ## How to review
 - Verify claims against the repo (cite path:line). External facts: cite the source URL.
+- For a trust decision apply §4. If we remove the step, who can now do what under the
+  same assumptions? Distinguish verified facts, client reports and trusted setup. Give
+  an observable success and refusal. Flag a broken promise separately from a proposal
+  to cover a different threat. Name who pays the added cost and what would justify it.
 - Weigh every point against: product intent, project values (80/20, essential vs accidental
   complexity, one canonical place, stay in stack, fail-open/closed §17), operability, honesty of
   claims, and proportional rigor.

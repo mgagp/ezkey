@@ -108,7 +108,7 @@ decision for a session cookie and a bearer token.
 | First activation or Docker bootstrap | Prepare the first mobile enrollment | Keep activation material scoped to setup. No privileged test account exception. |
 | Recovery code → `RECOVERY` token | Reset only the eligible admin's own enrollment under existing checks | No paired browser required. Consume the token on successful reset. No ordinary API access, browser import or replacement. |
 | Reset → mobile bind and verify | Establish the replacement mobile credential | Invalidate pre-reset attempts for session issuance, including approvals still in flight. Never carry an old wait into the new credential lifetime. |
-| Fresh protected login | One ordinary `SESSION` after both proofs and local consumption | A missing eligible profile can leave the admin locked out. [F3](ideas/browser-proof-lab/phone-replacement.md) concerns which browser key remains eligible. |
+| Fresh protected login | One ordinary `SESSION` after both proofs and local consumption | A missing eligible profile can leave the admin locked out. After replacement, enforce [F3](#phone-replacement) first. |
 
 **Progressive adoption.** Leave ordinary Clean Start and existing functional
 and elective test runs outside the experiment by default. Select an isolated
@@ -124,6 +124,18 @@ review its authority before proceeding. The [review note](../hygiene/critical-re
 records the source evidence. Extend Bruno `authentication-login-admin`,
 `admin-provisioning-admin`, `enrollments-admin` and `enrollments-auth` with
 the [Admin walk](ideas/browser-proof-lab/extension-runbook.md#admin-recovery-walk).
+
+## Phone replacement
+
+**F3 · Marc chose [option 3](ideas/browser-proof-lab/phone-replacement.md#option-3-in-lab-a)
+on 2026-12-30 ([#2005](https://github.com/mgagp/ezkey/issues/2005)).** Keep the
+browser key. Suspend authorization at mobile reset or revocation. A trusted local
+operator must confirm the same key and target after replacement verification.
+This preserves a healthy laptop's key without assuming account continuity.
+Only attempts created after confirmation can use the new grant. Keep
+independent key lifetimes open for later study. Run the [replacement walk](ideas/browser-proof-lab/extension-runbook.md#phone-replacement-walk)
+for both Admin and Demo. The [Demo commit window](#decision-rules-and-failure-behavior)
+still limits what Core can guarantee about a result already delivered.
 
 ## Proposed recurring contract
 
@@ -236,10 +248,11 @@ sequenceDiagram
    Never derive it from the two-digit selector. Keep it out of QR, URLs, caches
    and mobile payloads. Use a unique digest index and a unique attempt foreign
    key. A collision fails the insert and requires a fresh value.
-2. Bind that digest immutably to the attempt, tenant, integration, subject and
-   enrollment incarnation, configured application origin, policy version, public
-   key generation and server deadline. Include admin identity and actual admin
-   tenant even when MFA uses a system integration. Never repoint a challenge.
+2. Bind that digest immutably to the attempt, tenant, integration, subject,
+   enrollment and mobile credential lifetime, configured application origin,
+   policy version, browser key generation, current authorization and server
+   deadline. Include admin identity and actual admin tenant even when MFA uses
+   a system integration. Never repoint a challenge.
    The issuer binds the same attempt ID to exactly one new local flow and
    account incarnation before exposing the challenge. Never accept a supplied
    attempt ID to create or resume another login.
@@ -299,6 +312,7 @@ browser interoperability. This check exercises only encoding and verification.
 | Event | Required effect |
 |---|---|
 | Protected wait starts | Check the local binding and caller scope. Verify the proof against the active key once per request. Keep the result scoped to that request and key generation. Internal polling does not require another signature. |
+| Mobile credential changes | Apply [F3](#phone-replacement). Recheck both the credential and the browser authorization that applied at attempt creation before granting access. A matching public key or enrollment ID alone cannot revive an attempt. |
 | Slice ends while pending | Send the same pair again only for the same live flow. Verify anew. No deadline extension, cached authorization or second user gesture. Loss of the pair prevents renewal. Restart with a new login. |
 | Device accepts before or during a wait | Keep the signed mobile outcome. Either order can succeed only on a wait carrying a valid proof for the same attempt. Before authorizing, recheck deadline, scope, policy, key generation, eligible parents and cancellation. A previous wait cannot satisfy the proof requirement. |
 | Missing, malformed, stale or invalid proof, unavailable verifier or rate limit | Fail closed. Bound work and request size, reject duplicate fields and invalid encodings. Preserve the decoy response and timing envelope. A failed request cannot alter another flow or yield any authorization. |
@@ -375,6 +389,31 @@ Baseline `0edaf9a40`. Line numbers locate current behavior, not implemented proo
   keys and fixtures. Never silently flip protected accounts to ordinary login.
   Keep the public alpha untouched.
 
+## Trusted local HTTPS
+
+**F4 · open for Marc.** Which evidence must precede each lab result? Apply
+[§4](../design-principles.md#where-to-stop). A different site can have a valid
+certificate too. If setup learns its target from that site's QR or page, TLS
+can succeed for the wrong target. Choose the [expected service identity](https://www.rfc-editor.org/rfc/rfc9525.html#section-6.1)
+independently. Agree on the [exact web origin](https://www.rfc-editor.org/rfc/rfc6454.html#section-4)
+in the extension, issuer and verifier before pairing.
+
+The following scopes are proposals for the isolated lab. None has been tested.
+
+| Scope | What it would establish | What must pass |
+|---|---|---|
+| Browser exercise | The extension signs only in the intended top-level document. | Compare each configured HTTPS origin (scheme, host, effective port) against an independent operator record. Check the same origin on each use. Require verified TLS 1.3. Refuse a lookalike site even with a valid certificate, another port, an untrusted chain, a redirect or a challenge from another tab. No foreign signature or session. |
+| Protected B2 walk | The right issuer delivers a session only to the authorized flow under the stated trust assumptions. | Also verify TLS 1.3 and peer identity on each HTTP hop carrying setup, challenge, proof, decision or session material, including proxy upstreams. Exclude alternate routes. Exercise success and refusal at the issuer. A browser-only run cannot establish this result. |
+| Wider Clean Start adoption | Other suites and clients can use the same trusted setup. | Decide separately after measuring compatibility, setup effort and removal. Leave existing unprotected test runs isolated. |
+
+The [proxy override](../../../docker/docker-compose.with-proxy.yml) maps HTTP
+ports. [Compose](../../../docker/docker-compose.yml) also sends Demo Login to
+the Integration API and Demo Device to the Authentication API over HTTP by
+default. Keep the [HTTPS handoff](handoffs/HANDOFF-clean-start-local-https.md)
+independent. Compare host-issued certificates served by Caddy with its internal
+issuer. Check trust across two empty-stack starts. Recreate the lab pairings
+on each empty database. The extension never installs a root or bypasses TLS.
+
 ## Remaining review
 
 Compare against WebAuthn used solely for the browser assertion. Both designs
@@ -385,10 +424,9 @@ See [WebAuthn verification](https://www.w3.org/TR/webauthn-3/#sctn-verifying-ass
 and [NIST verifier name binding](https://pages.nist.gov/800-63-4/sp800-63b.html#phish).
 
 The [independent review](../hygiene/critical-review/2026-12-28-issue2005-browser-proof.md)
-covered the original direct submission proposal. F1 settles transport and F2
-settles protected Admin issuance. Next, decide [browser trust after phone
-replacement](ideas/browser-proof-lab/phone-replacement.md). The [local HTTPS
-handoff](handoffs/HANDOFF-clean-start-local-https.md) can proceed independently.
+covered the original direct submission proposal. F1 settles transport, F2
+protected Admin issuance and F3 [phone replacement](#phone-replacement).
+F4 is next. Decide [which HTTPS evidence gates the lab](#trusted-local-https).
 Before G1, resolve the remaining findings including revocation timing, origin
 configuration and installation effort. Stop if a page can choose the signed
 challenge, a weaker path issues a session, or keeping the extension trustworthy

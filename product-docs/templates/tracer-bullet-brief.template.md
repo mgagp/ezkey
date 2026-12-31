@@ -34,6 +34,8 @@ Carry the frame of the source idea (owner locks, accepted risks, delegated decis
 conditions, deferred opportunities), or link it and add only what scoping found. Owner locks are
 mapped in the table above. The implementing agent decides inside the frame and names each delegated
 decision in its PR (methodology § Autonomy within a frame).
+For trust decisions use the [values compass](../methodology/README.md#3-the-values-compass).
+Carry the assumptions into the frame and the success and refusal cases into the evidence plan.
 
 ## Pre-existing conditions touched
 

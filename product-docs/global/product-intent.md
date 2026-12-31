@@ -95,6 +95,13 @@ An adopter can be an organization or an individual who wants control over the au
 process and the data it produces. An SME running its own applications is one example. The
 common motivation is data sovereignty (Marc, 2026-12-28, #2005).
 
+**Why limit the options?** Ezkey chooses one mobile approval protocol through the
+Authentication API. A separate roaming security key path (such as a YubiKey) would add
+enrollment, recovery, testing and support decisions. We leave that choice outside the
+product. Keep the checks that make the supported path trustworthy. Use
+[Where to stop](design-principles.md#where-to-stop) to judge the next trade-off
+(Marc, 2026-12-30, #2005).
+
 For applications the adopter owns, aim higher than TOTP. Use SME workloads as the sizing
 baseline. Large-enterprise scale remains outside the design target. Directory changes typically involve
 a handful of people at a time, even where the user base is much larger. Do not size a decision on bulk
@@ -206,6 +213,12 @@ Key properties:
 - Enrollment and authentication are both modeled as cryptographic processes, not just API calls with business flags.
 - Mobile secure storage can strengthen device key handling and local secret persistence when available, but those layers must be described honestly. In the current Android reference app, per-enrollment private keys live in `Android Keystore` with `StrongBox` requested when available, while long-lived local secrets such as `enrollmentProofToken` and `integrationPublicKey` are sealed at rest through a separate app-level `Android Keystore` AES path rather than being unsealed by the device signing key. See [`docs/CRYPTO.md`](../../docs/CRYPTO.md) and the [mobile component pack](../components/mobile/README.md).
 - The backend remains the authoritative source of state and verification.
+
+For example, a valid signature on a fresh challenge establishes use of the enrolled key.
+Hardware isolation can protect the private material locally. Neither the signature nor
+the [reported storage tier](../../docs/CRYPTO.md) gives the server independent proof of
+hardware backing, the identity of the person holding the phone or a biometric check
+for that signature.
 
 Component-level realization of this trust model is described in:
 

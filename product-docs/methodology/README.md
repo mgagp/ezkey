@@ -126,6 +126,9 @@ Not rules to apply mechanically — a compass for when no precise rule applies:
   Ask: *what concrete risk does this extra artifact or gate reduce?*
 - **Simplicity and pragmatism (80/20).** Target roughly 80% of the value with 20% of the
   complexity.
+- **Cut options first. Keep the guarantee.** If we remove a step, who can now do what
+  under the same assumptions? Reduce the choices people must operate. Preserve every
+  check needed for the promised outcome. Return changes to that promise to the owner.
 - **Essential vs. accidental complexity.** Essential complexity is fine when the problem genuinely
   requires it. An abstraction or process layer that does not materially improve the outcome does
   not belong.
