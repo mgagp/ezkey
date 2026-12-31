@@ -166,8 +166,8 @@ manifest and 10 in the repository; above that Marc decides. Rules:
 
 | Pin | Manifest | GHSA | Blocking parent | Removal condition | Expiry | Owner |
 |---|---|---|---|---|---|---|
-| `js-yaml` `4.3.3` | `ezkey-admin-ui/package.json` `overrides` | GHSA-2xrw-5p2q-h55j | `orval@8.55.0` pins `js-yaml` `4.3.2`; latest `orval@8.57.0` still pins `4.3.2` | Orval publishes a release whose `js-yaml` range admits `4.3.3` | 2027-03-31 | hygiene pass |
-| `orval/js-yaml` `4.3.3` | `ezkey_mobile/package.json` `resolutions` | GHSA-2xrw-5p2q-h55j | `orval@8.56.0` pins `js-yaml` `4.3.2`; latest `orval@8.57.0` still pins `4.3.2` | Orval publishes a release whose `js-yaml` range admits `4.3.3` | 2027-03-31 | hygiene pass |
+| `js-yaml` `4.3.3` | `ezkey-admin-ui/package.json` `overrides` | GHSA-2xrw-5p2q-h55j | Orval pins `js-yaml` exactly at `4.3.2` (`orval@8.57.0`); alerts #384 and #388; PR #2032 | An Orval release that depends on `js-yaml` `>= 4.3.3` | 2027-03-31 | hygiene pass |
+| `orval/js-yaml` `4.3.3` | `ezkey_mobile/package.json` `resolutions` | GHSA-2xrw-5p2q-h55j | Orval pins `js-yaml` exactly at `4.3.2` (`orval@8.56.0`); alerts #384 and #388; PR #2032 | An Orval release that depends on `js-yaml` `>= 4.3.3` | 2027-03-31 | hygiene pass |
 
 The earlier Admin UI overrides (#1348), Logback and Jackson pins (#1349) and Caffeine pin (#1601) were
 removed because their parents had caught up. Do not restore them.
