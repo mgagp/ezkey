@@ -91,6 +91,11 @@ On 2026-12-31 Marc kept browser proof [exclusive to the lab](#promotion-notes)
 for F7 (#2005). An optional supported mode remains a possibility subject to
 a separate architecture decision based on experimental results.
 
+On 2026-12-31 Marc limited [F8 logging work](../TB-2026-12-28-central-browser-proof.md#logging-and-bootstrap)
+to the affected paths (#2005). Keep ordinary Clean Start unchanged. Only the
+protected H2 stack must automate initial enrollment without printing setup
+credentials. The invitation closes after use, but the device keeps the token.
+
 ### Accepted risks
 
 Marc allows loss of access on a lost profile in the lab. On 2026-12-28 he accepted
@@ -215,6 +220,8 @@ Before implementation, agree the trusted setup and claim for the selected experi
 Reopen the relay question before promoting any self-service path. For a future run, observe both the issuer's
 session count and each profile's `/me` result. Require exactly one session for the
 paired initiator on success. Require zero for a different profile, origin or flow,
-missing proof, or a cancelled or expired login even when the device approved.
+missing proof, or a login the issuer has confirmed cancelled or expired even
+when the device approved. [F9](../TB-2026-12-28-central-browser-proof.md#cancellation-and-session-issuance)
+will settle the cancellation cutoff.
 A concurrent wait must never yield a second session. Record the operator effort as
 well as the outcome before judging [product fit](../../design-principles.md).

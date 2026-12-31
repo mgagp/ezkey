@@ -12,7 +12,7 @@
 - **Reviewer agent:** fresh read-only session on public files from the target commit
 - **Verdict:** GO with amendments
 - **Amend rate:** pending completion
-- **Status:** Open · F8 next
+- **Status:** Open · F9 next
 
 ## Decisions
 
@@ -25,6 +25,7 @@
 | F5 | Owner lock trace and pre-existing conditions | S2 | amend | Marc accepted [wait renewal](../../backlog/TB-2026-12-28-central-browser-proof.md#wait-renewal) on 2026-12-30. Preserve each application's cadence, one signature per attempt, verification per protected wait and one consumption. No new renewal ceremony. |
 | F6 | Useful feedback without disclosing eligibility | S2 | amend | Marc chose [option C](../../backlog/TB-2026-12-28-central-browser-proof.md#sign-in-feedback) on 2026-12-31. Explain local facts. A definitive refusal ends the attempt. Check the session on uncertainty and keep sensitive server reasons private. |
 | F7 | Promotion beyond the experiment | S3 | amend | Marc confirmed [lab only](../../backlog/ideas/I-2026-12-25-browser-proof-lab.md#promotion-notes) on 2026-12-31. An optional supported mode remains open only through a separate evidence-based ADR approved by Marc. |
+| F8 | Caller-supplied usernames in Admin login and recovery logs | S3 | amend | On 2026-12-31 Marc scoped [logging changes](../../backlog/TB-2026-12-28-central-browser-proof.md#logging-and-bootstrap) to affected paths. Separately, only the protected H2 stack must suppress bootstrap credentials while preserving automatic enrollment. |
 
 ## Lessons
 
@@ -38,7 +39,7 @@
 
 ## Follow-ups
 
-The F1 through F7 amendments update the brief, decision frame and
+The F1 through F8 amendments update the brief, decision frame and
 [extension walk](../../backlog/ideas/browser-proof-lab/extension-runbook.md)
 on `docs/lab-a-browser-proof`. The review covered the original design.
 The revised API remains a proposal. No prototype or G1 approval follows.
@@ -68,11 +69,10 @@ still fail after phone approval. Distinguish a local setup problem, a
 definitive refusal and an unknown session outcome without disclosing account
 or browser eligibility.
 
-**F8 · S3, open.** The original finding concerns caller-supplied usernames
-in Admin login and recovery logs. The [source check](../../backlog/TB-2026-12-28-central-browser-proof.md#logging-and-bootstrap)
-also identifies a separate bootstrap constraint on the protected Clean Start
-walk. The latter surfaced during follow-up and needs its own scope decision.
+**F8 evidence to collect.** The bootstrap constraint surfaced during follow-up.
+The invitation closes while the token remains in use. Check actual service
+output and the protected stack from startup in the [logging walk](../../backlog/ideas/browser-proof-lab/extension-runbook.md#logging-checks).
 No runtime evidence has been collected.
 
-The maintainer discussion also tracks cancellation (F9) and the timing of
-the WebAuthn comparison (F10). Both remain open.
+The maintainer discussion continues with [cancellation (F9)](../../backlog/TB-2026-12-28-central-browser-proof.md#cancellation-and-session-issuance)
+and the timing of the WebAuthn comparison (F10). Both remain open.

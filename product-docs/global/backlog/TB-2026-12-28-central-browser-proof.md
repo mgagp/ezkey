@@ -28,6 +28,7 @@ This mapping carries them into the brief. G1 remains open.
 | F5 · Keep each application's cadence and one authorization rule | [Wait renewal](#wait-renewal) | [Count requests and sessions](ideas/browser-proof-lab/extension-runbook.md#wait-renewal-and-session-issuance). No new gesture, attempt or deadline on renewal. |
 | F6 · Option C, local guidance and private server reasons | [Sign-in feedback](#sign-in-feedback) | [Test what Alice does next](ideas/browser-proof-lab/extension-runbook.md#sign-in-feedback-walk) after a confirmed refusal and after a lost response. |
 | F7 · Lab only | [Promotion decision](ideas/I-2026-12-25-browser-proof-lab.md#promotion-notes) | An optional supported mode requires a separate ADR based on measured results and approved by Marc. |
+| F8 · Scope logging fixes and protect H2 bootstrap | [Logging and bootstrap](#logging-and-bootstrap) | [Capture actual output](ideas/browser-proof-lab/extension-runbook.md#logging-checks) from startup. Keep ordinary Clean Start unchanged and preserve automated enrollment in H2. |
 
 ## Browser proof transport
 
@@ -335,7 +336,7 @@ browser interoperability. This check exercises only encoding and verification.
 | Slice ends while pending | Send the same pair again only for the same live flow. Verify anew. No deadline extension, cached authorization or second user gesture. Loss of the pair prevents renewal. Check any uncertain outcome before starting over. |
 | Device accepts before or during a wait | Keep the signed mobile outcome. Either order can succeed only on a wait carrying a valid proof for the same attempt. Before authorizing, recheck deadline, scope, policy, key generation, eligible parents and cancellation. A previous wait cannot satisfy the proof requirement. |
 | Missing, malformed, stale or invalid proof, unavailable verifier or rate limit | Fail closed. Bound work and request size, reject duplicate fields and invalid encodings. Preserve the decoy response and timing envelope. A failed request cannot alter another flow or yield any authorization. |
-| Rejection, effective cancellation, expiry or account replacement | No new authorization. Check expiry even for stored approvals. The target is for cancellation committed before consumption to win. F9 must settle the race with the existing Admin cancel behavior. |
+| Rejection, effective cancellation, expiry or account replacement | No new authorization. Check expiry even for stored approvals. [F9](#cancellation-and-session-issuance) must settle when cancellation takes effect. |
 
 **Integration boundary.** Apply the joint check before constructing the wait DTO,
 including its nested attempt and any device token. Keep the raw mobile outcome
@@ -484,9 +485,51 @@ Keep diagnostics with the operator under [the logging rules](#decision-rules-and
 Try the [feedback walk](ideas/browser-proof-lab/extension-runbook.md#sign-in-feedback-walk)
 before adding a public error code, permission or endpoint.
 
+## Cancellation and session issuance
+
+**F9 · Open for Marc (#2005).** Alice approves on her phone, then clicks
+Cancel while the browser still shows a countdown. The application has yet
+to issue her session. Can it still honor the cancellation?
+
+**Current behavior at `ae39d4de8`.** The [Admin UI](../../../ezkey-admin-ui/src/pages/login.tsx)
+stops waiting and sends a best-effort cancel. [AdminAuthService:748–784](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/AdminAuthService.java)
+treats a final attempt as success. The [controller](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/controller/AdminAuthController.java)
+can therefore return 204 after approval. The [repository:181–197,384–388](../../../ezkey-core/src/main/java/org/ezkey/authattempt/domain/repository/AuthAttemptRepository.java)
+expires only pending or read attempts. Its separate issuance update checks
+whether a session was already issued. An accepted attempt can still win.
+
+[Demo Login:192–201,220–232](../../../ezkey-demo-login/src/server/login-flow.ts)
+removes the bound flow from memory before contacting Ezkey. The final
+[local transaction](../../../ezkey-demo-login/src/server/http.ts) must still
+consume that same entry. In this single-process design, local cancellation
+can therefore win even after mobile approval. That tells us nothing about
+the order of events in a different application.
+
+| Choice | Consequence for Alice | Cost |
+|---|---|---|
+| A · End the guarantee at the phone decision | After approval she can only stop waiting. A session may follow. | Keeps Admin behavior. Requires clear feedback and accepts different outcomes across applications. |
+| B · Let the issuer decide until it consumes the flow | If cancellation wins locally, no session can follow for that flow, even after approval. Once issuance commits, use normal sign-out. | Keep Demo's local check. Admin needs a durable cancellation decision mutually exclusive with issuance. |
+| C · Also revoke a session already issued | Requires identifying and revoking exactly that session. Earlier use remains possible. | Adds revocation authority, correlation and recovery for lost responses. |
+
+**Recommendation for Lab A · B.** Keep the mobile decision for audit.
+Use the existing flow binding for cancellation. At each issuer, serialize
+cancellation and consumption for the same flow. In Admin, a conditional
+write must exclude the competing outcome in the same transaction as the
+corresponding change. Check this before token rotation. In Demo, keep
+consumption inside the synchronous write before remembering a browser.
+This local guarantee does not extend the [Core revocation window](#decision-rules-and-failure-behavior).
+
+Stop local renewals on Cancel. A click, a closed tab or today's Admin 204
+alone cannot establish that issuance was prevented. Only confirm cancellation
+when the issuer can guarantee it. Otherwise follow [F6](#sign-in-feedback)
+and preserve decoy behavior. Never silently revoke a different session.
+The storage and response contract remain open. Exercise [both orderings](ideas/browser-proof-lab/extension-runbook.md#cancellation-walk)
+before accepting the guarantee.
+
 ## Logging and bootstrap
 
-**F8 · S3, open for Marc.** At `6095ef5ca`, the [Admin controller](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/controller/AdminAuthController.java)
+**F8 · Scope agreed with Marc on 2026-12-31 (#2005).** Implementation and
+runtime evidence remain pending. At `6095ef5ca`, the [Admin controller](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/controller/AdminAuthController.java)
 sanitizes the username for its own login and recovery messages. The original
 value still reaches [AdminAuthService](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/AdminAuthService.java)
 (196, 235) and [AdminRecoveryService](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/AdminRecoveryService.java)
@@ -495,7 +538,7 @@ value still reaches [AdminAuthService](../../../ezkey-admin-api/src/main/java/or
 captures the controller logger. The [service challenge test](../../../ezkey-admin-api/src/test/java/org/ezkey/admin/service/AdminAuthServiceChallengeLoggingTest.java)
 checks the challenge. Neither establishes safe username handling in both services.
 
-**Proposed scope.** In the Admin change remove redundant username fields on
+**Application logs.** In the Admin change remove redundant username fields on
 the touched paths. Route any necessary caller-controlled text through
 [LogSanitizer](../../../ezkey-core/src/main/java/org/ezkey/util/LogSanitizer.java)
 at the logging call. It neutralizes control characters and leaves ordinary
@@ -513,14 +556,31 @@ keep recovery codes out of logs. `RECOVERY_PRIMARY` also omits the bind material
 from the credentials file that [bootstrap-init](../../../docker/bootstrap-init/bootstrap-init.sh)
 needs to enroll Demo Device on an empty stack.
 
-**Proposal for the protected run only.** Preserve [F2](#admin-recovery-and-first-access)
-automation by supplying initial enrollment material only through the restricted
-credentials file and suppressing its console output at the source. Verify
-removal of the bind material after use. This requires a separate decision on
-the bootstrap change. Neither current mode alone meets both goals. Leave
-ordinary Clean Start unchanged. H1 can proceed independently. Keep full H2
-logging evidence pending until the [output checks](ideas/browser-proof-lab/extension-runbook.md#logging-checks)
-pass from startup onward.
+**What expires.** The [QR](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/QrCodePayloadService.java)
+contains the enrollment proof token and Auth URL. The six-digit code travels
+separately. Anyone reading the initial output sees both while setup is live.
+
+| Step | What closes | What remains |
+|---|---|---|
+| [Bind](../../../ezkey-core/src/main/java/org/ezkey/enrollment/service/EnrollmentBindService.java) | The transition from `CREATED` to `BOUND` prevents a second bind. | The device receives the same token. Verification still needs the code. |
+| [Verify](../../../ezkey-core/src/main/java/org/ezkey/enrollment/service/EnrollmentVerifyService.java) | Success records the device public key and moves from `BOUND` to `VERIFIED`. The old code cannot enroll another key on this record. | The token stays with the active enrollment. The state change does not erase copies of the code or rotate the token. |
+| Later use | The original invitation cannot reopen this enrollment. | [Instance info](../../../ezkey-core/src/main/java/org/ezkey/enrollment/service/EnrollmentInstanceInfoService.java) accepts the active token for signed public branding. [Pending](../../../ezkey-core/src/main/java/org/ezkey/authattempt/service/AuthAttemptPendingService.java) uses it for lookup and separately requires a valid device signature. |
+
+The printed values alone cannot sign as the verified device or grant an
+Admin session. Removing a copy from a file cannot recall startup logs.
+The [Admin redactor](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/BootstrapCredentialsBindSecretRedactor.java)
+checks on startup and on a schedule. It removes the token and code from
+the bootstrap file at `BOUND` or `VERIFIED`, retaining recovery codes.
+Demo Device keeps its own enrollment copy for later use.
+
+**Protected H2 stack only.** Deliver the initial material to the
+[F2](#admin-recovery-and-first-access) automation through the restricted
+credentials file. Suppress token, code and QR at the console source from the
+first startup message. Keep the file restricted after cleanup. Neither
+existing mode alone achieves this. The implementation mechanism remains open.
+Leave ordinary Clean Start unchanged. H1 can proceed independently. Require
+[output checks](ideas/browser-proof-lab/extension-runbook.md#logging-checks)
+before claiming H2 coverage.
 
 ## Trusted local HTTPS
 
@@ -563,8 +623,8 @@ and [NIST verifier name binding](https://pages.nist.gov/800-63-4/sp800-63b.html#
 
 The [independent review](../hygiene/critical-review/2026-12-28-issue2005-browser-proof.md)
 covered the original direct submission proposal. The [owner decisions](#vision-lock-trace)
-now include the [F7 lab boundary](ideas/I-2026-12-25-browser-proof-lab.md#promotion-notes).
-F8 is next. Review [application logging and bootstrap](#logging-and-bootstrap).
+now include the [F8 logging scope](#logging-and-bootstrap).
+F9 is next. Settle [when cancellation takes effect](#cancellation-and-session-issuance).
 Before G1, resolve the remaining findings including revocation timing, origin
 configuration and installation effort. Stop if a page can choose the signed
 challenge, a weaker path issues a session, or keeping the extension trustworthy

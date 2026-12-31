@@ -244,9 +244,27 @@ Neither alone proves what happened to the attempt. If still uncertain, keep
 the outcome unknown and refer to the operator. Use issuer records for bearer
 tests. Keep proofs, codes and session material out of reports.
 
+## Cancellation walk
+
+**[F9](../../TB-2026-12-28-central-browser-proof.md#cancellation-and-session-issuance) · proposed tests for B.**
+Control ordering at the issuer in tests. Click timing alone cannot establish
+which operation won. Run both applications with a valid flow and proof.
+
+| Order | What to check |
+|---|---|
+| Cancel wins while pending or read | No session. Stop renewal. A late response or a second wait cannot revive the flow. |
+| Phone approves, pause before local consumption, cancel wins, resume wait | Preserve mobile acceptance for audit. Zero sessions, no remembered browser update and no credential rotation. |
+| Issuance commits first, delay delivery, then cancel | Exactly one session. No cancellation confirmation. Check the session and use normal sign-out. Preserve unrelated sessions. |
+| Lose the cancellation reply or navigate away with a wait in flight | Keep an unconfirmed result uncertain. No automatic restart. Inspect issuer records and both profiles. |
+
+Repeat with two waits and a duplicate cancel. Verify at most one issuance,
+zero after confirmed cancellation, and no effect on a separate login.
+Check wrong flow bindings and Admin decoys for equivalent generic feedback
+and timing. Record outcomes without secrets.
+
 ## Logging checks
 
-**[F8](../../TB-2026-12-28-central-browser-proof.md#logging-and-bootstrap) · proposed checks.**
+**[F8](../../TB-2026-12-28-central-browser-proof.md#logging-and-bootstrap) · agreed scope, checks pending.**
 Use disposable identities and synthetic test values. Keep raw output in the
 isolated fixture. Retain only coverage, component, effective level, outcome
 and counts. Do not attach raw logs, credentials files or traces to the report.
@@ -257,8 +275,12 @@ and counts. Do not attach raw logs, credentials files or traces to the report.
    credential values never appear. Check normal and diagnostic levels.
 2. In H1 inspect extension and page diagnostics. In H2 capture all containers
    from startup, including bootstrap, proxy and Demo services. Check that
-   automated enrollment still completes, the credentials file has restricted
-   access, bind material is removed after use and first access still needs B2.
+   the initial token, six-digit code, QR (including ASCII output) and recovery
+   codes never appear. Confirm automated enrollment completes. Check restricted
+   file access before and after redaction. After a redactor run at `BOUND` or
+   `VERIFIED`, expect the token and code absent and recovery codes retained.
+   Verify Demo Device can still sign a pending request and first access still
+   needs B2. Keep the ordinary Clean Start output contract as a separate baseline.
 3. Exercise a successful wait, refusal, renewal, lost response, malformed
    and oversized requests (400/413 where applicable). Include errors before
    the controller runs. Check the actual emitting component, including its
@@ -289,7 +311,8 @@ the ordinary extension UI refuses to create.
 | M rejects after the extension signs | Zero sessions on any wait. |
 | Approve after one or more [wait renewals](#wait-renewal-and-session-issuance) | One signing gesture and signature, one Core proof verification per valid wait and exactly one session. Check that the extension never calls the Authentication API. |
 | Drop the proof before renewal or call ordinary GET wait on the protected attempt | Zero sessions from that request, including after a valid earlier slice. No alternate transport. An ordinary unprotected integration still works. |
-| Cancel before consumption, expire, disable a parent or revoke the key before Core decides | Zero sessions. Include a previously accepted but expired result. |
+| Race cancellation against issuance | Compare the issuer's outcome with the [proposed F9 cases](#cancellation-walk). |
+| Expire, disable a parent or revoke the key before Core decides | Zero sessions. Include a previously accepted but expired result. |
 | Lose a final response or race two waits on one authorized flow | At most one new session. Verify the original deadline never moves. Inspect the issuer before retrying. |
 | Unknown Admin name or decoy, repeated invalid input, storage outage | No authorization, no key or account disclosure. Compare shapes and timing, verify limits and inspect redacted logs. |
 | Direct Admin API request without proof, including bearer mode | No new cookie, token or session. Check alternate issuance and recovery routes. |
