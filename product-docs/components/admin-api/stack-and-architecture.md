@@ -6,11 +6,11 @@ This document describes the technical structure of the Admin API backend: the st
 
 ## Stack
 
-- **Java 21+**, **Spring Boot 3.x** — backend framework.
+- **Java 25**, **Spring Boot 4.2** — backend framework (`java.version` and `spring-boot.version` in root `pom.xml`).
 - **Spring Web MVC** — REST endpoints.
 - **Spring Data JPA + MyBatis** — persistence (mixed as documented in repo rules).
 - **Flyway** — database migrations under [`../../../ezkey-core/src/main/resources/db/migration/`](../../../ezkey-core/src/main/resources/db/migration/).
-- **MapStruct** — DTO ↔ domain mapping. MapStruct 1.6 converts enums to and from `String`, and between enums with matching constant names, implicitly; other targets (for example `int`) need an explicit method.
+- **MapStruct** — DTO ↔ domain mapping (`mapstruct.version` in root `pom.xml`). MapStruct converts enums to and from `String`, and between enums with matching constant names, implicitly; other targets (for example `int`) need an explicit method.
 - **Springdoc OpenAPI** — spec generation; the resulting artifacts under [`../../../specs/`](../../../specs/) are **generated** and never hand-edited.
 - **Tink** — cryptographic primitives for encryption at rest and key rotation.
 - **SLF4J + Logback** — logging.

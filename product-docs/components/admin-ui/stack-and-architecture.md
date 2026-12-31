@@ -6,7 +6,7 @@ This document describes the technical structure of the Admin UI, the libraries i
 
 ## Stack
 
-- **Vite 7** — build tooling and dev server (HMR via `npm run dev`).
+- **Vite 8** — build tooling and dev server (HMR via `npm run dev`).
 - **React 19 + TypeScript** (strict mode, `verbatimModuleSyntax`).
 - **React Router v7** — `createBrowserRouter`, lazy-loaded pages, `ProtectedRoute` guard.
 - **Tailwind CSS v4** — theme tokens declared in `src/index.css` (`@theme {}`); no `tailwind.config.ts`.

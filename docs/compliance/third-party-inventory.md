@@ -1,7 +1,7 @@
 # Third-Party Dependency Inventory
 
 **Product term**: license / dependency hygiene  
-**Last Updated**: 2025-12-11  
+**Last Updated**: 2026-12-31  
 **Owner**: Ezkey Project Team
 
 ## Overview
@@ -30,17 +30,17 @@ This document provides a comprehensive inventory of all third-party dependencies
 
 ### Primary Dependencies
 
-- **Spring Boot 3.5.6** (Apache 2.0) - Application framework
+- **Spring Boot 4.2.1** (Apache 2.0) - Application framework (`spring-boot.version` in root `pom.xml`)
 - **Spring Framework** (Apache 2.0) - Core framework
 - **Spring Data JPA** (Apache 2.0) - Data persistence
 - **Spring Security** (Apache 2.0) - Security framework
 - **PostgreSQL Driver** (BSD-2-Clause) - Database connectivity
-- **MapStruct 1.6.3** (Apache 2.0) - Object mapping
-- **SpringDoc OpenAPI 2.8.13** (Apache 2.0) - API documentation
-- **ZXing 3.5.3** (Apache 2.0) - QR code generation
-- **Bucket4j 8.15.0** (Apache 2.0) - Rate limiting
-- **Caffeine 3.2.2** (Apache 2.0) - Caching
-- **Google Tink 1.23.0** (Apache 2.0) - Cryptography and encrypted keyset handling
+- **MapStruct 1.7.0** (Apache 2.0) - Object mapping (`mapstruct.version` in root `pom.xml`)
+- **SpringDoc OpenAPI 3.3.1** (Apache 2.0) - API documentation (`springdoc.version` in root `pom.xml`)
+- **ZXing 3.6.0** (Apache 2.0) - QR code generation (`zxing.version` in root `pom.xml`)
+- **Bucket4j 8.24.0** (Apache 2.0) - Rate limiting (`bucket4j.version` in root `pom.xml`)
+- **Caffeine** (Apache 2.0) - Caching (Spring Boot BOM)
+- **Google Tink 1.24.0** (Apache 2.0) - Cryptography and encrypted keyset handling (`tink.version` in root `pom.xml`)
 - **BouncyCastle** (Bouncy Castle License) - Cryptography
 
 ### License Distribution (Maven)
@@ -65,14 +65,14 @@ This document provides a comprehensive inventory of all third-party dependencies
 
 ### Primary Dependencies
 
-- **React Native 0.76.0** (MIT)
-- **React 18.3.1** (MIT)
-- **@react-navigation/native 7.1.19** (MIT)
-- **@tanstack/react-query 5.90.7** (MIT)
-- **axios 1.13.2** (MIT)
-- **react-native-vision-camera 4.2.3** (MIT)
-- **react-native-keychain 10.0.0** (MIT)
-- **zustand 5.0.8** (MIT)
+- **React Native 0.89.1** (MIT)
+- **React 19.3.1** (MIT)
+- **@react-navigation/native 7.5.5** (MIT)
+- **@tanstack/react-query 5.108.11** (MIT)
+- **axios 1.23.0** (MIT)
+- **react-native-vision-camera 5.2.5** (MIT)
+- **react-native-keychain 11.0.0** (MIT)
+- **zustand 5.1.1** (MIT)
 
 ### License Distribution (npm)
 
@@ -88,10 +88,11 @@ This document provides a comprehensive inventory of all third-party dependencies
 
 ### Primary Dependencies
 
-- **click 8.3.0** (BSD-3-Clause)
-- **requests 2.32.5** (Apache 2.0)
-- **colorama 0.4.6** (BSD)
-- **pyyaml 6.0.3** (MIT)
+- **click >=8.5.0** (BSD-3-Clause) — floor in `ezkey-cli-python/setup.py`
+- **requests >=2.34.2** (Apache 2.0) — floor in `ezkey-cli-python/setup.py`
+- **colorama >=0.4.6** (BSD) — floor in `ezkey-cli-python/setup.py`
+- **pyperclip >=1.11.0** (BSD) — floor in `ezkey-cli-python/setup.py`
+- **textual >=8.2.8** (MIT) — floor in `ezkey-cli-python/setup.py`
 
 ## JavaScript SDK Dependencies
 
@@ -126,12 +127,12 @@ This document provides a comprehensive inventory of all third-party dependencies
    - Purpose: Admin UI web server
    - Distribution: Included in Docker images
 
-5. **alpine:3.24**
+5. **alpine:3.25**
    - License: MIT and others per package
    - Purpose: Bootstrap init container; base of the `-alpine` images
    - Distribution: Included in Docker images
 
-6. **maven:3.10.0-eclipse-temurin-25** and **maven:3.9-eclipse-temurin-21** (Jenkins lab)
+6. **maven:3.10.2-eclipse-temurin-25** and **maven:3.9-eclipse-temurin-21** (Jenkins lab)
    - License: Apache 2.0 (Maven) + GPLv2 + CP Exception (Temurin)
    - Purpose: Build environment
    - Distribution: Build-time only, not distributed
@@ -140,12 +141,12 @@ This document provides a comprehensive inventory of all third-party dependencies
 
 ### Android Build Tools (Gradle)
 
-1. **Android Gradle Plugin 8.13.0**
+1. **Android Gradle Plugin 9.2.1**
    - License: Apache 2.0
    - Purpose: Android build system
    - Distribution: Build-time only
 
-2. **Kotlin Gradle Plugin 1.9.24**
+2. **Kotlin Gradle Plugin 2.2.0**
    - License: Apache 2.0
    - Purpose: Kotlin compilation
    - Distribution: Build-time only
@@ -273,7 +274,7 @@ This document records OSS license hygiene:
 
 ## Maintenance
 
-- **Last Updated**: 2025-12-11
-- **Next Review**: 2026-01-11 (Monthly)
+- **Last Updated**: 2026-12-31
+- **Next Review**: 2027-01-31 (Monthly)
 - **Owner**: Ezkey Project Team
 - **Review Process**: Update on each dependency change, full review quarterly

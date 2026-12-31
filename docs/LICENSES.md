@@ -1,6 +1,6 @@
 # License Management Guide
 
-**Last Updated**: 2025-12-11  
+**Last Updated**: 2026-12-31  
 **Purpose**: Comprehensive guide to license management in the Ezkey project
 
 ## Overview
@@ -213,8 +213,8 @@ License metadata included in Docker images:
 - **eclipse-temurin:21-jre-alpine**: GPLv2 + Classpath Exception (JavaMelody collector)
 - **node:24-alpine**: MIT (Node.js; Admin UI build, demo-login build and runtime)
 - **caddy:2-alpine**: Apache 2.0 (Admin UI runtime)
-- **alpine:3.24**: MIT and others per package (bootstrap-init)
-- **maven:3.10.0-eclipse-temurin-25**: Apache 2.0 + GPLv2 + CP Exception (build-time only)
+- **alpine:3.25**: MIT and others per package (bootstrap-init)
+- **maven:3.10.2-eclipse-temurin-25**: Apache 2.0 + GPLv2 + CP Exception (build-time only)
 - **maven:3.9-eclipse-temurin-21**: same licenses (build-time only; experimental Jenkins lab)
 
 ### Mobile Platform Tools

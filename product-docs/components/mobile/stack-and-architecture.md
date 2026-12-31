@@ -6,7 +6,7 @@ This document describes the mobile app's technical structure at a level sufficie
 
 ## Stack
 
-- **React Native 0.86.2**, **React 19.2.7**, **TypeScript**.
+- **React Native 0.89.1**, **React 19.3.1**, **TypeScript 6.0.3**.
 - **Yarn 4 (Berry)** — package manager.
 - **Axios** — HTTP client wrapped by a shared service.
 - **Zustand** — lightweight state stores.

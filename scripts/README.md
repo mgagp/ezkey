@@ -33,7 +33,12 @@ client exists (#1219; empty shell removed in #1232):
 ./scripts/sync-version.sh
 ./scripts/check-version-alignment.sh
 ./scripts/check-version-alignment.test.sh
+./scripts/check-doc-version-anchors.sh
+./scripts/check-doc-version-anchors.test.sh
 ```
+
+`check-version-alignment.sh` also runs `check-doc-version-anchors.sh`, so the existing
+`version-alignment` CI job fails when a living documentation anchor drifts from its manifest.
 
 Mapping rules (Android strips `-SNAPSHOT`; Python maps it to `.dev0`): see
 [`docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md`](../docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md)
