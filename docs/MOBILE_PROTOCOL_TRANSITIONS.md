@@ -51,6 +51,10 @@ field is compatible only when its absence keeps today's behavior.
   server does not know which app will scan it. When N+1 changes the sign-in or the enrollment QR
   format, the N+1 app reads both formats and the server keeps issuing the N format until N is retired.
   A new format is therefore of no use during the window: do not make N+1 depend on it.
+- **One edge schema for both generations.** The generated schema accepts N and N+1 requests. A field
+  that only one generation requires is optional in the schema, and the server enforces it for that
+  generation. A request that the edge blocks never reaches the server, so the app gets a Cloudflare 403
+  and not the message about generations.
 
 The marker itself, its values and its error are specified in
 [#2036](https://github.com/mgagp/ezkey/issues/2036), and are not implemented yet. It is planned for
@@ -89,12 +93,16 @@ Minimum evidence:
 
 ## 4. Deploy the server, then ship the apps
 
-1. Upload the edge schema that accepts both generations, and deploy the server. Follow the
-   [community upgrade playbook](lightsail/community/UPGRADE-PLAYBOOK.md).
-2. Check an N app against the live server.
-3. Say in the [changelog](../CHANGELOG.md) that self-hosters must update the server before their
+1. Deploy the server, then upload the edge schema that accepts both generations. Follow the
+   [community upgrade playbook](lightsail/community/UPGRADE-PLAYBOOK.md), which owns this order.
+2. Delete the old schema, on Marc's go, as described in
+   [*Replace a schema*](cloudflare/auth-api-schema-validation.md#replace-a-schema-upload-new-then-delete-old).
+   While both are active, the old one can still block N+1 requests.
+3. Through the public hostname, with the new schema alone and mitigation on **Block**, check an N app
+   and an N+1 build. Do not publish N+1 before both pass.
+4. Say in the [changelog](../CHANGELOG.md) that self-hosters must update the server before their
    users receive the N+1 app, and that servers older than 0.4.0 cannot refuse it cleanly (section 3).
-4. Publish Android and iOS independently. Neither waits for the other.
+5. Publish Android and iOS independently. Neither waits for the other.
 
 An app store can update a phone before a self-hoster updates the server. That person cannot sign in
 until it is. From server 0.4.0, the app says that the server must be updated. Revisit this limit at
@@ -115,9 +123,12 @@ Retire N when all of these are true:
 
 Then remove the N handlers, tests, edge schema and documentation in one PR, and update the generation
 table above. If N+1 has a new QR format, the server starts issuing it in that PR. Later app builds stop
-reading the old format once no invitation or sign-in request that carries it can still be used. An N app then gets the "app must be updated" message (builds made before
-#2036 cannot show it). N+2 cannot ship before N is retired:
-the server never handles more than two generations.
+reading the old format once no invitation or sign-in request that carries it can still be used.
+
+An N app then gets the "app must be updated" message (builds made before #2036 cannot show it). For
+that message to reach it, the edge schema must still let the N request through. If it cannot, say so in
+the retirement announcement. N+2 cannot ship before N is retired: the server never handles more than
+two generations.
 
 ## 7. Security cutover
 

@@ -1840,7 +1840,8 @@ protocol cleanly and progressively at the next incompatible change.
 6. **Marker.** The request names its generation in an HTTP header on the existing `/api/v1` routes. An
    absent header means generation 1. An unsupported generation gets an RFC 9457 problem before any
    state change. Implementation: #2036, planned for v0.4.0, before the first generation 2. The
-   refusal holds from the first server that reads the header. 0.3.x servers ignore it.
+   refusal holds from the first server that reads the header. 0.3.x servers ignore it. It also covers
+   only requests that reach the Auth API, so one edge schema accepts both generations during a window.
 7. **One signed contract per request.** The generation selects it, and a failed verification is final.
    Signed strings that change meaning differ between generations, because the header is not signed. A
    change to a server-signed string also changes the device-signed string of the same operation, so a
