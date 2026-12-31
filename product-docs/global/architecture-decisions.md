@@ -1846,7 +1846,9 @@ protocol cleanly and progressively at the next incompatible change.
    change to a server-signed string also changes the device-signed string of the same operation, so a
    lost header fails before the decision is recorded.
 8. **One generation per app build.** A newer app against an older server that reads the header shows a
-   clear message instead of falling back.
+   clear message instead of falling back. Reading QR codes is the exception, because a QR code is read
+   before any header is sent: the newer app reads both formats, and the server issues the older one
+   until the previous generation is retired.
 
 The working method is owned by [`MOBILE_PROTOCOL_TRANSITIONS.md`](../../docs/MOBILE_PROTOCOL_TRANSITIONS.md).
 

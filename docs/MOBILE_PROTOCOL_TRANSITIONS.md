@@ -46,7 +46,11 @@ field is compatible only when its absence keeps today's behavior.
 - An existing enrollment works in both generations. A change that forces re-enrollment is not a
   coexistence change.
 - Keep the N code easy to delete, and open the issue that retires it in the same PR.
-- An app build speaks one generation. It does not carry both.
+- An app build speaks one generation. It does not carry both. The only exception is reading QR codes.
+- **QR codes: read first, issue later.** The app reads a QR code before it can send the marker, and the
+  server does not know which app will scan it. When N+1 changes the sign-in or the enrollment QR
+  format, the N+1 app reads both formats and the server keeps issuing the N format until N is retired.
+  A new format is therefore of no use during the window: do not make N+1 depend on it.
 
 The marker itself, its values and its error are specified in
 [#2036](https://github.com/mgagp/ezkey/issues/2036), and are not implemented yet. It is planned for
@@ -61,6 +65,7 @@ Fill this table in the PR. Name the exact client builds (tag, `versionCode`, App
 | N | N+1 | Existing enrollment: approve, decline, scanned QR | Works |
 | N | N+1 | New enrollment: bind, verify | Works |
 | N+1 | N+1 | All of the above, on an enrollment made with N and on a new one | Works |
+| N+1 | N+1 | If a QR format changes: scan the old format and the new one | Both are read |
 | N+1 | N, 0.4.0 or later (reads the marker) | Any | Clear message: this server must be updated. No state change |
 | N+1 | N, 0.3.x (ignores the marker) | Any | Not guaranteed. Accepted risk, see below |
 | Unknown generation | N+1 | Any | Refused before any state change |
@@ -109,7 +114,8 @@ Retire N when all of these are true:
 - The remaining use of N was looked at and its impact accepted.
 
 Then remove the N handlers, tests, edge schema and documentation in one PR, and update the generation
-table above. An N app then gets the "app must be updated" message (builds made before
+table above. If N+1 has a new QR format, the server starts issuing it in that PR. Later app builds stop
+reading the old format once no invitation or sign-in request that carries it can still be used. An N app then gets the "app must be updated" message (builds made before
 #2036 cannot show it). N+2 cannot ship before N is retired:
 the server never handles more than two generations.
 
