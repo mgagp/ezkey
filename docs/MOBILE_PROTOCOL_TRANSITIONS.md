@@ -43,8 +43,8 @@ field is compatible only when its absence keeps today's behavior.
 - An app build speaks one generation. It does not carry both.
 
 The marker itself, its values and its error are specified in
-[#2036](https://github.com/mgagp/ezkey/issues/2036), and are not implemented yet. It must ship before
-the first N+1.
+[#2036](https://github.com/mgagp/ezkey/issues/2036), and are not implemented yet. It is planned for
+v0.4.0 and must ship before the first N+1.
 
 ## 3. Prove it
 
@@ -55,8 +55,15 @@ Fill this table in the PR. Name the exact client builds (tag, `versionCode`, App
 | N | N+1 | Existing enrollment: approve, decline, scanned QR | Works |
 | N | N+1 | New enrollment: bind, verify | Works |
 | N+1 | N+1 | All of the above, on an enrollment made with N and on a new one | Works |
-| N+1 | N | Any | Clear message: this server must be updated. No state change |
+| N+1 | N, 0.4.0 or later (reads the marker) | Any | Clear message: this server must be updated. No state change |
+| N+1 | N, 0.3.x (ignores the marker) | Any | Not guaranteed. Accepted risk, see below |
 | Unknown generation | N+1 | Any | Refused before any state change |
+
+**Accepted risk: 0.3.x servers** (Marc, 2026-12-31, #1966). A 0.3.x server ignores the marker, so it
+processes an N+1 request as generation 1. It can change state before the app finds the answer
+unusable: for example, a bind consumes the invitation, and the enrollment then needs a new one. The
+app may also show a generic error. No adopter runs 0.3.x, so N+1 apps do not add a check for it. The
+changelog of the first N+1 names 0.4.0 as the oldest server that refuses cleanly.
 
 Minimum evidence:
 
@@ -73,12 +80,12 @@ Minimum evidence:
    [community upgrade playbook](lightsail/community/UPGRADE-PLAYBOOK.md).
 2. Check an N app against the live server.
 3. Say in the [changelog](../CHANGELOG.md) that self-hosters must update the server before their
-   users receive the N+1 app.
+   users receive the N+1 app, and that servers older than 0.4.0 cannot refuse it cleanly (section 3).
 4. Publish Android and iOS independently. Neither waits for the other.
 
-An app store can update a phone before a self-hoster updates the server. That person then sees the
-"server must be updated" message and cannot sign in until it is. Revisit this limit at the first
-adopter.
+An app store can update a phone before a self-hoster updates the server. That person cannot sign in
+until it is. From server 0.4.0, the app says that the server must be updated. Revisit this limit at
+the first adopter.
 
 ## 5. Open the window
 
