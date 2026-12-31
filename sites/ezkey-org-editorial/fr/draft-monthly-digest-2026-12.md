@@ -8,12 +8,12 @@ planned_canonical_fr: "https://ezkey.org/fr/monthly-digest-2026-12.html"
 ---
 
 <!-- ezkey-org:exclude-start
-Stage: second draft. The maintainer's remarks (2026-12-31) are in: a signed year-end note as
+Stage: approved for production by the maintainer on 2026-12-31, 17:53 ET. The maintainer's remarks (2026-12-31) are in: a signed year-end note as
 preamble, outside the word cap, and the TestFlight milestone in Mobile app.
 Source window: America/Toronto [2026-12-01 00:00 EST, 2027-01-01 00:00 EST),
 absolute instants 2026-12-01T05:00:00Z .. 2027-01-01T05:00:00Z.
-Drafted 2026-12-31 before the window closed. Rechecked at 25eb7b18, same day. Recheck the open
-pull requests once more before production.
+Drafted 2026-12-31 before the window closed. Rechecked at 25eb7b18, same day, and the open pull
+requests again just before publication.
 git log --no-merges on main at 25eb7b18: 358 commits, 146 of them dependency bumps.
 Product intentions: make sign-in start and end with the person who asked for it (code-selected
 request, then QR); make Ezkey something you can download, verify and upgrade (first versions).
@@ -41,7 +41,7 @@ A few months ago, I had to insist to get true end-to-end tests, and automating t
 
 They now recheck their own work so readily that it can turn into perfectionism: there is always [one more small detail](/my-agent-is-a-little-too-much-like-me.html). So, through regular retrospectives inspired by Anthropic's good practices, I revised the project's rules and its decision compass. Focus on the feature and on what really matters to the product intention. Put yourself in the shoes of real people. When returns diminish, converge on something deployable, usable, secure and well put together, and shovel the finer points into a follow-up issue, so that nothing from a productive session is lost.
 
-Agents are probabilistic machines, and I still believe [we should not clip their wings](/intention-the-next-frontier-human-ai-partnership.html). Rules that are too specific close doors too early. I would rather give them values, a product intention and criteria to find their bearings, then anchor it all in the human reality the product serves. That leaves them the most creative freedom, with the project's values as guardrails. Working on that alignment is what I will remember most from this year.
+Agents are probabilistic machines, and I still believe [we should not clip their wings](/intention-the-next-frontier-human-ai-partnership.html). Rules that are too specific close doors too early. I would rather give them values, a product intention and criteria to find their bearings, then anchor it all in the human reality the product serves. That leaves them the most creative freedom, with the project's values as guardrails. A few locks stay firm: deployment is mine. Working on that alignment is what I will remember most from this year.
 
 — Marc
 
@@ -101,7 +101,7 @@ Il y a plusieurs mois, il fallait insister pour avoir de vrais tests de bout en 
 
 Les agents revérifient maintenant si volontiers leur travail que ça en devient du perfectionnisme : il y a toujours [un petit détail de plus](/fr/my-agent-is-a-little-too-much-like-me.html). J'ai donc révisé les règles et la boussole de décision du projet, au fil de rétrospectives régulières inspirées des bonnes pratiques d'Anthropic. Se concentrer sur le feature et sur ce qui compte vraiment pour l'intention produit. Se placer dans les souliers des personnes, dans la vraie vie. Quand le rendement décroît, converger vers une solution déployable, exploitable, sécuritaire et bien ficelée, et pelleter les points de détail dans un issue de suivi, pour ne rien perdre d'une session productive.
 
-Les agents sont des machines probabilistes, et je crois toujours qu'[il ne faut pas leur couper les ailes](/fr/l-intention-prochaine-frontiere-partenariat-humain-ia.html). Des règles trop spécifiques ferment des portes prématurément. Je préfère leur offrir des valeurs, une intention produit et des critères pour s'orienter, puis ancrer le tout dans la réalité humaine que le produit sert. C'est là qu'ils ont le maximum de liberté créative, avec les valeurs du projet comme garde-fou. Travailler cet alignement, c'est l'élément fort que je garde de l'année.
+Les agents sont des machines probabilistes, et je crois toujours qu'[il ne faut pas leur couper les ailes](/fr/l-intention-prochaine-frontiere-partenariat-humain-ia.html). Des règles trop spécifiques ferment des portes prématurément. Je préfère leur offrir des valeurs, une intention produit et des critères pour s'orienter, puis ancrer le tout dans la réalité humaine que le produit sert. C'est là qu'ils ont le maximum de liberté créative, avec les valeurs du projet comme garde-fou. Quelques verrous restent fermes : le déploiement m'appartient. Travailler cet alignement, c'est l'élément fort que je garde de l'année.
 
 — Marc
 
