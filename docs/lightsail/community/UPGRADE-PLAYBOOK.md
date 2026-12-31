@@ -164,7 +164,10 @@ git diff --stat "$PREV" "$SHA" -- '*db/migration*' experimental-hybrid scripts/d
 
 From it, name: migrations (and whether a dump is the only rollback), services to recreate,
 compose / Caddyfile / grants files to sync, `.env` keys, Shield schemas to upload, Pages publish,
-and what the published mobile apps cannot do against the new server until a store update.
+and what the published mobile apps cannot do against the new server until a store update. If the
+delta adds or retires a protocol generation, follow
+[`MOBILE_PROTOCOL_TRANSITIONS.md`](../../MOBILE_PROTOCOL_TRANSITIONS.md) and check an installed app of
+the previous generation after the deploy.
 
 **Guard 3 client, before the window:** name the app or build, check its version on the device, and,
 if a build or install is needed, check `adb devices` and have the APK ready before the outage.

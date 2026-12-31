@@ -1,0 +1,105 @@
+# Mobile protocol transitions
+
+How a change to the Auth API ↔ mobile protocol ships without stranding the installed apps. The
+decision and its reasons are in
+[ADR-0023](../product-docs/global/architecture-decisions.md#adr-0023--one-previous-protocol-generation-stays-supported-for-mobile-clients).
+This page owns the working method.
+
+A **generation** is one incompatible wire contract between the device and the Auth API. It is not a
+product version: most releases do not change it.
+
+| Generation | Contract | State |
+|---|---|---|
+| 1 | The 0.3.x contract | Current |
+
+Clients older than 0.3.0 are outside the method. Nothing is tested or repaired for them.
+
+## 1. Classify the change
+
+Ask this in the design and again in the PR:
+
+> Which flow in the last distributed iOS and Android apps still works against the proposed server,
+> what changed on the wire or in behavior, and what proves it?
+
+| Class | Meaning | What to do |
+|---|---|---|
+| **Compatible** | Every flow of the installed apps still works unchanged | Ship normally. No new generation. |
+| **Coexistence** | An established flow would break | New generation. Follow sections 2 to 6. |
+| **Security cutover** | Keeping the old contract is unsafe | Follow section 7. |
+
+Look beyond the OpenAPI diff. A break can also come from a signed string, an accepted value, a status
+code or error type, a new required field, a QR format, or the edge schema (API Shield). An optional
+field is compatible only when its absence keeps today's behavior.
+
+## 2. Add N+1 beside N
+
+- The server handles N and N+1 on the same routes. The request selects **one** generation, and one
+  signed contract applies to it. A failed verification is final: never retry it as the other generation.
+- Every device-signed string that changes meaning in N+1 is distinct from its N form, so changing or
+  removing the unsigned marker cannot turn one into the other.
+- An existing enrollment works in both generations. A change that forces re-enrollment is not a
+  coexistence change.
+- Keep the N code easy to delete, and open the issue that retires it in the same PR.
+- An app build speaks one generation. It does not carry both.
+
+The marker itself, its values and its error are specified in
+[#2036](https://github.com/mgagp/ezkey/issues/2036), and are not implemented yet. It must ship before
+the first N+1.
+
+## 3. Prove it
+
+Fill this table in the PR. Name the exact client builds (tag, `versionCode`, Apple build number).
+
+| Client | Server | Flows | Expected |
+|---|---|---|---|
+| N | N+1 | Existing enrollment: approve, decline, scanned QR | Works |
+| N | N+1 | New enrollment: bind, verify | Works |
+| N+1 | N+1 | All of the above, on an enrollment made with N and on a new one | Works |
+| N+1 | N | Any | Clear message: this server must be updated. No state change |
+| Unknown generation | N+1 | Any | Refused before any state change |
+
+Minimum evidence:
+
+- An automated N client against the new server. The candidate is the `ezkey_dart` end-to-end suite
+  (`ezkey_dart/scripts/e2e.sh`) taken from the previous release tag. This has not been tried yet
+  (#2036). That suite also provisions through the Admin API, so a failure there is not a protocol failure.
+- Fixed test vectors for the signed strings of both generations.
+- One pass with the real N app on Android and on iOS. The Dart suite does not show how a shipped app
+  behaves.
+
+## 4. Deploy the server, then ship the apps
+
+1. Upload the edge schema that accepts both generations, and deploy the server. Follow the
+   [community upgrade playbook](lightsail/community/UPGRADE-PLAYBOOK.md).
+2. Check an N app against the live server.
+3. Say in the [changelog](../CHANGELOG.md) that self-hosters must update the server before their
+   users receive the N+1 app.
+4. Publish Android and iOS independently. Neither waits for the other.
+
+An app store can update a phone before a self-hoster updates the server. That person then sees the
+"server must be updated" message and cannot sign in until it is. Revisit this limit at the first
+adopter.
+
+## 5. Open the window
+
+The window opens on the day N+1 is available to **both** mobile audiences. Announce the retirement of
+N on that day, with its earliest date. The window lasts at least **30 days**.
+
+## 6. Retire N
+
+Retire N when all of these are true:
+
+- N+1 is available to both audiences and the window has elapsed.
+- The retirement was announced.
+- The remaining use of N was looked at and its impact accepted.
+
+Then remove the N handlers, tests, edge schema and documentation in one PR, and update the generation
+table above. An N app then gets the "app must be updated" message (builds made before
+#2036 cannot show it). N+2 cannot ship before N is retired:
+the server never handles more than two generations.
+
+## 7. Security cutover
+
+When N itself is unsafe, the window can be shortened or skipped. Marc decides. Record the reason, tell
+operators and users what to do, and have the N+1 builds ready on both platforms first when the risk
+allows it. Publish through the [security policy](../SECURITY.md).

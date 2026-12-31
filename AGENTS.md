@@ -73,7 +73,10 @@ for remaining work. See [Autonomy within a frame](product-docs/methodology/READM
   ([Merge lanes](product-docs/global/hygiene/dependabot/README.md#merge-lanes)).
 - **Controller change = contract change** until proven otherwise: review request and response
   shape, status codes, validation, error semantics, examples and operator workflow, and name the
-  impacted `bruno/` folders up front. Generated OpenAPI (`specs/**` and dispatched copies such as
+  impacted `bruno/` folders up front. On the Auth API ↔ mobile protocol (signed strings and QR formats
+  included), also answer: which flow in the last distributed iOS and Android apps still works against
+  this server, and what proves it? Classes and method:
+  [`MOBILE_PROTOCOL_TRANSITIONS.md`](docs/MOBILE_PROTOCOL_TRANSITIONS.md). Generated OpenAPI (`specs/**` and dispatched copies such as
   `ezkey-admin-ui/openapi-spec.json`) is never edited by hand.
 - **Lifecycle work** (entity relationships, eligibility, parent-chain blocking, reversible vs
   irreversible actions, admin identity vs admin MFA): read

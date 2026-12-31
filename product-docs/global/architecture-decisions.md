@@ -39,6 +39,7 @@ Each decision is recorded with enough context to be understood years later: why 
 | [ADR-0020](#adr-0020--database-errors-reach-the-api-through-three-paths-not-a-code-table) | Database errors reach the API through three paths, not a code table | accepted | 2026-11-26 |
 | [ADR-0021](#adr-0021--the-challenge-code-selects-the-attempt-attempts-coexist) | The challenge code selects the attempt; attempts coexist | accepted | 2026-12-02 |
 | [ADR-0022](#adr-0022--mobile-encryption-export-position-no-own-confidentiality-cryptography-in-the-apps) | Mobile encryption export position: no own confidentiality cryptography in the apps | final | 2026-12-09 |
+| [ADR-0023](#adr-0023--one-previous-protocol-generation-stays-supported-for-mobile-clients) | One previous protocol generation stays supported for mobile clients | proposed | 2026-12-31 |
 
 ## ADR-0001 — Backend-first cryptographic protocol
 
@@ -1805,3 +1806,78 @@ Google's questionnaire; publishing new compiled artifacts (Q7, 2026-12-14).
 - #1260 (owner issue), #1740 (plist key removed), #1741 (analysis), #1744 (Android floor and
   Conscrypt), #1745 (quarterly API-floor review), #1724 (compileSdk and biometric).
 - [`design-principles.md`](design-principles.md) §1 simplicity, §12 modern baseline.
+
+## ADR-0023 — One previous protocol generation stays supported for mobile clients
+
+### Metadata
+
+- **ID:** ADR-0023.
+- **Date:** 2026-12-31.
+- **Status:** proposed. The owner accepts it by an explicit go on the PR for #1966.
+- **Scope:** global (Auth API, Ezkey Mobile, device-side reference clients).
+- **Owners:** Platform architecture, Mobile.
+
+### Context
+
+The server is updated in minutes. The mobile apps reach people later, through two stores and at each
+person's pace. Until now the backend and the app moved together, so an incompatible change stopped the
+installed apps until their next build. That was acceptable with no adopter. It is not a way to work
+once people depend on the phone to sign in.
+
+Owner direction (2026-12-31): the past is not repaired. What matters is a method that moves the
+protocol cleanly and progressively at the next incompatible change.
+
+### Decision
+
+1. **Baseline.** The 0.3.x wire contract is generation 1. A generation counts incompatible wire
+   contracts, not releases.
+2. **Window.** The Auth API supports the current generation and the one before it, never more.
+3. **Order.** The server is deployed first. Android and iOS builds then ship independently.
+4. **Sunset.** The previous generation is retired after an announcement and at least 30 days after its
+   successor is available to both mobile audiences. Its code is then deleted.
+5. **Security exception.** An unsafe contract can be withdrawn early, by owner decision, with the
+   reason and the instructions published.
+6. **Marker.** The request names its generation in an HTTP header on the existing `/api/v1` routes. An
+   absent header means generation 1. An unsupported generation gets an RFC 9457 problem before any
+   state change. Implementation: #2036, before the first generation 2.
+7. **One signed contract per request.** The generation selects it, and a failed verification is final.
+   Signed strings that change meaning differ between generations, because the header is not signed.
+8. **One generation per app build.** A newer app against an older server shows a clear message instead
+   of falling back.
+
+The working method is owned by [`MOBILE_PROTOCOL_TRANSITIONS.md`](../../docs/MOBILE_PROTOCOL_TRANSITIONS.md).
+
+### Alternatives Considered
+
+- **Keep moving the server and the app together.** Rejected: store delivery makes it impossible to do
+  at the same moment on two platforms.
+- **A new major URL path (`/api/v2`).** Rejected: it duplicates every route for a change that usually
+  touches one or two operations. The 2026-05-19 grilling (D7-1) had already set it aside.
+- **A generation field in each payload.** Rejected: the generation decides how the body is read, so it
+  belongs outside the body.
+- **Infer the generation from the app version.** Rejected: store build numbers differ by platform, and
+  other clients have none.
+- **Apps that speak both generations.** Deferred to the first adopter: it covers self-hosters who
+  update late, at the cost of two protocol paths in each app.
+- **An open-ended window.** Rejected: every retained generation is a contract to test and secure.
+
+### Consequences
+
+- **Positive.** A person with an installed app keeps signing in while the next build reaches them.
+- **Negative.** During a window the server carries two paths and their tests. A second incompatible
+  change waits for the first retirement, so incompatible changes are better grouped.
+- **Negative.** A phone updated by its store before a self-hosted server is updated cannot sign in
+  there until the server is.
+- **Neutral.** `0.x` still makes no general API stability promise. This covers the device protocol only.
+
+### Validation
+
+- #2036 rehearses the previous-release client against a newer server.
+- The first generation 2 fills the matrix in the method. Review this ADR after it.
+
+### Related Decisions
+
+- #1966 (this decision), #2036 (marker), #1582 (earlier exploration).
+- [`V-2026-0008`](vision/V-2026-0008-auth-api-protocol-versioning.md): the direction this ADR settles.
+- [ADR-0003](#adr-0003--rfc-9457-as-external-error-contract), [ADR-0017](#adr-0017--product-versioning--one-semver-for-the-monorepo).
+- [`design-principles.md`](design-principles.md) §2 (exception for apps already installed), §6, §17.
