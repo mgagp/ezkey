@@ -213,7 +213,7 @@ mobile approval before expiry but the first joint decision at or after
 
 ## Sign-in feedback walk
 
-**[F6](../../TB-2026-12-28-central-browser-proof.md#sign-in-feedback) · candidate messages.**
+**[F6 option C](../../TB-2026-12-28-central-browser-proof.md#sign-in-feedback) · required behavior, illustrative copy.**
 Use disposable identities. In H1, check the toolbar cases. In H2, use both
 issuers and a separate Demo Device profile. Ask the tester what to do next
 within three seconds, then check the actual session count.
@@ -234,7 +234,10 @@ Compare visible copy, API shape, timing and retry behavior. In Demo check
 the displayed error reference as well as the text. Neither may imply an
 integration mismatch solely from a 403.
 
-For response loss, cut the response before and after the issuer commits.
+Compare a confirmed refusal with two otherwise identical cases of response
+loss, one before and one after commit. Until the outcome is known, both
+losses must offer the same session check. Only the confirmed refusal offers
+a fresh start. Count zero automatic restarts or repeat approval prompts.
 Check both profiles and issuer records. A current identity can predate this
 login or come from another tab. A signed-out check can race a late commit.
 Neither alone proves what happened to the attempt. If still uncertain, keep

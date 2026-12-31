@@ -8,7 +8,7 @@
 - **Lane:** A · program · P3
 - **GitHub issue:** `#2005` · [review and decision](https://github.com/mgagp/ezkey/issues/2005)
 - **Created at:** `2026-12-28`
-- **Updated at:** `2026-12-30`
+- **Updated at:** `2026-12-31`
 - **Captured by:** Codex with Marc
 
 ## Vision lock trace
@@ -26,6 +26,7 @@ This mapping carries them into the brief. G1 remains open.
 | F3 · Keep the key, suspend authorization | [Phone replacement](#phone-replacement) | [Test both lifecycles](ideas/browser-proof-lab/extension-runbook.md#phone-replacement-walk) before reconsidering independent lifetimes. |
 | F4 · H1 then H2 | [Trusted local HTTPS](#trusted-local-https) | H3 is independent. Agree the local trust mechanism before G1. |
 | F5 · Keep each application's cadence and one authorization rule | [Wait renewal](#wait-renewal) | [Count requests and sessions](ideas/browser-proof-lab/extension-runbook.md#wait-renewal-and-session-issuance). No new gesture, attempt or deadline on renewal. |
+| F6 · Option C, local guidance and private server reasons | [Sign-in feedback](#sign-in-feedback) | [Test what Alice does next](ideas/browser-proof-lab/extension-runbook.md#sign-in-feedback-walk) after a confirmed refusal and after a lost response. |
 
 ## Browser proof transport
 
@@ -168,7 +169,8 @@ still limits what Core can guarantee about a result already delivered.
 
 These paths and fields are proposed for review. POST keeps the proof out of
 URLs and avoids relying on a GET body ([RFC 9110 §9.3.1](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.3.1)).
-The exact failure codes and messages remain open under [F6](#sign-in-feedback). A protected failure
+[F6](#sign-in-feedback) settles how to handle failure. Exact wire codes and
+localized wording remain design details. A protected failure
 must not return an accepted attempt, a device token or an authorization marker.
 
 The protected SDK must require the challenge at create. On success it checks the
@@ -381,7 +383,7 @@ stack. The last column describes proposed checks for B2. No protected walk has r
 | [Admin wait factory:44–50,94–103](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/AdminAuthAttemptWaitRequestFactory.java), [AdminAuthService.java:358–415,466–495,524–538](../../../ezkey-admin-api/src/main/java/org/ezkey/admin/service/AdminAuthService.java), [login.tsx:39,125–189,532–561](../../../ezkey-admin-ui/src/pages/login.tsx) | Poll every 2 s. Remaining time plus 15 s is capped by the request slice. UI counts down and can renew a 408 after ≥5 s while live. | Keep the waiter secret, decoy behavior and countdown. Scheduling slack grants no extra validity. One protected wait loop in the isolated script. |
 | [AuthAttemptRepository.java:171–197,384–388](../../../ezkey-core/src/main/java/org/ezkey/authattempt/domain/repository/AuthAttemptRepository.java), [AuthAttemptPendingService.java:364–367](../../../ezkey-core/src/main/java/org/ezkey/authattempt/service/AuthAttemptPendingService.java) | Device retrieval sets `READ`. Response and cancellation use conditional writes. Admin marks session issuance only once. | Recheck eligibility at issuance. Keep the [Demo commit limit](#decision-rules-and-failure-behavior) explicit. F9 still owns cancellation ordering. |
 | [Demo config:53](../../../ezkey-demo-login/src/server/config.ts), [Integration limits:54–57](../../../ezkey-integration-api/CONFIGURATION.md), [Admin limits:172–180,253–254](../../../ezkey-admin-api/CONFIGURATION.md) | Defaults per minute include 10 Demo starts per IP, 200 Integration waits/cancels per key and 10/20/100 Admin waits/cancels per IP+attempt/IP/process. Concurrent Admin waits cap at 10/IP and 100/process. | Count each renewal. Verify limits on protected routes and measure overlapping waits, refusals and decoys in a rate-limited run. |
-| [Admin error mapping:39–55,76–80](../../../ezkey-admin-ui/src/lib/map-passwordless-wait-error.ts), [Demo mapping:250–263](../../../ezkey-demo-login/src/server/login-flow.ts) | Admin accepts a timeout type or status 408. Demo maps 403 to an integration mismatch. | Classify by typed outcome. Fail closed on missing evidence. Leave error wording to F6. |
+| [Admin error mapping:39–55,76–80](../../../ezkey-admin-ui/src/lib/map-passwordless-wait-error.ts), [Demo mapping:250–263](../../../ezkey-demo-login/src/server/login-flow.ts) | Admin accepts a timeout type or status 408. Demo maps 403 to an integration mismatch. | Classify by typed outcome. Fail closed on missing evidence. Apply [F6](#sign-in-feedback) before choosing a user action. |
 | [Admin:50–53](../../../ezkey-admin-api/config/application-docker.properties), [Integration:53–56](../../../ezkey-integration-api/config/application-docker.properties), [Auth dev:49–52](../../../ezkey-auth-api/config/application-docker-dev.properties), [Demo:6–18](../../../ezkey-demo-login/src/server/log.ts) | Docker Admin and Integration set Ezkey INFO, Spring Web and SQL bind WARN. Auth dev sets DEBUG, INFO and WARN respectively. Demo logs fields to standard streams. | Check effective levels with profile overrides. Capture all container output on success, refusal and malformed or oversized bodies (F8). |
 
 ### Wait renewal
@@ -437,23 +439,31 @@ response type beyond the [B2 proposal](#proposed-recurring-contract).
 
 ## Sign-in feedback
 
-**F6 · S2, open for Marc.** Alice approves on her phone. Her browser stays
-signed out. What should she do next? B2 removed the separate proof submission
-and its empty 204 response. It did not remove the interval between local
-signing, Core verification and actual session issuance. The phone knows
-its own decision. Only the issuer can confirm ordinary access.
+**F6 · Marc chose option C on 2026-12-31 ([#2005](https://github.com/mgagp/ezkey/issues/2005)).**
+Alice approves on her phone and her browser shows no confirmation. The phone
+knows its own decision. Only the issuer can establish whether this flow
+created a session. Give Alice the next action supported by the evidence.
 
 | Option | What Alice learns | Cost or risk |
 |---|---|---|
-| One generic failure everywhere | Sign-in failed. | She can approve repeatedly in a profile that has no usable key. A lost response may hide a successful login. |
-| Specific server response such as `browser-proof-missing` | A precise reason if the server can establish it. | More public error states. A flow cookie or waiter secret identifies an initiator who can still be anonymous. Revealing key or account eligibility could distinguish Admin decoys. |
-| **Proposed · explain local facts and give a safe next action** | The extension explains what it can observe. The application distinguishes refusal from uncertainty without naming a server-side cause. | Some failures need operator help. Test whether the action is clear before adding protocol detail. |
+| A · One generic failure everywhere | Sign-in failed. | She can approve repeatedly in a profile that has no usable key. A lost response may hide a successful login. |
+| B · Specific server response such as `browser-proof-missing` | A precise reason if the server can establish it. | More public error states. A flow cookie or waiter secret identifies an initiator who can still be anonymous. Revealing key or account eligibility could distinguish Admin decoys. |
+| **C · Selected. Explain local facts and give a safe next action** | The extension explains what it can observe. The application distinguishes refusal from uncertainty without naming a server-side cause. | Some failures need operator help. Test whether the action is clear before adding protocol detail. |
 
 Apply [§4](../design-principles.md#where-to-stop). Check local configuration,
 origin and key availability before starting. Show the selector or QR only
 after local signing succeeds. The server may still refuse the proof. Retire
 the displayed code on exit. A fresh start never resubmits a refused attempt.
 An ordinary [wait renewal](#wait-renewal) stays silent.
+
+- **Confirmed refusal.** When the issuer establishes that the flow ended
+  without a session, discard it. If Alice wants to continue, she starts a
+  fresh login. Never resubmit the old proof or ask her to approve it again.
+- **Uncertain outcome.** A lost response or a competing wait can leave
+  issuance unknown. Stop automatic renewal. Offer a session check. A failed
+  request alone says nothing about another wait that may have committed.
+  If still uncertain, refer Alice to the operator. Never report a refusal,
+  start another attempt automatically or request a second approval.
 
 For a protected Demo wait, [today's 403 mapping](../../../ezkey-demo-login/src/server/login-flow.ts)
 would tell Alice [her device belongs to another application](../../../ezkey-demo-login/src/web/i18n.ts).
@@ -512,8 +522,8 @@ and [NIST verifier name binding](https://pages.nist.gov/800-63-4/sp800-63b.html#
 
 The [independent review](../hygiene/critical-review/2026-12-28-issue2005-browser-proof.md)
 covered the original direct submission proposal. The [owner decisions](#vision-lock-trace)
-now include F5 [wait renewal](#wait-renewal). F6 is next. Review
-[sign-in feedback](#sign-in-feedback) before choosing protected failure responses.
+now include F6 [sign-in feedback](#sign-in-feedback). F7 is next. Review
+[what would require a product decision](ideas/I-2026-12-25-browser-proof-lab.md#promotion-notes).
 Before G1, resolve the remaining findings including revocation timing, origin
 configuration and installation effort. Stop if a page can choose the signed
 challenge, a weaker path issues a session, or keeping the extension trustworthy

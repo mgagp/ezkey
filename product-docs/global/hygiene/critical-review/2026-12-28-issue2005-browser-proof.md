@@ -12,7 +12,7 @@
 - **Reviewer agent:** fresh read-only session on public files from the target commit
 - **Verdict:** GO with amendments
 - **Amend rate:** pending completion
-- **Status:** Open · F6 next
+- **Status:** Open · F7 next
 
 ## Decisions
 
@@ -23,6 +23,7 @@
 | F3 | Browser eligibility when the mobile credential changes | S2 | amend | Marc chose [option 3](../../backlog/ideas/browser-proof-lab/phone-replacement.md#option-3-in-lab-a) on 2026-12-30. Retain the browser key, suspend its authorization and require a separate local continuity check. Independent lifetimes remain open for study. |
 | F4 | Trusted local HTTPS for Clean Start | S2 | amend | Marc chose [H1 then H2](../../backlog/TB-2026-12-28-central-browser-proof.md#trusted-local-https) on 2026-12-30. H3 stays independent. The [fixture design](../../backlog/handoffs/HANDOFF-clean-start-local-https.md) must still identify the mechanism and secure approval for the trust anchor and any new dependency before G1. |
 | F5 | Owner lock trace and pre-existing conditions | S2 | amend | Marc accepted [wait renewal](../../backlog/TB-2026-12-28-central-browser-proof.md#wait-renewal) on 2026-12-30. Preserve each application's cadence, one signature per attempt, verification per protected wait and one consumption. No new renewal ceremony. |
+| F6 | Useful feedback without disclosing eligibility | S2 | amend | Marc chose [option C](../../backlog/TB-2026-12-28-central-browser-proof.md#sign-in-feedback) on 2026-12-31. Explain local facts. A definitive refusal ends the attempt. Check the session on uncertainty and keep sensitive server reasons private. |
 
 ## Lessons
 
@@ -36,7 +37,7 @@
 
 ## Follow-ups
 
-The F1 through F5 amendments update the brief, decision frame and
+The F1 through F6 amendments update the brief, decision frame and
 [extension walk](../../backlog/ideas/browser-proof-lab/extension-runbook.md)
 on `docs/lab-a-browser-proof`. The review covered the original design.
 The revised API remains a proposal. No prototype or G1 approval follows.
@@ -60,12 +61,15 @@ map the decisions to source and expected outcomes.
 The original review covered a separate proof submission. With B2, count
 proof checks per wait request. Host and runtime evidence remains pending.
 
-**F6 · S2, open.** Review [sign-in feedback](../../backlog/TB-2026-12-28-central-browser-proof.md#sign-in-feedback).
+**F6 evidence to collect.** Run the [feedback walk](../../backlog/ideas/browser-proof-lab/extension-runbook.md#sign-in-feedback-walk).
 The original 204 submission is gone under B2. A locally signed request can
 still fail after phone approval. Distinguish a local setup problem, a
 definitive refusal and an unknown session outcome without disclosing account
 or browser eligibility.
 
-Other open topics are product scope (F7) and
-logging (F8). The maintainer discussion also tracks cancellation (F9) and
+**F7 · S3, open.** Review the [promotion boundary](../../backlog/ideas/I-2026-12-25-browser-proof-lab.md#promotion-notes)
+against product intent. The question concerns support beyond the experiment.
+No architecture decision has been made.
+
+Logging (F8) remains open. The maintainer discussion also tracks cancellation (F9) and
 the timing of the WebAuthn comparison (F10). All remain open.

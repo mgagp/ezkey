@@ -7,8 +7,8 @@
 - **Priority:** `P3` (experimental)
 - **GitHub issue:** `#2005`
 - **Created at:** `2026-12-25`
-- **Updated at:** `2026-12-30`
-- **Last reviewed at:** `2026-12-30`
+- **Updated at:** `2026-12-31`
+- **Last reviewed at:** `2026-12-31`
 - **Captured by:** Marc
 - **Component tags:** `core`, `auth-api`, `integration-api`, `demo-login`, `demo-device`, `admin-ui`, `admin-api`, `sdk`, `security`
 - **Lane:** program. A new browser participant and a first-use trust decision cross application boundaries.
@@ -81,6 +81,11 @@ On 2026-12-30 Marc chose [one authorization rule across existing wait cadences](
 for F5 (#2005). Renew the wait within the same attempt, without another
 signing ceremony. This keeps Demo inside its SDK budget and avoids unnecessary
 Admin requests. Stop automatic renewal when the outcome is uncertain.
+
+On 2026-12-31 Marc chose [option C for sign-in feedback](../TB-2026-12-28-central-browser-proof.md#sign-in-feedback)
+for F6 (#2005). Explain observable local problems and keep sensitive server
+reasons private. A confirmed refusal ends the attempt. An uncertain outcome
+calls for a session check because issuance may already have succeeded.
 
 ### Accepted risks
 
@@ -176,6 +181,30 @@ describes the proposed local installation and walk.
   recipient. The extension, trusted import and Docker path need end-to-end evidence.
 
 ## Promotion notes
+
+**F7 · open for Marc (#2005).** The [backend-first requirement](../../product-intent.md#2-backend-first-integration)
+rules out hidden browser dependencies. A [browser-first product](../../product-intent.md#non-goals-and-boundaries)
+is outside Ezkey's scope. In Lab A the issuer and Core still decide access,
+but a protected web login depends on a paired extension. An adopter must be
+able to discover that requirement before enabling it.
+
+**Proposed boundary.** Keep the experiment isolated. Before offering browser
+proof as a supported mode, even an optional one, require a separate
+[architecture decision record](../../architecture-decisions.md) (ADR) approved
+by Marc. A successful experiment authorizes no rollout or broader security claim.
+
+For example, an organization might choose protection for its billing console
+on managed workstations. Ordinary integrations must still work without the
+extension. Once the console requires proof, a browser without it cannot
+obtain equivalent access through a weaker login. Making the extension a default
+across Ezkey would reopen product intent.
+
+At that decision, compare the measured relay outcome and operator cost with
+the existing flow and a narrowly scoped WebAuthn assertion. Include who
+maintains distribution, updates, recovery and support. Keeping the result
+as a lab or stopping are both valid outcomes.
+
+### Evidence for the experiment
 
 Before implementation, agree the trusted setup and claim for the selected experiment.
 Reopen the relay question before promoting any self-service path. For a future run, observe both the issuer's
