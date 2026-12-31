@@ -44,6 +44,41 @@ here.
 Why it changed: of the last 137 merged Dependabot PRs (2026-11-20 to 2026-12-25), Marc merged 89 by
 hand, mostly tooling minors, or patches held by a minor in the same group.
 
+## Agent-authored lane
+
+Who merges an agent-authored PR that Dependabot did not open (owner, 2026-12-31). The Dependabot
+fast lane above does not cover these PRs. The classifier is
+[`scripts/agent-merge-lane.sh`](../../../../scripts/agent-merge-lane.sh). Other documents that say
+merge belongs to the owner point here for this exception. Reason: maximum agent autonomy at
+minimum risk, on the same bar as a Dependabot fast-lane merge, without widening that lane.
+
+| Category | Entry | Held |
+|---|---|---|
+| **Light documentation** | Docs-only Markdown whose diff is a typo or a stale version anchor, and that changes no rule, policy, mandate, cadence, ignore rule, HITL hold, security claim or contract | Owning guides (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, module `AGENTS.md`), skills, hygiene and module READMEs, methodology, product intent, design principles, team roles, security and protocol docs, `CONFIGURATION.md`, any added or removed line, any edit that touches a rule word |
+| **Patch version bump** | Third-digit bumps in a manifest (`pom.xml`, `package.json`, pip requirements, `setup.py`) plus lockfile and license companions (`yarn.lock`, `package-lock.json`, `THIRD-PARTY.txt`, `thirdPartyLicenses.json`) | Minor or major; a new or removed dependency; crypto/auth names; security-sensitive source next to the bump |
+
+Held on either category, matching the Dependabot exclusions: labels `hitl*` and `deferred:*`;
+`/bruno`; digest-only image refreshes with an unchanged tag; Docker; Android Gradle; workflow and
+CI files; `dependabot.yml`; JDK. A Dependabot PR stays on the Dependabot lanes.
+
+**Merge bar.** `ci-gate` green, 0 CodeQL alerts, 0 unresolved review threads, squash auto-merge
+pinned to the head SHA, no `--admin` merge, no ruleset bypass. Unknown input is held.
+
+**Enforcement.** Compared options, least risk first:
+
+| Option | Why it is or is not the choice |
+|---|---|
+| Path filter | Too coarse: a Markdown path can still change a rule, and a version bump is not a path. A filter cannot merge |
+| Label | Self-asserted by the author. An agent can label a held change eligible. Fail-open |
+| Script (this classifier, with tests) | Reads the actual diff, fail-closed, same shape as [`scripts/dependabot-merge-lane.sh`](../../../../scripts/dependabot-merge-lane.sh). Chosen |
+| Workflow | Required to arm squash auto-merge. This change does not edit `.github/workflows/` |
+
+Until the owner lands the workflow described in the pull request that introduced this lane, the
+script detects eligibility and merge stays with the owner. `ci-gate` runs the classifier tests
+through the existing `scripts/dependabot-merge-lane.test.sh` step, so the proof does not wait on
+that workflow. Widening the lane follows the Dependabot rule: add the missing proof first, then
+the rule and its test case.
+
 ## Cadence
 
 | What | When |

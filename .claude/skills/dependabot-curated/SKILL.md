@@ -7,15 +7,18 @@ disable-model-invocation: true
 
 Routine updates merge by themselves on green CI. This pass exists for what needs judgment.
 Policy, coverage, gates and deferrals are in the
-[lane README](../../../product-docs/global/hygiene/dependabot/README.md): read § *Merge lanes* and
-§ *Known gates* first. This file is only the procedure.
+[lane README](../../../product-docs/global/hygiene/dependabot/README.md): read § *Merge lanes*,
+§ *Agent-authored lane* and § *Known gates* first. This file is only the procedure. Agent-authored
+PRs are not Dependabot PRs: they follow § *Agent-authored lane*, not this skill.
 
 ## Rules
 
 - **Do nothing for a fast-lane PR** that is green or still running: no lot, no log, no go to ask.
 - **Marc decides every held PR.** Give one recommendation per PR, all in one list, so that one reply
   settles it ("go 1, 3; defer 2"). Never merge without his go. After it, merge if your tools and
-  identity allow it, otherwise leave him the links.
+  identity allow it, otherwise leave him the links. Exception: an agent-authored PR classified
+  eligible by [`scripts/agent-merge-lane.sh`](../../../scripts/agent-merge-lane.sh) follows
+  § *Agent-authored lane*; reason: that lane is a standing owner rule, not a Dependabot hold.
 - **The Dependabot PR is the unit of work.** Do not copy a bump onto another branch. Exception: it
   needs more than a small companion fix. Then open one PR and close Dependabot's with its number.
 - **CI is the proof.** Do not replay locally what the PR's jobs already ran. Run only the extra check

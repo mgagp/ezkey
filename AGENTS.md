@@ -50,11 +50,11 @@ What most often goes wrong without them:
 
 **Autonomy within a frame (§20).** Read the compass and check the current issue and PR against it.
 For a takeover, multi-step slice or issue-only task, agree four lines with Marc before editing:
-**objective**, **quality criteria**, **done** (Marc authorizes merge), **constraints** (scope,
+**objective**, **quality criteria**, **done** (Marc authorizes merge; agent-authored lane excepted), **constraints** (scope,
 contract, worktree). Use the issue or existing PR and reuse an agreed frame.
 Inside the frame, name decisions and their rules in the PR. Stop for security gaps beyond accepted
 risks, a lock change, a stronger public claim or a new dependency or contract outside the frame.
-Marc owns merges, TestFlight and Play uploads and ezkey.online deploys. Leave one follow-up issue
+Marc owns merges (agent-authored lane excepted), TestFlight and Play uploads and ezkey.online deploys. Leave one follow-up issue
 for remaining work. See [Autonomy within a frame](product-docs/methodology/README.md#autonomy-within-a-frame).
 
 ## Rules
@@ -68,9 +68,9 @@ for remaining work. See [Autonomy within a frame](product-docs/methodology/READM
   written in English, even when the maintainer dictates in French; existing French stays as is.
   Scope and exceptions: [`.github/DOCUMENTATION_GUIDELINES.md`](.github/DOCUMENTATION_GUIDELINES.md).
 - **Code goes through PRs.** Local test hosts build and test only. Merging is Marc's explicit go,
-  never green CI alone. One standing exception: Dependabot updates in the **fast lane** (patches, low-risk
-  minors) merge by themselves when `ci-gate` is green; do not ask for a go on them
-  ([Merge lanes](product-docs/global/hygiene/dependabot/README.md#merge-lanes)).
+  never green CI alone. Exceptions on green `ci-gate`: Dependabot **fast lane** and the
+  **agent-authored lane** ([Merge lanes](product-docs/global/hygiene/dependabot/README.md#merge-lanes),
+  [agent-authored](product-docs/global/hygiene/dependabot/README.md#agent-authored-lane)).
 - **Controller change = contract change** until proven otherwise: review request and response
   shape, status codes, validation, error semantics, examples and operator workflow, and name the
   impacted `bruno/` folders up front. Generated OpenAPI (`specs/**` and dispatched copies such as

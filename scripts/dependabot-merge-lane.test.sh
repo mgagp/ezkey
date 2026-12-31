@@ -84,3 +84,7 @@ fi
 
 [[ $fails -eq 0 ]] || { echo "$fails test(s) failed" >&2; exit 1; }
 echo "All merge-lane tests passed."
+
+# ci-gate already runs this file in the version-alignment job. Until a workflow
+# step names the sibling classifier, that job still has to execute its tests.
+bash "$(dirname "$LANE")/agent-merge-lane.test.sh"

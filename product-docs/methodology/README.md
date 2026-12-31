@@ -196,8 +196,10 @@ written before design, and a soft cut-off that stops refinement where returns di
 - **Acts outside the repository stay the owner's.** Merging, uploading to an app store or a beta
   channel, and deploying to a shared or public instance are never delegated, however complete the
   frame. Autonomy ends at a ready pull request. A standing rule the owner wrote down in advance
-  (for example routine dependency patches that merge on green checks) is the owner's decision, not
-  a delegation.
+  (for example routine dependency patches that merge on green checks, or the
+  [agent-authored lane](../global/hygiene/dependabot/README.md#agent-authored-lane) for light
+  documentation and third-digit patches) is the owner's decision, not a delegation. Reason: the
+  owner wrote the exception in advance; uploads and deploys stay outside it.
 - **Reviews.** An engineering review can be a cold agent: a fresh session of the same model family.
   Where a gate requires a different model family, the agent prepares the review request and hands
   it to the owner, who runs it in another family's tool unless none is available. The agent waits
