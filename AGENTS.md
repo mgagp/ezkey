@@ -34,7 +34,7 @@ What most often goes wrong without them:
 
 - **Strict and modern wins over legacy reach** (TLS 1.3 only, HTTPS-only); it is deliberate, not a
   gap (§12). **No compatibility path for the past** while no adopter runs in production: a change
-  removes what it replaces in the same PR (§2).
+  removes what it replaces in the same PR (§2; installed mobile apps are an exception, ADR-0023).
 - **About 80% of the value for 20% of the complexity** (§1). Defer scale sophistication until real
   use earns it, never security (§14). A bounded, low-risk topic gets a short path (§15).
 - **Ezkey is never the adopter's core business:** every human surface lets a person decide in about
@@ -74,7 +74,7 @@ for remaining work. See [Autonomy within a frame](product-docs/methodology/READM
 - **Controller change = contract change** until proven otherwise: review request and response
   shape, status codes, validation, error semantics, examples and operator workflow, and name the
   impacted `bruno/` folders up front. On the Auth API ↔ mobile protocol (signed strings and QR formats
-  included), also answer: which flow in the last distributed iOS and Android apps still works against
+  included), also answer: which flow in the distributed apps of each supported generation still works against
   this server, and what proves it? Classes and method:
   [`MOBILE_PROTOCOL_TRANSITIONS.md`](docs/MOBILE_PROTOCOL_TRANSITIONS.md). Generated OpenAPI (`specs/**` and dispatched copies such as
   `ezkey-admin-ui/openapi-spec.json`) is never edited by hand.

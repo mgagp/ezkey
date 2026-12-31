@@ -8,9 +8,13 @@ This page owns the working method.
 A **generation** is one incompatible wire contract between the device and the Auth API. It is not a
 product version: most releases do not change it.
 
-| Generation | Contract | State |
-|---|---|---|
-| 1 | The 0.3.x contract | Current |
+| Generation | Contract | State | Pinned clients |
+|---|---|---|---|
+| 1 | The 0.3.x contract | Current | Automated: to choose in #2036. Android: [`versionCode` 12](../ezkey_mobile/docs/play-release-notes/vc12-0.3.0.md). iOS: no 0.3.x build in the [TestFlight ledger](../ezkey_mobile/docs/IOS_TESTFLIGHT.md#upload-history) yet |
+
+**Pinned clients** represent a generation in the tests. They are fixed when the generation ships and kept
+until it is retired. "The previous release" is not a substitute: during a window, the latest release
+can already be N+1 while N is still supported.
 
 Clients older than 0.3.0 are outside the method. Nothing is tested or repaired for them.
 
@@ -18,8 +22,8 @@ Clients older than 0.3.0 are outside the method. Nothing is tested or repaired f
 
 Ask this in the design and again in the PR:
 
-> Which flow in the last distributed iOS and Android apps still works against the proposed server,
-> what changed on the wire or in behavior, and what proves it?
+> For each supported generation, which flow in the distributed iOS and Android apps still works against
+> the proposed server, what changed on the wire or in behavior, and what proves it?
 
 | Class | Meaning | What to do |
 |---|---|---|
@@ -82,14 +86,18 @@ changelog of the first N+1 names 0.4.0 as the oldest server that refuses cleanly
 
 Minimum evidence:
 
-- An automated N client against the new server. The candidate is the `ezkey_dart` end-to-end suite
-  (`ezkey_dart/scripts/e2e.sh`) taken from the previous release tag. This has not been tried yet
-  (#2036). That suite also provisions through the Admin API, so a failure there is not a protocol failure.
+- The pinned automated client of **each** supported generation against the new server. The candidate is
+  the `ezkey_dart` end-to-end suite (`ezkey_dart/scripts/e2e.sh`) at the tag of that generation. This
+  has not been tried yet (#2036).
+- Protocol results reported apart from the rest. That suite also provisions through the Admin API and
+  compares its payloads with the running Crypto API. A failure in either is not a protocol failure, and
+  it does not count as a pass: run the protocol cases another way.
 - Fixed test vectors for the signed strings of both generations, in both directions (device and server).
-- For each operation that N+1 changes, an N+1 request sent without its marker: refused, and nothing
-  recorded.
-- One pass with the real N app on Android and on iOS. The Dart suite does not show how a shipped app
-  behaves.
+- Negative cases for each operation that N+1 changes. The server refuses, and records no decision, when
+  the marker is missing or names the other generation, when a signed segment is altered, or when a
+  required field is missing. The client refuses an altered server signature.
+- One pass with the pinned N app on Android and on iOS. The Dart suite does not show how a shipped app
+  behaves. If a platform has no N build, say so: there is nothing to prove there.
 
 ## 4. Deploy the server, then ship the apps
 

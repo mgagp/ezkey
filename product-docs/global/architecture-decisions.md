@@ -1883,7 +1883,7 @@ The working method is owned by [`MOBILE_PROTOCOL_TRANSITIONS.md`](../../docs/MOB
 
 ### Validation
 
-- #2036 rehearses the previous-release client against a newer server.
+- #2036 chooses the pinned automated client of generation 1 and rehearses it against a newer server.
 - The first generation 2 fills the matrix in the method. Review this ADR after it.
 
 ### Related Decisions
