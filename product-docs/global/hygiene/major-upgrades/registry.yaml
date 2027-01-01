@@ -35,11 +35,11 @@
   component: HAProxy (local HA stack; absent from Lightsail)
   owner: fred
   eol_slug: haproxy
-  current: "3.4"
+  current: "3.5"
   sources:
-    - { file: docker/docker-compose.ha.yml, expect: "haproxy:3.4-alpine" }
+    - { file: docker/docker-compose.ha.yml, expect: "haproxy:3.5-alpine" }
   eol: 2031-04-01
-  target: "3.4" # LTS since 2026-06-03 (3.4.7 at review); EOL 2031-04-01
+  target: "3.5" # tree is haproxy:3.5-alpine; EOL date stays until the quarterly walk refreshes it
   decision: keep
   security: true
   issue: 1134
@@ -52,11 +52,11 @@
   component: Alpine (bootstrap-init image)
   owner: fred
   eol_slug: alpine
-  current: "3.24"
+  current: "3.25"
   sources:
-    - { file: docker/bootstrap-init/Dockerfile, expect: "alpine:3.24" }
+    - { file: docker/bootstrap-init/Dockerfile, expect: "alpine:3.25" }
   eol: 2028-06-01
-  target: "3.24"
+  target: "3.25"
   decision: keep
   security: true
   issue: null
@@ -125,9 +125,9 @@
   component: React Native
   owner: fred
   eol_slug: react-native
-  current: "0.88"
+  current: "0.89"
   sources:
-    - { file: ezkey_mobile/package.json, expect: '"react-native": "0.88' }
+    - { file: ezkey_mobile/package.json, expect: '"react-native": "0.89' }
   eol: null # API returns false while supported; prior 2027-02-01 estimate withdrawn 2026-10-19
   target: "0.89"
   decision: keep

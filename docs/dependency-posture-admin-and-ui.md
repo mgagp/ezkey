@@ -6,12 +6,12 @@ This note captures the **baseline inventory**, **2026-05 hygiene pass**, and **f
 
 | Layer | Source of truth | Current anchor |
 | --- | --- | --- |
-| Spring Boot (Java reactor) | `spring-boot.version` in root [`pom.xml`](../pom.xml) | 4.1.1 |
-| SpringDoc OpenAPI | `springdoc.version` in root `pom.xml` | 3.0.3 |
-| MapStruct | `mapstruct.version` in root `pom.xml` | 1.7.0 |
-| Admin UI toolchain | [`ezkey-admin-ui/package.json`](../ezkey-admin-ui/package.json) | React 19, Vite 7, TypeScript ~5.9, Tailwind 4 |
+| Spring Boot (Java reactor) | `spring-boot.version` in root [`pom.xml`](../pom.xml) | 4.2 |
+| SpringDoc OpenAPI | `springdoc.version` in root `pom.xml` | 3.3 |
+| MapStruct | `mapstruct.version` in root `pom.xml` | 1.7 |
+| Admin UI toolchain | [`ezkey-admin-ui/package.json`](../ezkey-admin-ui/package.json) | React 19, Vite 8, TypeScript ~6.0, Tailwind 4 |
 
-Bumped third-party libraries under the parent [`dependencyManagement`](../pom.xml) (ZXing, Bucket4j, Caffeine, Tink, ShedLock, ipaddress) should move together when security or compatibility requires it.
+This table is the living doc the checker binds, at major.minor (Admin UI: major, TypeScript `~major.minor`). Each row is compared only with its own manifest value. [`scripts/check-doc-version-anchors.sh`](../scripts/check-doc-version-anchors.sh) checks those tokens. Patch bumps do not edit this table. Other living docs point at the manifest property or file. JDK 25, Node 24 and Android JDK 17 stay as LTS / platform policy lines. Bumped third-party libraries under the parent [`dependencyManagement`](../pom.xml) (ZXing, Bucket4j, Tink, ShedLock, ipaddress) should move together when security or compatibility requires it. Caffeine follows the Spring Boot BOM.
 
 ## Admin API / shared core — direct dependency surfaces
 
@@ -22,8 +22,8 @@ Test-only starters **`spring-boot-starter-security-test`** and **`spring-boot-st
 
 ## Admin UI — npm surface
 
-- **Runtime**: React 19, React Router 7, TanStack Query 5, react-hook-form, Zod, i18next, qrcode, lucide-react, etc.
-- **Build / quality**: Vite 7, TypeScript, ESLint 9, Vitest 3, Playwright, Orval, Tailwind 4.
+- **Runtime**: React, React Router, TanStack Query, react-hook-form, Zod, i18next, qrcode, lucide-react, and the other packages declared in [`ezkey-admin-ui/package.json`](../ezkey-admin-ui/package.json).
+- **Build / quality**: Vite, TypeScript, ESLint, Vitest, Playwright, Orval, Tailwind — versions in that same `package.json`.
 
 Lockfile: committed [`ezkey-admin-ui/package-lock.json`](../ezkey-admin-ui/package-lock.json); installs should use `npm ci` where possible.
 
@@ -48,8 +48,8 @@ Lockfile: committed [`ezkey-admin-ui/package-lock.json`](../ezkey-admin-ui/packa
 | Priority | Item | Rationale |
 | --- | --- | --- |
 | Medium | Grouped **patch/minor** npm updates within current majors (e.g. `@tanstack/react-query`, `react-router-dom`, `zod`, Tailwind patch) | Reduces drift; test `npm run lint`, `npm run build`, optional Playwright if auth/routing touched |
-| Medium | Evaluate later **Spring Boot 4.1.x** patches when available | Single property change in root `pom.xml`; keep Tomcat / Logback / Jackson overrides; full [`scripts/build.sh`](../scripts/build.sh) baseline |
-| Lower | **Major** bumps (e.g. Vitest 4, Vite 8, ESLint 10) | Higher regression risk; schedule explicitly |
+| Medium | Evaluate later **Spring Boot** patches on the current `spring-boot.version` line | Single property change in root `pom.xml`; full [`scripts/build.sh`](../scripts/build.sh) baseline |
+| Lower | **Major** bumps of the current Admin UI majors in `ezkey-admin-ui/package.json` | Higher regression risk; schedule explicitly. TypeScript 7 stays behind the Dependabot known gate |
 | Lower | Add optional **Maven dependency-scan** job (OWASP or `mvnd`) in CI | Operational quick win |
 | Lower | Periodically refresh **Tink**, **ShedLock**, **ipaddress** via the parent properties (`tink.version`, `shedlock.version`, `ipaddress.version`) when CVEs or bugfix releases appear | Each needs a short test pass around crypto / scheduling |
 | Lower | **Mockito / ByteBuddy** “dynamic Java agent” and inline-mock-maker messages on JDK 25+ tests | Harmless today; future JDK may require explicit Mockito agent config (see Mockito docs) |

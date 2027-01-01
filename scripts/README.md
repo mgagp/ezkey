@@ -33,7 +33,16 @@ client exists (#1219; empty shell removed in #1232):
 ./scripts/sync-version.sh
 ./scripts/check-version-alignment.sh
 ./scripts/check-version-alignment.test.sh
+./scripts/check-doc-version-anchors.sh
+./scripts/check-doc-version-anchors.test.sh
 ```
+
+`check-version-alignment.sh` also runs `check-doc-version-anchors.sh`, so the existing
+`version-alignment` CI job fails when the posture Version anchors table drifts from its manifests.
+Each table row is compared only with its own manifest value. The checker reads `pom.xml` and
+`ezkey-admin-ui/package.json`. It rejects pre-release values, ignores XML comments in Maven
+properties, and fails on duplicate properties. It does not read lockfiles and does not check
+major-upgrades registry `current`.
 
 Mapping rules (Android strips `-SNAPSHOT`; Python maps it to `.dev0`): see
 [`docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md`](../docs/VERSIONING_AND_DEPLOY_TRACEABILITY.md)

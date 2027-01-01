@@ -1,7 +1,7 @@
 # Third-Party Dependency Inventory
 
 **Product term**: license / dependency hygiene  
-**Last Updated**: 2025-12-11  
+**Last Updated**: 2026-12-31  
 **Owner**: Ezkey Project Team
 
 ## Overview
@@ -30,17 +30,17 @@ This document provides a comprehensive inventory of all third-party dependencies
 
 ### Primary Dependencies
 
-- **Spring Boot 3.5.6** (Apache 2.0) - Application framework
+- **Spring Boot** (Apache 2.0) - Application framework (`spring-boot.version` in root `pom.xml`; resolved versions in `THIRD-PARTY.txt`)
 - **Spring Framework** (Apache 2.0) - Core framework
 - **Spring Data JPA** (Apache 2.0) - Data persistence
 - **Spring Security** (Apache 2.0) - Security framework
 - **PostgreSQL Driver** (BSD-2-Clause) - Database connectivity
-- **MapStruct 1.6.3** (Apache 2.0) - Object mapping
-- **SpringDoc OpenAPI 2.8.13** (Apache 2.0) - API documentation
-- **ZXing 3.5.3** (Apache 2.0) - QR code generation
-- **Bucket4j 8.15.0** (Apache 2.0) - Rate limiting
-- **Caffeine 3.2.2** (Apache 2.0) - Caching
-- **Google Tink 1.23.0** (Apache 2.0) - Cryptography and encrypted keyset handling
+- **MapStruct** (Apache 2.0) - Object mapping (`mapstruct.version` in root `pom.xml`)
+- **SpringDoc OpenAPI** (Apache 2.0) - API documentation (`springdoc.version` in root `pom.xml`)
+- **ZXing** (Apache 2.0) - QR code generation (`zxing.version` in root `pom.xml`)
+- **Bucket4j** (Apache 2.0) - Rate limiting (`bucket4j.version` in root `pom.xml`)
+- **Caffeine** (Apache 2.0) - Caching (Spring Boot BOM)
+- **Google Tink** (Apache 2.0) - Cryptography and encrypted keyset handling (`tink.version` in root `pom.xml`)
 - **BouncyCastle** (Bouncy Castle License) - Cryptography
 
 ### License Distribution (Maven)
@@ -65,14 +65,14 @@ This document provides a comprehensive inventory of all third-party dependencies
 
 ### Primary Dependencies
 
-- **React Native 0.76.0** (MIT)
-- **React 18.3.1** (MIT)
-- **@react-navigation/native 7.1.19** (MIT)
-- **@tanstack/react-query 5.90.7** (MIT)
-- **axios 1.13.2** (MIT)
-- **react-native-vision-camera 4.2.3** (MIT)
-- **react-native-keychain 10.0.0** (MIT)
-- **zustand 5.0.8** (MIT)
+- **React Native** (MIT) — version in `ezkey_mobile/package.json`; resolved licenses in `ezkey_mobile/third-party-notices.txt`
+- **React** (MIT) — version in `ezkey_mobile/package.json`
+- **@react-navigation/native** (MIT) — version in `ezkey_mobile/package.json`
+- **@tanstack/react-query** (MIT) — version in `ezkey_mobile/package.json`
+- **axios** (MIT) — version in `ezkey_mobile/package.json`
+- **react-native-vision-camera** (MIT) — version in `ezkey_mobile/package.json`
+- **react-native-keychain** (MIT) — version in `ezkey_mobile/package.json`
+- **zustand** (MIT) — version in `ezkey_mobile/package.json`
 
 ### License Distribution (npm)
 
@@ -88,10 +88,11 @@ This document provides a comprehensive inventory of all third-party dependencies
 
 ### Primary Dependencies
 
-- **click 8.3.0** (BSD-3-Clause)
-- **requests 2.32.5** (Apache 2.0)
-- **colorama 0.4.6** (BSD)
-- **pyyaml 6.0.3** (MIT)
+- **click** (BSD-3-Clause) — floor in `ezkey-cli-python/setup.py`
+- **requests** (Apache 2.0) — floor in `ezkey-cli-python/setup.py`
+- **colorama** (BSD) — floor in `ezkey-cli-python/setup.py`
+- **pyperclip** (BSD) — floor in `ezkey-cli-python/setup.py`
+- **textual** (MIT) — floor in `ezkey-cli-python/setup.py`
 
 ## JavaScript SDK Dependencies
 
@@ -100,38 +101,38 @@ This document provides a comprehensive inventory of all third-party dependencies
 
 ### Primary Dependencies
 
-- **node-fetch 2.7.0** (MIT)
+- **node-fetch** (MIT) — resolved version in `ezkey-sdk/javascript/THIRD-PARTY-LICENSES.txt`
 
 ## Container and Build Infrastructure
 
 ### Docker Base Images
 
-1. **eclipse-temurin:25-jre-alpine**
+1. **Eclipse Temurin JRE (Java services)** — image tag in `docker/Dockerfile`
    - License: GPLv2 + Classpath Exception
    - Purpose: Runtime JRE for the Java services
    - Distribution: Included in Docker images
 
-2. **eclipse-temurin:21-jre-alpine**
+2. **Eclipse Temurin JRE (JavaMelody collector)** — image tag in `docker/javamelody/Dockerfile`
    - License: GPLv2 + Classpath Exception
    - Purpose: Runtime JRE for the JavaMelody collector
    - Distribution: Included in Docker images
 
-3. **node:24-alpine**
+3. **Node.js Alpine** — image tag in `ezkey-admin-ui/docker/Dockerfile` and `.nvmrc`
    - License: MIT (Node.js)
    - Purpose: Admin UI build; demo-login build and runtime
    - Distribution: Included in the demo-login image
 
-4. **caddy:2-alpine**
+4. **Caddy Alpine** — image tag in `ezkey-admin-ui/docker/Dockerfile`
    - License: Apache 2.0
    - Purpose: Admin UI web server
    - Distribution: Included in Docker images
 
-5. **alpine:3.24**
+5. **Alpine (bootstrap-init)** — image tag in `docker/bootstrap-init/Dockerfile`
    - License: MIT and others per package
    - Purpose: Bootstrap init container; base of the `-alpine` images
    - Distribution: Included in Docker images
 
-6. **maven:3.10.0-eclipse-temurin-25** and **maven:3.9-eclipse-temurin-21** (Jenkins lab)
+6. **Maven + Eclipse Temurin** (build) — tag in `docker/Dockerfile`; Jenkins lab tag in `ezkey-jenkins/docker/Dockerfile.plugin-build`
    - License: Apache 2.0 (Maven) + GPLv2 + CP Exception (Temurin)
    - Purpose: Build environment
    - Distribution: Build-time only, not distributed
@@ -140,12 +141,12 @@ This document provides a comprehensive inventory of all third-party dependencies
 
 ### Android Build Tools (Gradle)
 
-1. **Android Gradle Plugin 8.13.0**
+1. **Android Gradle Plugin** — version in `ezkey_mobile/android/build.gradle`
    - License: Apache 2.0
    - Purpose: Android build system
    - Distribution: Build-time only
 
-2. **Kotlin Gradle Plugin 1.9.24**
+2. **Kotlin Gradle Plugin** — version in `ezkey_mobile/android/build.gradle`
    - License: Apache 2.0
    - Purpose: Kotlin compilation
    - Distribution: Build-time only
@@ -273,7 +274,7 @@ This document records OSS license hygiene:
 
 ## Maintenance
 
-- **Last Updated**: 2025-12-11
-- **Next Review**: 2026-01-11 (Monthly)
+- **Last Updated**: 2026-12-31
+- **Next Review**: 2027-01-31 (Monthly)
 - **Owner**: Ezkey Project Team
 - **Review Process**: Update on each dependency change, full review quarterly

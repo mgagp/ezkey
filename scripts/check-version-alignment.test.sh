@@ -62,6 +62,14 @@ else
   echo "PASS: check-version-alignment.sh on current tree"
 fi
 
+if ! bash "${ROOT}/scripts/check-doc-version-anchors.test.sh" >/tmp/ezkey-doc-anchors-test.out 2>&1; then
+  echo "FAIL: check-doc-version-anchors.test.sh" >&2
+  cat /tmp/ezkey-doc-anchors-test.out >&2
+  failures=$((failures + 1))
+else
+  echo "PASS: check-doc-version-anchors.test.sh"
+fi
+
 if [[ "$failures" -ne 0 ]]; then
   echo "check-version-alignment.test.sh FAILED (${failures})" >&2
   exit 1
