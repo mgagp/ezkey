@@ -1,65 +1,124 @@
-# Handoff · Trusted local HTTPS for Docker Clean Start
+# Handoff · H1 browser HTTPS for Docker Clean Start
 
-**Status:** open · 2026-12-30 · independent design session ·
+**Status:** open · updated 2026-12-31 · next session H1 ·
 [Lab A / F4, #2005](https://github.com/mgagp/ezkey/issues/2005)
 
-**Settled scope, 2026-12-30.** Marc selected [H1 then H2](../TB-2026-12-28-central-browser-proof.md#trusted-local-https)
-for Lab A. Keep H3 independent. The implementation, local trust anchor and
-any new dependencies remain open for review before G1.
+**Decided.** Marc selected [H1 then H2, mkcert and one Caddy](../TB-2026-12-28-central-browser-proof.md#trusted-local-https).
+Keep the dedicated lab CA and its signing key on the workstation outside
+Docker. One Caddy serves the Admin UI and proxies all four lab origins.
+Keep ordinary Clean Start unchanged. H3 stays independent.
 
 ## Start a fresh session with this prompt
 
-Read this file in full. Work in French with Marc and write repository material
-in English. Start in Plan mode. Follow the applicable AGENTS.md, the product
-compass, [design principles](../../design-principles.md) and
-[methodology](../../../methodology/README.md). Treat this as a cross-component
-design. Read the [Lab A brief](../TB-2026-12-28-central-browser-proof.md) on
-`docs/lab-a-browser-proof` if it has not reached main. Check current main, related
-issues, PRs and local changes independently. Leave the Lab A worktree untouched.
+Work in French with Marc and write repository material in English. Start
+in Plan mode with a read-only preflight. Follow AGENTS.md, the product
+[compass](../../design-principles.md#where-to-stop) and
+[methodology](../../../methodology/README.md). Read the
+[review summary](../../hygiene/critical-review/2026-12-28-issue2005-browser-proof.md#review-summary)
+and [remaining decisions](../TB-2026-12-28-central-browser-proof.md#remaining-review).
+F1–F10 are settled. G1 and B2 implementation remain open.
 
-- **Objective.** Recommend a repeatable opt-in HTTPS setup for a self-hosted
-  evaluator. Minimize manual trust configuration across browser, CLI and
-  container clients. Separate what the browser proof experiment needs from a
-  possible stack-wide move to TLS.
-- **Quality.** TLS 1.3 only for each protected hop, hostname and chain validation
-  enabled, exact origins, scoped trust and safe teardown. Prove the ordinary
-  functional baseline remains available separately. No silent fallback.
-- **Done for this session.** Deliver a topology, option comparison, proposed
-  trust lifecycle and runbook, evidence plan, rough effort by milestone and a
-  proposed way to meet H1 and H2. Distinguish repository evidence from live
-  results. Marc decides scope, dependencies, implementation and merge.
-- **Constraints.** Begin with a read-only investigation. Do not change trust
-  stores, DNS, host files, policy, key material, containers or test volumes in
-  the design pass. No public deployment, tunnel or new dependency assumed.
-  Agree the frame before editing and use a dedicated branch from current main
-  for a subsequent change. Clean Start destroys test volumes.
+Check remote main, #2005, related PRs, worktrees and local changes. If these
+documents have not reached main, read them from `docs/lab-a-browser-proof`
+with `git show`. Use a dedicated branch from current remote main for H1.
+Preserve the documentation branch, local overrides and private material.
 
-## First question · what needs HTTPS?
+- **Objective.** Prepare the smallest repeatable opt-in H1 stack for the
+  existing Admin and Demo logins, Demo Device and Auth QR URL.
+- **Quality.** Verified TLS 1.3 at the four browser origins, correct routing,
+  cookie isolation, no direct host login alternatives, explicit internal HTTP
+  inventory and reversible setup. Keep the ordinary baseline available separately.
+- **Done.** After agreeing the frame, implement the H1 slice, document setup,
+  preflight and removal, and report measured results and any missing evidence.
+  Marc decides merge. Keep H2, H3, browser pairing and B2 outside this slice.
+- **Constraints.** One fixed-port test stack. Before editing, agree scope
+  and the host plan. Identify the account, root store, exact names, port,
+  permissions and rollback. Get explicit approval before installing tools,
+  generating or trusting keys, changing name resolution or replacing stack
+  state. Clean Start destroys volumes. No tunnel or public deployment.
 
-Map each client → server hop with its actual DNS name, port, TLS terminator,
-certificate subject alternative names, trust source and verification owner.
-Include a topology diagram. Report three different scopes.
+**First response.** Report the read-only findings and propose the four-line
+frame. Ask only about outstanding host actions and scope. Reopen the CA
+choice only if new evidence prevents using it safely.
 
-1. **H1 · Browser-facing evidence for Lab A.** Trusted HTTPS for the two real login
-   origins, same-origin Admin UI → Admin API routes and Demo Login → its own
-   backend. Include Demo Device as a browser surface and the public Auth URL
-   in QR codes where exercised. Example names are `admin.ezkey.test`,
-   `login.ezkey.test`, `device.ezkey.test` and `auth.ezkey.test`. Pick a
-   repeatable name resolution strategy before using them. B2 sends the browser
-   proof through each application. The extension needs no CA management or
-   direct Auth host permission.
-2. **H2 · Verified origin connections.** Inventory Caddy → upstream, Demo Login →
-   Integration API, Demo Device → Auth API, bootstrap → APIs, test helpers
-   and the service calls carrying authentication material. Show how to trust
-   internal names, validate upstream TLS and exclude unintended direct access.
-   If any hop remains HTTP, label it explicitly. An edge-only rehearsal can
-   test browser behavior but cannot establish the protected B2 result. Apply
-   the H2 rule to each hop and mark missing verification as blocking that walk.
-3. **H3 · Independent migration.** Price the remaining functional and elective suites,
-   HA, health checks, management endpoints, OpenAPI generation, Bruno, CI,
-   remote clients and non-HTTP transports separately. Do not make a global
-   migration a prerequisite for either lab milestone. State what
-   evidence would justify changing the Clean Start default.
+## Proposed H1 topology
+
+The following names, port, resolver and image are candidates to validate
+on the workstation. The CA tool and single proxy are settled.
+
+| Browser target on TCP 8443 | Single Caddy destination in H1 |
+|---|---|
+| `https://admin.ezkey.test:8443` | Admin SPA files and `/api/*` → `admin-api:9080` |
+| `https://login.ezkey.test:8443` | Demo Login UI and API → `demo-login:8082` |
+| `https://device.ezkey.test:8443` | Demo Device → `demo-device:8083` |
+| `https://auth.ezkey.test:8443` | Public Auth identity in QR codes → `auth-api:8080` |
+
+1. Check port availability and name collisions. Propose one reversible
+   hosts entry mapping the four names to `127.0.0.1`. Prefer an isolated
+   test account. A separate browser profile does not isolate OS root trust.
+2. Use a dedicated [mkcert](https://github.com/FiloSottile/mkcert) `CAROOT`
+   outside the repository with restricted permissions. Keep it separate
+   from the leaf output directory. Verify the public root fingerprint against
+   the operator's independent record before scoped import. Issue one Caddy
+   leaf with the four exact DNS SANs. Mount only its certificate chain and
+   key read-only. Check access as the container user. No CA key in Docker.
+3. Evaluate the [Admin UI image](../../../../ezkey-admin-ui/docker/Dockerfile)
+   with a lab Caddyfile in place of the current API proxy. Preserve static
+   caching, CSP and the API exclusions below. Bind only the loopback HTTPS
+   business port. Remove inherited direct and proxy publications from the
+   effective [Compose model](https://docs.docker.com/reference/compose-file/merge/).
+   Check the rendered ports and actual reachability. Do not print secrets.
+   Explicitly restrict [Caddy TLS](https://caddyserver.com/docs/caddyfile/directives/tls)
+   to 1.3. Refuse invalid names and direct alternatives.
+4. Use a relative Admin API base and verify the cookie build flag
+   `VITE_ADMIN_AUTH_USE_HTTP_ONLY_SESSION_COOKIE=true` at build time.
+   Check Secure cookies, session HttpOnly, CSRF and the exact public origin,
+   including scheme and port. Demo Login currently compares host and accepts
+   missing Origin. Review the browser path separately from machine clients.
+   Rebuild forwarded headers from the trusted peer. Verify the 95 s timeout.
+5. Set the public QR URL consistently across the three APIs and Demo Device.
+   Review overrides without revealing values. Demo Device can translate the
+   matching public identity to its configured Docker target. Keep that
+   distinction visible in evidence. Supply disposable integration credentials
+   to Demo Login after provisioning and confirm its sign-in path is active.
+
+## H1 exit checks
+
+Record client version, endpoint, protocol, issuer fingerprint, elapsed
+operator time and result. Keep raw credentials, cookies, QR images, traces
+and rendered configuration out of evidence.
+
+- Exercise the four names with Chrome and Edge where installed and a
+  command-line client. Verify name, chain, TLS 1.3 and cookies. Prove
+  refusal of a wrong name, unknown issuer, expired leaf and TLS 1.2 with
+  a capable client. No certificate exceptions or skipped verification.
+- Walk existing Admin and Demo sign-in, QR handling, wait, cancellation
+  and identity. Confirm direct ports and excluded paths are unavailable.
+  Distinguish permissive test profiles from a rate-limited run.
+- Verify the same CA across two authorized empty-stack starts and a leaf
+  replacement. Confirm failure after scoped trust removal against a still
+  reachable test endpoint. Restore the ordinary baseline separately.
+- List internal HTTP links explicitly. Defer extension signing and B2
+  outcomes to the [extension walk](../ideas/browser-proof-lab/extension-runbook.md).
+  Mark any unexecuted check pending. Report affected configuration, scripts,
+  test clients and docs. Retarget this handoff to H2 after H1. Apply the
+  [handoff lifecycle](README.md) when the queued work is complete.
+
+## Later milestones
+
+**H2.** Cover the four Caddy upstreams plus Demo Login → Integration
+(`integration-api:7080`), Demo Device → Auth, and bootstrap → Auth and
+Crypto (`crypto-api:9090`). The [bootstrap script](../../../../docker/bootstrap-init/bootstrap-init.sh)
+prints an Admin URL but calls Auth and Crypto. Plan distinct server leaves
+for the six Docker service names. Verify TLS 1.3, service identity and trust
+from each actual client, including [Caddy upstream transport](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy).
+Include both Demo Device WebClient paths, Node HTTPS and its health check,
+bootstrap curl, any helper carrying credentials and [F8](../TB-2026-12-28-central-browser-proof.md#logging-and-bootstrap).
+A missing hop blocks H2. H1 alone cannot establish the B2 result.
+
+**H3.** Keep the general migration separate. Consider suites, HA, management,
+OpenAPI generation, CI, remote clients and non-HTTP transports only after
+measuring repeatability, support effort and benefits beyond Lab A.
 
 ## Repository starting points
 
@@ -68,15 +127,16 @@ Include a topology diagram. Report three different scopes.
   [Admin UI Caddyfile](../../../../ezkey-admin-ui/docker/Caddyfile) with
   the distinct [API proxy](../../../../docker/caddy/Caddyfile) and
   [proxy override](../../../../docker/docker-compose.with-proxy.yml).
-  The current proxy maps HTTP ports. Check how its data directory survives
-  container replacement. Preserve API path exclusions, 95 s proxy timeout,
+  The current proxy maps HTTP ports. Keep the host CA independent of Caddy
+  replacement. Preserve API path exclusions, 95 s proxy timeout,
   trusted proxy rules and header rewriting. Prove forwarded host, scheme and
   real client IP behavior on the chosen topology.
 - Map [Compose](../../../../docker/docker-compose.yml), [Clean Start](../../../../ezkey-tests/clean-start.sh),
   [fixed ports](../../../../docs/LOCAL_STACK_PORTS.md) and
   [Docker bootstrap](../../../../docker/bootstrap-init/bootstrap-init.sh).
-  Account for the single local test stack, the optional Maven login, the
-  Demo Login profile and the Admin UI launch path. Inspect the actual selected
+  Account for the single local test stack and the Admin UI launch path.
+  Demo Login is in the base Compose file. Keep the optional Maven login
+  out of the protected walk. Inspect the actual selected
   Compose configuration without printing secrets. Default test profiles can
   disable rate limits. Separate functional evidence from a rate-limited walk.
 - For [Demo Device](../../../../ezkey-demo-device/CONFIGURATION.md) distinguish
@@ -88,21 +148,6 @@ Include a topology diagram. Report three different scopes.
 - [Build CA setup](../../../../docker/build-ca.sh) installs temporary trust
   during image builds. Runtime clients need their own trust configuration.
   Keep the two purposes separate.
-
-## Compare these open-source approaches
-
-| Candidate | Why study it | Cost or decision |
-|---|---|---|
-| [Caddy local HTTPS](https://caddyserver.com/docs/automatic-https#local-https) | Already in the stack. A local issuer can automate leaf renewal. Use an explicit internal issuer for test names. | Container trust does not propagate to the host. Protect sensitive signing state outside disposable volumes. Decide whether online CA key custody in the proxy is acceptable. |
-| [mkcert](https://github.com/FiloSottile/mkcert) on the workstation with Caddy serving issued certificates | [DDEV](https://docs.ddev.com/en/stable/users/install/ddev-installation/) demonstrates one-time initialization and [browser-specific setup](https://docs.ddev.com/en/stable/users/install/configuring-browsers/). Keeps the CA signing key outside Docker. | Additional development tool, explicit trust installation, leaf renewal and mount lifecycle. Mount only each server's leaf chain and matching private key, read-only and outside the repository. |
-| [Smallstep step-ca](https://smallstep.com/docs/step-ca/) | Private issuance with ACME if several services or hosts require automated renewals. | Compare operational cost only if simpler choices fail a concrete need. |
-
-Start with Caddy and mkcert. Prefer the smallest option that keeps issuer keys
-under the operator's control and works across two clean starts. Verify the
-[Caddy TLS minimum](https://caddyserver.com/docs/caddyfile/directives/tls)
-explicitly. The default minimum permits TLS 1.2. Check the
-[upstream transport](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
-independently. Local HTTPS alone does not provide client authentication.
 
 ## Trust distribution and removal
 
@@ -119,6 +164,8 @@ Preserve the approved CA identity across destructive stack resets or stop on
 unexpected changes. Remove only the exact lab trust entries installed. Document
 how to verify removal without affecting unrelated trust anchors.
 
+The following reference covers several milestones. Only the H1 exit checks apply to this slice.
+
 | Client to exercise | What to establish |
 |---|---|
 | Windows Chrome and Edge, Firefox if available | Identify the effective user or browser trust store. Use dedicated profiles. Show no certificate interstitial, the correct origin and secure cookies. Confirm Firefox separately. |
@@ -127,25 +174,3 @@ how to verify removal without affecting unrelated trust anchors.
 | [Bruno GUI](https://docs.usebruno.com/v2/auth/add-and-manage-certs) and [CLI](https://docs.usebruno.com/v2/bru-cli/commandOptions) | Test the custom CA preference and `bru run --cacert` separately. Verify options against the installed version. Distinguish server trust from presenting a client certificate. |
 | Node, JVM, Maven, Bruno runners, Python and Docker services | Identify each runtime's actual trust store. Evaluate [NODE_EXTRA_CA_CERTS](https://nodejs.org/api/cli.html#node_extra_ca_certsfile) at process startup, a scoped JVM truststore and appropriate CA bundles in containers. Keep unrelated required trust intact. |
 | Physical phone, later | Independent trust and DNS path. Check the app's actual network trust policy on test devices. Never weaken a release build to make a local certificate pass. |
-
-## Proof required before rollout
-
-Propose a short operator walk with commands, expected results, failure messages
-and rollback. Retain a per-client evidence table, version, endpoint, negotiated
-protocol, issuer fingerprint, outcome and elapsed operator time.
-
-- Verify strict TLS 1.3, correct name and expected chain for each claimed hop.
-  Wrong names, unknown or expired issuers, an expired leaf and TLS 1.2 must
-  fail on the relevant path. No skipped verification, browser exception,
-  blanket trust or silent HTTP fallback. Protect the browser-facing hostname
-  from direct alternative login routes.
-- Verify the same trust after a second empty-stack start, after replacing a
-  leaf, and failure after deliberate trust removal in the isolated test
-  environment. Demonstrate removal without distributing the CA private key.
-- Walk Admin login, Demo login, QR routing, protected waits, cancellation and
-  identity checks. Until B2 exists, run the existing login as a transport
-  rehearsal and explicitly leave B2 evidence pending. Check cookie isolation,
-  CSRF, proxy headers, logging, timeouts, rate limits and old functional tests.
-- Report which changes would affect configuration docs, scripts, generated
-  specs, Bruno environments, test hosts and CI. Keep HTTPS adoption independent
-  from browser-proof opt-in. Follow the [handoff lifecycle](README.md) on closeout.

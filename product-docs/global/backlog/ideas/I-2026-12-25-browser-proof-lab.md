@@ -75,7 +75,13 @@ On 2026-12-30 Marc chose [H1 then H2](../TB-2026-12-28-central-browser-proof.md#
 for F4 (#2005). Require trusted browser origins before testing extension behavior
 and verified transport on the full protected path before drawing B2 conclusions.
 Wider Clean Start adoption (H3) stays independent so unrelated clients do not
-delay the lab. The trust anchor and tools still need a decision.
+delay the lab.
+
+On 2026-12-31 Marc selected [mkcert and one Caddy](../TB-2026-12-28-central-browser-proof.md#trusted-local-https)
+for F4 (#2005). Keep the dedicated lab certificate authority (CA) outside
+Docker so the operator retains the signing key across stack resets. One
+Caddy serves the Admin UI and proxies all lab web origins. The host trust
+scope and installation still require a decision for the chosen workstation.
 
 On 2026-12-30 Marc chose [one authorization rule across existing wait cadences](../TB-2026-12-28-central-browser-proof.md#wait-renewal)
 for F5 (#2005). Renew the wait within the same attempt, without another

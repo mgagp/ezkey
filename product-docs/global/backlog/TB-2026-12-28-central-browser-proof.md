@@ -24,7 +24,7 @@ This mapping carries them into the brief. G1 remains open.
 | F1 · B2, central verification, local session | [Transport](#browser-proof-transport) and [contract](#proposed-recurring-contract) | One signature per attempt. Present it on every protected wait. B1 would require another design decision. |
 | F2 · Opt-in, recovery without ordinary access | [Admin recovery](#admin-recovery-and-first-access) | Include the first Global Admin. A missing eligible profile can block access. |
 | F3 · Keep the key, suspend authorization | [Phone replacement](#phone-replacement) | [Test both lifecycles](ideas/browser-proof-lab/extension-runbook.md#phone-replacement-walk) before reconsidering independent lifetimes. |
-| F4 · H1 then H2 | [Trusted local HTTPS](#trusted-local-https) | H3 is independent. Agree the local trust mechanism before G1. |
+| F4 · H1 then H2 with mkcert and one Caddy | [Trusted local HTTPS](#trusted-local-https) | Keep the dedicated lab CA outside Docker. Confirm workstation trust scope and exact origins before installation. H3 is independent. |
 | F5 · Keep each application's cadence and one authorization rule | [Wait renewal](#wait-renewal) | [Count requests and sessions](ideas/browser-proof-lab/extension-runbook.md#wait-renewal-and-session-issuance). No new gesture, attempt or deadline on renewal. |
 | F6 · Option C, local guidance and private server reasons | [Sign-in feedback](#sign-in-feedback) | [Test what Alice does next](ideas/browser-proof-lab/extension-runbook.md#sign-in-feedback-walk) after a confirmed refusal and after a lost response. |
 | F7 · Lab only | [Promotion decision](ideas/I-2026-12-25-browser-proof-lab.md#promotion-notes) | An optional supported mode requires a separate ADR based on measured results and approved by Marc. |
@@ -595,6 +595,21 @@ This separates evidence about the signing document from evidence about the
 whole login path without requiring a migration of unrelated test clients.
 Neither milestone has been demonstrated.
 
+**Foundation selected by Marc on 2026-12-31 (#2005).** Use
+[mkcert](https://github.com/FiloSottile/mkcert) on the host with a dedicated
+lab CA and one Caddy in the opt-in stack. Caddy serves the Admin UI files
+and proxies the four public origins (Admin, Demo Login, Demo Device and
+Auth). Keep each login's API on its own UI origin. This removes a proxy hop
+and lets the same operator issue certificates for internal servers in H2
+without running a CA service. The operator owns renewal and removal.
+
+Keep the CA directory and signing key outside Git, Docker and disposable
+stack state. Never mount that directory. Mount only each server's own leaf
+certificate chain and matching key read-only. Give clients only the public
+CA certificate. Verify the root fingerprint independently before import
+and on every start. Stop on unexpected change. An empty database requires
+new browser pairings while the approved CA remains stable.
+
 Apply [§4](../design-principles.md#where-to-stop). A different site can have a valid
 certificate too. If setup learns its target from that site's QR or page, TLS
 can succeed for the wrong target. Choose the [expected service identity](https://www.rfc-editor.org/rfc/rfc9525.html#section-6.1)
@@ -610,12 +625,11 @@ in the extension, issuer and verifier before pairing.
 The [proxy override](../../../docker/docker-compose.with-proxy.yml) maps HTTP
 ports. [Compose](../../../docker/docker-compose.yml) also sends Demo Login to
 the Integration API and Demo Device to the Authentication API over HTTP by
-default. The [HTTPS handoff](handoffs/HANDOFF-clean-start-local-https.md)
-compares host-issued certificates served by Caddy with its internal issuer.
-Before G1, identify the mechanism and obtain owner approval for the trust
-anchor and any new dependency. F4 authorizes no installation. Check trust
-across two empty-stack starts. Recreate the lab pairings on each empty
-database. The extension never installs a root or bypasses TLS.
+default. Start with the [H1 handoff](handoffs/HANDOFF-clean-start-local-https.md).
+Verify the existing login over HTTPS before the extension exists. Record
+internal HTTP hops explicitly. Extension signing checks and protected B2
+evidence remain pending until their respective implementations exist.
+The extension never installs a root or bypasses TLS.
 
 ## WebAuthn comparison
 
@@ -671,9 +685,10 @@ The [review summary](../hygiene/critical-review/2026-12-28-issue2005-browser-pro
 records the scope of the independent review and the [ten decisions](#vision-lock-trace).
 G1 remains open. Before coding, agree the following with Marc.
 
-1. **Trust and installation.** Select the [H1 and H2 trust mechanism](#trusted-local-https),
-   confirm the exact origins and local import authority, and approve the trust
-   anchor and any new dependency. Define acceptable installation effort.
+1. **Trust and installation.** With [mkcert and one Caddy](#trusted-local-https)
+   selected, confirm the exact origins, local pairing authority, host trust
+   scope and acceptable installation effort. Agree on the workstation changes
+   and any additional dependencies before applying them.
 2. **Issuance contract.** Confirm the [B2 fields and routes](#proposed-recurring-contract),
    how Admin records [F9](#cancellation-and-session-issuance) and reports an
    uncertain result, and whether the [Demo revocation window](#decision-rules-and-failure-behavior)

@@ -94,13 +94,17 @@ and can run bootstrap automatically. Never use a retained deployment. The
 ordinary command alone cannot supply the protected configuration.
 
 1. **H1 · browser exercise.** Follow [F4](../../TB-2026-12-28-central-browser-proof.md#trusted-local-https)
-   and the [HTTPS handoff](../../handoffs/HANDOFF-clean-start-local-https.md).
+   and the [H1 handoff](../../handoffs/HANDOFF-clean-start-local-https.md).
+   Verify the approved mkcert root fingerprint before starting the single
+   lab Caddy. Keep the CA signing key on the host. Rehearse existing logins
+   with disposable data before the extension is available.
    Compare login origins against the independent host record before generating
    disposable keys. Use distinct trusted HTTPS hosts for Demo Login, Admin UI,
    Demo Device and the public Authentication API URL used by QR. Serve each
    application's login, wait, cancel and identity routes under its own UI origin.
    Verify the certificate chain, TLS 1.3 and cookie scope. Stop on TLS warnings.
-   Record the intended signing case and foreign-origin refusals with test data.
+   Once the extension exists, record the intended signing case and
+   foreign-origin refusals separately from the transport rehearsal.
 2. **H2 · protected run.** Require H1. The opt-in stack must verify TLS 1.3
    and peer identity from each actual client, including Caddy and both Demo
    containers, before transmitting protected material on that hop. Include
