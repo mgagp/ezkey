@@ -130,11 +130,12 @@ public class Enrollment implements Reencryptable {
   @Transient private String enrollmentProofToken;
 
   /**
-   * Encrypted EC P-256 private key for integration communication (persisted in database).
+   * Encrypted Ed25519 private key for integration communication (persisted in database).
    *
-   * <p>This field stores the encrypted EC P-256 private key (PKCS#8 format, Base64 encoded) in the
+   * <p>This field stores the encrypted Ed25519 private key (PKCS#8 format, Base64 encoded) in the
    * database. The value is automatically encrypted before persistence and decrypted when needed via
-   * the transient field.
+   * the transient field. See ADR-0006 and {@code SignatureService} (integration keys are Ed25519;
+   * device keys are EC P-256).
    */
   @Column(name = "integration_private_key", columnDefinition = "TEXT", nullable = false)
   private String encryptedIntegrationPrivateKey;
@@ -152,17 +153,17 @@ public class Enrollment implements Reencryptable {
   private Long integrationPrivateKeyEncryptionKeyId;
 
   /**
-   * Decrypted EC P-256 private key for integration communication (transient, not persisted).
+   * Decrypted Ed25519 private key for integration communication (transient, not persisted).
    *
-   * <p>This transient field holds the decrypted EC P-256 private key (PKCS#8 format, Base64
-   * encoded) in memory. It is populated automatically when {@link #getIntegrationPrivateKey()} is
-   * called. This separation prevents Hibernate dirty checking from triggering re-encryption cycles.
+   * <p>This transient field holds the decrypted Ed25519 private key (PKCS#8 format, Base64 encoded)
+   * in memory. It is populated automatically when {@link #getIntegrationPrivateKey()} is called.
+   * This separation prevents Hibernate dirty checking from triggering re-encryption cycles.
    */
   @Transient private String integrationPrivateKey;
 
   /**
-   * EC P-256 public key for integration communication (Base64 encoded, X.509 format). Used for
-   * verifying messages from the integration.
+   * Ed25519 public key for integration communication (raw 32 bytes, Base64URL without padding on
+   * the wire). Used for verifying messages from the integration.
    */
   @Column(name = "integration_public_key", columnDefinition = "TEXT", nullable = false)
   private String integrationPublicKey;
