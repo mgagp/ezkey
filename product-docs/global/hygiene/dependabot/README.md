@@ -40,14 +40,15 @@ here.
 - **A fast-lane merge starts no workflow on `main`** (GitHub ignores events caused by its own token).
   The nightly CI, the weekly CodeQL run and the daily Maven dependency submission cover `main`; two
   updates that only break together therefore show up the next morning, not at once.
-- **Living documentation anchors:** only the Version anchors table in
-  `docs/dependency-posture-admin-and-ui.md` quotes a current line, at major.minor (Admin UI majors).
-  Every other living doc points at the manifest. `scripts/check-doc-version-anchors.sh` checks that
-  table with token boundaries; it does not read lockfiles and does not check major-upgrades
-  `current`. Patch bumps never touch a doc. A minor change to the posture table goes through a
-  normal PR; light docs stays strict with no carve-out. Reason: Dependabot #2006 auto-merged
-  MapStruct 1.7.0 and left that table stale until #2039; quoting patch digits would fail the
-  fast lane on every later patch (#2041).
+- **Living documentation anchors:** the Version anchors table in
+  `docs/dependency-posture-admin-and-ui.md` is the living table the checker binds, at major.minor
+  (Admin UI majors). Each row is compared only with its own manifest value. Other living docs
+  point at the manifest. `scripts/check-doc-version-anchors.sh` checks that table with token
+  boundaries; it does not read lockfiles and does not check major-upgrades `current`. Patch bumps
+  never touch a doc. A minor change to the posture table, including an Admin UI TypeScript minor,
+  goes through a normal PR; light docs stays strict with no carve-out. Reason: Dependabot #2006
+  auto-merged MapStruct 1.7.0 and left that table stale until #2039; quoting patch digits would
+  fail the fast lane on every later patch (#2041).
 
 Why it changed: of the last 137 merged Dependabot PRs (2026-11-20 to 2026-12-25), Marc merged 89 by
 hand, mostly tooling minors, or patches held by a minor in the same group.

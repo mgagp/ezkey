@@ -11,7 +11,7 @@ This note captures the **baseline inventory**, **2026-05 hygiene pass**, and **f
 | MapStruct | `mapstruct.version` in root `pom.xml` | 1.7 |
 | Admin UI toolchain | [`ezkey-admin-ui/package.json`](../ezkey-admin-ui/package.json) | React 19, Vite 8, TypeScript ~6.0, Tailwind 4 |
 
-This table is the only living doc that quotes a current line, at major.minor (Admin UI: major, TypeScript `~major.minor`). [`scripts/check-doc-version-anchors.sh`](../scripts/check-doc-version-anchors.sh) checks those tokens against the manifests. Patch bumps do not edit this table. Other living docs point at the manifest property or file. Bumped third-party libraries under the parent [`dependencyManagement`](../pom.xml) (ZXing, Bucket4j, Tink, ShedLock, ipaddress) should move together when security or compatibility requires it. Caffeine follows the Spring Boot BOM.
+This table is the living doc the checker binds, at major.minor (Admin UI: major, TypeScript `~major.minor`). Each row is compared only with its own manifest value. [`scripts/check-doc-version-anchors.sh`](../scripts/check-doc-version-anchors.sh) checks those tokens. Patch bumps do not edit this table. Other living docs point at the manifest property or file. JDK 25, Node 24 and Android JDK 17 stay as LTS / platform policy lines. Bumped third-party libraries under the parent [`dependencyManagement`](../pom.xml) (ZXing, Bucket4j, Tink, ShedLock, ipaddress) should move together when security or compatibility requires it. Caffeine follows the Spring Boot BOM.
 
 ## Admin API / shared core — direct dependency surfaces
 

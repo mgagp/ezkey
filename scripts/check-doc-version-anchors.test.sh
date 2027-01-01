@@ -48,40 +48,134 @@ path.write_text(text.replace(old, new, 1), encoding="utf-8")
 PY
 }
 
+expect_fail() {
+  local label="$1"
+  local out="$2"
+  if bash "$CHECK" >"$out" 2>&1; then
+    fail_case "$label"
+    cat "$out" >&2
+  else
+    pass "$label"
+  fi
+}
+
 # Stale major.minor in the posture table must fail.
 replace_once "$POSTURE" \
   "| Spring Boot (Java reactor) | \`spring-boot.version\` in root [\`pom.xml\`](../pom.xml) | 4.2 |" \
   "| Spring Boot (Java reactor) | \`spring-boot.version\` in root [\`pom.xml\`](../pom.xml) | 4.1 |"
-if bash "$CHECK" >/tmp/ezkey-doc-anchors-stale.out 2>&1; then
-  fail_case "stale Spring Boot line should fail the check"
-  cat /tmp/ezkey-doc-anchors-stale.out >&2
-else
-  pass "stale Spring Boot line fails the check"
-fi
+expect_fail "stale Spring Boot line fails the check" /tmp/ezkey-doc-anchors-stale.out
 restore
 
 # Token boundary: 1.7.0.99 must not satisfy MapStruct 1.7.
 replace_once "$POSTURE" \
   "| MapStruct | \`mapstruct.version\` in root \`pom.xml\` | 1.7 |" \
   "| MapStruct | \`mapstruct.version\` in root \`pom.xml\` | 1.7.0.99 |"
-if bash "$CHECK" >/tmp/ezkey-doc-anchors-token.out 2>&1; then
-  fail_case "MapStruct 1.7.0.99 should fail token-boundary matching"
-  cat /tmp/ezkey-doc-anchors-token.out >&2
-else
-  pass "MapStruct 1.7.0.99 fails token-boundary matching"
-fi
+expect_fail "MapStruct 1.7.0.99 fails token-boundary matching" /tmp/ezkey-doc-anchors-token.out
 restore
 
 # Token boundary: 1.70 must not satisfy MapStruct 1.7.
 replace_once "$POSTURE" \
   "| MapStruct | \`mapstruct.version\` in root \`pom.xml\` | 1.7 |" \
   "| MapStruct | \`mapstruct.version\` in root \`pom.xml\` | 1.70 |"
-if bash "$CHECK" >/tmp/ezkey-doc-anchors-170.out 2>&1; then
-  fail_case "MapStruct 1.70 should fail token-boundary matching"
-  cat /tmp/ezkey-doc-anchors-170.out >&2
+expect_fail "MapStruct 1.70 fails token-boundary matching" /tmp/ezkey-doc-anchors-170.out
+restore
+
+# Swapped Spring Boot and SpringDoc anchors must fail.
+python3 - "$POSTURE" <<'PY'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+text = text.replace(
+    "| Spring Boot (Java reactor) | `spring-boot.version` in root [`pom.xml`](../pom.xml) | 4.2 |",
+    "| Spring Boot (Java reactor) | `spring-boot.version` in root [`pom.xml`](../pom.xml) | TMP_BOOT |",
+    1,
+)
+text = text.replace(
+    "| SpringDoc OpenAPI | `springdoc.version` in root `pom.xml` | 3.3 |",
+    "| SpringDoc OpenAPI | `springdoc.version` in root `pom.xml` | 4.2 |",
+    1,
+)
+text = text.replace("TMP_BOOT", "3.3", 1)
+path.write_text(text, encoding="utf-8")
+PY
+expect_fail "swapped rows fail" /tmp/ezkey-doc-anchors-swap.out
+restore
+
+# Cycling the three Maven rows must fail.
+python3 - "$POSTURE" <<'PY'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+text = text.replace(
+    "| Spring Boot (Java reactor) | `spring-boot.version` in root [`pom.xml`](../pom.xml) | 4.2 |",
+    "| Spring Boot (Java reactor) | `spring-boot.version` in root [`pom.xml`](../pom.xml) | 1.7 |",
+    1,
+)
+text = text.replace(
+    "| SpringDoc OpenAPI | `springdoc.version` in root `pom.xml` | 3.3 |",
+    "| SpringDoc OpenAPI | `springdoc.version` in root `pom.xml` | 4.2 |",
+    1,
+)
+text = text.replace(
+    "| MapStruct | `mapstruct.version` in root `pom.xml` | 1.7 |",
+    "| MapStruct | `mapstruct.version` in root `pom.xml` | 3.3 |",
+    1,
+)
+path.write_text(text, encoding="utf-8")
+PY
+expect_fail "cycled Maven rows fail" /tmp/ezkey-doc-anchors-cycle.out
+restore
+
+# Pre-release table value must fail.
+replace_once "$POSTURE" \
+  "| MapStruct | \`mapstruct.version\` in root \`pom.xml\` | 1.7 |" \
+  "| MapStruct | \`mapstruct.version\` in root \`pom.xml\` | 1.7-RC1 |"
+expect_fail "pre-release posture value 1.7-RC1 fails" /tmp/ezkey-doc-anchors-rc.out
+restore
+
+# Pre-release manifest value must fail.
+replace_once "$POM" \
+  "<mapstruct.version>1.7.0</mapstruct.version>" \
+  "<mapstruct.version>1.7.0-RC1</mapstruct.version>"
+expect_fail "pre-release mapstruct.version 1.7.0-RC1 fails" /tmp/ezkey-doc-anchors-pom-rc.out
+restore
+
+# XML comments must be ignored.
+python3 - "$POM" <<'PY'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+needle = "<mapstruct.version>1.7.0</mapstruct.version>"
+if needle not in text:
+    raise SystemExit("fixture setup failed: mapstruct.version not found")
+path.write_text(
+    text.replace(needle, "<!-- <mapstruct.version>9.9.9</mapstruct.version> -->\n\t\t" + needle, 1),
+    encoding="utf-8",
+)
+PY
+if ! bash "$CHECK" >/tmp/ezkey-doc-anchors-comment.out 2>&1; then
+  fail_case "commented mapstruct.version must be ignored"
+  cat /tmp/ezkey-doc-anchors-comment.out >&2
 else
-  pass "MapStruct 1.70 fails token-boundary matching"
+  pass "commented mapstruct.version is ignored"
 fi
+restore
+
+# Duplicate Maven properties must fail.
+python3 - "$POM" <<'PY'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+needle = "<mapstruct.version>1.7.0</mapstruct.version>"
+if needle not in text:
+    raise SystemExit("fixture setup failed: mapstruct.version not found")
+path.write_text(text.replace(needle, needle + "\n\t\t" + needle, 1), encoding="utf-8")
+PY
+expect_fail "duplicate mapstruct.version fails" /tmp/ezkey-doc-anchors-dup.out
 restore
 
 # Patch bump on a simulated dependabot/* branch must pass: docs stay unchanged.

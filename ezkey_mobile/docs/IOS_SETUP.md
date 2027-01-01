@@ -8,7 +8,7 @@ rewritten. Android remains the reference implementation.
 
 | Item | Value |
 |------|-------|
-| React Native | 0.89.1 (`ios/` regenerated from the 0.88.1 template: Swift `AppDelegate` + `SceneDelegate`; bumped since: 0.88.2 in #1804, 0.89.0 in #1835, 0.89.1 in #1917) |
+| React Native | version in [`../package.json`](../package.json) (`ios/` regenerated from the 0.88.1 template: Swift `AppDelegate` + `SceneDelegate`; bumped since: 0.88.2 in #1804, 0.89.0 in #1835, 0.89.1 in #1917) |
 | Xcode | 27.0 (27A266a), iOS Simulator SDK 27.0 |
 | Minimum iOS | **15.5** (see *Platform support floor*) |
 | Bundle identifier | Release `org.ezkey.mobile` (same as Android `applicationId`); Debug `org.ezkey.mobile.debug` (#1330, same as the Android debug package) |
@@ -16,8 +16,8 @@ rewritten. Android remains the reference implementation.
 | Marketing version | `MARKETING_VERSION` `0.3.1` (same as Android `versionName` / `package.json`; synced from the parent POM; patch train after `v0.3.0`, `RELEASING.md` § Patch release) |
 | Build number | `CURRENT_PROJECT_VERSION` `1` for the first `0.2.0` archive. Apple-only; not the Play `versionCode` |
 | Ruby | Homebrew Ruby 4.0 (macOS system Ruby 2.6 is too old) |
-| CocoaPods | 1.17.0, pinned by `Gemfile.lock`, installed into `vendor/bundle` |
-| Node / Yarn | Node ≥ 24, Yarn 4.10.3 (Corepack) |
+| CocoaPods | version pinned by `Gemfile.lock`, installed into `vendor/bundle` |
+| Node / Yarn | Node ≥ 24 ([`../../.nvmrc`](../../.nvmrc)); Yarn version from Corepack / [`../package.json`](../package.json) `packageManager` |
 | Watchman | Homebrew |
 
 ## First-time setup (macOS, Apple Silicon)
