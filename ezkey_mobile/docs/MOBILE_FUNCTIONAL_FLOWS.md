@@ -58,6 +58,7 @@ flowchart TD
 | Missing proof token | Enrollment Wizard before bind | QR or pasted payload incomplete | Bind error shown | Re-scan or paste again |
 | Pasted text is not an enrollment code, or its `authUrl` is refused | Enrollment Wizard before bind | Parse failure on the `paste` source (#1185) | *Invalid enrollment code* alert, no bind | Copy the code again from the Admin UI, or scan |
 | Missing Auth API URL | Enrollment Wizard before bind | The invitation carries no `authUrl` (required, #1300; no global fallback) | Parse or bind error shown, no bind | Get a new invitation from a server that sets `ezkey.qr.auth-base-url` |
+| Protocol generation refused (bind or verify) | Enrollment Wizard | The server does not support this build's generation (#2036) | Message: the server, or the app, must be updated | Update that side, then retry |
 | Bind request failure | Enrollment Wizard | Backend or transport failure | Bind error shown | Retry bind |
 | Unsupported `integrationKeyAlgorithm` | Enrollment Wizard after bind | App cannot trust the integration key semantics | Bind error shown; flow stops | None until contract aligns |
 | Invalid bind signature | Enrollment Wizard after bind | Server identity cannot be trusted for this response | Bind error shown; flow stops | Retry from scan if appropriate |
@@ -189,6 +190,7 @@ for issuing the session, ending sessions and forgetting browser associations.
 | --- | --- | --- | --- | --- |
 | Enrollment missing locally | Pending Authentication before poll | Screen cannot target a valid enrollment | Error or missing state shown | Return to Home and reselect |
 | Enrollment missing integration public key | Pending Authentication after API response | App cannot verify pending or respond signatures | Global error shown | Re-enroll or repair local record |
+| Protocol generation refused (code, scan or respond) | Enrollment Detail, scan, Pending Authentication | The server does not support this build's generation (#2036). Nothing was recorded | Message: the server, or the app, must be updated; Back only on Pending Authentication | Update that side, then start again |
 | Pending request failure | Pending Authentication | Backend or transport failure | Global error with retry | Tap `Try again` |
 | No pending request | Enrollment Detail pending check | `204 No Content` / no usable pending body | User stays on Enrollment Detail with lightweight feedback | Tap `Check pending` again later |
 | Invalid pending signature | Enrollment Detail pending check | Request context cannot be trusted; no attempt loaded | Stay on Detail. Plain copy: the request was not shown and will expire. No signature jargon. Do not send a refusal | Person lets the integrating-application countdown finish, or cancels there (Question 4) |

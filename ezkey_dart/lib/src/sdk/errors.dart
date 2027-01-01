@@ -167,6 +167,10 @@ enum EzkeyProblemKind {
   /// HTTP 405: the client called a path with the wrong method (client bug or wrong base URL).
   methodNotAllowed,
 
+  /// The server does not support the protocol generation of this SDK. Nothing was recorded.
+  /// [EzkeyProblem.supportedGenerations] tells which side must be updated. Do not retry.
+  unsupportedProtocolGeneration,
+
   /// Audit-chain supervision degraded (fail-closed server mode); retry later.
   auditChainDegraded,
 
@@ -214,6 +218,8 @@ const Map<String, EzkeyProblemKind> _kindsByType = <String, EzkeyProblemKind>{
       EzkeyProblemKind.resourceNotFound,
   'https://ezkey.io/problems/auth/method-not-allowed':
       EzkeyProblemKind.methodNotAllowed,
+  'https://ezkey.io/problems/auth/unsupported-protocol-generation':
+      EzkeyProblemKind.unsupportedProtocolGeneration,
   'https://ezkey.io/problems/system/audit-chain-heartbeat-degraded':
       EzkeyProblemKind.auditChainDegraded,
 };
@@ -226,6 +232,7 @@ class EzkeyProblem {
     this.status,
     this.detail,
     this.instance,
+    this.supportedGenerations = const <int>[],
   });
 
   final String? type;
@@ -236,6 +243,10 @@ class EzkeyProblem {
   /// app maps [type] to local copy only.
   final String? detail;
   final String? instance;
+
+  /// Protocol generations the server supports, sent with
+  /// [EzkeyProblemKind.unsupportedProtocolGeneration]. Empty when absent or malformed.
+  final List<int> supportedGenerations;
 
   /// Parses [body] when it looks like a problem document; returns `null` otherwise.
   static EzkeyProblem? tryParse(String body) {
@@ -257,6 +268,7 @@ class EzkeyProblem {
       return null;
     }
     final status = decoded['status'];
+    final generations = decoded['supportedGenerations'];
     return EzkeyProblem(
       type: type is String ? type.trim() : null,
       title: title is String ? title : null,
@@ -264,6 +276,10 @@ class EzkeyProblem {
       detail: decoded['detail'] is String ? decoded['detail'] as String : null,
       instance:
           decoded['instance'] is String ? decoded['instance'] as String : null,
+      supportedGenerations:
+          generations is List && generations.every((value) => value is int)
+              ? List<int>.unmodifiable(generations.cast<int>())
+              : const <int>[],
     );
   }
 }

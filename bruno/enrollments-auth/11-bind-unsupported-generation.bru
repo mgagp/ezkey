@@ -1,0 +1,40 @@
+meta {
+  name: 11 bind unsupported protocol generation
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{base_url}}/api/v1/enrollments/bind
+  body: json
+  auth: inherit
+}
+
+headers {
+  Ezkey-Protocol-Generation: 999
+}
+
+body:json {
+  {
+      "enrollmentProofToken": "{{enrollmentProofToken}}"
+  }
+}
+
+script:post-response {
+  test("Refused as an unsupported protocol generation", function () {
+      expect(res.getStatus()).to.equal(400);
+      expect(res.getBody().type).to.equal("https://ezkey.io/problems/auth/unsupported-protocol-generation");
+      expect(res.getBody().supportedGenerations).to.include(1);
+  });
+}
+
+settings {
+  encodeUrl: true
+}
+
+docs {
+  The device names a protocol generation the server does not support (#2036). The server refuses it
+  before it reads the body, so the invitation is not consumed and nothing is recorded.
+
+  See `docs/ENDPOINT.md` (Protocol generation).
+}

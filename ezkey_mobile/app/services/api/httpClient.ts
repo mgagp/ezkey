@@ -14,6 +14,12 @@
 import axios from 'axios';
 import {env} from '../../config/env';
 
+/** Request header that names the protocol generation of this app (#2036, ADR-0023). */
+export const PROTOCOL_GENERATION_HEADER = 'Ezkey-Protocol-Generation';
+
+/** Protocol generation this build speaks with the Auth API. A build speaks exactly one. */
+export const PROTOCOL_GENERATION = 1;
+
 /**
  * Preconfigured Axios instance targeting the Ezkey mobile API gateway.
  *
@@ -28,5 +34,6 @@ export const httpClient = axios.create({
   timeout: env.requestTimeoutMs,
   headers: {
     'Content-Type': 'application/json',
+    [PROTOCOL_GENERATION_HEADER]: String(PROTOCOL_GENERATION),
   },
 });

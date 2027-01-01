@@ -15,6 +15,14 @@ abstract final class AuthApiPaths {
   static const String respond = '/api/v1/auth-attempts/respond';
 }
 
+/// Request header that names the protocol generation of the device.
+///
+/// A custom [EzkeyAuthApi] must send it with [ezkeyProtocolGeneration].
+const String ezkeyProtocolGenerationHeader = 'Ezkey-Protocol-Generation';
+
+/// Protocol generation this SDK speaks with the Auth API.
+const int ezkeyProtocolGeneration = 1;
+
 /// Raw transport of the five device-facing Auth API calls.
 ///
 /// No signature checks happen here; [EzkeyAuthenticator] verifies every answer. Implement this
@@ -118,6 +126,7 @@ class AuthApiClient implements EzkeyAuthApi {
             headers: const <String, String>{
               'Content-Type': 'application/json',
               'Accept': 'application/json, application/problem+json',
+              ezkeyProtocolGenerationHeader: '$ezkeyProtocolGeneration',
             },
             body: jsonEncode(body),
           )

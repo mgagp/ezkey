@@ -29,7 +29,7 @@ See [`../grill-sessions/blitz-2026-05-08-2-D7-auth-api-versioning-grill-me.md`](
 ## Promotion notes
 
 The decision is [ADR-0023](../../architecture-decisions.md#adr-0023--one-previous-protocol-generation-stays-supported-for-mobile-clients).
-The marker (`#2036`) comes first; dual-path handlers wait for the first incompatible change.
+The marker shipped first (`#2036`); dual-path handlers wait for the first incompatible change.
 
 ## Links
 

@@ -874,7 +874,7 @@ Client guidance:
 
 ### Auth API problem types (full catalog)
 
-Nineteen stable types from `AuthApiProblemCatalog` (Auth API). Client action is behavioural
+Twenty stable types from `AuthApiProblemCatalog` (Auth API). Client action is behavioural
 guidance for authenticator UIs; always prefer local copy keyed by `type`.
 
 | `type` suffix (under `https://ezkey.io/problems/` unless noted) | HTTP | Client action | SDK (`EzkeyProblemKind`) |
@@ -896,6 +896,7 @@ guidance for authenticator UIs; always prefer local copy keyed by `type`.
 | `auth/integration-signing-unavailable` | 503 | Retryable (#844); a retry may return terminal **409** (e.g. `INVALID` already committed) | `integrationSigningUnavailable` |
 | `auth/validation-failed` | 400 | Fix request fields | `validationFailed` |
 | `auth/invalid-request-body` | 400 | Fix JSON body | `validationFailed` |
+| `auth/unsupported-protocol-generation` | 400 | Nothing was recorded; do not retry. Compare `supportedGenerations` with your own generation: all lower, the server must be updated; all higher, the app must be updated ([`ENDPOINT.md`](ENDPOINT.md#protocol-generation)) | `unsupportedProtocolGeneration` |
 | `auth/internal-error` | 500 | Generic failure; after `respond` was sent, treat as UNKNOWN (extension of Q10). `EzkeyAuthenticator` locks and throws `EzkeyRespondOutcomeUnknownException`. `EzkeyApiException.retryable` stays true for callers that handle the HTTP error themselves | `internalError` |
 | `system/audit-chain-heartbeat-degraded` | 503 | Retry later (`Retry-After`); new pending claims blocked | `auditChainDegraded` |
 
@@ -905,7 +906,7 @@ if observed, treat as a non-retryable respond failure.
 **HTTP 429** on Auth device POSTs uses an **empty body** (filter), not a catalog `type`. Clients
 **SHOULD** honour `Retry-After` and use generic rate-limit copy.
 
-All 19 catalog types map to an `EzkeyProblemKind` (`ezkey_dart` 0.3.0, #1068), including
+All 20 catalog types map to an `EzkeyProblemKind` in `ezkey_dart` (#1068, #2036), including
 `resourceNotFound` and `methodNotAllowed`.
 
 ## Local Validation With Docker

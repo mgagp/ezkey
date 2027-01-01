@@ -12,6 +12,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.EzkeyAuthAPI = void 0;
 const src_1 = require("../generated/auth/src");
 const exception_1 = require("./exception");
+/** Protocol generation this SDK speaks with the Auth API (#2036). */
+const PROTOCOL_GENERATION_HEADERS = { 'Ezkey-Protocol-Generation': '1' };
 /**
  * Wrapper for Ezkey Auth API.
  * Provides simplified access to the Auth API operations for device
@@ -20,7 +22,8 @@ const exception_1 = require("./exception");
 class EzkeyAuthAPI {
     constructor(config) {
         const configuration = new src_1.Configuration({
-            basePath: config.authApiUrl
+            basePath: config.authApiUrl,
+            headers: PROTOCOL_GENERATION_HEADERS
         });
         this.enrollmentApi = new src_1.EnrollmentsApi(configuration);
         this.authAttemptApi = new src_1.AuthenticationAttemptsApi(configuration);

@@ -181,6 +181,9 @@ Rules 2.3–2.4:
    invariant**.
 3. **MUST NOT** treat non-Ezkey Problem Details (for example edge/WAF JSON) as Auth API domain
    copy. Use a generic unreachable / request-failed string. **Basis: client invariant**.
+4. **SHOULD** send `Ezkey-Protocol-Generation` on every device call, and on
+   `unsupported-protocol-generation` say which side must be updated, with no retry (#2036). An absent
+   header means generation 1. Header and error: [`ENDPOINT.md`](ENDPOINT.md#protocol-generation).
 
 Full type table: [`MOBILE_DEVELOPER_GUIDE.md`](MOBILE_DEVELOPER_GUIDE.md) § Auth API problem types.
 

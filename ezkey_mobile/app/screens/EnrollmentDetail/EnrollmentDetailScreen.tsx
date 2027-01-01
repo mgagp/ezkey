@@ -46,6 +46,7 @@ import type {StoredEnrollment} from '../../services/storage/enrollmentStorage';
 import {RootStackParamList} from '../../navigation/types';
 import {
   isAuthAttemptBindingFailed,
+  outdatedSideFromError,
   userFacingAuthApiError,
 } from '../../services/api/authApiProblem';
 import {useEnrollmentStore} from '../../state/enrollmentStore';
@@ -205,6 +206,10 @@ export const EnrollmentDetailScreen: React.FC<Props> = ({route, navigation}) => 
 
   const extractErrorMessage = useCallback(
     (error: unknown) => {
+      const outdatedSide = outdatedSideFromError(error);
+      if (outdatedSide) {
+        return t(`protocol.${outdatedSide}`);
+      }
       const fallback =
         error instanceof Error ? t('pendingAuth.requestFailed') : t('pendingAuth.unexpectedError');
       return userFacingAuthApiError(error, fallback);

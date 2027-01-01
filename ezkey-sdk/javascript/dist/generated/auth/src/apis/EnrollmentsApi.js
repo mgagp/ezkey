@@ -63,6 +63,9 @@ class EnrollmentsApi extends runtime.BaseAPI {
         const queryParameters = {};
         const headerParameters = {};
         headerParameters['Content-Type'] = 'application/json';
+        if (requestParameters['ezkeyProtocolGeneration'] != null) {
+            headerParameters['Ezkey-Protocol-Generation'] = String(requestParameters['ezkeyProtocolGeneration']);
+        }
         if (this.configuration && this.configuration.accessToken) {
             const token = this.configuration.accessToken;
             const tokenString = await token("signatureAuth", []);
@@ -98,6 +101,9 @@ class EnrollmentsApi extends runtime.BaseAPI {
         const queryParameters = {};
         const headerParameters = {};
         headerParameters['Content-Type'] = 'application/json';
+        if (requestParameters['ezkeyProtocolGeneration'] != null) {
+            headerParameters['Ezkey-Protocol-Generation'] = String(requestParameters['ezkeyProtocolGeneration']);
+        }
         if (this.configuration && this.configuration.accessToken) {
             const token = this.configuration.accessToken;
             const tokenString = await token("signatureAuth", []);
@@ -133,6 +139,9 @@ class EnrollmentsApi extends runtime.BaseAPI {
         const queryParameters = {};
         const headerParameters = {};
         headerParameters['Content-Type'] = 'application/json';
+        if (requestParameters['ezkeyProtocolGeneration'] != null) {
+            headerParameters['Ezkey-Protocol-Generation'] = String(requestParameters['ezkeyProtocolGeneration']);
+        }
         if (this.configuration && this.configuration.accessToken) {
             const token = this.configuration.accessToken;
             const tokenString = await token("signatureAuth", []);

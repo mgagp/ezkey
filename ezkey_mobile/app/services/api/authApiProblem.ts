@@ -9,6 +9,8 @@
  * (#844).
  */
 
+import {PROTOCOL_GENERATION} from './httpClient';
+
 /** RFC 9457 problem type base for Ezkey Auth (and shared) catalog types. */
 export const EZKEY_PROBLEM_TYPE_BASE = 'https://ezkey.io/problems';
 
@@ -42,6 +44,15 @@ export const INTEGRATION_SIGNING_UNAVAILABLE_TYPE = `${EZKEY_PROBLEM_TYPE_BASE}/
 export const AUTH_ATTEMPT_BINDING_FAILED_TYPE = `${EZKEY_PROBLEM_TYPE_BASE}/auth/auth-attempt-binding-failed`;
 
 /**
+ * Matches {@code AuthApiProblemCatalog.TYPE_UNSUPPORTED_PROTOCOL_GENERATION} (#2036). The server
+ * refused the request before any state change.
+ */
+export const UNSUPPORTED_PROTOCOL_GENERATION_TYPE = `${EZKEY_PROBLEM_TYPE_BASE}/auth/unsupported-protocol-generation`;
+
+/** Which side must be updated after {@link UNSUPPORTED_PROTOCOL_GENERATION_TYPE}. */
+export type OutdatedSide = 'serverOutdated' | 'appOutdated';
+
+/**
  * Shape of RFC 9457 Problem Details from the Auth API (extension properties allowed).
  */
 export type AuthApiProblemDetail = {
@@ -52,6 +63,8 @@ export type AuthApiProblemDetail = {
   instance?: string;
   path?: string;
   timestamp?: string;
+  /** Sent with {@link UNSUPPORTED_PROTOCOL_GENERATION_TYPE}. Untrusted until checked. */
+  supportedGenerations?: unknown;
 };
 
 /**
@@ -164,6 +177,31 @@ export function isAuthAttemptStateConflict(error: unknown): boolean {
 export function isAuthAttemptBindingFailed(error: unknown): boolean {
   const problem = parseAuthApiProblemDetail(httpErrorBody(error));
   return problem?.type?.trim() === AUTH_ATTEMPT_BINDING_FAILED_TYPE;
+}
+
+/**
+ * Tells which side must be updated when the server refused this app's protocol generation (#2036).
+ * Returns undefined for any other error, and when the server list is missing, malformed or does not
+ * settle the question, so the caller keeps its generic text.
+ *
+ * @param error thrown value (typically Axios)
+ */
+export function outdatedSideFromError(error: unknown): OutdatedSide | undefined {
+  const problem = parseAuthApiProblemDetail(httpErrorBody(error));
+  if (problem?.type?.trim() !== UNSUPPORTED_PROTOCOL_GENERATION_TYPE) {
+    return undefined;
+  }
+  const supported = problem.supportedGenerations;
+  if (!Array.isArray(supported) || supported.length === 0 || !supported.every(Number.isInteger)) {
+    return undefined;
+  }
+  if (supported.every(generation => generation < PROTOCOL_GENERATION)) {
+    return 'serverOutdated';
+  }
+  if (supported.every(generation => generation > PROTOCOL_GENERATION)) {
+    return 'appOutdated';
+  }
+  return undefined;
 }
 
 function normalizeCatalog(

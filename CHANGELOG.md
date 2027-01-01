@@ -14,6 +14,13 @@ release: [`RELEASING.md`](RELEASING.md).
 
 ## [Unreleased]
 
+### Added
+
+- The Auth API reads the optional `Ezkey-Protocol-Generation` header on the device calls and refuses
+  an unsupported generation with a clear problem, before any state change (#2036). Absent means
+  generation 1, so installed apps are not affected. Ezkey Mobile, the Demo Device and the Dart and
+  TypeScript SDKs send `1`, and Ezkey Mobile says which side must be updated.
+
 ## [0.3.1] - 2026-12-22
 
 Security release. Upgrade from any earlier version. Since `0.3.0`: no database migration, no API

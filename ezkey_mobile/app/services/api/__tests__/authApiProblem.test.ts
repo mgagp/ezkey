@@ -11,10 +11,12 @@ import {
   AUTH_ATTEMPT_EXPIRED_TYPE,
   AUTH_ATTEMPT_STATE_CONFLICT_TYPE,
   INTEGRATION_SIGNING_UNAVAILABLE_TYPE,
+  UNSUPPORTED_PROTOCOL_GENERATION_TYPE,
   catalogKeyForAuthApiProblemType,
   isAuthAttemptBindingFailed,
   isAuthAttemptStateConflict,
   isEzkeyProblemType,
+  outdatedSideFromError,
   parseAuthApiProblemDetail,
   resolveAuthApiUserFacingOutcome,
   userFacingAuthApiError,
@@ -51,6 +53,39 @@ function httpErrorWithData(
 ): {response: {status: number; data: unknown}} {
   return {response: {status, data}};
 }
+
+describe('outdatedSideFromError (#2036)', () => {
+  const refusal = (supportedGenerations?: unknown) =>
+    httpErrorWithData({
+      type: UNSUPPORTED_PROTOCOL_GENERATION_TYPE,
+      title: 'Protocol generation not supported',
+      status: 400,
+      supportedGenerations,
+    });
+
+  it('says which side is behind', () => {
+    expect(outdatedSideFromError(refusal([0]))).toBe('serverOutdated');
+    expect(outdatedSideFromError(refusal([2]))).toBe('appOutdated');
+    expect(outdatedSideFromError(refusal([2, 3]))).toBe('appOutdated');
+  });
+
+  it.each([[undefined], [null], [[]], ['2'], [['2']], [[1.5]], [{}], [[1]], [[0, 2]]])(
+    'stays generic when the server list does not settle it: %j',
+    supported => {
+      expect(outdatedSideFromError(refusal(supported))).toBeUndefined();
+    },
+  );
+
+  it('ignores every other error', () => {
+    expect(outdatedSideFromError(new Error('network'))).toBeUndefined();
+    expect(
+      outdatedSideFromError(
+        httpErrorWithData({type: AUTH_ATTEMPT_EXPIRED_TYPE, supportedGenerations: [2]}, 409),
+      ),
+    ).toBeUndefined();
+    expect(outdatedSideFromError(httpErrorWithData(CLOUDFLARE_1020_BODY, 403))).toBeUndefined();
+  });
+});
 
 describe('parseAuthApiProblemDetail', () => {
   it('parses type, title, detail, and status', () => {

@@ -13,9 +13,11 @@ import * as runtime from '../runtime';
 import type { AuthAttemptPendingRequestDto, AuthAttemptPendingResponseDto, AuthAttemptRespondRequestDto, AuthAttemptRespondResponseDto } from '../models/index';
 export interface PendingRequest {
     authAttemptPendingRequestDto: AuthAttemptPendingRequestDto;
+    ezkeyProtocolGeneration?: string;
 }
 export interface RespondRequest {
     authAttemptRespondRequestDto: AuthAttemptRespondRequestDto;
+    ezkeyProtocolGeneration?: string;
 }
 /**
  *
