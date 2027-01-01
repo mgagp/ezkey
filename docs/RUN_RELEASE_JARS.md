@@ -26,6 +26,9 @@ PostgreSQL 19 database with Java 25. The migration completed and the three APIs 
 
 - Java 25 and a PostgreSQL server you administer (the project tests with PostgreSQL 19), with
   `psql` on the path.
+- A POSIX host (Linux, macOS, WSL, or a Linux container). A native Windows host is not supported
+  by this path: with `RECOVERY_PRIMARY` the Admin API refuses to write the bootstrap credentials
+  file without owner-only permissions and stops at startup (observed on `0.3.1`, #1852).
 - From the release page: the four JARs, their SBOMs (`*.cdx.json`), `SHA256SUMS` and
   `ezkey-X.Y.Z.sigstore.json`.
 - The source archive, which provides each API's `config/` directory and the database scripts
@@ -113,6 +116,8 @@ The migration ends with `Flyway operation 'migrate' completed successfully` and 
 
 At-rest encryption and the audit HMAC are mandatory. Create the two keys once, readable only by
 the account that runs the APIs, and keep them: losing the master key loses the encrypted data.
+Both files must be mode `600` (the master key is refused otherwise, for example `rwxrwxrwx` on a
+mounted Windows folder); keep them on a native Linux filesystem or volume.
 
 ```bash
 KEYS="$HOME/.ezkey/keys"

@@ -37,6 +37,8 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -618,19 +620,77 @@ class PartitionSchedulerServiceTest {
     return new PersistenceException(new SQLException(message, sqlState));
   }
 
+  @Test
+  @DisplayName(
+      "UTC clock on 31 Dec selects December through March even when Asia/Tokyo is already January")
+  void horizon_atUtcYearRollover_usesUtcMonthNotFarEastLocalMonth() {
+    Clock yearRollover = Clock.fixed(Instant.parse("2026-12-31T17:00:00Z"), ZoneOffset.UTC);
+    // Asia/Tokyo and Pacific/Kiritimati are already 2027-01-01 at this instant; production still
+    // selects the UTC month from the injected UTC clock (#1359 month-boundary).
+    assertEquals(1, yearRollover.instant().atZone(ZoneId.of("Asia/Tokyo")).getMonthValue());
+    assertEquals(1, yearRollover.instant().atZone(ZoneId.of("Pacific/Kiritimati")).getMonthValue());
+    assertEquals(12, LocalDate.now(yearRollover).getMonthValue());
+
+    service = newService(yearRollover, PartitionSchedulerService.DEFAULT_MONTHS_AHEAD, true);
+    stubFunctionResult(Boolean.TRUE);
+
+    service.createNextMonthPartitions();
+
+    ArgumentCaptor<String> partitionCaptor = ArgumentCaptor.forClass(String.class);
+    verify(nativeQuery, times(8)).setParameter(eq("partitionName"), partitionCaptor.capture());
+    assertTrue(partitionCaptor.getAllValues().contains("ezkey_auth_attempt_2026_12"));
+    assertTrue(partitionCaptor.getAllValues().contains("ezkey_auth_attempt_2027_03"));
+    assertFalse(partitionCaptor.getAllValues().contains("ezkey_auth_attempt_2027_04"));
+    verify(jobLastRunService)
+        .recordSuccess(ScheduledJobKey.PARTITION_CREATION, "UTC 2026-12..2027-03 monthsAhead=3");
+  }
+
+  @Test
+  @DisplayName(
+      "UTC clock on 1 Jan selects January through April even when Pacific/Pago_Pago is still"
+          + " December")
+  void horizon_atUtcNewYear_usesUtcMonthNotFarWestLocalMonth() {
+    Clock newYear = Clock.fixed(Instant.parse("2027-01-01T10:00:00Z"), ZoneOffset.UTC);
+    assertEquals(12, newYear.instant().atZone(ZoneId.of("Pacific/Pago_Pago")).getMonthValue());
+    assertEquals(1, LocalDate.now(newYear).getMonthValue());
+
+    service = newService(newYear, PartitionSchedulerService.DEFAULT_MONTHS_AHEAD, true);
+    stubFunctionResult(Boolean.TRUE);
+
+    service.createNextMonthPartitions();
+
+    ArgumentCaptor<String> partitionCaptor = ArgumentCaptor.forClass(String.class);
+    verify(nativeQuery, times(8)).setParameter(eq("partitionName"), partitionCaptor.capture());
+    assertTrue(partitionCaptor.getAllValues().contains("ezkey_auth_attempt_2027_01"));
+    assertTrue(partitionCaptor.getAllValues().contains("ezkey_auth_attempt_2027_04"));
+    assertFalse(partitionCaptor.getAllValues().contains("ezkey_auth_attempt_2026_12"));
+    verify(jobLastRunService)
+        .recordSuccess(ScheduledJobKey.PARTITION_CREATION, "UTC 2027-01..2027-04 monthsAhead=3");
+  }
+
   private PartitionSchedulerService newService(int monthsAhead, boolean startupEnabled) {
-    return newService(monthsAhead, startupEnabled, millis -> {});
+    return newService(CLOCK, monthsAhead, startupEnabled, millis -> {});
   }
 
   private PartitionSchedulerService newService(
       int monthsAhead, boolean startupEnabled, Sleeper sleeper) {
+    return newService(CLOCK, monthsAhead, startupEnabled, sleeper);
+  }
+
+  private PartitionSchedulerService newService(
+      Clock clock, int monthsAhead, boolean startupEnabled) {
+    return newService(clock, monthsAhead, startupEnabled, millis -> {});
+  }
+
+  private PartitionSchedulerService newService(
+      Clock clock, int monthsAhead, boolean startupEnabled, Sleeper sleeper) {
     return new PartitionSchedulerService(
         entityManager,
         jobLastRunService,
         alertService,
         transactionManager,
         lockProvider,
-        CLOCK,
+        clock,
         sleeper,
         monthsAhead,
         startupEnabled);

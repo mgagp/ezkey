@@ -12,7 +12,10 @@ TEMPLATE — monthly digest (distilled activity recap; commits are the central s
 
 How to use this template:
 - Copy it to sites/ezkey-org-editorial/fr/draft-monthly-digest-YYYY-MM.md
-- Author the body in English first (canonical), then produce the French mirror at publish time.
+- Author the body in English first (canonical), then add a French reading copy at the end. The
+  French page is built from that copy once the remarks are in.
+- The first draft stops for the maintainer's reading. Their remarks are folded in before any HTML
+  or preview (SKILL.md, "Recollection pass").
 - This is a distilled SUMMARY, never a commit log, a pull-request log, or an issue catalog.
 - Commits on the working branch are what landed. Significant unfinished work and issue themes
   go only in the optional "Still in motion" block (2-4 sentences), and only when an outside
@@ -121,3 +124,8 @@ ezkey-org:exclude-end -->
 ## Index excerpt FR (draft only)
 
 <FR mirror for fr/monthly-digest.html.>
+
+## French reading copy (draft only)
+
+<Faithful French mirror of the whole body, title included, in plain accented text. The HTML page
+uses named entities.>
