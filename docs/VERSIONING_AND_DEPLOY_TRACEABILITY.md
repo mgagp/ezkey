@@ -17,7 +17,7 @@ and how operators record what is live on a deploy surface. Sibling ops context:
 | **Scope** | **One** product version for the **whole monorepo** (backends, Admin UI, demo, CLI, PAM, mobile) |
 | **Start** | `0.2.0` |
 | **0.x meaning** | No stability promise (lab / public-alpha posture) |
-| **Protocol in 0.x** | The Auth API ↔ mobile protocol has no compatibility promise either: the backends and the mobile app release together under one version. No protocol freeze before `v0.2.0`; revisit at the first adopter or the first SDK published on a public registry (Marc, 2026-12-01, #1582) |
+| **Protocol in 0.x** | The Auth API ↔ mobile protocol keeps one previous generation working while the next app reaches people. The 0.3.x contract is generation 1. Decision: [ADR-0023](../product-docs/global/architecture-decisions.md#adr-0023--one-previous-protocol-generation-stays-supported-for-mobile-clients); method: [`MOBILE_PROTOCOL_TRANSITIONS.md`](MOBILE_PROTOCOL_TRANSITIONS.md) (#1966, replaces the #1582 posture) |
 
 **Trace:** First product version is `0.2.0`, not `0.1.0` — Play already shipped
 `versionName` `0.1.2-alpha`, and the mobile version must not go backwards —

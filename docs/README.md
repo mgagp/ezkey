@@ -26,6 +26,7 @@ Installing a **host JDK** to build Java modules from a fresh clone is a differen
 - [CRYPTO.md](CRYPTO.md): shared cryptographic model, payload rules, and wording guardrails.
 - [ENROLLMENT_SIGNATURE_PAYLOAD.md](ENROLLMENT_SIGNATURE_PAYLOAD.md): canonical enrollment bind/verify signature payload construction (what is signed, with what key, in what order).
 - [AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md](AUTH_ATTEMPT_SIGNATURE_PAYLOAD.md): canonical auth-attempt pending/respond signature payload construction.
+- [MOBILE_PROTOCOL_TRANSITIONS.md](MOBILE_PROTOCOL_TRANSITIONS.md): how an incompatible Auth API ↔ mobile change ships while installed apps keep working.
 - [LIFECYCLE_GOVERNANCE.md](LIFECYCLE_GOVERNANCE.md): entity hierarchy, eligibility chain, and reversible/irreversible action rules across all Ezkey domain entities.
 - [ALERTS.md](ALERTS.md): operator-facing `ezkey_alert` subsystem (raise/touch/resolve, types, Admin API).
 - [DEVELOPMENT.md](DEVELOPMENT.md): first clone on a new workstation, host JDK 25 / Maven baseline, tests, and development workflow.

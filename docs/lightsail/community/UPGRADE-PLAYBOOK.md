@@ -164,7 +164,10 @@ git diff --stat "$PREV" "$SHA" -- '*db/migration*' experimental-hybrid scripts/d
 
 From it, name: migrations (and whether a dump is the only rollback), services to recreate,
 compose / Caddyfile / grants files to sync, `.env` keys, Shield schemas to upload, Pages publish,
-and what the published mobile apps cannot do against the new server until a store update.
+and what the published mobile apps cannot do against the new server until a store update. If the
+delta adds or retires a protocol generation, follow
+[`MOBILE_PROTOCOL_TRANSITIONS.md`](../../MOBILE_PROTOCOL_TRANSITIONS.md) and check an installed app of
+the previous generation after the deploy.
 
 **Guard 3 client, before the window:** name the app or build, check its version on the device, and,
 if a build or install is needed, check `adb devices` and have the APK ready before the outage.
@@ -523,6 +526,11 @@ campaign note — different surface.)
 ---
 
 ## 5. Rollback (separate go unless Marc's window go already named it)
+
+If a mobile app of a new protocol generation is already published, the target must speak every
+generation still supported, and none withdrawn for security. Read
+[*Rollback once N+1 is published*](../../MOBILE_PROTOCOL_TRANSITIONS.md#rollback-once-n1-is-published)
+first.
 
 Image retag alone is enough **only** when Flyway did not drop or reshape mapped columns **and**
 did not add a new `CHECK` (or similar) on an existing column that older application code can

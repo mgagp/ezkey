@@ -18,7 +18,9 @@ tag makes the `X.Y.Z` images available to everyone, while the release is still a
    notes with `./scripts/release/release-notes.sh X.Y.Z`. Refresh the license list shipped in the
    JARs, because dependency PRs may leave versions behind:
    `mvn -B -Pno-checkstyle -DskipTests install && mvn -B -Plicenses -DskipTests generate-resources`,
-   then commit `THIRD-PARTY.txt` if it changed (the release workflow refuses a stale one). Merge on the maintainer's go.
+   then commit `THIRD-PARTY.txt` if it changed (the release workflow refuses a stale one). If the
+   release adds or retires a mobile protocol generation, the changelog says so and
+   [`MOBILE_PROTOCOL_TRANSITIONS.md`](docs/MOBILE_PROTOCOL_TRANSITIONS.md) is up to date. Merge on the maintainer's go.
 2. **Wait for `ci-gate`** to succeed on that merge commit on `main`. It must print `success`:
 
    ```bash

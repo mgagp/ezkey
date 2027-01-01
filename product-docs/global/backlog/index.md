@@ -66,7 +66,7 @@ remains orthogonal to the closed September operability program. Wave B closeout:
 | `I-2026-0022` | Admin API scheduled jobs catalog (living document) | `incubating` | `P2` (#1583) | `admin-api`, `docs` | `2026-11-30` |
 | `I-2026-0023` | Email channel R1: optional operator-triggered delivery | `archived` | `P2` | `admin-api`, `admin-ui`, `infra`, `docs` | `2026-11-30` |
 | `I-2026-0024` | SMS channel R1: HTTP adapter SPI + optional operator send | `parked` | `P3` | `admin-api`, `admin-ui`, `infra`, `docs` | `2026-11-25` |
-| `I-2026-0025` | Auth API protocol capability versioning | `incubating` | `P2` (#1582) | `auth-api`, `mobile`, `admin-api`, `docs` | `2026-11-30` |
+| `I-2026-0025` | Auth API protocol capability versioning | `incubating` | `P2` (#1966, #2036) | `auth-api`, `mobile`, `admin-api`, `docs` | `2026-12-31` |
 | `I-2026-0027` | iOS app implementation — fresh native rebuild | `ready` | `P1` (#152) | `mobile` | `2026-11-30` |
 | `I-2026-05-23-exp1-anonymous-evaluator-onboarding` | EXP1 anonymous evaluator onboarding (retired 2026-11-18, #1365) | `archived` | `P2` | `admin-api`, `admin-ui`, `ezkey-org`, `infra (community)`, `docs` | `2026-05-23` |
 | `I-2026-05-31-mobile-android-stack-followups` | Mobile Android stack follow-ups (post-#177) | `active` | `P2` (#1157) | `mobile`, `android`, `ezkey-tests` | `2026-11-30` |

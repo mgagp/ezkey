@@ -11,8 +11,10 @@
 - **Signals:** Grilling D7 Blitz 2 (2026-05-19). App-store lag vs self-hosted backend upgrade
   pace.
 - **Potential impact:** `auth-api`, `mobile`, `admin-api` (read-only generation info), docs.
-- **Next step:** contract sketch in product-docs when `I-2026-0001` / local-auth direction
-  stabilizes.
+- **Next step:** [ADR-0023](../architecture-decisions.md#adr-0023--one-previous-protocol-generation-stays-supported-for-mobile-clients)
+  settles the window, the sunset and the marker (#1966). It no longer waits for local-auth. The
+  marker is #2036; the working method is
+  [`MOBILE_PROTOCOL_TRANSITIONS.md`](../../../docs/MOBILE_PROTOCOL_TRANSITIONS.md).
 - **Captured by:** Marc
 
 ## Related artifacts

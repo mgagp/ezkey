@@ -38,7 +38,7 @@ The device algorithm is named on the wire, like the integration one. `POST /api/
 
 - **Fail closed:** a missing or unknown value is refused with 400 before the proof is checked and before any state change. There is no server-side default or guess.
 - **Stored, then dispatched:** the value is persisted on the enrollment (`ezkey_enrollment.device_key_algorithm`, Flyway V45; rows verified before it get `ec-p256`). Pending and respond verify the device signature with the routine the stored value selects (`SignatureService#validateDeviceSignature`). An enrollment without a stored value refuses the signature.
-- **Adding an algorithm** (for example a hybrid, once the platform keystores allow it): a new token and enum constant, a branch in the dispatch, a new CHECK value in a migration, and a doc row here. Mobile builds that do not send the new token keep working. Negotiation across versions stays out of scope until I-2026-0025.
+- **Adding an algorithm** (for example a hybrid, once the platform keystores allow it): a new token and enum constant, a branch in the dispatch, a new CHECK value in a migration, and a doc row here. Mobile builds that do not send the new token keep working. An incompatible change follows [`MOBILE_PROTOCOL_TRANSITIONS.md`](MOBILE_PROTOCOL_TRANSITIONS.md).
 
 ## Integration: Ed25519 (minimal wire)
 

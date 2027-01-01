@@ -26,7 +26,7 @@ configuration keys, no deprecated method kept "for compatibility", no "Removed:"
 examples. A step a live host needs (delete an env var, fix a row) goes in the deploy issue and the
 ledger, not in code. Two exceptions, because they are data or devices we do not control: what must
 stay readable (ciphertext under older keys, audit rows) and the mobile app already installed on
-testers' phones. Revisit this rule when a first adopter runs in production. (Marc, 2026-11-20;
+testers' phones (one previous protocol generation, [ADR-0023](architecture-decisions.md#adr-0023--one-previous-protocol-generation-stays-supported-for-mobile-clients)). Revisit this rule when a first adopter runs in production. (Marc, 2026-11-20;
 cleanup after #1365.)
 
 ### 3. Backend-first integrity
