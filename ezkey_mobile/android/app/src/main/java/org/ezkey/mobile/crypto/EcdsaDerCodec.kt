@@ -17,6 +17,10 @@ import java.util.Arrays
  * JDK-only ECDSA signature DER helpers (secp256r1).
  *
  * Used so Android Keystore ECDSA signatures can be normalized to low-S before leaving the device.
+ *
+ * Mirror of ezkey-core org.ezkey.signature.EcdsaDerCodec and of the Demo Device copy
+ * (ezkey-demo-device, service/EcdsaDerCodec.java): a fix to the decoder must reach all three
+ * (#1955, #1967).
  */
 internal object EcdsaDerCodec {
 
