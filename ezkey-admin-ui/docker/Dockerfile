@@ -32,6 +32,10 @@ ARG BUILD_MODE=test
 # Short git SHA for Public alpha chrome (pass from host: git rev-parse --short=7 HEAD).
 ARG VITE_GIT_SHA=unknown
 ENV VITE_GIT_SHA=$VITE_GIT_SHA
+# "true" pairs with an Admin API that keeps the session in an HttpOnly cookie, over HTTPS only
+# (docs/admin-ui-security.md). Empty (default) = Bearer session.
+ARG VITE_ADMIN_AUTH_USE_HTTP_ONLY_SESSION_COOKIE=
+ENV VITE_ADMIN_AUTH_USE_HTTP_ONLY_SESSION_COOKIE=$VITE_ADMIN_AUTH_USE_HTTP_ONLY_SESSION_COOKIE
 # Generate API client (Orval) then build. Must run before build — app imports from src/generated/admin-api.
 RUN npm run generate:api && \
     if [ "$BUILD_MODE" = "production" ]; then npm run build; else npm run build:test; fi

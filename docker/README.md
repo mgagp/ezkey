@@ -46,6 +46,7 @@ Once started, you can access:
 - **Demo Device**: http://localhost:8083
 
 Ports and Caddy mappings: [`docs/LOCAL_STACK_PORTS.md`](../docs/LOCAL_STACK_PORTS.md).
+Opt-in HTTPS on this machine: [`docs/LAB_HTTPS.md`](../docs/LAB_HTTPS.md).
 
 **API Documentation (Swagger UI):**
 - Admin API: http://localhost:9080/swagger-ui/index.html

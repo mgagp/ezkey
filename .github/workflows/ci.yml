@@ -223,6 +223,9 @@ jobs:
               - 'experimental-hybrid/lightsail/Caddyfile.ezkey-online'
               - 'docker/caddy/Caddyfile'
               - 'docker/docker-compose.with-proxy.yml'
+              - 'docker/caddy/Caddyfile.lab-https'
+              - 'docker/lab-https.sh'
+              - 'docker/lab-https.test.sh'
               - 'ezkey-admin-ui/docker/Caddyfile'
               - 'scripts/ops/check-caddyfiles.sh'
             dart-sdk:
@@ -1232,6 +1235,9 @@ jobs:
 
       - name: Caddyfiles (caddy fmt + caddy validate, production image)
         run: ./scripts/ops/check-caddyfiles.sh
+
+      - name: Lab HTTPS preflight stops on a bad CA, leaf or key (#2005)
+        run: ./docker/lab-https.test.sh
 
   # Experimental Dart SDK: offline gate only (format, analyze, unit tests) in the
   # pinned official Dart image. The live-stack suite (ezkey_dart/scripts/e2e.sh) stays local.

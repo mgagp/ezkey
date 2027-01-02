@@ -29,6 +29,7 @@ fi
 FILES=(
   experimental-hybrid/lightsail/Caddyfile.ezkey-online
   docker/caddy/Caddyfile
+  docker/caddy/Caddyfile.lab-https
   ezkey-admin-ui/docker/Caddyfile
 )
 
@@ -47,6 +48,9 @@ if ! openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
   cat "${WORK}/openssl.err" >&2
   exit 1
 fi
+# The lab Caddyfile names its pair leaf.pem / leaf-key.pem (docs/LAB_HTTPS.md).
+cp "${WORK}/certs/origin.pem" "${WORK}/certs/leaf.pem"
+cp "${WORK}/certs/origin-key.pem" "${WORK}/certs/leaf-key.pem"
 chmod 0644 "${WORK}/certs/"*.pem
 
 echo "Pulling ${CADDY_IMAGE}..."
@@ -91,9 +95,9 @@ for rel in "${FILES[@]}"; do
   fi
 done
 
-# Request budget (#784, docs/REQUEST_BUDGET.md): each of the three API proxies must carry the
+# Request budget (#784, docs/REQUEST_BUDGET.md): each API proxy (one shared snippet in the lab file) must carry the
 # 95 s response header timeout, above ezkey.http.request-budget-seconds and below Cloudflare's 100 s.
-for entry in experimental-hybrid/lightsail/Caddyfile.ezkey-online:3 docker/caddy/Caddyfile:3 ezkey-admin-ui/docker/Caddyfile:1; do
+for entry in experimental-hybrid/lightsail/Caddyfile.ezkey-online:3 docker/caddy/Caddyfile:3 docker/caddy/Caddyfile.lab-https:1 ezkey-admin-ui/docker/Caddyfile:1; do
   rel="${entry%%:*}"
   want="${entry##*:}"
   n="$(grep -c 'response_header_timeout 95s' "${REPO_ROOT}/${rel}" || true)"

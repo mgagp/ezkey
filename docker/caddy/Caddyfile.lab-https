@@ -1,0 +1,117 @@
+# Lab HTTPS front door (#2005, milestone H1): one Caddy serves the Admin UI files and proxies the
+# four browser origins of docker/docker-compose.lab-https.yml. Opt-in, this machine only.
+# Setup, checks and removal: docs/LAB_HTTPS.md.
+#
+# TLS 1.3 only, one operator-issued leaf, no ACME and no Caddy-managed CA. The upstream hops stay
+# plain HTTP on the Docker network in H1.
+# No HSTS: browsers would keep it after the lab is removed.
+{
+	admin off
+	auto_https off
+	servers {
+		protocols h1 h2
+		# Refuse a Host that differs from the TLS server name.
+		strict_sni_host on
+	}
+}
+
+(lab_tls) {
+	tls /etc/caddy/certs/leaf.pem /etc/caddy/certs/leaf-key.pem {
+		protocols tls1.3 tls1.3
+	}
+}
+
+# Same exclusions as docker/caddy/Caddyfile: inventory and diagnostics never on the proxy surface.
+(private_paths_deny) {
+	@springdoc path /api-docs* /swagger-ui* /webjars/swagger-ui*
+	handle @springdoc {
+		respond 404
+	}
+	@blockedObs path_regexp (?i)^/+(monitoring|actuator)([/;].*)?$
+	handle @blockedObs {
+		respond 404
+	}
+}
+
+(api_headers) {
+	# defer: replace the upstream values instead of adding a second copy.
+	header {
+		defer
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+}
+
+# Caddy sets X-Forwarded-Host and X-Forwarded-Proto itself; the client address is rebuilt from the
+# peer, so a header sent by the browser never reaches an application.
+(lab_proxy) {
+	reverse_proxy {args[0]} {
+		# Request budget (#784): above ezkey.http.request-budget-seconds (docs/REQUEST_BUDGET.md).
+		transport http {
+			response_header_timeout 95s
+		}
+		header_up -CF-Connecting-IP
+		header_up -X-Real-IP
+		header_up -Forwarded
+		header_up X-Forwarded-For {remote_host}
+	}
+}
+
+# Admin UI files and Admin API on one origin. Keep the static part aligned with
+# ezkey-admin-ui/docker/Caddyfile.
+https://admin.ezkey.test:8443 {
+	import lab_tls
+	import private_paths_deny
+	encode gzip
+	root * /usr/share/caddy
+
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle /api/* {
+		import api_headers
+		import lab_proxy admin-api:9080
+	}
+
+	handle {
+		try_files {path} /index.html
+		@spaShell path /index.html
+		header {
+			X-Content-Type-Options "nosniff"
+			X-Frame-Options "DENY"
+			Referrer-Policy "strict-origin-when-cross-origin"
+			Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=(), usb=()"
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		}
+		header @spaShell Cache-Control "no-store, must-revalidate"
+		file_server
+	}
+}
+
+https://auth.ezkey.test:8443 {
+	import lab_tls
+	import private_paths_deny
+	import api_headers
+	handle {
+		import lab_proxy auth-api:8080
+	}
+}
+
+https://login.ezkey.test:8443 {
+	import lab_tls
+	import private_paths_deny
+	handle {
+		import lab_proxy demo-login:8082
+	}
+}
+
+https://device.ezkey.test:8443 {
+	import lab_tls
+	import private_paths_deny
+	handle {
+		import lab_proxy demo-device:8083
+	}
+}

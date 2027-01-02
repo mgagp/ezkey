@@ -2,11 +2,12 @@
 
 # Ezkey Docker Start Script
 # This script builds Docker images and starts the EZ Key stack
-# Usage: start.sh [--parallel] [--no-cache] [--debug-cache] [--with-proxy]
+# Usage: start.sh [--parallel] [--no-cache] [--debug-cache] [--with-proxy | --lab-https]
 #   --parallel: Build images in parallel (default: sequential for easier log examination)
 #   --no-cache: Force rebuild without using cache (default: uses BuildKit cache for optimization)
 #   --debug-cache: Build only the first service (migration) and stop - for cache validation
 #   --with-proxy: Add Caddy reverse proxy; APIs use EZKEY_TRUSTED_PROXIES_CIDRS for client IP (ports 19080, 18080, 17080)
+#   --lab-https: Opt-in lab stack on https://*.ezkey.test:8443, no direct business port (docs/LAB_HTTPS.md)
 
 set -e
 
@@ -15,6 +16,7 @@ BUILD_PARALLEL=""
 BUILD_NO_CACHE=""
 DEBUG_CACHE=""
 WITH_PROXY=""
+LAB_HTTPS=""
 
 # Parse flags (all parameters are optional)
 for arg in "$@"; do
@@ -31,8 +33,28 @@ for arg in "$@"; do
         --with-proxy)
             WITH_PROXY="1"
             ;;
+        --lab-https)
+            LAB_HTTPS="1"
+            ;;
     esac
 done
+
+if [ -n "$LAB_HTTPS" ]; then
+    if [ -n "$WITH_PROXY" ]; then
+        echo "❌ Error: --lab-https cannot be combined with --with-proxy"
+        exit 1
+    fi
+    "${SCRIPT_DIR}/lab-https.sh" preflight || exit 1
+    EZKEY_LAB_HTTPS_DIR="${EZKEY_LAB_HTTPS_DIR:-${HOME}/.ezkey-lab-https}"
+    # Docker on Windows needs a drive path, not the Git Bash form.
+    # On Linux, Caddy runs as the operator: mkcert writes the leaf key with mode 0600.
+    if command -v cygpath > /dev/null 2>&1; then
+        EZKEY_LAB_HTTPS_DIR="$(cygpath -m "${EZKEY_LAB_HTTPS_DIR}")"
+    else
+        export EZKEY_LAB_HTTPS_USER="$(id -u):$(id -g)"
+    fi
+    export EZKEY_LAB_HTTPS_DIR
+fi
 
 function contains_profile() {
     local profiles="$1"
@@ -116,6 +138,14 @@ if [[ "${EZKEY_ENABLE_JAVA_MELODY:-}" == "1" || "${EZKEY_ENABLE_JAVA_MELODY:-}" 
     else
         echo "⚠️  Warning: EZKEY_ENABLE_JAVA_MELODY is set but override file not found: ${JAVAMELODY_OVERRIDE_FILE}"
     fi
+fi
+
+# Opt-in lab HTTPS. Last on purpose: it replaces the published ports of every file above.
+if [ -n "$LAB_HTTPS" ]; then
+    COMPOSE_ARGS="${COMPOSE_ARGS} -f ${SCRIPT_DIR}/docker-compose.lab-https.yml"
+    echo "🔧 Lab HTTPS mode: single Caddy on https://*.ezkey.test:8443"
+    # Left over from an ordinary stack, they would keep publishing plain HTTP ports.
+    docker rm -f ezkey-caddy ezkey-javamelody-collector >/dev/null 2>&1 || true
 fi
 
 echo "=========================================="
@@ -330,6 +360,22 @@ echo "=========================================="
 echo "  ✅ EZ Key Stack is Ready!"
 echo "=========================================="
 echo ""
+if [ -n "$LAB_HTTPS" ]; then
+    echo "📋 Lab HTTPS URLs (this machine only, see docs/LAB_HTTPS.md):"
+    echo "  - Admin UI:     https://admin.ezkey.test:8443"
+    echo "  - Demo Login:   https://login.ezkey.test:8443"
+    echo "  - Demo Device:  https://device.ezkey.test:8443"
+    echo "  - Auth API:     https://auth.ezkey.test:8443"
+    echo "  - Stop:         docker compose -p ezkey stop"
+    echo ""
+    elapsed=0
+    until (exec 3<>/dev/tcp/127.0.0.1/8443) 2>/dev/null || [ $elapsed -ge 30 ]; do
+        sleep 1
+        elapsed=$((elapsed + 1))
+    done
+    "${SCRIPT_DIR}/lab-https.sh" verify || exit 1
+    exit 0
+fi
 echo "📋 Service URLs:"
 if [ -n "$WITH_PROXY" ]; then
     echo "  - Admin API (via Caddy): http://localhost:19080"
