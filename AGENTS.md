@@ -164,11 +164,14 @@ sections the work needs.
 
 ## Skills (hygiene lanes and recurring procedures)
 
-Project skills live in [`.claude/skills/`](.claude/skills/) (read by Claude Code and Cursor). The
-operator starts a lane by saying its keyword or `/keyword`; read the skill before acting. Lane
-skills are punctual curated passes: **not** CI gates, **not** zero-warning campaigns, and no
-`I-*` / `TB-*` / GitHub issue per finding. Before any code change they walk findings **one at a
-time** with the operator (HITL). Hygiene index and cadence:
+Project skills live in [`.claude/skills/`](.claude/skills/) (loaded by Claude Code and Cursor). The
+operator starts a lane by saying its keyword or `/keyword`; read the skill before acting.
+**Codex and other agents:** open `.claude/skills/<keyword>/SKILL.md` yourself, and read
+[`java.md`](.claude/rules/java.md) before Java and [`ui.md`](.claude/rules/ui.md) before a screen.
+Never use a copy under `.agents/` or `.codex/`: it may be stale. Lane skills are punctual curated
+passes: **not** CI gates, **not** zero-warning campaigns, and no `I-*` / `TB-*` / GitHub issue per
+finding. Before any code change they walk findings **one at a time** with the operator (HITL).
+Hygiene index and cadence:
 [`product-docs/global/hygiene/README.md`](product-docs/global/hygiene/README.md).
 
 | Keyword | Use for |

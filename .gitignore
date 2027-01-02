@@ -166,6 +166,10 @@ experimental-hybrid/lightsail/.local/
 
 # Claude Code per-user settings
 .claude/settings.local.json
+
+# Local copies that Codex imports from .claude/ (canon: .claude/; see docs/DEVELOPMENT.md § Codex on a workstation)
+/.agents/
+/.codex/
 # SMTP connector real-provider secrets (#1206 step 6)
 docker/connector-smtp.local.env
 # SMTP connector secrets on the community host (#1206 step 7)

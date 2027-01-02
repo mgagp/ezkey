@@ -18,7 +18,8 @@ and hooks, module `AGENTS.md` files.
 3. **Per-line test:** would a cold agent make a real mistake without this line, and would it not
    find it by reading the repo? If not, cut it or move it.
 4. One home per concept. Module-scoped guidance lives in the module `AGENTS.md`; recurring
-   procedures and hygiene lanes are skills in `.claude/skills/` (read by Claude Code and Cursor).
+   procedures and hygiene lanes are skills in `.claude/skills/` (loaded by Claude Code and Cursor;
+   Codex is sent there by `AGENTS.md`, never by tracked copies, which would drift).
 5. A zero-exception rule that is mechanically checkable and repeatedly missed becomes a hook or a
    permission, not a louder sentence.
 6. Walk changes one section at a time with the operator (HITL); each PR leaves main coherent.
