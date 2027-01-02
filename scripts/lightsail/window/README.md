@@ -26,7 +26,7 @@ they do not SSH to the host.
 | `g3-smoke-evidence.sh` | host | Audit count evidence for Guard 3 (human MFA remains) |
 | `h3-logs.sh` / `h4-logs.sh` | host | Log hygiene counts (#737, secret-like lines) |
 | `sm-public.sh` | local | Public HTTP codes 401/403/401/200 + Admin UI 200/200 |
-| `s0-shield-check.sh` | local | Regenerate community OpenAPI packages; no Cloudflare call |
+| `s0-shield-check.sh` | local | Package each community schema into a temporary file and compare it with the uploaded SHA-256, one verdict per API ([playbook § 4.1](../../../docs/lightsail/community/UPGRADE-PLAYBOOK.md)); no Cloudflare call. Test: `bash scripts/lightsail/window/s0-shield-check.test.sh` |
 | `rollback-images.sh` | host | **Separate go** — image retag only (no schema change) |
 | `rollback-dump-restore.sh` | host | **Separate go** — dump restore after DROP COLUMN |
 | `rh.sh` / `rl.sh` | local | SSH / local runners that append `window.log` (`rh.sh` bundles `common.sh`; passes `bash -s --`) |

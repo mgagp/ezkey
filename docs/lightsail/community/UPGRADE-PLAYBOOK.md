@@ -218,15 +218,25 @@ grep -c '^EZKEY_QR_AUTH_BASE_URL=' .env
 `EZKEY_QR_AUTH_BASE_URL` — treat QR (and any new compose-injected keys) as a separate name-only
 check. Optional script improvement: #1847 / open scripts follow-up.
 
-**API Shield per API (until `s0-shield-check.sh` prints one line per API — #1847 item 4):**
+**API Shield per API (#1847 item 4):** from the worktree at `$SHA`, no token and no Cloudflare
+call. Each baseline is the SHA-256 of the package **last uploaded** for that API, read from
+[`DEPLOYED.md`](DEPLOYED.md): walk back to the latest window that uploaded it (a window with no
+upload keeps the earlier one).
 
 ```bash
 cd "$WT"
-for a in auth integration; do
-  git diff --quiet "$PREV" "$SHA" -- specs/$a-api/deployments/community-cloudflare-openapi.json \
-    && echo "$a: unchanged" || echo "$a: CHANGED — upload"
-done
+./scripts/lightsail/window/s0-shield-check.sh --sha "$SHA" --prev "$PREV" \
+  --auth-baseline <hex> --integration-baseline <hex>
 ```
+
+| Verdict (one line per API) | Action in the announced plan |
+|---|---|
+| `CHANGED` | Upload that API's schema (§ 4.6) |
+| `UNCHANGED` | No upload for that API (full 64-character match) |
+| `PREFIX-MATCH` | Not proven: confirm the full SHA-256 (§ 4.6) before leaving that API out |
+| `UNKNOWN` | Not proven: fix what the line says and rerun; never read it as unchanged |
+
+Exit 0 means both APIs were packaged, not that nothing changed: read both lines.
 
 ### 4.2 Guard 1 — backups
 
@@ -381,7 +391,13 @@ Publish as soon as the API is healthy, before human tests
 
 ### 4.6 API Shield (local, Shield token only)
 
-When the Auth or Integration contract changed:
+Upload **only** the API that § 4.1 marked `CHANGED`.
+
+**Confirming a `PREFIX-MATCH`** (the ledger often holds only 8 characters): in a second throwaway
+worktree at the SHA of the window that uploaded that API, run its
+`./scripts/package-<api>-api-cloudflare-schema.sh --community --output <temp-file>` and
+`sha256sum <temp-file>`. The result must start with the ledger prefix; pass all 64 characters as
+the baseline to § 4.1. If it does not, or stays unproven, treat that API as changed.
 
 ```bash
 cd "$WT"
@@ -389,9 +405,13 @@ unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ZONE_ID CLOUDFLARE_ACCOUNT_ID
 export CLOUDFLARE_API_SHIELD_TOKEN=<shield-token> \
   CLOUDFLARE_ZONE_NAME=ezkey.online EZKEY_CLOUDFLARE_SKIP_ENV_FILE=1
 ./scripts/cloudflare/upload-auth-api-schema-community.sh --list
+# Only if Auth is CHANGED:
 ./scripts/cloudflare/upload-auth-api-schema-community.sh --upload --package
+# Only if Integration is CHANGED:
 ./scripts/cloudflare/upload-integration-api-schema-community.sh --upload --package
 ./scripts/cloudflare/upload-auth-api-schema-community.sh --list   # note new ids
+# For each uploaded API, record the full hash in DEPLOYED.md (the next window's baseline):
+sha256sum specs/<api>-api/deployments/community-cloudflare-openapi.json
 ```
 
 The Shield token lives in the operator's gitignored `.env`: export only that key. In Git Bash,
@@ -520,8 +540,8 @@ campaign note — different surface.)
   community Admin UI publishes so a throwaway worktree never needs the Rootbeer repo-root `.env`.
 - **`s0-shield-check.sh`:** compares `PREV..SHA` on committed artifacts and reported Auth
   `CHANGED` as a false positive (#1721 committed the regenerated Auth artifact after the
-  8 Dec upload); it should compare against the uploaded hashes recorded in
-  [`DEPLOYED.md`](DEPLOYED.md).
+  8 Dec upload). Closed by #1847 item 4: it now packages fresh and compares with the uploaded
+  hashes (§ 4.1).
 
 ---
 
@@ -716,7 +736,6 @@ This docs PR does **not** change scripts. Still open:
 
 - Item 1: fix `d3-deploy.sh` so `--stop-apis-first` does not leave `demo-login` stopped when
   it is not in `--services` (manual restart remains until then).
-- Item 4: `s0-shield-check.sh` prints one line per API (vs DEPLOYED uploaded hashes).
 - Optional: `h0-state.sh` also hashes `scripts/db/*` and reports presence (name only) of
   `EZKEY_QR_AUTH_BASE_URL`.
 

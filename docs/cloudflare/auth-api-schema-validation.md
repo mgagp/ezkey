@@ -95,7 +95,8 @@ Dashboard remains valid for the first bind and for Set action. Labels move; look
 
 ### Replace a schema (upload new, then delete old)
 
-When the Auth contract changes on a kept-DB community window:
+When the Auth contract changes on a kept-DB community window (decided per API by the
+preflight in [playbook § 4.1](../lightsail/community/UPGRADE-PLAYBOOK.md#41-host-pre-check-read-only-covered-by-the-window-go)):
 
 1. Use **only** `CLOUDFLARE_API_SHIELD_TOKEN`. Unset `CLOUDFLARE_API_TOKEN` (Pages),
    `CLOUDFLARE_ZONE_ID`, and `CLOUDFLARE_ACCOUNT_ID` for the call. Set
