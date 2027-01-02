@@ -13,7 +13,13 @@ import java.io.ByteArrayOutputStream;
 import java.math.BigInteger;
 import java.util.Arrays;
 
-/** JDK-only ECDSA signature DER helpers (secp256r1 and other ECDSA use). */
+/**
+ * JDK-only ECDSA signature DER helpers (secp256r1 and other ECDSA use).
+ *
+ * <p>This is the reference copy. Two mirrors must receive every fix to the decoder: Demo Device
+ * {@code ezkey-demo-device/.../service/EcdsaDerCodec.java} and Android {@code
+ * ezkey_mobile/android/.../crypto/EcdsaDerCodec.kt} (#1955, #1967). iOS has no copy.
+ */
 final class EcdsaDerCodec {
 
   private EcdsaDerCodec() {}

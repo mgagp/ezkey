@@ -17,7 +17,9 @@ import java.util.Arrays;
  * JDK-only ECDSA signature DER helpers (secp256r1).
  *
  * <p>Mirrored from ezkey-core {@code org.ezkey.signature.EcdsaDerCodec} so the standalone Demo
- * Device module stays free of an ezkey-core dependency.
+ * Device module stays free of an ezkey-core dependency. The other mirror is Android {@code
+ * ezkey_mobile/android/.../crypto/EcdsaDerCodec.kt}: a fix here must reach ezkey-core and that copy
+ * too (#1955, #1967).
  */
 final class EcdsaDerCodec {
 
