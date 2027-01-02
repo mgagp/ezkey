@@ -52,6 +52,7 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
     attempt,
     globalError,
     globalErrorRetryable,
+    cancelNotice,
     isProcessing,
     primaryTitle,
     secondaryTitle,
@@ -115,6 +116,7 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
   ]);
 
   useAccessibilityAnnouncement(globalError);
+  useAccessibilityAnnouncement(cancelNotice);
   useAccessibilityAnnouncement(
     autoSignInCompleted
       ? t('pendingAuth.autoSignedInBody', {name: autoSignInTarget ?? ''})
@@ -276,6 +278,14 @@ export const PendingAuthScreen: React.FC<Props> = ({route, navigation}) => {
                   </Text>
                 </TouchableOpacity>
               </View>
+              {cancelNotice ? (
+                <Text
+                  testID="ezkey.e2e.pendingAuth.cancelNotice"
+                  accessibilityRole="alert"
+                  style={styles.autoHint}>
+                  {cancelNotice}
+                </Text>
+              ) : null}
               {!isProcessing ? (
                 <Text
                   testID="ezkey.e2e.pendingAuth.leaveDeclinesHint"

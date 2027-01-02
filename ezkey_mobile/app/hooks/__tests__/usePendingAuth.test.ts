@@ -509,9 +509,18 @@ describe('handleRespond', () => {
       await result.current.handleRespond(true);
     });
 
-    expect(result.current.globalErrorRetryable).toBe(true);
+    // #1927: no error panel; the card stays with an inline "not sent" note.
+    expect(result.current.globalError).toBeUndefined();
+    expect(result.current.cancelNotice).toBeTruthy();
     expect(result.current.hasSubmittedServerDecision()).toBe(false);
     expect(mockAuthAttemptsApi.respond).not.toHaveBeenCalled();
+
+    // A new attempt clears the note.
+    mockCryptoService.signForRespond.mockRejectedValue(new Error('x'));
+    await act(async () => {
+      await result.current.handleRespond(true);
+    });
+    expect(result.current.cancelNotice).toBeUndefined();
   });
 
   it('unsigned 200 respond → non-retryable result-not-confirmed; no enrollment/key wipe (#844 Q9)', async () => {
