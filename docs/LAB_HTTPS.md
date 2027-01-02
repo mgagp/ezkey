@@ -14,14 +14,16 @@ deployment guide. The ordinary Clean Start is unchanged
 
 **Decisions (#2005).** mkcert with a CA dedicated to the lab, kept outside Docker and Git, and one
 Caddy. The manual browser is a **Firefox profile reserved for the lab**: Firefox keeps its own
-certificate store, so the CA never enters the Windows store that Chrome and Edge trust. Chromium is
-exercised in a container that has its own store.
+certificate store, so the CA never enters the Windows store that Chrome and Edge trust. Chromium was
+exercised by hand in a container with its own store; no script for that walk is in the repository.
 
 ## What it does and does not show
 
-- The four origins accept TLS 1.3 only, with a leaf that names them and nothing else.
-- No business port is published: no plain HTTP way around Caddy. The Integration API, Crypto API and
-  PostgreSQL are not reachable from the host at all. Management ports stay on `127.0.0.1`.
+- The four origins accept TLS 1.3 only, with the operator's leaf. The preflight checks that it names
+  all four; it does not reject extra names.
+- No business port is published on the host, the Integration API, Crypto API and PostgreSQL included.
+  Management ports stay on `127.0.0.1`. On native Linux, a local process can still reach the
+  containers by their Docker network address, and `verify` does not look for that.
 - Session cookies are `Secure`. The Admin UI keeps its session in an `HttpOnly` cookie
   ([token security](admin-ui-security.md)).
 - The public Auth URL is fixed in the overlay. A tunnel URL left in `docker/.env` is ignored.
