@@ -18,6 +18,7 @@ For **what to test** on each URL (headers, Bruno, `curl`), see **[admin-ui-secur
 | Integration API (management) | `127.0.0.1:7081`                   | **Not exposed through this Caddy file** — use `7081`      |
 | Crypto API (management)      | `127.0.0.1:9091`                   | **Not exposed through Caddy** — use `9091`                 |
 | Demo Device (management)     | `127.0.0.1:8084`                   | **Not exposed through Caddy** — use `8084`                 |
+| Demo Device (phone simulator) | `127.0.0.1:8083` (`127.0.0.1:3080` on its own) | **Not exposed through Caddy**; loopback only, no login (#1944) |
 | Demo Login                   | `8082`                             | Node app; health at `/healthz`, no Actuator (#1430) |
 | JavaMelody collector (opt-in `--with-java-melody`) | `8088` | **No Caddy hop** — collector UI only |
 

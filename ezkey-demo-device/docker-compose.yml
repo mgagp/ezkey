@@ -24,7 +24,7 @@ services:
       SPRING_PROFILES_ACTIVE: docker
       EZKEY_AUTH_API_URL: ${EZKEY_AUTH_API_URL:-https://auth-api.ezkey.online}
     ports:
-      - "3080:8083"
+      - "127.0.0.1:3080:8083"
     volumes:
       - demo-device-data:/app/data
 

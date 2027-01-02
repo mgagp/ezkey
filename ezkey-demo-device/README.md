@@ -23,7 +23,10 @@ retired: its manual sync had drifted from the Auth API contract (#943).
 - **Scan to sign in (#1892).** The home screen accepts a screenshot or pasted text of a sign-in QR
   and routes it exactly like the phone: local hint comparison across all enrollments, exactly one
   match, one pull. Contract and failure cases: [`docs/QR_SIGN_IN.md`](../docs/QR_SIGN_IN.md#demo-device-the-phone-simulator).
-- UI pages show a limitations banner so operators see this in ~3 seconds.
+- **Not an authenticator, by decision (#1944).** No login, no device lock, no CSRF token on its
+  forms. It is a local demo tool: do not use it to sign in for real. Reasoning:
+  [`AGENTS.md`](AGENTS.md) § *Security posture* and `docs/SECURITY_POSTURE.md`.
+- Every UI page shows a notice saying so, so evaluators see it in ~3 seconds.
 
 Decision trace: CodeQL alerts #9 / #10 (SSRF / ReDoS on Auth API URL handling), code-scanning
 triage 2026-10-13, approved by Marc 2026-10-13 19:40.

@@ -46,7 +46,7 @@ services:
     volumes:
       - demo-device-data:/app/data
     ports:
-      - "${DEMO_DEVICE_PORT:-8083}:8083"
+      - "127.0.0.1:${DEMO_DEVICE_PORT:-8083}:8083"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:

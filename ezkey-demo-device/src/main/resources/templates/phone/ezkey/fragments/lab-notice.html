@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Demo posture (#1944): shown on every Demo Device page, so an evaluator sees in about 3 seconds
+     that this is a local demo tool and not an authenticator. Wording owner: ezkey-demo-device/AGENTS.md. -->
+<th:block th:fragment="notice">
+  <style>
+    .lab-banner {
+      max-width: 420px; margin: 0 auto; padding: 10px 14px; border-radius: 10px;
+      background: #fff8e6; color: #5c4a00; border: 1px solid #e6d59a; font-size: .8rem; line-height: 1.35;
+      text-align: left;
+    }
+    .lab-banner strong { display: block; margin-bottom: 4px; }
+  </style>
+  <div class="lab-banner" data-testid="demo-device-limitations-banner" role="note">
+    <strong>Demo Device: a local demo tool, not an authenticator</strong>
+    It simulates a phone so you can try Ezkey on your own machine. Its keys are plain files, it has
+    no device lock, and its pages do not defend against requests forged by another website. Do not
+    use it to sign in for real, and do not expose it beyond your machine. Use the Ezkey mobile app.
+  </div>
+</th:block>
+</body>
+</html>
