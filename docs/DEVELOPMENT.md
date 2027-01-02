@@ -313,6 +313,13 @@ Keep credentials and deployment access out of the environment. After changing th
 [Cloud setup](https://learn.chatgpt.com/docs/environments/cloud-environments), republish it and
 verify it in a new task.
 
+### Codex on a workstation
+
+Codex reads `AGENTS.md`, which sends it to the originals in `.claude/skills/` and `.claude/rules/`.
+Its import from Claude Code can also copy them into `.agents/` and `.codex/` in each checkout. Those
+copies go stale, so they are gitignored and nothing relies on them. Turn that sync off in the Codex
+settings (`external-agent-import-sync-enabled` in `~/.codex/config.toml`), then delete the two folders.
+
 ### Code Quality Standards
 - **Java 25+**: Use modern Java features
 - **Spring Boot**: Follow Spring Boot best practices for the line in root `pom.xml` (`spring-boot.version`)
