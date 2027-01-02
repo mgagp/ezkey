@@ -9,11 +9,12 @@
 # 5. Extracts bootstrap credentials
 # 6. Initializes admin token
 #
-# Usage: ./clean-start.sh [--ha] [--mvn-bootstrap] [--no-proxy] [--with-proxy] [--jmx] [--with-java-melody] [--prod-safe] [--runtime=integrity|base]
+# Usage: ./clean-start.sh [--ha] [--mvn-bootstrap] [--no-proxy] [--with-proxy] [--lab-https] [--jmx] [--with-java-melody] [--prod-safe] [--runtime=integrity|base]
 #   --ha: Use HA stack with 2 instances of each API behind HAProxy load balancers
 #   --mvn-bootstrap: Enable Maven-based bootstrap steps (default: disabled, Docker bootstrap-init handles this)
 #   --no-proxy: Do not start Caddy in front of APIs (default: Caddy is enabled for prod-like security headers on the proxy path)
 #   --with-proxy: Same as default — Caddy reverse proxy; EZKEY_TRUSTED_PROXIES set so tests can use ports 19080/18080/17080 (trusted proxy path)
+#   --lab-https: Opt-in lab stack on https://*.ezkey.test:8443, no direct business port (docs/LAB_HTTPS.md)
 #   --jmx: Enable JMX port publishing for VisualVM (DEV ONLY; unauthenticated, non-SSL)
 #   --with-java-melody: Enable JavaMelody collector (DEV / troubleshooting; UI on http://localhost:8088)
 #   --prod-safe: Start using production-safe Spring profile only (docker). Disables docker-dev and docker-test.
@@ -36,6 +37,7 @@ HA_MODE=""
 MVN_BOOTSTRAP=""
 # Default: include Caddy (docker-compose.with-proxy.yml) so the dev stack matches security-hardened proxy behavior.
 WITH_PROXY="--with-proxy"
+LAB_HTTPS=""
 ENABLE_JMX=""
 ENABLE_JAVA_MELODY=""
 PROD_SAFE=""
@@ -58,6 +60,10 @@ for arg in "$@"; do
         --no-proxy)
             WITH_PROXY=""
             ;;
+        --lab-https)
+            LAB_HTTPS="true"
+            WITH_PROXY="--lab-https"
+            ;;
         --jmx)
             ENABLE_JMX="true"
             ;;
@@ -76,11 +82,20 @@ for arg in "$@"; do
             ;;
         *)
             echo "Unknown option: $arg"
-            echo "Usage: ./clean-start.sh [--ha] [--mvn-bootstrap] [--no-proxy] [--with-proxy] [--jmx] [--with-java-melody] [--prod-safe] [--runtime=integrity|base]"
+            echo "Usage: ./clean-start.sh [--ha] [--mvn-bootstrap] [--no-proxy] [--with-proxy] [--lab-https] [--jmx] [--with-java-melody] [--prod-safe] [--runtime=integrity|base]"
             exit 1
             ;;
     esac
 done
+
+if [ -n "$LAB_HTTPS" ]; then
+    if [ "$WITH_PROXY" != "--lab-https" ] || [ -n "${HA_MODE}${MVN_BOOTSTRAP}${ENABLE_JMX}${ENABLE_JAVA_MELODY}" ]; then
+        echo "--lab-https only combines with --prod-safe and --runtime"
+        exit 1
+    fi
+    # Before step 1 removes any volume.
+    "${DOCKER_DIR}/lab-https.sh" preflight || exit 1
+fi
 
 # Compute Spring profiles for Docker startup.
 # Defaults:
@@ -248,6 +263,8 @@ fi
 if [ -n "$HA_MODE" ]; then
     echo "Step 4/7: Starting Docker Compose HA stack with profiles (${SPRING_PROFILES})..."
     echo "  HA mode: 2x admin-api, 2x auth-api, 2x integration-api behind HAProxy"
+elif [ -n "$LAB_HTTPS" ]; then
+    echo "Step 4/7: Starting Docker Compose stack with profiles (${SPRING_PROFILES}) - lab HTTPS..."
 elif [ -n "$WITH_PROXY" ]; then
     echo "Step 4/7: Starting Docker Compose stack with profiles (${SPRING_PROFILES}) - Caddy reverse proxy..."
 else
@@ -350,6 +367,10 @@ if [ -n "$HA_MODE" ]; then
     echo "  - Crypto API: http://localhost:9090"
     echo "  - Demo Device: http://localhost:8083"
     echo "  - HAProxy Stats: http://localhost:9081/stats (Admin), http://localhost:8085/stats (Auth), http://localhost:7081/stats (Integration)"
+elif [ -n "$LAB_HTTPS" ]; then
+    echo "  - Docker stack: Running with profiles (${SPRING_PROFILES}), lab HTTPS only (docs/LAB_HTTPS.md)"
+    echo "  - Admin UI: https://admin.ezkey.test:8443"
+    echo "  - Check again: ./docker/lab-https.sh verify"
 elif [ -n "$WITH_PROXY" ]; then
     echo "  - Docker stack: Running with profiles (${SPRING_PROFILES}) (Caddy reverse proxy)"
     echo "  - Admin API (via Caddy): http://localhost:19080"
@@ -368,6 +389,10 @@ if [ -n "$MVN_BOOTSTRAP" ]; then
 else
     echo "  - Bootstrap: Handled automatically by Docker bootstrap-init container"
     echo "  - Demo-device: Pre-seeded and ready for use"
+fi
+if [ -n "$LAB_HTTPS" ]; then
+    # The test suites below use the direct HTTP ports, which this stack does not publish.
+    exit 0
 fi
 echo ""
 echo "🧪 Next Steps - Running Tests:"

@@ -45,6 +45,10 @@ IDE defaults keep `127.0.0.1`.
 
 **Clean start:** By default, `clean-start.sh` includes the Caddy overlay **in addition to** direct ports. You are not forced to use Caddy for every call. To run without the proxy stack: `./clean-start.sh --no-proxy`.
 
+**Lab HTTPS (opt-in, #2005):** `./clean-start.sh --lab-https` replaces both columns above. The browser
+surfaces are on `https://*.ezkey.test:8443` and no business port is published. See
+[LAB_HTTPS.md](LAB_HTTPS.md).
+
 ## Bruno
 
 Versioned environments under `bruno/environments/` (see [`bruno/README.md`](../bruno/README.md)):
