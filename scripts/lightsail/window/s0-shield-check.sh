@@ -28,8 +28,18 @@ USAGE
 }
 
 # Take the two baseline options out before the shared parser sees the arguments.
-declare -A BASELINE=([auth]="" [integration]="") BASELINE_CONFLICT=([auth]="" [integration]="")
+# Bash 3.2 (stock macOS): no associative arrays, no ${var,,}.
+auth_baseline="" auth_conflict="" integration_baseline="" integration_conflict=""
 common_args=()
+
+set_baseline() { # <auth|integration> <value>
+  local var="$1_baseline"
+  if [ -n "${!var}" ] && [ "${!var}" != "$2" ]; then
+    printf -v "$1_conflict" '%s' 1
+  fi
+  printf -v "$var" '%s' "$2"
+}
+
 while [ $# -gt 0 ]; do
   case "$1" in
     --auth-baseline | --integration-baseline)
@@ -37,14 +47,10 @@ while [ $# -gt 0 ]; do
       api="${api%-baseline}"
       value=""
       if [ $# -gt 1 ] && [[ "$2" != -* ]]; then
-        value="${2,,}"
+        value="$(printf '%s' "$2" | tr 'A-F' 'a-f')"
         shift
       fi
-      [ -n "$value" ] || value="(empty)"
-      if [ -n "${BASELINE[$api]}" ] && [ "${BASELINE[$api]}" != "$value" ]; then
-        BASELINE_CONFLICT[$api]=1
-      fi
-      BASELINE[$api]="$value"
+      set_baseline "$api" "${value:-(empty)}"
       shift
       ;;
     *)
@@ -78,6 +84,9 @@ for api in auth integration; do
   packager="scripts/package-$api-api-cloudflare-schema.sh"
   canonical="specs/$api-api/openapi-spec.json"
   fresh="$TMP/$api.json"
+  base_var="${api}_baseline"
+  conflict_var="${api}_conflict"
+  canonical_env="EZKEY_$(printf '%s' "$api" | tr 'a-z' 'A-Z')_CANONICAL_SPEC"
 
   dirty="$(git status --porcelain -- "$packager" "$canonical")"
   if [ -n "$dirty" ]; then
@@ -85,7 +94,7 @@ for api in auth integration; do
     failed=1
     continue
   fi
-  if ! env -u "EZKEY_${api^^}_CANONICAL_SPEC" "./$packager" --community --output "$fresh" >/dev/null ||
+  if ! env -u "$canonical_env" "./$packager" --community --output "$fresh" >/dev/null ||
     [ ! -s "$fresh" ]; then
     echo "$api: UNKNOWN - packaging failed (see the error above); do not treat as unchanged"
     failed=1
@@ -95,9 +104,9 @@ for api in auth integration; do
   # Git Bash and GNU prefix the line with "\" when the file name needs escaping.
   hash="${hash#\\}"
   hash="${hash%% *}"
-  base="${BASELINE[$api]}"
+  base="${!base_var}"
 
-  if [ -n "${BASELINE_CONFLICT[$api]}" ]; then
+  if [ -n "${!conflict_var}" ]; then
     echo "$api: UNKNOWN - fresh=$hash; --$api-baseline given twice with different values; pass one"
   elif [ -z "$base" ]; then
     echo "$api: UNKNOWN - fresh=$hash; no baseline: pass --$api-baseline from DEPLOYED.md (last upload of this API)"

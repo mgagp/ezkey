@@ -82,6 +82,8 @@ run --integration-baseline "$INTEG" --auth-baseline
 check "baseline flag without value" 0 UNKNOWN UNCHANGED
 run "${both[@]}" --auth-baseline "$INTEG"
 check "ambiguous baseline" 0 UNKNOWN UNCHANGED
+run --auth-baseline "$(printf '%s' "$AUTH" | tr 'a-f' 'A-F')" --integration-baseline "$INTEG"
+check "upper-case baseline" 0 UNCHANGED UNCHANGED
 run --auth-basline "$AUTH"
 report "typo in an option is refused" "$([ "$RC" = 2 ] && grep -q 'unknown argument' <<<"$OUT" && echo 1 || echo 0)"
 
