@@ -178,3 +178,8 @@ if [[ "$failed" -ne 0 ]]; then
   exit 1
 fi
 echo "Version alignment check passed"
+
+# The posture Version anchors table must match the manifests at major.minor.
+# The dedicated version-alignment CI job already runs this script, so no
+# workflow edit is required.
+bash "${ROOT}/scripts/check-doc-version-anchors.sh"

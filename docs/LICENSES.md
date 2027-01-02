@@ -1,6 +1,6 @@
 # License Management Guide
 
-**Last Updated**: 2025-12-11  
+**Last Updated**: 2026-12-31  
 **Purpose**: Comprehensive guide to license management in the Ezkey project
 
 ## Overview
@@ -209,13 +209,13 @@ License metadata included in Docker images:
 
 ### Docker Base Images
 
-- **eclipse-temurin:25-jre-alpine**: GPLv2 + Classpath Exception (compatible; Java services)
-- **eclipse-temurin:21-jre-alpine**: GPLv2 + Classpath Exception (JavaMelody collector)
-- **node:24-alpine**: MIT (Node.js; Admin UI build, demo-login build and runtime)
-- **caddy:2-alpine**: Apache 2.0 (Admin UI runtime)
-- **alpine:3.24**: MIT and others per package (bootstrap-init)
-- **maven:3.10.0-eclipse-temurin-25**: Apache 2.0 + GPLv2 + CP Exception (build-time only)
-- **maven:3.9-eclipse-temurin-21**: same licenses (build-time only; experimental Jenkins lab)
+- **Eclipse Temurin JRE (Java services)**: GPLv2 + Classpath Exception (compatible; tag in `docker/Dockerfile`)
+- **Eclipse Temurin JRE (JavaMelody collector)**: GPLv2 + Classpath Exception (tag in `docker/javamelody/Dockerfile`)
+- **Node.js Alpine**: MIT (Admin UI build, demo-login build and runtime; tag in `ezkey-admin-ui/docker/Dockerfile`, Node line in `.nvmrc`)
+- **Caddy Alpine**: Apache 2.0 (Admin UI runtime; tag in `ezkey-admin-ui/docker/Dockerfile`)
+- **Alpine (bootstrap-init)**: MIT and others per package (tag in `docker/bootstrap-init/Dockerfile`)
+- **Maven + Eclipse Temurin (build)**: Apache 2.0 + GPLv2 + CP Exception (tag in `docker/Dockerfile`)
+- **Maven + Eclipse Temurin (Jenkins lab)**: same licenses (build-time only; tag in `ezkey-jenkins/docker/Dockerfile.plugin-build`)
 
 ### Mobile Platform Tools
 

@@ -315,7 +315,7 @@ verify it in a new task.
 
 ### Code Quality Standards
 - **Java 25+**: Use modern Java features
-- **Spring Boot 3.x**: Follow Spring Boot best practices
+- **Spring Boot**: Follow Spring Boot best practices for the line in root `pom.xml` (`spring-boot.version`)
 - **Maven**: Use Maven for dependency management
 - **UTF-8**: All files in UTF-8 without BOM
 - **Javadoc**: Complete and detailed documentation

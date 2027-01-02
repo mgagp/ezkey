@@ -20,6 +20,11 @@ Policy, coverage, gates and deferrals are in the
   needs more than a small companion fix. Then open one PR and close Dependabot's with its number.
 - **CI is the proof.** Do not replay locally what the PR's jobs already ran. Run only the extra check
   named below for that kind of update.
+- **Living doc anchors.** Patch bumps never touch a doc. The posture Version anchors table is the
+  living table the checker binds, at major.minor. A minor bump of Spring Boot, SpringDoc, MapStruct,
+  an Admin UI major, or an Admin UI TypeScript minor fails `./scripts/check-doc-version-anchors.sh`
+  and needs a normal PR that updates that table. Dated pass notes, changelogs and historical
+  records stay as written.
 - **One pass at a time.** If another agent is working on dependency PRs, report and stop.
 - **Cloud agent:** the default `gh` identity may be read-only; `GH_TOKEN`, when set, is Marc's
   (`gh auth status`; never print it). Its scope is this repository: contents, pull requests, issues and
@@ -114,6 +119,8 @@ posture's dismissal format with its `revisit` date. Otherwise Marc decides.
 4. **`last-reviewed`** in `.github/security-insights.yml`, and §1 of
    `docs/engineering/ci-cd-best-practices-plan.md`, when something they describe changed.
 5. **First Monday pass of January, April, July and October:** walk the `major-upgrades` register.
+6. **Living doc anchors:** run `./scripts/check-doc-version-anchors.sh`. A mismatch is a posture
+   table line that drifted from its manifest.
 
 ## Generated clients (Orval)
 

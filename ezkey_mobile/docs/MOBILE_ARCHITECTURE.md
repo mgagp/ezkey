@@ -10,7 +10,7 @@
 
 ## Context
 
-- **Platform**: React Native 0.86.2; Android product floor **API 37+** (Android 17+) per
+- **Platform**: React Native (version in [`../package.json`](../package.json)); Android product floor **API 37+** (Android 17+) per
   [`MOBILE_ANDROID_PLATFORM_SUPPORT.md`](MOBILE_ANDROID_PLATFORM_SUPPORT.md) (`minSdkVersion` **37**);
   iOS 15.1+ planned later, not short-term parity.
 - **Language**: TypeScript with strict compiler options

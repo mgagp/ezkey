@@ -73,6 +73,8 @@
 		<maven.compiler.target>25</maven.compiler.target>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+		<!-- The posture Version anchors table quotes major.minor of these properties.
+		     Patch bumps do not edit docs. scripts/check-doc-version-anchors.sh checks the table. -->
 		<spring-boot.version>4.2.1</spring-boot.version>
 		<mapstruct.version>1.7.0</mapstruct.version>
 		<springdoc.version>3.3.1</springdoc.version>
