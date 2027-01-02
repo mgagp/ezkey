@@ -29,6 +29,7 @@ USAGE
 
 # Take the two baseline options out before the shared parser sees the arguments.
 # Bash 3.2 (stock macOS): no associative arrays, no ${var,,}.
+# shellcheck disable=SC2034 # read and written by name (indirect expansion)
 auth_baseline="" auth_conflict="" integration_baseline="" integration_conflict=""
 common_args=()
 
@@ -86,7 +87,7 @@ for api in auth integration; do
   fresh="$TMP/$api.json"
   base_var="${api}_baseline"
   conflict_var="${api}_conflict"
-  canonical_env="EZKEY_$(printf '%s' "$api" | tr 'a-z' 'A-Z')_CANONICAL_SPEC"
+  canonical_env="EZKEY_$(printf '%s' "$api" | tr '[:lower:]' '[:upper:]')_CANONICAL_SPEC"
 
   dirty="$(git status --porcelain -- "$packager" "$canonical")"
   if [ -n "$dirty" ]; then
