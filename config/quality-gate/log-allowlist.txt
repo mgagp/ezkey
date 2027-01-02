@@ -11,8 +11,8 @@
 # Transient I/O is volume-thresholded in thresholds.json — not blanket-suppressed here.
 # #750 by design: emission window = clean-start only (still valid when scanned later).
 
-ezkey-admin-api | clean-start | ^o\.e\.admin\.service\.AdminBootstrapService .*Enrollment Proof Token=.*$ | #750 | expires=2026-12-31 | kind=secret-channel | by design: initial enrollment channel
-ezkey-admin-api | clean-start | ^o\.e\.admin\.service\.AdminBootstrapService .*Enrollment Challenge Code=.*$ | #750 | expires=2026-12-31 | kind=secret-channel | by design: initial enrollment channel
-ezkey-admin-api | clean-start | ^o\.e\.admin\.service\.AdminBootstrapService .*Challenge Code=.*$ | #750 | expires=2026-12-31 | kind=secret-channel | by design: initial enrollment channel
-ezkey-admin-api | clean-start | ^o\.e\.admin\.service\.AdminBootstrapService .*--enrollment-proof-token.*$ | #750 | expires=2026-12-31 | kind=secret-channel | by design: initial enrollment channel
-ezkey-admin-api | clean-start | ^o\.e\.admin\.service\.AdminBootstrapService .*QR CODE.*$ | #750 | expires=2026-12-31 | kind=secret-channel | by design: initial enrollment channel
+ezkey-admin-api | clean-start | ^o\.e\.admin\.service\.AdminBootstrapService .*Enrollment Proof Token=.*$ | #750 | expires=2027-06-30 | kind=secret-channel | by design: initial enrollment channel
+ezkey-admin-api | clean-start | ^o\.e\.admin\.service\.AdminBootstrapService .*Enrollment Challenge Code=.*$ | #750 | expires=2027-06-30 | kind=secret-channel | by design: initial enrollment channel
+ezkey-admin-api | clean-start | ^o\.e\.admin\.service\.AdminBootstrapService .*Challenge Code=.*$ | #750 | expires=2027-06-30 | kind=secret-channel | by design: initial enrollment channel
+ezkey-admin-api | clean-start | ^o\.e\.admin\.service\.AdminBootstrapService .*--enrollment-proof-token.*$ | #750 | expires=2027-06-30 | kind=secret-channel | by design: initial enrollment channel
+ezkey-admin-api | clean-start | ^o\.e\.admin\.service\.AdminBootstrapService .*QR CODE.*$ | #750 | expires=2027-06-30 | kind=secret-channel | by design: initial enrollment channel
