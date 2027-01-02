@@ -8,7 +8,7 @@
 - **Lane:** A · program · P3
 - **GitHub issue:** `#2005` · [review and decision](https://github.com/mgagp/ezkey/issues/2005)
 - **Created at:** `2026-12-28`
-- **Updated at:** `2026-12-31`
+- **Updated at:** `2027-01-02`
 - **Captured by:** Codex with Marc
 
 ## Vision lock trace
@@ -680,6 +680,10 @@ specified result could change the choice. The [F7 ADR](ideas/I-2026-12-25-browse
 remains necessary for any supported mode.
 
 ## Remaining review
+
+Use the [Lab A handoff](handoffs/HANDOFF-lab-a-browser-proof.md) to prepare the first
+browser experiment while the [H1 agent](handoffs/HANDOFF-clean-start-local-https.md)
+works on HTTPS.
 
 The [review summary](../hygiene/critical-review/2026-12-28-issue2005-browser-proof.md#review-summary)
 records the scope of the independent review and the [ten decisions](#vision-lock-trace).
