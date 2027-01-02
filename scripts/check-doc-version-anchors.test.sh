@@ -59,6 +59,22 @@ expect_fail() {
   fi
 }
 
+# Fail, and fail for the stated reason.
+expect_fail_with() {
+  local label="$1"
+  local out="$2"
+  local reason="$3"
+  if bash "$CHECK" >"$out" 2>&1; then
+    fail_case "$label (check passed)"
+    cat "$out" >&2
+  elif ! grep -qF -- "$reason" "$out"; then
+    fail_case "$label (missing reason: $reason)"
+    cat "$out" >&2
+  else
+    pass "$label"
+  fi
+}
+
 # Stale major.minor in the posture table must fail.
 replace_once "$POSTURE" \
   "| Spring Boot (Java reactor) | \`spring-boot.version\` in root [\`pom.xml\`](../pom.xml) | 4.2 |" \
@@ -177,6 +193,30 @@ path.write_text(text.replace(needle, needle + "\n\t\t" + needle, 1), encoding="u
 PY
 expect_fail "duplicate mapstruct.version fails" /tmp/ezkey-doc-anchors-dup.out
 restore
+
+# An identical duplicate posture row is ambiguous.
+mapstruct_row="| MapStruct | \`mapstruct.version\` in root \`pom.xml\` | 1.7 |"
+replace_once "$POSTURE" "$mapstruct_row" "${mapstruct_row}"$'\n'"${mapstruct_row}"
+expect_fail_with "duplicate MapStruct posture row fails" /tmp/ezkey-doc-anchors-row-dup.out \
+  "posture table has 2 candidate rows for MapStruct / mapstruct.version"
+restore
+
+# One row matching by layer only and one by source only are ambiguous, even with valid anchors.
+replace_once "$POSTURE" "$mapstruct_row" \
+  "| MapStruct | annotation processor | 1.7 |"$'\n'"| Bean mapping | \`mapstruct.version\` in root \`pom.xml\` | 1.7 |"
+expect_fail_with "layer-only and source-only MapStruct rows fail" /tmp/ezkey-doc-anchors-row-split.out \
+  "posture table has 2 candidate rows for MapStruct / mapstruct.version"
+restore
+
+# A Maven value must be a whole MAJOR.MINOR.PATCH release, not just start like one.
+for bad in "1.7.0.M1" "1.7.0garbage"; do
+  replace_once "$POM" \
+    "<mapstruct.version>1.7.0</mapstruct.version>" \
+    "<mapstruct.version>${bad}</mapstruct.version>"
+  expect_fail_with "mapstruct.version ${bad} fails" "/tmp/ezkey-doc-anchors-pom-${bad}.out" \
+    "mapstruct.version is not a MAJOR.MINOR.PATCH release: '${bad}'"
+  restore
+done
 
 # Patch bump on a simulated dependabot/* branch must pass: docs stay unchanged.
 replace_once "$POM" \

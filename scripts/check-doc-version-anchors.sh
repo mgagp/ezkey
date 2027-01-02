@@ -5,12 +5,13 @@
 #   ./scripts/check-doc-version-anchors.sh
 #
 # Checked: docs/dependency-posture-admin-and-ui.md Version anchors table.
-# Each row is bound to its own Layer / source-of-truth cell and compared only
-# with that row's manifest value, at major.minor for Spring Boot / SpringDoc /
+# Each row is bound to its own Layer / source-of-truth cell (exactly one row may
+# match either) and compared only with that row's manifest value, at major.minor for Spring Boot / SpringDoc /
 # MapStruct and at the Admin UI major (TypeScript ~major.minor) granularity.
 # Token boundaries are required, so 1.7 does not match 1.7.0 or 1.70.
 # Pre-release manifest or table values (for example 1.7-RC1) fail.
-# Maven properties ignore XML comments and fail when duplicated.
+# Maven properties ignore XML comments, fail when duplicated and must be a whole
+# MAJOR.MINOR.PATCH value.
 #
 # Not checked here: lockfiles, other living docs (they point at the manifests),
 # and major-upgrades registry `current` / `sources.expect` (endoflife-check.py
@@ -104,6 +105,17 @@ def minor_line(spec: str, label: str) -> str:
     return match.group(1)
 
 
+def maven_line(spec: str, label: str) -> str:
+    if is_prerelease(spec):
+        fail(f"{label} is a pre-release value {spec!r}")
+        return ""
+    match = re.fullmatch(r"([0-9]+\.[0-9]+)\.[0-9]+", spec)
+    if not match:
+        fail(f"{label} is not a MAJOR.MINOR.PATCH release: {spec!r}")
+        return ""
+    return match.group(1)
+
+
 def token_re(token: str) -> re.Pattern[str]:
     return re.compile(rf"(?<![0-9A-Za-z.]){re.escape(token)}(?![0-9A-Za-z.])")
 
@@ -131,10 +143,17 @@ def parse_table_rows(text: str) -> list[tuple[str, str, str]]:
 
 
 def find_row(rows: list[tuple[str, str, str]], *, layer: str, source: str) -> tuple[str, str, str] | None:
-    for row in rows:
-        if layer in row[0] or source in row[1]:
-            return row
-    fail(f"posture table has no row for {layer} / {source}")
+    matches = [row for row in rows if layer in row[0] or source in row[1]]
+    if len(matches) == 1:
+        return matches[0]
+    if not matches:
+        fail(f"posture table has no row for {layer} / {source}")
+        return None
+    found = "; ".join("| " + " | ".join(row) + " |" for row in matches)
+    fail(
+        f"posture table has {len(matches)} candidate rows for {layer} / {source} "
+        f"(expected exactly one): {found}"
+    )
     return None
 
 
@@ -163,9 +182,9 @@ vite_major = major_of(json_dep(admin_pkg, "vite"), "vite")
 ts_minor = minor_line(json_dep(admin_pkg, "typescript"), "typescript")
 tailwind_major = major_of(json_dep(admin_pkg, "tailwindcss"), "tailwindcss")
 
-boot_line = minor_line(boot, "spring-boot.version")
-springdoc_line = minor_line(springdoc, "springdoc.version")
-mapstruct_line = minor_line(mapstruct, "mapstruct.version")
+boot_line = maven_line(boot, "spring-boot.version")
+springdoc_line = maven_line(springdoc, "springdoc.version")
+mapstruct_line = maven_line(mapstruct, "mapstruct.version")
 
 posture = "docs/dependency-posture-admin-and-ui.md"
 rows = parse_table_rows(read(posture))
