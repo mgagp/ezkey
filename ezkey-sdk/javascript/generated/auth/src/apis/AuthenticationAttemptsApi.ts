@@ -24,10 +24,12 @@ import type {
 
 export interface PendingRequest {
     authAttemptPendingRequestDto: AuthAttemptPendingRequestDto;
+    ezkeyProtocolGeneration?: string;
 }
 
 export interface RespondRequest {
     authAttemptRespondRequestDto: AuthAttemptRespondRequestDto;
+    ezkeyProtocolGeneration?: string;
 }
 
 /**
@@ -52,6 +54,10 @@ export class AuthenticationAttemptsApi extends runtime.BaseAPI {
         const headerParameters: runtime.HTTPHeaders = {};
 
         headerParameters['Content-Type'] = 'application/json';
+
+        if (requestParameters['ezkeyProtocolGeneration'] != null) {
+            headerParameters['Ezkey-Protocol-Generation'] = String(requestParameters['ezkeyProtocolGeneration']);
+        }
 
         if (this.configuration && this.configuration.accessToken) {
             const token = this.configuration.accessToken;
@@ -105,6 +111,10 @@ export class AuthenticationAttemptsApi extends runtime.BaseAPI {
         const headerParameters: runtime.HTTPHeaders = {};
 
         headerParameters['Content-Type'] = 'application/json';
+
+        if (requestParameters['ezkeyProtocolGeneration'] != null) {
+            headerParameters['Ezkey-Protocol-Generation'] = String(requestParameters['ezkeyProtocolGeneration']);
+        }
 
         if (this.configuration && this.configuration.accessToken) {
             const token = this.configuration.accessToken;

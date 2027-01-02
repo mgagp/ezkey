@@ -1843,7 +1843,7 @@ protocol cleanly and progressively at the next incompatible change.
    reason and the instructions published.
 6. **Marker.** The request names its generation in an HTTP header on the existing `/api/v1` routes. An
    absent header means generation 1. An unsupported generation gets an RFC 9457 problem before any
-   state change. Implementation: #2036, planned for v0.4.0, before the first generation 2. The
+   state change. Implemented by #2036 in v0.4.0, before the first generation 2. The
    refusal holds from the first server that reads the header. 0.3.x servers ignore it. It also covers
    only requests that reach the Auth API, so one edge schema accepts both generations during a window.
 7. **One signed contract per request.** The generation selects it, and a failed verification is final.
@@ -1885,7 +1885,8 @@ The working method is owned by [`MOBILE_PROTOCOL_TRANSITIONS.md`](../../docs/MOB
 
 ### Validation
 
-- #2036 chooses the pinned automated client of generation 1 and rehearses it against a newer server.
+- #2036 pinned the automated client of generation 1 (`ezkey_dart` at `v0.3.1`) and ran it against the
+  server that reads the marker: 22 of 22 cases passed.
 - The first generation 2 fills the matrix in the method. Review this ADR after it.
 
 ### Related Decisions

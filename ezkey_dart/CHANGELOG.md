@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `AuthApiClient` sends `Ezkey-Protocol-Generation: 1` on every call (#2036). New
+  `EzkeyProblemKind.unsupportedProtocolGeneration` and `EzkeyProblem.supportedGenerations`. An app
+  that implements `EzkeyAuthApi` itself should send `ezkeyProtocolGenerationHeader` too.
+
 Breaking invitation contract (ADR-0019). Any app that vendors this package and still reads
 `enrollmentId` from the QR, or sends it on bind, must switch to the response id.
 

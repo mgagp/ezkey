@@ -33,6 +33,7 @@ void main() {
         'https://auth.example.org/ezkey/api/v1/auth-attempts/pending',
       );
       expect(seen.headers['Content-Type'], startsWith('application/json'));
+      expect(seen.headers['Ezkey-Protocol-Generation'], '1');
       expect(jsonDecode(seen.body), <String, Object?>{
         'enrollmentId': 1,
         'enrollmentProofToken': 'enrollment-secret',

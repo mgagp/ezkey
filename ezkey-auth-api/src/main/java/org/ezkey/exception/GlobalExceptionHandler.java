@@ -12,6 +12,8 @@ import java.time.OffsetDateTime;
 import java.util.Set;
 import org.ezkey.audit.integrity.AuditChainHeartbeatEvaluation;
 import org.ezkey.audit.integrity.AuditChainHeartbeatGuardService;
+import org.ezkey.auth.protocol.ProtocolGenerations;
+import org.ezkey.auth.protocol.UnsupportedProtocolGenerationException;
 import org.ezkey.exception.audit.AuditChainHeartbeatDegradedException;
 import org.ezkey.exception.auth.AuthAttemptExpiredException;
 import org.ezkey.exception.auth.AuthAttemptRequestFailedException;
@@ -77,6 +79,31 @@ public class GlobalExceptionHandler extends AuthExceptionHandlerBase {
     LOG.debug(
         "No pending auth attempt: {}", LogSanitizer.sanitizeForLog(request.getDescription(false)));
     return ResponseEntity.noContent().build();
+  }
+
+  /**
+   * 400 when the device names a protocol generation this server does not support (#2036). The
+   * supported generations let the device say which side must be updated.
+   *
+   * @param ex refusal raised before the body is read
+   * @param request current web request
+   * @return 400 problem with {@code supportedGenerations}
+   */
+  @ExceptionHandler(UnsupportedProtocolGenerationException.class)
+  public ResponseEntity<ProblemDetail> handleUnsupportedProtocolGeneration(
+      UnsupportedProtocolGenerationException ex, WebRequest request) {
+    LOG.warn(
+        "Unsupported protocol generation refused: path={}",
+        LogSanitizer.sanitizeForLog(pathFrom(request)));
+    ResponseEntity<ProblemDetail> response =
+        problemResponse(
+            HttpStatus.BAD_REQUEST,
+            AuthApiProblemCatalog.TYPE_UNSUPPORTED_PROTOCOL_GENERATION,
+            AuthApiProblemCatalog.TITLE_UNSUPPORTED_PROTOCOL_GENERATION,
+            AuthApiProblemCatalog.DETAIL_UNSUPPORTED_PROTOCOL_GENERATION,
+            pathFrom(request));
+    response.getBody().setProperty("supportedGenerations", ProtocolGenerations.SUPPORTED);
+    return response;
   }
 
   @ExceptionHandler(EnrollmentBindingFailedException.class)

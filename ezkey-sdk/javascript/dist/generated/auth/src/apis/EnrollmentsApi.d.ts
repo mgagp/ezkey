@@ -13,12 +13,15 @@ import * as runtime from '../runtime';
 import type { EnrollmentBindRequestDto, EnrollmentBindResponseDto, EnrollmentInstanceInfoRequestDto, EnrollmentInstanceInfoResponseDto, EnrollmentVerifyRequestDto, EnrollmentVerifyResponseDto } from '../models/index';
 export interface BindRequest {
     enrollmentBindRequestDto: EnrollmentBindRequestDto;
+    ezkeyProtocolGeneration?: string;
 }
 export interface InstanceInfoRequest {
     enrollmentInstanceInfoRequestDto: EnrollmentInstanceInfoRequestDto;
+    ezkeyProtocolGeneration?: string;
 }
 export interface VerifyRequest {
     enrollmentVerifyRequestDto: EnrollmentVerifyRequestDto;
+    ezkeyProtocolGeneration?: string;
 }
 /**
  *

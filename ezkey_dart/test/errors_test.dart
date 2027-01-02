@@ -33,6 +33,17 @@ void main() {
     });
   });
 
+  test('reads supportedGenerations, and ignores a malformed list', () {
+    List<int> parse(String value) =>
+        EzkeyProblem.tryParse(
+          '{"type":"t","supportedGenerations":$value}',
+        )!.supportedGenerations;
+    expect(parse('[1,2]'), <int>[1, 2]);
+    for (final malformed in <String>['"1"', '[1,"2"]', '[1.5]', 'null', '{}']) {
+      expect(parse(malformed), isEmpty, reason: malformed);
+    }
+  });
+
   group('classification', () {
     const base = 'https://ezkey.io/problems/auth/';
     final cases = <String, EzkeyProblemKind>{
@@ -66,13 +77,15 @@ void main() {
       '${base}internal-error': EzkeyProblemKind.internalError,
       '${base}resource-not-found': EzkeyProblemKind.resourceNotFound,
       '${base}method-not-allowed': EzkeyProblemKind.methodNotAllowed,
+      '${base}unsupported-protocol-generation':
+          EzkeyProblemKind.unsupportedProtocolGeneration,
       'https://ezkey.io/problems/system/audit-chain-heartbeat-degraded':
           EzkeyProblemKind.auditChainDegraded,
     };
 
-    test('covers the 19 types of the server AuthApiProblemCatalog', () {
+    test('covers the 20 types of the server AuthApiProblemCatalog', () {
       // Mirror of ezkey-auth-api/.../exception/AuthApiProblemCatalog.java; update both together.
-      expect(cases, hasLength(19));
+      expect(cases, hasLength(20));
     });
 
     test('maps every Auth API catalog type', () {

@@ -20,7 +20,11 @@ import {useTranslation} from 'react-i18next';
 import {useCameraPermission} from 'react-native-vision-camera';
 import {readIsDebugBuild} from '../config/buildFlavor';
 import {env} from '../config/env';
-import {isAuthAttemptBindingFailed, userFacingAuthApiError} from '../services/api/authApiProblem';
+import {
+  isAuthAttemptBindingFailed,
+  outdatedSideFromError,
+  userFacingAuthApiError,
+} from '../services/api/authApiProblem';
 import {isScanCandidate, signInWithScannedText} from '../services/pendingAuth/scanSignIn';
 import type {PendingAttempt} from '../services/pendingAuth/types';
 import type {StoredEnrollment} from '../services/storage/enrollmentStorage';
@@ -245,7 +249,10 @@ export function useScanSignIn(
           if (!isCurrent()) {
             return;
           }
-          if (isAuthAttemptBindingFailed(error)) {
+          const outdatedSide = outdatedSideFromError(error);
+          if (outdatedSide) {
+            setFeedback(t(`protocol.${outdatedSide}`));
+          } else if (isAuthAttemptBindingFailed(error)) {
             setFeedback(t('enrollmentDetail.noLongerActiveTitle'));
           } else {
             const fallback =

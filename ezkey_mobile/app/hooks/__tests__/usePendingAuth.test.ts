@@ -651,6 +651,31 @@ describe('handleRespond', () => {
     });
     expect(mockAuthAttemptsApi.respond).toHaveBeenCalledTimes(1);
   });
+
+  it('asks for an app update, with no retry, when the generation is refused (#2036)', async () => {
+    mockAuthAttemptsApi.respond.mockRejectedValue({
+      response: {
+        status: 400,
+        data: {
+          type: 'https://ezkey.io/problems/auth/unsupported-protocol-generation',
+          title: 'Protocol generation not supported',
+          status: 400,
+          supportedGenerations: [2],
+        },
+      },
+    });
+
+    const {result} = renderHook('enr-1', sampleAttempt);
+
+    await act(async () => {
+      await result.current.handleRespond(true);
+    });
+
+    expect(result.current.globalError).toBe(
+      'This version of the app is too old for this server. Update Ezkey Mobile, then try again.',
+    );
+    expect(result.current.globalErrorRetryable).toBe(false);
+  });
 });
 
 // ---------------------------------------------------------------------------

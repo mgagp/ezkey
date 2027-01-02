@@ -62,6 +62,13 @@ public final class AuthApiProblemCatalog {
   public static final String TYPE_UNSUPPORTED_MEDIA_TYPE = BASE + "/unsupported-media-type";
   public static final String TYPE_INTERNAL_ERROR = BASE + "/internal-error";
 
+  /**
+   * The request names a protocol generation this server does not support (#2036). The extension
+   * property {@code supportedGenerations} tells the device which side must be updated.
+   */
+  public static final String TYPE_UNSUPPORTED_PROTOCOL_GENERATION =
+      BASE + "/unsupported-protocol-generation";
+
   /** Stable problem type when audit-chain supervision cannot confirm checkpoint progress. */
   public static final String TYPE_AUDIT_CHAIN_HEARTBEAT_DEGRADED =
       "https://ezkey.io/problems/system/audit-chain-heartbeat-degraded";
@@ -73,6 +80,8 @@ public final class AuthApiProblemCatalog {
   public static final String TITLE_UNSUPPORTED_MEDIA_TYPE = "Unsupported media type";
   public static final String TITLE_VALIDATION_FAILED = "Validation failed";
   public static final String TITLE_INTERNAL_ERROR = "Internal error";
+  public static final String TITLE_UNSUPPORTED_PROTOCOL_GENERATION =
+      "Protocol generation not supported";
 
   public static final String TITLE_SERVICE_UNAVAILABLE = "Service unavailable";
 
@@ -114,6 +123,8 @@ public final class AuthApiProblemCatalog {
   public static final String DETAIL_INVALID_JSON = "The request body could not be read.";
   public static final String DETAIL_UNSUPPORTED_MEDIA_TYPE =
       "The request Content-Type is not supported.";
+  public static final String DETAIL_UNSUPPORTED_PROTOCOL_GENERATION =
+      "This server does not support the protocol generation of the request.";
   public static final String DETAIL_INTERNAL = "An unexpected error occurred. Please try again.";
 
   public static final String DETAIL_AUDIT_CHAIN_HEARTBEAT_DEGRADED =

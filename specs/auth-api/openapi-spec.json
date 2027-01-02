@@ -65,6 +65,18 @@
         "summary": "Initiate device binding with proof token",
         "description": "Retrieves enrollment binding information using secure enrollment proof token",
         "operationId": "bind",
+        "parameters": [
+          {
+            "name": "Ezkey-Protocol-Generation",
+            "in": "header",
+            "description": "Protocol generation the device speaks. Absent means 1. An unsupported or malformed value is refused with HTTP 400, problem type `https://ezkey.io/problems/auth/unsupported-protocol-generation`, and the extension property `supportedGenerations`, before any state change.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "1"
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -139,6 +151,18 @@
         "summary": "Complete enrollment verification",
         "description": "Submits device cryptographic keys and signatures to finalize enrollment",
         "operationId": "verify",
+        "parameters": [
+          {
+            "name": "Ezkey-Protocol-Generation",
+            "in": "header",
+            "description": "Protocol generation the device speaks. Absent means 1. An unsupported or malformed value is refused with HTTP 400, problem type `https://ezkey.io/problems/auth/unsupported-protocol-generation`, and the extension property `supportedGenerations`, before any state change.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "1"
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -213,6 +237,18 @@
         "summary": "Get integration-signed installation branding",
         "description": "Returns instance branding signed with the enrollment integration key for enrolled clients",
         "operationId": "instanceInfo",
+        "parameters": [
+          {
+            "name": "Ezkey-Protocol-Generation",
+            "in": "header",
+            "description": "Protocol generation the device speaks. Absent means 1. An unsupported or malformed value is refused with HTTP 400, problem type `https://ezkey.io/problems/auth/unsupported-protocol-generation`, and the extension property `supportedGenerations`, before any state change.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "1"
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -277,6 +313,18 @@
         "summary": "Get pending authentication attempt",
         "description": "Retrieve pending authentication attempts using secure enrollment proof token. This endpoint prevents enumeration attacks by requiring cryptographic proof of enrollment ownership.",
         "operationId": "pending",
+        "parameters": [
+          {
+            "name": "Ezkey-Protocol-Generation",
+            "in": "header",
+            "description": "Protocol generation the device speaks. Absent means 1. An unsupported or malformed value is refused with HTTP 400, problem type `https://ezkey.io/problems/auth/unsupported-protocol-generation`, and the extension property `supportedGenerations`, before any state change.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "1"
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -334,6 +382,18 @@
         "summary": "Submit authentication response",
         "description": "Submits mobile device's response to an authentication request. The authAttemptId is provided in the request body for uniform API design. HTTP 200 bodies (APPROVED/DENIED/FAILED) are always integration-signed; the server never emits an unsigned 200 (#844). Not-found, PENDING, and terminal / cancelled map to 409 auth-attempt-state-conflict (#844 Marc m1). Wall-clock expiry after expiresAt maps to 409 auth-attempt-expired for the verified device, including an attempt already stored EXPIRED by the expiry job or a cancel (#895, #1706). Missing per-enrollment integration signing key → runtime 503 integration-signing-unavailable (transaction rolls back; no JVM startup gate).",
         "operationId": "respond",
+        "parameters": [
+          {
+            "name": "Ezkey-Protocol-Generation",
+            "in": "header",
+            "description": "Protocol generation the device speaks. Absent means 1. An unsupported or malformed value is refused with HTTP 400, problem type `https://ezkey.io/problems/auth/unsupported-protocol-generation`, and the extension property `supportedGenerations`, before any state change.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "1"
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {

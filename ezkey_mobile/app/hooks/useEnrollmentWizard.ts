@@ -19,7 +19,7 @@ import {Alert} from 'react-native';
 import {useTranslation} from 'react-i18next';
 import {useSaveEnrollment} from './useEnrollments';
 import {enrollmentsApi} from '../services/api/enrollments';
-import {userFacingAuthApiError} from '../services/api/authApiProblem';
+import {outdatedSideFromError, userFacingAuthApiError} from '../services/api/authApiProblem';
 import {fetchVerifiedInstanceInfo} from '../services/api/instanceInfo';
 import {BindEnrollmentResponse} from '../services/api/types';
 import {cryptoService} from '../services/crypto';
@@ -220,6 +220,10 @@ export function useEnrollmentWizard(popToTop: () => void): EnrollmentWizardState
 
   const extractErrorMessage = useCallback(
     (error: unknown): string => {
+      const outdatedSide = outdatedSideFromError(error);
+      if (outdatedSide) {
+        return t(`protocol.${outdatedSide}`);
+      }
       const fallback =
         error instanceof Error
           ? t('enrollmentWizard.requestFailed')

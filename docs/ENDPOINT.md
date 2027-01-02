@@ -159,6 +159,31 @@ transport), where a session may already exist, is a separate mobile case (orient
 example when a wrong challenge already committed `INVALID` before signing failed — see
 `AuthAttemptRespondService` FAILED-response notes).
 
+### Protocol generation
+
+The five device POSTs (`bind`, `verify`, enrolled `instance-info`, `pending`, `respond`) read the
+optional request header `Ezkey-Protocol-Generation` (#2036,
+[ADR-0023](../product-docs/global/architecture-decisions.md#adr-0023--one-previous-protocol-generation-stays-supported-for-mobile-clients)).
+
+| Header | Result |
+|---|---|
+| Absent | Generation 1 |
+| `1` | Generation 1 |
+| Another number, a malformed value (`01`, `1, 1`, empty) or a repeated header | **400**, `type` `https://ezkey.io/problems/auth/unsupported-protocol-generation` |
+
+The problem carries the extension property `supportedGenerations`, an array of integers, so the
+device can tell which side must be updated. The refusal comes before the body is read: no proof
+check, no database access, no attempt claim, no audit entry. It still spends the client-IP rate
+limit. The server never logs or returns the raw value.
+
+The header is **not signed**. It selects a contract and proves nothing. The OpenAPI document declares
+it as a plain string with no enum, because the same document feeds the edge schema: a constraint
+would block an unknown generation at the edge, and the app would never receive this problem.
+
+The counter `ezkey.auth.protocol.generation.requests` has one tag, `generation`: `absent`, a supported
+generation, or `unsupported`. It counts requests that pass the rate limit, not phones. How a new
+generation ships: [`MOBILE_PROTOCOL_TRANSITIONS.md`](MOBILE_PROTOCOL_TRANSITIONS.md).
+
 ### Public instance metadata (unauthenticated)
 
 **Base path:** `GET http://localhost:8080/api/v1/public/instance-info` (no `Authorization` header, no cryptographic signature).

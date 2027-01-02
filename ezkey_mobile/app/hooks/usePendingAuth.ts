@@ -21,6 +21,7 @@ import {useTranslation} from 'react-i18next';
 import {useEnrollmentById, useSetEnrollmentAutoSignIn} from './useEnrollments';
 import {
   INTEGRATION_SIGNING_UNAVAILABLE_TYPE,
+  outdatedSideFromError,
   parseAuthApiProblemDetail,
   resolveAuthApiUserFacingOutcome,
   type AuthApiUserFacingOutcome,
@@ -222,6 +223,11 @@ export function usePendingAuth(
       // Reserved: no native layer emits EZK_KEY_INVALIDATED yet (MQ-02, MOB-001 Track B).
       if (nativeCode === 'EZK_KEY_INVALIDATED') {
         return {message: t('pendingAuth.localAuthReenroll'), retryable: true};
+      }
+      const outdatedSide = outdatedSideFromError(error);
+      if (outdatedSide) {
+        // Trying again cannot help: one side must be updated first (#2036).
+        return {message: t(`protocol.${outdatedSide}`), retryable: false};
       }
       const fallback =
         error instanceof Error ? t('pendingAuth.requestFailed') : t('pendingAuth.unexpectedError');

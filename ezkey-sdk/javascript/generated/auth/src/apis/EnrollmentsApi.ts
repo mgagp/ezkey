@@ -26,14 +26,17 @@ import type {
 
 export interface BindRequest {
     enrollmentBindRequestDto: EnrollmentBindRequestDto;
+    ezkeyProtocolGeneration?: string;
 }
 
 export interface InstanceInfoRequest {
     enrollmentInstanceInfoRequestDto: EnrollmentInstanceInfoRequestDto;
+    ezkeyProtocolGeneration?: string;
 }
 
 export interface VerifyRequest {
     enrollmentVerifyRequestDto: EnrollmentVerifyRequestDto;
+    ezkeyProtocolGeneration?: string;
 }
 
 /**
@@ -58,6 +61,10 @@ export class EnrollmentsApi extends runtime.BaseAPI {
         const headerParameters: runtime.HTTPHeaders = {};
 
         headerParameters['Content-Type'] = 'application/json';
+
+        if (requestParameters['ezkeyProtocolGeneration'] != null) {
+            headerParameters['Ezkey-Protocol-Generation'] = String(requestParameters['ezkeyProtocolGeneration']);
+        }
 
         if (this.configuration && this.configuration.accessToken) {
             const token = this.configuration.accessToken;
@@ -105,6 +112,10 @@ export class EnrollmentsApi extends runtime.BaseAPI {
 
         headerParameters['Content-Type'] = 'application/json';
 
+        if (requestParameters['ezkeyProtocolGeneration'] != null) {
+            headerParameters['Ezkey-Protocol-Generation'] = String(requestParameters['ezkeyProtocolGeneration']);
+        }
+
         if (this.configuration && this.configuration.accessToken) {
             const token = this.configuration.accessToken;
             const tokenString = await token("signatureAuth", []);
@@ -150,6 +161,10 @@ export class EnrollmentsApi extends runtime.BaseAPI {
         const headerParameters: runtime.HTTPHeaders = {};
 
         headerParameters['Content-Type'] = 'application/json';
+
+        if (requestParameters['ezkeyProtocolGeneration'] != null) {
+            headerParameters['Ezkey-Protocol-Generation'] = String(requestParameters['ezkeyProtocolGeneration']);
+        }
 
         if (this.configuration && this.configuration.accessToken) {
             const token = this.configuration.accessToken;

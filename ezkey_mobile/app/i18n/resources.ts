@@ -332,6 +332,12 @@ export const resources = {
         debugPastePlaceholder: 'Test harness: paste the QR text',
         debugPasteAction: 'Use pasted text',
       },
+      protocol: {
+        serverOutdated:
+          'This server is too old for this version of the app. Ask the administrator of the service to update it.',
+        appOutdated:
+          'This version of the app is too old for this server. Update Ezkey Mobile, then try again.',
+      },
       pendingAuth: {
         captureBlocked: 'Stop recording or mirroring the screen to answer this request.',
         requestFailed: 'Request failed.',
@@ -805,6 +811,12 @@ export const resources = {
           'Aucune demande de connexion ne correspond à ce QR. Elle a peut-être expiré ou déjà servi. Recommencez à partir de l’écran de connexion.',
         debugPastePlaceholder: 'Banc de test : collez le texte du QR',
         debugPasteAction: 'Utiliser le texte collé',
+      },
+      protocol: {
+        serverOutdated:
+          'Ce serveur est trop ancien pour cette version de l’application. Demandez à l’administrateur du service de le mettre à jour.',
+        appOutdated:
+          'Cette version de l’application est trop ancienne pour ce serveur. Mettez Ezkey Mobile à jour, puis réessayez.',
       },
       pendingAuth: {
         captureBlocked: 'Arrêtez l’enregistrement ou la recopie de l’écran pour répondre à cette demande.',

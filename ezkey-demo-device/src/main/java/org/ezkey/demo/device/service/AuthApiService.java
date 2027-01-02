@@ -2,6 +2,7 @@ package org.ezkey.demo.device.service;
 
 import java.time.Duration;
 import java.time.Instant;
+import org.ezkey.demo.device.config.AuthApiClientConfig;
 import org.ezkey.demodevice.generated.dto.AuthAttemptPendingRequestDto;
 import org.ezkey.demodevice.generated.dto.AuthAttemptPendingResponseDto;
 import org.ezkey.demodevice.generated.dto.AuthAttemptRespondRequestDto;
@@ -197,6 +198,6 @@ public class AuthApiService {
     if (authApiBaseUrl == null || authApiBaseUrl.isBlank()) {
       return defaultClient;
     }
-    return WebClient.builder().baseUrl(authApiBaseUrl).build();
+    return AuthApiClientConfig.buildClient(authApiBaseUrl);
   }
 }

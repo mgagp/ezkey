@@ -10,7 +10,7 @@ product version: most releases do not change it.
 
 | Generation | Contract | State | Pinned clients |
 |---|---|---|---|
-| 1 | The 0.3.x contract | Current | Automated: to choose in #2036. Android: [`versionCode` 12](../ezkey_mobile/docs/play-release-notes/vc12-0.3.0.md). iOS: no 0.3.x build in the [TestFlight ledger](../ezkey_mobile/docs/IOS_TESTFLIGHT.md#upload-history) yet |
+| 1 | The 0.3.x contract | Current | Automated: `ezkey_dart` at tag `v0.3.1`. Android: [`versionCode` 12](../ezkey_mobile/docs/play-release-notes/vc12-0.3.0.md). iOS: no 0.3.x build in the [TestFlight ledger](../ezkey_mobile/docs/IOS_TESTFLIGHT.md#upload-history) yet |
 
 **Pinned clients** represent a generation in the tests. They are fixed when the generation ships and kept
 until it is retired. "The previous release" is not a substitute: during a window, the latest release
@@ -64,9 +64,10 @@ field is compatible only when its absence keeps today's behavior.
   generation. A request that the edge blocks never reaches the server, so the app gets a Cloudflare 403
   and not the message about generations.
 
-The marker itself, its values and its error are specified in
-[#2036](https://github.com/mgagp/ezkey/issues/2036), and are not implemented yet. It is planned for
-v0.4.0 and must ship before the first N+1.
+The marker is the `Ezkey-Protocol-Generation` request header, read since v0.4.0 (#2036). Its values and
+its error are owned by [`ENDPOINT.md`](ENDPOINT.md#protocol-generation). To add N+1 on the server, start
+from `ProtocolGenerations.SUPPORTED`. Keep the header free of any enum in the OpenAPI document, so the
+edge lets an unknown generation reach the server.
 
 ## 3. Prove it
 
@@ -90,9 +91,11 @@ changelog of the first N+1 names 0.4.0 as the oldest server that refuses cleanly
 
 Minimum evidence:
 
-- The pinned automated client of **each** supported generation against the new server. The candidate is
-  the `ezkey_dart` end-to-end suite (`ezkey_dart/scripts/e2e.sh`) at the tag of that generation. This
-  has not been tried yet (#2036).
+- The pinned automated client of **each** supported generation against the new server: the
+  `ezkey_dart` end-to-end suite (`bin/ezkey_e2e.dart`) at the tag of that generation, run from
+  `git archive <tag> ezkey_dart`. Rehearsed in #2036: the `v0.3.1` client, which sends no marker, passed
+  22 of 22 cases against the server that reads the marker. `ezkey_dart/scripts/e2e.sh` expects the
+  default container names; for an isolated stack, call `scripts/dart-docker.sh --network` directly.
 - Protocol results reported apart from the rest. That suite also provisions through the Admin API and
   compares its payloads with the running Crypto API. A failure in either is not a protocol failure, and
   it does not count as a pass: run the protocol cases another way.
@@ -146,7 +149,11 @@ Retire N when all of these are true:
 
 - N+1 is available to both audiences and the window has elapsed.
 - The retirement was announced.
-- The remaining use of N was looked at and its impact accepted.
+- The remaining use of N was looked at and its impact accepted. Read the counter described in
+  [`ENDPOINT.md`](ENDPOINT.md#protocol-generation). Only the `docker-dev` profile exposes `metrics`, so
+  turn it on for the observation period, on the internal management port:
+  `MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,info,metrics`. The counter is per node and starts
+  again at zero on restart.
 
 Then remove the N handlers, tests, edge schema and documentation in one PR, and update the generation
 table above. If N+1 has a new QR format, the server starts issuing it in that PR. Later app builds stop
