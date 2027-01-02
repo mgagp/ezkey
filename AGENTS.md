@@ -68,9 +68,8 @@ for remaining work. See [Autonomy within a frame](product-docs/methodology/READM
   written in English, even when the maintainer dictates in French; existing French stays as is.
   Scope and exceptions: [`.github/DOCUMENTATION_GUIDELINES.md`](.github/DOCUMENTATION_GUIDELINES.md).
 - **Code goes through PRs.** Local test hosts build and test only. Merging is Marc's explicit go,
-  never green CI alone. One standing exception: Dependabot updates in the **fast lane** (patches, low-risk
-  minors) merge by themselves when `ci-gate` is green; do not ask for a go on them
-  ([Merge lanes](product-docs/global/hygiene/dependabot/README.md#merge-lanes)).
+  never green CI alone. Merge bar and standing exceptions:
+  [lanes](product-docs/global/hygiene/dependabot/README.md#merge-lanes), [agent-authored](product-docs/global/hygiene/dependabot/README.md#agent-authored-lane) (inactive until workflow wiring lands, #2042).
 - **Controller change = contract change** until proven otherwise: review request and response
   shape, status codes, validation, error semantics, examples and operator workflow, and name the
   impacted `bruno/` folders up front. On the Auth API ↔ mobile protocol (signed strings and QR formats
