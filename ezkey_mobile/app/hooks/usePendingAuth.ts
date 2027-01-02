@@ -106,6 +106,11 @@ export type PendingAuthState = {
    * conflict after a lost response) — UI must show Back only, not Try again (#833 Patrick).
    */
   globalErrorRetryable: boolean;
+  /**
+   * Inline "not sent" note on the card after the person cancelled the protected confirmation
+   * (#1927). Not an error: the attempt is still valid and the card stays on screen.
+   */
+  cancelNotice: string | undefined;
   isProcessing: boolean;
   /** Primary card title: enrollment name, else integration. */
   primaryTitle: string | undefined;
@@ -184,6 +189,7 @@ export function usePendingAuth(
   const attempt: PendingAttempt | undefined = initialAttempt;
   const [globalError, setGlobalError] = useState<string | undefined>();
   const [globalErrorRetryable, setGlobalErrorRetryable] = useState(true);
+  const [cancelNotice, setCancelNotice] = useState<string | undefined>();
   const [isProcessing, setIsProcessing] = useState(false);
   // Automatic branch (#1892): fallback to the card, completion (result screen), turn-off bound.
   const [autoFallback, setAutoFallback] = useState(false);
@@ -346,6 +352,7 @@ export function usePendingAuth(
       setIsProcessing(true);
       setGlobalError(undefined);
       setGlobalErrorRetryable(true);
+      setCancelNotice(undefined);
       Keyboard.dismiss();
       const respondAttemptId = attempt.authAttemptId;
       /** Set true immediately before the Auth HTTP call — drives Q10 UncertainDecision (#833 / #844). */
@@ -491,6 +498,21 @@ export function usePendingAuth(
             return;
           }
         }
+        if (
+          !automatic &&
+          !respondHttpStarted &&
+          typeof error === 'object' &&
+          error != null &&
+          'code' in error &&
+          error.code === 'EZK_AUTH_CANCELLED'
+        ) {
+          // #1927: cancelling the protected prompt keeps the card; nothing was sent, no new pull.
+          tracePendingAuthRespond('handleRespond_prompt_cancelled', {});
+          if (isMountedRef.current) {
+            setCancelNotice(t('pendingAuth.localAuthCancelled'));
+          }
+          return;
+        }
         const errorOutcome = extractErrorOutcome(error);
         const signingUnavailable = isIntegrationSigningUnavailable(error);
         tracePendingAuthRespond('handleRespond_catch', {
@@ -635,6 +657,7 @@ export function usePendingAuth(
     attempt,
     globalError,
     globalErrorRetryable,
+    cancelNotice,
     isProcessing,
     primaryTitle,
     secondaryTitle,
